@@ -13,6 +13,10 @@ CREATE OR REPLACE FUNCTION training_assignment_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record; c jsonb := public.training_assignment_settings();
 BEGIN
+  -- Door rule: the Settings screen reads it (an administrator or a delegate with admin.settings view or edit); admin_save_training_assignment calls it after its own edit gate.
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'training settings: System Admin or a delegation covering admin.settings required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT updated_at, updated_by INTO s FROM public.settings WHERE key = 'training.assignment';
   RETURN jsonb_build_object(
     'warn', c -> 'warn',

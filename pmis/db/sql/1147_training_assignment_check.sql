@@ -12,29 +12,24 @@ VALUES ('training.assignment', '{"warn": true, "block": false, "required_types":
         'G-8: reassigning a task to a person without valid training (required_types are TrainingType codes). warn shows a warning first; block refuses it. block is OFF by default.', now())
 ON CONFLICT (key) DO NOTHING;
 
+-- Door rule: answers only for a signed-in actor (app_actor()) or a migrator session (app_ctx_legacy(), migrations and tests).
 CREATE OR REPLACE FUNCTION training_assignment_settings() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  -- Door rule (pure reader): a signed-in person, or a signed background job (no person, via job, with a job name). Anyone else is refused.
-  IF public.app_actor() IS NULL AND NOT (public.app_ctx_user() IS NULL AND coalesce(public.app_ctx_via(), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') IS NOT NULL) THEN
-    RAISE EXCEPTION 'training_assignment_settings: a signed-in user or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  IF public.app_actor() IS NULL AND NOT public.app_ctx_legacy() THEN
+    RAISE EXCEPTION 'training settings: a signed-in actor is required' USING ERRCODE = 'insufficient_privilege';
   END IF;
   RETURN (SELECT jsonb_build_object(
-      'warn', coalesce(CASE WHEN jsonb_typeof(s.value -> 'warn') = 'boolean' THEN (s.value ->> 'warn')::boolean END, true),
-      'block', coalesce(CASE WHEN jsonb_typeof(s.value -> 'block') = 'boolean' THEN (s.value ->> 'block')::boolean END, false),
-      'required_types', CASE WHEN jsonb_typeof(s.value -> 'required_types') = 'array' THEN s.value -> 'required_types' ELSE '[]'::jsonb END)
-    FROM (SELECT (SELECT value FROM public.settings WHERE key = 'training.assignment') AS value) s);
-END
-$$;
+    'warn', coalesce(CASE WHEN jsonb_typeof(s.value -> 'warn') = 'boolean' THEN (s.value ->> 'warn')::boolean END, true),
+    'block', coalesce(CASE WHEN jsonb_typeof(s.value -> 'block') = 'boolean' THEN (s.value ->> 'block')::boolean END, false),
+    'required_types', CASE WHEN jsonb_typeof(s.value -> 'required_types') = 'array' THEN s.value -> 'required_types' ELSE '[]'::jsonb END)
+  FROM (SELECT (SELECT value FROM public.settings WHERE key = 'training.assignment') AS value) s);
+END $$;
 
 CREATE OR REPLACE FUNCTION training_gaps(p_user uuid) RETURNS text[]
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE c jsonb := public.training_assignment_settings(); t text; gaps text[] := ARRAY[]::text[];
 BEGIN
-  -- Door rule (pure reader): a signed-in person, or a signed background job (no person, via job, with a job name). Anyone else is refused.
-  IF public.app_actor() IS NULL AND NOT (public.app_ctx_user() IS NULL AND coalesce(public.app_ctx_via(), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') IS NOT NULL) THEN
-    RAISE EXCEPTION 'training_gaps: a signed-in user or a signed job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   IF NOT EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = 'training_records' AND d.enabled) THEN RETURN gaps; END IF;
   FOR t IN SELECT x FROM jsonb_array_elements_text(c -> 'required_types') x WHERE x ~ '^[A-Za-z][A-Za-z0-9_]{0,40}$' LOOP
     IF NOT EXISTS (

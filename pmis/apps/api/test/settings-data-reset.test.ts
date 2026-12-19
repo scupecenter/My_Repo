@@ -115,7 +115,7 @@ describe('who may use the data reset', () => {
     expect(await q(db, 'SELECT 1 FROM data_reset_requests')).toHaveLength(0);
   });
 
-  it('pmis_app never writes the System Log source backup (the backup precondition reads it)', async () => {
+  it('sham_app never writes the System Log source backup (the backup precondition reads it)', async () => {
     const c = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_DRST });
     await c.connect();
     try {

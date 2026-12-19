@@ -35,7 +35,7 @@ afterAll(async () => {
   await db.query(`UPDATE settings SET value = '{"default_brand": "current", "allow_user_choice": true}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.identity'`);
   await db.query(`UPDATE settings SET value = '{"name": "Sham PMIS"}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`);
   try {
-    await db.query('SET ROLE pmis_migrator');
+    await db.query('SET ROLE sham_migrator');
     await db.query(`DELETE FROM ui_assets WHERE key = 'logo'`);
     await db.query('RESET ROLE');
   } catch { /* the suite leaves at worst a disabled logo */ }

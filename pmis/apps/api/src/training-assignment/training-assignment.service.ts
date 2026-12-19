@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
@@ -48,6 +48,7 @@ export class TrainingAssignmentService {
 
   /** GET /settings/training-assignment */
   async get(_auth: AuthContext) {
+    void _auth;
     const r = await this.db.tx.$queryRaw<{ j: TaJson }[]>`SELECT training_assignment_json() AS j`;
     return this.dto(r[0]!.j);
   }

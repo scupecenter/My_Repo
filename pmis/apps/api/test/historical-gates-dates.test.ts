@@ -311,7 +311,7 @@ describe('0127: gates the site moved past are open, milestones with no date take
       await expect(app2.query(`SELECT set_config('pmis.hgd_task', id::text, false) FROM task_instances LIMIT 1`)).resolves.toBeTruthy();
       await expect(app2.query(`UPDATE task_instances SET historical_inferred_date = true, historical_inferred_at = now()`)).rejects.toThrow(/permission denied/);
       await expect(app2.query(`UPDATE site_gate_state SET historical_open_override = gen_random_uuid(), historical_open_at = now()`)).rejects.toThrow(/permission denied/);
-      // pmis_app reads the gate through gate_eval, as before
+      // sham_app reads the gate through gate_eval, as before
       await expect(app2.query(`SELECT status FROM gate_eval(gen_random_uuid(), 'G3')`)).resolves.toBeTruthy();
     } finally {
       await app2.end();
@@ -321,7 +321,7 @@ describe('0127: gates the site moved past are open, milestones with no date take
     const ms3 = (await tasks(stuck.id)).MS3!.id;
     const ms2 = (await tasks(stuck.id)).MS2!.id;
     const oid = (await q<{ id: string }>(db, `SELECT id::text AS id FROM admin_overrides WHERE kind = 'historical_gate_open' LIMIT 1`))[0]!.id;
-    for (const role of ['hgd_forger', 'pmis_definer']) {
+    for (const role of ['hgd_forger', 'sham_definer']) {
       for (const sql of [`UPDATE task_instances SET historical_inferred_date = true, historical_inferred_at = now() WHERE id = '${ms2}'`,
         `UPDATE site_gate_state SET historical_open_override = '${oid}', historical_open_at = now() WHERE site_id = '${stuck.id}' AND gate_code = 'G3'`]) {
         await db.query('BEGIN');

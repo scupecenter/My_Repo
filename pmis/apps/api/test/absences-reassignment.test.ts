@@ -233,7 +233,7 @@ describe('POST /tasks/reassign', () => {
 
   it('refuses without the grant, in another region, without a reason, and to a person who cannot hold the level', async () => {
     const t = await task(s, 'D3', 'entry', { pinned: e.user.id });
-    const body = { scope: 'task', task_id: t, decision: 'reassign', to_user_id: h.user.id, reason: 'Sick leave this week' };
+    const body = { scope: 'task', task_id: t, decision: 'reassign', training_ack: true, to_user_id: h.user.id, reason: 'Sick leave this week' };
     expect((await other.api.call('post', '/tasks/reassign', body)).body.code).toBe('action_forbidden');
     expect((await lead4.api.call('post', '/tasks/reassign', body)).status).toBe(404);
     const noReason = await lead.api.call('post', '/tasks/reassign', { ...body, reason: undefined });
@@ -252,12 +252,12 @@ describe('POST /tasks/reassign', () => {
     const cells = (await db.query('SELECT count(*)::int AS n FROM matrix_cell_assignees a JOIN matrix_cells c ON c.id = a.cell_id WHERE c.region_id = $1', [REGION])).rows[0].n;
     const v0 = (await db.query('SELECT version FROM task_instances WHERE id = $1', [t])).rows[0].version;
 
-    const dry = await lead.api.call('post', '/tasks/reassign', { scope: 'task', task_id: t, decision: 'reassign', to_user_id: h.user.id, reason: 'Preview only', dry_run: true });
+    const dry = await lead.api.call('post', '/tasks/reassign', { scope: 'task', task_id: t, decision: 'reassign', training_ack: true, to_user_id: h.user.id, reason: 'Preview only', dry_run: true });
     expect(dry.status).toBe(200);
     expect(dry.body).toMatchObject({ dry_run: true, done: [{ id: t }] });
     expect((await db.query('SELECT version FROM task_instances WHERE id = $1', [t])).rows[0].version).toBe(v0);
 
-    const res = await lead.api.call('post', '/tasks/reassign', { scope: 'task', task_id: t, decision: 'reassign', to_user_id: h.user.id, reason: 'E is on sick leave' },
+    const res = await lead.api.call('post', '/tasks/reassign', { scope: 'task', task_id: t, decision: 'reassign', training_ack: true, to_user_id: h.user.id, reason: 'E is on sick leave' },
       { 'Idempotency-Key': `reassign-${t}` });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ dry_run: false, done: [{ id: t }], skipped: [], failed: [] });
@@ -280,7 +280,7 @@ describe('POST /tasks/reassign', () => {
     expect(notice.rows[0].n).toBe(1);
 
     // the replay with the same key answers the first result and writes nothing
-    const again = await lead.api.call('post', '/tasks/reassign', { scope: 'task', task_id: t, decision: 'reassign', to_user_id: h.user.id, reason: 'E is on sick leave' },
+    const again = await lead.api.call('post', '/tasks/reassign', { scope: 'task', task_id: t, decision: 'reassign', training_ack: true, to_user_id: h.user.id, reason: 'E is on sick leave' },
       { 'Idempotency-Key': `reassign-${t}` });
     expect(again.body.bulk_action_id).toBe(res.body.bulk_action_id);
     // the new holder is not absent: no absent alert for the task, and the badge is gone
@@ -485,7 +485,7 @@ describe('lead scope: every region of the person must be the lead\'s', () => {
     const t = await task(await site(), 'D10a', 'in_approval', { actual: true });
     await setCell(db, 'D10a', REGION, 'approve', { user: [e.user.id, outside.user.id, h.user.id] }, 'all_members');
     await db.query('INSERT INTO task_level_voters (task_id, level, round, user_id) VALUES ($1, 2, 1, $2), ($1, 2, 1, $3)', [t, e.user.id, outside.user.id]);
-    const move = (from: string) => lead.api.call('post', '/tasks/reassign', { scope: 'task', task_id: t, from_user_id: from, decision: 'reassign', to_user_id: h.user.id, reason: 'Vote moves' });
+    const move = (from: string) => lead.api.call('post', '/tasks/reassign', { scope: 'task', task_id: t, from_user_id: from, decision: 'reassign', training_ack: true, to_user_id: h.user.id, reason: 'Vote moves' });
     const refused = await move(outside.user.id);
     expect(refused.status).toBe(403);
     expect(refused.body.code).toBe('action_forbidden');

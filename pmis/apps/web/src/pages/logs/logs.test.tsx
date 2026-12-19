@@ -64,7 +64,7 @@ describe('Audit Log screen', () => {
     expect(screen.getByTestId('ad-device')).toHaveTextContent(/·/);
     expect(screen.getByTestId('ad-ip')).toHaveTextContent(/^IP10\.20\./);
     expect(screen.getByTestId('ad-session')).toHaveTextContent(/^Session9/);
-    expect(screen.getByTestId('ad-auth')).toHaveTextContent(/Microsoft 365|Local account/);
+    expect(screen.getByTestId('ad-auth')).toHaveTextContent(/company sign-in|Local account/);
     expect(screen.getByTestId('ad-mfa')).toBeInTheDocument();
   });
 
