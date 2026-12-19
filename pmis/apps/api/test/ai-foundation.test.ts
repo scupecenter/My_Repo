@@ -326,6 +326,21 @@ describe('the client against a fake model server', () => {
     expect(hit).toBe(false);
     await new Promise((r) => redir.close(r)); await new Promise((r) => target.close(r));
   });
+  it('refuses a forbidden endpoint at the connection itself, before any socket opens (chat and embeddings)', async () => {
+    let hit = false;
+    const server = createServer((_q, r) => { hit = true; r.end('x'); });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as AddressInfo).port;
+    const cfg = (endpoint_url: string): AiProviderCfg => ({ endpoint_url, models: ['m'], default_model: 'm', timeout_ms: 30000, embeddings_model: 'm' });
+    // Credentials in the URL and a non-https external endpoint are refused without touching the server.
+    await expect(callModel('local', cfg(`http://user:pass@127.0.0.1:${port}/v1`), 'm', 'sk-fake-key', 'hi')).rejects.toThrow('no credentials in the URL');
+    await expect(callEmbeddings('external', cfg(`http://127.0.0.1:${port}/v1`), 'm', 'sk-fake-key', 'hi')).rejects.toThrow('https only');
+    // A public address for a local provider and a non-http(s) protocol never leave either.
+    await expect(callModel('local', cfg('http://8.8.8.8:8080/v1'), 'm', null, 'hi')).rejects.toThrow('not a private address');
+    await expect(callEmbeddings('local', cfg('file:///v1'), 'm', null, 'hi')).rejects.toThrow('http or https only');
+    expect(hit).toBe(false);
+    await new Promise((r) => server.close(r));
+  });
   it('refuses a stream line that never ends', async () => {
     const endless = createServer((req, res) => { req.resume(); req.on('end', () => { res.setHeader('content-type', 'text/event-stream'); res.write('data: ' + 'a'.repeat(1_100_000)); res.end(); }); });
     await new Promise<void>((r) => endless.listen(0, '127.0.0.1', r));

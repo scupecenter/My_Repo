@@ -65,7 +65,19 @@ export function guardedLookup(kind: AiProviderKind) {
  * lets the connection resolve through guardedLookup above, pinning the checked address.
  */
 async function postChecked(kind: AiProviderKind, urlText: string, headers: Record<string, string>, body: string, signal: AbortSignal): Promise<http.IncomingMessage> {
-  const url = new URL(urlText);
+  // The endpoint rule is re-checked here, at the one place that opens the connection, so no caller can reach a
+  // forbidden address by skipping the earlier check: protocol and URL credentials are refused outright, then the
+  // full kind rule (https/public for external, private-only for local) runs again before any socket opens.
+  let url: URL;
+  try {
+    url = new URL(urlText);
+  } catch {
+    throw new Error("not a URL");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("http or https only");
+  if (url.username || url.password) throw new Error("no credentials in the URL");
+  const endpointError = await checkAiEndpoint(kind, urlText);
+  if (endpointError) throw new Error(endpointError);
   const res = await new Promise<http.IncomingMessage>((resolve, reject) => {
     const rq = (url.protocol === "https:" ? https : http).request(url, {
       method: "POST", agent: false, signal, lookup: guardedLookup(kind) as http.RequestOptions["lookup"],
