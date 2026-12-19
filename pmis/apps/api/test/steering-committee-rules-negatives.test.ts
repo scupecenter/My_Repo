@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   actionEscalation, completenessDeficiencies, decisionErrors, delegationCalc, loosenedKeys,
   nextStage, resolveSteeringSettings, supportedOutcome, tallyVotes, verifyEventChain,
-  voteEligibility, type Member,
+  voteEligibility, votingBlockedError, type Member,
 } from "../src/steering-committee/steering-committee.rules";
 
 /**
@@ -129,5 +129,27 @@ describe("steering rules negatives (item 11)", () => {
     expect(actionEscalation("2026-12-16", today, cfg)).toBe("overdue");
     expect(actionEscalation("2026-12-01", today, cfg)).toBe("escalate");
     expect(verifyEventChain([])).toBe(true);
+  });
+
+  it("completeness keys: a switched-off field is not a deficiency, loosening is named", () => {
+    const file = { evidence_pinned: false, deviation_summary: false, risks: false, options: true, recommendation: true };
+    expect(completenessDeficiencies(file)).toEqual(["evidence_pinned", "deviation_summary", "risks"]);
+    const relaxed = resolveSteeringSettings([{ completeness: { ...cfg.completeness, risks: false } }]);
+    expect(relaxed.completeness.risks).toBe(false);
+    expect(relaxed.completeness.evidence_pinned).toBe(true);
+    expect(completenessDeficiencies(file, relaxed.completeness)).toEqual(["evidence_pinned", "deviation_summary"]);
+    expect(loosenedKeys(cfg, { completeness: { ...cfg.completeness, risks: false } }))
+      .toContain("completeness.risks");
+    expect(loosenedKeys(relaxed, { completeness: { ...relaxed.completeness, risks: true } })).toEqual([]);
+    const noTriage = resolveSteeringSettings([{ automation: { ...cfg.automation, auto_triage: false } }]);
+    expect(noTriage.automation.auto_triage).toBe(false);
+    expect(noTriage.automation.auto_escalate).toBe(true);
+  });
+
+  it("disabling the committee mid-round blocks voting and deciding", () => {
+    expect(votingBlockedError(cfg, true)).toBeNull();
+    expect(votingBlockedError(cfg, false)).toBe("committee_disabled");
+    expect(votingBlockedError(resolveSteeringSettings([{ enabled: false }]), true))
+      .toBe("committee_disabled");
   });
 });

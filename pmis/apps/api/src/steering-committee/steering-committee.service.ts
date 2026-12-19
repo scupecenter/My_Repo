@@ -118,6 +118,12 @@ const configShape = z.object({
     alert_events: z.array(z.enum(["steering_decision", "steering_decision_suspended"])).max(2).optional(),
   }).strict().optional(),
   notify_members: z.boolean().optional(), show_on_mobile: z.boolean().optional(),
+  // Completeness keys (act25): one switch per mandatory file field.
+  completeness: z.object({
+    evidence_pinned: z.boolean().optional(), deviation_summary: z.boolean().optional(),
+    risks: z.boolean().optional(), options: z.boolean().optional(),
+    recommendation: z.boolean().optional(),
+  }).strict().optional(),
 }).strict();
 const settingsBody = z.object({
   reason, committee_id: uuid.nullable().optional(),
@@ -358,6 +364,16 @@ export class SteeringCommitteeService {
     await this.stepUp.require(auth);
     const { reason: r } = parse(z.object({ reason }).strict(), raw);
     return this.door(Prisma.sql`SELECT steering_activation_wipe(${r}) AS j`);
+  }
+  /** Clear a committee from the screen: its scoped settings are deleted and
+   *  the committee is disabled; with no submissions it is deleted outright.
+   *  Historical decisions and evidence are never touched. */
+  async committeeClear(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("settings", "edit");
+    await this.stepUp.require(auth);
+    const { reason: r, committee_id } = parse(
+      z.object({ reason, committee_id: uuid }).strict(), raw);
+    return this.door(Prisma.sql`SELECT steering_committee_clear(${committee_id}::uuid, ${r}) AS j`);
   }
   async tick(auth: AuthContext) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);

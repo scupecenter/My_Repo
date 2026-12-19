@@ -416,4 +416,41 @@ describe("steering connect bridge (batch E, grafted)", () => {
     expect(report).toContain("s.kind = 'risk'");
     expect(report).not.toContain("CREATE TABLE");
   });
+
+  it("act25 screen gaps: veto/completeness seed backfill, disabled stops vote/decide, clear keeps history", async () => {
+    const sql = readFileSync(new URL(
+      "../prisma/migrations/12340_steering_committee/migration.sql", import.meta.url), "utf8");
+    expect(sql).toContain('"veto_enabled":true,"veto_roles":["chair"],"veto_delegable":false');
+    expect(sql).toContain('"completeness":{"evidence_pinned":true');
+    expect(sql).toContain("Backfill (act25)");
+    expect(sql).toContain("|| value)");
+    expect(sql.split("cfg -> 'completeness' ->> 'risks'").length).toBeGreaterThan(3);
+    expect(sql).toContain("'completeness.' || sub");
+    expect(sql.split("'detail','committee_disabled'").length - 1).toBe(2);
+    expect(sql).toContain("'no_enabled_committee'");
+    expect(sql).toContain("'enabled_committee_without_active_chair'");
+    expect(sql).toContain("CREATE OR REPLACE FUNCTION steering_committee_clear");
+    expect(sql).toContain("'decisions_kept', decs, 'evidence_kept', ev");
+    expect(sql).toContain("IF subs = 0 THEN");
+    const mirror = readFileSync(new URL("../../../db/sql/12340_steering_committee.sql", import.meta.url), "utf8");
+    expect(mirror).toBe(sql);
+    const calls: string[] = [];
+    const svc = new SteeringCommitteeService(
+      { tx: { $queryRaw: async (q: { strings?: string[] }) => { calls.push((q.strings ?? []).join("?")); return [{ j: { ok: true } }]; } } } as never,
+      { requireAnyModuleView: async () => undefined, requireAdmin: async () => undefined } as never,
+      { require: async () => undefined } as never);
+    const auth = { user: { id: "00000000-0000-4000-8000-000000000001" } } as never;
+    await svc.committeeClear(auth, {
+      reason: "clear committee", committee_id: "00000000-0000-4000-8000-0000000000aa",
+    });
+    await svc.activationTest(auth);
+    expect(calls.join(" ")).toContain("steering_committee_clear");
+    expect(calls.join(" ")).toContain("steering_activation_test");
+    await svc.saveSettings(auth, {
+      reason: "completeness keys", committee_id: "00000000-0000-4000-8000-0000000000aa",
+      config: { completeness: { risks: false }, automation: { auto_triage: false },
+        chair_weight: 2, tie_break: "chair", on_undecided: "escalate", max_voting_rounds: 2,
+        ack_deadline_days: 5, membership_warn_days: 10 },
+    });
+  });
 });

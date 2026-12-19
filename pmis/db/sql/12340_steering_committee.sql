@@ -388,10 +388,26 @@ CREATE TRIGGER steering_events_chain_trg BEFORE INSERT ON steering_events
 
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('steering.committee',
-  '{"enabled":true,"quorum_pct":50,"quorum_min":2,"require_chair_for_quorum":true,"sponsor_votes":false,"secretary_votes":false,"require_pmo_review":true,"require_sponsor_review":false,"require_coi_declaration":true,"allow_delegation":true,"allow_alternate":true,"decision_due_days":14,"voting_deadline_days":7,"ack_deadline_days":3,"condition_due_days":30,"reminder_days_before":3,"escalate_after_days":3,"membership_warn_days":30,"sign_decision":true,"sign_minutes":true,"notify_members":true,"show_on_mobile":true,"meeting_mode":"async","assurance_level":1,"assurance_floor":0,"chair_weight":1,"tie_break":"none","vice_chair_can_decide":true,"prevent_self_approval":true,"coi_structural_block":true,"nonbinding_requires_quorum":false,"nonbinding_min_represented":1,"on_undecided":"re_present","max_voting_rounds":3,"require_evidence_acceptance":false,"baseline_effect_required":true,"effect_max_attempts":5,"effect_retry_minutes":60,"delegation":{"pmo_max_amount":null,"pmo_max_schedule_days":14,"currency":null,"kinds_always_committee":["gate_pmbok","gate_prince2"],"tolerance_pct":0},"channels":{"default":["in_app"]},"automation":{"auto_triage":true,"auto_notify":true,"auto_close_round":true,"auto_escalate":true,"auto_generate_tasks":true,"auto_follow_up":true,"auto_close_decision":true,"auto_escalate_exception":true,"auto_re_present":true,"auto_ack_escalation":true,"auto_effect_retry":true,"auto_baseline_effect":true},"connect_bridge":{"enabled":true,"allow_formal_meeting":true,"meeting_required":false,"default_provider":"none","meeting_duration_minutes":60,"invite_presenter":true,"invite_sponsor":true,"invite_observers":true,"invite_alternates_delegates":true,"minutes_as_evidence":true,"decision_alert_enabled":true,"external_alert_enabled":true,"alert_payload":"alert_link_only","alert_retry_days":7,"alert_channels":["webhook","email","chat","whatsapp","sms","telegram","custom"],"alert_events":["steering_decision","steering_decision_suspended"]},"version":0}'::jsonb,
+  '{"enabled":true,"quorum_pct":50,"quorum_min":2,"require_chair_for_quorum":true,"sponsor_votes":false,"secretary_votes":false,"require_pmo_review":true,"require_sponsor_review":false,"require_coi_declaration":true,"allow_delegation":true,"allow_alternate":true,"veto_enabled":true,"veto_roles":["chair"],"veto_delegable":false,"veto_requires_note":true,"veto_override_pct":null,"completeness":{"evidence_pinned":true,"deviation_summary":true,"risks":true,"options":true,"recommendation":true},"decision_due_days":14,"voting_deadline_days":7,"ack_deadline_days":3,"condition_due_days":30,"reminder_days_before":3,"escalate_after_days":3,"membership_warn_days":30,"sign_decision":true,"sign_minutes":true,"notify_members":true,"show_on_mobile":true,"meeting_mode":"async","assurance_level":1,"assurance_floor":0,"chair_weight":1,"tie_break":"none","vice_chair_can_decide":true,"prevent_self_approval":true,"coi_structural_block":true,"nonbinding_requires_quorum":false,"nonbinding_min_represented":1,"on_undecided":"re_present","max_voting_rounds":3,"require_evidence_acceptance":false,"baseline_effect_required":true,"effect_max_attempts":5,"effect_retry_minutes":60,"delegation":{"pmo_max_amount":null,"pmo_max_schedule_days":14,"currency":null,"kinds_always_committee":["gate_pmbok","gate_prince2"],"tolerance_pct":0},"channels":{"default":["in_app"]},"automation":{"auto_triage":true,"auto_notify":true,"auto_close_round":true,"auto_escalate":true,"auto_generate_tasks":true,"auto_follow_up":true,"auto_close_decision":true,"auto_escalate_exception":true,"auto_re_present":true,"auto_ack_escalation":true,"auto_effect_retry":true,"auto_baseline_effect":true},"connect_bridge":{"enabled":true,"allow_formal_meeting":true,"meeting_required":false,"default_provider":"none","meeting_duration_minutes":60,"invite_presenter":true,"invite_sponsor":true,"invite_observers":true,"invite_alternates_delegates":true,"minutes_as_evidence":true,"decision_alert_enabled":true,"external_alert_enabled":true,"alert_payload":"alert_link_only","alert_retry_days":7,"alert_channels":["webhook","email","chat","whatsapp","sms","telegram","custom"],"alert_events":["steering_decision","steering_decision_suspended"]},"version":0}'::jsonb,
   'Steering committee (migration 12340, item 11): global defaults; scoped overrides live in steering_committee_settings per party/portfolio/committee/project/decision kind/role.',
   now())
 ON CONFLICT (key) DO NOTHING;
+-- Backfill (act25): databases seeded before the veto/completeness keys keep
+-- their row under ON CONFLICT DO NOTHING, so merge in only the missing keys
+-- (top level and one level deep); every existing value wins unchanged.
+UPDATE public.settings SET value =
+  ('{"enabled":true,"quorum_pct":50,"quorum_min":2,"require_chair_for_quorum":true,"sponsor_votes":false,"secretary_votes":false,"require_pmo_review":true,"require_sponsor_review":false,"require_coi_declaration":true,"allow_delegation":true,"allow_alternate":true,"veto_enabled":true,"veto_roles":["chair"],"veto_delegable":false,"veto_requires_note":true,"veto_override_pct":null,"completeness":{"evidence_pinned":true,"deviation_summary":true,"risks":true,"options":true,"recommendation":true},"decision_due_days":14,"voting_deadline_days":7,"ack_deadline_days":3,"condition_due_days":30,"reminder_days_before":3,"escalate_after_days":3,"membership_warn_days":30,"sign_decision":true,"sign_minutes":true,"notify_members":true,"show_on_mobile":true,"meeting_mode":"async","assurance_level":1,"assurance_floor":0,"chair_weight":1,"tie_break":"none","vice_chair_can_decide":true,"prevent_self_approval":true,"coi_structural_block":true,"nonbinding_requires_quorum":false,"nonbinding_min_represented":1,"on_undecided":"re_present","max_voting_rounds":3,"require_evidence_acceptance":false,"baseline_effect_required":true,"effect_max_attempts":5,"effect_retry_minutes":60,"delegation":{"pmo_max_amount":null,"pmo_max_schedule_days":14,"currency":null,"kinds_always_committee":["gate_pmbok","gate_prince2"],"tolerance_pct":0},"channels":{"default":["in_app"]},"automation":{"auto_triage":true,"auto_notify":true,"auto_close_round":true,"auto_escalate":true,"auto_generate_tasks":true,"auto_follow_up":true,"auto_close_decision":true,"auto_escalate_exception":true,"auto_re_present":true,"auto_ack_escalation":true,"auto_effect_retry":true,"auto_baseline_effect":true},"connect_bridge":{"enabled":true,"allow_formal_meeting":true,"meeting_required":false,"default_provider":"none","meeting_duration_minutes":60,"invite_presenter":true,"invite_sponsor":true,"invite_observers":true,"invite_alternates_delegates":true,"minutes_as_evidence":true,"decision_alert_enabled":true,"external_alert_enabled":true,"alert_payload":"alert_link_only","alert_retry_days":7,"alert_channels":["webhook","email","chat","whatsapp","sms","telegram","custom"],"alert_events":["steering_decision","steering_decision_suspended"]},"version":0}'::jsonb || value)
+  || jsonb_build_object(
+    'completeness', '{"evidence_pinned":true,"deviation_summary":true,"risks":true,"options":true,"recommendation":true}'::jsonb
+      || coalesce(value -> 'completeness', '{}'::jsonb),
+    'automation', '{"auto_triage":true,"auto_notify":true,"auto_close_round":true,"auto_escalate":true,"auto_generate_tasks":true,"auto_follow_up":true,"auto_close_decision":true,"auto_escalate_exception":true,"auto_re_present":true,"auto_ack_escalation":true,"auto_effect_retry":true,"auto_baseline_effect":true}'::jsonb
+      || coalesce(value -> 'automation', '{}'::jsonb),
+    'delegation', '{"pmo_max_amount":null,"pmo_max_schedule_days":14,"currency":null,"kinds_always_committee":["gate_pmbok","gate_prince2"],"tolerance_pct":0}'::jsonb
+      || coalesce(value -> 'delegation', '{}'::jsonb),
+    'channels', '{"default":["in_app"]}'::jsonb || coalesce(value -> 'channels', '{}'::jsonb),
+    'connect_bridge', '{"enabled":true,"allow_formal_meeting":true,"meeting_required":false,"default_provider":"none","meeting_duration_minutes":60,"invite_presenter":true,"invite_sponsor":true,"invite_observers":true,"invite_alternates_delegates":true,"minutes_as_evidence":true,"decision_alert_enabled":true,"external_alert_enabled":true,"alert_payload":"alert_link_only","alert_retry_days":7,"alert_channels":["webhook","email","chat","whatsapp","sms","telegram","custom"],"alert_events":["steering_decision","steering_decision_suspended"]}'::jsonb
+      || coalesce(value -> 'connect_bridge', '{}'::jsonb))
+WHERE key = 'steering.committee';
 -- Scheduled server-side tick (JobsService hourly step); an admin can switch it
 -- off in Logs > Job runs like every other loop.
 DO $$ BEGIN
@@ -410,7 +426,7 @@ DECLARE out jsonb := coalesce(p_base, '{}'::jsonb); k text; v jsonb;
 BEGIN
   IF p_over IS NULL OR jsonb_typeof(p_over) <> 'object' THEN RETURN out; END IF;
   FOR k, v IN SELECT * FROM jsonb_each(p_over) LOOP
-    IF k IN ('delegation','automation','channels') AND jsonb_typeof(v) = 'object'
+    IF k IN ('delegation','automation','channels','completeness','connect_bridge') AND jsonb_typeof(v) = 'object'
        AND jsonb_typeof(out -> k) = 'object' THEN
       out := jsonb_set(out, ARRAY[k], (out -> k) || v);
     ELSE
@@ -1077,7 +1093,7 @@ END $$;
 CREATE OR REPLACE FUNCTION steering_settings_save(p_body jsonb, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
 DECLARE a uuid := public.app_actor(); cfg jsonb := coalesce(p_body->'config','{}'::jsonb);
-  layer text; parent jsonb; k text; loosened text[] := '{}'; sid uuid; before_cfg jsonb;
+  layer text; parent jsonb; k text; sub text; loosened text[] := '{}'; sid uuid; before_cfg jsonb;
   higher_tighter text[] := ARRAY['quorum_pct','quorum_min','assurance_level','assurance_floor','chair_weight','nonbinding_min_represented'];
   lower_tighter text[] := ARRAY['decision_due_days','voting_deadline_days','ack_deadline_days','condition_due_days','escalate_after_days','membership_warn_days','max_voting_rounds'];
   true_tighter text[] := ARRAY['require_chair_for_quorum','require_pmo_review','require_sponsor_review','require_coi_declaration','sign_decision','sign_minutes','prevent_self_approval','coi_structural_block','nonbinding_requires_quorum','baseline_effect_required','require_evidence_acceptance','veto_enabled','veto_requires_note'];
@@ -1109,6 +1125,13 @@ BEGIN
         SELECT 1 FROM jsonb_array_elements_text(coalesce(parent->'veto_roles', '["chair"]'::jsonb)) pr
          WHERE NOT (cfg->'veto_roles' @> to_jsonb(pr)))
       THEN loosened := loosened || ARRAY['veto_roles']; END IF;
+    IF k = 'completeness' AND jsonb_typeof(cfg -> 'completeness') = 'object' THEN
+      FOR sub IN SELECT jsonb_object_keys(cfg -> 'completeness') LOOP
+        IF coalesce((parent -> 'completeness' ->> sub)::boolean, true)
+           AND NOT coalesce((cfg -> 'completeness' ->> sub)::boolean, true)
+          THEN loosened := loosened || ARRAY['completeness.' || sub]; END IF;
+      END LOOP;
+    END IF;
     IF k = 'delegation' THEN
       IF (cfg->'delegation'->>'pmo_max_amount') IS NOT NULL AND (parent->'delegation'->>'pmo_max_amount') IS NOT NULL
          AND (cfg->'delegation'->>'pmo_max_amount')::numeric > (parent->'delegation'->>'pmo_max_amount')::numeric
@@ -1296,14 +1319,27 @@ BEGIN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
   cfg := public.steering_cfg_of(s.id);
   IF lvl = 'pmo' AND p_body->>'outcome' = 'pass' THEN
-    IF s.deviation_summary = '' OR s.risks_summary = '' OR s.options_summary = '' OR s.recommendation = ''
-       OR NOT EXISTS (SELECT 1 FROM public.steering_evidence WHERE submission_id = p_submission AND status = 'current') THEN
+    -- Completeness keys (act25): only fields still switched on can block.
+    IF (coalesce((cfg -> 'completeness' ->> 'deviation_summary')::boolean, true) AND s.deviation_summary = '')
+       OR (coalesce((cfg -> 'completeness' ->> 'risks')::boolean, true) AND s.risks_summary = '')
+       OR (coalesce((cfg -> 'completeness' ->> 'options')::boolean, true) AND s.options_summary = '')
+       OR (coalesce((cfg -> 'completeness' ->> 'recommendation')::boolean, true) AND s.recommendation = '')
+       OR (coalesce((cfg -> 'completeness' ->> 'evidence_pinned')::boolean, true)
+           AND NOT EXISTS (SELECT 1 FROM public.steering_evidence WHERE submission_id = p_submission AND status = 'current')) THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','file_incomplete',
         'deficiencies', (SELECT coalesce(jsonb_agg(x), '[]'::jsonb) FROM unnest(ARRAY[
-          CASE WHEN s.deviation_summary = '' THEN 'deviation_summary' END,
-          CASE WHEN s.risks_summary = '' THEN 'risks' END,
-          CASE WHEN s.options_summary = '' THEN 'options' END,
-          CASE WHEN s.recommendation = '' THEN 'recommendation' END]) AS x WHERE x IS NOT NULL)));
+          CASE WHEN coalesce((cfg -> 'completeness' ->> 'deviation_summary')::boolean, true)
+                    AND s.deviation_summary = '' THEN 'deviation_summary' END,
+          CASE WHEN coalesce((cfg -> 'completeness' ->> 'risks')::boolean, true)
+                    AND s.risks_summary = '' THEN 'risks' END,
+          CASE WHEN coalesce((cfg -> 'completeness' ->> 'options')::boolean, true)
+                    AND s.options_summary = '' THEN 'options' END,
+          CASE WHEN coalesce((cfg -> 'completeness' ->> 'recommendation')::boolean, true)
+                    AND s.recommendation = '' THEN 'recommendation' END,
+          CASE WHEN coalesce((cfg -> 'completeness' ->> 'evidence_pinned')::boolean, true)
+                    AND NOT EXISTS (SELECT 1 FROM public.steering_evidence
+                                     WHERE submission_id = p_submission AND status = 'current')
+               THEN 'evidence_pinned' END]) AS x WHERE x IS NOT NULL)));
     END IF;
   END IF;
   nxt := CASE WHEN p_body->>'outcome' IN ('return','advice') THEN 'returned'
@@ -1351,6 +1387,11 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail','no such submission')); END IF;
   IF s.stage <> 'committee' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','voting opens only at committee stage')); END IF;
   cfg := public.steering_cfg_of(s.id);
+  -- Disabling the committee mid-round stops voting at once (act25).
+  IF NOT coalesce((cfg->>'enabled')::boolean, true)
+     OR NOT EXISTS (SELECT 1 FROM public.steering_committees WHERE id = s.committee_id AND enabled) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','committee_disabled'));
+  END IF;
   IF s.voting_deadline IS NOT NULL AND now() > s.voting_deadline THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','voting_deadline_passed',
       'voting_deadline', s.voting_deadline, 'round', s.voting_round));
@@ -1702,6 +1743,12 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail','no such submission')); END IF;
   IF s.stage <> 'committee' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','decision only at committee stage')); END IF;
   cfg := public.steering_cfg_of(s.id);
+  -- Disabling the committee mid-round stops deciding at once (act25); an
+  -- idempotent replay above still returns the already-recorded decision.
+  IF NOT coalesce((cfg->>'enabled')::boolean, true)
+     OR NOT EXISTS (SELECT 1 FROM public.steering_committees WHERE id = s.committee_id AND enabled) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','committee_disabled'));
+  END IF;
   SELECT role INTO decider_role FROM public.steering_committee_members
    WHERE committee_id = s.committee_id AND user_id = a AND status = 'active'
      AND term_start <= current_date AND (term_end IS NULL OR term_end >= current_date)
@@ -2463,11 +2510,16 @@ BEGIN
     cfg := public.steering_cfg_of(r.id);
     IF coalesce((cfg->'automation'->>'auto_triage')::boolean, true) THEN
       defs := ARRAY[]::text[];
-      IF r.deviation_summary = '' THEN defs := defs || ARRAY['deviation_summary']; END IF;
-      IF r.risks_summary = '' THEN defs := defs || ARRAY['risks']; END IF;
-      IF r.options_summary = '' THEN defs := defs || ARRAY['options']; END IF;
-      IF r.recommendation = '' THEN defs := defs || ARRAY['recommendation']; END IF;
-      IF NOT EXISTS (SELECT 1 FROM public.steering_evidence WHERE submission_id = r.id AND status = 'current')
+      IF coalesce((cfg -> 'completeness' ->> 'deviation_summary')::boolean, true)
+         AND r.deviation_summary = '' THEN defs := defs || ARRAY['deviation_summary']; END IF;
+      IF coalesce((cfg -> 'completeness' ->> 'risks')::boolean, true)
+         AND r.risks_summary = '' THEN defs := defs || ARRAY['risks']; END IF;
+      IF coalesce((cfg -> 'completeness' ->> 'options')::boolean, true)
+         AND r.options_summary = '' THEN defs := defs || ARRAY['options']; END IF;
+      IF coalesce((cfg -> 'completeness' ->> 'recommendation')::boolean, true)
+         AND r.recommendation = '' THEN defs := defs || ARRAY['recommendation']; END IF;
+      IF coalesce((cfg -> 'completeness' ->> 'evidence_pinned')::boolean, true)
+         AND NOT EXISTS (SELECT 1 FROM public.steering_evidence WHERE submission_id = r.id AND status = 'current')
         THEN defs := defs || ARRAY['evidence_pinned']; END IF;
       IF array_length(defs, 1) IS NULL THEN
         IF coalesce((cfg->>'require_sponsor_review')::boolean,false) THEN
@@ -3187,6 +3239,7 @@ VALUES ('steering_connect_bridge_applied', 'setting', 'steering.committee',
 CREATE OR REPLACE FUNCTION steering_activation_test() RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
 DECLARE a uuid := public.app_actor(); committees int; enabled_committees int; chairs int; pending int;
+  reasons text[] := '{}';
 BEGIN
   IF a IS NULL OR NOT public.app_can('settings','edit') THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT count(*), count(*) FILTER (WHERE enabled) INTO committees, enabled_committees FROM public.steering_committees;
@@ -3195,16 +3248,16 @@ BEGIN
    WHERE c.enabled AND m.role = 'chair' AND m.status = 'active'
      AND m.term_start <= current_date AND (m.term_end IS NULL OR m.term_end >= current_date);
   SELECT count(*) INTO pending FROM public.steering_submissions WHERE stage = 'committee';
+  -- Real reasons, shown on the screen also when ok=false (act25).
+  IF committees = 0 THEN reasons := reasons || ARRAY['no_committee']; END IF;
+  IF committees > 0 AND enabled_committees = 0 THEN reasons := reasons || ARRAY['no_enabled_committee']; END IF;
+  IF enabled_committees > 0 AND chairs < enabled_committees
+    THEN reasons := reasons || ARRAY['enabled_committee_without_active_chair']; END IF;
   RETURN jsonb_build_object(
     'ok', enabled_committees > 0 AND chairs >= enabled_committees,
+    'reasons', to_jsonb(reasons),
     'committees', committees, 'enabled_committees', enabled_committees,
     'active_chairs', chairs, 'pending_at_committee', pending,
-    'report_ready', true,
-    'open_follow_up_actions', (SELECT count(*) FROM public.steering_actions
-      WHERE status IN ('open','overdue','escalated')),
-    'risk_escalations', (SELECT count(*) FROM public.steering_submissions
-      WHERE stage NOT IN ('decided','withdrawn')
-        AND (kind = 'risk' OR escalated_level > 0)),
     'report_ready', true,
     'open_follow_up_actions', (SELECT count(*) FROM public.steering_actions
       WHERE status IN ('open','overdue','escalated')),
@@ -3234,8 +3287,46 @@ BEGIN
   RETURN jsonb_build_object('wiped', true, 'deactivated', true, 'settings_rows', wiped,
     'note', 'External alert configuration cleared; committee, decisions and evidence are kept. The outbound destination secret is wiped in outbound settings.');
 END $$;
+-- Clear a committee from the screen (act25): scoped settings are deleted and
+-- the committee is disabled; only a committee with no submissions at all is
+-- deleted outright. Historical submissions, decisions and evidence are kept.
+CREATE OR REPLACE FUNCTION steering_committee_clear(p_committee uuid, p_reason text) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE a uuid := public.app_actor(); subs int; decs int; ev int; wiped int; deleted boolean := false;
+BEGIN
+  IF a IS NULL OR NOT public.app_can('settings','edit') THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_committee IS NULL OR NOT EXISTS (SELECT 1 FROM public.steering_committees WHERE id = p_committee) THEN
+    PERFORM public.wf_err('not_found', jsonb_build_object('detail','no such committee'));
+  END IF;
+  SELECT count(*) INTO subs FROM public.steering_submissions WHERE committee_id = p_committee;
+  SELECT count(*) INTO decs FROM public.steering_decisions d
+    JOIN public.steering_submissions s ON s.id = d.submission_id WHERE s.committee_id = p_committee;
+  SELECT count(*) INTO ev FROM public.steering_evidence e
+    JOIN public.steering_submissions s ON s.id = e.submission_id WHERE s.committee_id = p_committee;
+  DELETE FROM public.steering_committee_settings WHERE committee_id = p_committee;
+  GET DIAGNOSTICS wiped = ROW_COUNT;
+  INSERT INTO public.steering_settings_history (settings_id, committee_id, scope, before_config, after_config, actor_id, reason)
+  VALUES (NULL, p_committee, jsonb_build_object('layer','committee_clear'), NULL, '{}'::jsonb, a, btrim(p_reason));
+  IF subs = 0 THEN
+    DELETE FROM public.steering_committees WHERE id = p_committee;
+    deleted := true;
+  ELSE
+    UPDATE public.steering_committees SET enabled = false, updated_at = now() WHERE id = p_committee;
+  END IF;
+  PERFORM public.steering_event(NULL, CASE WHEN deleted THEN NULL ELSE p_committee END, a, 'committee_cleared',
+    jsonb_build_object('committee_id', p_committee, 'deleted', deleted, 'settings_rows', wiped,
+      'submissions_kept', subs, 'decisions_kept', decs, 'evidence_kept', ev));
+  PERFORM public.log_audit_write('steering_committee_clear','steering_committee',p_committee::text,
+    '{}'::jsonb, jsonb_build_object('deleted', deleted, 'settings_rows', wiped,
+      'submissions_kept', subs, 'decisions_kept', decs, 'evidence_kept', ev), btrim(p_reason));
+  RETURN jsonb_build_object('wiped', true, 'committee_deleted', deleted,
+    'committee_disabled', NOT deleted, 'settings_rows', wiped,
+    'submissions_kept', subs, 'decisions_kept', decs, 'evidence_kept', ev,
+    'note', 'Committee settings cleared; historical submissions, decisions and evidence are kept.');
+END $$;
 DO $$ DECLARE f text; BEGIN
-  FOREACH f IN ARRAY ARRAY['steering_activation_test()','steering_activation_wipe(text)'] LOOP
+  FOREACH f IN ARRAY ARRAY['steering_activation_test()','steering_activation_wipe(text)','steering_committee_clear(uuid,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);

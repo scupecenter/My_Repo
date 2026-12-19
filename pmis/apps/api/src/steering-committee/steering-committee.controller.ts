@@ -28,4 +28,5 @@ export class SteeringCommitteeController {
   @Post("tick") @HttpCode(200) tick(@Auth() a: AuthContext) { return this.svc.tick(a); }
   @Post("activation-test") @HttpCode(200) activationTest(@Auth() a: AuthContext) { return this.svc.activationTest(a); }
   @Post("activation-wipe") @HttpCode(200) activationWipe(@Auth() a: AuthContext, @Body() b: unknown) { return this.svc.activationWipe(a, b); }
+  @Post("committee-clear") @HttpCode(200) committeeClear(@Auth() a: AuthContext, @Body() b: unknown) { return this.svc.committeeClear(a, b); }
 }

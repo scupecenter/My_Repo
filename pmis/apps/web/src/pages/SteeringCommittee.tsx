@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSteeringCommittee, useSteeringOps, type SteeringSubmission } from '@/api/steeringCommittee';
+import { useSteeringCommittee, useSteeringOps, type SteeringActivationTest, type SteeringCommitteeClear, type SteeringSubmission } from '@/api/steeringCommittee';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, QueryFallback } from '@/components/States';
@@ -46,6 +46,10 @@ export function SteeringCommittee() {
     scope_kind: string; project_code: string; party_key: string; enabled: boolean; members: MemberDraft[] }>(null);
   const [cfgDraft, setCfgDraft] = useState<null | Record<string, unknown>>(null);
   const [alertEvents, setAlertEvents] = useState<string[] | null>(null);
+  // Real activation-test result (ok=false and its reasons shown as returned)
+  // and the committee-clear outcome; neither is replaced by a success toast.
+  const [activationResult, setActivationResult] = useState<SteeringActivationTest | null>(null);
+  const [clearResult, setClearResult] = useState<SteeringCommitteeClear | null>(null);
   // Inbox intake (PMO40): the presenter/PMO raises a file to the committee
   // from this screen; the existing submit door computes delegation routing,
   // notifies the next level with a link and auto-triages completeness.
@@ -86,9 +90,26 @@ export function SteeringCommittee() {
         <span className="chip">{L('Quorum', 'النصاب')}: {represented}/{needed} ({L('seats', 'مقاعد')} {seats.length})</span>
         <span className="chip">{represented >= needed ? L('Quorum met', 'النصاب مكتمل') : L('Quorum not met', 'النصاب غير مكتمل')}</span>
         <button type="button" className="btn" data-testid="steering-activation-test"
-          onClick={() => void run(ops.activationTest.mutateAsync(), L('Committee activation test done.', 'تم اختبار تفعيل اللجنة.'))}>
+          onClick={() => void (async () => {
+            try { setActivationResult(await ops.activationTest.mutateAsync()); }
+            catch (e) { setActivationResult(null); toast(errText(e, t)); }
+          })()}>
           {L('Test activation', 'اختبار التفعيل')}
         </button>
+        {committee && (
+          <button type="button" className="btn" data-testid="steering-committee-clear"
+            onClick={() => needReason() && void (async () => {
+              try {
+                const r = await ops.committeeClear.mutateAsync({ reason, committee_id: committee.id });
+                setClearResult(r); setCfgDraft(null); setSetup(null);
+                toast(r.committee_deleted
+                  ? L('Committee deleted (it had no submissions).', 'حُذفت اللجنة (لم يكن لها ملفات).')
+                  : L('Committee settings cleared and committee disabled; history kept.',
+                      'مُسحت إعدادات اللجنة وعُطّلت؛ وبقي التاريخ.'));
+              } catch (e) { toast(errText(e, t)); }
+            })()}>
+            {L('Clear committee / settings', 'مسح اللجنة / إعداداتها')}
+          </button>)}
         <button type="button" className="btn" data-testid="steering-activation-wipe"
           onClick={() => needReason() && void run(ops.activationWipe.mutateAsync({ reason }), L('External alert configuration wiped and deactivated.', 'مُسح إعداد التنبيه الخارجي وأُوقف.'))}>
           {L('Wipe external alert', 'مسح التنبيه الخارجي')}
@@ -98,6 +119,49 @@ export function SteeringCommittee() {
           {L('Run reminders / escalation', 'تشغيل التذكير والتصعيد')}
         </button>
       </div>
+
+      {activationResult && (
+        <section className="card p-4" data-testid="steering-activation-result">
+          <h2 className="font-semibold">{L('Activation test result', 'نتيجة اختبار التفعيل')}:{' '}
+            <span data-testid="steering-activation-ok">{activationResult.ok
+              ? L('ready (ok)', 'جاهزة (ناجح)') : L('not ready (ok=false)', 'غير جاهزة (ok=false)')}</span></h2>
+          {!!activationResult.reasons?.length && (
+            <ul className="mt-1 list-disc ps-5 text-sm" data-testid="steering-activation-reasons">
+              {activationResult.reasons.map((r) => (
+                <li key={r}>{{
+                  no_committee: L('No committee exists yet — create and activate it below.',
+                    'لا لجنة بعد — أنشئها وفعّلها أدناه.'),
+                  no_enabled_committee: L('No enabled committee — enable the committee in setup/settings.',
+                    'لا لجنة مفعّلة — فعّل اللجنة من الإعداد/الإعدادات.'),
+                  enabled_committee_without_active_chair: L('An enabled committee has no active chair in term.',
+                    'لجنة مفعّلة بلا رئيس نشط ضمن مدته.'),
+                }[r] ?? r}</li>))}
+            </ul>)}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <span className="chip">{L('Committees', 'اللجان')}: {activationResult.committees}</span>
+            <span className="chip">{L('Enabled', 'المفعّلة')}: {activationResult.enabled_committees}</span>
+            <span className="chip">{L('Active chairs', 'الرؤساء النشطون')}: {activationResult.active_chairs}</span>
+            <span className="chip">{L('Pending at committee', 'المعلّق لدى اللجنة')}: {activationResult.pending_at_committee}</span>
+            {activationResult.open_follow_up_actions != null && (
+              <span className="chip">{L('Open follow-up', 'متابعة مفتوحة')}: {activationResult.open_follow_up_actions}</span>)}
+            {activationResult.risk_escalations != null && (
+              <span className="chip">{L('Risk escalations', 'تصعيد المخاطر')}: {activationResult.risk_escalations}</span>)}
+            {activationResult.tested_at && (
+              <span className="chip">{L('Tested at', 'وقت الاختبار')}: {activationResult.tested_at.slice(0, 19).replace('T', ' ')}</span>)}
+          </div>
+        </section>)}
+      {clearResult && (
+        <section className="card p-4" data-testid="steering-clear-result">
+          <p className="text-sm">
+            {clearResult.committee_deleted
+              ? L('Committee deleted; it had no submissions.', 'حُذفت اللجنة؛ لم يكن لها ملفات.')
+              : L('Committee disabled and its settings cleared.', 'عُطّلت اللجنة ومُسحت إعداداتها.')}
+            {' '}{L('Settings rows cleared', 'صفوف إعدادات مُسحت')}: {clearResult.settings_rows}
+            {' · '}{L('submissions kept', 'ملفات باقية')}: {clearResult.submissions_kept}
+            {' · '}{L('decisions kept', 'قرارات باقية')}: {clearResult.decisions_kept}
+            {' · '}{L('evidence kept', 'أدلة باقية')}: {clearResult.evidence_kept}
+          </p>
+        </section>)}
 
       {d.report && (
         <section className="card p-4" data-testid="steering-report">
@@ -194,6 +258,14 @@ export function SteeringCommittee() {
           ? (deleg.kinds_always_committee as string[]) : [];
         const toggleDelegKind = (kind: string, on: boolean) => setDeleg('kinds_always_committee',
           on ? [...delegKinds, kind] : delegKinds.filter((k) => k !== kind));
+        // Completeness keys + automation switches (act25): nested settings
+        // merged leaf by leaf by the same settings door (SQL steering_cfg_merge).
+        const completeness = (cfgd.completeness ?? {}) as Record<string, unknown>;
+        const setCompleteness = (k: string, v: boolean) =>
+          setCfg('completeness', { ...completeness, [k]: v });
+        const automation = (cfgd.automation ?? {}) as Record<string, unknown>;
+        const setAutomation = (k: string, v: boolean) =>
+          setCfg('automation', { ...automation, [k]: v });
         const boolField = (k: string, en: string, arText: string, def = false) => (
           <label key={k} className="flex items-center gap-1 text-xs">
             <input type="checkbox" checked={Boolean(cfgd[k] ?? def)} data-testid={`steering-cfg-${k}`}
@@ -338,6 +410,85 @@ export function SteeringCommittee() {
                     {['async', 'virtual', 'hybrid', 'physical'].map((v) => <option key={v} value={v}>{v}</option>)}
                   </select>
                 </label>
+                <label className="text-xs">{L('Chair weight', 'وزن صوت الرئيس')}
+                  <input type="number" min={1} max={10} step="0.5" className="input ms-1 w-20"
+                    data-testid="steering-cfg-chair_weight"
+                    value={Number(cfgd.chair_weight ?? 1)}
+                    onChange={(e) => setCfg('chair_weight', Number(e.target.value))} />
+                </label>
+                <label className="text-xs">{L('Tie break', 'كسر التعادل')}
+                  <select className="input ms-1" data-testid="steering-cfg-tie_break"
+                    value={String(cfgd.tie_break ?? 'none')}
+                    onChange={(e) => setCfg('tie_break', e.target.value)}>
+                    <option value="none">{L('none — stays undecided', 'لا كسر — يبقى غير محسوم')}</option>
+                    <option value="chair">{L('chair decides the tie', 'الرئيس يحسم التعادل')}</option>
+                  </select>
+                </label>
+                {numField('max_voting_rounds', 'Max voting rounds', 'أقصى جولات تصويت')}
+                <label className="text-xs">{L('When undecided', 'عند عدم الحسم')}
+                  <select className="input ms-1" data-testid="steering-cfg-on_undecided"
+                    value={String(cfgd.on_undecided ?? 're_present')}
+                    onChange={(e) => setCfg('on_undecided', e.target.value)}>
+                    <option value="re_present">{L('re-present (new round)', 'إعادة عرض (جولة جديدة)')}</option>
+                    <option value="escalate">{L('escalate', 'تصعيد')}</option>
+                    <option value="close_undecided">{L('close undecided', 'إغلاق بلا حسم')}</option>
+                  </select>
+                </label>
+                {boolField('prevent_self_approval', 'Prevent self-approval', 'منع الاعتماد الذاتي', true)}
+                {boolField('coi_structural_block', 'Structural COI block (presenter cannot vote)',
+                  'حظر تعارض هيكلي (المقدم لا يصوت)', true)}
+                {boolField('nonbinding_requires_quorum', 'Advice requires quorum',
+                  'المشورة تلزم نصابًا')}
+                {numField('nonbinding_min_represented', 'Advice min represented', 'حد تمثيل المشورة الأدنى')}
+                {boolField('require_evidence_acceptance', 'Evidence acceptance required to close',
+                  'قبول الدليل إلزامي للإغلاق')}
+                {numField('ack_deadline_days', 'Acknowledgement deadline days', 'أيام مهلة الإقرار')}
+                {numField('membership_warn_days', 'Membership expiry warning days', 'أيام التنبيه قبل انتهاء العضوية')}
+              </div>
+              <div className="space-y-2 border-t border-line pt-2" data-testid="steering-completeness-form">
+                <h4 className="text-sm font-semibold">
+                  {L('File completeness — mandatory fields', 'اكتمال الملف — الحقول الإلزامية')}</h4>
+                <p className="text-xs text-mute">
+                  {L('A switched-off field no longer returns the file as deficient in PMO review or auto-triage.',
+                    'الحقل المعطّل لا يعود بالملف ناقصًا في مراجعة PMO أو الفرز التلقائي.')}</p>
+                <div className="flex flex-wrap gap-3">
+                  {([
+                    ['evidence_pinned', 'Pinned evidence (version + fingerprint)', 'دليل مثبت (نسخة + بصمة)'],
+                    ['deviation_summary', 'Deviation summary', 'ملخص الانحراف'],
+                    ['risks', 'Risks', 'المخاطر'],
+                    ['options', 'Options', 'الخيارات'],
+                    ['recommendation', 'Recommendation', 'التوصية'],
+                  ] as Array<[string, string, string]>).map(([k, en, arText]) => (
+                    <label key={k} className="flex items-center gap-1 text-xs">
+                      <input type="checkbox" checked={completeness[k] !== false}
+                        data-testid={`steering-cfg-completeness-${k}`}
+                        onChange={(e) => setCompleteness(k, e.target.checked)} />{L(en, arText)}
+                    </label>))}
+                </div>
+              </div>
+              <div className="space-y-2 border-t border-line pt-2" data-testid="steering-automation-form">
+                <h4 className="text-sm font-semibold">{L('Automation', 'الأتمتة')}</h4>
+                <div className="flex flex-wrap gap-3">
+                  {([
+                    ['auto_triage', 'Auto-triage completeness', 'فرز الاكتمال تلقائيًا'],
+                    ['auto_notify', 'Auto-notify', 'إشعار تلقائي'],
+                    ['auto_close_round', 'Auto-close expired round', 'إغلاق الجولة المنتهية تلقائيًا'],
+                    ['auto_escalate', 'Auto-escalate', 'تصعيد تلقائي'],
+                    ['auto_generate_tasks', 'Auto-generate condition tasks', 'توليد مهام الشروط تلقائيًا'],
+                    ['auto_follow_up', 'Auto follow-up', 'متابعة تلقائية'],
+                    ['auto_close_decision', 'Auto-close decision', 'إغلاق القرار تلقائيًا'],
+                    ['auto_escalate_exception', 'Auto-escalate exception', 'تصعيد الاستثناء تلقائيًا'],
+                    ['auto_re_present', 'Auto re-present undecided', 'إعادة عرض غير المحسوم تلقائيًا'],
+                    ['auto_ack_escalation', 'Auto-escalate late acknowledgement', 'تصعيد الإقرار المتأخر تلقائيًا'],
+                    ['auto_effect_retry', 'Auto-retry effects', 'إعادة إيصال الأثر تلقائيًا'],
+                    ['auto_baseline_effect', 'Auto baseline effect', 'أثر خط الأساس تلقائيًا'],
+                  ] as Array<[string, string, string]>).map(([k, en, arText]) => (
+                    <label key={k} className="flex items-center gap-1 text-xs">
+                      <input type="checkbox" checked={automation[k] !== false}
+                        data-testid={`steering-cfg-automation-${k}`}
+                        onChange={(e) => setAutomation(k, e.target.checked)} />{L(en, arText)}
+                    </label>))}
+                </div>
               </div>
               <div className="space-y-2 border-t border-line pt-2" data-testid="steering-delegation-limits">
                 <h4 className="text-sm font-semibold">

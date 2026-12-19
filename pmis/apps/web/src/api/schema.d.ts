@@ -42397,7 +42397,7 @@ export interface paths {
         put?: never;
         /**
          * Committee activation test
-         * @description Quota 3: internal committee above PMO; external secret stays in outbound settings.
+         * @description Quota 3: internal committee above PMO; external secret stays in outbound settings. The real result is returned as-is, including ok=false with reasons (no_committee, no_enabled_committee, enabled_committee_without_active_chair), counts and resolved settings; the screen shows it verbatim.
          */
         post: operations["steeringActivationTest"];
         delete?: never;
@@ -42426,6 +42426,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/steering-committee/committee-clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear a committee and its settings from the screen, keeping history
+         * @description Act25. Settings admin edit plus step-up and a reason. The committee scoped settings rows are deleted; a committee with submissions is disabled and kept with its historical submissions, decisions and evidence, and only a committee with no submissions is deleted outright. Disabling a committee also stops voting and deciding mid-round (committee_disabled in the SQL vote/decide doors).
+         */
+        post: operations["steeringCommitteeClear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/steering-committee/settings": {
         parameters: {
             query?: never;
@@ -42436,7 +42456,7 @@ export interface paths {
         get?: never;
         /**
          * Save steering committee settings at one layer over the global defaults (admin, step-up, reason)
-         * @description 0.15.12340. Flexible per committee, project, party, decision kind and role over global defaults: quorum, delegation and alternate rules, deadlines, signing, meeting mode, assurance, self-approval and conflict-of-interest blocks, automation switches and the Connect bridge (meeting_required stays false and the external alert stays alert and link only). Settings admin edit plus step-up; the answer is the refreshed screen.
+         * @description 0.15.12340. Flexible per committee, project, party, decision kind and role over global defaults: quorum, delegation and alternate rules, deadlines, signing, meeting mode, assurance, self-approval and conflict-of-interest blocks, chair weight and tie break, voting rounds and undecided handling, acknowledgement and membership-warning deadlines, per-field file completeness keys (evidence_pinned, deviation_summary, risks, options, recommendation), automation switches (auto_triage and the rest) and the Connect bridge (meeting_required stays false and the external alert stays alert and link only). Settings admin edit plus step-up; the answer is the refreshed screen.
          */
         put: operations["putSteeringCommitteeSettings"];
         post?: never;
@@ -145756,6 +145776,40 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    steeringCommitteeClear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** Format: uuid */
+                    committee_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     putSteeringCommitteeSettings: {

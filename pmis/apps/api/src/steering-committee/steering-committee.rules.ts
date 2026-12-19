@@ -29,6 +29,13 @@ export const AUTOMATION_FLAGS = [
   "auto_ack_escalation", "auto_effect_retry", "auto_baseline_effect",
 ] as const;
 type AutomationFlag = (typeof AUTOMATION_FLAGS)[number];
+/** Completeness keys (act25): one switch per mandatory file field. A field
+ *  switched off is not a deficiency in PMO review or auto-triage. */
+export const COMPLETENESS_FIELDS = [
+  "evidence_pinned", "deviation_summary", "risks", "options", "recommendation",
+] as const;
+export type CompletenessField = (typeof COMPLETENESS_FIELDS)[number];
+export type CompletenessSettings = Record<CompletenessField, boolean>;
 
 export interface SteeringSettings {
   enabled: boolean;
@@ -91,6 +98,7 @@ export interface SteeringSettings {
   };
   channels: Record<string, unknown>;
   automation: Record<AutomationFlag, boolean>;
+  completeness: CompletenessSettings;
 }
 /**
  * Connect bridge (batch E): the decision file and its quorum round may link
@@ -158,6 +166,10 @@ const DEFAULT_STEERING_SETTINGS: SteeringSettings = {
     auto_escalate_exception: true, auto_re_present: true, auto_ack_escalation: true,
     auto_effect_retry: true, auto_baseline_effect: true,
   },
+  completeness: {
+    evidence_pinned: true, deviation_summary: true, risks: true,
+    options: true, recommendation: true,
+  },
 };
 function mergeSettings(base: SteeringSettings, over: Partial<SteeringSettings>): SteeringSettings {
   const out: SteeringSettings = {
@@ -165,6 +177,7 @@ function mergeSettings(base: SteeringSettings, over: Partial<SteeringSettings>):
     delegation: { ...base.delegation, ...(over.delegation ?? {}) },
     channels: { ...base.channels, ...(over.channels ?? {}) },
     automation: { ...base.automation, ...(over.automation ?? {}) },
+    completeness: { ...base.completeness, ...(over.completeness ?? {}) },
     connect_bridge: { ...base.connect_bridge, ...(over.connect_bridge ?? {}), meeting_required: false, alert_payload: "alert_link_only" },
   };
   return out;
@@ -223,6 +236,10 @@ export function loosenedKeys(parent: SteeringSettings, next: Partial<SteeringSet
       || (parent.veto_override_pct != null && next.veto_override_pct != null
         && next.veto_override_pct < parent.veto_override_pct))) out.push("veto_override_pct");
   if (next.veto_roles !== undefined && parent.veto_roles.some((r) => !next.veto_roles!.includes(r))) out.push("veto_roles");
+  // Completeness loosening: dropping a mandatory file field at a lower scope.
+  for (const f of COMPLETENESS_FIELDS) {
+    if (next.completeness?.[f] === false && parent.completeness[f] === true) out.push(`completeness.${f}`);
+  }
   return out;
 }
 
@@ -509,8 +526,17 @@ export function responseActivates(_kind: ResponseKind): boolean {
   return false;
 }
 export interface Completeness { evidence_pinned: boolean; deviation_summary: boolean; risks: boolean; options: boolean; recommendation: boolean }
-export function completenessDeficiencies(c: Completeness): string[] {
-  return (Object.keys(c) as Array<keyof Completeness>).filter((k) => !c[k]);
+export function completenessDeficiencies(
+  c: Completeness, required?: Partial<CompletenessSettings> | null,
+): string[] {
+  return COMPLETENESS_FIELDS.filter((k) => required?.[k] !== false && !c[k]);
+}
+/** Disabling the committee (row or settings switch) mid-round stops voting
+ *  and deciding at once; the SQL vote/decide doors enforce the same check. */
+export function votingBlockedError(
+  cfg: Pick<SteeringSettings, "enabled">, committeeEnabled: boolean,
+): "committee_disabled" | null {
+  return committeeEnabled && cfg.enabled ? null : "committee_disabled";
 }
 
 /** Bridge settings that would contradict the contract are refused, never

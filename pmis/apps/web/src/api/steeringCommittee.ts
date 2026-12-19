@@ -132,6 +132,18 @@ interface SteeringScreen {
   selected_submission_id?: string | null;
   committees: SteeringCommitteeRow[]; submissions: SteeringSubmission[];
 }
+/** Real activation-test result, shown as-is including ok=false + reasons. */
+export interface SteeringActivationTest {
+  ok: boolean; reasons?: string[]; committees: number; enabled_committees: number;
+  active_chairs: number; pending_at_committee: number; report_ready?: boolean;
+  open_follow_up_actions?: number; risk_escalations?: number;
+  settings?: Record<string, unknown>; tested_at?: string;
+}
+export interface SteeringCommitteeClear {
+  wiped: boolean; committee_deleted: boolean; committee_disabled: boolean;
+  settings_rows: number; submissions_kept: number; decisions_kept: number;
+  evidence_kept: number; note?: string;
+}
 const KEY = ['steering-committee'] as const;
 export const useSteeringCommittee = (submissionId?: string | null) => useQuery({
   queryKey: [...KEY, submissionId ?? 'all'] as const, retry: false,
@@ -174,7 +186,10 @@ export function useSteeringOps() {
       mutationFn: ({ id, body }) => api.post(`/steering-committee/submissions/${id}/effects/retry`, { body }), ...opts }),
     tick: useMutation<Record<string, number>, ApiError, void>({
       mutationFn: () => api.post('/steering-committee/tick', { body: {} }), ...opts }),
-    activationTest: useMutation({ mutationFn: () => api.post('/steering-committee/activation-test', { body: {} }), ...opts }),
+    activationTest: useMutation<SteeringActivationTest, ApiError, void>({
+      mutationFn: () => api.post('/steering-committee/activation-test', { body: {} }), ...opts }),
     activationWipe: useMutation({ mutationFn: (body: { reason: string }) => api.post('/steering-committee/activation-wipe', { body }), ...opts }),
+    committeeClear: useMutation<SteeringCommitteeClear, ApiError, { reason: string; committee_id: string }>({
+      mutationFn: (body) => api.post('/steering-committee/committee-clear', { body }), ...opts }),
   };
 }

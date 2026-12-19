@@ -333,7 +333,16 @@ export const pmoHandlers = [
   http.put(`${B}/steering-committee/settings`, async ({ request }) => {
     const b = (await request.json()) as SteeringRow;
     const bad = steeringReason(b); if (bad) return bad;
-    steeringSettings = { ...steeringSettings, ...((b.config as SteeringRow | undefined) ?? {}) };
+    const cfgIn = (b.config as SteeringRow | undefined) ?? {};
+    const prevSettings = steeringSettings;
+    steeringSettings = { ...prevSettings, ...cfgIn };
+    // Nested settings merge leaf by leaf, like the SQL steering_cfg_merge.
+    for (const k of ["completeness", "automation", "delegation", "channels", "connect_bridge"]) {
+      if (cfgIn[k] && typeof cfgIn[k] === "object") {
+        steeringSettings[k] = { ...((prevSettings[k] as SteeringRow | undefined) ?? {}),
+          ...(cfgIn[k] as SteeringRow) };
+      }
+    }
     for (const c of steeringCommittees) c.settings = steeringSettings;
     return HttpResponse.json(steeringScreen());
   }),
@@ -481,11 +490,17 @@ export const pmoHandlers = [
     const enabled = steeringCommittees.filter((c) => c.enabled !== false);
     const chairs = enabled.filter((c) => ((c.members as SteeringRow[] | undefined) ?? [])
       .some((m) => m.role === "chair" && m.status === "active")).length;
+    const reasons: string[] = [];
+    if (!steeringCommittees.length) reasons.push("no_committee");
+    if (steeringCommittees.length && !enabled.length) reasons.push("no_enabled_committee");
+    if (enabled.length && chairs < enabled.length) reasons.push("enabled_committee_without_active_chair");
     return HttpResponse.json({
-      ok: enabled.length > 0 && chairs >= enabled.length,
+      ok: enabled.length > 0 && chairs >= enabled.length, reasons,
       committees: steeringCommittees.length, enabled_committees: enabled.length,
       active_chairs: chairs,
       pending_at_committee: steeringSubmissions.filter((s) => s.stage === "committee").length,
+      report_ready: true,
+      open_follow_up_actions: 0, risk_escalations: 0,
       settings: steeringSettings, tested_at: steeringNow(),
     });
   }),
@@ -498,5 +513,22 @@ export const pmoHandlers = [
     for (const c of steeringCommittees) c.settings = steeringSettings;
     return HttpResponse.json({ wiped: true, deactivated: true, settings_rows: 1,
       note: "External alert configuration cleared; committee, decisions and evidence are kept." });
+  }),
+  http.post(`${B}/steering-committee/committee-clear`, async ({ request }) => {
+    const b = (await request.json().catch(() => ({}))) as SteeringRow;
+    const bad = steeringReason(b); if (bad) return bad;
+    const at = steeringCommittees.findIndex((c) => c.id === b.committee_id);
+    if (at < 0) return problem(404, "not_found", "No such committee");
+    const subs = steeringSubmissions.filter((s) => s.committee_id === b.committee_id);
+    const decisions = subs.reduce((n, s) => n + ((s.decisions as SteeringRow[] | undefined)?.length ?? 0), 0);
+    const evidence = subs.reduce((n, s) => n + ((s.evidence as SteeringRow[] | undefined)?.length ?? 0), 0);
+    steeringSettings = {};
+    const deleted = subs.length === 0;
+    if (deleted) steeringCommittees.splice(at, 1);
+    else { steeringCommittees[at].enabled = false; steeringCommittees[at].settings = steeringSettings; }
+    return HttpResponse.json({ wiped: true, committee_deleted: deleted,
+      committee_disabled: !deleted, settings_rows: 1,
+      submissions_kept: subs.length, decisions_kept: decisions, evidence_kept: evidence,
+      note: "Committee settings cleared; historical submissions, decisions and evidence are kept." });
   }),
 ];

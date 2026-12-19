@@ -407,3 +407,32 @@ evidence) remains the only engine that moves them. The screen renders the
 report, both queues and live counts in Arabic and English; the activation
 test also reports follow-up and risk-escalation readiness. Reports stay
 one-way: reading the report never votes, decides or closes anything.
+
+## Screen completion, activation test and clear (act25)
+
+Every governance setting is editable on the committee screen in Arabic and
+English, through the one settings door: per-field file completeness keys
+(`completeness.evidence_pinned`, `deviation_summary`, `risks`, `options`,
+`recommendation` — a switched-off field is not a deficiency in PMO review
+or auto-triage, and dropping one at a lower scope is a named loosening),
+every automation switch (`auto_triage`, `auto_notify`, `auto_close_round`,
+`auto_escalate`, `auto_generate_tasks`, `auto_follow_up`,
+`auto_close_decision`, `auto_escalate_exception`, `auto_re_present`,
+`auto_ack_escalation`, `auto_effect_retry`, `auto_baseline_effect`),
+`chair_weight`, `tie_break`, `max_voting_rounds`, `on_undecided`,
+`prevent_self_approval`, `coi_structural_block`,
+`nonbinding_requires_quorum` with `nonbinding_min_represented`,
+`require_evidence_acceptance`, and the `ack_deadline_days` and
+`membership_warn_days` deadlines. The global seed carries the `veto_*` and
+completeness keys, and a missing-only backfill merges them into databases
+seeded earlier without overwriting any existing value. The activation test
+returns and the screen shows the real result, including `ok=false` with
+reasons (`no_committee`, `no_enabled_committee`,
+`enabled_committee_without_active_chair`). Clearing a committee from the
+screen (`steering_committee_clear`, admin + step-up + reason) deletes its
+scoped settings and disables it; only a committee with no submissions is
+deleted outright, and historical submissions, decisions and evidence are
+always kept. Disabling a committee (row or settings switch) mid-round
+stops voting and deciding at once (`committee_disabled` in the SQL
+vote/decide doors); an idempotent decide replay still returns the
+already-recorded decision.
