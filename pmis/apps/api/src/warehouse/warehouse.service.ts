@@ -182,6 +182,8 @@ const line = z
     qty_approved: z.number().positive().nullable().optional(),
     condition: z.enum(["Good", "Faulty", "Damaged"]).nullable().optional(),
     serials: z.array(z.string().trim().min(1).max(80)).max(5000).optional(),
+    // 9488: the price of one unit, receipt lines (PL, OPEN) only and only while the valuation setting is on; the database refuses it otherwise
+    unit_cost: z.number().min(0).max(999999999).nullable().optional(),
     /** 3822: optional lots of the line (only while the warehouse lots option is on; the database refuses them otherwise). */
     lots: z
       .array(
@@ -819,18 +821,17 @@ export class WarehouseService {
       ORDER BY 1 LIMIT 500`);
     interface NeedLine { need_unit: string; need_group: string; rule_status: string; need: number | null; short: number | null; line_status: string; items: { item_id: string; item_code: string; item_name: string }[] }
     const byGroup = new Map<string, { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean }>();
-    // one round trip for all sites (it was one query per site, up to 500), in the order of the site list
-    const lines = sites.length === 0 ? [] : await this.db.tx.$queryRaw<(NeedLine & { site_ord: number })[]>(Prisma.sql`
-      SELECT x.ord::int AS site_ord, l.* FROM unnest(${sites.map((x) => x.id)}::uuid[]) WITH ORDINALITY AS x(id, ord)
-      CROSS JOIN LATERAL wh_site_need_lines(x.id) l ORDER BY x.ord`);
-    for (const l of lines) {
-      const key = `${l.need_unit}|${l.need_group}`;
-      const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };
-      g.sites += 1;
-      if (l.need !== null) g.needed += Number(l.need);
-      if (l.short !== null) g.short += Number(l.short);
-      if (l.rule_status !== "confirmed" || l.line_status === "pending_configuration") g.pending = true;
-      byGroup.set(key, g);
+    for (const site of sites) {
+      const lines = await this.db.tx.$queryRaw<NeedLine[]>(Prisma.sql`SELECT * FROM wh_site_need_lines(${site.id}::uuid)`);
+      for (const l of lines) {
+        const key = `${l.need_unit}|${l.need_group}`;
+        const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };
+        g.sites += 1;
+        if (l.need !== null) g.needed += Number(l.need);
+        if (l.short !== null) g.short += Number(l.short);
+        if (l.rule_status !== "confirmed" || l.line_status === "pending_configuration") g.pending = true;
+        byGroup.set(key, g);
+      }
     }
     const items = [...byGroup.values()].sort((a, b) => a.need_unit.localeCompare(b.need_unit) || a.need_group.localeCompare(b.need_group));
     return { days, planned_sites: sites.length, items };

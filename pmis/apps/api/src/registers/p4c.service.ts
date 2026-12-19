@@ -229,6 +229,23 @@ export class P4cService {
     return { created, existing };
   }
 
+  /** GET /registers/procurement/{entity_id}/lines (9489): the lines of an approved, active order (item, quantity, unit cost). */
+  async orderLines(auth: AuthContext, entityId: string): Promise<{ items: unknown[] }> {
+    await this.access.requireRegions('procurement', 'view');
+    if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT order_lines_list(${entityId}::uuid) AS r`);
+    return { items };
+  }
+
+  /** PUT /registers/procurement/{entity_id}/lines (9489): replace the line set of an approved, active order (the Procurement edit right); a reason is required. */
+  async saveOrderLines(auth: AuthContext, entityId: string, raw: unknown): Promise<{ items: unknown[] }> {
+    await this.access.requireRegions('procurement', 'edit');
+    if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    const b = parse(orderLinesSchema, raw);
+    const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT order_lines_save(${entityId}::uuid, ${JSON.stringify(b.lines)}::jsonb, ${b.reason}::text) AS r`);
+    return { items };
+  }
+
   /** GET /registers/procurement/{entity_id}/receipts : the warehouse receipts against an order. */
   async orderReceipts(auth: AuthContext, entityId: string): Promise<{ items: unknown[] }> {
     await this.access.requireRegions('procurement', 'view');

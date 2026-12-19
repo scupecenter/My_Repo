@@ -1,8 +1,6 @@
 # Project start checklist (contract 0.15.660)
 
-Status (checked against main 2026-12-09): 6 of 6 points executed, 0 open.
-
-## Done (verified 2026-12-09)
+Status: draft PR. Extra item 9 of the approved list (relayed by main, 2026-11-28).
 
 ## What it does
 - Settings > Data > Project start checklist (admin only): the standard set-up of a new project, read from live state on every open.

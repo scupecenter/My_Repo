@@ -27,6 +27,20 @@ function saveStore(id: string | null, b: Record<string, unknown>) {
   return HttpResponse.json(row, { status: id ? 200 : 201 });
 }
 const ITEM_SUP = new Map<string, Map<string, boolean>>();
+type MockStore = { id: string; code: string; name_en: string; name_ar: string | null; region_id: number; is_active: boolean; version: number };
+const STORES = new Map<string, MockStore>();
+function saveStore(id: string | null, b: Record<string, unknown>) {
+  const g = guard(); if (g) return g;
+  if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+  if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+  const code = String(b.code ?? '').toUpperCase();
+  if ([...STORES.values()].some((s) => s.code === code && s.id !== id)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/code', code: 'duplicate' }] });
+  const cur = id ? STORES.get(id) : undefined;
+  if (id && !cur) return problem(404, 'not_found', 'Unknown store');
+  const row: MockStore = { id: cur?.id ?? crypto.randomUUID(), code, name_en: String(b.name_en), name_ar: (b.name_ar as string | null) ?? null, region_id: Number(b.region_id), is_active: typeof b.is_active === 'boolean' ? b.is_active : cur?.is_active ?? true, version: (cur?.version ?? 0) + 1 };
+  STORES.set(row.id, row);
+  return HttpResponse.json(row, { status: id ? 200 : 201 });
+}
 const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
