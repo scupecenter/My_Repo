@@ -11,8 +11,8 @@ export class MfaGlobalController {
   constructor(private readonly svc: MfaGlobalService) {}
 
   @Get()
-  async get(@Res({ passthrough: true }) res: Response): Promise<MfaGlobalDto> {
-    const r = await this.svc.get();
+  async get(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response): Promise<MfaGlobalDto> {
+    const r = await this.svc.get(auth);
     res.setHeader("ETag", etagHeader(r.version));
     return r;
   }

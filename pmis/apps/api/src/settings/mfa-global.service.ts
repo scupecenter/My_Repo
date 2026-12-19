@@ -5,7 +5,7 @@ import { AccessService } from "../access/access.service";
 import { StepUpService } from "../auth/step-up.service";
 import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { mfaGlobalDeleteSchema, mfaGlobalPutSchema } from "./mfa-global.schema";
 
 export interface MfaGlobalAuditEntry {
@@ -43,21 +43,20 @@ export interface MfaGlobalDto {
 @Injectable()
 export class MfaGlobalService {
   constructor(
-    private readonly db: DbService,
+    private readonly dbCall: DbCallService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
   ) {}
 
-  private async one(sql: Prisma.Sql): Promise<MfaGlobalDto> {
-    const rows = await this.db.tx.$queryRaw<{ r: MfaGlobalDto }[]>(sql);
-    return rows[0]!.r;
+  private async one(auth: AuthContext, sql: Prisma.Sql): Promise<MfaGlobalDto> {
+    return this.dbCall.call<MfaGlobalDto>(auth, sql);
   }
 
   /** GET /settings/security-mfa */
-  async get(): Promise<MfaGlobalDto> {
+  async get(auth: AuthContext): Promise<MfaGlobalDto> {
     await this.access.requireSecuritySettingsView();
     await this.access.requireAdmin("admin.settings", "view");
-    return this.one(Prisma.sql`SELECT mfa_global_state() AS r`);
+    return this.one(auth, Prisma.sql`SELECT mfa_global_state() AS r`);
   }
 
   /** PUT /settings/security-mfa */
@@ -67,7 +66,7 @@ export class MfaGlobalService {
     await this.access.requireAdmin("admin.settings", "edit");
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.one(Prisma.sql`SELECT admin_set_require_mfa(${b.enabled}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
+    return this.one(auth, Prisma.sql`SELECT admin_set_require_mfa(${b.enabled}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
   }
 
   /** DELETE /settings/security-mfa: delete the setting; the safe default (off) applies again. */
@@ -77,6 +76,6 @@ export class MfaGlobalService {
     await this.access.requireAdmin("admin.settings", "edit");
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.one(Prisma.sql`SELECT admin_delete_require_mfa(${b.reason}::text, ${etag}::int) AS r`);
+    return this.one(auth, Prisma.sql`SELECT admin_delete_require_mfa(${b.reason}::text, ${etag}::int) AS r`);
   }
 }
