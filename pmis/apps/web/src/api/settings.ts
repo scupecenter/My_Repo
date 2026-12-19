@@ -488,7 +488,7 @@ export const useSetIdle = () => {
 
 // ---------------------------------------------------------------- team / scope match of Procurement (0.9.1, Q97)
 export const useTeamScopeMatch = () => useQuery({ queryKey: ['teamScopeMatch'], queryFn: () => api.get<TeamScopeMatch>('/settings/team-scope-match') });
-// 0.15.84: the read-only GECOL / HLC counts (Settings > Data > GECOL / HLC counts)
+// 0.15.84: the read-only Grid power / Optical fiber counts (Settings > Data > Grid power / Optical fiber counts)
 export const useGridPowerOpticalFiberCounts = () => useQuery({ queryKey: ['gridPowerOpticalFiberCounts'], queryFn: () => api.get<GridPowerOpticalFiberCounts>('/reports/grid-power-optical-fiber-counts') });
 // 0.12.9 (P4b): the contractor rules and the two reports
 export const useContractorRules = () => useQuery({ queryKey: ['contractorRules'], queryFn: () => api.get<ContractorRules>('/settings/contractor-rules') });

@@ -524,7 +524,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/:id/score/adjustment'],
   ['get', '/reports/team-scope-mismatch'],
   ['get', '/reports/contractors-completeness'],
-  // Contract 0.15.84: the read-only GECOL / HLC counts (apps/api: contractors).
+  // Contract 0.15.84: the read-only Grid power / Optical fiber counts (apps/api: contractors).
   ['get', '/reports/grid-power-optical-fiber-counts'],
   // Contract 0.15.89: the contractor performance view and its thresholds (apps/api: contractors; migration 0180).
   ['get', '/reports/contractor-performance'],

@@ -15974,10 +15974,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Counts of the GECOL, HLC and Procurement records (read only, admin)
-         * @description 0.15.84. Read only. Counts the latest version of every GECOL, HLC and Procurement register record by state (Procurement also by `scope`),
-         *     the GECOL records with a PR number or a request date, the HLC records linked or not linked to a Procurement request, and the sites with the
-         *     GECOL (`scope_gecol_power`) or HLC (`scope_hlc_fiber`) scope. Needs `admin.settings` view for all regions (403 otherwise). Changes nothing.
+         * Counts of the Grid power, Optical fiber and Procurement records (read only, admin)
+         * @description 0.15.84. Read only. Counts the latest version of every Grid power, Optical fiber and Procurement register record by state (Procurement also by `scope`),
+         *     the Grid power records with a PR number or a request date, the Optical fiber records linked or not linked to a Procurement request, and the sites with the
+         *     Grid power (`scope_gecol_power`) or Optical fiber (`scope_hlc_fiber`) scope. Needs `admin.settings` view for all regions (403 otherwise). Changes nothing.
          */
         get: operations["getGridPowerOpticalFiberCounts"];
         put?: never;
@@ -22079,14 +22079,14 @@ export interface paths {
         };
         /**
          * The order warnings of the Grid power register (Q151)
-         * @description 0.12.11. Each chain lists GECOL date fields in their expected order; a step without a date is skipped; a later step dated before an earlier one is a
+         * @description 0.12.11. Each chain lists Grid power date fields in their expected order; a step without a date is skipped; a later step dated before an earlier one is a
          *     reviewer warning `gecol_order` (never blocking). `billing_after` names the contract event the billing conversion follows (`billing_before_event`).
-         *     The draft order of the owner answer is seeded and off (`enabled: false`) until the GECOL team confirms it. Reading needs the Settings screen.
+         *     The draft order of the owner answer is seeded and off (`enabled: false`) until the Grid power team confirms it. Reading needs the Settings screen.
          */
         get: operations["getGridPowerOrderWarnings"];
         /**
-         * Save the GECOL order warnings (reason, If-Match, audited)
-         * @description 0.12.11. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_field` (not a GECOL date
+         * Save the Grid power order warnings (reason, If-Match, audited)
+         * @description 0.12.11. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_field` (not a Grid power date
          *     field; `billing_after` cannot be the billing conversion itself), `duplicate`, `invalid`, `too_many`.
          */
         put: operations["setGridPowerOrderWarnings"];
@@ -62583,7 +62583,7 @@ export interface components {
         GridPowerOrderWarningsInput: {
             enabled: boolean;
             chains: string[][];
-            /** @description The GECOL date field the billing conversion follows (the contract event), or null. */
+            /** @description The Grid power date field the billing conversion follows (the contract event), or null. */
             billing_after: string | null;
         };
         /** @description 0.12.11 (Q151). Seed: enabled false; chains [request_date, survey_date, layout_received, layout_approved] and [installation_finish, aat_acceptance_date, power_on_date]; billing_after null. */
@@ -62592,7 +62592,7 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The GECOL date fields a chain may name. */
+            /** @description The Grid power date fields a chain may name. */
             fields: {
                 code: string;
                 label_en: string;

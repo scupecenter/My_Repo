@@ -11,7 +11,7 @@ import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
 
 /**
- * Settings, GECOL order warnings (contract 0.12.11, Q151). Each chain lists GECOL dates in their expected order; a later step dated before an earlier one
+ * Settings, Grid power order warnings (contract 0.12.11, Q151). Each chain lists Grid power dates in their expected order; a later step dated before an earlier one
  * warns the reviewer (never blocks). The step order and the billing event are to be confirmed by the GECOL team, so the setting is off by default.
  */
 export function GridPowerOrderWarnings() {
