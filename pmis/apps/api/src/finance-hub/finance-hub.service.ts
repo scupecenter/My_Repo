@@ -109,10 +109,30 @@ export class FinanceHubService {
     return { open_count: Number(row?.open_count ?? 0), overdue_count: Number(row?.overdue_count ?? 0), open_amount: row?.open_amount == null ? null : Number(row.open_amount), currency: 'LYD' };
   }
 
+  /**
+   * Project door for a register-record alias `r` (12312, merged before this carrier in
+   * sequence): the totals below count only rows whose site project is inside the
+   * caller's (module, view) project filter, exactly as the register list does; a
+   * record with no site or a site with no project is global. Guarded on the 12312
+   * door existing, so this carrier still runs standalone before that merge; once
+   * 12312 lands the filter is always applied (null = System Admin only).
+   */
+  private async projectReach(module: string): Promise<Prisma.Sql> {
+    const door = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+      SELECT to_regprocedure('public.app_actor_project_filter(text,"PermissionAction")') IS NOT NULL AS ok`);
+    if (!door[0]?.ok) return Prisma.empty;
+    const rows = await this.db.tx.$queryRaw<{ p: string[] | null }[]>(Prisma.sql`
+      SELECT app_actor_project_filter(${module}, 'view'::"PermissionAction")::text[] AS p`);
+    const projs = rows[0]?.p ?? [];
+    if (projs === null) return Prisma.empty;
+    return Prisma.sql`AND (r.site_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.sites ps WHERE ps.id = r.site_id AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
+  }
+
   private async invoices(aging: number[]): Promise<FinanceHubInvoices | null> {
     const regs = await this.access.regions('invoices', 'view');
     if (regs !== null && regs.length === 0) return null;
     const vis = regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
+    const proj = await this.projectReach('invoices');
     const rows = await this.db.tx.$queryRaw<{ state: string | null; cnt: bigint; age_days: number | null; overdue: bigint }[]>(Prisma.sql`
       SELECT r.data ->> 'invoice_state' AS state,
              count(*) FILTER (WHERE r.data ->> 'invoice_state' NOT IN ('Paid', 'Cancelled') OR r.data ->> 'invoice_state' IS NULL) AS cnt,
@@ -120,7 +140,7 @@ export class FinanceHubService {
              count(*) FILTER (WHERE (r.data ->> 'invoice_state' NOT IN ('Paid', 'Cancelled') OR r.data ->> 'invoice_state' IS NULL)
                               AND nullif(r.data ->> 'due_date', '')::date < public.cal_today()) AS overdue
       FROM public.register_records r
-      WHERE r.register_key = 'invoices' AND ${vis}
+      WHERE r.register_key = 'invoices' AND ${vis} ${proj}
         AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
       GROUP BY 1, 3`);
     const by_state: Record<string, number> = { Received: 0, UnderReview: 0, Approved: 0, Disputed: 0 };
@@ -153,17 +173,19 @@ export class FinanceHubService {
     const canInv = !(invRegs !== null && invRegs.length === 0);
     const bvis = boqRegs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${boqRegs}::int[]))`;
     const ivis = invRegs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${invRegs}::int[]))`;
+    const bproj = await this.projectReach('contract_boq');
+    const iproj = canInv ? await this.projectReach('invoices') : Prisma.empty;
     const lines = await this.db.tx.$queryRaw<{ pkg: string | null; po: string | null; val: string | null; priced: boolean }[]>(Prisma.sql`
       SELECT r.data ->> 'package' AS pkg, nullif(r.data ->> 'procurement_record_id', '') AS po,
              coalesce(nullif(r.data ->> 'contract_qty', '')::numeric, 0) * coalesce(nullif(r.data ->> 'unit_price', '')::numeric, 0) AS val,
              nullif(r.data ->> 'unit_price', '') IS NOT NULL AS priced
       FROM public.register_records r
-      WHERE r.register_key = 'contract_boq' AND ${bvis}
+      WHERE r.register_key = 'contract_boq' AND ${bvis} ${bproj}
         AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`);
     const invs = canInv ? await this.db.tx.$queryRaw<{ po: string | null; amount: string | null; region_id: number | null; name_en: string | null; name_ar: string | null }[]>(Prisma.sql`
       SELECT nullif(r.data ->> 'procurement_record_id', '') AS po, coalesce(nullif(r.data ->> 'amount', '')::numeric, 0) AS amount, r.region_id, g.name_en, g.name_ar
       FROM public.register_records r LEFT JOIN public.regions g ON g.id = r.region_id
-      WHERE r.register_key = 'invoices' AND ${ivis} AND coalesce(r.data ->> 'invoice_state', '') NOT IN ('Cancelled', 'Disputed')
+      WHERE r.register_key = 'invoices' AND ${ivis} ${iproj} AND coalesce(r.data ->> 'invoice_state', '') NOT IN ('Cancelled', 'Disputed')
         AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`) : [];
     const pk = new Map<string, FinanceHubCostPackage>();
     const get = (code: string): FinanceHubCostPackage => {

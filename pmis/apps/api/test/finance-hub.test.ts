@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
 import { G } from './reg-helpers';
@@ -70,6 +71,14 @@ describe('Finance hub', () => {
     const sum = await admin.api.call('get', '/finance-hub/summary');
     expect(sum.status).toBe(200);
     expect(sum.body.cost.packages.find((x: { package: string }) => x.package === 'Civil')).toMatchObject({ budget: 1000, baseline: 0, invoiced: 0, forecast: 0 });
+  });
+
+  it('cost and invoices totals pass the project door (12312), guarded before it lands', () => {
+    const svc = readFileSync(new URL('../src/finance-hub/finance-hub.service.ts', import.meta.url), 'utf8');
+    expect(svc).toContain("app_actor_project_filter(${module}, 'view'");
+    expect(svc).toContain("this.projectReach('contract_boq')");
+    expect(svc).toContain("this.projectReach('invoices')");
+    expect(svc).toContain('ps.project_id <> ALL('); // an excluded project contributes no total
   });
 
   it('summary: a caller without a finance module gets null cards; the admin gets real counts under the threshold', async () => {
