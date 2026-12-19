@@ -12,24 +12,34 @@ import {
 let app: NestExpressApplication;
 let db: Pg;
 let lock: Pg;
+let lockHeld = false;
+let appStarted = false;
+let dbStarted = false;
 // The external-integrations suites share the global kind settings on one test database:
 // serialise the whole file on the advisory lock and reset every kind on entry and exit,
 // so no sibling suite can enable a kind inside this file's off-by-default assertions.
 beforeAll(async () => {
   lock = await externalIntegrationsLock();
+  lockHeld = true;
   app = await startApp();
+  appStarted = true;
   db = await superDb();
+  dbStarted = true;
   const { api } = await adminApi(app, db);
   await resetExternalIntegrations(api, reason);
 }, 600_000);
 afterAll(async () => {
+  // Guard every step: if beforeAll failed part-way (lock wait, app start), afterAll must
+  // still release whatever was acquired and never mask the original failure.
   try {
-    const { api } = await adminApi(app, db);
-    await resetExternalIntegrations(api, reason);
+    if (appStarted && dbStarted) {
+      const { api } = await adminApi(app, db);
+      await resetExternalIntegrations(api, reason);
+    }
   } finally {
-    await app.close();
-    await db.end();
-    await releaseExternalIntegrationsLock(lock);
+    if (appStarted) await app.close();
+    if (dbStarted) await db.end();
+    if (lockHeld) await releaseExternalIntegrationsLock(lock);
   }
 });
 

@@ -11,11 +11,29 @@ import { buildTeamsGraphEvent, teamsGraphMissing } from '../src/integrations/ext
 
 // Graph calls go through the pinned-HTTPS sender (SSRF/DNS-rebinding guard), which bypasses
 // globalThis.fetch. Route only that sender through globalThis.fetch so the fake-provider
-// journey below can intercept it; URL validation (checkWebhookUrl/resolveWebhookUrl) stays real.
+// journey below can intercept it. The two fixed Microsoft hosts of that journey also skip
+// the real DNS resolution in checkWebhookUrl/resolveWebhookUrl, so the journey is hermetic
+// and never depends on external DNS in CI; every other URL (the refused 127.0.0.1 webhook
+// below included) keeps the real public-address validation.
 vi.mock('../src/integrations/outbound.service', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../src/integrations/outbound.service')>();
+  const graphHost = (raw: string): URL | null => {
+    try {
+      const u = new URL(raw);
+      return u.protocol === 'https:'
+        && (u.hostname === 'login.microsoftonline.com' || u.hostname === 'graph.microsoft.com')
+        ? u : null;
+    } catch { return null; }
+  };
   return {
     ...orig,
+    checkWebhookUrl: async (raw: string) => (graphHost(raw) ? null : orig.checkWebhookUrl(raw)),
+    resolveWebhookUrl: async (raw: string) => {
+      const u = graphHost(raw);
+      return u
+        ? { target: { url: u, host: u.hostname, addresses: [{ address: '203.0.113.1', family: 4 as const }] } }
+        : orig.resolveWebhookUrl(raw);
+    },
     requestPinnedHttpsBody: async (
       target: Parameters<typeof orig.requestPinnedHttpsBody>[0],
       opts: Parameters<typeof orig.requestPinnedHttpsBody>[1],
@@ -32,24 +50,34 @@ vi.mock('../src/integrations/outbound.service', async (importOriginal) => {
 let app: NestExpressApplication;
 let db: Pg;
 let lock: Pg;
+let lockHeld = false;
+let appStarted = false;
+let dbStarted = false;
 // The external-integrations suites share the global kind settings on one test database:
 // serialise the whole file on the advisory lock and reset every kind on entry and exit,
 // so no sibling suite can enable a kind inside this file's off-by-default assertions.
 beforeAll(async () => {
   lock = await externalIntegrationsLock();
+  lockHeld = true;
   app = await startApp();
+  appStarted = true;
   db = await superDb();
+  dbStarted = true;
   const { api } = await adminApi(app, db);
   await resetExternalIntegrations(api, reason);
 }, 600_000);
 afterAll(async () => {
+  // Guard every step: if beforeAll failed part-way (lock wait, app start), afterAll must
+  // still release whatever was acquired and never mask the original failure.
   try {
-    const { api } = await adminApi(app, db);
-    await resetExternalIntegrations(api, reason);
+    if (appStarted && dbStarted) {
+      const { api } = await adminApi(app, db);
+      await resetExternalIntegrations(api, reason);
+    }
   } finally {
-    await app.close();
-    await db.end();
-    await releaseExternalIntegrationsLock(lock);
+    if (appStarted) await app.close();
+    if (dbStarted) await db.end();
+    if (lockHeld) await releaseExternalIntegrationsLock(lock);
   }
 });
 

@@ -107,7 +107,8 @@ export async function releaseUiFeaturesLock(c: PgClient): Promise<void> {
 }
 
 /**
- * The three external-integrations suites (external-integrations, -teams, -slack) switch the
+ * The external-integrations suites (external-integrations, -teams, -slack and scim-patch,
+ * which enables the scim kind) switch the
  * shared ext_integration_settings rows (scim/esign/erp/jira/teams/slack) on the one test
  * database: each asserts off-by-default at entry, then enables its kind mid-file, so a reset
  * alone still races — a sibling can enable a kind between another suite's reset and its
