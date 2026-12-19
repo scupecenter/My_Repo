@@ -1,34 +1,70 @@
 import { generateKeyPairSync } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { callEmbeddings, callModel, discoverProviderModels, type AiProviderCfg } from '../src/ai/ai.client';
 import {
   AI_PROVIDER_PRESETS, aiProviderStyleOf, bedrockCredentials, chatRequest, clearVertexTokenCache, discoveryModels,
-  discoveryRequest, embeddingsRequest, signSigV4, vertexAccessToken,
+  discoveryRequest, embeddingsRequest, embeddingsVector, signSigV4, vertexAccessToken,
 } from '../src/ai/ai-providers';
 
 /**
  * 12411 provider adapters against a fake provider: the exact wire shape of every style
  * (OpenRouter/compatible, Anthropic, Azure, native Gemini, Bedrock SigV4, Vertex OAuth),
- * embeddings shapes, model discovery, and the refusals. No network, no real key: fetch is
- * stubbed and the endpoint is a loopback address with an explicit style, so the endpoint rule
- * passes exactly as it does for a local server while the adapter shape is the external one.
+ * embeddings shapes, model discovery, and the refusals. No network, no real key: the fake
+ * provider is a real loopback HTTP server (the client speaks node:http with DNS pinning and
+ * redirect refusal, so a fetch stub would prove nothing) with an explicit style, so the
+ * endpoint rule passes exactly as it does for a local server while the adapter shape is the
+ * external one. Vertex is the exception: its constructed googleapis host can never be a local
+ * provider, so its chat/embeddings shapes are asserted purely and only the OAuth token
+ * exchange (which uses fetch) is stubbed.
  */
+let port = 9999;
 const cfg = (over: Partial<AiProviderCfg>): AiProviderCfg => ({
-  endpoint_url: 'http://127.0.0.1:9999/v1', models: ['m1'], default_model: 'm1', timeout_ms: 30000, embeddings_model: '', ...over,
+  endpoint_url: `http://127.0.0.1:${port}/v1`, models: ['m1'], default_model: 'm1', timeout_ms: 30000, embeddings_model: '', ...over,
 });
 const jsonRes = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const sseRes = (lines: string[]) => new Response(lines.map((l) => `data: ${l}\n`).join(''), { status: 200, headers: { 'content-type': 'text/event-stream' } });
 
-interface Seen { url: string; init: RequestInit }
-function fakeProvider(handler: (url: string, init: RequestInit) => Response): Seen[] {
+interface Seen { url: string; init: { method?: string; headers: Record<string, string>; body?: string } }
+let server: Server | undefined;
+async function fakeProvider(handler: (url: string, init: Seen['init']) => Response): Promise<Seen[]> {
+  if (server) await new Promise<void>((r) => server!.close(() => r()));
   const seen: Seen[] = [];
+  server = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c: Buffer) => chunks.push(c));
+    req.on('end', async () => {
+      const init: Seen['init'] = {
+        method: req.method,
+        headers: req.headers as Record<string, string>,
+        body: Buffer.concat(chunks).toString('utf8'),
+      };
+      const url = `http://127.0.0.1:${port}${req.url ?? ''}`;
+      seen.push({ url, init });
+      const out = handler(url, init);
+      res.writeHead(out.status, { 'content-type': out.headers.get('content-type') ?? 'application/json' });
+      res.end(await out.text());
+    });
+  });
+  await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+  port = (server.address() as { port: number }).port;
+  return seen;
+}
+/** The Vertex OAuth exchange is the one fetch caller left; stub only that. */
+function stubFetch(handler: (url: string, init: RequestInit) => Response): { url: string; init: RequestInit }[] {
+  const seen: { url: string; init: RequestInit }[] = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     seen.push({ url: String(url), init });
     return handler(String(url), init);
   });
   return seen;
 }
-afterEach(() => { vi.unstubAllGlobals(); clearVertexTokenCache(); });
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  clearVertexTokenCache();
+  if (server) await new Promise<void>((r) => server!.close(() => r()));
+  server = undefined;
+});
 
 describe('provider presets and style detection', () => {
   it('the catalogue covers local, compatible, OpenRouter, Anthropic, Azure, Gemini, Bedrock and Vertex', () => {
@@ -56,18 +92,18 @@ describe('provider presets and style detection', () => {
 
 describe('chat shapes', () => {
   it('OpenRouter is compatible plus attribution, tested end to end on the fake provider', async () => {
-    const seen = fakeProvider(() => sseRes(['{"choices":[{"delta":{"content":"OK"}}]}', '[DONE]']));
-    const p = cfg({ endpoint_url: 'http://127.0.0.1:9999/api/v1', style: 'openrouter' });
+    const seen = await fakeProvider(() => sseRes(['{"choices":[{"delta":{"content":"OK"}}]}', '[DONE]']));
+    const p = cfg({ endpoint_url: `http://127.0.0.1:${port}/api/v1`, style: 'openrouter' });
     const reply = await callModel('local', p, 'openai/gpt-x', 'sk-or-test', 'hi');
     expect(reply.text).toBe('OK');
-    expect(seen[0]!.url).toBe('http://127.0.0.1:9999/api/v1/chat/completions');
+    expect(seen[0]!.url).toBe(`http://127.0.0.1:${port}/api/v1/chat/completions`);
     const headers = seen[0]!.init.headers as Record<string, string>;
     expect(headers.authorization).toBe('Bearer sk-or-test');
     expect(headers['x-title']).toBeTruthy();
     expect(JSON.parse(String(seen[0]!.init.body)).model).toBe('openai/gpt-x');
   });
   it('native Gemini uses generateContent with x-goog-api-key and reads candidate parts', async () => {
-    const seen = fakeProvider(() => sseRes(['{"candidates":[{"content":{"parts":[{"text":"مرحبا"}]}}]}']));
+    const seen = await fakeProvider(() => sseRes(['{"candidates":[{"content":{"parts":[{"text":"مرحبا"}]}}]}']));
     const p = cfg({ style: 'gemini' });
     const reply = await callModel('local', p, 'gemini-x', 'g-key', 'hi', { temperature: 0.2 });
     expect(reply.text).toBe('مرحبا');
@@ -101,7 +137,7 @@ describe('AWS Bedrock SigV4', () => {
     expect(other.authorization).not.toBe(a.headers.authorization);
   });
   it('a session token from the key JSON is signed in, and the fake Converse reply is read', async () => {
-    const seen = fakeProvider(() => jsonRes({ output: { message: { content: [{ text: 'OK' }] } } }));
+    const seen = await fakeProvider(() => jsonRes({ output: { message: { content: [{ text: 'OK' }] } } }));
     const local = cfg({ style: 'bedrock', region: 'eu-west-1', access_key_id: 'AKIDEXAMPLE' });
     const key = JSON.stringify({ secret_access_key: 'secret-example', session_token: 'tok-1' });
     const reply = await callModel('local', local, 'model-x', key, 'hi');
@@ -112,7 +148,7 @@ describe('AWS Bedrock SigV4', () => {
     expect(headers.authorization).toContain('x-amz-security-token');
   });
   it('refuses without credentials or region instead of sending an unsigned call', async () => {
-    fakeProvider(() => jsonRes({}));
+    await fakeProvider(() => jsonRes({}));
     await expect(callModel('local', cfg({ style: 'bedrock', region: 'us-east-1' }), 'm', 'secret-only', 'hi')).rejects.toThrow(/access key id/);
     await expect(callModel('local', cfg({ style: 'bedrock', access_key_id: 'AKID' }), 'm', 'secret', 'hi')).rejects.toThrow(/region/);
     await expect(callModel('local', cfg({ style: 'bedrock', region: 'us-east-1', access_key_id: 'AKID' }), 'm', null, 'hi')).rejects.toThrow(/access key id/);
@@ -126,46 +162,46 @@ describe('Google Vertex OAuth', () => {
     private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
     token_uri: 'https://oauth2.googleapis.com/token',
   });
-  it('exchanges the service-account JWT for a token, then calls generateContent as Bearer', async () => {
-    const seen = fakeProvider((url) => url.includes('oauth2.googleapis.com')
-      ? jsonRes({ access_token: 'ya29.fake', expires_in: 3600 })
-      : sseRes(['{"candidates":[{"content":{"parts":[{"text":"OK"}]}}]}']));
-    const p = cfg({ style: 'vertex', vertex_project: 'my-proj', vertex_location: 'europe-west1' });
-    const reply = await callModel('local', p, 'gemini-x', sa, 'hi');
-    expect(reply.text).toBe('OK');
-    expect(seen).toHaveLength(2);
+  it('exchanges the service-account JWT for a token, caches it, and shapes generateContent as Bearer', async () => {
+    const seen = stubFetch(() => jsonRes({ access_token: 'ya29.fake', expires_in: 3600 }));
+    const token = await vertexAccessToken(sa, 5000);
+    expect(token).toBe('ya29.fake');
+    expect(seen).toHaveLength(1);
+    expect(new URL(seen[0]!.url).hostname).toBe('oauth2.googleapis.com');
     const grant = new URLSearchParams(String(seen[0]!.init.body));
     expect(grant.get('grant_type')).toBe('urn:ietf:params:oauth:grant-type:jwt-bearer');
     const claims = JSON.parse(Buffer.from(grant.get('assertion')!.split('.')[1]!, 'base64url').toString());
     expect(claims.iss).toBe('svc@proj.iam.gserviceaccount.com');
     expect(claims.scope).toContain('cloud-platform');
-    expect(seen[1]!.url).toBe('https://europe-west1-aiplatform.googleapis.com/v1/projects/my-proj/locations/europe-west1/publishers/google/models/gemini-x:streamGenerateContent?alt=sse');
-    expect((seen[1]!.init.headers as Record<string, string>).authorization).toBe('Bearer ya29.fake');
-    // Second call reuses the cached token: no second OAuth exchange.
-    await callModel('local', p, 'gemini-x', sa, 'hi again');
-    expect(seen.filter((x) => x.url.includes('oauth2'))).toHaveLength(1);
-  });
-  it('a bare access token works, and a missing project is refused', async () => {
-    const seen = fakeProvider(() => sseRes(['{"candidates":[{"content":{"parts":[{"text":"OK"}]}}]}']));
-    const p = cfg({ style: 'vertex', vertex_project: 'my-proj', vertex_location: 'us-central1' });
-    expect((await callModel('local', p, 'gemini-x', 'ya29.ready', 'hi')).text).toBe('OK');
+    // Second mint reuses the cached token: no second OAuth exchange.
+    expect(await vertexAccessToken(sa, 5000)).toBe('ya29.fake');
     expect(seen).toHaveLength(1);
-    await expect(callModel('local', cfg({ style: 'vertex' }), 'gemini-x', 'ya29.ready', 'hi')).rejects.toThrow(/project/);
-    await expect(callModel('local', p, 'gemini-x', null, 'hi')).rejects.toThrow(/service-account|access token/);
+    const p = cfg({ style: 'vertex', vertex_project: 'my-proj', vertex_location: 'europe-west1' });
+    const shape = chatRequest(p, 'gemini-x', token, 'hi');
+    expect(shape.url).toBe('https://europe-west1-aiplatform.googleapis.com/v1/projects/my-proj/locations/europe-west1/publishers/google/models/gemini-x:streamGenerateContent?alt=sse');
+    expect(shape.headers.authorization).toBe('Bearer ya29.fake');
+  });
+  it('a bare access token shapes the call, a missing project is refused, and a local provider can never reach Vertex', async () => {
+    const p = cfg({ style: 'vertex', vertex_project: 'my-proj', vertex_location: 'us-central1' });
+    expect(chatRequest(p, 'gemini-x', 'ya29.ready', 'hi').headers.authorization).toBe('Bearer ya29.ready');
+    expect(() => chatRequest(cfg({ style: 'vertex' }), 'gemini-x', 'ya29.ready', 'hi')).toThrow(/project/);
+    // The constructed googleapis host is public, so the local address rule refuses before
+    // any prompt or secret leaves (the external provider is the Vertex door).
+    await expect(callModel('local', p, 'gemini-x', 'ya29.ready', 'hi')).rejects.toThrow(/endpoint:/);
+    await expect(vertexAccessToken(null, 1000)).rejects.toThrow(/service-account|access token/);
   });
   it('an OAuth refusal surfaces as an error, never a silent unauthenticated call', async () => {
-    fakeProvider(() => jsonRes({ error: 'invalid_grant' }, 400));
-    const p = cfg({ style: 'vertex', vertex_project: 'my-proj' });
-    await expect(callModel('local', p, 'gemini-x', sa, 'hi')).rejects.toThrow(/oauth http 400/);
+    stubFetch(() => jsonRes({ error: 'invalid_grant' }, 400));
+    await expect(vertexAccessToken(sa, 5000)).rejects.toThrow(/oauth http 400/);
   });
 });
 
 describe('embeddings shapes', () => {
   it('Azure embeddings use api-key + api-version and the embeddings deployment', async () => {
-    const seen = fakeProvider(() => jsonRes({ data: [{ embedding: [0.1, 0.2] }] }));
+    const seen = await fakeProvider(() => jsonRes({ data: [{ embedding: [0.1, 0.2] }] }));
     const p = cfg({ style: 'azure_openai', embeddings_model: 'emb-dep' });
     // endpoint carries the chat deployment; the embeddings deployment replaces it
-    const local = { ...p, endpoint_url: 'http://127.0.0.1:9999/openai/deployments/chat-dep' };
+    const local = { ...p, endpoint_url: `http://127.0.0.1:${port}/openai/deployments/chat-dep` };
     const r = await callEmbeddings('local', local, 'emb-dep', 'k', 'text');
     expect(r.vector).toEqual([0.1, 0.2]);
     expect(seen[0]!.url).toContain('/openai/deployments/emb-dep/embeddings?api-version=');
@@ -174,21 +210,28 @@ describe('embeddings shapes', () => {
   });
   it('Anthropic embeddings refuse clearly, and work through a separate embeddings endpoint', async () => {
     expect(() => embeddingsRequest(cfg({ style: 'anthropic' }), 'voyage-3', 'k', 'text')).toThrow(/unsupported for anthropic/);
-    const seen = fakeProvider(() => jsonRes({ data: [{ embedding: [1, 2, 3] }] }));
-    const p = cfg({ style: 'anthropic', embeddings_endpoint_url: 'http://127.0.0.1:9998/v1' });
+    const seen = await fakeProvider(() => jsonRes({ data: [{ embedding: [1, 2, 3] }] }));
+    const p = cfg({ style: 'anthropic', embeddings_endpoint_url: `http://127.0.0.1:${port}/emb/v1` });
     const r = await callEmbeddings('local', p, 'voyage-3', 'voyage-key', 'text');
     expect(r.vector).toEqual([1, 2, 3]);
-    expect(seen[0]!.url).toBe('http://127.0.0.1:9998/v1/embeddings');
-    expect((seen[0]!.init.headers as Record<string, string>).authorization).toBe('Bearer voyage-key');
+    expect(seen[0]!.url).toBe(`http://127.0.0.1:${port}/emb/v1/embeddings`);
+    expect(seen[0]!.init.headers.authorization).toBe('Bearer voyage-key');
+    // A separate embeddings host on another origin never receives the chat provider's key.
+    const other = embeddingsRequest(
+      cfg({ style: 'anthropic', endpoint_url: 'https://api.anthropic.com/v1', embeddings_endpoint_url: 'https://api.voyageai.com/v1' }),
+      'voyage-3', 'anthropic-key', 'text');
+    expect(other.url).toBe('https://api.voyageai.com/v1/embeddings');
+    expect(other.headers.authorization).toBeUndefined();
   });
   it('native Gemini, Vertex and Bedrock embeddings read their own reply shapes', async () => {
-    fakeProvider((url) => url.includes(':embedContent')
+    await fakeProvider((url) => url.includes(':embedContent')
       ? jsonRes({ embedding: { values: [0.5, 0.6] } })
-      : url.includes(':predict')
-        ? jsonRes({ predictions: [{ embeddings: { values: [0.7, 0.8] } }] })
-        : jsonRes({ embedding: [0.9, 1.0] }));
+      : jsonRes({ embedding: [0.9, 1.0] }));
     expect((await callEmbeddings('local', cfg({ style: 'gemini' }), 'text-embedding-x', 'k', 't')).vector).toEqual([0.5, 0.6]);
-    expect((await callEmbeddings('local', cfg({ style: 'vertex', vertex_project: 'p1' }), 'text-embedding-x', 'ya29.ready', 't')).vector).toEqual([0.7, 0.8]);
+    const vertex = embeddingsRequest(cfg({ style: 'vertex', vertex_project: 'p1' }), 'text-embedding-x', 'ya29.ready', 't');
+    expect(vertex.url).toContain(':predict');
+    expect(vertex.headers.authorization).toBe('Bearer ya29.ready');
+    expect(embeddingsVector('vertex', 'text-embedding-x', { predictions: [{ embeddings: { values: [0.7, 0.8] } }] })).toEqual([0.7, 0.8]);
     const bedrock = cfg({ style: 'bedrock', region: 'us-east-1', access_key_id: 'AKID' });
     expect((await callEmbeddings('local', bedrock, 'amazon.titan-embed-text-v2:0', 'secret', 't')).vector).toEqual([0.9, 1.0]);
     const cohere = embeddingsRequest(bedrock, 'cohere.embed-english-v3', 'secret', 't');
@@ -196,19 +239,19 @@ describe('embeddings shapes', () => {
     expect(cohere.headers.authorization).toContain('AWS4-HMAC-SHA256');
   });
   it('an empty or malformed embeddings reply is an error', async () => {
-    fakeProvider(() => jsonRes({ data: [{ embedding: [] }] }));
+    await fakeProvider(() => jsonRes({ data: [{ embedding: [] }] }));
     await expect(callEmbeddings('local', cfg({ style: 'openrouter' }), 'm', 'k', 't')).rejects.toThrow(/empty reply/);
-    fakeProvider(() => jsonRes({ error: 'nope' }, 401));
+    await fakeProvider(() => jsonRes({ error: 'nope' }, 401));
     await expect(callEmbeddings('local', cfg({ style: 'openai_compatible' }), 'm', 'bad', 't')).rejects.toThrow(/http 401/);
   });
 });
 
 describe('model discovery', () => {
   it('compatible/OpenRouter and Anthropic list /models with their own auth', async () => {
-    const seen = fakeProvider(() => jsonRes({ data: [{ id: 'a/model' }, { id: 'b/model' }, { id: 'a/model' }] }));
+    const seen = await fakeProvider(() => jsonRes({ data: [{ id: 'a/model' }, { id: 'b/model' }, { id: 'a/model' }] }));
     const found = await discoverProviderModels('local', cfg({ style: 'openrouter' }), 'sk-or');
     expect(found).toEqual({ style: 'openrouter', models: ['a/model', 'b/model'] });
-    expect(seen[0]!.url).toBe('http://127.0.0.1:9999/v1/models');
+    expect(seen[0]!.url).toBe(`http://127.0.0.1:${port}/v1/models`);
     const anthropic = discoveryRequest(cfg({ endpoint_url: 'https://api.anthropic.com/v1' }), 'k');
     expect(anthropic.url).toBe('https://api.anthropic.com/v1/models?limit=100');
     expect(anthropic.headers['x-api-key']).toBe('k');
@@ -236,9 +279,9 @@ describe('model discovery', () => {
     expect(discoveryModels('vertex', { publisherModels: [{ name: 'publishers/google/models/gemini-x' }] })).toEqual(['gemini-x']);
   });
   it('discovery failures are errors: http refusal and an empty list', async () => {
-    fakeProvider(() => jsonRes({ error: 'unauthorized' }, 401));
+    await fakeProvider(() => jsonRes({ error: 'unauthorized' }, 401));
     await expect(discoverProviderModels('local', cfg({ style: 'openai_compatible' }), 'bad')).rejects.toThrow(/http 401/);
-    fakeProvider(() => jsonRes({ data: [] }));
+    await fakeProvider(() => jsonRes({ data: [] }));
     await expect(discoverProviderModels('local', cfg({ style: 'openai_compatible' }), 'k')).rejects.toThrow(/empty reply/);
   });
 });

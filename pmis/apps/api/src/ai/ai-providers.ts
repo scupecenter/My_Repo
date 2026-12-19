@@ -1,4 +1,4 @@
-import { createHash, createHmac, createSign } from "node:crypto";
+import { createHash, createHmac, createPrivateKey, createSign } from "node:crypto";
 
 /**
  * Provider adapters (12411): the wire shapes of every provider the admin can pick in Settings > AI,
@@ -22,7 +22,7 @@ import { createHash, createHmac, createSign } from "node:crypto";
 
 export type AiProviderStyle =
   | "openai_compatible" | "openrouter" | "anthropic" | "azure_openai" | "gemini" | "bedrock" | "vertex";
-export const AI_PROVIDER_STYLES: readonly AiProviderStyle[] = [
+const AI_PROVIDER_STYLES: readonly AiProviderStyle[] = [
   "openai_compatible", "openrouter", "anthropic", "azure_openai", "gemini", "bedrock", "vertex",
 ];
 
@@ -69,7 +69,7 @@ export function aiProviderStyleOf(p: AiProviderAdapterCfg): AiProviderStyle {
   if (host.endsWith(".openai.azure.com")) return "azure_openai";
   if (host === "openrouter.ai" || host.endsWith(".openrouter.ai")) return "openrouter";
   if (host.startsWith("bedrock-runtime.") && host.endsWith(".amazonaws.com")) return "bedrock";
-  if (host === "aiplatform.googleapis.com" || host.endsWith("-aiplatform.googleapis.com")) return "vertex";
+  if (host === "aiplatform.googleapis.com" || /^[a-z0-9-]+-aiplatform\.googleapis\.com$/.test(host)) return "vertex";
   if (host === "generativelanguage.googleapis.com" && !pathOf(p.endpoint_url).includes("/openai")) return "gemini";
   return "openai_compatible";
 }
@@ -180,7 +180,7 @@ function parseServiceAccount(apiKey: string | null): ServiceAccount | null {
 }
 const b64url = (s: string | Buffer) => Buffer.from(s).toString("base64url");
 /** The signed JWT a service account exchanges for a Vertex OAuth2 access token (RS256, cloud-platform scope). */
-export function vertexJwt(sa: ServiceAccount, now: Date): string {
+function vertexJwt(sa: ServiceAccount, now: Date): string {
   const iat = Math.floor(now.getTime() / 1000);
   const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claims = b64url(JSON.stringify({
@@ -189,7 +189,7 @@ export function vertexJwt(sa: ServiceAccount, now: Date): string {
   }));
   const signer = createSign("RSA-SHA256");
   signer.update(`${head}.${claims}`);
-  return `${head}.${claims}.${b64url(signer.sign(sa.private_key))}`;
+  return `${head}.${claims}.${b64url(signer.sign(createPrivateKey(sa.private_key)))}`;
 }
 
 const tokenCache = new Map<string, { token: string; expiresAt: number }>();
@@ -348,9 +348,13 @@ export function embeddingsRequest(p: AiProviderAdapterCfg, model: string, apiKey
   const base = trimBase(p.endpoint_url);
   const separate = trimBase((p.embeddings_endpoint_url ?? "").trim());
   if (separate) {
+    // The key slot holds the chat provider's secret: it travels only to the same origin.
+    // A separate embeddings host (e.g. Voyage for Anthropic) never receives the chat key;
+    // it is called without a bearer token until it has a key slot of its own.
+    const sameOrigin = (() => { try { return new URL(separate).origin === new URL(base).origin; } catch { return false; } })();
     return {
       style, method: "POST", stream: false, url: `${separate}/embeddings`,
-      headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+      headers: { "content-type": "application/json", ...(apiKey && sameOrigin ? { authorization: `Bearer ${apiKey}` } : {}) },
       body: JSON.stringify({ model, input }),
     };
   }
@@ -492,7 +496,7 @@ export function discoveryModels(style: AiProviderStyle, json: unknown): string[]
     modelSummaries?: { modelId?: unknown; outputModalities?: unknown }[];
     publisherModels?: { name?: unknown }[];
   };
-  let names: string[] = [];
+  let names: string[];
   if (style === "gemini")
     names = (j.models ?? [])
       .filter((m) => !Array.isArray(m.supportedGenerationMethods) || m.supportedGenerationMethods.includes("generateContent"))

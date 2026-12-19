@@ -5,11 +5,11 @@ import https from "node:https";
 import { isIP } from "node:net";
 import { isBlockedAddress } from "../integrations/outbound.service";
 import {
-  aiProviderStyleOf, chatReplyText, chatRequest, discoveryModels, discoverySupported,
+  aiProviderStyleOf, bedrockRegion, chatReplyText, chatRequest, discoveryModels, discoverySupported,
   embeddingsVector, resolveChatRequest, resolveDiscoveryRequest, resolveEmbeddingsRequest,
-  streamPiece, type AiProviderStyle,
+  streamPiece, vertexTarget, type AiProviderStyle,
 } from "./ai-providers";
-export { AI_PROVIDER_PRESETS, AI_PROVIDER_STYLES, type AiProviderStyle } from "./ai-providers";
+export type { AiProviderStyle } from "./ai-providers";
 
 /**
  * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to a configured provider
@@ -102,6 +102,27 @@ async function readCheckedText(res: http.IncomingMessage): Promise<string> {
     if (text.length > 1_000_000) throw new Error("bad stream");
   }
   return text;
+}
+
+/**
+ * The derived-host rule (12411): Vertex calls go to the constructed
+ * <location>-aiplatform.googleapis.com base and Bedrock discovery to the
+ * bedrock.<region> control host, not to the endpoint the admin typed. Those
+ * hosts must pass the same local/external address rule before any secret or
+ * prompt leaves, so a local provider can never be pointed at a cloud adapter
+ * (and the OAuth exchange never runs for a refused target).
+ */
+async function checkDerivedHost(kind: AiProviderKind, p: AiProviderCfg, purpose: "chat" | "embeddings" | "discovery"): Promise<string | null> {
+  const style = aiProviderStyleOf(p);
+  if (style === "vertex" && !(purpose === "embeddings" && (p.embeddings_endpoint_url ?? "").trim())) {
+    const target = vertexTarget(p);
+    if (target) return checkAiEndpoint(kind, target.base);
+  }
+  if (style === "bedrock" && purpose === "discovery") {
+    const region = bedrockRegion(p);
+    if (region) return checkAiEndpoint(kind, `https://bedrock.${region}.amazonaws.com`);
+  }
+  return null;
 }
 
 /** The endpoint rule. Returns an error text, or null when the endpoint may be called for this provider kind. */
@@ -207,7 +228,7 @@ export interface AiEmbedReply { vector: number[]; requestBytes: number; response
  * vector; no streaming. Throws Error with a short code on any failure.
  */
 export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, input: string): Promise<AiEmbedReply> {
-  const bad = await checkAiEndpoint(kind, p.endpoint_url);
+  const bad = await checkAiEndpoint(kind, p.endpoint_url) ?? await checkDerivedHost(kind, p, "embeddings");
   if (bad) throw new Error(`endpoint: ${bad}`);
   if (p.embeddings_endpoint_url) {
     const badEmb = await checkAiEndpoint(kind, p.embeddings_endpoint_url);
@@ -235,7 +256,7 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
  */
 export async function discoverProviderModels(kind: AiProviderKind, p: AiProviderCfg, apiKey: string | null): Promise<{ style: AiProviderStyle; models: string[] }> {
   if (!discoverySupported(p)) throw new Error("endpoint: not configured");
-  const bad = await checkAiEndpoint(kind, p.endpoint_url);
+  const bad = await checkAiEndpoint(kind, p.endpoint_url) ?? await checkDerivedHost(kind, p, "discovery");
   if (bad) throw new Error(`endpoint: ${bad}`);
   const shape = await resolveDiscoveryRequest(p, apiKey, p.timeout_ms);
   const ac = new AbortController();
@@ -257,7 +278,7 @@ export async function discoverProviderModels(kind: AiProviderKind, p: AiProvider
  * failure.
  */
 export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, opts: AiCallOpts = {}): Promise<AiReply> {
-  const bad = await checkAiEndpoint(kind, p.endpoint_url);
+  const bad = await checkAiEndpoint(kind, p.endpoint_url) ?? await checkDerivedHost(kind, p, "chat");
   if (bad) throw new Error(`endpoint: ${bad}`);
   const shape = await resolveChatRequest(p, model, apiKey, prompt, opts.images ?? [], opts.temperature, p.timeout_ms);
   const body = shape.body;

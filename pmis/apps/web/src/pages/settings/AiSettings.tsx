@@ -9,6 +9,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { AiWriteSettings } from './AiWriteSettings';
 
+const hostOf = (u: string): string => { try { return new URL(u).hostname.toLowerCase(); } catch { return ''; } };
 const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection'] as const;
 /** Ready-made connections: picking one fills only the endpoint; the admin adds model names and the sealed key.
  * Local servers and paid providers share this screen; Anthropic/Azure wire shapes are detected server-side. */
@@ -174,7 +175,7 @@ export function AiSettings() {
         <label className="block space-y-1 text-sm"><span>{t('aiset.embeddings_endpoint')}</span>
           <input className="input" dir="ltr" maxLength={200} placeholder="https://api.voyageai.com/v1" data-testid={`aiset-embeddings-endpoint-${kind}`} value={p.embeddings_endpoint_url ?? ''} onChange={(e) => setP(kind, { embeddings_endpoint_url: e.target.value })} />
         </label>
-        {(p.style === 'bedrock' || p.endpoint_url.includes('bedrock-runtime.')) && (
+        {(p.style === 'bedrock' || hostOf(p.endpoint_url).startsWith('bedrock-runtime.')) && (
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="space-y-1 text-sm"><span>{t('aiset.aws_region')}</span>
               <input className="input" dir="ltr" maxLength={40} placeholder="us-east-1" data-testid={`aiset-region-${kind}`} value={p.region ?? ''} onChange={(e) => setP(kind, { region: e.target.value })} />
@@ -184,7 +185,7 @@ export function AiSettings() {
             </label>
           </div>
         )}
-        {(p.style === 'vertex' || p.endpoint_url.includes('aiplatform.googleapis.com')) && (
+        {(p.style === 'vertex' || hostOf(p.endpoint_url) === 'aiplatform.googleapis.com' || /^[a-z0-9-]+-aiplatform\.googleapis\.com$/.test(hostOf(p.endpoint_url))) && (
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="space-y-1 text-sm"><span>{t('aiset.vertex_project')}</span>
               <input className="input" dir="ltr" maxLength={120} data-testid={`aiset-vertex-project-${kind}`} value={p.vertex_project ?? ''} onChange={(e) => setP(kind, { vertex_project: e.target.value })} />
