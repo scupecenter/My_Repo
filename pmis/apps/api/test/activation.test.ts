@@ -1,6 +1,6 @@
-import { generateKeyPairSync, sign } from 'node:crypto';
+import { createHmac, generateKeyPairSync, sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { ActivationService, languageCompleteness, paymentHostProblem, paypalAmount, storedSecretReusable } from '../src/settings/activation.service';
+import { ActivationService, amountMinor, languageCompleteness, paymentHostProblem, paypalAmount, settlementStateOf, storedSecretReusable, verifyPaymentWebhook } from '../src/settings/activation.service';
 import { LANGUAGE_REFERENCE_KEYS, LANGUAGE_REFERENCE_PLACEHOLDERS, LANGUAGE_REFERENCE_TOTAL } from '../src/settings/language-reference';
 import { encryptSecret, parseEncKey } from '../src/common/totp';
 import { canonicalJson } from '../src/sales-readiness/signed-license';
@@ -205,11 +205,36 @@ describe('activation settings', () => {
     expect(typeof revoked.secret_revoked_at).toBe('string');
     expect(saved.secret_enc).toBe('');
     // Checkout fails closed after revocation, and a second revoke is refused.
-    await expect(service.checkout({ amount_minor: 100, description: 'x',
+    await expect(service.checkout({ invoice_id: '00000000-0000-4000-8000-000000000001',
+      idempotency_key: 'invoice-test-1',
       success_url: 'https://app.example.com/ok', cancel_url: 'https://app.example.com/no', reason: 'pay now' }))
       .rejects.toThrow(/off/);
     await expect(service.revokePaymentSecret({} as never, '"8"', { confirm: true, reason: 'revoke again' }))
       .rejects.toThrow(/No payment secret/);
+  });
+
+  it('verifies payment webhook signatures and maps settlement states (activation 33)', () => {
+    const raw = JSON.stringify({ id: 'evt_1', type: 'checkout.session.completed' });
+    const t = String(Math.floor(Date.now() / 1000));
+    const stripeSig = createHmac('sha256', 'whsec').update(`${t}.${raw}`).digest('hex');
+    expect(verifyPaymentWebhook('stripe', 'whsec', raw,
+      { 'stripe-signature': `t=${t},v1=${stripeSig}` })).toBe(true);
+    expect(verifyPaymentWebhook('stripe', 'whsec', raw,
+      { 'stripe-signature': `t=${t},v1=${'0'.repeat(64)}` })).toBe(false);
+    expect(verifyPaymentWebhook('stripe', 'whsec', raw,
+      { 'stripe-signature': `t=1000000000,v1=${stripeSig}` })).toBe(false);
+    const genericSig = createHmac('sha256', 'whsec').update(raw).digest('hex');
+    expect(verifyPaymentWebhook('generic', 'whsec', raw,
+      { 'x-payment-signature': `sha256=${genericSig}` })).toBe(true);
+    expect(verifyPaymentWebhook('generic', '', raw,
+      { 'x-payment-signature': `sha256=${genericSig}` })).toBe(false);
+    expect(settlementStateOf('stripe', { payment_status: 'paid' })).toBe('paid');
+    expect(settlementStateOf('paypal', { status: 'COMPLETED' })).toBe('paid');
+    expect(settlementStateOf('generic', { status: 'failed' })).toBe('failed');
+    expect(settlementStateOf('generic', { status: 'whatever' })).toBe('pending');
+    expect(amountMinor(1500, 'LYD')).toBe(150000);
+    expect(amountMinor(1500, 'JPY')).toBe(1500);
+    expect(amountMinor(1.5, 'KWD')).toBe(1500);
   });
 
   it('refuses to store a garbage vendor key while disabled and to wipe a missing language', async () => {

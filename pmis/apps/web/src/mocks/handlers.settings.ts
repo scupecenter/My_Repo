@@ -296,7 +296,7 @@ const fields = (...errors: { path: string; code: string }[]) => problem(422, 'va
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
 type SvItem = { group: string; key: string; kind: 'int' | 'int_list' | 'bool' | 'enum'; min?: number; max?: number; min_items?: number; max_items?: number; values?: string[]; default: number | number[] | boolean | string };
-let payState = { enabled: false, provider: 'stripe', base_url: 'https://api.stripe.com', client_id: '', has_secret: false, currency: 'USD', test_path: '/health', checkout_path: '/checkout', secret_generation: 0, secret_rotated_at: null as string | null, secret_revoked_at: null as string | null, version: 0 };
+let payState = { enabled: false, provider: 'stripe', base_url: 'https://api.stripe.com', client_id: '', has_secret: false, currency: 'USD', test_path: '/health', checkout_path: '/checkout', has_webhook_secret: false, status_path: '/status', settlement_timeout_minutes: 1440, secret_generation: 0, secret_rotated_at: null as string | null, secret_revoked_at: null as string | null, version: 0 };
 let licState = { enabled: false, has_key: false, fingerprint: null as string | null, version: 0 };
 type LangMock = { code: string; name: string; dir: string; enabled: boolean; keys: number;
   completeness: { complete: boolean; total: number; valid: number; percent: number; missing_count: number;
@@ -4243,7 +4243,11 @@ export const settingsHandlers = [
     payState = { ...payState, enabled: b.enabled === true, provider: String(b.provider ?? 'stripe'),
       base_url: String(b.base_url ?? payState.base_url), client_id: String(b.client_id ?? ''),
       has_secret: b.clear_secret === true ? false : Boolean(b.secret) || payState.has_secret,
-      currency: String(b.currency ?? 'USD'), version: payState.version + 1 };
+      currency: String(b.currency ?? 'USD'),
+      has_webhook_secret: b.clear_webhook_secret === true ? false : Boolean(b.webhook_secret) || payState.has_webhook_secret,
+      status_path: String(b.status_path ?? payState.status_path),
+      settlement_timeout_minutes: Number(b.settlement_timeout_minutes ?? payState.settlement_timeout_minutes),
+      version: payState.version + 1 };
     return HttpResponse.json(payState, tag(payState.version)); }),
   http.post(`${B}/settings/payment/test`, () => { const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ ok: true, detail: 'Connected: the gateway answered with the entered credentials.' }); }),
@@ -4259,8 +4263,16 @@ export const settingsHandlers = [
     payState = { ...payState, enabled: false, has_secret: false, secret_generation: payState.secret_generation + 1,
       secret_revoked_at: new Date().toISOString(), version: payState.version + 1 };
     return HttpResponse.json(payState, tag(payState.version)); }),
-  http.post(`${B}/settings/payment/checkout`, () => { const g = needAdmin(); if (g) return g;
-    return HttpResponse.json({ id: 'cs_mock', url: 'https://pay.example.test/checkout/cs_mock' }); }),
+  http.post(`${B}/settings/payment/checkout`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    if (!b.invoice_id || !b.idempotency_key) return problem(400, 'bad_request', 'An invoice and idempotency key are required.');
+    return HttpResponse.json({ id: 'cs_mock', url: 'https://pay.example.test/checkout/cs_mock',
+      provider: payState.provider, invoice_id: String(b.invoice_id), settlement_state: 'pending', duplicate: false }); }),
+  http.post(`${B}/settings/payment/settlement/status`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ invoice_id: String(b.invoice_id ?? ''), settlement_state: 'paid', duplicate: false }); }),
+  http.post(`${B}/settings/payment/webhook`, () =>
+    HttpResponse.json({ received: true, settlement_state: 'paid', duplicate: false })),
   http.get(`${B}/settings/license-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(licState, tag(licState.version)); }),
   http.put(`${B}/settings/license-key`, async ({ request }) => { const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as Record<string, unknown>;

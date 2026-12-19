@@ -24658,10 +24658,50 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create a checkout at the enabled gateway (activation)
-         * @description 0.15.12424. Admin settings edit, a reason required. Creates a real Stripe session, PayPal order or generic checkout and returns its payment URL.
+         * Create an invoice checkout at the enabled gateway (activation 33)
+         * @description 0.15.12424. Admin settings edit, a reason required. Amount and currency come from the approved invoice itself; the idempotency key is passed to the provider and recorded on the invoice, so a repeat returns the same session. Success/cancel URLs never prove payment.
          */
         post: operations["createPaymentCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment/settlement/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Query and apply the gateway settlement state of an invoice (activation 33)
+         * @description 0.15.12424. Admin settings edit, a reason required. Asks the gateway (Stripe session, PayPal order/capture, generic status path) and applies the state to the invoice once; amount/currency mismatch records an exception instead of closing the invoice.
+         */
+        post: operations["paymentSettlementStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signed payment webhook (activation 33)
+         * @description 0.15.12424. Public route authenticated only by the sealed webhook secret signature (Stripe-Signature t/v1, or x-payment-signature sha256= for PayPal/generic). Unsigned, stale or amount-mismatched events change nothing; event ids are deduplicated on the invoice.
+         */
+        post: operations["paymentWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -61392,6 +61432,9 @@ export interface components {
             currency: string;
             test_path: string;
             checkout_path: string;
+            has_webhook_secret: boolean;
+            status_path: string;
+            settlement_timeout_minutes: number;
             /** @description Advances on every secret entry, rotation, revocation or wipe; the secret itself is never returned. */
             secret_generation: number;
             /** Format: date-time */
@@ -61414,6 +61457,11 @@ export interface components {
             currency?: string;
             test_path?: string;
             checkout_path?: string;
+            /** @description Sealed webhook secret, write only; never returned. */
+            webhook_secret?: string;
+            clear_webhook_secret?: boolean;
+            status_path?: string;
+            settlement_timeout_minutes?: number;
             reason: string;
         };
         /** @description 0.15.12424 (activation). The payment settings without enabled and reason. */
@@ -61427,6 +61475,11 @@ export interface components {
             currency?: string;
             test_path?: string;
             checkout_path?: string;
+            /** @description Sealed webhook secret, write only; never returned. */
+            webhook_secret?: string;
+            clear_webhook_secret?: boolean;
+            status_path?: string;
+            settlement_timeout_minutes?: number;
         };
         /** @description 0.15.12424 (activation). Rotate the sealed payment secret: the new secret must differ and pass the real connection test before saving. */
         PaymentSecretRotateInput: {
@@ -115041,9 +115094,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    amount_minor: number;
-                    currency?: string;
-                    description: string;
+                    /** Format: uuid */
+                    invoice_id: string;
+                    idempotency_key: string;
                     success_url: string;
                     cancel_url: string;
                     reason: string;
@@ -115051,7 +115104,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The checkout id and payment URL. */
+            /** @description The checkout id, payment URL and pending settlement state. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -115062,12 +115115,88 @@ export interface operations {
                         url: string;
                         /** @enum {string} */
                         provider: "stripe" | "paypal" | "generic";
+                        /** Format: uuid */
+                        invoice_id: string;
+                        settlement_state: string;
+                        duplicate: boolean;
                     };
                 };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    paymentSettlementStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    invoice_id: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The applied settlement state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        invoice_id: string;
+                        provider?: string;
+                        gateway_ref?: string;
+                        settlement_state: string;
+                        duplicate?: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    paymentWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The applied settlement state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        received: boolean;
+                        /** Format: uuid */
+                        invoice_id: string;
+                        settlement_state: string;
+                        duplicate?: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
         };
     };
     getLicenseVendorKey: {

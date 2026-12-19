@@ -33751,37 +33751,100 @@ paths:
     post:
       tags: [settings]
       operationId: createPaymentCheckout
-      summary: Create a checkout at the enabled gateway (activation)
-      description: '0.15.12424. Admin settings edit, a reason required. Creates a real Stripe session, PayPal order or generic checkout and returns its payment URL.'
+      summary: Create an invoice checkout at the enabled gateway (activation 33)
+      description: '0.15.12424. Admin settings edit, a reason required. Amount and currency come from the approved invoice itself; the idempotency key is passed to the provider and recorded on the invoice, so a repeat returns the same session. Success/cancel URLs never prove payment.'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [amount_minor, description, success_url, cancel_url, reason]
+              required: [invoice_id, idempotency_key, success_url, cancel_url, reason]
               properties:
-                amount_minor: { type: integer, minimum: 1, maximum: 100000000 }
-                currency: { type: string, pattern: '^[A-Za-z]{3}$' }
-                description: { type: string, minLength: 1, maxLength: 300 }
+                invoice_id: { type: string, format: uuid }
+                idempotency_key: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
                 success_url: { type: string, maxLength: 500 }
                 cancel_url: { type: string, maxLength: 500 }
                 reason: { type: string, minLength: 3, maxLength: 1000 }
       responses:
         '200':
-          description: The checkout id and payment URL.
+          description: The checkout id, payment URL and pending settlement state.
           content:
             application/json:
               schema:
                 type: object
-                required: [id, url, provider]
+                required: [id, url, provider, invoice_id, settlement_state, duplicate]
                 properties:
                   id: { type: [string, 'null'] }
                   url: { type: string }
                   provider: { type: string, enum: [stripe, paypal, generic] }
+                  invoice_id: { type: string, format: uuid }
+                  settlement_state: { type: string }
+                  duplicate: { type: boolean }
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/payment/settlement/status:
+    post:
+      tags: [settings]
+      operationId: paymentSettlementStatus
+      summary: Query and apply the gateway settlement state of an invoice (activation 33)
+      description: '0.15.12424. Admin settings edit, a reason required. Asks the gateway (Stripe session, PayPal order/capture, generic status path) and applies the state to the invoice once; amount/currency mismatch records an exception instead of closing the invoice.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invoice_id, reason]
+              properties:
+                invoice_id: { type: string, format: uuid }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The applied settlement state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invoice_id, settlement_state]
+                properties:
+                  invoice_id: { type: string, format: uuid }
+                  provider: { type: string }
+                  gateway_ref: { type: string }
+                  settlement_state: { type: string }
+                  duplicate: { type: boolean }
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/payment/webhook:
+    post:
+      tags: [settings]
+      operationId: paymentWebhook
+      summary: Signed payment webhook (activation 33)
+      description: '0.15.12424. Public route authenticated only by the sealed webhook secret signature (Stripe-Signature t/v1, or x-payment-signature sha256= for PayPal/generic). Unsigned, stale or amount-mismatched events change nothing; event ids are deduplicated on the invoice.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: 'The provider event payload, signed over the raw body.' }
+      responses:
+        '200':
+          description: The applied settlement state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received, invoice_id, settlement_state]
+                properties:
+                  received: { type: boolean }
+                  invoice_id: { type: string, format: uuid }
+                  settlement_state: { type: string }
+                  duplicate: { type: boolean }
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/license-key:
     get:
       tags: [settings]
@@ -79178,7 +79241,7 @@ components:
     PaymentSettings:
       type: object
       description: '0.15.12424 (activation). The payment gateway as stored; the secret is sealed and never returned.'
-      required: [enabled, provider, base_url, client_id, has_secret, currency, test_path, checkout_path, secret_generation, secret_rotated_at, secret_revoked_at, version]
+      required: [enabled, provider, base_url, client_id, has_secret, currency, test_path, checkout_path, has_webhook_secret, status_path, settlement_timeout_minutes, secret_generation, secret_rotated_at, secret_revoked_at, version]
       properties:
         enabled: { type: boolean }
         provider: { type: string, enum: [stripe, paypal, generic] }
@@ -79188,6 +79251,9 @@ components:
         currency: { type: string }
         test_path: { type: string }
         checkout_path: { type: string }
+        has_webhook_secret: { type: boolean }
+        status_path: { type: string }
+        settlement_timeout_minutes: { type: integer }
         secret_generation: { type: integer, description: 'Advances on every secret entry, rotation, revocation or wipe; the secret itself is never returned.' }
         secret_rotated_at: { type: [string, 'null'], format: date-time }
         secret_revoked_at: { type: [string, 'null'], format: date-time }
@@ -79206,6 +79272,10 @@ components:
         currency: { type: string, pattern: '^[A-Za-z]{3}$' }
         test_path: { type: string, maxLength: 201 }
         checkout_path: { type: string, maxLength: 201 }
+        webhook_secret: { type: string, maxLength: 1000, description: 'Sealed webhook secret, write only; never returned.' }
+        clear_webhook_secret: { type: boolean }
+        status_path: { type: string, maxLength: 201 }
+        settlement_timeout_minutes: { type: integer, minimum: 1, maximum: 10080 }
         reason: { type: string, minLength: 3, maxLength: 1000 }
     PaymentTestInput:
       type: object
@@ -79219,6 +79289,10 @@ components:
         currency: { type: string, pattern: '^[A-Za-z]{3}$' }
         test_path: { type: string, maxLength: 201 }
         checkout_path: { type: string, maxLength: 201 }
+        webhook_secret: { type: string, maxLength: 1000, description: 'Sealed webhook secret, write only; never returned.' }
+        clear_webhook_secret: { type: boolean }
+        status_path: { type: string, maxLength: 201 }
+        settlement_timeout_minutes: { type: integer, minimum: 1, maximum: 10080 }
     PaymentSecretRotateInput:
       type: object
       description: '0.15.12424 (activation). Rotate the sealed payment secret: the new secret must differ and pass the real connection test before saving.'

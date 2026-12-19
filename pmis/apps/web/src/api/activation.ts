@@ -4,10 +4,12 @@ import { api, type ApiError } from './client';
 /** Activation settings: payment gateway, signed-license vendor key, added languages. */
 export type PaymentSettings = {
   enabled: boolean; provider: 'stripe' | 'paypal' | 'generic'; base_url: string; client_id: string;
-  has_secret: boolean; currency: string; test_path: string; checkout_path: string; version: number;
+  has_secret: boolean; currency: string; test_path: string; checkout_path: string;
+  has_webhook_secret: boolean; status_path: string; settlement_timeout_minutes: number; version: number;
 };
 export type PaymentSecretMeta = { secret_generation: number; secret_rotated_at: string | null; secret_revoked_at: string | null };
-type PaymentSave = Omit<PaymentSettings, 'has_secret'> & { secret?: string; clear_secret?: boolean; reason: string };
+type PaymentSave = Omit<PaymentSettings, 'has_secret' | 'has_webhook_secret'> & { secret?: string; clear_secret?: boolean;
+  webhook_secret?: string; clear_webhook_secret?: boolean; reason: string };
 export const usePaymentSettings = () =>
   useQuery({ queryKey: ['activation-payment'], retry: false, queryFn: () => api.get<PaymentSettings & PaymentSecretMeta>('/settings/payment') });
 export const useSavePayment = () => {
@@ -34,9 +36,15 @@ export const useRevokePaymentSecret = () => {
     onSettled: () => qc.invalidateQueries({ queryKey: ['activation-payment'] }),
   });
 };
-export const useCheckout = () => useMutation<{ id: string | null; url: string }, ApiError,
-  { amount_minor: number; description: string; success_url: string; cancel_url: string; reason: string }>({
+export type PaymentCheckout = { id: string | null; url: string; provider: string;
+  invoice_id: string; settlement_state: string; duplicate: boolean };
+export const useCheckout = () => useMutation<PaymentCheckout, ApiError,
+  { invoice_id: string; idempotency_key: string; success_url: string; cancel_url: string; reason: string }>({
   mutationFn: (body) => api.post('/settings/payment/checkout', { body }),
+});
+export const useSettlementStatus = () => useMutation<{ invoice_id: string; settlement_state: string }, ApiError,
+  { invoice_id: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/payment/settlement/status', { body }),
 });
 
 export type LicenseKeySettings = { enabled: boolean; has_key: boolean; fingerprint: string | null; version: number };

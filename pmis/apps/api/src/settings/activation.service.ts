@@ -1,6 +1,6 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, Injectable, Param, Post, Put, Res } from '@nestjs/common';
-import type { Response } from 'express';
-import { createPublicKey } from 'node:crypto';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, Injectable, Param, Post, Put, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { createHmac, createPublicKey, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -13,7 +13,10 @@ import { DbDoorService } from '../platform/db-door';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
 import { isEd25519PublicKeyPem, publicKeyFingerprint, verifySignedLicense } from '../sales-readiness/signed-license';
 import { StepUpService } from '../auth/step-up.service';
-import { Auth } from '../auth/decorators';
+import { Auth, Public } from '../auth/decorators';
+import {
+  LANGUAGE_REFERENCE_FINGERPRINT, LANGUAGE_REFERENCE_KEYS, LANGUAGE_REFERENCE_PLACEHOLDERS, LANGUAGE_REFERENCE_TOTAL,
+} from './language-reference';
 import type { AuthContext } from '../auth/auth.types';
 
 const reason = z.string().trim().min(3).max(1000);
@@ -28,15 +31,19 @@ const paymentSchema = z.object({
   currency: z.string().trim().regex(/^[A-Za-z]{3}$/).default('USD'),
   test_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).default('/health'),
   checkout_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).default('/checkout'),
+  webhook_secret: z.string().max(1000).optional(),
+  clear_webhook_secret: z.boolean().optional(),
+  status_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).default('/status'),
+  settlement_timeout_minutes: z.number().int().min(1).max(10080).default(1440),
   reason,
 }).strict();
 const paymentTestSchema = paymentSchema.omit({ enabled: true, reason: true });
 const checkoutSchema = z.object({
-  amount_minor: z.number().int().min(1).max(100_000_000),
-  currency: z.string().trim().regex(/^[A-Za-z]{3}$/).optional(),
-  description: z.string().trim().min(1).max(300),
+  invoice_id: z.string().uuid(),
+  idempotency_key: z.string().trim().regex(/^[A-Za-z0-9_-]{8,128}$/),
   success_url: httpsUrl, cancel_url: httpsUrl, reason,
 }).strict();
+const settlementStatusSchema = z.object({ invoice_id: z.string().uuid(), reason }).strict();
 const rotateSecretSchema = z.object({
   secret: z.string().trim().min(1).max(2000), reason,
 }).strict();
@@ -106,6 +113,101 @@ export function paypalAmount(amountMinor: number, currency: string): string {
   return (amountMinor / 100).toFixed(2);
 }
 
+export type LanguageCompleteness = {
+  complete: boolean; total: number; valid: number; percent: number;
+  missing_count: number; extra_count: number; error_count: number;
+  missing: string[]; extra: string[]; errors: string[];
+  reference_fingerprint: string;
+};
+const placeholderNames = (value: string): string[] =>
+  [...new Set([...value.matchAll(/\{\{([^{}]*)\}\}/g)].map((m) => m[1]!.trim()))].sort();
+/**
+ * Completeness of an added language pack against the built-in English reference
+ * (activation 34): missing or empty keys and placeholder mismatches block enabling;
+ * extra keys are reported and stripped before the pack reaches a screen. An
+ * incomplete pack is a draft only - it is never enabled, listed in the switcher or
+ * served as a live language.
+ */
+export function languageCompleteness(translations: Record<string, string>): LanguageCompleteness {
+  const missing: string[] = []; const errors: string[] = [];
+  for (const key of LANGUAGE_REFERENCE_KEYS) {
+    const value = translations[key];
+    if (value === undefined || value.trim() === '') { missing.push(key); continue; }
+    const want = LANGUAGE_REFERENCE_PLACEHOLDERS[key] ?? '';
+    const got = placeholderNames(value);
+    const balanced = (value.match(/\{\{/g) ?? []).length === (value.match(/\}\}/g) ?? []).length
+      && got.every((n) => /^[A-Za-z0-9_.-]+$/.test(n));
+    if (!balanced || got.join(',') !== want) errors.push(key);
+  }
+  const extra = Object.keys(translations).filter((k) => !LANGUAGE_REFERENCE_KEYS.has(k)).sort();
+  const valid = LANGUAGE_REFERENCE_TOTAL - missing.length - errors.length;
+  return {
+    complete: missing.length === 0 && errors.length === 0,
+    total: LANGUAGE_REFERENCE_TOTAL, valid,
+    percent: Math.floor((valid / LANGUAGE_REFERENCE_TOTAL) * 10000) / 100,
+    missing_count: missing.length, extra_count: extra.length, error_count: errors.length,
+    missing: missing.sort(), extra, errors: errors.sort(),
+    reference_fingerprint: LANGUAGE_REFERENCE_FINGERPRINT,
+  };
+}
+const completenessSummary = (c: LanguageCompleteness) => ({
+  complete: c.complete, total: c.total, valid: c.valid, percent: c.percent,
+  missing_count: c.missing_count, extra_count: c.extra_count, error_count: c.error_count,
+  missing: c.missing.slice(0, 100), extra: c.extra.slice(0, 100), errors: c.errors.slice(0, 100),
+  reference_fingerprint: c.reference_fingerprint,
+});
+
+/** Minor-unit exponent by currency (zero- and three-decimal currencies differ). */
+export function currencyExponent(currency: string): number {
+  const code = currency.toUpperCase();
+  if (['HUF', 'JPY', 'TWD'].includes(code)) return 0;
+  if (['BHD', 'JOD', 'KWD', 'OMR', 'TND'].includes(code)) return 3;
+  return 2;
+}
+export function amountMinor(amount: number, currency: string): number {
+  return Math.round(amount * 10 ** currencyExponent(currency));
+}
+function hmacHex(secret: string, payload: string): string {
+  return createHmac('sha256', secret).update(payload).digest('hex');
+}
+function safeEqual(a: string, b: string): boolean {
+  const x = Buffer.from(a, 'utf8'); const y = Buffer.from(b, 'utf8');
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+/**
+ * Verify a payment webhook signature with the sealed webhook secret. Stripe signs
+ * `<timestamp>.<raw body>` (Stripe-Signature t=,v1=); PayPal/generic gateways sign the
+ * raw body and send `x-payment-signature: sha256=<hex>`. A stale timestamp is refused.
+ */
+export function verifyPaymentWebhook(
+  provider: string, secret: string, rawBody: string,
+  headers: Record<string, string | string[] | undefined>, nowMs = Date.now(),
+): boolean {
+  if (!secret) return false;
+  const h = (n: string) => { const v = headers[n]; return Array.isArray(v) ? v[0] : v; };
+  if (provider === 'stripe') {
+    const sig = h('stripe-signature') ?? '';
+    const t = /(?:^|,)t=([0-9]{9,12})/.exec(sig)?.[1];
+    const v1 = /(?:^|,)v1=([0-9a-f]{64})/i.exec(sig)?.[1];
+    if (!t || !v1 || Math.abs(nowMs / 1000 - Number(t)) > 300) return false;
+    return safeEqual(v1.toLowerCase(), hmacHex(secret, `${t}.${rawBody}`));
+  }
+  const sig = h('x-payment-signature') ?? '';
+  const ts = h('x-payment-timestamp');
+  if (ts !== undefined && (!/^[0-9]{9,12}$/.test(ts) || Math.abs(nowMs / 1000 - Number(ts)) > 300)) return false;
+  return sig.startsWith('sha256=') && safeEqual(sig.slice(7).toLowerCase(), hmacHex(secret, rawBody));
+}
+/** Map a provider checkout/order/webhook payload to one settlement state. */
+export function settlementStateOf(provider: string, data: Json): string {
+  const raw = String(data.payment_status ?? data.status ?? data.state ?? data.type ?? '').toLowerCase();
+  if (['paid', 'complete', 'completed', 'succeeded', 'success', 'captured', 'checkout.session.completed',
+    'payment_intent.succeeded', 'checkout.order.approved', 'payment.capture.completed'].includes(raw)) return 'paid';
+  if (['refunded', 'refund', 'payment.capture.refunded'].includes(raw)) return 'refunded';
+  if (['cancelled', 'canceled', 'expired', 'checkout.session.expired'].includes(raw)) return 'cancelled';
+  if (['failed', 'failure', 'denied', 'declined', 'payment_intent.payment_failed'].includes(raw)) return 'failed';
+  return 'pending';
+}
+
 /**
  * Activation settings (migration 12424): payment gateway, signed-license vendor key and added
  * languages. The admin enters the values, tests them against the real server, enables or
@@ -162,6 +264,9 @@ export class ActivationService {
       client_id: value.client_id ?? '', has_secret: Boolean(value.secret_enc),
       currency: value.currency ?? 'USD', test_path: value.test_path ?? '/health',
       checkout_path: value.checkout_path ?? '/checkout',
+      has_webhook_secret: Boolean(value.webhook_secret_enc),
+      status_path: value.status_path ?? '/status',
+      settlement_timeout_minutes: Number(value.settlement_timeout_minutes ?? 1440),
       secret_generation: Number(value.secret_generation ?? (value.secret_enc ? 1 : 0)),
       secret_rotated_at: value.secret_rotated_at ?? null,
       secret_revoked_at: value.secret_revoked_at ?? null, version,
@@ -236,12 +341,17 @@ export class ActivationService {
     };
     const value = wiped
       ? { enabled: false, provider: 'stripe', base_url: DEFAULT_BASE.stripe, client_id: '',
-          currency: 'USD', test_path: '/health', checkout_path: '/checkout', secret_enc: '', ...secretMeta }
+          currency: 'USD', test_path: '/health', checkout_path: '/checkout', secret_enc: '',
+          webhook_secret_enc: '', status_path: '/status', settlement_timeout_minutes: 1440, ...secretMeta }
       : {
           enabled: b.enabled, provider: b.provider, base_url: baseUrl,
           client_id: b.client_id, currency: b.currency.toUpperCase(), test_path: b.test_path, checkout_path: b.checkout_path,
           secret_enc: b.clear_secret ? '' : b.secret ? this.seal('payment:gateway', b.secret)
             : reusable ? cur.secret_enc ?? '' : '',
+          webhook_secret_enc: b.clear_webhook_secret ? '' : b.webhook_secret
+            ? this.seal('payment:webhook', b.webhook_secret)
+            : reusable ? cur.webhook_secret_enc ?? '' : '',
+          status_path: b.status_path, settlement_timeout_minutes: b.settlement_timeout_minutes,
           ...secretMeta,
         };
     const saved = await this.save('payment.gateway', value, b.reason, version);
@@ -302,63 +412,201 @@ export class ActivationService {
     }, b.reason, version);
     return this.paymentDto(saved.value, saved.version);
   }
-  /** Create a real checkout session/order at the enabled gateway and return its payment URL. */
-  async checkout(raw: unknown) {
-    await this.access.requireAdmin('admin.settings', 'edit');
-    const b = parse(checkoutSchema, raw);
+  private async invoiceById(invoiceId: string): Promise<Json> {
+    const inv = await this.door.doorJ<Json | null>(
+      Prisma.sql`SELECT payment_invoice_json(${invoiceId}::uuid) AS j`);
+    if (!inv) throw problems.notFound('The invoice does not exist.');
+    return inv;
+  }
+  private async gatewaySettings() {
     const cur = (await this.setting('payment.gateway')).value;
     if (cur.enabled !== true) throw problems.badRequest('The payment gateway is off. Enable it in Settings first.');
     if (!cur.secret_enc) throw problems.badRequest('The payment secret was revoked or never entered. Rotate in a new secret in Settings first.');
     const c = await this.paymentCandidate({
       provider: cur.provider ?? 'stripe', base_url: cur.base_url, client_id: cur.client_id ?? '',
-      currency: cur.currency ?? 'USD', test_path: cur.test_path ?? '/health', checkout_path: cur.checkout_path ?? '/checkout',
+      currency: cur.currency ?? 'USD', test_path: cur.test_path ?? '/health',
+      checkout_path: cur.checkout_path ?? '/checkout',
+      status_path: cur.status_path ?? '/status',
+      settlement_timeout_minutes: Number(cur.settlement_timeout_minutes ?? 1440),
     });
     const hostProblem = paymentHostProblem(c.provider, c.base_url);
     if (hostProblem) throw problems.badRequest(hostProblem);
     const resolved = await resolveWebhookUrl(c.base_url);
     if ('error' in resolved) throw problems.badRequest(`The payment gateway address was refused: ${resolved.error}`);
-    const currency = (b.currency ?? c.currency).toUpperCase();
+    return { cur, c };
+  }
+  private async paypalToken(c: Awaited<ReturnType<ActivationService['paymentCandidate']>>): Promise<string> {
+    const tokenRes = await this.gatewayCall(c.base_url, '/v1/oauth2/token', {
+      method: 'POST',
+      headers: { Authorization: `Basic ${Buffer.from(`${c.client_id}:${c.secret}`).toString('base64')}`,
+        'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'grant_type=client_credentials',
+    });
+    const token = ((): { access_token?: string } => { try { return JSON.parse(tokenRes.text); } catch { return {}; } })();
+    if (!tokenRes.ok || !token.access_token) throw problems.badRequest(`PayPal refused the credentials (${tokenRes.status}).`);
+    return token.access_token;
+  }
+  /**
+   * Create a real checkout for one approved invoice of the existing Invoices register
+   * (activation 33): amount and currency come from the invoice itself, never the caller;
+   * the idempotency key is passed to the provider and recorded on the invoice, so a
+   * repeat with the same key returns the same session instead of a second payment.
+   * success/cancel URLs are display only and never prove payment; settlement is the
+   * signed webhook or the status query below.
+   */
+  async checkout(raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(checkoutSchema, raw);
+    const { c } = await this.gatewaySettings();
+    const inv = await this.invoiceById(b.invoice_id);
+    const data = (inv.data ?? {}) as Json;
+    if (data.gateway_idempotency_key === b.idempotency_key && data.gateway_url) {
+      return { id: data.gateway_ref ?? null, url: data.gateway_url, provider: c.provider,
+        invoice_id: b.invoice_id, settlement_state: data.settlement_state ?? 'pending', duplicate: true };
+    }
+    if (data.settlement_state === 'pending' && data.gateway_ref) {
+      throw problems.badRequest('This invoice already has a pending checkout. Check its settlement status before creating another.');
+    }
+    if (data.invoice_state !== 'Approved' || inv.record_state !== 'approved') {
+      throw problems.badRequest('Only an approved invoice can be paid through the gateway.');
+    }
+    const amount = Number(data.amount);
+    if (!Number.isFinite(amount) || amount <= 0) throw problems.badRequest('The invoice amount is not payable.');
+    const currency = String(data.currency ?? c.currency).toUpperCase();
+    const minor = amountMinor(amount, currency);
+    const description = `Invoice ${String(data.invoice_no ?? b.invoice_id)}`;
     let res: { status: number; ok: boolean; text: string };
     if (c.provider === 'stripe') {
       const form = new URLSearchParams({
         mode: 'payment', success_url: b.success_url, cancel_url: b.cancel_url,
         'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': currency.toLowerCase(),
-        'line_items[0][price_data][unit_amount]': String(b.amount_minor),
-        'line_items[0][price_data][product_data][name]': b.description,
+        'line_items[0][price_data][unit_amount]': String(minor),
+        'line_items[0][price_data][product_data][name]': description,
+        'metadata[invoice_id]': b.invoice_id, 'metadata[idempotency_key]': b.idempotency_key,
       });
       res = await this.gatewayCall(c.base_url, '/v1/checkout/sessions', {
         method: 'POST', timeoutMs: 20_000,
-        headers: { Authorization: `Bearer ${c.secret}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString(),
+        headers: { Authorization: `Bearer ${c.secret}`, 'Content-Type': 'application/x-www-form-urlencoded',
+          'Idempotency-Key': b.idempotency_key }, body: form.toString(),
       });
     } else if (c.provider === 'paypal') {
-      const tokenRes = await this.gatewayCall(c.base_url, '/v1/oauth2/token', {
-        method: 'POST',
-        headers: { Authorization: `Basic ${Buffer.from(`${c.client_id}:${c.secret}`).toString('base64')}`,
-          'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'grant_type=client_credentials',
-      });
-      const token = ((): { access_token?: string } => { try { return JSON.parse(tokenRes.text); } catch { return {}; } })();
-      if (!tokenRes.ok || !token.access_token) throw problems.badRequest(`PayPal refused the credentials (${tokenRes.status}).`);
+      const token = await this.paypalToken(c);
       res = await this.gatewayCall(c.base_url, '/v2/checkout/orders', {
         method: 'POST', timeoutMs: 20_000,
-        headers: { Authorization: `Bearer ${token.access_token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ intent: 'CAPTURE', purchase_units: [{ description: b.description,
-          amount: { currency_code: currency, value: paypalAmount(b.amount_minor, currency) } }],
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json',
+          'PayPal-Request-Id': b.idempotency_key },
+        body: JSON.stringify({ intent: 'CAPTURE', purchase_units: [{ description,
+          custom_id: b.invoice_id,
+          amount: { currency_code: currency, value: paypalAmount(minor, currency) } }],
           application_context: { return_url: b.success_url, cancel_url: b.cancel_url } }),
       });
     } else {
       res = await this.gatewayCall(c.base_url, c.checkout_path, {
         method: 'POST', timeoutMs: 20_000,
-        headers: { Authorization: `Bearer ${c.secret}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount_minor: b.amount_minor, currency, description: b.description,
+        headers: { Authorization: `Bearer ${c.secret}`, 'Content-Type': 'application/json',
+          'Idempotency-Key': b.idempotency_key },
+        body: JSON.stringify({ invoice_id: b.invoice_id, idempotency_key: b.idempotency_key,
+          amount_minor: minor, currency, description,
           success_url: b.success_url, cancel_url: b.cancel_url }),
       });
     }
-    const data = ((): Json => { try { return JSON.parse(res.text); } catch { return {}; } })();
+    const out = ((): Json => { try { return JSON.parse(res.text); } catch { return {}; } })();
     if (!res.ok) throw problems.badRequest(`The gateway refused the checkout (${res.status}).`);
-    const url = data.url ?? (Array.isArray(data.links) ? data.links.find((l: Json) => l.rel === 'approve')?.href : null);
-    if (!url) throw problems.badRequest('The gateway created no payment URL.');
-    return { id: data.id ?? null, url, provider: c.provider };
+    const url = out.url ?? (Array.isArray(out.links) ? out.links.find((l: Json) => l.rel === 'approve')?.href : null);
+    if (!url || !out.id) throw problems.badRequest('The gateway created no payment URL.');
+    const recorded = await this.door.doorJ<Json>(Prisma.sql`
+      SELECT payment_checkout_record(${b.invoice_id}::uuid, ${b.idempotency_key}::text,
+        ${String(out.id)}::text, ${minor}::bigint, ${currency}::text, ${String(url)}::text,
+        ${c.provider}::text) AS j`);
+    return { id: String(out.id), url: String(url), provider: c.provider, invoice_id: b.invoice_id,
+      settlement_state: recorded.settlement_state ?? 'pending', duplicate: recorded.duplicate === true };
+  }
+  private async applySettlement(invoiceId: string, ref: string, state: string,
+    minor: number | null, currency: string | null, source: string, eventId: string | null): Promise<Json> {
+    return this.door.doorJ<Json>(Prisma.sql`
+      SELECT payment_settlement_apply(${invoiceId}::uuid, ${ref}::text, ${state}::text,
+        ${minor}::bigint, ${currency}::text, ${source}::text, ${eventId}::text) AS j`);
+  }
+  /** Ask the gateway for the settlement state of an invoice checkout and apply it once. */
+  async settlementStatus(raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(settlementStatusSchema, raw);
+    const { c } = await this.gatewaySettings();
+    const inv = await this.invoiceById(b.invoice_id);
+    const data = (inv.data ?? {}) as Json;
+    const ref = String(data.gateway_ref ?? '');
+    if (!ref) throw problems.badRequest('This invoice has no gateway checkout to check.');
+    let res: { status: number; ok: boolean; text: string };
+    if (c.provider === 'stripe') {
+      res = await this.gatewayCall(c.base_url, `/v1/checkout/sessions/${encodeURIComponent(ref)}`,
+        { headers: { Authorization: `Bearer ${c.secret}` } });
+    } else if (c.provider === 'paypal') {
+      const token = await this.paypalToken(c);
+      res = await this.gatewayCall(c.base_url, `/v2/checkout/orders/${encodeURIComponent(ref)}`,
+        { headers: { Authorization: `Bearer ${token}` } });
+      const order = ((): Json => { try { return JSON.parse(res.text); } catch { return {}; } })();
+      if (res.ok && String(order.status).toUpperCase() === 'APPROVED') {
+        res = await this.gatewayCall(c.base_url, `/v2/checkout/orders/${encodeURIComponent(ref)}/capture`, {
+          method: 'POST', timeoutMs: 20_000,
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json',
+            'PayPal-Request-Id': String(data.gateway_idempotency_key ?? ref) },
+          body: '{}',
+        });
+      }
+    } else {
+      res = await this.gatewayCall(c.base_url,
+        `${c.status_path}/${encodeURIComponent(ref)}`,
+        { headers: { Authorization: `Bearer ${c.secret}` } });
+    }
+    const out = ((): Json => { try { return JSON.parse(res.text); } catch { return {}; } })();
+    if (!res.ok) throw problems.badRequest(`The gateway refused the status query (${res.status}).`);
+    const unit = Array.isArray(out.purchase_units) ? out.purchase_units[0] : undefined;
+    const minor = typeof out.amount_total === 'number' ? out.amount_total
+      : typeof out.amount_minor === 'number' ? out.amount_minor
+      : unit?.amount?.value ? amountMinor(Number(unit.amount.value), String(unit.amount.currency_code ?? data.gateway_currency ?? c.currency))
+      : null;
+    const currency = String(out.currency ?? out.currency_code ?? unit?.amount?.currency_code
+      ?? data.gateway_currency ?? c.currency).toUpperCase();
+    const applied = await this.applySettlement(b.invoice_id, ref,
+      settlementStateOf(c.provider, out), minor, currency, 'status_query', null);
+    return { invoice_id: b.invoice_id, provider: c.provider, gateway_ref: ref, ...applied };
+  }
+  /**
+   * Signed payment webhook (activation 33). Public route, authenticated only by the
+   * sealed webhook secret signature; an unsigned, stale or mismatched event changes
+   * nothing. Event ids are deduplicated on the invoice itself.
+   */
+  async paymentWebhook(rawBody: Buffer | undefined, headers: Record<string, string | string[] | undefined>) {
+    const cur = (await this.setting('payment.gateway')).value;
+    const provider = String(cur.provider ?? 'stripe');
+    if (!cur.webhook_secret_enc) throw problems.badRequest('No webhook secret is stored. Enter one in Settings first.');
+    const raw = rawBody?.toString('utf8') ?? '';
+    const secret = this.unseal('payment:webhook', cur.webhook_secret_enc);
+    if (!verifyPaymentWebhook(provider, secret, raw, headers)) {
+      throw problems.badRequest('The webhook signature was refused.');
+    }
+    const event = ((): Json => { try { return JSON.parse(raw); } catch { return {}; } })();
+    const obj = (event.data?.object ?? event.resource ?? event) as Json;
+    const ref = String(obj.id ?? event.gateway_ref ?? '');
+    const invoiceId = String(obj.metadata?.invoice_id ?? obj.custom_id ?? event.invoice_id ?? '');
+    let inv: Json | null = null;
+    if (invoiceId) inv = await this.door.doorJ<Json | null>(
+      Prisma.sql`SELECT payment_invoice_json(${invoiceId}::uuid) AS j`).catch(() => null);
+    if (!inv && ref) inv = await this.door.doorJ<Json | null>(
+      Prisma.sql`SELECT payment_invoice_by_ref_json(${ref}::text) AS j`);
+    if (!inv) throw problems.notFound('The webhook names no known invoice checkout.');
+    const unit = Array.isArray(obj.purchase_units) ? obj.purchase_units[0] : undefined;
+    const minor = typeof obj.amount_total === 'number' ? obj.amount_total
+      : typeof obj.amount_minor === 'number' ? obj.amount_minor
+      : typeof obj.amount?.value === 'string' ? amountMinor(Number(obj.amount.value), String(obj.amount.currency_code ?? 'USD'))
+      : unit?.amount?.value ? amountMinor(Number(unit.amount.value), String(unit.amount.currency_code ?? 'USD'))
+      : null;
+    const currency = String(obj.currency ?? obj.currency_code ?? obj.amount?.currency_code
+      ?? unit?.amount?.currency_code ?? '').toUpperCase() || null;
+    const applied = await this.applySettlement(String(inv.id), ref || String((inv.data as Json)?.gateway_ref ?? ''),
+      settlementStateOf(provider, { ...obj, type: event.type }), minor, currency, 'webhook',
+      event.id ? String(event.id) : null);
+    return { received: true, invoice_id: String(inv.id), ...applied };
   }
 
   // ---- Signed-license vendor key (entered in Settings, not a server file) ----
@@ -461,14 +709,24 @@ export class ActivationService {
   private packs(value: Json): Json[] { return Array.isArray(value.items) ? value.items : []; }
   async listLanguages() {
     const s = await this.setting('i18n.packs');
-    return { items: this.packs(s.value).map((p) => ({ code: p.code, name: p.name, dir: p.dir,
-      enabled: p.enabled === true, keys: Object.keys(p.translations ?? {}).length })), version: s.version };
+    return { items: this.packs(s.value).map((p) => {
+      const c = languageCompleteness(p.translations ?? {});
+      return { code: p.code, name: p.name, dir: p.dir,
+        enabled: p.enabled === true && c.complete, keys: Object.keys(p.translations ?? {}).length,
+        completeness: { ...completenessSummary(c),
+          stale: Boolean(p.completeness?.reference_fingerprint)
+            && p.completeness.reference_fingerprint !== LANGUAGE_REFERENCE_FINGERPRINT,
+          checked_at: p.completeness?.checked_at ?? null } };
+    }), version: s.version };
   }
   async languagePack(code: string) {
     const s = await this.setting('i18n.packs');
     const pack = this.packs(s.value).find((p) => p.code === code && p.enabled === true);
-    if (!pack) throw problems.notFound();
-    return { code: pack.code, name: pack.name, dir: pack.dir, translations: pack.translations };
+    if (!pack || !languageCompleteness(pack.translations ?? {}).complete) throw problems.notFound();
+    // Extra keys never reach a screen: only the English reference key set is served.
+    const translations = Object.fromEntries(
+      Object.entries(pack.translations ?? {}).filter(([k]) => LANGUAGE_REFERENCE_KEYS.has(k)));
+    return { code: pack.code, name: pack.name, dir: pack.dir, translations };
   }
   /** Test a language pack without saving it: shape, key count and placeholder sanity. */
   async testLanguage(raw: unknown) {
@@ -486,40 +744,63 @@ export class ActivationService {
       return { ok: false, detail: 'A language pack is limited to 5 MB of translations.', keys: keys.length };
     }
     const dangerous = keys.filter((k) => k === '__proto__' || k === 'constructor' || k === 'prototype');
+    const completeness = languageCompleteness(pack.translations);
     if (dangerous.length) {
-      return { ok: false, detail: `Translation keys not allowed: ${dangerous.join(', ')}`, keys: keys.length };
+      return { ok: false, detail: `Translation keys not allowed: ${dangerous.join(', ')}`, keys: keys.length, completeness };
     }
-    const empty = keys.filter((k) => pack.translations[k]!.trim() === '');
-    if (empty.length) {
-      return { ok: false, detail: `Empty translations in: ${empty.slice(0, 5).join(', ')}`, keys: keys.length };
+    if (!completeness.complete) {
+      return { ok: false, keys: keys.length, completeness,
+        detail: `Draft only: ${completeness.percent}% complete against English `
+          + `(${completeness.missing_count} missing, ${completeness.error_count} placeholder errors, `
+          + `${completeness.extra_count} extra). It can be saved as a draft and enabled only at 100%.` };
     }
-    const bad = keys.filter((k) => {
-      const value = pack.translations[k]!;
-      if ((value.match(/\{\{/g) ?? []).length !== (value.match(/\}\}/g) ?? []).length) return true;
-      return [...value.matchAll(/\{\{([^{}]*)\}\}/g)].some((m) => !/^[A-Za-z0-9_.-]+$/.test(m[1]!.trim()));
-    });
-    return bad.length
-      ? { ok: false, detail: `Invalid {{placeholders}} in: ${bad.slice(0, 5).join(', ')}`, keys: keys.length }
-      : { ok: true, detail: `Valid ${pack.name} pack with ${keys.length} translations.`, keys: keys.length };
+    return { ok: true, keys: keys.length, completeness,
+      detail: `Complete ${pack.name} pack: all ${completeness.total} English keys translated`
+        + (completeness.extra_count ? ` (${completeness.extra_count} extra keys are ignored).` : '.') };
   }
   async saveLanguage(raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(packSaveSchema, raw);
     const result = await this.testLanguage({ pack: b.pack });
-    if (!result.ok) throw problems.validation([{ path: '/pack', code: 'invalid', message: result.detail }]);
+    const completeness = result.completeness ?? languageCompleteness(b.pack.translations);
+    // A structurally invalid pack saves nothing; an incomplete one saves as a draft
+    // only, and enabling it is refused until it is 100% complete against English.
+    if (!result.completeness) {
+      throw problems.validation([{ path: '/pack', code: 'invalid', message: result.detail }]);
+    }
+    if (b.enabled && !completeness.complete) {
+      throw problems.validation([{ path: '/pack', code: 'incomplete',
+        message: `${result.detail} Missing: ${completeness.missing.slice(0, 20).join(', ')}` }],
+        'The language pack was not enabled: it is incomplete against English, so nothing was saved.');
+    }
     const s = await this.setting('i18n.packs');
-    const items = [...this.packs(s.value).filter((p) => p.code !== b.pack.code), { ...b.pack, enabled: b.enabled }];
+    const stored = { ...completenessSummary(completeness), checked_at: new Date().toISOString() };
+    const items = [...this.packs(s.value).filter((p) => p.code !== b.pack.code),
+      { ...b.pack, enabled: b.enabled, completeness: stored }];
     const saved = await this.save('i18n.packs', { items }, b.reason, s.version);
-    return { code: b.pack.code, enabled: b.enabled, version: saved.version };
+    return { code: b.pack.code, enabled: b.enabled, version: saved.version,
+      completeness: completenessSummary(completeness) };
   }
   async setLanguageEnabled(code: string, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(z.object({ enabled: z.boolean(), reason }).strict(), raw);
     const s = await this.setting('i18n.packs');
-    if (!this.packs(s.value).some((p) => p.code === code)) throw problems.notFound();
-    const items = this.packs(s.value).map((p) => p.code === code ? { ...p, enabled: b.enabled } : p);
+    const pack = this.packs(s.value).find((p) => p.code === code);
+    if (!pack) throw problems.notFound();
+    const completeness = languageCompleteness(pack.translations ?? {});
+    if (b.enabled && !completeness.complete) {
+      throw problems.validation([{ path: '/enabled', code: 'incomplete',
+        message: `${completeness.percent}% complete against English `
+          + `(${completeness.missing_count} missing, ${completeness.error_count} placeholder errors). `
+          + `Missing: ${completeness.missing.slice(0, 20).join(', ')}` }],
+        'The language pack was not enabled: it is incomplete against English, so nothing was saved.');
+    }
+    const stored = { ...completenessSummary(completeness), checked_at: new Date().toISOString() };
+    const items = this.packs(s.value).map((p) => p.code === code
+      ? { ...p, enabled: b.enabled, completeness: stored } : p);
     const saved = await this.save('i18n.packs', { items }, b.reason, s.version);
-    return { code, enabled: b.enabled, version: saved.version };
+    return { code, enabled: b.enabled, version: saved.version,
+      completeness: completenessSummary(completeness) };
   }
   async wipeLanguage(code: string, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
@@ -556,6 +837,13 @@ export class ActivationController {
   }
   @Post('payment/checkout') @HttpCode(200)
   checkout(@Body() body: unknown) { return this.svc.checkout(body); }
+  @Post('payment/settlement/status') @HttpCode(200)
+  settlementStatus(@Body() body: unknown) { return this.svc.settlementStatus(body); }
+  @Public()
+  @Post('payment/webhook') @HttpCode(200)
+  paymentWebhook(@Req() req: Request & { rawBody?: Buffer }) {
+    return this.svc.paymentWebhook(req.rawBody, req.headers);
+  }
 
   @Get('license-key')
   async getLicenseKey(@Res({ passthrough: true }) res: Response) {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  useCheckout, useLanguages, useLicenseKey, usePaymentSettings, useSaveLanguage, useSaveLicenseKey,
+  useCheckout, useLanguages, useSettlementStatus, useLicenseKey, usePaymentSettings, useSaveLanguage, useSaveLicenseKey,
   useRevokePaymentSecret, useRotatePaymentSecret, useSavePayment, useSetLanguageEnabled, useTestLanguage, useTestLicenseKey, useTestPayment, useWipeLanguage,
 } from '@/api/activation';
 import { api } from '@/api/client';
@@ -29,19 +29,25 @@ export function ActivationSettings() {
 function PaymentSection() {
   const { t } = useTranslation(); const toast = useToast();
   const q = usePaymentSettings(); const save = useSavePayment(); const test = useTestPayment(); const checkout = useCheckout();
+  const settlement = useSettlementStatus();
   const rotate = useRotatePaymentSecret(); const revoke = useRevokePaymentSecret();
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [reason, setReason] = useState(''); const [result, setResult] = useState<string | null>(null);
+  const [invoiceId, setInvoiceId] = useState('');
   if (!q.data) return null;
   const cur = q.data;
   const f = form ?? { provider: cur.provider, base_url: cur.base_url, client_id: cur.client_id, secret: '',
-    currency: cur.currency, test_path: cur.test_path, checkout_path: cur.checkout_path };
+    currency: cur.currency, test_path: cur.test_path, checkout_path: cur.checkout_path,
+    webhook_secret: '', status_path: cur.status_path,
+    settlement_timeout_minutes: String(cur.settlement_timeout_minutes) };
   const on = enabled ?? cur.enabled;
   const set = (k: string, v: string) => setForm({ ...f, [k]: v });
   const body = { provider: f.provider as 'stripe' | 'paypal' | 'generic', base_url: f.base_url || undefined,
     client_id: f.client_id, secret: f.secret || undefined, currency: f.currency,
-    test_path: f.test_path, checkout_path: f.checkout_path };
+    test_path: f.test_path, checkout_path: f.checkout_path,
+    webhook_secret: f.webhook_secret || undefined, status_path: f.status_path,
+    settlement_timeout_minutes: Number(f.settlement_timeout_minutes) || 1440 };
   const field = (k: string, label: string, type = 'text') => (
     <label className="block text-sm">{t(label)}
       <input className="input mt-1 w-full font-mono" dir="ltr" type={type} data-testid={`pay-${k}`} value={f[k]}
@@ -62,9 +68,12 @@ function PaymentSection() {
             <option value="generic">{t('activation.pay_generic')}</option></select></label>
         {field('base_url', 'activation.pay_base_url')}{field('client_id', 'activation.pay_client_id')}
         {field('secret', 'activation.pay_secret', 'password')}{field('currency', 'activation.pay_currency')}
-        {f.provider === 'generic' && <>{field('test_path', 'activation.pay_test_path')}{field('checkout_path', 'activation.pay_checkout_path')}</>}
+        {field('webhook_secret', 'activation.pay_webhook_secret', 'password')}
+        {f.provider === 'generic' && <>{field('test_path', 'activation.pay_test_path')}{field('checkout_path', 'activation.pay_checkout_path')}{field('status_path', 'activation.pay_status_path')}</>}
+        {field('settlement_timeout_minutes', 'activation.pay_settlement_timeout', 'number')}
       </div>
       {cur.has_secret && <p className="text-xs text-mute" data-testid="pay-has-secret">{t('activation.has_secret')}</p>}
+      {cur.has_webhook_secret && <p className="text-xs text-mute" data-testid="pay-has-webhook-secret">{t('activation.pay_has_webhook_secret')}</p>}
       <p className="text-xs text-mute" data-testid="pay-secret-meta">
         {t('activation.pay_secret_generation')}: {cur.secret_generation}
         {cur.secret_rotated_at && <> · {t('activation.pay_secret_rotated')}: {cur.secret_rotated_at}</>}
@@ -82,7 +91,9 @@ function PaymentSection() {
           {t('activation.save')}</button>
         <button type="button" className="btn" data-testid="pay-wipe" disabled={save.isPending || reason.trim().length < 3}
           onClick={() => save.mutate({ provider: 'stripe', client_id: '', clear_secret: true, enabled: false,
-              currency: 'USD', test_path: '/health', checkout_path: '/checkout', reason, version: cur.version },
+              currency: 'USD', test_path: '/health', checkout_path: '/checkout',
+              clear_webhook_secret: true, status_path: '/status', settlement_timeout_minutes: 1440,
+              reason, version: cur.version },
             { onSuccess: () => { setForm(null); setEnabled(null); setReason(''); setResult(null); toast(t('activation.wiped')); }, onError: err })}>
           {t('activation.wipe')}</button>
         <button type="button" className="btn" data-testid="pay-rotate-secret" disabled={rotate.isPending || !f.secret || reason.trim().length < 3}
@@ -93,11 +104,22 @@ function PaymentSection() {
           onClick={() => revoke.mutate({ reason, version: cur.version },
             { onSuccess: () => { setForm(null); setEnabled(null); setReason(''); toast(t('activation.pay_secret_revoked_done')); }, onError: err })}>
           {t('activation.pay_revoke_secret')}</button>
-        <button type="button" className="btn" data-testid="pay-checkout" disabled={checkout.isPending || reason.trim().length < 3}
-          onClick={() => checkout.mutate({ amount_minor: 100, description: 'Activation test payment',
+        <label className="block text-sm">{t('activation.pay_invoice_id')}
+          <input className="input mt-1 w-full font-mono" dir="ltr" data-testid="pay-invoice-id" value={invoiceId}
+            onChange={(e) => setInvoiceId(e.target.value)} autoComplete="off" /></label>
+        <button type="button" className="btn" data-testid="pay-checkout"
+          disabled={checkout.isPending || !invoiceId || reason.trim().length < 3}
+          onClick={() => checkout.mutate({ invoice_id: invoiceId,
+            idempotency_key: `invoice-${invoiceId}`,
             success_url: `${window.location.origin}/admin/settings/data/activation`,
             cancel_url: `${window.location.origin}/admin/settings/data/activation`, reason },
-            { onSuccess: (r) => setResult(r.url), onError: err })}>{t('activation.pay_checkout_test')}</button>
+            { onSuccess: (r) => setResult(`${r.settlement_state}: ${r.url}`), onError: err })}>
+          {t('activation.pay_checkout_invoice')}</button>
+        <button type="button" className="btn" data-testid="pay-settlement-status"
+          disabled={settlement.isPending || !invoiceId || reason.trim().length < 3}
+          onClick={() => settlement.mutate({ invoice_id: invoiceId, reason },
+            { onSuccess: (r) => setResult(r.settlement_state), onError: err })}>
+          {t('activation.pay_settlement_status')}</button>
       </div>
     </div>
   );
