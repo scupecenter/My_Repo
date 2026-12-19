@@ -452,9 +452,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const system = this.syncKind(rawKind);
     parse(z.string().uuid(), linkId);
     const b = parse(pushBody, raw);
+    const s = await this.setting(system);
+    if (!s.enabled) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is off. A System Admin enables it in Settings first.' });
+    }
+    if (system === 'erp' && typeof s.config.company_code !== 'string') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is not fully configured.' });
+    }
     const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
       ${JSON.stringify(b.payload)}::jsonb, ${b.reason}::text) AS r`);
-    const s = await this.setting(system);
     const error = await this.pushToProvider(system, s, ev, b.payload);
     const marked = await this.door(Prisma.sql`SELECT sync_event_mark(${ev.event_id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`);
@@ -623,6 +629,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     delivery: string | undefined, body: Json, ip: string | null): Promise<Json> {
     const system = this.syncKind(rawKind);
     await this.requireWebhook(system, rawBody, signature, ip);
+    if (system === 'erp') {
+      const s = await this.setting(system, true);
+      const configured = typeof s.config.company_code === 'string' ? s.config.company_code : '';
+      const given = typeof body.company_code === 'string' ? body.company_code.trim() : '';
+      if (!configured || given !== configured) {
+        throw new ProblemException(403, 'action_forbidden', { detail: 'The ERP company code does not match the configured company; nothing was applied.' });
+      }
+    }
     const payload = {
       system,
       event_type: typeof body.event_type === 'string' ? body.event_type : 'update',

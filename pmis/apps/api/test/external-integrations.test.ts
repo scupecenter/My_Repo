@@ -171,9 +171,32 @@ describe('external integrations and releases (4296)', () => {
     expect(erpLink.status).toBe(201);
     const erpIn = await signedPost('/integrations/sync/erp/webhook', {
       event_type: 'invoice_updated', external_id: `erp-${TAG}`, external_version: '7',
-      payload: { amount: 10 },
+      company_code: 'HQ', payload: { amount: 10 },
     }, SECRET, `del-${TAG}-erp`);
     expect(erpIn.body.status).toBe('processed');
+    // A wrong (or missing) company code is refused before anything is applied.
+    expect((await signedPost('/integrations/sync/erp/webhook', {
+      event_type: 'invoice_updated', external_id: `erp-${TAG}`, external_version: '8',
+      company_code: 'OTHER', payload: { amount: 11 },
+    }, SECRET, `del-${TAG}-erp-wrong`)).status).toBe(403);
+    expect((await signedPost('/integrations/sync/erp/webhook', {
+      event_type: 'invoice_updated', external_id: `erp-${TAG}`, external_version: '8',
+      payload: { amount: 11 },
+    }, SECRET, `del-${TAG}-erp-none`)).status).toBe(403);
+    // Disabled with the secret kept: push is refused and no outbound event is recorded.
+    expect((await api.call('put', '/settings/integrations/external/erp', {
+      enabled: false,
+      config: { base_url: 'https://127.0.0.1', system_name: 'Test ERP', company_code: 'HQ' },
+      reason,
+    })).status).toBe(200);
+    const before = await db.query(
+      "SELECT count(*)::int AS n FROM sync_events WHERE link_id = $1 AND direction = 'outbound'", [erpLink.body.id]);
+    expect((await api.call('post',
+      `/settings/integrations/external/erp/sync/links/${erpLink.body.id}/push`,
+      { payload: { amount: 10 }, reason })).status).toBe(403);
+    const after = await db.query(
+      "SELECT count(*)::int AS n FROM sync_events WHERE link_id = $1 AND direction = 'outbound'", [erpLink.body.id]);
+    expect(after.rows[0].n).toBe(before.rows[0].n);
     const links = await api.call('get', '/settings/integrations/external/erp/sync/links');
     expect((links.body.items as Record<string, unknown>[]).some((l) => l.external_id === `erp-${TAG}`)).toBe(true);
   });
