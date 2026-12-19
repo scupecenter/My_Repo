@@ -32,11 +32,10 @@ import type { Display, CardSize } from '@/lib/tablePrefs';
  * (GET /registers/{key}/records with the same filters, so every layout shows the same records, with the caller's rights and field rules).
  */
 export type RegisterLayout = 'list' | 'wide' | 'board' | 'gallery' | 'feed' | 'map' | 'calendar' | 'timeline' | 'chart' | 'pivot' | 'matrix';
-export const REGISTER_LAYOUTS: readonly RegisterLayout[] = ['list', 'wide', 'board', 'gallery', 'feed', 'map', 'calendar', 'timeline', 'chart', 'pivot', 'matrix'];
 
 /** The board's grouping on the approval state of the records (entry, in review, in approval, approved, voided), which every register has. */
 export const BY_STATE = 'state';
-export const RECORD_STATES = ['entry', 'in_review', 'in_approval', 'approved', 'voided'] as const;
+const RECORD_STATES = ['entry', 'in_review', 'in_approval', 'approved', 'voided'] as const;
 /** At most this many records are loaded for the board and the map (the list pages on); above it the screen says so. */
 export const ALL_CAP = 2000;
 /** Cards drawn per board cell before "N more". */
@@ -76,7 +75,7 @@ export const layoutsOf = (def: RegisterDefinition): RegisterLayout[] => [
 
 /** A key that is safe in a test id and an id attribute, unique among the keys already given. */
 function keyOf(v: string, used: Set<string>): string {
-  const base = v ? v.replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'v' : '_none';
+  const base = v ? v.replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+/, '').replace(/([^_])_+$/, '$1') || 'v' : '_none';
   let k = base, n = 2;
   while (used.has(k)) k = `${base}_${n++}`;
   used.add(k);
@@ -209,7 +208,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
   const values: { v: string; name: string }[] = field
     ? [
       ...(field.options ?? []).map((o) => ({ v: o.value, name: (lang === 'ar' && o.label_ar) || o.label_en })),
-      ...[...new Set(records.map(raw).filter((v) => v && !(field.options ?? []).some((o) => o.value === v)))].sort().map((v) => ({ v, name: v })),
+      ...[...new Set(records.map(raw).filter((v) => v && !(field.options ?? []).some((o) => o.value === v)))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).map((v) => ({ v, name: v })),
       ...(records.some((r) => !raw(r)) ? [{ v: '', name: t('regviews.not_set') }] : []),
     ]
     : RECORD_STATES.map((s) => ({ v: s, name: t(`regState.${s}`) }));
@@ -296,7 +295,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
  */
 export function RegisterMap({ records, regionId, partial }: { records: RegisterRecord[]; regionId: string; partial: { shown: number; total: number } | null }) {
   const { t } = useTranslation();
-  const codes = [...new Set(records.map((r) => r.site_code).filter((c): c is string => !!c))].sort();
+  const codes = [...new Set(records.map((r) => r.site_code).filter((c): c is string => !!c))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   const noSite = records.filter((r) => !r.site_code).length;
   return (
     <div className="space-y-2" data-testid="register-map-wrap" data-sites={codes.length}>

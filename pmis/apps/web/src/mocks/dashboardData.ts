@@ -28,12 +28,12 @@ const STREAMS = [
   { code: 'DISMANTLE', name_en: 'Dismantle', name_ar: 'الفك', sort_order: 99 },
 ];
 // D186: the weekly snapshots are on Thursday (2026-10-29, 2026-10-22); 2026-10-22 was rebuilt by the catch-up (Q186: its gates are historically unavailable)
-export const MOCK_SNAPSHOT_DATES = ['2026-10-31', '2026-10-29', '2026-10-22'];
+const MOCK_SNAPSHOT_DATES = ['2026-10-31', '2026-10-29', '2026-10-22'];
 const SNAPSHOT_KINDS: Record<string, 'weekly' | 'month_end'> = { '2026-10-31': 'month_end', '2026-10-29': 'weekly', '2026-10-22': 'weekly' };
 const REBUILT = new Set(['2026-10-22']);
 const VIEWS = [{ code: 'CW', name_en: 'Civil Works', name_ar: 'الأعمال المدنية', ms: ['MS2', 'MS3', 'MS4'] }, { code: 'TE', name_en: 'Installation (TE)', name_ar: 'التركيبات', ms: ['MS5', 'MS6', 'MS7', 'MS8', 'MS9'] },
   { code: 'OM', name_en: 'O&M', name_ar: 'التشغيل والصيانة', ms: ['MS10'] }];
-/** The central Project Status items of the seed weight set (Q118): project-wide, no data in Sham PMIS, a manual percentage each. */
+/** The central Project Status items of the seed weight set (Q118): project-wide, no data in Sham EPM, a manual percentage each. */
 export const CENTRAL_ITEMS = [
   ['1.3', 'HLD', 'التصميم عالي المستوى (HLD)', 15, 'A1'], ['1.5', 'Technical document templates', 'قوالب المستندات الفنية', 10, 'A1'],
   ['3.2', 'BTS', 'BTS', 14.45, 'A3'], ['3.3', 'PtP', 'PtP', 14.45, 'A3'], ['3.4', 'CPE', 'CPE', 8.5, 'A3'], ['3.5', 'Battery', 'البطاريات', 17, 'A3'],
@@ -146,7 +146,7 @@ export function buildDashboard(q: URLSearchParams, scope: number[] | null = null
     headline: {
       sites_total: total, sites_cancelled: region ? 1 : 3,
       by_overall_status: { not_started: notStarted, in_progress: inProg, on_hold: hold, completed: comp, cancelled: region ? 1 : 3 },
-      milestones: nodesAll.map((n) => ({ code: n.code, name_en: n.name_en, name_ar: n.name_ar, order: n.order, applicable: n.sites_total, done: n.completed, done_pct: n.completed_pct, plan: n.plan, vs_plan: n.vs_plan, baseline_missing: n.baseline_missing })),
+      milestones: nodesAll.map((n, i) => ({ code: n.code, name_en: n.name_en, name_ar: n.name_ar, order: n.order, applicable: n.sites_total, done: n.completed, done_pct: n.completed_pct, plan: n.plan, vs_plan: n.vs_plan, baseline_missing: n.baseline_missing, counts_in_weight: true, weight_value: [5, 10, 15, 20, 15, 15, 10, 5, 3, 2][i] ?? 0, weight_group: 'CW', task_weight_sum: [5, 10, 15, 20, 15, 15, 10, 5, 3, 2][i] ?? 0, task_weight_tasks: 3 })),
       on_air: { code: 'MS6', applicable: total, done: doneOf(5), done_pct: total ? Math.round((doneOf(5) * 1000) / total) / 10 : 0, plan: Math.min(total, doneOf(5) + 3), vs_plan: -3 },
       final_closure: {
         sites_total: doneOf(8), sites_closed: comp, closed_pct: doneOf(8) ? Math.round((comp * 1000) / doneOf(8)) / 10 : 0, active_sites: total, closed_pct_of_active: total ? Math.round((comp * 1000) / total) / 10 : 0,
@@ -219,6 +219,7 @@ export function buildDashboard(q: URLSearchParams, scope: number[] | null = null
         region_id: r.id, region_name: r.name_en, region_name_ar: r.name_ar, sites_total: sc(r.sites, f * past), completed: sc(r.done[9]!, f), in_progress: Math.round(sc(r.sites, f) * 0.46), late: r.late,
         by_overall_status: { not_started: Math.round(sc(r.sites, f) * 0.35), in_progress: Math.round(sc(r.sites, f) * 0.46), on_hold: Math.round(sc(r.sites, f) * 0.04), completed: sc(r.done[9]!, f), cancelled: 0 },
         progress_pct: r.progress, health_score: Math.round(60 + r.progress / 4), by_milestone: Object.fromEntries(MS.map((m, i) => [m.code, sc(r.done[i]!, f)])),
+        by_milestone_detail: Object.fromEntries(MS.map((m, i) => [m.code, { done: sc(r.done[i]!, f), counts_in_weight: true, weight_value: [5, 10, 15, 20, 15, 15, 10, 5, 3, 2][i] ?? 0, weight_group: 'CW', task_weight_sum: [5, 10, 15, 20, 15, 15, 10, 5, 3, 2][i] ?? 0, task_weight_tasks: 3 }])),
       })),
     },
   } as Dashboard;

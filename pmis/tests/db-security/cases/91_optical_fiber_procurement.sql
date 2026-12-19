@@ -14,12 +14,12 @@ VALUES (gen_random_uuid(), 'procurement', '{{SITE_TRI}}', 1, 'approved', '{"scop
 -- @end
 
 -- @case OPTICAL-FIBER-02
--- @title Alice forges the Optical fiber approval date of an approved order in the typed table (moves the C3 date and the C-3 SLA)
+-- @title Alice forges the Optical fiber approval date of an approved order in the register record (moves the C3 date and the C-3 SLA)
 -- @category optical_fiber_procurement
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied
-UPDATE procurement_records SET optical_fiber_approval_date = DATE '2026-01-01';
+UPDATE register_records SET data = jsonb_set(data, '{optical_fiber_approval_date}', '"2026-01-01"') WHERE register_key = 'procurement';
 -- @end
 
 -- @case OPTICAL-FIBER-03
@@ -60,12 +60,12 @@ UPDATE register_fields SET is_active = true WHERE register_key = 'optical_fiber'
 -- @end
 
 -- @case OPTICAL-FIBER-07
--- @title Alice writes the in-service date of an Optical fiber record into the typed table (closes nothing, but moves the RFI condition)
+-- @title Alice writes the in-service date of an Optical fiber record into the register record (closes nothing, but moves the RFI condition)
 -- @category optical_fiber_procurement
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied
-UPDATE optical_fiber_records SET in_service_date = DATE '2026-01-01';
+UPDATE register_records SET data = jsonb_set(data, '{in_service_date}', '"2026-01-01"') WHERE register_key = 'optical_fiber';
 -- @end
 
 -- @case OPTICAL-FIBER-08

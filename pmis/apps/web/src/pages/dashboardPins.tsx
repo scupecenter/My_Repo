@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Pin } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { QueryError } from "@/components/States";
 import { Link } from "react-router-dom";
 import { api } from "@/api/client";
 import type { CountedPage } from "@/api/types";
@@ -62,7 +63,9 @@ export function PinnedViewsCard() {
   const items = pins.data ?? [];
   return (
     <Card title={t("dash.pins.title")} testid="dash-pinned-views" basisNote={t("dash.pins.hint")}>
-      {pins.isLoading ? (
+      {pins.isError ? (
+        <QueryError error={pins.error} onRetry={() => void pins.refetch()} />
+      ) : pins.isLoading ? (
         <LoadingSkeleton rows={3} testid="dash-pins-loading" height={48} />
       ) : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="dash-pins-empty">{t("dash.pins.empty")}</p>

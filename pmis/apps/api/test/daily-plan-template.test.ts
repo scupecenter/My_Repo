@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -53,7 +53,7 @@ const tplFile = async (a: Actor, query: string): Promise<Buffer> => {
   return r.buffer;
 };
 /** The Data sheet as [header -> column] and the row of a site. */
-async function edit(buf: Buffer, change: (data: ExcelJS.Worksheet, col: (h: string) => number, rowOf: (code: string) => number) => void, extra?: (wb: ExcelJS.Workbook) => void): Promise<Buffer> {
+async function edit(buf: Buffer, change: (data: Xlsx.Worksheet, col: (h: string) => number, rowOf: (code: string) => number) => void, extra?: (wb: Xlsx.Workbook) => void): Promise<Buffer> {
   const wb = await load(buf);
   const data = wb.getWorksheet('Data')!;
   const col = (h: string): number => { for (let c = 1; c <= data.columnCount; c++) if (data.getRow(1).getCell(c).text === h) return c; throw new Error(`no column ${h}`); };

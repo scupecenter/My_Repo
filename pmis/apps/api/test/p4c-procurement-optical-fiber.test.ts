@@ -243,7 +243,6 @@ describe('Q139: the legacy Optical fiber requests into Procurement drafts (one-t
     const legacy = async (t: Team, no: string, date: string) => {
       const r = await pass('optical_fiber', fiber.entry, fiber.approve, (await fiber.entry.api.call('post', recPath('optical_fiber'), { site_id: t.site.id, data: OPTICAL_FIBER })).body.id, 1);
       await db.query(`UPDATE register_records SET data = data || jsonb_build_object('request_no', $2::text, 'request_date', $3::text) WHERE id = $1`, [r.id, no, date]);
-      await db.query(`UPDATE optical_fiber_records SET request_no = $2, request_date = $3::date WHERE id = $1`, [r.entity_id, no, date]);
       return r;
     };
     const aNo = `HR-L1-${Date.now()}`;

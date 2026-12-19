@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ago, buildFixture, q, wdBetween } from './dash-fixture';
@@ -435,8 +435,8 @@ describe('Q127: Excel export', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
     expect(res.headers['content-disposition']).toMatch(/PMIS_Dashboard_\d{4}-\d{2}-\d{2}\.xlsx/);
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(res.body as unknown as ExcelJS.Buffer);
+    const wb = new Xlsx.Workbook();
+    await wb.xlsx.load(res.body as unknown as Xlsx.Buffer);
     const ws = wb.getWorksheet('Project Overview')!; // 0059 (Q187): the sheet Dashboard became Project Overview
     expect(ws.getRow(1).values).toEqual([undefined, 'section', 'item', 'metric', 'value']);
     const rows: unknown[][] = [];
@@ -447,7 +447,7 @@ describe('Q127: Excel export', () => {
     ws.eachRow((r) => r.eachCell((c) => {
       if (String(c.value).startsWith('=HYPERLINK')) {
         found = true;
-        expect(c.type).toBe(ExcelJS.ValueType.String);
+        expect(c.type).toBe(Xlsx.ValueType.String);
         expect(c.formula).toBeUndefined();
       }
     }));
