@@ -13215,7 +13215,9 @@
     "agg_avg": "Average",
     "agg_min": "Min",
     "agg_max": "Max",
-    "agg_count": "Count"
+    "agg_count": "Count",
+    "show_cards": "Show as cards",
+    "show_full": "Show the full table"
   },
   "riskmx": {
     "title": "Risk matrix",
