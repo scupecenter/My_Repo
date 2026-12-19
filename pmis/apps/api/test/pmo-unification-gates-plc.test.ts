@@ -5,7 +5,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 
-/** Migration 12633 (Master decision 397, item 21): gates, PLC and initiation is one central PMO register,
+/** Migration 9797 (Master decision 397, item 21): gates, PLC and initiation is one central PMO register,
  * two perspectives, mandatory project/plan/request/responsible/due linkage, no second register. */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -24,7 +24,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('PMO unification gates-plc (12633)', () => {
+describe('PMO unification gates-plc (9797)', () => {
   it('carries the mandatory linkage columns on the one central table(s)', async () => {
     const present = await db.query(
       `SELECT table_name FROM information_schema.tables
@@ -50,11 +50,11 @@ describe('PMO unification gates-plc (12633)', () => {
       expect(c.rows).toHaveLength(1);
     }
   });
-  it('keeps the 12633 prisma migration and its db/sql mirror byte-identical', () => {
+  it('keeps the 9797 prisma migration and its db/sql mirror byte-identical', () => {
     const mig = readFileSync(
-      join(__dirname, '..', 'prisma', 'migrations', '12633_pmo_unification_gates_plc', 'migration.sql'), 'utf8');
+      join(__dirname, '..', 'prisma', 'migrations', '9797_pmo_unification_gates_plc', 'migration.sql'), 'utf8');
     const mirror = readFileSync(
-      join(__dirname, '..', '..', '..', 'db', 'sql', '12633_pmo_unification_gates_plc.sql'), 'utf8');
+      join(__dirname, '..', '..', '..', 'db', 'sql', '9797_pmo_unification_gates_plc.sql'), 'utf8');
     expect(mig).toBe(mirror);
   });
 

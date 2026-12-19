@@ -140,6 +140,7 @@ migrations are documented exceptions below, not renames.
 | 9794 | pmo_cross_project_risk | #3869 |
 | 9795 | pmo_stage_gates | #3871 |
 | 9796 | pmo_path_late_binding | #3916 |
+| 9797 | pmo_unification_gates_plc | #3983 (PMO gates/PLC unification, decision 397 item 21; first-pushed keeper); renumbered from 12633 on 2026-12-19 so lexicographic order applies it after its dependencies) |
 | 9880 | register_feed_dispatch | main |
 | 9885 | due_date_alerts | main (notif ord 70) |
 | 9886 | due_date_escalation | main (notif ord 71/72) |
@@ -362,5 +363,4 @@ historical exceptions so the gate can run on any tree.
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
 | 10122 | report_intelligence_governance | #3983 (R1-7 governance snapshots; stacked on R1-6 #3949) |
-| 12633 | pmo_unification_gates_plc | #3983 (PMO gates/PLC unification, decision 397 item 21; first-pushed keeper) |
 | 9990 | report_intelligence_governance_registry_guard | #3983 (registry declaration for reports.intelligence_governance seeded by 10122; 10122 replays before 9639 in lexical order) |

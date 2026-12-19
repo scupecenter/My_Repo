@@ -1,3 +1,4 @@
+-- Renumbered from 12633 to 9797 on 2026-12-19 (migration-chain coordination): lexicographic order ran 12633 before its dependencies; pmo_stage_gate_decisions/definitions are created in 9795, the app_project_* helpers in 9432, app_is_seeding in 0003 and plc22_initiation_decisions in 12083 (which sorts before four-digit numbers), so 9797 applies after them on a fresh database and before the 9887/9899 registry guards and 9979 blanket FORCE. Carrier is stacked; restack onto main is still owed before merge.
 -- PMO register unification (Master decision 397, item 21): gates, PLC and initiation stay ONE central register,
 -- owned by PMO, read from two perspectives (PMO sees all it is allowed; a project sees only its own
 -- records, filtered server- and database-side by project scope). No second register, no per-project copy.
@@ -13,7 +14,7 @@
 -- (plc22_initiation_decisions, migration 12083) when that table exists. If it does not exist yet,
 -- a documented fail-closed CHECK keeps committee_decision_ref NULL until the FK can be late-bound,
 -- so no unverifiable committee reference can ever be stored.
--- Mirror: apps/api/prisma/migrations/12633_pmo_unification_gates_plc/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/9797_pmo_unification_gates_plc/migration.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 -- A gate decision links project, plan and the steering committee above PMO, and reflects only in its own project.
@@ -72,7 +73,7 @@ BEGIN
           REFERENCES public.plc22_initiation_decisions (id) ON DELETE RESTRICT;
       END IF;
       COMMENT ON COLUMN public.pmo_stage_gate_decisions.committee_decision_ref IS
-        'Steering committee decision (plc22_initiation_decisions.id, 12083) this gate decision rests on; FK-enforced (12633). NULL only on a legacy unlinked row or a linked row decided without the committee.';
+        'Steering committee decision (plc22_initiation_decisions.id, 12083) this gate decision rests on; FK-enforced (9797). NULL only on a legacy unlinked row or a linked row decided without the committee.';
     ELSE
       IF NOT EXISTS (SELECT 1 FROM pg_constraint
                      WHERE conname = 'pmo_stage_gate_decisions_committee_ref_pending'
@@ -82,7 +83,7 @@ BEGIN
           CHECK (committee_decision_ref IS NULL);
       END IF;
       COMMENT ON COLUMN public.pmo_stage_gate_decisions.committee_decision_ref IS
-        'Steering committee decision reference (12633): plc22_initiation_decisions does not exist in this database yet, so the fail-closed pending CHECK keeps this NULL; late-bind the FK to plc22_initiation_decisions(id) and drop pmo_stage_gate_decisions_committee_ref_pending when 12083 lands. No unverifiable reference may be stored meanwhile.';
+        'Steering committee decision reference (9797): plc22_initiation_decisions does not exist in this database yet, so the fail-closed pending CHECK keeps this NULL; late-bind the FK to plc22_initiation_decisions(id) and drop pmo_stage_gate_decisions_committee_ref_pending when 12083 lands. No unverifiable reference may be stored meanwhile.';
     END IF;
     -- Project isolation (9432 pattern): RESTRICTIVE, so it only narrows the existing definer-only
     -- access and can never widen it. SECURITY DEFINER doors (pmis_definer, BYPASSRLS) keep their
