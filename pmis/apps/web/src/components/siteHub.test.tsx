@@ -12,6 +12,10 @@ describe('Site Hub (0997)', () => {
     renderApp(<SiteHub />, { route: '/sites?layout=hub' });
     expect(await screen.findByTestId('site-hub-table', undefined, { timeout: 5000 })).toBeInTheDocument();
     const all = (await screen.findAllByRole('columnheader', undefined, { timeout: 5000 }).catch(() => [])).length;
+    expect(screen.getByTestId('site-hub-scope-dismantle')).toBeInTheDocument(); // Dismantle is a Hub scope like CW, not an independent register
+    await u.click(screen.getByTestId('site-hub-scope-dismantle'));
+    expect(screen.getByTestId('site-hub-scope-dismantle')).toHaveAttribute('aria-pressed', 'true');
+    await u.click(screen.getByTestId('site-hub-scope-all'));
     await u.click(screen.getByTestId('site-hub-scope-cw'));
     expect(screen.getByTestId('site-hub-scope-cw')).toHaveAttribute('aria-pressed', 'true');
     await u.click(screen.getByTestId('site-hub-scope-te'));
@@ -26,8 +30,8 @@ describe('Site Hub (0997)', () => {
     const onChange = vi.fn();
     renderApp(<SiteHubEditor value={{}} onChange={onChange} />);
     await u.click(screen.getByTestId('ui-site-hub-down-design_acq'));
-    expect(onChange).toHaveBeenLastCalledWith({ scopes: ['sow', 'design_acq', 'cw', 'te', 'hoto', 'om'] });
+    expect(onChange).toHaveBeenLastCalledWith({ scopes: ['sow', 'design_acq', 'cw', 'te', 'hoto', 'dismantle', 'om'] });
     await u.click(screen.getByTestId('ui-site-hub-default-cw'));
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ scopes: ['design_acq', 'sow', 'cw', 'te', 'hoto', 'om'], default_scopes: ['cw'] }));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ scopes: ['design_acq', 'sow', 'cw', 'te', 'hoto', 'dismantle', 'om'], default_scopes: ['cw'] }));
   });
 });

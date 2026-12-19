@@ -17,7 +17,9 @@ export const SITE_MASTER_NAV: { key: string; en: string; ar: string }[] = [
 export const SITE_MASTER_MASTER = 'master';
 
 /**
- * The six sub-menus shown under the Site Master entry, in menu order (owner request 2026-11-22): Design & Acquisition, SOW, CW, TE, HOTO and O&M.
- * Dismantle is not one of them: it lives only under "Registers & Logs" (`/registers/dismantle`).
+ * The seven sub-menus shown under the Site Master entry and as the Site Hub scopes, in menu order: Design & Acquisition, SOW, CW, TE, HOTO, Dismantle and O&M.
+ * Dismantle is project execution work inside the Site Hub, like CW: it has no independent register entry outside the Hub. Its columns and values come from the
+ * same Site Master sections/rows endpoints as the other sub-menus, so a reader (the PMO included) sees only the values their grants allow: a register-owned
+ * Dismantle value stays hidden without view on the dismantle module (site-master.service registerVisibility).
  */
-export const SITE_MASTER_SUBMENUS = SITE_MASTER_NAV.filter((m) => m.key !== SITE_MASTER_MASTER && m.key !== 'dismantle');
+export const SITE_MASTER_SUBMENUS = SITE_MASTER_NAV.filter((m) => m.key !== SITE_MASTER_MASTER);

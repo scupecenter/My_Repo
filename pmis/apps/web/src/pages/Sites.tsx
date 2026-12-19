@@ -408,7 +408,8 @@ function SitesList() {
           { id: 'reset', label: t('table.reset'), icon: <RotateCcw size={16} />, testid: 'sites-reset-cols', onSelect: tbl.reset },
         ]} />} />
       {dismantle ? (
-        <Navigate to="/registers/dismantle" replace />
+        // Dismantle is a Site Hub sub-menu (project execution): the old stream address opens the Hub with its scope on, never an independent register.
+        <Navigate to="/sites?layout=hub&scope=dismantle" replace />
       ) : asBoard ? (
         // F5: the same filters as the list (the F3 tree included); stage, bucket and stream are list views and do not apply to the board
         <SitesBoard swimlane={lane} size={tbl.display.card}

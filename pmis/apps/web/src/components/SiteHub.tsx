@@ -14,7 +14,7 @@ import { UnifiedFilter } from './UnifiedFilter';
 type HubRow = { site_id: string; site_code: string; values: Record<string, string | null> };
 
 /**
- * The Site Hub: ONE table of full site data. The scope filter (multi-select of the Site Master menus: Design & Acquisition, SOW, CW, TE, HOTO, O&M) decides
+ * The Site Hub: ONE table of full site data. The scope filter (multi-select of the Site Master menus: Design & Acquisition, SOW, CW, TE, HOTO, Dismantle, O&M) decides
  * which columns show, in the order the scopes were chosen (an admin sets the default order and the default scopes in Settings > Screens > Interface); with no
  * scope chosen every column of the Master shows. The old sub-menu routes (`/sites?section=cw`) keep working and `scope=cw` here is the same menu as a preset.
  * It is built on StandardTable (column menu, group by, summary, export, saved views) and the + Filter tree, over the same rows endpoint as the menus

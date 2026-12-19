@@ -12,7 +12,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'dashboard', to: '/dashboard', icon: 'dashboard', group: 'home' },
   { key: 'messages', to: '/messages', icon: 'message', group: 'work' },
   { key: 'sites', to: '/sites', icon: 'site', group: 'site_register' },
-  { key: 'dismantle', to: '/registers/dismantle', icon: 'dismantle', group: 'registers' },
+  // Dismantle has no entry here: it is a Site Hub sub-menu (project execution, like CW), reached under Site Master, never an independent register.
   { key: 'procurement', to: '/registers/procurement', icon: 'procurement', group: 'registers' },
   { key: 'gecol', to: '/registers/gecol', icon: 'power', group: 'registers' },
   { key: 'hlc', to: '/registers/hlc', icon: 'fiber', group: 'registers' },

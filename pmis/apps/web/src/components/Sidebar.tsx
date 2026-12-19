@@ -29,7 +29,7 @@ export function siteSelection(pathname: string, search: string): { stream: strin
   return { stream: p.get('stream') ?? '', view: p.get('view') ?? '', section: p.get('section') ?? '' };
 }
 
-/** The six Site Master sub-menus under "Site Master" (owner decision 2026-11-15, F15; the Master parent is the entry itself). Each opens `/sites?section=`. */
+/** The seven Site Master sub-menus under "Site Master" (the Master parent is the entry itself), Dismantle included as project execution work. Each opens `/sites?section=`; in the Site Hub the same keys are the scope filter. */
 function SiteSubmenus({ onNavigate }: { onNavigate?: () => void }) {
   const { t, i18n } = useTranslation();
   const loc = useLocation();
@@ -174,7 +174,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   // dedupe by path: a screen reachable under two keys (or a stale doubled key in storage) shows once
   const recentItems = recent.filter((k) => k !== activeKey).map(byKey).filter((x): x is NavItem => !!x).filter((x, i, a) => a.findIndex((y) => y.to === x.to) === i);
 
-  /** A screen of a heading. The Site Register entry "Site Master" carries the six Site Master sub-menus (no Dismantle); every other screen, Dismantle included, is a plain row (under Registers & Logs). */
+  /** A screen of a heading. The Site Register entry "Site Master" carries the seven Site Master sub-menus, Dismantle included; Dismantle has no plain row of its own under Registers & Logs. */
   const itemNode = (k: string) => {
     const n = byKey(k);
     if (!n) return null;
@@ -202,7 +202,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   const renderHeading = (h: NavHead | NavSub, sub: boolean): ReactNode => {
     const visible = keysOf(h).filter((k) => byKey(k));
     if (!visible.length) return null;
-    // "Site Master" is a top-level group with no page of its own: its first child is "Site 360°" (the register), then the six sub-menus.
+    // "Site Master" is a top-level group with no page of its own: its first child is "Site 360°" (the register), then the seven sub-menus.
     // A heading with one screen and nothing else is still drawn as that single row (Dashboard has its own first row above and is not in any heading).
     const siteGroup = !sub && NO_PAGE_GROUPS.includes(h.id);
     const solo = !sub && h.children.length === 1 && h.id === 'home';
