@@ -247,6 +247,19 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     // EDI templates: the seed exists; archive is refused while a live link names it
     const tpl = (await db.query(`SELECT id FROM integration_edi_templates WHERE code = 'generic_rest_json'`)).rows[0];
     expect(tpl).toBeTruthy();
+    // Certified provider packs: exactly one row each, each with its own company identity field.
+    const packs = await db.query(
+      `SELECT code, spec -> 'company_identity' ->> 'field' AS company_field,
+              spec -> 'company_identity' ->> 'mismatch' AS mismatch
+         FROM integration_edi_templates
+        WHERE code IN ('sap_s4hana', 'oracle_fusion', 'dynamics365_fno', 'odoo')
+        ORDER BY code`);
+    expect(packs.rows).toEqual([
+      { code: 'dynamics365_fno', company_field: 'dataAreaId', mismatch: 'refuse_before_apply' },
+      { code: 'odoo', company_field: 'company_id', mismatch: 'refuse_before_apply' },
+      { code: 'oracle_fusion', company_field: 'BusinessUnitId', mismatch: 'refuse_before_apply' },
+      { code: 'sap_s4hana', company_field: 'CompanyCode', mismatch: 'refuse_before_apply' },
+    ]);
     await db.query(`UPDATE integration_links SET edi_template = 'generic_rest_json' WHERE id = $1::uuid`, [linkId]);
     await fails(() => db.query(`SELECT admin_archive_integration_edi_template($1::uuid, true, 'in use')`, [tpl.id]));
 
