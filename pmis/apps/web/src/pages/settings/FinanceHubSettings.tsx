@@ -18,7 +18,7 @@ import { useUsers } from '@/api/admin';
 
 
 /**
- * Financial Advisor assignment (contract 12323): an admin assigns the FINANCIAL_ADVISOR
+ * Financial Advisor assignment (contract 12323): an admin assigns the FIN_ADVISOR
  * position to a user with an explicitly named scope — all regions/modules, or the named
  * ones — saves with a reason, and the assignment is active. There is no clearing here: an
  * assignment ends through the identity screens. Only a user holding an active assignment
