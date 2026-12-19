@@ -473,6 +473,7 @@ import { ReportSettingsInsightsController } from './reports/report-settings-insi
 import { ReportSettingsInsightsService } from './reports/report-settings-insights.service';
 import { DrillDownService } from './exports/drill-down.service';
 import { ReportLayoutService } from './exports/report-layout.service';
+import { ReportExternalSourceService } from './exports/report-external-source.service';
 import { ImportProfileRegistry } from './imports/import-runner'; // 0.15.10900
 import { PackVersionsController } from './reports/pmo-pack-versions.controller';
 import { PackVersionsService } from './reports/pmo-pack-versions.service';
@@ -742,7 +743,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
-      MasterExportService, ExportSchedulesService, WeeklyPackService, DrillDownService, ReportLayoutService, PdfService, ExportDoorService, BoardPackService, ExportKindRegistry, ImportProfileRegistry, PackVersionsService, ReportDesignerService, ReportSettingsInsightsService, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
+      MasterExportService, ExportSchedulesService, WeeklyPackService, DrillDownService, ReportLayoutService, ReportExternalSourceService, PdfService, ExportDoorService, BoardPackService, ExportKindRegistry, ImportProfileRegistry, PackVersionsService, ReportDesignerService, ReportSettingsInsightsService, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
       EnginesService, // dashboard item 7 (0.15.861) // 0.15.34
       ...PMO_EXPORTS_PROVIDERS, // PMO-10 export kinds (10900)
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)

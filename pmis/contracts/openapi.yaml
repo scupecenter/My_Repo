@@ -19633,6 +19633,113 @@ paths:
         '200': { description: The recorded test outcome., content: { application/json: { schema: { type: object } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /exports/external-sources:
+    get:
+      tags: [exports]
+      operationId: listReportExternalSources
+      summary: External data sources of the Report Center (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): System Admin. Every configured external https source with its explicit project/region scope, activation state and last test/read outcome. The sealed secret is never returned, only whether one is stored.
+      x-db-path: report_external_sources_json
+      responses:
+        '200': { description: The sources., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [exports]
+      operationId: saveReportExternalSource
+      summary: Create or update one external report source from the screen (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): System Admin, reason, audited. Scope, https endpoint link, sealed secret (entered once, never shown back), refresh cadence and activate/deactivate are all screen data; no server environment and no extra code after entry.
+      x-db-path: report_external_source_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name_en, endpoint_url, reason]
+              properties:
+                id: { type: string, format: uuid, nullable: true }
+                code: { type: string }
+                name_en: { type: string }
+                name_ar: { type: string }
+                project_id: { type: string, format: uuid, nullable: true }
+                region_id: { type: integer, nullable: true }
+                endpoint_url: { type: string }
+                auth_header: { type: string }
+                secret: { type: string, writeOnly: true }
+                clear_secret: { type: boolean }
+                enabled: { type: boolean }
+                refresh_minutes: { type: integer, minimum: 1, maximum: 1440 }
+                reason: { type: string }
+      responses:
+        '200': { description: The saved source, secret-free., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /exports/external-sources/visible:
+    get:
+      tags: [exports]
+      operationId: listVisibleReportExternalSources
+      summary: Enabled external sources inside the caller scope (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): reports viewers. Enabled sources inside the caller reports regions only; a deactivated or out-of-scope source is never listed.
+      x-db-path: report_external_sources_visible_json
+      responses:
+        '200': { description: The visible sources., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /exports/external-sources/{id}/test:
+    post:
+      tags: [exports]
+      operationId: testReportExternalSource
+      summary: Test one external source connection (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): System Admin, reason. One pinned-https live read with the sealed secret in memory only; ok/blocked/failed is recorded without any secret.
+      x-db-path: report_external_source_test_record
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+      responses:
+        '200': { description: The recorded test outcome., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /exports/external-sources/{id}/read:
+    get:
+      tags: [exports]
+      operationId: readReportExternalSource
+      summary: Live-read one external source for the dashboard (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): reports viewers, scope-checked in the database. A deactivated source answers blocked; an out-of-scope source answers not found. The sealed secret never appears in the answer.
+      x-db-path: report_external_source_for_read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The live reading with its as-of stamp., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /exports/external-sources/{id}:
+    delete:
+      tags: [exports]
+      operationId: deleteReportExternalSource
+      summary: Delete one external source with its sealed secret (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): System Admin, reason, audited. The row and its sealed secret are wiped together.
+      x-db-path: report_external_source_delete
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+      responses:
+        '200': { description: The deleted source., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /settings/alert-rules/{id}/dry-run:
     get:
       tags: [settings]

@@ -8,12 +8,13 @@ import { etagHeader } from '../common/etag';
 import { ExportSchedulesService } from './export-schedules.service';
 import { DrillDownService } from './drill-down.service';
 import { ReportLayoutService } from './report-layout.service';
+import { ReportExternalSourceService } from './report-external-source.service';
 import { MasterExportService } from './master-export.service';
 
 /** Master-format export (contract 0.2.2, 0.2.3, 0.15.34): parts, start (202 job), the caller's exports, download. */
 @Controller('exports')
 export class ExportsController {
-  constructor(private readonly exports: MasterExportService, private readonly schedules: ExportSchedulesService, private readonly drillSvc: DrillDownService, private readonly layouts: ReportLayoutService) {}
+  constructor(private readonly exports: MasterExportService, private readonly schedules: ExportSchedulesService, private readonly drillSvc: DrillDownService, private readonly layouts: ReportLayoutService, private readonly externalSources: ReportExternalSourceService) {}
 
   @Get('parts')
   parts(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
@@ -65,6 +66,43 @@ export class ExportsController {
   @Delete('layouts/by-key/:report_key')
   deleteLayout(@Auth() auth: AuthContext, @Param('report_key') reportKey: string) {
     return this.layouts.remove(auth, reportKey);
+  }
+
+  /** DIRECT-ACT-47 (10102): external data sources for the Report Center dashboards. Admin settings list (secret-free). */
+  @Get('external-sources')
+  listExternalSources() {
+    return this.externalSources.list();
+  }
+
+  /** Enabled sources inside the caller's scope, for the dashboard cards. */
+  @Get('external-sources/visible')
+  visibleExternalSources(@Auth() auth: AuthContext) {
+    return this.externalSources.visible(auth);
+  }
+
+  /** Create or update one source from the screen: scope, https link, sealed secret, activate/deactivate. */
+  @Put('external-sources')
+  saveExternalSource(@Body() body: unknown) {
+    return this.externalSources.save(body);
+  }
+
+  /** One connection test before relying on the source; outcome recorded. */
+  @Post('external-sources/:id/test')
+  @HttpCode(200)
+  testExternalSource(@Param('id') id: string, @Body() body: unknown) {
+    return this.externalSources.test(id, body);
+  }
+
+  /** The live dashboard read; a deactivated or out-of-scope source never leaks. */
+  @Get('external-sources/:id/read')
+  readExternalSource(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.externalSources.read(auth, id);
+  }
+
+  /** Audited delete; the sealed secret is wiped with the row. */
+  @Delete('external-sources/:id')
+  removeExternalSource(@Param('id') id: string, @Body() body: unknown) {
+    return this.externalSources.remove(id, body);
   }
 
   /** The system switch for unattended scheduled exports (0659): read by every signed-in user, changed by a System Admin (reason, If-Match). */

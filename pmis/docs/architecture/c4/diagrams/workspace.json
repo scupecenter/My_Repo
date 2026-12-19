@@ -469,7 +469,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         } ],
-        "description" : "268 controllers, 328 services, 128 module folders, 1 app.module.ts (503 imports)",
+        "description" : "268 controllers, 329 services, 128 module folders, 1 app.module.ts (503 imports)",
         "documentation" : { },
         "id" : "22",
         "name" : "API",
@@ -569,7 +569,7 @@
         "tags" : "Element,Container",
         "technology" : "NestJS"
       }, {
-        "description" : "PostgreSQL 16, RLS, definer functions, audit; 237 Prisma models, 35 enums; 980 migrations + 979 numbered db/sql mirrors",
+        "description" : "PostgreSQL 16, RLS, definer functions, audit; 237 Prisma models, 35 enums; 981 migrations + 980 numbered db/sql mirrors",
         "documentation" : { },
         "id" : "37",
         "name" : "Database",
