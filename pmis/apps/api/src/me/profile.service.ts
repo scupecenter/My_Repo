@@ -66,12 +66,6 @@ const disableSchema = z.object({ password: z.string().min(1).max(128), ...codeFi
   .refine((b) => (b.code === undefined) !== (b.recovery_code === undefined), { message: 'Send code or recovery_code, not both.', path: ['code'] });
 const confirmSchema = z.object({ code: z.string().trim().min(1).max(16) }).strict();
 
-const EMAIL_CHANGE_LIMIT = 5;
-const PHONE_CHANGE_LIMIT = 5;
-const EMAIL_VERIFY_RESEND_LIMIT = 3;
-const EMAIL_VERIFY_LIMIT = 10;
-const SELF_TWO_FACTOR_LIMIT = 10;
-
 export interface EmailChangeDto {
   id: string;
   old_email: string;
