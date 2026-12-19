@@ -155,6 +155,15 @@ describe("steering completion: delegation, settings, deadline, effects", () => {
     expect(central).toMatchObject({ exceeds_pmo_delegation: true, amount_over: 400, pmo_max_amount: 100 });
     const always = resolveSteeringSettings([{ delegation: { ...cfg.delegation, kinds_always_committee: ["risk"] } }]);
     expect(delegationCalc(always, { kind: "risk" }).exceeds_pmo_delegation).toBe(true);
+    // Stage gates are higher approval by default: a gate submission with no
+    // amount/schedule delta still reaches the committee, never within_delegation.
+    for (const kind of ["gate_pmbok", "gate_prince2"]) {
+      const gateCalc = delegationCalc(cfg, { kind });
+      expect(gateCalc.exceeds_pmo_delegation).toBe(true);
+      expect(gateCalc.reasons).toContain("kind_always_committee");
+      expect(initialStage(cfg, gateCalc.exceeds_pmo_delegation)).not.toBe("within_delegation");
+    }
+    expect(delegationCalc(cfg, { kind: "plan" }).exceeds_pmo_delegation).toBe(false);
   });
 
   it("resolves settings global<party<portfolio<committee<project<kind<role with sources; expired exception ignored", () => {

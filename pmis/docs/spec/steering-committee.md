@@ -325,7 +325,11 @@ while the remaining channels deliver.
   `delegation` settings (default PMO schedule limit 14 days) capped by the
   central `approvals.limits` register; within delegation the file stays with
   PMO (`within_delegation`, invisible to the committee), over it the excess
-  is calculated on the file (e.g. +30 days = 16 over).
+  is calculated on the file (e.g. +30 days = 16 over). Stage gates
+  (`gate_pmbok`, `gate_prince2`) are higher approval by default
+  (`kinds_always_committee`), so a gate submission reaches the committee
+  even with no amount/schedule delta; an admin may change the list and the
+  PMO schedule limit from the committee settings screen.
 - Settings resolve global < party < portfolio < committee < project <
   decision kind < role, each key with its source layer visible; a narrower
   layer may only tighten — loosening needs an expiring exception with a

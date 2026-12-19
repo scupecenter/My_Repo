@@ -138,7 +138,7 @@ const DEFAULT_STEERING_SETTINGS: SteeringSettings = {
   on_undecided: "re_present", max_voting_rounds: 3,
   require_evidence_acceptance: false, baseline_effect_required: true,
   effect_max_attempts: 5, effect_retry_minutes: 60,
-  delegation: { pmo_max_amount: null, pmo_max_schedule_days: 14, currency: null, kinds_always_committee: [], tolerance_pct: 0 },
+  delegation: { pmo_max_amount: null, pmo_max_schedule_days: 14, currency: null, kinds_always_committee: ["gate_pmbok", "gate_prince2"], tolerance_pct: 0 },
   channels: { default: ["in_app"] },
   automation: {
     auto_triage: true, auto_notify: true, auto_close_round: true, auto_escalate: true,
