@@ -821,6 +821,25 @@ export interface paths {
         patch: operations["updateDepartment"];
         trace?: never;
     };
+    "/registers/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The record cap the board-style layouts of a register load up to
+         * @description 0.15.2776 (migration 2776): `board_max_rows` is the Ops limit `register.board_max_rows` (default 2000), the most records the board, map, gallery, timeline, feed and matrix layouts load. Any signed-in person may read it (N-038 pattern); the records themselves still need the register view right.
+         */
+        get: operations["getRegisterLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     "/users/{user_id}/org": {
         parameters: {
             query?: never;
@@ -12822,26 +12841,6 @@ export interface paths {
         head?: never;
         /** Rename a register (English and Arabic) */
         patch: operations["renameRegister"];
-        trace?: never;
-    };
-    "/registers/limits": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The record cap the board-style layouts of a register load up to
-         * @description 0.15.2776 (migration 2776): `board_max_rows` is the Ops limit `register.board_max_rows` (default 2000), the most records the board, map, gallery, timeline, feed and matrix layouts load. Any signed-in person may read it (N-038 pattern); the records themselves still need the register view right.
-         */
-        get: operations["getRegisterLimits"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/registers/contractor-companies": {
@@ -28948,7 +28947,7 @@ export interface components {
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
-            key: "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "export.download_days" | "template.blank_rows" | "register.board_max_rows" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute";
+            key: "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "export.download_days" | "template.blank_rows" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute";
             /** @enum {string} */
             group: "sessions" | "rows" | "exports" | "media";
             /** @enum {string} */
@@ -35069,6 +35068,28 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    getRegisterLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Limits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        board_max_rows: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
     markMailMessageRead: {
         parameters: {
             query?: never;
@@ -57780,29 +57801,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    getRegisterLimits: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Limits. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        board_max_rows: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
         };
     };
     listContractorCompanies: {
