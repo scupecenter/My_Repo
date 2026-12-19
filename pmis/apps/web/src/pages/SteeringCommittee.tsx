@@ -46,6 +46,14 @@ export function SteeringCommittee() {
     scope_kind: string; project_code: string; party_key: string; enabled: boolean; members: MemberDraft[] }>(null);
   const [cfgDraft, setCfgDraft] = useState<null | Record<string, unknown>>(null);
   const [alertEvents, setAlertEvents] = useState<string[] | null>(null);
+  // Inbox intake (PMO40): the presenter/PMO raises a file to the committee
+  // from this screen; the existing submit door computes delegation routing,
+  // notifies the next level with a link and auto-triages completeness.
+  const [raise, setRaise] = useState({ committee_id: '', kind: 'change', title: '',
+    project_code: '', party_key: '', deviation_summary: '', risks_summary: '',
+    options_summary: '', recommendation: '', amount: '', currency: '',
+    schedule_delta_days: '', exceeds: false, delegation_basis: '',
+    evidence_kind: 'document', evidence_ref: '', evidence_version: '', evidence_text: '' });
   const d = q.data;
   const sel: SteeringSubmission | undefined = useMemo(
     () => d?.submissions.find((s) => s.id === selId) ?? d?.submissions[0], [d, selId]);
@@ -132,46 +140,6 @@ export function SteeringCommittee() {
         </section>
       )}
 
-      {d.report && (
-        <section className="card p-4" data-testid="steering-report">
-          <h2 className="font-semibold">{L('Committee report, risk escalations and decision follow-up', 'تقرير اللجنة وتصعيد المخاطر ومتابعة القرارات')}</h2>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <span className="chip">{L('Submissions', 'الملفات')}: {d.report.submissions_total}</span>
-            <span className="chip">{L('At committee', 'لدى اللجنة')}: {d.report.by_stage.committee ?? 0}</span>
-            <span className="chip">{L('Decisions', 'القرارات')}: {d.report.decisions_total}</span>
-            <span className="chip">{L('Approved', 'معتمد')}: {(d.report.by_outcome.approved ?? 0) + (d.report.by_outcome.approved_with_conditions ?? 0)}</span>
-            <span className="chip">{L('Open follow-up', 'متابعة مفتوحة')}: {d.report.actions_open}</span>
-            <span className="chip">{L('Overdue', 'متأخر')}: {d.report.actions_overdue}</span>
-            <span className="chip">{L('Escalated', 'مصعّد')}: {d.report.actions_escalated}</span>
-            <span className="chip">{L('Closed', 'مغلق')}: {d.report.actions_closed}</span>
-            <span className="chip">{L('Acknowledgement overdue', 'إقرار متأخر')}: {d.report.ack_overdue}</span>
-          </div>
-          <h3 className="mt-3 font-semibold">{L('Risk escalations', 'تصعيد المخاطر')} ({d.report.risk_escalations.length})</h3>
-          {!d.report.risk_escalations.length && <p className="text-sm">{L('No escalated risks.', 'لا مخاطر مصعّدة.')}</p>}
-          <ul className="mt-1 space-y-1 text-sm">
-            {d.report.risk_escalations.map((r) => (
-              <li key={r.submission_id}>
-                <button type="button" className="btn" onClick={() => setSelId(r.submission_id)}>{r.title}</button>
-                {' · '}{r.kind}{' · '}{r.stage}
-                {r.project_code ? ` · ${r.project_code}` : ''}
-                {r.escalated_level > 0 && <span className="chip">{L('escalated', 'مصعّد')} {r.escalated_level}</span>}
-                {r.risks_summary ? ` — ${r.risks_summary}` : ''}
-              </li>))}
-          </ul>
-          <h3 className="mt-3 font-semibold">{L('Decision follow-up', 'متابعة القرارات')} ({d.report.decision_follow_up.length})</h3>
-          {!d.report.decision_follow_up.length && <p className="text-sm">{L('No open decision follow-up.', 'لا متابعة قرارات مفتوحة.')}</p>}
-          <ul className="mt-1 space-y-1 text-sm">
-            {d.report.decision_follow_up.map((a) => (
-              <li key={a.action_id}>
-                <button type="button" className="btn" onClick={() => setSelId(a.submission_id)}>{a.title}</button>
-                {' · '}{a.submission_title}{' · '}{a.outcome}{' · '}{a.status}
-                {' · '}{L('due', 'الاستحقاق')} {a.due_at.slice(0, 10)}
-                {a.overdue && <span className="chip">{L('overdue', 'متأخر')}</span>}
-                {a.escalation_level > 0 && <span className="chip">{L('escalated', 'مصعّد')} {a.escalation_level}</span>}
-              </li>))}
-          </ul>
-        </section>
-      )}
 
       <section className="card p-4" data-testid="steering-members">
         <h2 className="font-semibold">{committee ? (ar && committee.name_ar ? committee.name_ar : committee.name_en) : L('No committee yet', 'لا لجنة بعد')}</h2>
@@ -423,6 +391,95 @@ export function SteeringCommittee() {
               <span> {s.kind} · {s.stage}{s.project_code ? ` · ${s.project_code}` : ''}{s.due_at ? ` · ${L('due', 'الاستحقاق')} ${s.due_at.slice(0, 10)}` : ''}</span>
             </li>))}
         </ul>
+        <div className="mt-4 space-y-2 border-t border-line pt-3" data-testid="steering-raise-form">
+          <h3 className="font-semibold">{L('Raise a file to the committee', 'رفع ملف إلى اللجنة')}</h3>
+          <p className="text-xs text-mute">{L('Business case, charter, plan, report, risk, change or gate with pinned evidence. Delegation is computed by the system: within PMO delegation PMO decides, only what exceeds it rises; deficiencies return before voting.', 'دراسة جدوى أو ميثاق أو خطة أو تقرير أو مخاطر أو تغيير أو بوابة بأدلة مثبتة النسخة. التفويض محسوب نظاميًا: داخل تفويض PMO يقرر PMO، ولا يرتفع إلا المتجاوز؛ والنواقص تعود قبل التصويت.')}</p>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-sm">{L('Committee', 'اللجنة')}
+              <select className="input ms-1" data-testid="steering-raise-committee"
+                value={raise.committee_id || d.committees.find((c) => c.enabled)?.id || ''}
+                onChange={(e) => setRaise({ ...raise, committee_id: e.target.value })}>
+                {d.committees.filter((c) => c.enabled).map((c) => (
+                  <option key={c.id} value={c.id}>{ar && c.name_ar ? c.name_ar : c.name_en}</option>))}
+              </select></label>
+            <label className="text-sm">{L('Kind', 'النوع')}
+              <select className="input ms-1" data-testid="steering-raise-kind" value={raise.kind}
+                onChange={(e) => setRaise({ ...raise, kind: e.target.value })}>
+                {['business_case', 'charter', 'plan', 'report', 'risk', 'change', 'gate_pmbok', 'gate_prince2', 'document', 'other'].map((k) => (
+                  <option key={k} value={k}>{k}</option>))}
+              </select></label>
+            <input className="input w-72" placeholder={L('Title', 'العنوان')} data-testid="steering-raise-title"
+              value={raise.title} onChange={(e) => setRaise({ ...raise, title: e.target.value })} />
+            <input className="input w-40" placeholder={L('Project code', 'رمز المشروع')} data-testid="steering-raise-project"
+              value={raise.project_code} onChange={(e) => setRaise({ ...raise, project_code: e.target.value })} />
+            <input className="input w-40" placeholder={L('Party', 'الجهة')} data-testid="steering-raise-party"
+              value={raise.party_key} onChange={(e) => setRaise({ ...raise, party_key: e.target.value })} />
+          </div>
+          <div className="grid gap-2 md:grid-cols-2">
+            <textarea className="input" placeholder={L('Deviation summary', 'ملخص الانحراف')} data-testid="steering-raise-deviation"
+              value={raise.deviation_summary} onChange={(e) => setRaise({ ...raise, deviation_summary: e.target.value })} />
+            <textarea className="input" placeholder={L('Risks', 'المخاطر')} data-testid="steering-raise-risks"
+              value={raise.risks_summary} onChange={(e) => setRaise({ ...raise, risks_summary: e.target.value })} />
+            <textarea className="input" placeholder={L('Options', 'الخيارات')} data-testid="steering-raise-options"
+              value={raise.options_summary} onChange={(e) => setRaise({ ...raise, options_summary: e.target.value })} />
+            <textarea className="input" placeholder={L('Recommendation', 'التوصية')} data-testid="steering-raise-recommendation"
+              value={raise.recommendation} onChange={(e) => setRaise({ ...raise, recommendation: e.target.value })} />
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <input className="input w-32" type="number" min="0" placeholder={L('Amount', 'المبلغ')} data-testid="steering-raise-amount"
+              value={raise.amount} onChange={(e) => setRaise({ ...raise, amount: e.target.value })} />
+            <input className="input w-24" placeholder={L('Currency', 'العملة')} data-testid="steering-raise-currency"
+              value={raise.currency} onChange={(e) => setRaise({ ...raise, currency: e.target.value.toUpperCase() })} />
+            <input className="input w-40" type="number" min="0" placeholder={L('Schedule delta days', 'أيام انحراف الجدول')} data-testid="steering-raise-schedule-days"
+              value={raise.schedule_delta_days} onChange={(e) => setRaise({ ...raise, schedule_delta_days: e.target.value })} />
+            <label className="text-sm"><input type="checkbox" data-testid="steering-raise-exceeds" checked={raise.exceeds}
+              onChange={(e) => setRaise({ ...raise, exceeds: e.target.checked })} /> {L('Exceeds PMO delegation', 'يتجاوز تفويض PMO')}</label>
+            <input className="input w-72" placeholder={L('Delegation basis', 'أساس التجاوز')} data-testid="steering-raise-basis"
+              value={raise.delegation_basis} onChange={(e) => setRaise({ ...raise, delegation_basis: e.target.value })} />
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-sm">{L('Evidence kind', 'نوع الدليل')}
+              <select className="input ms-1" data-testid="steering-raise-evidence-kind" value={raise.evidence_kind}
+                onChange={(e) => setRaise({ ...raise, evidence_kind: e.target.value })}>
+                {['business_case', 'charter', 'plan', 'report', 'risk', 'change', 'gate', 'document', 'other'].map((k) => (
+                  <option key={k} value={k}>{k}</option>))}
+              </select></label>
+            <input className="input w-64" placeholder={L('Evidence ref (slot:/record:)', 'مرجع الدليل')} data-testid="steering-raise-evidence-ref"
+              value={raise.evidence_ref} onChange={(e) => setRaise({ ...raise, evidence_ref: e.target.value })} />
+            <input className="input w-32" placeholder={L('Version', 'النسخة')} data-testid="steering-raise-evidence-version"
+              value={raise.evidence_version} onChange={(e) => setRaise({ ...raise, evidence_version: e.target.value })} />
+          </div>
+          <textarea className="input w-full" placeholder={L('Evidence text — its fingerprint is computed by the system and pinned to the decision', 'نص الدليل — بصمته تحسب نظاميًا وتثبت على القرار')} data-testid="steering-raise-evidence-text"
+            value={raise.evidence_text} onChange={(e) => setRaise({ ...raise, evidence_text: e.target.value })} />
+          <input className="input w-full" placeholder={L('Reason (required)', 'السبب (إلزامي)')} data-testid="steering-raise-reason"
+            value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button type="button" className="btn btn-accent" data-testid="steering-raise-submit"
+            onClick={() => {
+              const committeeId = raise.committee_id || d.committees.find((c) => c.enabled)?.id || '';
+              if (!committeeId || !raise.title.trim() || !raise.evidence_ref.trim()
+                || !raise.evidence_version.trim() || !raise.evidence_text.trim()) {
+                toast(L('Committee, title and pinned evidence (ref, version, text) are required.', 'يلزم اللجنة والعنوان ودليل مثبت (مرجع ونسخة ونص).'));
+                return;
+              }
+              if (!needReason()) return;
+              void run(ops.submit.mutateAsync({ body: {
+                reason, committee_id: committeeId, kind: raise.kind, title: raise.title.trim(),
+                project_code: raise.project_code.trim() || null,
+                party_key: raise.party_key.trim() || null,
+                deviation_summary: raise.deviation_summary, risks_summary: raise.risks_summary,
+                options_summary: raise.options_summary, recommendation: raise.recommendation,
+                exceeds_pmo_delegation: raise.exceeds, delegation_basis: raise.delegation_basis,
+                amount: raise.amount ? Number(raise.amount) : null,
+                currency: raise.currency.trim() || null,
+                schedule_delta_days: raise.schedule_delta_days ? Number(raise.schedule_delta_days) : null,
+                evidence: [{ kind: raise.evidence_kind, ref: raise.evidence_ref.trim(),
+                  version_label: raise.evidence_version.trim(),
+                  content_text: raise.evidence_text, title: raise.title.trim() }],
+              } }), L('File raised to the committee inbox.', 'رُفع الملف إلى وارد اللجنة.'));
+            }}>
+            {L('Raise to committee', 'رفع إلى اللجنة')}
+          </button>
+        </div>
       </section>
 
       {sel && (
