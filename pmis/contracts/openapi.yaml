@@ -4,6 +4,8 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1636 (2026-12-01): data intake DI-7, the file inbox (migration 1636, mirror `db/sql/1636_file_inbox.sql`; builds on 1629 and the DI-6 reader). Additive, no new permission key. `POST /import-intake/inbox` takes one spreadsheet, reads each table, classifies it by the rules of the setting `imports.inbox` (header words per kind, a minimum score) and puts its names in the review queue (`dry=1` shows the plan only). Nothing is linked or accepted by itself; the reviewers are the same as for the queue. `GET` and `PUT /settings/imports/inbox` read and change the rules (System Admin, reason, If-Match, audited).
+    - 0.15.1641 (2026-11-29): data intake DI-5, dedupe suggestions (migration 1641, mirror `db/sql/1641_dedupe_suggestions.sql`; builds on 0931). Additive. `GET /import-intake/duplicates` lists pairs of sites, contractors or people that look like one record (same name, same Site ID without separators, or similar from the `imports.match` review score). Read only: nothing is merged and no merge permission exists yet. `templates` edit for all regions.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
@@ -9038,48 +9040,6 @@ paths:
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/Setting' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
-  /settings/imports/inbox:
-    get:
-      tags: [settings]
-      operationId: getImportsInbox
-      summary: The rules of the file inbox (imports.inbox)
-      description: '0.15.1636. Every signed-in user may read it.'
-      responses:
-        '200':
-          description: The setting.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ImportsInbox'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [settings]
-      operationId: setImportsInbox
-      summary: Change the rules of the file inbox (reason, If-Match, audited)
-      description: '0.15.1636. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).'
-      x-db-path: admin_set_imports_inbox
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/ImportsInboxInput'}
-      responses:
-        '200':
-          description: Saved.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ImportsInbox'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/contractor-merge/preview:
     get:
       tags: [settings]
@@ -9171,6 +9131,48 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ImportsMerge'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/imports/inbox:
+    get:
+      tags: [settings]
+      operationId: getImportsInbox
+      summary: The rules of the file inbox (imports.inbox)
+      description: '0.15.1636. Every signed-in user may read it.'
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setImportsInbox
+      summary: Change the rules of the file inbox (reason, If-Match, audited)
+      description: '0.15.1636. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).'
+      x-db-path: admin_set_imports_inbox
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportsInboxInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsInbox'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -22282,25 +22284,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /import-intake/duplicates:
-    get:
-      tags: [templates]
-      operationId: getImportDuplicates
-      summary: Pairs of records that look like one (DI-5, read only)
-      description: '0.15.1641. `templates` edit for all regions (403 `action_forbidden` otherwise). Each pair is listed once with a score (same 100, same_code 95, similar up to 90) and the reason. Nothing is merged or changed.'
-      x-db-path: data_dedupe_suggestions
-      parameters:
-      - {name: kind, in: query, schema: {type: string, enum: [site, contractor, user], default: site}}
-      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
-      responses:
-        '200':
-          description: The pairs, best first.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/IntakeDuplicates'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /import-intake/stage:
     post:
       tags: [templates]
@@ -22319,6 +22302,46 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/IntakeStageResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake/decide:
+    post:
+      tags: [templates]
+      operationId: decideImportIntake
+      summary: Accept or reject staged names (a reason is required)
+      description: '0.15.1629. `accept` writes an entity alias and the decision on the row, nothing else; `ids` left out means every pending pre-selected row (of `batch` when given). `target` (one row only) names another record: the Site ID, the contractor name, the email or employee id of the person. `reject` needs `ids`. Rows that could not be decided are in `failed` with a reason (`no_candidate`, `target_not_found`, `target_ambiguous`).'
+      x-db-path: intake_decide
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IntakeDecideInput'}
+      responses:
+        '200':
+          description: What happened.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeDecideResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake/duplicates:
+    get:
+      tags: [templates]
+      operationId: getImportDuplicates
+      summary: Pairs of records that look like one (DI-5, read only)
+      description: '0.15.1641. `templates` edit for all regions (403 `action_forbidden` otherwise). Each pair is listed once with a score (same 100, same_code 95, similar up to 90) and the reason. Nothing is merged or changed.'
+      x-db-path: data_dedupe_suggestions
+      parameters:
+      - {name: kind, in: query, schema: {type: string, enum: [site, contractor, user], default: site}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: The pairs, best first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeDuplicates'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -22347,27 +22370,6 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/IntakeInboxResult'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /import-intake/decide:
-    post:
-      tags: [templates]
-      operationId: decideImportIntake
-      summary: Accept or reject staged names (a reason is required)
-      description: '0.15.1629. `accept` writes an entity alias and the decision on the row, nothing else; `ids` left out means every pending pre-selected row (of `batch` when given). `target` (one row only) names another record: the Site ID, the contractor name, the email or employee id of the person. `reject` needs `ids`. Rows that could not be decided are in `failed` with a reason (`no_candidate`, `target_not_found`, `target_ambiguous`).'
-      x-db-path: intake_decide
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/IntakeDecideInput'}
-      responses:
-        '200':
-          description: What happened.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/IntakeDecideResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -38339,6 +38341,47 @@ components:
         decided_at: { type: [string, 'null'], format: date-time }
         decision_note: { type: [string, 'null'] }
         created_at: { type: string, format: date-time }
+    IntakeDuplicates:
+      type: object
+      required: [kind, pairs, min_similarity]
+      properties:
+        kind: { type: string, enum: [site, contractor, user] }
+        min_similarity: { type: integer, description: The lowest score of a similar pair. }
+        pairs:
+          type: array
+          items:
+            type: object
+            required: [a_id, a_code, a_label, b_id, b_code, b_label, why, score]
+            properties:
+              a_id: { type: string, format: uuid }
+              a_code: { type: string }
+              a_label: { type: string }
+              b_id: { type: string, format: uuid }
+              b_code: { type: string }
+              b_label: { type: string }
+              why: { type: string, enum: [same, same_code, similar] }
+              score: { type: integer }
+    IntakeInboxResult:
+      type: object
+      required: [dry, batch, tables, staged]
+      properties:
+        dry: { type: boolean }
+        batch: { type: string }
+        tables:
+          type: array
+          items:
+            type: object
+            required: [sheet, header_row, kind, column, score, names, rows, skipped_reason]
+            properties:
+              sheet: { type: string }
+              header_row: { type: integer }
+              kind: { type: [string, 'null'], enum: [site, contractor, user, null] }
+              column: { type: [string, 'null'] }
+              score: { type: integer }
+              names: { type: integer }
+              rows: { type: integer }
+              skipped_reason: { type: [string, 'null'], enum: [no_rule_matched, below_min_score, no_values, null] }
+        staged: { type: array, items: { $ref: '#/components/schemas/IntakeStageResult' } }
     IntakeQueue:
       type: object
       required: [items, counts, thresholds]

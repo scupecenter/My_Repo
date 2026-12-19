@@ -507,6 +507,8 @@ const INBOX = { enabled: true, min_score: 2, rules: [{ kind: 'site', words: ['si
 const inboxView = () => ({ enabled: INBOX.enabled, min_score: INBOX.min_score, rules: INBOX.rules, defaults: {}, updated_at: INBOX.updated_at, updated_by: null, version: INBOX.version, can_edit: isAdmin() });
 const MERGE = { templates_owner: false, version: 1, updated_at: null as string | null };
 const mergeView = () => ({ templates_owner: MERGE.templates_owner, default: false, updated_at: MERGE.updated_at, updated_by: null, version: MERGE.version, can_edit: isAdmin(), can_merge: isAdmin() });
+const INBOX = { enabled: true, min_score: 2, rules: [{ kind: 'site', words: ['site', 'موقع'] }, { kind: 'contractor', words: ['contractor', 'مقاول'] }] as { kind: string; words: string[] }[], version: 1, updated_at: null as string | null };
+const inboxView = () => ({ enabled: INBOX.enabled, min_score: INBOX.min_score, rules: INBOX.rules, defaults: {}, updated_at: INBOX.updated_at, updated_by: null, version: INBOX.version, can_edit: isAdmin() });
 const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as string | null };
 const matchView = () => ({ auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap, defaults: { auto: 90, review: 60, gap: 10 }, updated_at: MATCH.updated_at, updated_by: null, version: MATCH.version, can_edit: isAdmin() });
 const policyView = () => {

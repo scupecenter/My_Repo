@@ -4747,8 +4747,7 @@
         "client": "Client",
         "contractor": "Contractor",
         "external": "Other external party",
-        "sham": "Sham",
-        "aljeel": "Aljeel"
+        "sham": "Sham"
       },
       "unattributed": "Unattributed",
       "suggested": "suggested: {{name}}",
@@ -5897,8 +5896,7 @@
       "client": "Client",
       "contractor": "Contractor",
       "external": "Other external party",
-      "sham": "Sham",
-      "aljeel": "Aljeel"
+      "sham": "Sham"
     },
     "evidence": "Evidence (optional)",
     "status": {
@@ -6811,6 +6809,24 @@
     "reason_site_not_in_pmis_hint": "Apply with \"Create the sites that are not in Sham PMIS from the Master\" to create it first."
   },
   "tmap": {
+    "inbox_hint": "Or send a spreadsheet: each table is read, its kind is found from its header words (Settings, Imports), and its names wait here. Nothing is linked or accepted by itself.",
+    "inbox_file": "Spreadsheet (.xlsx)",
+    "inbox_table": "Sheet / header row",
+    "inbox_column": "Column",
+    "inbox_names": "Names",
+    "inbox_confirm": "Add the names to the queue",
+    "inbox_cancel": "Cancel",
+    "inbox_staged": "{{n}} names added to the queue.",
+    "inbox_skip_no_rule_matched": "No rule matched, left out",
+    "inbox_skip_below_min_score": "Below the minimum score, left out",
+    "inbox_skip_no_values": "No names, left out",
+    "dup_title": "Records that look like one",
+    "dup_show": "Show",
+    "dup_hint": "A list only. Nothing is merged or changed here.",
+    "dup_none": "No look-alike pairs found.",
+    "dup_why_same": "Same name",
+    "dup_why_same_code": "Same Site ID without separators",
+    "dup_why_similar": "Similar name",
     "title": "Template mapping",
     "subtitle": "Which task field each template column and Master column carries, and the values of other files that mean a role or a region. Every change needs a reason and issues the next template version.",
     "tab_fields": "Task fields",
@@ -8047,6 +8063,15 @@
     "confirm": "Duplicate rows in a file: {{mode}}."
   },
   "importsSettings": {
+    "inbox_title": "File inbox rules",
+    "inbox_note": "The header words that tell whether a table of a spreadsheet holds sites, contractors or people. The inbox only puts names in the review queue; nothing is linked or accepted by itself.",
+    "inbox_enabled": "The file inbox is on",
+    "inbox_words_site": "Header words for sites (separated by commas)",
+    "inbox_words_contractor": "Header words for contractors (separated by commas)",
+    "inbox_words_user": "Header words for people (separated by commas)",
+    "inbox_min": "Minimum score (1 to 10)",
+    "inbox_hint": "A header equal to a word scores 3, a header that holds the word scores 2. A table below the minimum is left out.",
+    "inbox_confirm": "{{n}} kinds of header words, minimum score {{min}}.",
     "match_title": "Matching of written names",
     "match_note": "How sure the engine must be before a written name (a site, a contractor or a person in a file) counts as a match. The engine only labels the answer: match, review or none. It never links a record by itself.",
     "match_auto": "Match from score",
@@ -8735,9 +8760,7 @@
     "obsidian": "Obsidian",
     "sahara": "Sahara",
     "obsidian_desc": "A near-black sidebar with a gold accent. A control-room look, best in the dark theme.",
-    "sahara_desc": "A warm sand page with an emerald accent and a deep green sidebar. Calm for long reading, best in the light theme.",
-    "aljeel": "Aljeel",
-    "aljeel_desc": "The company brand: a navy sidebar with an orange marker and a blue accent."
+    "sahara_desc": "A warm sand page with an emerald accent and a deep green sidebar. Calm for long reading, best in the light theme."
   },
   "apitokens": {
     "title": "API tokens",

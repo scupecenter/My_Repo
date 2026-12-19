@@ -279,6 +279,8 @@ describe('hybrid mode list', () => {
       'PUT /import-aliases', 'GET /import-header-aliases', 'PUT /import-header-aliases', 'GET /import-intake',
       'GET /import-intake/duplicates', 'POST /import-intake/inbox',
       'POST /import-intake/stage', 'POST /import-intake/decide', 'GET /notifications', 'POST /notifications/read-all',
+      'PUT /import-aliases', 'GET /import-header-aliases', 'PUT /import-header-aliases', 'GET /import-intake', 'GET /import-intake/duplicates',
+      'POST /import-intake/stage', 'POST /import-intake/decide', 'POST /import-intake/inbox', 'GET /notifications', 'POST /notifications/read-all',
       'POST /notifications/:id/read', 'POST /notifications/:id/unread', 'POST /notifications/:id/snooze', 'GET /me/follows',
       'PUT /sites/:id/follow', 'DELETE /sites/:id/follow', 'PUT /registers/:key/records/:id/follow', 'DELETE /registers/:key/records/:id/follow',
       'GET /registers/:key/records/:id/comments', 'POST /registers/:key/records/:id/comments', 'PUT /comments/:id/reactions', 'DELETE /comments/:id/reactions',
@@ -401,6 +403,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/imports/merge', 'GET /settings/site-merge/log', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
       'GET /settings/imports/inbox', 'PUT /settings/imports/inbox',
       'GET /settings/contractor-merge/preview', 'POST /settings/contractor-merge', 'GET /settings/contractor-merge/log',
+      'PUT /settings/imports/merge', 'GET /settings/site-merge/log', 'GET /settings/imports/inbox', 'PUT /settings/imports/inbox', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
       // contract 0.15.1: the shared layout of the side menu
       'GET /settings/nav-layout', 'PUT /settings/nav-layout',
       // contract 0.15.5073: the App Marketplace approval workflow and release records (FT-32 PART 2)

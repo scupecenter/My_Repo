@@ -275,6 +275,7 @@ function MergeSettings() {
     </section>
   );
 }
+
 const INBOX_KINDS = ['site', 'contractor', 'user'] as const;
 
 /**
