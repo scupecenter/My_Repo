@@ -107,7 +107,9 @@ DO $$ DECLARE t text; BEGIN
     EXECUTE format('CREATE POLICY rls_select ON public.%I FOR SELECT USING (true)', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+    ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
     END IF;
   END LOOP;
@@ -162,6 +164,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
       OR public.pmo_cycle_has_role(p_user, 'PMO_MANAGER')
 $$;
 
+-- grant-gate: internal notification writer, called only by the checked PMO cycle doors
 CREATE OR REPLACE FUNCTION public.pmo_cycle_notify(p_user uuid, p_kind text, p_title text, p_body text, p_region integer) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
@@ -222,6 +225,7 @@ BEGIN
 END $$;
 
 -- ------------------------------------------------------------------ 4. generate unified requests on plan approval (items 5, 8, 12, 13)
+-- grant-gate: internal generator, called only by the checked plan-approval doors and the lock trigger
 CREATE OR REPLACE FUNCTION public.pmo_cycle_generate(p_plan uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb := public.pmo_cycle_cfg(); n public.daily_plan_row_needs%ROWTYPE; eng uuid; req public.pmo_requests%ROWTYPE;

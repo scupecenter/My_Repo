@@ -120,18 +120,6 @@ export function PmoLedgerSettings() {
           {s.project_report.length === 0 && <li className="text-mute">{t('pmoledger.report_empty')}</li>}
         </ul>
       </fieldset>
-      <fieldset className="space-y-2">
-        <legend className="font-semibold">{t('pmoledger.open')}</legend>
-        <ul className="space-y-1 text-sm">
-          {(s.open_by_project ?? []).map((r) => (
-            <li key={`${r.project_id}-${r.code}`} className="flex flex-wrap gap-2" data-testid={`pmo-ledger-open-${r.code}`}>
-              <span className="mono">{r.project_id}</span><span>{r.kind}/{r.code}</span>
-              <span>{t('pmoledger.open_amount')} {r.open_amount}</span><span>{t('pmoledger.remaining')} {r.remaining} {r.currency ?? ''}</span>
-            </li>
-          ))}
-          {(s.open_by_project ?? []).length === 0 && <li className="text-mute">{t('pmoledger.open_empty')}</li>}
-        </ul>
-      </fieldset>
       {err && <p className="text-sm text-lateInk" role="alert" data-testid="pmo-ledger-error">{err}</p>}
     </section>
   );

@@ -20,9 +20,6 @@ CREATE TABLE IF NOT EXISTS pmo_requests (
   vehicle_type text, reason text NOT NULL CHECK (char_length(btrim(reason)) BETWEEN 3 AND 1000),
   source_key text NOT NULL UNIQUE CHECK (char_length(source_key) BETWEEN 1 AND 200),
   sealed_ref text, locked boolean NOT NULL DEFAULT false,
-  work_type text, need_ref text,
-  deadline_at timestamptz, escalated_at timestamptz,
-  owner_position text,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK (kind <> 'advance' OR amount IS NOT NULL),
   CHECK (state <> 'closed_pmo' OR locked)
@@ -68,6 +65,6 @@ BEGIN
 END $$;
 
 INSERT INTO settings (key, value, description, updated_at) VALUES
- ('pmo.requests', '{"enabled": false, "deadline_hours": 24, "escalation_hours": 4, "positions": {"vehicle": "FLEET_DISPATCHER", "advance": "FIN_ADVISOR", "assignment": "PMO_MANAGER"}}'::jsonb,
+ ('pmo.requests', '{"enabled": false, "positions": {"vehicle": "FLEET_DISPATCHER", "advance": "FIN_ADVISOR", "assignment": "PMO_MANAGER"}}'::jsonb,
   'Unified PMO request: executor position per kind, chosen by PMO from its agreed positions.', now())
 ON CONFLICT (key) DO NOTHING;

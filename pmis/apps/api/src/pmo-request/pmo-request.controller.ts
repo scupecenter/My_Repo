@@ -16,12 +16,6 @@ export class PmoRequestController {
   @Post() @HttpCode(200)
   create(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.create(auth, body); }
 
-  @Post('from-plan') @HttpCode(200)
-  createFromPlan(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.createFromPlan(auth, body); }
-
-  @Post('specialist-close') @HttpCode(200)
-  specialistClose(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.specialistClose(auth, body); }
-
   @Post('transition') @HttpCode(200)
   transition(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.transition(auth, body); }
 }

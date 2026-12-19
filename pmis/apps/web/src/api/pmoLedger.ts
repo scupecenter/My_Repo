@@ -4,8 +4,6 @@ import { api } from './client';
 export interface PmoLedgerStatus {
   settings: { enabled: boolean; require_request: boolean; allow_over_limit: boolean };
   accounts: { account_id: string; kind: string; code: string; name: string; currency: string | null; active: boolean; balance: string }[];
-  open_by_project?: { project_id: string; kind: string; code: string; currency: string | null; open_amount: string; remaining: string }[];
-  recent_entries?: unknown[];
   project_report: { project_id: string; kind: string; code: string; currency: string | null; limit_amount: string; allocated_out: string; returned: string; remaining: string }[];
 }
 export const usePmoLedger = () =>
