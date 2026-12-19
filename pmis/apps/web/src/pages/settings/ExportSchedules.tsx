@@ -98,7 +98,7 @@ export function ExportSchedulesScreen() {
                 <option value="xlsx">Excel (xlsx)</option><option value="pdf">PDF</option>
               </Select>
               <select className="input" value={f.spec.format ?? 'xlsx'} data-testid="es-pack-format" onChange={(e) => setF({ ...f, spec: { pack: 'weekly', format: e.target.value === 'pdf' ? 'pdf' : 'xlsx' } })}>
-                <option value="xlsx">Spreadsheet (xlsx)</option><option value="pdf">PDF</option>
+                <option value="xlsx">Excel (xlsx)</option><option value="pdf">PDF</option>
               </select>
             </label>
           )}

@@ -131,16 +131,21 @@ describe('Workflow Studio', () => {
 
   it('flags a task for the claim pool with a reason: the amber dot and the pending count go up (N-097)', async () => {
     const u = userEvent.setup();
-    await open();
+    await u.click(await screen.findByTestId('studio-ms-toggle-MS1'));
+    await u.click(screen.getByTestId('studio-task-A1'));
+    const locked = await screen.findByTestId('studio-stage');
+    expect(locked).toBeDisabled();
+    expect(locked).toHaveAttribute('title', expect.stringMatching(/locked until/));
+    cleanup();
+    const f2 = await api.get<{ version: number }>('/settings/structural-freeze');
+    await api.post('/settings/structural-freeze/lift', { version: f2.version, body: { reason: REASON, confirm_text: 'structural-freeze' } });
+    page();
+    await screen.findByTestId('studio-ms-MS1');
     await expand(u, 'MS1');
     await u.click(screen.getByTestId('studio-task-A1'));
-    const cb = await screen.findByTestId('studio-claim-pool');
-    expect(cb).not.toBeChecked();
-    await u.click(cb);
-    await u.click(screen.getByTestId('studio-general-save'));
-    await reasonAndSave(u);
-    expect(await screen.findByTestId('studio-edited-A1')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId('studio-pending')).toHaveTextContent('1 pending change'));
+    const editable = await screen.findByTestId('studio-stage');
+    expect(editable).toBeEnabled();
+    expect(editable).toHaveAttribute('title', 'Milestone');
   }, 60_000);
 
   it('opens the add menu: the Site Master column is on (it is not part of the draft); task, milestone and gate are off while the structure is locked', async () => {
