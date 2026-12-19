@@ -196,6 +196,23 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
       <p className="text-sm text-mute">{t(`tmap.${kind}_hint`)}</p>
       <StandardTable<(typeof list.data.items)[number]> screen={`template-mapping-aliases`} testid={`tmap-aliases-${kind}`} cols={alCols} rows={list.data.items} rowId={(a) => a.alias} rowTestId={(a) => `tmap-alias-${a.alias}`} rowAttrs={(a) => ({ 'data-status': a.status })} noun="items" exportName={`template-mapping-${kind}-aliases`} empty={t('tmap.no_aliases')} />
 
+      <div className="card overflow-x-auto">
+        <table className="w-full min-w-[640px] text-sm" data-testid={`tmap-aliases-${kind}`}>
+          <thead className="bg-card2 text-mute"><tr>{['value', 'target', 'status', 'note', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`tmap.acol_${c}`) : ''}</th>)}</tr></thead>
+          <tbody>
+            {list.data.items.map((a) => (
+              <tr key={a.alias} className="border-t border-line" data-testid={`tmap-alias-${a.alias}`} data-status={a.status}>
+                <td className="p-2 font-semibold">{a.label}{a.source === 'learned' && <span className="chip ms-2 bg-card2 text-mute" data-testid={`tmap-alias-learned-${a.alias}`}>{t('tmap.source_learned')}</span>}</td>
+                <td className="p-2">{a.target_name ?? '—'}</td>
+                <td className="p-2"><span className={`chip ${a.status === 'mapped' ? 'bg-doneBg text-doneInk' : 'bg-lateBg text-lateInk'}`}>{t(`tmap.status_${a.status}`)}</span></td>
+                <td className="p-2 text-mute">{a.note ?? ''}</td>
+                <td className="p-2">{list.data.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`tmap-alias-edit-${a.alias}`} onClick={() => pick(a)}>{t('common.edit')}</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!list.data.items.length && <EmptyState title={t('tmap.no_aliases')} />}
+      </div>
       {list.data.can_edit && (
         <form className="card grid gap-2 p-3 sm:grid-cols-2" data-testid={`tmap-alias-form-${kind}`} onSubmit={(e) => { e.preventDefault(); send(); }}>
           <label className="text-sm">{t('tmap.acol_value')}<input className="input mt-1 w-full" data-testid="alias-value" value={v.alias} onChange={(e) => setV({ ...v, alias: e.target.value })} /></label>

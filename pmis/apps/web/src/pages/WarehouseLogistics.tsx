@@ -111,6 +111,36 @@ export function SupplierReturns() {
   const [step, setStep] = useState<{ rma: Rma; to: 'replaced' | 'credited' | 'rejected' | 'closed' } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const items = (stock.data?.items ?? []).filter((s) => (s.quarantine ?? 0) > 0);
+  const rmaCols: StdCol<NonNullable<typeof list.data>['items'][number]>[] = [
+    { id: 'rma', label: t('wh.rma_no'), w: 130, pinned: true, card: 'title', text: (r) => r.rma_no, cell: (r) => (
+<>
+{r.rma_no}
+</>) },
+    { id: 'code', label: t('wh.code'), w: 260, card: 'line', text: (r) => `${r.item_code} ${r.item_name}`, cell: (r) => (
+<>
+<b className="mono">{r.item_code}</b> {r.item_name}
+</>) },
+    { id: 'qty', label: t('wh.rma_qty'), w: 90, card: 'line', text: (r) => String(r.qty), cell: (r) => (
+<>
+{r.qty}
+</>) },
+    { id: 'supplier', label: t('wh.rma_supplier'), w: 180, card: 'line', text: (r) => r.supplier, cell: (r) => (
+<>
+{r.supplier}
+</>) },
+    { id: 'status', label: t('wh.status'), w: 130, card: 'status', text: (r) => t(`wh.rma_${r.status}`), cell: (r) => (
+<>
+{t(`wh.rma_${r.status}`)}
+</>) },
+    { id: 'sent', label: t('wh.rma_sent_on'), w: 130, card: 'line', text: (r) => r.sent_on ?? '', cell: (r) => (
+<>
+{r.sent_on}
+</>) },
+    { id: 'actions', label: '', w: 260, card: 'line', action: true, text: () => '', cell: (r) => (
+<>
+{can && (NEXT[r.status] ?? []).map((to) => <button key={to} className="btn ms-1" data-testid={`wh-rma-${r.rma_no}-${to}`} onClick={() => { setStep({ rma: r, to }); setErr(null); }}>{t(`wh.rma_to_${to}`)}</button>)}
+</>) },
+  ];
   const ok = f.item_id !== '' && Number(f.qty) > 0 && (f.supplier.trim() !== '' || f.party !== '');
   const rmaCols: StdCol<NonNullable<typeof list.data>['items'][number]>[] = [
     { id: 'rma', label: t('wh.rma_no'), w: 130, pinned: true, card: 'title', text: (r) => r.rma_no, cell: (r) => (
