@@ -1051,7 +1051,7 @@ describe('hybrid mode list', () => {
       'GET /settings/client-setup/commercial-checklist', 'PUT /settings/client-setup/commercial-checklist', 'GET /settings/client-setup/commercial-checklist/items',
       'POST /settings/client-setup/commercial-checklist/items', 'PATCH /settings/client-setup/commercial-checklist/items/:id', 'POST /settings/client-setup/commercial-checklist/reset',
       'GET /settings/imports/excel-security', 'PUT /settings/imports/excel-security',
-      'GET /trust/status', 'POST /trust/keys', 'POST /trust/keys/revoke', 'POST /trust/oauth/clients',
+      'GET /trust/status', 'POST /trust/keys', 'POST /trust/keys/revoke', 'POST /trust/oauth/clients', 'POST /trust/oauth/clients/revoke',
       'POST /trust/oauth/token', 'POST /trust/devices/revoke', 'POST /trust/devices/wipe-report',
       'POST /trust/settings', 'POST /trust/key-provider/test', 'POST /trust/secrets/wipe',
       'POST /trust/vc/issue', 'POST /trust/vc/verify', 'POST /trust/vc/test',

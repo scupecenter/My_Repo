@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 /**
  * Service-to-service API slice (trust item 21): OAuth client-credentials for a named external
@@ -70,4 +70,33 @@ export class IdempotencyStore<T> {
     this.seen.set(key, { bodyHash, result });
     return { result, replayed: false };
   }
+}
+
+/**
+ * The access token the token door actually issues: a short-lived HS256 JWT signed with a key
+ * derived server-side from the platform secret key (never entered or returned). Claims name
+ * the client, the single granted scope and the expiry; verification recomputes the signature
+ * in constant time and refuses an expired or tampered token.
+ */
+export interface AccessTokenClaims { sub: string; scope: string; iat: number; exp: number }
+const b64url = (b: Buffer): string => b.toString('base64url');
+export function issueAccessToken(signingKey: Buffer, clientId: string, scope: string, ttlSeconds: number, now = Date.now()): string {
+  const iat = Math.floor(now / 1000);
+  const header = b64url(Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' }), 'utf8'));
+  const payload = b64url(Buffer.from(JSON.stringify({ sub: clientId, scope, iat, exp: iat + ttlSeconds } satisfies AccessTokenClaims), 'utf8'));
+  const sig = b64url(createHmac('sha256', signingKey).update(`${header}.${payload}`).digest());
+  return `${header}.${payload}.${sig}`;
+}
+export function verifyAccessToken(signingKey: Buffer, token: string, now = Date.now()): AccessTokenClaims | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const expected = createHmac('sha256', signingKey).update(`${parts[0]}.${parts[1]}`).digest();
+  const presented = Buffer.from(parts[2]!, 'base64url');
+  if (presented.length !== expected.length || !timingSafeEqual(presented, expected)) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(parts[1]!, 'base64url').toString('utf8')) as AccessTokenClaims;
+    if (typeof claims.sub !== 'string' || typeof claims.scope !== 'string' || typeof claims.exp !== 'number') return null;
+    if (claims.exp * 1000 <= now) return null;
+    return claims;
+  } catch { return null; }
 }

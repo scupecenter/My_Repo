@@ -20287,7 +20287,7 @@
     "print_note": "The shared A4 print layout (header, logo, table, footer) is derived from the elements."
   },
   "trust.title": "Trust and signing",
-  "trust.note": "Key rotation, the optional HSM/KMS/PKCS11 provider, verifiable credentials, the OAuth service API, the key registry and device revocation. Enter data and activate here only; private key material never enters this screen.",
+  "trust.note": "Key rotation, the optional HSM/KMS/PKCS11 provider, verifiable credentials, the OAuth service API, the key registry and device revocation. Enter data, test, then activate here only; entered secrets are sealed server-side and never shown again.",
   "trust.reason": "Reason (required for revocation and recorded with every change)",
   "trust.saved": "Trust settings saved.",
   "trust.save": "Save",
@@ -20337,5 +20337,7 @@
   "trust.devices": "Mobile devices",
   "trust.device_id": "Device id",
   "trust.device_revoked": "Device revoked; its sealed queue is wiped on next contact.",
+  "trust.oauth_client_id": "Client id to revoke",
+  "trust.oauth_revoked": "OAuth client revoked; its secret no longer grants a token.",
   "settings.section_security_trust": "Trust and signing"
 }

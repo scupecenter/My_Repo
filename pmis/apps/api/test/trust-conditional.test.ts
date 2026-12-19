@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, rotatePurpose, ROTATION_DEFAULTS, type KeyPurpose, type KeyRecord, type RotationSettings } from '../src/trust/key-rotation';
-import { KEY_PROVIDER_DEFAULTS, httpExternalSigner, signWithProvider, KeyProviderUnavailable, normalizeKeyProviderSettings, type ExternalSigner, type KeyProviderKind, type KeyProviderSettings } from '../src/trust/key-provider';
+import { KEY_PROVIDER_DEFAULTS, httpExternalSigner, pinnedExternalSigner, signWithProvider, KeyProviderUnavailable, normalizeKeyProviderSettings, type ExternalSigner, type KeyProviderKind, type KeyProviderSettings } from '../src/trust/key-provider';
 import { issueCredential, verifyCredential, normalizeVcSettings, VC_DEFAULTS, type Credential, type VcSettings } from '../src/trust/verifiable-credential';
-import { authorizeClient, authorizeVerifiedClient, IdempotencyStore, newClientSecret, normalizeOAuthSettings, OAUTH_DEFAULTS, QuotaWindow, secretMatches, type OAuthSettings, type ServiceClient } from '../src/trust/oauth-service';
+import { authorizeClient, authorizeVerifiedClient, IdempotencyStore, issueAccessToken, newClientSecret, normalizeOAuthSettings, OAUTH_DEFAULTS, QuotaWindow, secretMatches, verifyAccessToken, type OAuthSettings, type ServiceClient } from '../src/trust/oauth-service';
 import { loadLicensePublicKey } from '../src/sales-readiness/signed-license';
 
 const key = (purpose: KeyPurpose, kid: string, extra: Partial<KeyRecord> = {}): KeyRecord => ({
@@ -165,7 +165,7 @@ describe('trust activation-only completion (admin screen doors)', () => {
   });
   it('every trust write door is System Admin only and the settings door refuses half-activation', () => {
     const svc = readFileSync(join(__dirname, '..', 'src', 'trust', 'trust-conditional.service.ts'), 'utf8');
-    for (const door of ['registerKey', 'revokeKey', 'createOAuthClient', 'revokeDevice', 'saveSettings', 'testKeyProvider', 'wipeSecret', 'issueVc', 'testVc']) {
+    for (const door of ['registerKey', 'revokeKey', 'createOAuthClient', 'revokeOAuthClient', 'revokeDevice', 'saveSettings', 'testKeyProvider', 'wipeSecret', 'issueVc', 'testVc']) {
       const at = svc.indexOf(`async ${door}(`);
       expect(at, door).toBeGreaterThan(-1);
       expect(svc.slice(at, at + 220), door).toContain('this.requireAdmin(auth)');
@@ -185,5 +185,62 @@ describe('trust activation-only completion (admin screen doors)', () => {
     const migration = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '12524_trust_conditional.sql'), 'utf8');
     expect(migration).toContain('trust_activation_secrets');
     expect(migration).toContain('DELETE FROM public.trust_activation_secrets');
+  });
+});
+
+describe('trust direct-activation audit repair (test before/after, pinned signer, OAuth token)', () => {
+  it('the pinned signer refuses a non-public endpoint before sending the secret and signs through a validated one', async () => {
+    const seen: string[] = [];
+    const signer = pinnedExternalSigner({
+      resolve: async (raw) => raw.includes('169.254') ? { error: 'address not allowed' } : { target: { raw } },
+      request: async (_target, opts) => {
+        seen.push(opts.headers.authorization ?? '');
+        return { status: 200, body: Buffer.from(JSON.stringify({ signature_b64: Buffer.from('pinned-sig').toString('base64') })) };
+      },
+    }, 'provider-secret');
+    await expect(signer.sign({ provider: 'hsm', keyId: 'k1', endpoint: 'https://169.254.169.254/sign', message: Buffer.from('m') }))
+      .rejects.toBeInstanceOf(KeyProviderUnavailable);
+    expect(seen).toEqual([]);
+    await expect(signer.sign({ provider: 'hsm', keyId: 'k1', endpoint: 'https://hsm.example/sign', message: Buffer.from('m') }))
+      .resolves.toEqual(Buffer.from('pinned-sig'));
+    expect(seen).toEqual(['Bearer provider-secret']);
+  });
+  it('the OAuth token door issues a verifiable access token; tampered and expired tokens refuse', () => {
+    const key = Buffer.alloc(32, 7);
+    const token = issueAccessToken(key, 'client-1', 'reports:read', 900, 1_700_000_000_000);
+    expect(verifyAccessToken(key, token, 1_700_000_100_000)).toMatchObject({ sub: 'client-1', scope: 'reports:read' });
+    expect(verifyAccessToken(key, `${token}x`, 1_700_000_100_000)).toBeNull();
+    expect(verifyAccessToken(key, token, 1_700_001_000_000)).toBeNull();
+    expect(verifyAccessToken(Buffer.alloc(32, 8), token, 1_700_000_100_000)).toBeNull();
+  });
+  it('test doors accept drafts before activation and the settings door enforces the live probe', () => {
+    const svc = readFileSync(join(__dirname, '..', 'src', 'trust', 'trust-conditional.service.ts'), 'utf8');
+    // Provider test: draft fields, no imposed requirement, pinned transport.
+    expect(svc).toContain('key_provider_secret: z.string().trim().min(1).max(4000).optional()');
+    expect(svc).toContain('pinnedExternalSigner');
+    expect(svc).toContain('resolveWebhookUrl');
+    expect(svc).not.toContain('local signing is not a provider test');
+    // VC test: draft DID/key, probe bypasses the enabled flag, real issue stays gated.
+    expect(svc).toContain('external_consumer_enabled: true, issuer_did: b.issuer_did');
+    expect(svc).toContain('Verifiable credentials are off; test first, then activate');
+    // Activation gates refuse the whole save when the probe fails or data is missing.
+    expect(svc).toContain('await this.probeKeyProvider(providerCfg, purpose, secret)');
+    expect(svc).toContain('need a signing key entered or generated before activation');
+    // Wipe deletes the entered activation config, not only the secret.
+    expect(svc).toContain("{ imposed: false, by_purpose: {} }");
+    expect(svc).toContain("issuer_did: ''");
+    // OAuth: actual access_token, per-client quota, revoke door.
+    expect(svc).toContain('access_token: issueAccessToken');
+    expect(svc).toContain('this.oauthQuota.hit(b.client_id, c!.quota_per_minute)');
+    expect(svc).toContain('UPDATE oauth_service_clients SET revoked_at = now()');
+    const migration = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '12524_trust_conditional.sql'), 'utf8');
+    expect(migration).toContain('CREATE POLICY rls_update ON oauth_service_clients');
+    expect(migration).toContain('GRANT UPDATE (revoked_at) ON oauth_service_clients');
+    // The generated web schema defines every Trust component it references.
+    const schema = readFileSync(join(__dirname, '..', '..', 'web', 'src', 'api', 'schema.d.ts'), 'utf8');
+    for (const name of ['TrustStatus', 'TrustOAuthToken', 'TrustOAuthClientRevoked', 'TrustKeyProviderTestInput']) {
+      expect(schema, name).toContain(`${name}: {`);
+    }
+    expect(schema).toContain('"/trust/oauth/clients/revoke"');
   });
 });

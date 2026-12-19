@@ -70,10 +70,44 @@ export function httpExternalSigner(fetchFn: typeof fetch = fetch, secret?: strin
         method: 'POST',
         headers: { 'content-type': 'application/json', ...(secret ? { authorization: `Bearer ${secret}` } : {}) },
         body: JSON.stringify({ provider, key_id: keyId, message_b64: message.toString('base64') }),
+        redirect: 'error',
         signal: AbortSignal.timeout(15000),
       });
       if (!res.ok) throw new KeyProviderUnavailable(`Key provider answered ${res.status}.`);
       const body = (await res.json().catch(() => null)) as { signature_b64?: unknown } | null;
+      if (!body || typeof body.signature_b64 !== 'string' || !body.signature_b64) {
+        throw new KeyProviderUnavailable('Key provider answered without a signature.');
+      }
+      return Buffer.from(body.signature_b64, 'base64');
+    },
+  };
+}
+
+/**
+ * The production external signer: the admin-entered endpoint is resolved once through the
+ * platform SSRF guard and the request connects only to those validated public addresses
+ * (resolveWebhookUrl + requestPinnedHttpsBody from integrations/outbound.service, injected
+ * here so this module stays pure). Redirects are never followed, a private/metadata address
+ * is refused before any secret is sent, and a provider that cannot answer fails closed.
+ */
+export interface PinnedTransport {
+  resolve(raw: string): Promise<{ target: unknown } | { error: string }>;
+  request(target: unknown, opts: { method: string; headers: Record<string, string>; body: string; timeoutMs: number; maxResponseBytes: number }): Promise<{ status: number; body: Buffer }>;
+}
+export function pinnedExternalSigner(transport: PinnedTransport, secret?: string | null): ExternalSigner {
+  return {
+    async sign({ provider, keyId, endpoint, message }) {
+      const resolved = await transport.resolve(endpoint);
+      if ('error' in resolved) throw new KeyProviderUnavailable(`Key provider endpoint refused: ${resolved.error}.`);
+      const res = await transport.request(resolved.target, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(secret ? { authorization: `Bearer ${secret}` } : {}) },
+        body: JSON.stringify({ provider, key_id: keyId, message_b64: message.toString('base64') }),
+        timeoutMs: 15000,
+        maxResponseBytes: 65536,
+      });
+      if (res.status < 200 || res.status >= 300) throw new KeyProviderUnavailable(`Key provider answered ${res.status}.`);
+      const body = (() => { try { return JSON.parse(res.body.toString('utf8')) as { signature_b64?: unknown }; } catch { return null; } })();
       if (!body || typeof body.signature_b64 !== 'string' || !body.signature_b64) {
         throw new KeyProviderUnavailable('Key provider answered without a signature.');
       }

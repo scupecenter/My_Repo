@@ -2772,6 +2772,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/trust/keys'],
   ['post', '/trust/keys/revoke'],
   ['post', '/trust/oauth/clients'],
+  ['post', '/trust/oauth/clients/revoke'],
   ['post', '/trust/oauth/token'],
   ['post', '/trust/devices/revoke'],
   ['post', '/trust/devices/wipe-report'],

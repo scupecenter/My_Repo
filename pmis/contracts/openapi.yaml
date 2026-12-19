@@ -60062,6 +60062,30 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/oauth/clients/revoke:
+    post:
+      tags: [settings]
+      operationId: trustRevokeOAuthClient
+      summary: Revoke an OAuth service client (System Admin)
+      description: |
+        0.15.12524. Revokes a service client by id with a recorded reason;
+        its secret stops granting tokens at once. This is the delete door
+        for the OAuth slice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustOAuthClientRevokeInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustOAuthClientRevoked'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /trust/oauth/token:
     post:
       tags: [settings]
@@ -60069,9 +60093,10 @@ paths:
       summary: OAuth client-credentials token
       description: |
         0.15.12524. Public door. Exchanges a service client id and secret
-        for a scoped, short-lived token while the OAuth service slice is on;
-        refused while it is off, for a revoked or unknown client, a bad
-        secret, or a scope the client was not granted.
+        for a scoped, short-lived signed access_token while the OAuth
+        service slice is on; refused while it is off, for a revoked or
+        unknown client, a bad secret, a scope the client was not granted,
+        or a client over its per-minute quota.
       security: []
       requestBody:
         required: true
@@ -60159,11 +60184,13 @@ paths:
     post:
       tags: [settings]
       operationId: testTrustKeyProvider
-      summary: Live test of the configured external signer for one purpose
+      summary: Live test of the external signer for one purpose, before or after imposing it
       description: |
-        0.15.12524. Signs a probe with the configured HSM/KMS provider for
-        the named purpose; local signing is not a provider test and an
-        imposed provider with no reachable endpoint fails closed.
+        0.15.12524. Signs a probe through the draft-or-stored HSM/KMS
+        provider for the named purpose over the SSRF-pinned transport;
+        local signing is not a provider test, testing never imposes the
+        provider, and imposing it in the settings door re-runs this probe
+        and refuses the save when it fails.
       requestBody:
         required: true
         content:
@@ -60699,10 +60726,24 @@ components:
         client_id: { type: string, format: uuid }
         client_secret: { type: string, minLength: 1, maxLength: 500 }
         scope: { type: string, minLength: 1, maxLength: 80 }
+    TrustOAuthClientRevokeInput:
+      type: object
+      required: [client_id, reason]
+      properties:
+        client_id: { type: string, format: uuid }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    TrustOAuthClientRevoked:
+      type: object
+      required: [client_id, revoked]
+      properties:
+        client_id: { type: string, format: uuid }
+        revoked: { type: boolean }
+        reason: { type: string }
     TrustOAuthToken:
       type: object
-      required: [token_type, scope, expires_in, client_id]
+      required: [access_token, token_type, scope, expires_in, client_id]
       properties:
+        access_token: { type: string }
         token_type: { type: string }
         scope: { type: string }
         expires_in: { type: integer }
@@ -60752,8 +60793,13 @@ components:
     TrustKeyProviderTestInput:
       type: object
       required: [purpose]
+      description: 'Draft provider/key_id/endpoint/secret from the screen test before activation; omitted fields use the stored ones. Testing never imposes the provider.'
       properties:
         purpose: { type: string, minLength: 1, maxLength: 80 }
+        provider: { type: string, enum: [hsm, kms, pkcs11] }
+        key_id: { type: string, minLength: 1, maxLength: 200 }
+        endpoint: { type: string, minLength: 1, maxLength: 500 }
+        key_provider_secret: { type: string, minLength: 1, maxLength: 4000 }
     TrustKeyProviderTestResult:
       type: object
       required: [purpose, provider, signature_bytes, tested_at]

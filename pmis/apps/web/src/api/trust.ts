@@ -28,7 +28,8 @@ export const useRegisterTrustKey = () => useTrustMutation<{ purpose: string; kid
 export const useRevokeTrustKey = () => useTrustMutation<{ purpose: string; kid: string; reason: string; compromised: boolean; verify_days: number }>('/trust/keys/revoke');
 export const useCreateOAuthClient = () => useTrustMutation<{ name: string; scopes: string[]; quota_per_minute?: number }>('/trust/oauth/clients');
 export const useRevokeDevice = () => useTrustMutation<{ device_id: string; reason: string }>('/trust/devices/revoke');
-export const useTestKeyProvider = () => useTrustMutation<{ purpose: string }>('/trust/key-provider/test');
+export const useTestKeyProvider = () => useTrustMutation<{ purpose: string; provider?: string; key_id?: string; endpoint?: string; key_provider_secret?: string }>('/trust/key-provider/test');
 export const useWipeTrustSecret = () => useTrustMutation<{ kind: string; reason: string }>('/trust/secrets/wipe');
 export const useIssueVc = () => useTrustMutation<{ family: string; ref: string; code: string }>('/trust/vc/issue');
-export const useTestVc = () => useTrustMutation<Record<string, never>>('/trust/vc/test');
+export const useTestVc = () => useTrustMutation<{ issuer_did?: string; vc_signing_key_pem?: string }>('/trust/vc/test');
+export const useRevokeOAuthClient = () => useTrustMutation<{ client_id: string; reason: string }>('/trust/oauth/clients/revoke');

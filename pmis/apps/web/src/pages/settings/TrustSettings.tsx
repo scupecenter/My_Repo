@@ -4,7 +4,7 @@ import { ShieldCheck } from 'lucide-react';
 import type { ApiError } from '@/api/client';
 import {
   useTrustStatus, useSaveTrustSettings, useRegisterTrustKey, useRevokeTrustKey,
-  useCreateOAuthClient, useIssueVc, useRevokeDevice, useTestKeyProvider, useTestVc, useWipeTrustSecret,
+  useCreateOAuthClient, useIssueVc, useRevokeDevice, useRevokeOAuthClient, useTestKeyProvider, useTestVc, useWipeTrustSecret,
 } from '@/api/trust';
 import { QueryFallback } from '@/components/States';
 import { SwitchRow } from '@/components/SwitchRow';
@@ -29,6 +29,7 @@ export function TrustSettings() {
   const register = useRegisterTrustKey();
   const revoke = useRevokeTrustKey();
   const oauthClient = useCreateOAuthClient();
+  const oauthRevoke = useRevokeOAuthClient();
   const device = useRevokeDevice();
   const test = useTestKeyProvider();
   const wipe = useWipeTrustSecret();
@@ -49,17 +50,18 @@ export function TrustSettings() {
   const [provider, setProvider] = useState('local');
   const [clientName, setClientName] = useState('');
   const [clientScopes, setClientScopes] = useState('');
+  const [revokeClientId, setRevokeClientId] = useState('');
   const [deviceId, setDeviceId] = useState('');
   const [secret, setSecret] = useState('');
   if (!q.data) return <QueryFallback queries={[q]} testid="trust-loading" />;
   const s = q.data;
-  const busy = save.isPending || register.isPending || revoke.isPending || oauthClient.isPending || device.isPending || test.isPending || wipe.isPending || issueVc.isPending || testVc.isPending;
+  const busy = save.isPending || register.isPending || revoke.isPending || oauthClient.isPending || oauthRevoke.isPending || device.isPending || test.isPending || wipe.isPending || issueVc.isPending || testVc.isPending;
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try { await fn(); toast(ok); } catch { /* error shown below */ }
   };
   const saveSettings = (patch: Record<string, unknown>) =>
     run(() => save.mutateAsync({ ...patch, reason: reason.trim() }), t('trust.saved'));
-  const err = errText((save.error || register.error || revoke.error || oauthClient.error || device.error || test.error || wipe.error || issueVc.error || testVc.error) as ApiError | null);
+  const err = errText((save.error || register.error || revoke.error || oauthClient.error || oauthRevoke.error || device.error || test.error || wipe.error || issueVc.error || testVc.error) as ApiError | null);
   return (
     <section className="card space-y-4 p-4" data-testid="page-trust-settings">
       <div>
@@ -102,9 +104,9 @@ export function TrustSettings() {
                 <button type="button" className="btn" data-testid={`trust-provider-save-${p}`} disabled={busy || reason.trim().length < 3}
                   onClick={() => void saveSettings({ key_provider: { ...s.key_provider, by_purpose: { ...s.key_provider.by_purpose, [p]: d } }, ...(providerSecret ? { key_provider_secret: providerSecret } : {}) })}>
                   {t('trust.save')}</button>
-                {c && c.provider !== 'local' && (
+                {d.provider !== 'local' && (
                   <button type="button" className="btn" data-testid={`trust-provider-test-${p}`} disabled={busy}
-                    onClick={() => void run(() => test.mutateAsync({ purpose: p }), t('trust.provider_test_ok'))}>{t('trust.test')}</button>
+                    onClick={() => void run(() => test.mutateAsync({ purpose: p, provider: d.provider, key_id: d.key_id || undefined, endpoint: d.endpoint || undefined, ...(providerSecret ? { key_provider_secret: providerSecret } : {}) }), t('trust.provider_test_ok'))}>{t('trust.test')}</button>
                 )}
               </li>
             );
@@ -135,7 +137,7 @@ export function TrustSettings() {
           <button type="button" className="btn" data-testid="trust-vc-generate" disabled={busy || reason.trim().length < 3}
             onClick={() => void saveSettings({ vc_generate_key: true })}>{t('trust.vc_generate')}</button>
           <button type="button" className="btn" data-testid="trust-vc-test" disabled={busy}
-            onClick={() => void run(() => testVc.mutateAsync({}), t('trust.vc_test_ok'))}>{t('trust.test')}</button>
+            onClick={() => void run(() => testVc.mutateAsync({ ...(did.trim() ? { issuer_did: did.trim() } : {}), ...(vcKey ? { vc_signing_key_pem: vcKey } : {}) }), t('trust.vc_test_ok'))}>{t('trust.test')}</button>
           <button type="button" className="btn" data-testid="trust-vc-wipe" disabled={busy || reason.trim().length < 3}
             onClick={() => void run(async () => { await wipe.mutateAsync({ kind: 'verifiable_credential', reason: reason.trim() }); setVcKey(''); setQrPayload(''); }, t('trust.wiped'))}>
             {t('trust.wipe')}</button>
@@ -174,6 +176,13 @@ export function TrustSettings() {
             }, t('trust.oauth_created'))}>{t('trust.oauth_create')}</button>
         </div>
         {secret && <p className="mono break-all text-sm" data-testid="trust-oauth-secret">{secret}</p>}
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm font-semibold">{t('trust.oauth_client_id')}
+            <input className="input mt-1 font-normal" data-testid="trust-oauth-revoke-id" value={revokeClientId} onChange={(e) => setRevokeClientId(e.target.value)} /></label>
+          <button type="button" className="btn" data-testid="trust-oauth-revoke" disabled={busy || !revokeClientId.trim() || reason.trim().length < 3}
+            onClick={() => void run(async () => { await oauthRevoke.mutateAsync({ client_id: revokeClientId.trim(), reason: reason.trim() }); setRevokeClientId(''); }, t('trust.oauth_revoked'))}>
+            {t('trust.revoke')}</button>
+        </div>
       </fieldset>
       <fieldset className="space-y-2">
         <legend className="font-semibold">{t('trust.keys')}</legend>

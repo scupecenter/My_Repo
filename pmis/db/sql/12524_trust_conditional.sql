@@ -103,10 +103,13 @@ CREATE POLICY rls_insert ON trust_keys FOR INSERT WITH CHECK (app_actor() IS NOT
 CREATE POLICY rls_update ON trust_keys FOR UPDATE
   USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL);
 
--- oauth_service_clients: create only. The SELECT policy exists so the
--- INSERT ... RETURNING id answers; the only SELECT column granted is id.
+-- oauth_service_clients: create and revoke. The SELECT policy exists so the
+-- INSERT/UPDATE ... RETURNING id answers; the only SELECT column granted is
+-- id and the only UPDATE column is revoked_at (the client delete door).
 CREATE POLICY rls_select ON oauth_service_clients FOR SELECT USING (app_actor() IS NOT NULL);
 CREATE POLICY rls_insert ON oauth_service_clients FOR INSERT WITH CHECK (app_actor() IS NOT NULL);
+CREATE POLICY rls_update ON oauth_service_clients FOR UPDATE
+  USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL);
 
 -- mobile_device_revocations: revoke (insert or refresh reason) and the
 -- wipe report update. Only device_id is read back.
@@ -125,6 +128,7 @@ BEGIN
       EXECUTE format('GRANT UPDATE (provider, expires_at, status, revoked_at, revoke_reason, verify_until) ON trust_keys TO %I', r);
       EXECUTE format('GRANT SELECT (id) ON oauth_service_clients TO %I', r);
       EXECUTE format('GRANT INSERT (name, secret_hash, scopes, quota_per_minute, created_by) ON oauth_service_clients TO %I', r);
+      EXECUTE format('GRANT UPDATE (revoked_at) ON oauth_service_clients TO %I', r);
       EXECUTE format('GRANT SELECT (device_id) ON mobile_device_revocations TO %I', r);
       EXECUTE format('GRANT INSERT (device_id, user_id, reason) ON mobile_device_revocations TO %I', r);
       EXECUTE format('GRANT UPDATE (reason, revoked_at, wipe_reported_at, wiped_entries, wiped_actions) ON mobile_device_revocations TO %I', r);

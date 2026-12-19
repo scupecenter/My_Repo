@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID } from 'node:crypto';
+import { createHmac, createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -7,11 +7,12 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { keyAlerts, normalizeRotationSettings, type KeyRecord } from './key-rotation';
-import { httpExternalSigner, normalizeKeyProviderSettings, signWithProvider } from './key-provider';
+import { normalizeKeyProviderSettings, pinnedExternalSigner, type KeyProviderSettings } from './key-provider';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
 import { issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { APP_CONFIG, type AppConfig } from '../config/config';
-import { authorizeVerifiedClient, hashSecret, newClientSecret, normalizeOAuthSettings } from './oauth-service';
+import { authorizeVerifiedClient, hashSecret, issueAccessToken, newClientSecret, normalizeOAuthSettings, QuotaWindow } from './oauth-service';
 
 /**
  * Conditional trust slices (items 4,6,7,20,21): one settings/status door. Every slice is off or
@@ -20,6 +21,7 @@ import { authorizeVerifiedClient, hashSecret, newClientSecret, normalizeOAuthSet
  */
 @Injectable()
 export class TrustConditionalService {
+  private readonly oauthQuota = new QuotaWindow();
   constructor(private readonly db: DbDoorService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   /** Every trust write is a System Admin act (activation audit): a signed-in user alone never registers, revokes or reconfigures trust. */
@@ -71,7 +73,7 @@ export class TrustConditionalService {
     try { return decryptSecret(this.encKey(), `trust:${kind}`, enc).toString('utf8'); }
     catch { throw problems.badRequest('The stored trust secret cannot be read; wipe and re-enter it.'); }
   }
-  /** Wipe one activation secret (the row is deleted) and deactivate its slice. */
+  /** Wipe one activation secret (the row is deleted), delete its entered activation config and deactivate its slice. */
   async wipeSecret(auth: AuthContext, raw: unknown) {
     this.requireAdmin(auth);
     const b = parse(z.object({
@@ -80,11 +82,10 @@ export class TrustConditionalService {
     }).strict(), raw);
     await this.saveSecret(b.kind, null, true);
     if (b.kind === 'key_provider') {
-      const cfg = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
-      await this.writeSetting('trust.key_provider', { ...cfg, imposed: false }, b.reason);
+      await this.writeSetting('trust.key_provider', { imposed: false, by_purpose: {} }, b.reason);
     } else {
       const cfg = normalizeVcSettings(await this.setting('trust.verifiable_credential'));
-      await this.writeSetting('trust.verifiable_credential', { ...cfg, external_consumer_enabled: false }, b.reason);
+      await this.writeSetting('trust.verifiable_credential', { external_consumer_enabled: false, issuer_did: '', status_path: cfg.status_path }, b.reason);
     }
     return { kind: b.kind, wiped: true, deactivated: true };
   }
@@ -102,6 +103,8 @@ export class TrustConditionalService {
       code: z.string().trim().min(1).max(200),
     }).strict(), raw);
     const cfg = normalizeVcSettings(await this.setting('trust.verifiable_credential'));
+    if (!cfg.external_consumer_enabled) throw problems.badRequest('Verifiable credentials are off; test first, then activate in Settings.');
+    if (!cfg.issuer_did) throw problems.badRequest('Verifiable credentials need an issuer DID in Settings first.');
     const keyPem = await this.readSecret('verifiable_credential');
     if (!keyPem) throw problems.badRequest('No VC signing key is stored; enter or generate one in Settings first.');
     const credential = issueCredential(cfg, keyPem, { ...b, jti: randomUUID() });
@@ -115,12 +118,41 @@ export class TrustConditionalService {
     const publicPem = createPublicKey(createPrivateKey(keyPem)).export({ type: 'spki', format: 'pem' }) as string;
     return verifyCredential(b.credential as unknown as Credential, publicPem);
   }
-  /** Live VC test: issue a probe credential and verify it back, server-side. */
-  async testVc(auth: AuthContext) {
+  /**
+   * Live VC test before or after activation: issue a probe credential and verify it back,
+   * server-side, with the draft DID/key from the screen when given and the stored ones
+   * otherwise. The probe never activates the slice and a real issue stays refused while off.
+   */
+  async testVc(auth: AuthContext, raw?: unknown) {
     this.requireAdmin(auth);
-    const issued = await this.issueVc(auth, { family: 'trust-test', ref: 'probe', code: 'PROBE' });
-    const verdict = await this.verifyVc({ credential: issued.credential as unknown as Record<string, unknown> });
-    return { ok: verdict.integrity === 'valid', integrity: verdict.integrity, issuer: issued.credential.issuer, tested_at: new Date().toISOString() };
+    const b = parse(z.object({
+      issuer_did: z.string().trim().min(1).max(300).optional(),
+      vc_signing_key_pem: z.string().trim().min(1).max(8000).optional(),
+    }).strict(), raw ?? {});
+    const stored = normalizeVcSettings(await this.setting('trust.verifiable_credential'));
+    const cfg = { ...stored, external_consumer_enabled: true, issuer_did: b.issuer_did ?? stored.issuer_did };
+    if (!cfg.issuer_did) throw problems.badRequest('Enter an issuer DID before testing verifiable credentials.');
+    const keyPem = b.vc_signing_key_pem ?? (await this.readSecret('verifiable_credential'));
+    if (!keyPem) throw problems.badRequest('No VC signing key is stored; enter or generate one in Settings first.');
+    let credential: Credential;
+    try { credential = issueCredential(cfg, keyPem, { family: 'trust-test', ref: 'probe', code: 'PROBE', jti: randomUUID() }); }
+    catch { throw problems.badRequest('The VC signing key is not a readable private key PEM.'); }
+    const publicPem = createPublicKey(createPrivateKey(keyPem)).export({ type: 'spki', format: 'pem' }) as string;
+    const verdict = verifyCredential(credential, publicPem);
+    return { ok: verdict.integrity === 'valid', integrity: verdict.integrity, issuer: credential.issuer, activated: stored.external_consumer_enabled, tested_at: new Date().toISOString() };
+  }
+  /** Probe one configured external provider purpose through the pinned SSRF-guarded signer. */
+  private async probeKeyProvider(cfg: KeyProviderSettings, purpose: string, secret: string | null) {
+    const choice = cfg.by_purpose[purpose];
+    if (!choice || choice.provider === 'local') throw problems.badRequest(`Purpose ${purpose} has no external key provider configured to test.`);
+    if (!choice.key_id || !choice.endpoint) throw problems.badRequest(`Key provider for ${purpose} needs key_id and endpoint before it can be tested.`);
+    const signer = pinnedExternalSigner(
+      { resolve: resolveWebhookUrl, request: (target, opts) => requestPinnedHttpsBody(target as never, opts) }, secret);
+    try {
+      const signature = await signer.sign({ provider: choice.provider, keyId: choice.key_id, endpoint: choice.endpoint,
+        message: Buffer.from(`trust-key-provider-test:${purpose}:${new Date().toISOString()}`, 'utf8') });
+      return { provider: choice.provider, signature_bytes: signature.length };
+    } catch (e) { throw problems.badRequest(`Key provider test failed for ${purpose}: ${(e as Error).message}`); }
   }
 
   async registerKey(auth: AuthContext, raw: unknown) {
@@ -193,7 +225,24 @@ export class TrustConditionalService {
       c ? { id: c.id, scopes: c.scopes, quota_per_minute: c.quota_per_minute, revoked_at: c.revoked_at?.toISOString() ?? null, secret_ok: c.secret_ok } : null,
       b.scope);
     if (!verdict.ok) throw problems.forbidden('action_forbidden', `OAuth grant refused: ${verdict.reason}.`);
-    return { token_type: 'Bearer', scope: b.scope, expires_in: verdict.expires_in, client_id: b.client_id };
+    const wait = this.oauthQuota.hit(b.client_id, c!.quota_per_minute);
+    if (wait > 0) throw problems.forbidden('action_forbidden', `OAuth grant refused: quota_exceeded, retry in ${wait} seconds.`);
+    const signingKey = createHmac('sha256', this.encKey()).update('trust:oauth-token').digest();
+    return { access_token: issueAccessToken(signingKey, b.client_id, b.scope, verdict.expires_in),
+      token_type: 'Bearer', scope: b.scope, expires_in: verdict.expires_in, client_id: b.client_id };
+  }
+
+  /** Revoke one OAuth service client (the delete door for the slice): its secret stops granting at once. */
+  async revokeOAuthClient(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      client_id: z.string().uuid(), reason: z.string().trim().min(3).max(500),
+    }).strict(), raw);
+    const rows = await this.db.queryRows<{ id: string }[]>(Prisma.sql`
+      UPDATE oauth_service_clients SET revoked_at = now()
+      WHERE id = ${b.client_id}::uuid AND revoked_at IS NULL RETURNING id::text AS id`);
+    if (!rows[0]) throw problems.notFound('No active OAuth client with that id.');
+    return { client_id: b.client_id, revoked: true, reason: b.reason };
   }
 
   async revokeDevice(auth: AuthContext, raw: unknown) {
@@ -230,23 +279,46 @@ export class TrustConditionalService {
     }).strict(), raw);
     const writes: [string, unknown][] = [];
     if (b.key_rotation !== undefined) writes.push(['trust.key_rotation', normalizeRotationSettings(b.key_rotation)]);
-    if (b.key_provider !== undefined) {
-      const cfg = normalizeKeyProviderSettings(b.key_provider);
-      if (cfg.imposed) {
-        for (const [purpose, c] of Object.entries(cfg.by_purpose)) {
-          if (c.provider !== 'local' && (!c.key_id || !c.endpoint)) {
-            throw problems.badRequest(`Key provider for ${purpose} needs key_id and endpoint before it can be imposed.`);
-          }
+    // Activation gate (test before activation, enforced): imposing the provider or enabling
+    // VC runs the live probe with the entered-or-stored secret/key first and refuses the
+    // whole save when it fails, so a slice is never half-activated. Clearing a secret while
+    // its slice stays active deactivates that slice in the same save.
+    const storedProvider = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
+    const providerCfg = b.key_provider !== undefined ? normalizeKeyProviderSettings(b.key_provider) : storedProvider;
+    if (b.clear_key_provider_secret && b.key_provider === undefined) providerCfg.imposed = false;
+    if (providerCfg.imposed && (b.key_provider !== undefined || b.key_provider_secret !== undefined)) {
+      const purposes = Object.entries(providerCfg.by_purpose).filter(([, c]) => c.provider !== 'local');
+      if (purposes.length === 0) throw problems.badRequest('Imposing a key provider needs at least one purpose set to hsm, kms or pkcs11.');
+      for (const [purpose, c] of purposes) {
+        if (!c.key_id || !c.endpoint) {
+          throw problems.badRequest(`Key provider for ${purpose} needs key_id and endpoint before it can be imposed.`);
         }
       }
-      writes.push(['trust.key_provider', cfg]);
+      const secret = b.key_provider_secret ?? (await this.readSecret('key_provider'));
+      for (const [purpose] of purposes) await this.probeKeyProvider(providerCfg, purpose, secret);
     }
-    if (b.verifiable_credential !== undefined) {
-      const cfg = normalizeVcSettings(b.verifiable_credential);
-      if (cfg.external_consumer_enabled && !cfg.issuer_did) {
-        throw problems.badRequest('Verifiable credentials need an issuer DID before activation.');
-      }
-      writes.push(['trust.verifiable_credential', cfg]);
+    if (b.key_provider !== undefined || (b.clear_key_provider_secret && storedProvider.imposed)) {
+      writes.push(['trust.key_provider', providerCfg]);
+    }
+    const storedVc = normalizeVcSettings(await this.setting('trust.verifiable_credential'));
+    const vcCfg = b.verifiable_credential !== undefined ? normalizeVcSettings(b.verifiable_credential) : storedVc;
+    if (b.clear_vc_secret && b.verifiable_credential === undefined) vcCfg.external_consumer_enabled = false;
+    let generatedVcKey: string | null = null;
+    if (b.vc_generate_key) {
+      generatedVcKey = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
+    }
+    if (vcCfg.external_consumer_enabled && (b.verifiable_credential !== undefined || b.vc_signing_key_pem !== undefined || b.vc_generate_key)) {
+      if (!vcCfg.issuer_did) throw problems.badRequest('Verifiable credentials need an issuer DID before activation.');
+      const keyPem = generatedVcKey ?? b.vc_signing_key_pem ?? (await this.readSecret('verifiable_credential'));
+      if (!keyPem) throw problems.badRequest('Verifiable credentials need a signing key entered or generated before activation.');
+      try {
+        const probe = issueCredential(vcCfg, keyPem, { family: 'trust-test', ref: 'probe', code: 'PROBE', jti: randomUUID() });
+        const publicPem = createPublicKey(createPrivateKey(keyPem)).export({ type: 'spki', format: 'pem' }) as string;
+        if (verifyCredential(probe, publicPem).integrity !== 'valid') throw new Error('probe verify failed');
+      } catch { throw problems.badRequest('The VC signing key is not a readable private key PEM.'); }
+    }
+    if (b.verifiable_credential !== undefined || (b.clear_vc_secret && storedVc.external_consumer_enabled)) {
+      writes.push(['trust.verifiable_credential', vcCfg]);
     }
     // The OAuth slice is always written from its normalized value: the
     // admin-entered value when given, otherwise the stored value read back
@@ -258,10 +330,8 @@ export class TrustConditionalService {
     if (b.key_provider_secret !== undefined || b.clear_key_provider_secret) {
       await this.saveSecret('key_provider', b.key_provider_secret ?? null, b.clear_key_provider_secret === true);
     }
-    if (b.vc_generate_key) {
-      const { privateKey } = generateKeyPairSync('ed25519');
-      await this.saveSecret('verifiable_credential',
-        privateKey.export({ type: 'pkcs8', format: 'pem' }) as string, false);
+    if (generatedVcKey) {
+      await this.saveSecret('verifiable_credential', generatedVcKey, false);
     } else if (b.vc_signing_key_pem !== undefined || b.clear_vc_secret) {
       if (b.vc_signing_key_pem) {
         try { createPrivateKey(b.vc_signing_key_pem); }
@@ -282,17 +352,34 @@ export class TrustConditionalService {
     return this.status();
   }
 
-  /** Live test of the configured external signer for one purpose, from the admin screen. */
+  /**
+   * Live test of the external signer for one purpose, before or after imposing it: the draft
+   * provider/key_id/endpoint/secret from the screen when given, the stored ones otherwise.
+   * Testing never imposes the provider and local signing is not a provider test.
+   */
   async testKeyProvider(auth: AuthContext, raw: unknown) {
     this.requireAdmin(auth);
-    const b = parse(z.object({ purpose: z.string().trim().min(1).max(80) }).strict(), raw);
-    const cfg = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
-    const probe = Buffer.from(`trust-key-provider-test:${b.purpose}:${new Date().toISOString()}`, 'utf8');
-    const r = await signWithProvider(cfg, b.purpose, probe, {
-      localSign: () => { throw new Error('local signing is not a provider test'); },
-      external: httpExternalSigner(fetch, await this.readSecret('key_provider')),
-    });
-    return { purpose: b.purpose, provider: r.provider, signature_bytes: r.signature.length, tested_at: new Date().toISOString() };
+    const b = parse(z.object({
+      purpose: z.string().trim().min(1).max(80),
+      provider: z.enum(['hsm', 'kms', 'pkcs11']).optional(),
+      key_id: z.string().trim().min(1).max(200).optional(),
+      endpoint: z.string().trim().min(1).max(500).optional(),
+      key_provider_secret: z.string().trim().min(1).max(4000).optional(),
+    }).strict(), raw);
+    const stored = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
+    const draft = b.provider || b.key_id || b.endpoint
+      ? { provider: b.provider ?? stored.by_purpose[b.purpose]?.provider ?? 'kms',
+          key_id: b.key_id ?? stored.by_purpose[b.purpose]?.key_id,
+          endpoint: b.endpoint ?? stored.by_purpose[b.purpose]?.endpoint }
+      : stored.by_purpose[b.purpose];
+    if (!draft || draft.provider === 'local') {
+      throw problems.badRequest(`Purpose ${b.purpose} has no external key provider configured to test.`);
+    }
+    const cfg: KeyProviderSettings = { imposed: stored.imposed, by_purpose: { [b.purpose]: draft } };
+    const secret = b.key_provider_secret ?? (await this.readSecret('key_provider'));
+    const r = await this.probeKeyProvider(cfg, b.purpose, secret);
+    return { purpose: b.purpose, provider: r.provider, signature_bytes: r.signature_bytes,
+      imposed: stored.imposed, tested_at: new Date().toISOString() };
   }
 
   async deviceWipeReport(raw: unknown) {

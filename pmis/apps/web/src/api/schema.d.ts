@@ -42451,6 +42451,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trust/oauth/clients/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke an OAuth service client (System Admin)
+         * @description 0.15.12524. Revokes a service client by id with a recorded reason;
+         *     its secret stops granting tokens at once. This is the delete door
+         *     for the OAuth slice.
+         */
+        post: operations["trustRevokeOAuthClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trust/oauth/token": {
         parameters: {
             query?: never;
@@ -42463,9 +42485,10 @@ export interface paths {
         /**
          * OAuth client-credentials token
          * @description 0.15.12524. Public door. Exchanges a service client id and secret
-         *     for a scoped, short-lived token while the OAuth service slice is on;
-         *     refused while it is off, for a revoked or unknown client, a bad
-         *     secret, or a scope the client was not granted.
+         *     for a scoped, short-lived signed access_token while the OAuth
+         *     service slice is on; refused while it is off, for a revoked or
+         *     unknown client, a bad secret, a scope the client was not granted,
+         *     or a client over its per-minute quota.
          */
         post: operations["trustOAuthToken"];
         delete?: never;
@@ -42653,6 +42676,168 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Conditional trust slices status (0.15.12524): key registry, rotation alerts and the key-provider, verifiable-credential and OAuth settings; no private material, secret or hash is returned. */
+        TrustStatus: {
+            keys?: components["schemas"]["TrustKeyRecord"][];
+            rotation_alerts?: {
+                [key: string]: unknown;
+            }[];
+            key_rotation?: {
+                [key: string]: unknown;
+            };
+            key_provider?: {
+                [key: string]: unknown;
+            };
+            verifiable_credential?: {
+                [key: string]: unknown;
+            };
+            oauth_service?: {
+                [key: string]: unknown;
+            };
+            activation_secrets?: {
+                [key: string]: boolean;
+            };
+        };
+        TrustKeyRecord: {
+            purpose: string;
+            kid: string;
+            /** @enum {string} */
+            status: "active" | "verify_only" | "revoked" | "compromised";
+            /** @enum {string} */
+            provider?: "local" | "hsm" | "kms" | "pkcs11";
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: date-time */
+            verify_until?: string | null;
+        };
+        TrustKeyRegisterInput: {
+            /** @enum {string} */
+            purpose: "report_seal" | "qr_label" | "excel_template" | "vendor_update" | "vendor_license" | "mobile_signing" | "file_encryption" | "context";
+            kid: string;
+            /**
+             * @default local
+             * @enum {string}
+             */
+            provider?: "local" | "hsm" | "kms" | "pkcs11";
+            /** Format: date-time */
+            expires_at?: string | null;
+        };
+        TrustKeyRevokeInput: {
+            purpose: string;
+            kid: string;
+            reason: string;
+            /** @default false */
+            compromised?: boolean;
+            /** @default 0 */
+            verify_days?: number;
+        };
+        TrustKeyRevoked: {
+            purpose: string;
+            kid: string;
+            /** @enum {string} */
+            status: "revoked" | "compromised";
+            /** Format: date-time */
+            verify_until?: string | null;
+        };
+        TrustOAuthClientInput: {
+            name: string;
+            scopes: string[];
+            quota_per_minute?: number;
+        };
+        /** @description The secret is shown once; only its hash is stored. */
+        TrustOAuthClientCreated: {
+            /** Format: uuid */
+            client_id: string;
+            client_secret: string;
+            scopes: string[];
+            note?: string;
+        };
+        TrustOAuthTokenInput: {
+            /** @constant */
+            grant_type: "client_credentials";
+            /** Format: uuid */
+            client_id: string;
+            client_secret: string;
+            scope: string;
+        };
+        TrustOAuthClientRevokeInput: {
+            /** Format: uuid */
+            client_id: string;
+            reason: string;
+        };
+        TrustOAuthClientRevoked: {
+            /** Format: uuid */
+            client_id: string;
+            revoked: boolean;
+            reason?: string;
+        };
+        TrustOAuthToken: {
+            access_token: string;
+            token_type: string;
+            scope: string;
+            expires_in: number;
+            /** Format: uuid */
+            client_id: string;
+        };
+        TrustDeviceRevokeInput: {
+            device_id: string;
+            /** Format: uuid */
+            user_id?: string;
+            reason: string;
+        };
+        TrustDeviceRevoked: {
+            device_id: string;
+            revoked: boolean;
+            wipe: string;
+        };
+        TrustDeviceWipeReportInput: {
+            device_id: string;
+            wiped_entries: number;
+            wiped_actions: number;
+        };
+        TrustDeviceWipeReported: {
+            device_id: string;
+            wipe_recorded: boolean;
+        };
+        /** @description One trust settings save: any subset of slices, each normalized by its own rule; sealed secret values are write-only. */
+        TrustSettingsInput: {
+            reason: string;
+            key_rotation?: {
+                [key: string]: unknown;
+            };
+            key_provider?: {
+                [key: string]: unknown;
+            };
+            verifiable_credential?: {
+                [key: string]: unknown;
+            };
+            oauth_service?: {
+                [key: string]: unknown;
+            };
+            key_provider_secret?: string;
+            clear_key_provider_secret?: boolean;
+            vc_signing_key_pem?: string;
+            vc_generate_key?: boolean;
+            clear_vc_secret?: boolean;
+        };
+        /** @description Draft provider/key_id/endpoint/secret from the screen test before activation; omitted fields use the stored ones. Testing never imposes the provider. */
+        TrustKeyProviderTestInput: {
+            purpose: string;
+            /** @enum {string} */
+            provider?: "hsm" | "kms" | "pkcs11";
+            key_id?: string;
+            endpoint?: string;
+            key_provider_secret?: string;
+        };
+        TrustKeyProviderTestResult: {
+            purpose: string;
+            provider: string;
+            signature_bytes: number;
+            /** Format: date-time */
+            tested_at: string;
+        };
         /** @description One turn of an ask session (0.15.9734). */
         AiAskTurn: {
             seq: number;
@@ -145539,6 +145724,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrustDeviceWipeReported"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustRevokeOAuthClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustOAuthClientRevokeInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustOAuthClientRevoked"];
                 };
             };
             401: components["responses"]["Unauthorized"];
