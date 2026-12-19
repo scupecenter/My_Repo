@@ -9,6 +9,7 @@ import { useErr } from '../wf/useErr';
 import type { Ctx } from './studioCtx';
 import { StudioCard } from './StudioForms';
 import type { StudioSel } from './studioModel';
+import { TabList } from '@/components/TabList';
 import { nextMilestone } from './studioModel';
 import { AddColumn } from './StudioAddColumn';
 
@@ -29,9 +30,9 @@ export function StudioAdd({ c, tab: first, milestone, task, onTab, onClose, onAd
     <div className="space-y-4" data-testid="studio-add">
       <header className="space-y-2">
         <h2 className="text-lg font-bold">{t('studio.add_title')}</h2>
-        <div role="tablist" aria-label={t('studio.add_title')} className="flex flex-wrap gap-2">
+        <TabList pill aria-label={t('studio.add_title')} className="flex flex-wrap gap-2">
           {tabs.map((k) => <button key={k} type="button" role="tab" aria-selected={first === k} className={`btn min-h-11 ${first === k ? 'btn-accent' : ''}`} data-testid={`studio-add-tab-${k}`} onClick={() => onTab(k)}>{t(`studio.new_${k}`)}</button>)}
-        </div>
+        </TabList>
       </header>
       {first === 'task' && <AddTask c={c} milestone={milestone} onClose={onClose} onAdded={onAdded} />}
       {first === 'milestone' && <AddMilestone c={c} onClose={onClose} onAdded={onAdded} />}

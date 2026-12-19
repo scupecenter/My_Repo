@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { NavTab, TabList } from '@/components/TabList';
 import { Calendar } from './Calendar';
 import { DocumentLibrary } from './DocumentLibrary';
 import { FormTemplates } from './FormTemplates';
@@ -104,6 +105,7 @@ import { FinanceHubSettings } from './FinanceHubSettings';
 import { InterfaceSettings } from './InterfaceSettings';
 import { ExpiryRadar } from './ExpiryRadar';
 import { AlertsOverview } from './AlertsOverview';
+import { TabListSettings } from './TabListSettings';
 import { DashNumberFormatSettings } from './DashNumberFormatSettings';
 import { DashEmptyStateSettings } from './DashEmptyStateSettings';
 import { DashDefaultFilterSettings } from './DashDefaultFilterSettings';
@@ -217,13 +219,13 @@ function Layout() {
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
       <ChangePreviewSwitch />
       <SettingsSearch />
-      <nav className="my-3 flex flex-wrap items-center gap-1" aria-label={t('nav.admin.settings')}>
-        <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
-        {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
+      <TabList as="nav" pill className="my-3 flex flex-wrap items-center gap-1" aria-label={t('nav.admin.settings')}>
+        <NavTab to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavTab>
+        {tabs.map((tab) => <NavTab key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavTab>)}
         <button type="button" className="btn ms-auto px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
           {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
         </button>
-      </nav>
+      </TabList>
       <div key={loc.pathname.split('/')[3] ?? ''} className="mo-tab-panel"><Outlet /></div>
     </div>
   );
@@ -241,9 +243,9 @@ function TabFrame({ tab }: { tab: string }) {
   if (tab === 'security' && !secVisible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
   return (
     <div>
-      <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
-        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
-      </nav>
+      <TabList as="nav" pill className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
+        {sections.map((s) => <NavTab key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavTab>)}
+      </TabList>
       <WhereUsed id={`${tab}/${section}`} />
       <div key={tab + (loc2.pathname.split('/')[4] ?? '')} className="mo-tab-panel">
         {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
@@ -329,7 +331,7 @@ export function SettingsRoutes() {
           <Route path="motion" element={<MotionSettings />} />
           <Route path="login" element={<LoginPageSettings />} />
           <Route path="capacity" element={<CapacitySettings />} />
-          <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /></>} />
+          <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /><TabListSettings /></>} />
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
           <Route path="time-tracking" element={<TimeTrackingSettings />} />

@@ -119,13 +119,13 @@ export function PeopleAdminLayout() {
         )}
       </TabList>
       {subs.length > 1 && (
-        <nav role="tablist" aria-label={t(here?.label ?? 'nav.admin.users')} className="mb-3 flex flex-wrap gap-1" data-testid="people-subtabs">
+        <TabList as="nav" pill aria-label={t(here?.label ?? 'nav.admin.users')} className="mb-3 flex flex-wrap gap-1" data-testid="people-subtabs">
           {subs.map((p) => (
             <NavLink key={p.key} to={p.to} role="tab" aria-selected={page?.key === p.key} data-testid={`people-sub-${p.key.slice(6)}`} className={() => `btn ${page?.key === p.key ? 'btn-accent' : ''}`}>
               {t(p.key === here?.key && p.key === 'admin.roles' ? 'nav.admin.roles' : p.label)}
             </NavLink>
           ))}
-        </nav>
+        </TabList>
       )}
       <Outlet />
     </div>
