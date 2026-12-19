@@ -68,3 +68,25 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 REVOKE ALL ON FUNCTION pmo_financial_advisor_ids() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION pmo_financial_advisor_ids() TO pmis_definer;
+
+-- PMO ownership in the data (Ahmed 2026-12-19): the money and car
+-- specialists are PMO positions; their dashboard is the PMO dashboard.
+UPDATE roles SET dashboard_tabs = ARRAY['pmo','cw','te']::text[]
+WHERE code IN ('FIN_ADVISOR','FIN_OFFICER','FLEET_DISPATCHER')
+  AND dashboard_tabs IS DISTINCT FROM ARRAY['pmo','cw','te']::text[];
+
+-- Exclusive disbursement guard: only a Financial Advisor holder may give
+-- project expense money from the PMO central stock. Carrier B calls this
+-- in its disbursement door; refusal is database-level, not screen-only.
+CREATE OR REPLACE FUNCTION pmo_assert_financial_advisor(p_actor uuid) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF p_actor IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.pmo_financial_advisor_ids() AS h(id) WHERE h.id = p_actor
+  ) THEN
+    RAISE EXCEPTION 'only the PMO Financial Advisor may disburse project expense money'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+REVOKE ALL ON FUNCTION pmo_assert_financial_advisor(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pmo_assert_financial_advisor(uuid) TO pmis_definer;

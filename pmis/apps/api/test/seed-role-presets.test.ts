@@ -56,6 +56,16 @@ describe("seeded role presets", () => {
     expect(m.rows.map((x) => x.module_key).sort()).toEqual(["financial_advances", "invoices"]);
   });
 
+  it("PMO ownership and exclusive disbursement guard: non-advisor refused in the database", async () => {
+    const r = await db.query(
+      `SELECT code, dashboard_tabs FROM roles WHERE code IN ('FIN_ADVISOR','FIN_OFFICER','FLEET_DISPATCHER')`,
+    );
+    for (const row of r.rows) expect(row.dashboard_tabs).toEqual(expect.arrayContaining(["pmo"]));
+    await expect(
+      db.query(`SELECT pmo_assert_financial_advisor('00000000-0000-4000-8000-000000000000'::uuid)`),
+    ).rejects.toThrow(/only the PMO Financial Advisor/);
+  });
+
   it("seeds the five teams as empty groups with no admin flag, and adds no assignment", async () => {
     const g = await db.query(
       `SELECT g.name, g.is_system_admins, (SELECT count(*)::int FROM group_members m WHERE m.group_id = g.id) AS members FROM groups g
