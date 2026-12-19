@@ -2,10 +2,8 @@ import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@ne
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
-import { applyContext, jobContext } from "../common/context";
-import { JobRunsService } from "../logs/job-runs.service";
-import { gated } from "../jobs/job-gate";
+import { DbDoorService } from "../platform/db-door";
+import { JobRunsService } from "../jobs/job-runs.service";
 import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
 import { erpAuthHeader, erpItemsUrl, parseErpItems, type ErpItem } from "./erp-sync.providers";
@@ -33,14 +31,14 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   private busy: Promise<unknown> | null = null;
 
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
     private readonly ext: ExternalIntegrationsService,
   ) {}
 
   onApplicationBootstrap(): void {
-    this.timer = setInterval(() => void gated(this.db, "erp_sync", () => this.tick()), TICK_MS);
+    this.timer = setInterval(() => void this.runs.gatedPass("erp_sync", () => this.tick()), TICK_MS);
     this.timer.unref();
   }
 
@@ -54,22 +52,21 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   async getStatus() {
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.ext.erpConnection();
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT erp_sync_info_json() AS j`;
+    const mirror = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_sync_info_json() AS j`);
     return {
       enabled: cfg.enabled,
       sync_interval_minutes: cfg.syncIntervalMinutes,
       max_items_per_run: cfg.maxItemsPerRun,
       connected: Boolean(cfg.baseUrl && cfg.secret),
       base_url: cfg.baseUrl,
-      mirror: r[0]!.j,
+      mirror,
     };
   }
 
   /** GET /integrations/erp/items */
   async listItems() {
     await this.access.requireAdmin("admin.settings", "view");
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT erp_items_json() AS j`;
-    return r[0]!.j;
+    return this.door.doorJ<unknown>(Prisma.sql`SELECT erp_items_json() AS j`);
   }
 
   /** POST /integrations/erp/test: one read of the configured ERP, nothing stored. */
@@ -136,11 +133,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     }
     out.fetched = items.length;
     try {
-      out.stored = await this.db.client.$transaction(async (tx) => {
-        await applyContext(tx, jobContext("erp_sync"));
-        const r = await tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT erp_mirror_upsert(${JSON.stringify(items)}::jsonb) AS n`);
-        return r[0]!.n;
-      });
+      out.stored = await this.door.jobDoorN("erp_sync", Prisma.sql`SELECT erp_mirror_upsert(${JSON.stringify(items)}::jsonb) AS n`);
     } catch (e) {
       await this.runs.finish(run, "failed", 0, e instanceof Error ? e.message.split("\n")[0]! : "unknown", null);
       return out;
