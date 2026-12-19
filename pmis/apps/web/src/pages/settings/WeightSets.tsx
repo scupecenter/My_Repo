@@ -1,3 +1,4 @@
+import { RuleVersionsTable } from "./RuleVersionsTable";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +13,6 @@ import {
 } from "@/api/settings";
 import type { WeightSet, WeightSetCode, WeightSetInput } from "@/api/types";
 import { errText, FormDialog } from "@/components/FormDialog";
-import { StandardTable, type StdCol } from "@/components/StandardTable";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { tripoliToday } from "@/lib/today";
@@ -24,6 +24,7 @@ import { DateInput } from '@/components/DateInput';
 import { MeasureRuleEditor } from "./MeasureRuleEditor";
 import { ruleErrors } from "@/lib/measureRule";
 import { diffWeightSets } from "@/lib/weightDiff";
+import { LoadingSkeleton } from '@/components/States';
 
 const CODES: WeightSetCode[] = [
   "project_status",
@@ -79,7 +80,7 @@ function Preview({ id, onClose }: { id: string; onClose: () => void }) {
       error={prev.isError ? errText(prev.error, t) : null}
     >
       {prev.isPending && (
-        <p className="text-sm text-mute">{t("common.loading")}</p>
+        <LoadingSkeleton rows={3} />
       )}
       {p && (
         <div className="space-y-2 text-sm">
@@ -301,7 +302,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
     })),
   });
   const serverErrs = fieldErrors(save.error);
-  const num = (v: string) => (v === "" ? NaN : Number(v));
+  const num = (v: string) => (v === "" ? Number.NaN : Number(v));
 
   return (
     <section className="card space-y-3 p-4" data-testid={`weights-${set.code}`}>
@@ -607,20 +608,9 @@ export function WeightSets() {
   const openDraft = (d?: WeightSet) => {
     if (d) setSel(d.id);
   };
-  const vcols: StdCol<WeightSet>[] = [
-    { id: 'version', label: t("slaSet.vcol_version"), w: 200, pinned: true, card: 'title', text: (w) => `v${w.version} ${w.status}`, cell: (w) => (
-      <>v{w.version}{" "}
-        <span className={`chip ms-1 ${w.status === "published" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}>{t(`rules.status_${w.status}`)}</span>
-        {w.is_active && <span className="chip ms-1 bg-doneBg text-doneInk">{t("rules.current")}</span>}</>) },
-    { id: 'effective', label: t("slaSet.vcol_effective"), w: 200, card: 'line', text: (w) => `${w.effective_from}${w.effective_to ? ` → ${w.effective_to}` : ""}`, cell: (w) => <span className="mono text-xs">{w.effective_from}{w.effective_to ? ` → ${w.effective_to}` : ""}</span> },
-    { id: 'who', label: t("slaSet.vcol_who"), w: 160, card: 'line', text: (w) => w.changed_by?.display_name ?? "", cell: (w) => <>{w.changed_by?.display_name}</> },
-    { id: 'when', label: t("slaSet.vcol_when"), w: 120, card: 'line', text: (w) => (w.published_at ?? w.created_at ?? "").slice(0, 10), cell: (w) => <span className="mono text-xs">{(w.published_at ?? w.created_at ?? "").slice(0, 10)}</span> },
-    { id: 'why', label: t("slaSet.vcol_why"), w: 240, card: 'line', text: (w) => w.reason ?? "", cell: (w) => <span className="text-mute">{w.reason}</span> },
-    { id: 'view', label: "", w: 90, action: true, card: 'line', text: () => "", cell: (w) => <button className="btn" data-testid={`weights-view-${w.code}-${w.version}`} onClick={() => setSel(w.id)}>{t("slaSet.view")}</button> },
-  ];
   // a failed read must not look like "no weight sets yet" (W4 of the 2026-11-23 plan)
   if (all.isError)
-  return (
+    return (
       <div className="space-y-4" data-testid="page-weights">
         <QueryError
           error={all.error}
@@ -674,10 +664,28 @@ export function WeightSets() {
         <p className="text-sm text-mute">{t("wtSet.note")}</p>
       </section>
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
-      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t("rules.versions")}>
-        <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
-        <StandardTable<WeightSet> screen="weight-set-versions" testid="weights-table" cols={vcols} rows={sets} rowId={(w) => String(w.id)} rowTestId={(w) => `weights-version-${w.code}-${w.version}`} noun="items" exportName="weight-set-versions" />
-      </section>
+      <RuleVersionsTable
+        prefix="weights"
+        columns={["version", "effective", "who", "when", "why"]}
+        rows={sets.map((w) => ({
+          id: w.id,
+          version: w.version,
+          status: w.status,
+          is_active: w.is_active,
+          effective: (
+            <>
+              {w.effective_from}
+              {w.effective_to ? ` → ${w.effective_to}` : ""}
+            </>
+          ),
+          who: w.changed_by?.display_name,
+          when: (w.published_at ?? w.created_at ?? "").slice(0, 10),
+          reason: w.reason,
+          rowTestid: `weights-version-${w.code}-${w.version}`,
+          viewTestid: `weights-view-${w.code}-${w.version}`,
+          onView: () => setSel(w.id),
+        }))}
+      />
       {open && (
         <FormDialog inline
           open

@@ -38,7 +38,8 @@ export function CustomFactorsSettings() {
       <p className="text-sm text-mute">{t('companyScore.custom_note')}</p>
       {!cur.length && <p className="text-sm" data-testid="cfactor-none">{t('companyScore.custom_none')}</p>}
       {!!cur.length && (
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
           <thead className="text-mute"><tr><th className="p-2 text-start">{t('companyScore.factor')}</th><th className="p-2 text-start">{t('companyScore.custom_measure')}</th><th className="p-2 text-start">{t('companyScore.weight')}</th><th className="p-2" /></tr></thead>
           <tbody>
             {cur.map((f, i) => (
@@ -54,7 +55,8 @@ export function CustomFactorsSettings() {
               </tr>
             ))}
           </tbody>
-        </table>
+          </table>
+        </div>
       )}
       <p className={over ? 'text-sm text-lateInk' : 'text-sm text-mute'} role={over ? 'alert' : undefined} data-testid="cfactor-sum">{t('companyScore.custom_sum', { n: total })}</p>
       {!ro && (
