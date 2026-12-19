@@ -53,12 +53,12 @@ type Plan = { id: string; item_code: string; version: number; points: ManualPlan
 type MineTab = { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
 type Tpl = { id: string; name: string; layouts: Record<string, { order: string[]; hidden: string[] }>; created_at: string };
 type CheckItem = { id: string; position: number; label: string; done: boolean; done_by: { id: string; display_name: string } | null; done_at: string | null };
-type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]>; notes: Record<string, Record<string, { text: string; at: string }>> };
+type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]>; notes: Record<string, Record<string, { text: string; at: string }>>; tprefs: Record<string, Record<string, Record<string, unknown>>> };
 const states = new WeakMap<Db, State>();
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { checklists: {}, values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {}, notes: {} }; states.set(d, s); }
+  if (!s) { s = { checklists: {}, values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {}, notes: {}, tprefs: {} }; states.set(d, s); }
   return s;
 };
 
