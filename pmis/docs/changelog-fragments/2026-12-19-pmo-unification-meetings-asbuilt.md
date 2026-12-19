@@ -1,0 +1,1 @@
+- PMO register unification (decision 397, items 25+31): meetings and as-built one central PMO register, two perspectives, mandatory (required) project/plan/request/responsible/due linkage, consumed by the register service as central PMO vs `?project_ref=` project perspective with no cross-project leakage in rows, counts or single reads; no second register.

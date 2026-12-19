@@ -55,6 +55,7 @@ migrations are documented exceptions below, not renames.
 
 | Number | Migration | Owner |
 | --- | --- | --- |
+| 12613 | pmo_unification_meetings_asbuilt | #3035 (PMO register unification, Master decision 397, items 25+31: meetings and as_built one central PMO register each, two perspectives) |
 | 9610 | ai_stack_force_rls | main |
 | 9611 | no_site_caps | main |
 | 9612 | pmo_demand_intake_scoring | #3863 |

@@ -171,6 +171,7 @@ interface DefRow {
   record_types: string[];
   approval_levels: number;
   triage_enabled: boolean;
+  rules?: unknown;
 }
 
 interface FieldRow {
@@ -302,7 +303,7 @@ export class RegistersService {
   /** The register of the path: it must exist and be enabled (404 otherwise) and the caller must be able to use its module (403). */
   private async definition(key: string): Promise<DefRow> {
     const rows = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
-      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
+      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled, rules
       FROM register_definitions WHERE register_key = ${key} AND is_active AND enabled`);
     const d = rows[0];
     if (!d) throw problems.notFound('This register does not exist.');
@@ -331,7 +332,7 @@ export class RegistersService {
 
   async list(auth: AuthContext): Promise<{ items: unknown[] }> {
     const defs = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
-      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
+      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled, rules
       FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
     const items: unknown[] = [];
     // N-023: the rights of a module are asked once per module, not once per register (the answers do not change inside one call)
@@ -360,6 +361,9 @@ export class RegistersService {
         approval_levels: d.approval_levels,
         fields,
         record_count: Number(cnt[0]?.n ?? 0),
+        // 12613: a PMO-unified register tells the caller its owner unit and two-perspective rule, so the
+        // central PMO screen and the project-filtered screen read the one register, never a copy.
+        ...(this.pmoUnification(d) ? { owner_unit: 'PMO', pmo_unification: this.pmoUnification(d) } : {}),
         ...(scopes[0]?.s ? { entry_scopes: scopes[0].s } : {}),
         // 0054 (Q222): the permit types the caller may enter, with the streams they may choose (D220b); the database decides again on every write
         ...(d.register_key === 'permits_hse' ? { entry_permit_types: await this.entryPermitTypes() } : {}),
@@ -513,11 +517,33 @@ export class RegistersService {
     return regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
   }
 
-  private async rowFor(auth: AuthContext, key: string, id: string): Promise<{ row: RecordRow; def: DefRow }> {
+  /** 12613 (PMO register unification): the two-perspective rule seeded on the one central register, or null. */
+  private pmoUnification(def: DefRow): Record<string, unknown> | null {
+    const rules = (def.rules ?? {}) as { pmo_unification?: unknown };
+    const u = rules.pmo_unification;
+    return u && typeof u === 'object' && (u as { project_filtered_view?: unknown }).project_filtered_view === true
+      ? (u as Record<string, unknown>) : null;
+  }
+
+  /**
+   * 12613: the project perspective of a PMO-unified register. With `project_ref` the read is narrowed
+   * server-side to that project's records only (list, counts and single record alike, so nothing of
+   * another project leaks in rows or totals); without it the caller keeps the central PMO perspective
+   * over every record their region rights already allow. A non-unified register ignores the parameter.
+   */
+  private projectPerspective(def: DefRow, projectRef: string | undefined): Prisma.Sql | null {
+    if (projectRef === undefined || !this.pmoUnification(def)) return null;
+    const v = projectRef.trim();
+    if (!v || v.length > 200) throw problems.validation([{ path: '/project_ref', code: 'invalid', message: 'project_ref is a non-empty project reference.' }]);
+    return Prisma.sql`r.data ->> 'project_ref' = ${v}`;
+  }
+
+  private async rowFor(auth: AuthContext, key: string, id: string, projectRef?: string): Promise<{ row: RecordRow; def: DefRow }> {
     const def = await this.definition(key);
     const regs = await this.access.requireRegions(def.module_key, 'view');
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    const rows = await this.db.tx.$queryRaw<RecordRow[]>(this.baseSelect(auth, Prisma.sql`r.id = ${id}::uuid AND r.register_key = ${key} AND ${this.visibility(regs)}`));
+    const proj = this.projectPerspective(def, projectRef);
+    const rows = await this.db.tx.$queryRaw<RecordRow[]>(this.baseSelect(auth, Prisma.sql`r.id = ${id}::uuid AND r.register_key = ${key} AND ${this.visibility(regs)}${proj ? Prisma.sql` AND ${proj}` : Prisma.empty}`));
     const row = rows[0];
     if (!row) throw problems.notFound('The record does not exist or is not visible to you.');
     return { row, def };
@@ -529,6 +555,8 @@ export class RegistersService {
     const limit = parseLimit(oneParam(q, 'limit'));
     const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
     const conds: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs)];
+    const proj = this.projectPerspective(def, oneParam(q, 'project_ref'));
+    if (proj) conds.push(proj);
     const site = oneParam(q, 'site_id');
     if (site !== undefined) {
       if (!uuidSchema.safeParse(site).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
@@ -561,7 +589,7 @@ export class RegistersService {
     if (search.kind === 'contains') conds.push(Prisma.sql`(s.site_code ILIKE ${likePattern(search.text)} OR reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data)::text ILIKE ${likePattern(search.text)})`);
     else if (search.kind === 'list') conds.push(Prisma.sql`(upper(s.site_code) = ANY(${search.codes}::text[]) OR upper(s.owner_site_id) = ANY(${search.codes}::text[]))`);
     // the screen: the latest version of each record of the register the caller may see (W8 item 6: the total counts these)
-    const scope: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs)];
+    const scope: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs), ...(proj ? [proj] : [])];
     if (oneParam(q, 'all_versions') !== 'true' && entity === undefined) {
       const latest = Prisma.sql`NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`;
       conds.push(latest);
@@ -592,8 +620,8 @@ export class RegistersService {
     return { items: await this.dtos(auth, page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
   }
 
-  async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo): Promise<Record<string, unknown>> {
-    const { row } = await this.rowFor(auth, key, id);
+  async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo, projectRef?: string): Promise<Record<string, unknown>> {
+    const { row } = await this.rowFor(auth, key, id, projectRef);
     const [dto] = await this.dtos(auth, [row]);
     if (!dto) throw problems.notFound();
     if (info) dto.last_transition = info;
