@@ -16,6 +16,8 @@ import {
   RateLimiter, StorageService, SyslogService,
 } from '../exports/export-job';
 import { MasterExportService, type ExportPartDto } from '../exports/master-export.service';
+import { ReportLayoutService } from '../exports/report-layout.service';
+import { printLayoutKeyForSection, resolvePrintColumns } from '../exports/report-print-columns';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
 import { loadPdfEngineConfig } from '../db/pdf-engine-config';
@@ -157,6 +159,7 @@ export class PmoExportsService extends ExportJobService {
     private readonly master: MasterExportService,
     private readonly registers: RegistersService,
     private readonly sites: SitesService,
+    private readonly layouts: ReportLayoutService,
   ) {
     super(db, access, storage, idem, syslog, limiter, 'pmo_export', 'PmoExports');
   }
@@ -499,7 +502,9 @@ export class PmoExportsService extends ExportJobService {
 
   /**
    * The package of one site: the site's own row, its tasks, and its registers — the same rows the reports show the caller (same scope,
-   * same permissions and filters applied before aggregation). A part the caller lost the grant on since the start is left out.
+   * same permissions and filters applied before aggregation). The parts are re-authorized here, at build time in the requester's
+   * context (export grant per part, the site's region, the field rules of each register list), so a grant or membership revoked
+   * since the start leaves the part out of the file. The requester's own saved print layout then shapes each section's columns.
    */
   private async buildSitePackage(auth: AuthContext, scope: PmoScope, site: SiteRow, rowCap: number, onSection: (done: number, total: number) => Promise<void>): Promise<PmoSitePackageData> {
     const regionNames = new Map((await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM regions`)).map((r) => [r.id, r.name_en]));
@@ -508,8 +513,12 @@ export class PmoExportsService extends ExportJobService {
     const cat = (await this.master.parts(auth, { include_columns: 'true' })).items as ExportPartDto[];
     const byKey = new Map(cat.map((p) => [p.key, p]));
     const defs = new Map((await this.db.tx.$queryRaw<RegisterDef[]>(Prisma.sql`SELECT register_key, module_key, site_scoped FROM register_definitions WHERE is_active AND enabled`)).map((d) => [d.register_key, d]));
+    // Re-authorize the requested parts at the output moment: a part whose
+    // export grant or region the caller lost since the start is left out,
+    // for the single package exactly as the bulk export already did.
+    const { parts: allowedParts } = await this.exportableParts(auth, site, scope.parts);
     const sections: PmoPackageSection[] = [];
-    const total = 1 + scope.parts.length;
+    const total = 1 + allowedParts.length;
     let done = 0;
     const tick = async () => { done++; await onSection(done, total); };
     sections.push({
@@ -518,7 +527,7 @@ export class PmoExportsService extends ExportJobService {
       rows: [{ site_code: site.site_code, region }], total: 1, capped: false,
     });
     await tick();
-    for (const key of scope.parts) {
+    for (const key of allowedParts) {
       if (key === 'sites') { await tick(); continue; }
       const part = byKey.get(key);
       if (!part) { await tick(); continue; }
@@ -529,6 +538,19 @@ export class PmoExportsService extends ExportJobService {
         sections.push(await this.registerSection(auth, site, part, def, regionNames, rowCap));
       }
       await tick();
+    }
+    // R1-4 print consumer: the requester's own saved print_columns shape
+    // each section of the file — selection, order and width 40..600 — in
+    // every format, because pdf/png/docx/xlsx render these same sections.
+    // The layout is read now, in the requester context, after the parts,
+    // regions and field rules above were re-authorized; the resolver only
+    // picks among the columns already offered to this caller for this site
+    // (the allowlist), so it can never add a column, widen the site scope,
+    // or pull another project's data in. Null, absent or corrupt prints
+    // like the screen.
+    for (const section of sections) {
+      const saved = await this.layouts.printColumnsFor(printLayoutKeyForSection(section.key));
+      section.columns = resolvePrintColumns(saved, section.columns);
     }
     return {
       site_id: site.id, site_code: site.site_code, region, as_of: scope.as_of,

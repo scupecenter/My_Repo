@@ -28,7 +28,9 @@ const unwrap = (j: StoredLayout | null): SavedReportLayout =>
  * One row per user and report key (`view:<screen>:<id>`, `src_<register>`, `pack:<name>`, `pmo_<family>`).
  * The column order is the array order (no drag-and-drop; the panel orders with buttons), widths are 40..600, and
  * `print_columns` is the separate print/A4 layout (null means print like the screen). The database checks the shape
- * again, so a stale client cannot store a bad layout.
+ * again, so a stale client cannot store a bad layout. The output paths consume it through
+ * `resolvePrintColumns` (report-print-columns.ts): the PMO site package and bulk export apply the requester's
+ * saved print layout to every section they render (pdf/png through the PDF engine, docx, xlsx).
  */
 @Injectable()
 export class ReportLayoutService {
@@ -57,6 +59,40 @@ export class ReportLayoutService {
       const p = mapDbError(e);
       if (!p) throw e;
       throw p;
+    }
+  }
+
+  /**
+   * The caller's own saved `print_columns` for a report key, as stored, for
+   * the output paths. Owner-only by construction: `report_layout_get` reads
+   * the `app_actor()` row, in a request or in an export job's requester
+   * context, so another user's layout is never read and never shapes this
+   * caller's file. No reports-module gate here: the output path
+   * re-authorizes its own export grants, regions and field rules at build
+   * time, and the layout only selects, orders and widths among the columns
+   * that re-authorization already offered this caller. Any failure (bad
+   * key, no actor, unreadable row) answers null — print like the screen —
+   * inside a savepoint, so a layout can never break or widen an export.
+   */
+  async printColumnsFor(reportKey: string): Promise<unknown> {
+    let key: string;
+    try {
+      key = this.key(reportKey);
+    } catch {
+      return null;
+    }
+    try {
+      await this.door.execute`SAVEPOINT report_layout_print`;
+    } catch {
+      return null;
+    }
+    try {
+      const r = await this.door.queryRows<{ j: StoredLayout | null }[]>(Prisma.sql`SELECT report_layout_get(${key}::text) AS j`);
+      await this.door.execute`RELEASE SAVEPOINT report_layout_print`;
+      return r[0]?.j?.layout?.print_columns ?? null;
+    } catch {
+      await this.door.execute`ROLLBACK TO SAVEPOINT report_layout_print`.catch(() => undefined);
+      return null;
     }
   }
 

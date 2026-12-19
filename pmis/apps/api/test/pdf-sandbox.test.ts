@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pdfChromiumBinary, pdfChromiumNoSandbox, pdfEngineConfigFromSettings, pdfHealthWord } from '../src/pdf/pdf.service';
+import { PdfService, pdfChromiumBinary, pdfChromiumNoSandbox, pdfEngineConfigFromSettings, pdfHealthWord } from '../src/pdf/pdf.service';
 
 // DIRECT-ACT-48: the PDF engine activation comes from Settings > PMO export (migration 99975),
 // never from the server environment. The sandbox is on by default; only the explicit admin
@@ -63,5 +63,15 @@ describe('pdfHealthWord', () => {
   it('auto-detects the usual paths when no path is entered', () => {
     expect(pdfHealthWord({}, executable(['/usr/bin/google-chrome']))).toBe('ok');
     expect(pdfHealthWord({ path: null }, executable([]))).toBe('missing');
+  });
+});
+
+describe('a switched-off PDF engine stays fail-closed for the print consumer', () => {
+  it('renderHtml and renderPng answer 503 when disabled, before any binary is looked for', async () => {
+    const pdf = new PdfService();
+    const statusOf = async (p: Promise<Buffer>): Promise<number | undefined> =>
+      p.then(() => undefined, (e: unknown) => (e as { getStatus?: () => number }).getStatus?.());
+    expect(await statusOf(pdf.renderHtml('<p>print layout</p>', {}, { enabled: false }))).toBe(503);
+    expect(await statusOf(pdf.renderPng('<p>print layout</p>', {}, { enabled: false }))).toBe(503);
   });
 });

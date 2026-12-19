@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
+import { strFromU8, unzipSync } from 'fflate';
 import { API, sleep, startApp, superDb, type Api } from './helpers';
 import { makeSite, plainAdmin, type Site } from './wf-helpers';
 import { PmoExportsService } from '../src/pmo-exports/pmo-exports.service';
@@ -228,5 +229,112 @@ describe('POST /pmo/exports/bulk', () => {
     expect(f.status).toBe(200);
     expect(f.headers['content-type']).toContain('application/zip');
     expect((f.buf as Buffer).subarray(0, 2).toString()).toBe('PK');
+  });
+});
+
+/**
+ * R1-4 print consumer: the requester's saved print_columns shape the site
+ * package file itself (selection, order, width) in every format, owner-only,
+ * with a safe fallback for a corrupt saved value and no other site's data in
+ * the file. The pdf/png formats render the same section HTML as docx.
+ */
+describe('print_columns consumer in the site package (R1-4)', () => {
+  const enc = (k: string) => encodeURIComponent(k);
+  const savePrint = async (api: Api, print: unknown) => {
+    const res = await api.call('put', `/exports/layouts/by-key/${enc('pmo_tasks')}`, {
+      columns: [{ code: 'site_code', width: 120 }, { code: 'task_name', width: 200 }],
+      print_columns: print,
+    });
+    expect(res.status).toBe(200);
+  };
+  const packageText = async (api: Api, format: string, siteId: string = site.id): Promise<{ text: string; buf: Buffer }> => {
+    const started = await api.call('post', '/pmo/exports/site-package', { site_id: siteId, format, parts: ['tasks'] });
+    expect(started.status).toBe(202);
+    const done = await finished(api, started.body.id as string);
+    expect(done.status, `export failed: ${done.error ?? 'unknown'}`).toBe('done');
+    const f = await fetchFile(api, started.body.id as string);
+    expect(f.status).toBe(200);
+    return { text: (f.buf as Buffer).toString('utf8'), buf: f.buf as Buffer };
+  };
+
+  it('applies the saved selection, order and widths to the file, and only to its owner', async () => {
+    const a = await plainAdmin(app, db);
+    const b = await plainAdmin(app, db);
+    await savePrint(a.api, [
+      { code: 'task_name', width: 300 }, { code: 'site_code', width: 90 },
+      { code: 'no_such_column', width: 100 }, { code: 'task_name', width: 50 },
+    ]);
+    const mine = await packageText(a.api, 'docx');
+    // selection + order + width in the rendered page the PDF engine prints
+    expect(mine.text).toContain('<col style="width:300px"><col style="width:90px">');
+    expect(mine.text).toContain('Task / المهمة');
+    expect(mine.text).not.toContain('Task Code'); // not selected for print
+    expect(mine.text).not.toContain('Due Date');
+    expect(mine.text).not.toContain('no_such_column'); // outside the allowlist, never added
+    // another owner without a layout prints like the screen: every column, no print widths
+    const theirs = await packageText(b.api, 'docx');
+    expect(theirs.text).toContain('Task Code');
+    expect(theirs.text).toContain('Due Date');
+    expect(theirs.text).not.toContain('width:300px');
+    // the other owner's own layout never shapes the first owner's file
+    await savePrint(b.api, [{ code: 'due_date', width: 140 }]);
+    const mineAgain = await packageText(a.api, 'docx');
+    expect(mineAgain.text).toContain('<col style="width:300px"><col style="width:90px">');
+    expect(mineAgain.text).not.toContain('Due Date');
+    const theirsNow = await packageText(b.api, 'docx');
+    expect(theirsNow.text).toContain('<col style="width:140px">');
+    expect(theirsNow.text).not.toContain('Task Code');
+  });
+
+  it('exports the same selection, order and widths to xlsx', async () => {
+    const a = await plainAdmin(app, db);
+    await savePrint(a.api, [{ code: 'task_name', width: 300 }, { code: 'site_code', width: 90 }]);
+    const { buf } = await packageText(a.api, 'xlsx');
+    const book = new Xlsx.Workbook();
+    await book.xlsx.load(buf as unknown as Xlsx.Buffer);
+    const sheet = book.worksheets.find((w) => String(w.getRow(1).getCell(1).value ?? '') === 'Task / المهمة');
+    expect(sheet, 'the tasks sheet with the print order').toBeDefined();
+    expect(String(sheet!.getRow(1).getCell(2).value ?? '')).toBe('Site ID / رمز الموقع');
+    expect(sheet!.getRow(1).getCell(3).value ?? null).toBeNull(); // nothing beyond the print selection
+    // widths in the file itself: 300px and 90px at about 7px per spreadsheet unit
+    const parts = unzipSync(new Uint8Array(buf));
+    const xml = Object.entries(parts).filter(([n]) => n.startsWith('xl/worksheets/')).map(([, v]) => strFromU8(v)).join('\n');
+    expect(xml).toContain('width="43"');
+    expect(xml).toContain('width="13"');
+  });
+
+  it('a corrupt saved print layout falls back to the screen columns and never breaks the export', async () => {
+    const a = await plainAdmin(app, db);
+    const put = (layout: unknown) => db.query(
+      `INSERT INTO public.report_layouts (user_id, report_key, layout) VALUES ($1, 'pmo_tasks', $2::jsonb)
+       ON CONFLICT (user_id, report_key) DO UPDATE SET layout = EXCLUDED.layout`,
+      [a.user.id, JSON.stringify(layout)],
+    );
+    await put({ columns: [], print_columns: 'garbage' });
+    const corrupt = await packageText(a.api, 'docx');
+    expect(corrupt.text).toContain('Task Code');
+    expect(corrupt.text).not.toContain('<col style=');
+    await put({ columns: [], print_columns: [{ code: 'unknown_only', width: 9999 }] });
+    const unknownOnly = await packageText(a.api, 'docx');
+    expect(unknownOnly.text).toContain('Task Code');
+    expect(unknownOnly.text).not.toContain('unknown_only');
+    // an out-of-range stored width is clamped, not obeyed and not fatal
+    await put({ columns: [], print_columns: [{ code: 'task_name', width: 9999 }, { code: 'site_code', width: 1 }] });
+    const clamped = await packageText(a.api, 'docx');
+    expect(clamped.text).toContain('<col style="width:600px"><col style="width:40px">');
+    await db.query(`DELETE FROM public.report_layouts WHERE user_id = $1 AND report_key = 'pmo_tasks'`, [a.user.id]);
+  });
+
+  it('one site package holds no fingerprint of another site, whatever the saved layout says', async () => {
+    const a = await plainAdmin(app, db);
+    await savePrint(a.api, [{ code: 'site_code', width: 120 }, { code: 'task_name', width: 300 }]);
+    const mine = await packageText(a.api, 'docx', site.id);
+    expect(mine.text).toContain(site.code);
+    expect(mine.text).not.toContain(other.code);
+    expect(mine.text).not.toContain(other.id);
+    const theirs = await packageText(a.api, 'docx', other.id);
+    expect(theirs.text).toContain(other.code);
+    expect(theirs.text).not.toContain(site.code);
+    expect(theirs.text).not.toContain(site.id);
   });
 });

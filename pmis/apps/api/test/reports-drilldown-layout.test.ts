@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
+import { printLayoutKeyForSection, resolvePrintColumns } from '../src/exports/report-print-columns';
 
 /** Contract 0.15.9908 (migration 10101): drill-down and per-user report layouts. */
 let app: NestExpressApplication;
@@ -112,5 +113,69 @@ describe('drill-down (10101)', () => {
       await db.query(`DELETE FROM public.project_members WHERE project_id = $1`, [proj]);
       await db.query(`DELETE FROM public.projects WHERE id = $1`, [proj]);
     }
+  });
+});
+
+/**
+ * R1-4 print consumer: the one pure resolver the output paths run before
+ * building a file. Null or absent prints like the screen; a saved list
+ * selects, orders and widths (40..600); corrupt, unknown or duplicated
+ * entries are cleaned without ever throwing or adding a column the caller
+ * may not export.
+ */
+describe('resolvePrintColumns (print_columns consumer)', () => {
+  const screen: { code: string; label_en: string; label_ar: string; width?: number }[] = [
+    { code: 'site_code', label_en: 'Site ID', label_ar: 'رمز الموقع' },
+    { code: 'task_code', label_en: 'Task Code', label_ar: 'رمز المهمة' },
+    { code: 'task_name', label_en: 'Task', label_ar: 'المهمة', width: 200 },
+    { code: 'due_date', label_en: 'Due Date', label_ar: 'تاريخ الاستحقاق' },
+  ];
+  const codes = (r: { code: string }[]) => r.map((c) => c.code);
+
+  it('null, absent and unreadable values print like the screen', () => {
+    for (const v of [null, undefined, 'garbage', 42, {}, [], [{ code: 'no_such', width: 100 }], [null, 'x', { code: 5 }, { width: 100 }]]) {
+      expect(codes(resolvePrintColumns(v, screen))).toEqual(codes(screen));
+    }
+    expect(resolvePrintColumns(null, screen).map((c) => c.width)).toEqual([undefined, undefined, 200, undefined]);
+  });
+
+  it('applies the saved selection, order and widths, dropping unknown and duplicated codes (first wins)', () => {
+    const r = resolvePrintColumns(
+      [{ code: 'task_name', width: 300 }, { code: 'site_code', width: 90 }, { code: 'no_such', width: 100 }, { code: 'task_name', width: 50 }],
+      screen,
+    );
+    expect(codes(r)).toEqual(['task_name', 'site_code']);
+    expect(r.map((c) => c.width)).toEqual([300, 90]);
+    expect(r[0]?.label_en).toBe('Task'); // labels ride along from the screen definition
+  });
+
+  it('clamps widths to 40..600 at and beyond the bounds, and falls back for an unreadable width', () => {
+    const r = resolvePrintColumns(
+      [{ code: 'site_code', width: 39 }, { code: 'task_code', width: 40 }, { code: 'due_date', width: 600 }, { code: 'task_name', width: 601 }],
+      screen,
+    );
+    expect(r.map((c) => c.width)).toEqual([40, 40, 600, 600]);
+    const bad = resolvePrintColumns([{ code: 'task_name', width: 'wide' }, { code: 'site_code', width: Number.NaN }], screen);
+    expect(bad.map((c) => c.width)).toEqual([200, undefined]); // the screen width, else none
+  });
+
+  it('never adds a column outside the allowlist, saved or not, and the fallback respects it too', () => {
+    const allow = ['site_code', 'task_code'];
+    const r = resolvePrintColumns([{ code: 'due_date', width: 100 }, { code: 'site_code', width: 100 }], screen, allow);
+    expect(codes(r)).toEqual(['site_code']);
+    expect(codes(resolvePrintColumns(null, screen, new Set(['task_code'])))).toEqual(['task_code']);
+    expect(codes(resolvePrintColumns([{ code: 'due_date', width: 100 }], screen, allow))).toEqual(allow);
+  });
+
+  it('does not mutate the screen columns', () => {
+    resolvePrintColumns([{ code: 'task_name', width: 300 }], screen);
+    expect(screen[2]?.width).toBe(200);
+    expect('width' in (screen[0] as object)).toBe(false);
+  });
+
+  it('names the saved-layout key of a package section without carrying any project scope', () => {
+    expect(printLayoutKeyForSection('tasks')).toBe('pmo_tasks');
+    expect(printLayoutKeyForSection('sites')).toBe('pmo_sites');
+    expect(printLayoutKeyForSection('issues')).toBe('src_issues');
   });
 });
