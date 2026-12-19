@@ -241,6 +241,23 @@ describe('clear key and audited connection test (9981)', () => {
     expect(stale.rows[0]?.s).toBe('none');
   });
 
+  it('PLAN14-10: the external provider cannot become live through the fallback slot untested', async () => {
+    // Access is on with the local provider (previous case). Configuring and unlocking the
+    // external provider while fallback is off keeps it out of every call order, so the save
+    // itself is free; enabling fallback would make it live, and that rides no successful
+    // test of the saved endpoint, model and key, so it is refused and nothing changes.
+    const ext = { endpoint_url: 'https://api.anthropic.com/v1', models: ['claude-test'], default_model: 'claude-test', timeout_ms: 30000 };
+    const configured = { ...CFG, external_allowed: true, fallback: false, providers: { local: { ...PROV }, external: ext } };
+    expect((await put(admin, { ...configured, reason: REASON }, etag(await read(admin)))).status).toBe(200);
+    const refused = await put(admin, { ...configured, fallback: true, reason: REASON }, etag(await read(admin)));
+    expect(refused.status).toBe(422);
+    expect(JSON.stringify(refused.body)).toContain('connection test');
+    const after = await read(admin);
+    expect(after.body).toMatchObject({ provider: 'local', external_allowed: true, fallback: false });
+    // Restore the plain CFG for the suites below (external locked and unconfigured again).
+    expect((await put(admin, { ...CFG, reason: REASON }, etag(after))).status).toBe(200);
+  });
+
   it('the connection resolves the name itself and refuses an address the rule forbids (no rebinding between check and call)', async () => {
     const lookupFor = (kind: 'local' | 'external', host: string) => new Promise<unknown>((resolve) => guardedLookup(kind)(host, { all: true }, (err, addr) => resolve(err ? err.message : addr)));
     expect(await lookupFor('external', 'localhost')).toBe('address not allowed');

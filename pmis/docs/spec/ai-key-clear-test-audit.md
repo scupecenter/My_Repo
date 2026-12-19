@@ -20,12 +20,15 @@ or a rebound DNS answer could receive the key at an address that was never check
   outcome — ok, refused (unconfigured/locked), failed — is recorded through `admin_ai_test_audit` as audit
   `ai_connection_test` with a short error code only (never provider text, never the key); no `ai_calls` row is
   written. A failed audit write fails the test closed instead of reporting an unaudited success.
-- **Activation gate** (PLAN14-10): switching AI on, switching the active provider while on, or unlocking the
-  external provider while it is active never rides a failed connection test, and the external provider activates
-  only on a current successful test of the saved endpoint, model and sealed key (`ai_connection_test_state`):
+- **Activation gate** (PLAN14-10): a provider is live when a call may reach it — the configured provider, the
+  fallback other provider, and any provider governance routing may order or fall back to (external only while
+  unlocked). Becoming live (switching AI on, switching provider, enabling fallback/routing to it, unlocking the
+  external provider into a live slot) never rides a failed connection test, and the external provider becomes
+  live only on a current successful test of the saved endpoint, model and sealed key (`ai_connection_test_state`):
   a successful test goes stale once the key is replaced or cleared or the AI config is saved after it, a failed
-  test stays failed through key and config changes until a fresh test passes, and an endpoint/model change
-  riding in the activating save itself was never tested, so it is refused (save first, test, then activate).
+  test stays failed through key and config changes until a fresh test passes, an endpoint/model change riding
+  in the activating save itself was never tested, and the external endpoint, model or embeddings model cannot
+  change while the external provider is live (save while it is not live, test, then activate).
 - **Address-checked connect, no redirect**: chat and embeddings POST over `node:http(s)` instead of `fetch`. The
   connection resolves the host itself through `guardedLookup`, applies the same address rule to every answer
   (external: public only; local: loopback/private only) and connects only to an address it has just checked, so

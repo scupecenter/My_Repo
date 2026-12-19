@@ -304,25 +304,53 @@ export class AiService {
     const governance = normalizeGovernance(body.governance ?? cur.governance);
     const govErrors = validateGovernance(governance);
     if (govErrors.length) throw problems.validation(govErrors.map((m) => ({ path: "/governance", code: "invalid", message: m })));
-    // PLAN14-10 activation gate (9981): switching AI on, switching the active provider while on, or
-    // unlocking the external provider while it is active never rides a failed connection test; the
-    // external provider (Claude, ChatGPT or any custom external model) activates only on a current
-    // successful test of the saved endpoint, model and sealed key. Save first, test, then activate.
-    const activating = body.access !== "off" && (cur.access === "off" || cur.provider !== body.provider
-      || (body.provider === "external" && body.external_allowed && !cur.external_allowed));
-    if (activating) {
-      const state = await this.one<string>(Prisma.sql`SELECT ai_connection_test_state(${body.provider}::text) AS r`);
-      if (state === "failed")
-        throw new ProblemException(422, "validation_failed", { detail: `The last connection test of the ${body.provider} provider failed; fix the endpoint, model or key, test again, and only then activate.` });
+    // PLAN14-10 activation gate (9981): a provider is live when a call may reach it — the
+    // configured provider, the fallback other provider, and any provider governance routing
+    // may order or fall back to (the external provider only while unlocked). Becoming live
+    // (switching AI on, switching provider, enabling fallback/routing to it, unlocking the
+    // external provider into a live slot) never rides a failed connection test; the external
+    // provider (Claude, ChatGPT or any custom external model) becomes live only on a current
+    // successful test of the saved endpoint, model and sealed key, and its endpoint, model or
+    // embeddings model cannot change while it is live — that change was never tested, so the
+    // key and workspace data would travel to an untested endpoint. Save while it is not live,
+    // test, then activate.
+    const liveKinds = (
+      cfgLike: { access: string; provider: AiProviderKind; fallback: boolean; external_allowed: boolean },
+      gov: AiGovernance,
+    ): AiProviderKind[] => {
+      if (cfgLike.access === "off") return [];
+      const kinds = new Set<AiProviderKind>([cfgLike.provider]);
+      if (cfgLike.fallback) kinds.add(cfgLike.provider === "local" ? "external" : "local");
+      if (gov.routing.enabled) {
+        if (gov.routing.strategy === "external_first") kinds.add("external");
+        if (gov.routing.strategy === "local_first") kinds.add("local");
+        for (const k of gov.routing.fallback_chain) kinds.add(k);
+        for (const rule of gov.routing.rules) {
+          if (rule.prefer !== "configured") kinds.add(rule.prefer);
+          for (const k of rule.fallback_chain) kinds.add(k);
+          // A budget demotion flips the first provider to the other one.
+          if (rule.max_cost_per_1k > 0 || rule.max_latency_ms > 0) { kinds.add("local"); kinds.add("external"); }
+        }
+      }
+      if (!cfgLike.external_allowed) kinds.delete("external");
+      return [...kinds];
+    };
+    const wasLive = liveKinds(cur, normalizeGovernance(cur.governance));
+    for (const kind of liveKinds(body, governance)) {
+      const curP = cur.providers?.[kind];
+      const candP = body.providers[kind];
       // The test state judges the saved config: an endpoint/model change riding in this same
-      // activating save was never tested, so it cannot ride a successful test of the old one.
-      const curP = cur.providers?.[body.provider];
-      const candP = body.providers[body.provider];
+      // save was never tested, so it cannot ride a successful test of the old one.
       const candidateChanged = !curP || candP.endpoint_url !== curP.endpoint_url
         || providerModel(candP) !== providerModel(curP)
         || (candP.embeddings_model ?? curP.embeddings_model ?? "") !== (curP.embeddings_model ?? "");
-      if (body.provider === "external" && (state !== "ok" || candidateChanged))
-        throw new ProblemException(422, "validation_failed", { detail: "The external provider activates only after a successful connection test of the saved endpoint, model and sealed key (Settings > AI > Test connection)." });
+      const becomingLive = !wasLive.includes(kind);
+      if (!becomingLive && !(kind === "external" && candidateChanged)) continue;
+      const state = await this.one<string>(Prisma.sql`SELECT ai_connection_test_state(${kind}::text) AS r`);
+      if (state === "failed")
+        throw new ProblemException(422, "validation_failed", { detail: `The last connection test of the ${kind} provider failed; fix the endpoint, model or key, test again, and only then activate.` });
+      if (kind === "external" && (state !== "ok" || candidateChanged))
+        throw new ProblemException(422, "validation_failed", { detail: "The external provider activates only after a successful connection test of the saved endpoint, model and sealed key (Settings > AI > Test connection). Save the change while the external provider is not live, test it, then activate." });
     }
     // Evaluation activation gate (8403): while gate_on_change + block_on_fail are on, changing the
     // provider, a default model or the prompt/agent version needs a passing recorded evaluation
