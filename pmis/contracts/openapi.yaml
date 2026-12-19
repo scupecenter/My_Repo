@@ -4,6 +4,7 @@ info:
   version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1457 (2026-12-01): ENG-9b, shared record templates managed by an administrator (migration 1457, mirror `db/sql/1457_shared_record_templates.sql`). Additive, off by default. New table `shared_record_templates` and three routines (`shared_tpl_list`, `shared_tpl_save`, `shared_tpl_archive`). `GET /record-templates/shared?register_key=` (people who can read the register; empty while off), `POST /record-templates/shared` and `POST /record-templates/shared/{id}/archive` (System Admin or an all-regions delegate of `admin.settings`, reason, audited). The interface features setting gains the section `shared_templates` (`enabled`, false by default). Names unique per register among the active ones (409 `duplicate`), at most 50 active per register (422), values at most 20 KB. The personal templates of 0.15.621 are unchanged.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
@@ -45902,6 +45903,75 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-templates/shared:
+    get:
+      tags: [record-templates]
+      operationId: listSharedRecordTemplates
+      summary: The shared templates of one register (0.15.1457)
+      description: Empty while the setting `ui.features` section `shared_templates` is off (the default). Readable only by a person who can read that register (its module view right, or System Admin; an empty list otherwise); a template only fills a form, the normal create still checks every right and rule.
+      parameters:
+        - {name: register_key, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
+      responses:
+        '200':
+          description: Active shared templates by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/SharedRecordTemplate'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [record-templates]
+      operationId: saveSharedRecordTemplate
+      summary: Create or change a shared template (0.15.1457)
+      description: System Admin or an all-regions delegate of `admin.settings`, with a reason; audited (`shared_tpl_save`). `id` absent creates, present changes an active one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SharedRecordTemplateInput'}
+      responses:
+        '201':
+          description: The shared template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SharedRecordTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-templates/shared/{id}/archive:
+    post:
+      tags: [record-templates]
+      operationId: archiveSharedRecordTemplate
+      summary: Hide a shared template (0.15.1457)
+      description: Stays stored, drops out of the list. Never deleted. Same guard and audit (`shared_tpl_archive`) as saving.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: The hidden template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SharedRecordTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /record-templates/{id}/archive:
     post:
       tags: [record-templates]
@@ -62485,6 +62555,35 @@ components:
         body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
         owner_id: {type: [string, 'null'], format: uuid}
         site_ids: {type: array, maxItems: 200, description: 'Sites to link (0.15.8066); the links the caller cannot see survive.', items: {type: string, format: uuid}}
+    SharedRecordTemplate:
+      type: object
+      required: [id, register_key, name, record_type, data, shared, updated_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        register_key: {type: string}
+        name: {type: string, minLength: 1, maxLength: 60}
+        record_type: {type: [string, 'null']}
+        data: {type: object, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+        shared: {type: boolean, enum: [true]}
+        updated_at: {type: string, format: date-time}
+    SharedRecordTemplateInput:
+      type: object
+      required: [register_key, name, data, reason]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid, description: 'Absent creates; present changes an active shared template.'}
+        register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}
+        name: {type: string, minLength: 1, maxLength: 60}
+        record_type: {type: [string, 'null']}
+        data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    UiSharedTemplates:
+      type: object
+      description: '0.15.1457: ENG-9b: shared record templates on or off (Settings > Interface). Off by default.'
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
     StructurePolicy:
       type: object
       description: 'The setting `registers.structure_change` (0.15.403).'
@@ -71762,6 +71861,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        shared_templates: { $ref: '#/components/schemas/UiSharedTemplates' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         comment_engine: { $ref: '#/components/schemas/UiCommentEngine' }
@@ -71801,6 +71901,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        shared_templates: { $ref: '#/components/schemas/UiSharedTemplates' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         comment_engine: { $ref: '#/components/schemas/UiCommentEngine' }

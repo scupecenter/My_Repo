@@ -486,6 +486,7 @@ describe('hybrid mode list', () => {
       'GET /settings/client-setup', 'PUT /settings/client-setup/branding', 'PUT /settings/client-setup/trial', 'GET /settings/client-setup/trial/status', 'GET /ui/public/client-branding', 'GET /settings/client-setup/footer', 'PUT /settings/client-setup/footer', 'GET /ui/public/system-footer',
       'GET /settings/identity', 'PUT /settings/identity', 'GET /settings/field-forms',
       'PUT /settings/field-forms', 'POST /sites/:id/field-forms', 'GET /sites/:id/field-forms', 'GET /field-forms/:id/signature', 'GET /field-forms/:id/photos/:key', 'GET /field-forms/:id/qc', 'POST /field-forms/:id/qc-decision', 'GET /sites/:id/field-forms/qc-report', 'POST /field-forms/:id/qc-ai-draft',
+      'GET /record-templates', 'POST /record-templates', 'POST /record-templates/:id/archive', 'GET /record-templates/shared', 'POST /record-templates/shared', 'POST /record-templates/shared/:id/archive', 'GET /me/drafts', 'GET /me/drafts/:key',
       'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits',
       'PUT /settings/file-limits', 'GET /settings/connect-mobile-features', 'PUT /settings/connect-mobile-features',
       'GET /settings/connect-mobile-push-keys', 'PUT /settings/connect-mobile-push-keys', 'POST /settings/connect-mobile-signing-key/generate',

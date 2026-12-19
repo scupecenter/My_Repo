@@ -19,3 +19,25 @@ describe('personal record templates (mock API)', () => {
     expect((await api.get<{ items: unknown[] }>('/record-templates', { query: { register_key: 'procurement' } })).items).toEqual([]);
   });
 });
+
+describe('shared record templates (ENG-9b, mock API)', () => {
+  it('stay off by default, an administrator saves and hides one with a reason, everyone reads it once on', async () => {
+    await signIn('pm');
+    const sec = await api.get<{ sections: Record<string, unknown>; version: number }>('/settings/ui-features');
+    expect((sec.sections as { shared_templates?: { enabled: boolean } }).shared_templates).toEqual({ enabled: false });
+    const body = { register_key: 'procurement', name: 'Std', record_type: 'pr', data: { note: 'x' }, reason: 'Standard request' };
+    const made = await api.post<{ id: string; shared: boolean }>('/record-templates/shared', { body });
+    expect(made.shared).toBe(true);
+    expect((await api.get<{ items: unknown[] }>('/record-templates/shared', { query: { register_key: 'procurement' } })).items).toEqual([]);
+    await api.put('/settings/ui-features', { body: { sections: { shared_templates: { enabled: true } }, reason: 'Turn on' }, headers: { 'If-Match': String(sec.version) } });
+    expect((await api.get<{ items: unknown[] }>('/record-templates/shared', { query: { register_key: 'procurement' } })).items).toHaveLength(1);
+    expect(await code(api.post('/record-templates/shared', { body: { ...body, reason: '' } }))).toBe('422:validation_failed');
+    expect(await code(api.post('/record-templates/shared', { body }))).toBe('409:duplicate');
+    await signIn('engineer');
+    expect((await api.get<{ items: unknown[] }>('/record-templates/shared', { query: { register_key: 'procurement' } })).items).toHaveLength(1);
+    expect(await code(api.post('/record-templates/shared', { body: { ...body, name: 'Other' } }))).toBe('403:action_forbidden');
+    await signIn('pm');
+    await api.post(`/record-templates/shared/${made.id}/archive`, { body: { reason: 'Not needed' } });
+    expect((await api.get<{ items: unknown[] }>('/record-templates/shared', { query: { register_key: 'procurement' } })).items).toEqual([]);
+  });
+});

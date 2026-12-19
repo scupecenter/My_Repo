@@ -26,6 +26,8 @@ const withTemplateDef = (t: RecordTemplateDto): RecordTemplateDto => ({
     fields: Object.keys(t.data ?? {}).map((key) => ({ key, label_en: key, label_ar: '', type: 'text' as const, required: false, options: [] })),
   },
 });
+const sharedSaveSchema = saveSchema.extend({ id: uuidSchema.optional(), reason: z.string().trim().min(3).max(500) }).strict();
+const reasonSchema = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
 
 /**
  * Personal record templates (improvement list item 8, migration 0741). The database returns only the caller's own. A template only fills a form: the normal create
@@ -51,5 +53,22 @@ export class RecordTemplatesService extends DoorService {
   archive(id: string): Promise<RecordTemplateDto> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     return this.run(Prisma.sql`SELECT record_tpl_archive(${id}::uuid) AS r`);
+  }
+
+  /** ENG-9b (migration 1447): shared templates. The list is empty while the setting is off; save and archive need admin.settings (all regions) and a reason. */
+  async listShared(q: Record<string, unknown>): Promise<{ items: (RecordTemplateDto & { shared: true; updated_at: string })[] }> {
+    const key = parse(KEY, oneParam(q, 'register_key'));
+    return { items: await this.run(Prisma.sql`SELECT shared_tpl_list(${key}::text) AS r`) };
+  }
+
+  saveShared(body: unknown): Promise<RecordTemplateDto> {
+    const b = parse(sharedSaveSchema, body);
+    return this.run(Prisma.sql`SELECT shared_tpl_save(${b.id ?? null}::uuid, ${b.register_key}::text, ${b.name}::text, ${b.record_type ?? null}::text, ${JSON.stringify(b.data)}::jsonb, ${b.reason}::text) AS r`);
+  }
+
+  archiveShared(id: string, body: unknown): Promise<RecordTemplateDto> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const b = parse(reasonSchema, body);
+    return this.run(Prisma.sql`SELECT shared_tpl_archive(${id}::uuid, ${b.reason}::text) AS r`);
   }
 }
