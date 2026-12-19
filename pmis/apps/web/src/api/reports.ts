@@ -47,6 +47,25 @@ export function useRemoveReportSchedule() {
   });
 }
 
+export type ReportDesigns = S['ReportDesigns'];
+export type ReportDesign = S['ReportDesign'];
+export type ReportDesignInput = S['ReportDesignInput'];
+export const useReportDesigns = (reportKey: string) => useQuery({ queryKey: ['report-designs', reportKey], enabled: !!reportKey, queryFn: () => api.get<ReportDesigns>('/reports/designs', { query: { report_key: reportKey } }) });
+export function useSaveReportDesign() {
+  const qc = useQueryClient();
+  return useMutation<ReportDesign, ApiError, ReportDesignInput>({
+    mutationFn: (input) => api.put<ReportDesign>('/reports/designs', { body: input }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-designs'] }),
+  });
+}
+export function useRemoveReportDesign() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.del<void>(`/reports/designs/${id}`),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-designs'] }),
+  });
+}
+
 export type ReportsSettings = S['ReportsSettings'];
 export type ReportsSettingsInput = S['ReportsSettingsInput'];
 export const useReportsSettings = () => useQuery({ queryKey: ['reports-settings'], queryFn: () => api.get<ReportsSettings>('/settings/reports') });
