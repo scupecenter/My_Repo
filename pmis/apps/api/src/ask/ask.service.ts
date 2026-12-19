@@ -15,7 +15,7 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { SearchService } from '../search/search.service';
 import { SyslogService } from '../auth/syslog.service';
 import { resolveAsk, type AskIntent } from './ask-intents';
-import { ASK_MAX_QUESTION_CHARS, askAuditContext, askProjectMemberQuery, askProjectScopeQuery, assertAskConfirmedNotProjectScoped, assertAskEnabled, assertAskProjectMember, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps } from './ask-contract';
+import { ASK_MAX_QUESTION_CHARS, askAuditContext, askProjectRecordKeys, assertAskConfirmedNotProjectScoped, assertAskEnabled, assertAskProjectScope, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps } from './ask-contract';
 import { modelPayload, parseModelReply, type GeneratedQuery } from './ask-model';
 import {
   compareExport, compareItems, convertProposal, glossaryExport, glossaryMatches, multiStepPlan,
@@ -207,17 +207,12 @@ export class AskService extends DoorService {
    */
   /** PMO39: the named project exists and the caller is a member (or System Admin), else the one 403. */
   private async assertProjectScope(projectId: string): Promise<void> {
-    const q = askProjectMemberQuery(projectId);
-    const rows = await this.db.tx.$queryRawUnsafe<{ ok: boolean }[]>(q.text, ...q.values);
-    assertAskProjectMember(rows[0]?.ok === true);
+    await assertAskProjectScope(this.db.tx, projectId);
   }
 
   /** PMO39: the `source:id` keys of these records that belong to the project. */
   private async projectRecordKeys(projectId: string, records: { kind: string; id: string }[]): Promise<Set<string>> {
-    if (!records.length) return new Set();
-    const q = askProjectScopeQuery(projectId, records.map((r) => r.id));
-    const rows = await this.db.tx.$queryRawUnsafe<{ k: string }[]>(q.text, ...q.values);
-    return new Set(rows.map((r) => r.k));
+    return askProjectRecordKeys(this.db.tx, projectId, records);
   }
 
   private async ai(auth: AuthContext, projectId?: string): Promise<AiInterface | null> {

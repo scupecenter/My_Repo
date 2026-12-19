@@ -202,3 +202,27 @@ export function askProjectScopeQuery(
     values: [projectId, [...ids]],
   };
 }
+
+/** Structural slice of the request transaction the project-scope probes run on (actor + row security beneath). */
+export interface AskProjectQueryTx {
+  $queryRawUnsafe<T>(query: string, ...values: unknown[]): Promise<T>;
+}
+
+/** PMO39: the named project exists and the caller is a member (or System Admin), else the one 403 — identical on every door. */
+export async function assertAskProjectScope(tx: AskProjectQueryTx, projectId: string): Promise<void> {
+  const q = askProjectMemberQuery(projectId);
+  const rows = await tx.$queryRawUnsafe<{ ok: boolean }[]>(q.text, ...q.values);
+  assertAskProjectMember(rows[0]?.ok === true);
+}
+
+/** PMO39: the `source:id` keys of these records that belong to the project. */
+export async function askProjectRecordKeys(
+  tx: AskProjectQueryTx,
+  projectId: string,
+  records: readonly AskProjectScopedRecord[],
+): Promise<Set<string>> {
+  if (!records.length) return new Set();
+  const q = askProjectScopeQuery(projectId, records.map((r) => r.id));
+  const rows = await tx.$queryRawUnsafe<{ k: string }[]>(q.text, ...q.values);
+  return new Set(rows.map((r) => r.k));
+}

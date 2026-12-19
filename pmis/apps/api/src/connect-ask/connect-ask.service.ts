@@ -10,7 +10,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { FeatureSettingsService } from '../platform/feature-settings.service';
 import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect-ask-bridge';
-import { ASK_DOORS, ASK_MAX_QUESTION_CHARS, askAuditContext, askProjectMemberQuery, assertAskEnabled, assertAskProjectMember, assertDailyCap, assertQuestionWithinCap, resolveAskCaps, type AskCaps } from '../ask/ask-contract';
+import { ASK_DOORS, ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertAskProjectScope, assertDailyCap, assertQuestionWithinCap, resolveAskCaps, type AskCaps } from '../ask/ask-contract';
 
 /** 8080 (design docs/spec/connect-ask.md): the Connect Ask surface consumer. Read-only, per-person and private,
  * audited; asking itself belongs to the independent Ask module (its switch/settings/caps govern; the surface
@@ -143,11 +143,7 @@ export class ConnectAskService extends FeatureSettingsService {
     const b = parse(askBody, raw);
     // PMO39: membership is checked before queueing, with the same refusal
     // as the other doors; the scope then rides the bridge to the answer.
-    if (b.project_id) {
-      const q = askProjectMemberQuery(b.project_id);
-      const rows = await this.db.tx.$queryRawUnsafe<{ ok: boolean }[]>(q.text, ...q.values);
-      assertAskProjectMember(rows[0]?.ok === true);
-    }
+    if (b.project_id) await assertAskProjectScope(this.db.tx, b.project_id);
     const caps = await this.assertContract(b.question);
     let queued: Record<string, unknown>;
     try {

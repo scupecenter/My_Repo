@@ -11,7 +11,7 @@ import { AiReaderService, kindParam, type AiRecordView } from "./ai-reader.servi
 import { redactText } from "./ai.client";
 import type { AiSource } from "./ai-features.service";
 import { applyContext, askContextBody, buildBundle, clarificationFor, type AskBundle, type AskContext } from "./ai-ask-bundle";
-import { ASK_MAX_QUESTION_CHARS, askAuditContext, askProjectMemberQuery, askProjectScopeQuery, assertAskEnabled, assertAskProjectMember, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps, type AskCaps } from "../ask/ask-contract";
+import { ASK_MAX_QUESTION_CHARS, askAuditContext, askProjectRecordKeys, assertAskEnabled, assertAskProjectScope, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps, type AskCaps } from "../ask/ask-contract";
 import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProgress, trainingServeGate } from "./training-sandbox";
 
 const askBody = z
@@ -184,17 +184,13 @@ export class AiAskService {
 
   /** PMO39: the named project exists and the caller is a member (or System Admin), else the one 403. */
   private async assertProjectScope(projectId: string): Promise<void> {
-    const q = askProjectMemberQuery(projectId);
-    const rows = await this.db.tx.$queryRawUnsafe<{ ok: boolean }[]>(q.text, ...q.values);
-    assertAskProjectMember(rows[0]?.ok === true);
+    await assertAskProjectScope(this.db.tx, projectId);
   }
 
   /** PMO39: keep only the records that belong to the project (global kinds never pass). */
   private async scopeToProject<T extends { kind: string; id: string }>(projectId: string, records: T[]): Promise<T[]> {
     if (!records.length) return records;
-    const q = askProjectScopeQuery(projectId, records.map((r) => r.id));
-    const rows = await this.db.tx.$queryRawUnsafe<{ k: string }[]>(q.text, ...q.values);
-    return filterToAskProjectScope(records, new Set(rows.map((r) => r.k)));
+    return filterToAskProjectScope(records, await askProjectRecordKeys(this.db.tx, projectId, records));
   }
 
   /** AI-11.01: approved simulation training modules for the caller, behind
