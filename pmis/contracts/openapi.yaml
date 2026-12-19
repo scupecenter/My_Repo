@@ -4103,6 +4103,8 @@ paths:
           headers:
             Location:
               schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
     post:
       tags: [integrations]
       operationId: integrationOauthCallback
