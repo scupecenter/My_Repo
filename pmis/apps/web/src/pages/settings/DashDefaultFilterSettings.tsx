@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui';
 import { DASH_DEFAULT_FILTER_SEED } from '@/api/dashDefaultFilter';
 import { DashSwitchSettings } from './DashSwitchSettings';
 
@@ -12,5 +13,7 @@ export function DashDefaultFilterSettings() {
       seed={DASH_DEFAULT_FILTER_SEED}
       fields={[{ key: 'enabled', testidSuffix: 'enabled' }, { key: 'banner', testidSuffix: 'banner' }]}
     />
+          <Button type="button" className="btn-accent" data-testid="ddf-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</Button>
+          <Button type="button" data-testid="ddf-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</Button>
   );
 }

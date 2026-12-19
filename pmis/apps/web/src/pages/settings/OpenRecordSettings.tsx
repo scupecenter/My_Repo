@@ -6,6 +6,7 @@ import { profilePreviewOn, setProfilePreview } from '@/lib/profilePreview';
 import { SwitchRow } from '@/components/SwitchRow';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { useOpenRecordMode } from '@/lib/openRecordPref';
+import { Switch } from '@/components/ui';
 
 /**
  * Administration > Settings > Screens > Records (decision V5): where a register record opens when its row is clicked — in the
@@ -35,6 +36,9 @@ export function OpenRecordSettings() {
       <SwitchRow label={t('availability.label')} hint={t('availability.note')} checked={avail} def={true} testid="availability-switch" onChange={(on) => { setAvailability(on); setAvail(on); }} />
       <SwitchRow label={t('roles.meaning_label')} hint={t('roles.meaning_note')} checked={meaning} def={true} testid="role-meaning-switch" onChange={(on) => { setRoleMeaning(on); setMeaning(on); }} />
       <SwitchRow label={t('profiles.preview_label')} hint={t('profiles.preview_note')} checked={pprev} def={true} testid="profile-preview-switch" onChange={(on) => { setProfilePreview(on); setPprev(on); }} />
+      <Switch label={t('availability.label')} description={t('availability.note')} checked={avail} data-testid="availability-switch" onChange={(e) => { setAvailability(e.target.checked); setAvail(e.target.checked); }} />
+      <Switch label={t('roles.meaning_label')} description={t('roles.meaning_note')} checked={meaning} data-testid="role-meaning-switch" onChange={(e) => { setRoleMeaning(e.target.checked); setMeaning(e.target.checked); }} />
+      <Switch label={t('profiles.preview_label')} description={t('profiles.preview_note')} checked={pprev} data-testid="profile-preview-switch" onChange={(e) => { setProfilePreview(e.target.checked); setPprev(e.target.checked); }} />
     </section>
   );
 }

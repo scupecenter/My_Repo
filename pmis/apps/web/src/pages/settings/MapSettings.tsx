@@ -16,6 +16,7 @@ import { isGoogleApiKeyShape } from '@/lib/googleMaps';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { CoordsCheck } from '@/components/CoordsCheck';
 import { FieldErr } from './Calendar';
+import { Switch } from '@/components/ui';
 
 const ZOOMS: { key: 'min_zoom' | 'max_zoom' | 'default_zoom'; min: number; max: number }[] = [
   { key: 'min_zoom', min: 0, max: 19 }, { key: 'max_zoom', min: 0, max: 19 }, { key: 'default_zoom', min: 0, max: 19 },
@@ -66,6 +67,7 @@ export function MapSettings() {
         <div><h2 className="font-bold">{t('maps.title')}</h2><p className="text-sm text-mute">{t('maps.note')}</p></div>
         <SaveModelNote model="button" />
         <SwitchRow label={t('maps.enabled')} checked={v.enabled} disabled={!can} testid="maps-enabled" def={MAP_SEED.enabled} onChange={(on) => setF({ ...v, enabled: on })} />
+        <Switch label={t('maps.enabled')} disabled={!can} data-testid="maps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
         <label className="block text-sm">
           <span className="font-semibold">{t('maps.tile_source')}</span>
           <select className="input mt-1" disabled={!can} data-testid="maps-tile-source" value={v.tile_source} onChange={(e) => setF({ ...v, tile_source: e.target.value as UiMap['tile_source'] })}>

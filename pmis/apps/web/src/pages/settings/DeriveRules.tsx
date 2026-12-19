@@ -66,6 +66,7 @@ export function DeriveRulesScreen() {
           </label>
           {r.link_field && (
             <SwitchRow label={t('deriveRules.site_fallback')} checked={r.site_fallback === true} testid={`derive-fallback-${i}`} onChange={(on) => edit(i, { site_fallback: on })} />
+            <Switch label={t('deriveRules.site_fallback')} data-testid={`derive-fallback-${i}`} checked={r.site_fallback === true} onChange={(e) => edit(i, { site_fallback: e.target.checked })} />
           )}
           <button type="button" className="btn btn-ghost text-sm" data-testid={`derive-remove-${i}`} onClick={() => setDraft(cur.filter((_, j) => j !== i))}><X size={14} />{t('deriveRules.remove')}</button>
         </fieldset>

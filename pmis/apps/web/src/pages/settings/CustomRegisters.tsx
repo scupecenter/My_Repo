@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useCreateCustomRegister, useCustomRegisters, useEnableCustomRegister, useUpdateCustomRegister, type CustomRegister } from '@/api/customRegisters';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui';
 import { LoadingSkeleton } from '@/components/States';
 
 type Dlg = { k: 'create' } | { k: 'rename'; r: CustomRegister } | { k: 'enable'; r: CustomRegister } | { k: 'hide'; r: CustomRegister };
@@ -93,6 +94,8 @@ export function CustomRegisters() {
         <label className="block text-sm">{t('custreg.name_ar')}<input className="input mt-1 w-full" dir="rtl" data-testid="custreg-name-ar" value={nameAr} maxLength={80} onChange={(e) => setNameAr(e.target.value)} /></label>
         <SwitchRow label={t('custreg.site_scoped')} checked={siteScoped} testid="custreg-site-scoped" onChange={(on) => setSiteScoped(on)} />
         {siteScoped && <SwitchRow label={t('custreg.multiple')} checked={multiple} testid="custreg-multiple" onChange={(on) => setMultiple(on)} />}
+        <Switch label={t('custreg.site_scoped')} data-testid="custreg-site-scoped" checked={siteScoped} onChange={(e) => setSiteScoped(e.target.checked)} />
+        {siteScoped && <Switch label={t('custreg.multiple')} data-testid="custreg-multiple" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} />}
         <p className="text-xs text-mute">{t('custreg.key_note')}</p>
       </FormDialog>
 

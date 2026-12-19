@@ -9,6 +9,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Button } from '@/components/ui';
 import { LoadingSkeleton } from '@/components/States';
 
 /**
@@ -36,8 +37,8 @@ export function DashPrintSettings() {
       <FieldErr errs={errs} path="/sections/dash_print/filter_header" />
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="dpr-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
-          <button type="button" className="btn" data-testid="dpr-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+          <Button type="button" className="btn-accent" data-testid="dpr-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</Button>
+          <Button type="button" data-testid="dpr-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</Button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="dpr-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (

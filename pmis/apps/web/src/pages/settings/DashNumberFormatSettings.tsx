@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui';
 import { DASH_NUMBER_FORMAT_SEED } from '@/api/dashNumberFormat';
 import { DashSwitchSettings } from './DashSwitchSettings';
 
@@ -12,5 +13,7 @@ export function DashNumberFormatSettings() {
       seed={DASH_NUMBER_FORMAT_SEED}
       fields={[{ key: 'grouping', testidSuffix: 'grouping' }, { key: 'arabic_digits', testidSuffix: 'arabic-digits' }]}
     />
+          <Button type="button" className="btn-accent" data-testid="dnf-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</Button>
+          <Button type="button" data-testid="dnf-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</Button>
   );
 }
