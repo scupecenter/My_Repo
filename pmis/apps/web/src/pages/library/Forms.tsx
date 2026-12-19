@@ -56,7 +56,7 @@ export function LibraryForms() {
       {!forms.data ? <QueryFallback queries={[forms]} /> : !all.length ? <EmptyState testid="lib-forms-empty" title={t('lib.no_forms')} hint={forms.data.can_configure ? t('lib.settings_note') : undefined} /> : (
         <StandardTable<Row> screen="library-forms" testid="lib-forms" cols={cols} rows={items.map((f, i) => ({ f, i }))}
           rowId={({ f }) => `${f.kind}-${f.id}`} rowTestId={({ f }) => `lib-form-${f.code}`} rowAttrs={({ f }) => ({ 'data-kind': f.kind })}
-          noun="items" exportName="library-forms" query={q} onQuery={(v) => setParam({ q: v })} searchTestId="lib-forms-search"
+          noun="items" exportName="library-forms" query={q} onQuery={(v) => setParam({ q: v })} searchTestId="lib-forms-search" total={all.length} filteredTotal={items.length}
           views={<SavedViews<Record<string, unknown>> screen="library-forms" value={{ q }} empty={{ q: '' }} onApply={(v) => setParam({ q: String(v.q ?? '') })} />} />
       )}
       {open && <GenerateDialog key={open.id} form={open} initialSite={siteParam && siteCode ? { id: siteParam, site_code: siteCode, name: null } : null} onClose={() => setParam({ form: '', site: '', site_code: '' })} />}
