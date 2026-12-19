@@ -267,6 +267,31 @@ describe('integration framework doors (9991, database)', () => {
     expect(types).toContain('secret_cleared');
   });
 
+  it('delete connection button: row, secret and tokens are removed; viewer and unknown key refused', async () => {
+    const { api } = await adminApi(app, db);
+    const v = await viewer();
+    const dkey = `${KEY}-delete`;
+    const saved = await api.call('put', '/settings/integrations/connections', {
+      key: dkey, provider: 'generic', display_name: 'Delete me', enabled: true,
+      auth_type: 'api_key', config: { base_url: 'https://delete.example' }, secret: 'delete-secret', reason,
+    });
+    expect(saved.status).toBe(200);
+    expect((await v.call('post', `/settings/integrations/connections/${dkey}/delete`, { reason })).status).toBe(403);
+    expect((await api.call('post', '/settings/integrations/connections/no-such-key/delete', { reason })).status).toBe(404);
+    const deleted = await api.call('post', `/settings/integrations/connections/${dkey}/delete`, { reason });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body).toMatchObject({ key: dkey, deleted: true });
+    expect(JSON.stringify(deleted.body)).not.toContain('delete-secret');
+    const row = await db.query('SELECT id FROM intfw_connections WHERE key = $1', [dkey]);
+    expect(row.rows).toHaveLength(0);
+    const list = await api.call('get', '/settings/integrations/connections');
+    expect((list.body.items as { key: string }[]).map((c) => c.key)).not.toContain(dkey);
+    expect((await api.call('post', `/settings/integrations/connections/${dkey}/delete`, { reason })).status).toBe(404);
+    const audit = await db.query(
+      "SELECT count(*)::int AS n FROM audit_log WHERE action = 'intfw_connection_deleted' AND entity_id = $1", [dkey]);
+    expect(audit.rows[0].n).toBe(1);
+  });
+
   it('adoption: a main connector (release) stores its secret in the vault and tests/rotates through the framework, no duplicate entry', async () => {
     // Release is the adoption kind on purpose: no sibling suite drives it, and it is enabled by
     // default, so this test never flips a shared kind other parallel suites depend on (the scim
@@ -330,6 +355,15 @@ describe('integration framework doors (9991, database)', () => {
       const extCleared = await db.query("SELECT enabled, secret_enc FROM ext_integration_settings WHERE kind = 'release'");
       expect(extCleared.rows[0].enabled).toBe(false);
       expect(extCleared.rows[0].secret_enc).toBeNull();
+      // Delete removes the mirror and leaves the connector cleared + disabled: nothing revives it.
+      const deleted = await api.call('post', '/settings/integrations/connections/release/delete', { reason });
+      expect(deleted.status).toBe(200);
+      expect(deleted.body).toMatchObject({ key: 'release', deleted: true });
+      const mirrorGone = await db.query("SELECT id FROM intfw_connections WHERE key = 'release'");
+      expect(mirrorGone.rows).toHaveLength(0);
+      const extDeleted = await db.query("SELECT enabled, secret_enc FROM ext_integration_settings WHERE kind = 'release'");
+      expect(extDeleted.rows[0].enabled).toBe(false);
+      expect(extDeleted.rows[0].secret_enc).toBeNull();
     } finally {
       const restored = await api.call('put', '/settings/integrations/external/release', {
         enabled: true, config: {}, clear_secret: true, reason,
