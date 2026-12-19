@@ -120,7 +120,7 @@ export const usePmoReconciliation = (asOf?: string) =>
 /**
  * Central Financial Hub of the PMO (database contract 12323_pmo_financial_hub.sql, literally):
  * an allocation caps one project against one funding source, and only a user holding an
- * active FINANCIAL_ADVISOR assignment gives expense money out of an allocation, within the
+ * active FIN_ADVISOR assignment gives expense money out of an allocation, within the
  * allocation cap and the funding source balance. Settings, data entry and activation only:
  * the advisor position is assigned in Settings > Screens > Finance hub, allocations and
  * giving are entered on the Finance hub page, and every write needs a reason and is audited.
@@ -280,7 +280,7 @@ export function useDisbursePmoHubAllocation() {
 export const usePmoHubAdvisor = () =>
   useQuery({ queryKey: ["pmoHubAdvisor"], queryFn: () => api.get<PmoHubAdvisor>("/pmo-finance/hub/advisor") });
 
-/** Assign the FINANCIAL_ADVISOR position with an explicitly named scope (admin only). */
+/** Assign the FIN_ADVISOR position with an explicitly named scope (admin only). */
 export function useAssignPmoHubAdvisor() {
   const qc = useQueryClient();
   return useMutation<PmoHubAdvisorAssignResult, ApiError, PmoHubAdvisorAssignInput>({
