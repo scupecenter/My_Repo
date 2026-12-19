@@ -87,31 +87,13 @@ export class SiteMasterColumnsController {
 
   @Post(':ord/deactivate')
   @HttpCode(200)
-  async deactivate(
-    @Auth() auth: AuthContext,
-    @Param('ord') ord: string,
-    @Headers('if-match') ifMatch: string | undefined,
-    @Body() body: unknown,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<Json> {
-    return this.tag(
-      res,
-      await this.cols.setActive(auth, ord, ifMatch, body, false),
-    );
+  async deactivate(@Auth() auth: AuthContext, @Param('ord') ord: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.cols.setActive(auth, ord, ifMatch, body, false));
   }
 
   @Post(':ord/reactivate')
   @HttpCode(200)
-  async reactivate(
-    @Auth() auth: AuthContext,
-    @Param('ord') ord: string,
-    @Headers('if-match') ifMatch: string | undefined,
-    @Body() body: unknown,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<Json> {
-    return this.tag(
-      res,
-      await this.cols.setActive(auth, ord, ifMatch, body, true),
-    );
+  async reactivate(@Auth() auth: AuthContext, @Param('ord') ord: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.cols.setActive(auth, ord, ifMatch, body, true));
   }
 }

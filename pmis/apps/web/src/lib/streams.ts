@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import type { Stream, StreamStatus, ViewRef } from '@/api/types';
 
 /**
- * Default streams (CLAUDE.md "Site Register and streams"). The API sends the real list in `streams[]`; this one only
+ * Default streams (owner-answers-2026-11-04.md "Site Register and streams"). The API sends the real list in `streams[]`; this one only
  * keeps the sub-section tabs on screen before the first answer or when the caller sees no site.
  */
 export const DEFAULT_STREAMS: Stream[] = [

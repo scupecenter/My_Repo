@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { Eye, EyeOff, Pencil, Plus, Power } from 'lucide-react';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useState } from 'react';
@@ -6,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useCreateCustomRegister, useCustomRegisters, useEnableCustomRegister, useUpdateCustomRegister, type CustomRegister } from '@/api/customRegisters';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { LoadingSkeleton } from '@/components/States';
 
 type Dlg = { k: 'create' } | { k: 'rename'; r: CustomRegister } | { k: 'enable'; r: CustomRegister } | { k: 'hide'; r: CustomRegister };
 
@@ -76,6 +79,7 @@ export function CustomRegisters() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-bold">{t('custreg.title')}</h2>
+          <SaveModelNote model="button" />
           <p className="text-sm text-mute">{t('custreg.note')}</p>
           {lim && <p className="text-xs text-mute" data-testid="custreg-limit">{t('custreg.limit', { active: lim.active, max: lim.max })}</p>}
         </div>
@@ -83,7 +87,7 @@ export function CustomRegisters() {
           <Plus size={14} aria-hidden /> {t('custreg.new')}
         </button>
       </div>
-      {q.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : items.length === 0 ? (
+      {q.isLoading ? <LoadingSkeleton rows={3} /> : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="custreg-empty">{t('custreg.empty')}</p>
       ) : (
         <StandardTable<(typeof items)[number]> screen="custom-registers" testid="custreg-table" cols={crCols} rows={items} rowId={(r) => r.register_key} rowTestId={(r) => `custreg-row-${r.register_key}`} noun="items" exportName="custom-registers" />
@@ -93,8 +97,8 @@ export function CustomRegisters() {
         onSubmit={(reason) => void run(() => create.mutateAsync({ name_en: nameEn.trim(), name_ar: nameAr.trim() || null, site_scoped: siteScoped, multiple_per_site: siteScoped ? multiple : true, reason }), t('custreg.created'))}>
         <label className="block text-sm">{t('custreg.name_en')}<input className="input mt-1 w-full" data-testid="custreg-name-en" value={nameEn} maxLength={80} onChange={(e) => setNameEn(e.target.value)} /></label>
         <label className="block text-sm">{t('custreg.name_ar')}<input className="input mt-1 w-full" dir="rtl" data-testid="custreg-name-ar" value={nameAr} maxLength={80} onChange={(e) => setNameAr(e.target.value)} /></label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="custreg-site-scoped" checked={siteScoped} onChange={(e) => setSiteScoped(e.target.checked)} /> {t('custreg.site_scoped')}</label>
-        {siteScoped && <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="custreg-multiple" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} /> {t('custreg.multiple')}</label>}
+        <SwitchRow label={t('custreg.site_scoped')} checked={siteScoped} testid="custreg-site-scoped" onChange={(on) => setSiteScoped(on)} />
+        {siteScoped && <SwitchRow label={t('custreg.multiple')} checked={multiple} testid="custreg-multiple" onChange={(on) => setMultiple(on)} />}
         <p className="text-xs text-mute">{t('custreg.key_note')}</p>
       </FormDialog>
 

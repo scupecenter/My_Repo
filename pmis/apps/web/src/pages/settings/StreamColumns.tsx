@@ -8,6 +8,7 @@ import { StandardTable, type StdCol } from '@/components/StandardTable';
 import type { ColCtx } from './studio/studioCtx';
 import { useAsk } from './studio/studioCtx';
 import { colName, Dialogs, RowActions, type Dlg } from './studio/StudioColumns';
+import { LoadingSkeleton } from '@/components/States';
 
 /** The six Site Master streams the Columns page lists (the Dismantle menu is a register of its own and is listed with the registers). */
 export const STREAM_MENUS = ['design_acq', 'sow', 'cw', 'te', 'hoto', 'om'] as const;
@@ -44,7 +45,7 @@ export function StreamColumns({ menu }: { menu: StreamMenu }) {
     <div className="space-y-2" data-testid={`stream-columns-${menu}`}>
       <p className="text-sm text-mute">{t('regcols.stream_note', { stream: t(`studio.columns.menu_${menu}`) })}{' '}
         <Link to="/admin/settings/workflow/editor" className="text-accentText underline" data-testid="stream-columns-add">{t('regcols.stream_add')}</Link></p>
-      {q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
+      {q.isLoading && <LoadingSkeleton rows={3} />}
       {q.isError && <p role="alert" className="text-lateInk">{forbidden ? t('studio.columns.no_access') : t('errors.generic')}</p>}
       {q.data && (
         <StandardTable<(typeof cols)[number]> screen="stream-columns" testid="stream-columns-table" cols={scols} rows={cols} rowId={(x) => String(x.ord)} rowTestId={(x) => `stream-col-row-${x.letter}`} rowAttrs={(x) => ({ 'data-active': String(x.is_active) })} noun="items" exportName="stream-columns" />

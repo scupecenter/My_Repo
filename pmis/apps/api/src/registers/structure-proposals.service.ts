@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import ExcelJS from 'exceljs';
+import { Prisma } from '../generated/prisma/client';
+import { auditExcelSurface, createExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -11,10 +11,13 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { guardXlsx, normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+import { DbDoorService } from '../platform/db-door';
+import { openWorkbook } from '../imports/import-runner';
+import { excelAuditContext } from '../imports/excel-security';
+import { verifyTemplateIdentity } from '../imports/excel-identity';
 import { readStructureSheet, StructureSheetError, STRUCTURE_SHEET, writeDifferences } from '../templates/structure-sheet';
-import { TPL_SHEET } from '../templates/templates.service';
-import type { UploadedFile } from '../templates/upload.interceptor';
+import { TPL_SHEET } from '../common/template-sheets';
+import type { UploadedFile } from '../imports/upload.interceptor';
 
 type Json = Record<string, unknown>;
 
@@ -35,7 +38,7 @@ const policyBody = z.object({
  */
 @Injectable()
 export class StructureProposalsService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService, private readonly syslog: SyslogService) {}
+  constructor(private readonly db: DbService, private readonly dbDoor: DbDoorService, private readonly access: AccessService, private readonly stepUp: StepUpService, private readonly syslog: SyslogService) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
     await this.db.tx.$executeRaw`SAVEPOINT struct_prop`;
@@ -85,7 +88,8 @@ export class StructureProposalsService {
   }
 
   private async reject(auth: AuthContext, requestId: string | undefined, why: string, detail: string, ctx: Json): Promise<never> {
-    await this.syslog.write('warn', `structure upload rejected: ${why}`, { reason: why, detail, ...ctx }, auth.user.id, requestId, 'template-check');
+    const audit = excelAuditContext('rejected', { reason: why, detail, ...ctx });
+    if (audit) await this.syslog.write('warn', `structure upload rejected: ${why}`, audit, auth.user.id, requestId, 'template-check');
     throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: why }, commit: true });
   }
 
@@ -95,21 +99,12 @@ export class StructureProposalsService {
     const body = parse(uploadBody, rawBody ?? {});
     if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the edited template as the form field "file".' }]);
     const ctx: Json = { file_name: file.originalname.slice(0, 200), size: file.size };
-    const guard = guardXlsx(file.originalname, file.buffer);
-    if (!guard.ok) return this.reject(auth, requestId, guard.reason ?? 'not_xlsx', guard.detail ?? 'The file is not accepted.', ctx);
-    let wb = new ExcelJS.Workbook();
-    try {
-      await wb.xlsx.load(file.buffer as unknown as ExcelJS.Buffer);
-    } catch {
-      const repacked = normalizeSpreadsheetPrefixes(file.buffer);
-      try {
-        if (!repacked || !guardXlsx(file.originalname, repacked).ok) throw new Error('unreadable');
-        wb = new ExcelJS.Workbook();
-        await wb.xlsx.load(repacked as unknown as ExcelJS.Buffer);
-      } catch {
-        return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as an Excel workbook.', ctx);
-      }
-    }
+    const wb = await openWorkbook(file, (code, detail) => this.reject(auth, requestId, code, detail, ctx), {
+      guardFallback: 'The file is not accepted.',
+      gate: { userId: auth.user.id, source: 'structure-upload' },
+      onGateVerdict: (v) => { Object.assign(ctx, { scan_status: v.scan_status }); },
+      unreadable: 'The file could not be read as a spreadsheet workbook.',
+    });
     const tpl = wb.worksheets.find((w) => w.name === TPL_SHEET);
     if (!tpl) return this.reject(auth, requestId, 'tpl_missing', 'This file is not a Workspace template: the hidden _tpl sheet is missing. Download the template from the system.', ctx);
     const kv = new Map<string, string>();
@@ -128,6 +123,10 @@ export class StructureProposalsService {
     } catch (e) {
       if (e instanceof StructureSheetError) return this.reject(auth, requestId, e.code, e.message, { ...ctx, template_id: templateId });
       throw e;
+    }
+    const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+    if (identity.status === 'invalid' || identity.status === 'missing') {
+      return this.reject(auth, requestId, 'identity_signature_invalid', identity.detail, { ...ctx, identity_status: identity.status });
     }
     return this.door(Prisma.sql`SELECT admin_structure_proposal_create(${registerKey}::text, ${JSON.stringify(rows)}::jsonb, ${body.reason}::text, 'excel'::text, ${version}::integer) AS r`);
   }
@@ -155,9 +154,11 @@ export class StructureProposalsService {
   /** The differences of a proposal as an .xlsx, for the people who prefer to review in Excel. */
   async differences(id: string): Promise<{ buffer: Buffer; fileName: string }> {
     const p = (await this.get(id)) as unknown as { register_key: string; items: Parameters<typeof writeDifferences>[1] };
-    const wb = new ExcelJS.Workbook();
-    wb.creator = 'GSDN Workspace';
+    const wb = createExcelWorkbook('structure-proposals');
+    wb.creator = 'Sham EPM';
     writeDifferences(wb, p.items);
-    return { buffer: Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer), fileName: `structure-differences-${p.register_key}.xlsx` };
+    const buffer = await writeExcelWorkbookBuffer('structure-proposals', wb);
+    await auditExcelSurface(this.dbDoor, 'structure-proposals', 'produced', { register_key: p.register_key }, buffer);
+    return { buffer, fileName: `structure-differences-${p.register_key}.xlsx` };
   }
 }
