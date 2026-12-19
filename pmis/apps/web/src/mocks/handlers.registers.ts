@@ -720,6 +720,14 @@ export const registerHandlers = [
     b.status = 'undone'; b.version += 1; save();
     return HttpResponse.json({ ...toBatch(b), outcome: { voided: 0, corrected: 0, held: [] } }, { headers: { ETag: `"${b.version}"` } });
   }),
+  http.post(`${B}/import-batches/:id/undo-run`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = R().batches.find((x) => x.id === params.id);
+    if (!b) return problem(404, 'not_found', 'Batch not found');
+    const body = (await request.json().catch(() => ({}))) as { reason?: string };
+    if (!body.reason || body.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters.');
+    return HttpResponse.json({ batch_id: b.id, discarded: false, voided: 0, restore_submitted: 0, left: [] });
+  }),
   http.post(`${B}/import-batches/:id/decisions`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const b = R().batches.find((x) => x.id === params.id);
