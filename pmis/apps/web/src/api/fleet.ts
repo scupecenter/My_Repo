@@ -88,3 +88,20 @@ export const useEscalateTrip = () => {
     onSettled: () => void qc.invalidateQueries({ queryKey: ['field-trip-status'] }),
   });
 };
+
+/** PMO-central fleet report (12430): allocation by project, utilisation, overdue returns. */
+export type FleetPmoProject = {
+  project_id?: string | null; project_code?: string | null; bookings: number; vehicle_days: number;
+  waiting_vehicle: number; on_trip: number; returned: number; overdue: number;
+};
+export type FleetPmoReport = {
+  owner: 'PMO'; dispatcher_role: string; from: string; to: string; vehicles: number;
+  booked_vehicle_days: number; utilisation_percent: number;
+  by_project: FleetPmoProject[];
+  overdue_returns: { booking_id: string; vehicle_id?: string | null; project_id?: string | null; project_code?: string | null; site_id?: string | null; engineer_user_id?: string | null; to_date: string; booking_state: string }[];
+};
+export const useFleetPmoReport = (q: { from?: string; to?: string } = {}) =>
+  useQuery({
+    queryKey: ['fleet-pmo-report', q],
+    queryFn: () => api.get<FleetPmoReport>('/fleet/pmo-report', { query: { ...q } }),
+  });
