@@ -6,7 +6,7 @@ import type { components } from './schema';
 type S = components['schemas'];
 export type Label = S['Label'];
 export type LabelColour = S['LabelColour'];
-export type LabelKind = 'site' | 'register_record' | 'task' | 'document';
+export type LabelKind = 'site' | 'register_record' | 'task' | 'document' | 'snag' | 'issue' | 'warehouse_item';
 export type LabelLinkRow = { ref_id: string; context: string | null; label_ids: string[] };
 export const LABEL_COLOURS: LabelColour[] = ['red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'];
 
