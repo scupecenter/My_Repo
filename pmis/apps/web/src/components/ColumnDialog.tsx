@@ -7,6 +7,7 @@ import { useRegisterDefs } from '@/api/registers';
 import { ApiError } from '@/api/client';
 import type { RegisterColumn, RegisterColumnCreate, RegisterColumnPatch, RegisterColumnType, RegisterSection } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { Combobox } from '@/components/Combobox';
 import { useToast } from '@/components/Toast';
 import { parseFormula } from '../lib/columnFormula';
 
@@ -147,10 +148,8 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           <div className="sm:col-span-2" data-testid="col-link-box">
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-link-on" checked={linkOn} disabled={type !== 'text'} onChange={(e) => { setLinkOn(e.target.checked); if (!e.target.checked) setLinkTo(''); }} />{t('regcols.link_on')}</label>
             {linkOn && (
-              <select className="input mt-1" data-testid="col-link-to" aria-label={t('regcols.link_target')} value={linkTo} onChange={(e) => setLinkTo(e.target.value)}>
-                <option value="">{t('regcols.link_target')}</option>
-                {(regDefs.data ?? []).filter((d) => d.register_key !== registerKey).map((d) => <option key={d.register_key} value={d.register_key}>{(i18n.language === 'ar' && d.name_ar) || d.name_en}</option>)}
-              </select>
+              <Combobox testid="col-link-to" label={t('regcols.link_target')} placeholder={t('regcols.link_target')} emptyText={t('picker.none')} value={linkTo} width="w-full"
+                options={(regDefs.data ?? []).filter((d) => d.register_key !== registerKey).map((d) => ({ id: d.register_key, label: (i18n.language === 'ar' && d.name_ar) || d.name_en }))} onChange={setLinkTo} />
             )}
             <p className="mt-1 text-xs text-mute">{t('regcols.link_note')}</p>
           </div>
@@ -171,9 +170,8 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
             <label className="flex items-center gap-1"><input type="radio" name="col-list-mode" data-testid="col-list-new" checked={newList} onChange={() => setNewList(true)} />{t('regcols.list_new')}</label>
           </div>
           {!newList
-            ? <select className="input" aria-label={t('regcols.list_existing')} data-testid="col-list-pick" value={catalogue} onChange={(e) => setCatalogue(e.target.value)}>
-                <option value="">{t('regcols.list_pick')}</option>{(lists.data ?? []).map((c) => <option key={c.code} value={c.code}>{(i18n.language === 'ar' && c.name_ar) || c.name_en}</option>)}
-              </select>
+            ? <Combobox testid="col-list-pick" label={t('regcols.list_existing')} placeholder={t('regcols.list_pick')} emptyText={t('picker.none')} value={catalogue}
+                options={(lists.data ?? []).map((c) => ({ id: c.code, label: (i18n.language === 'ar' && c.name_ar) || c.name_en }))} onChange={setCatalogue} />
             : <>
                 <input className="input" data-testid="col-list-name" aria-label={t('regcols.list_name')} placeholder={t('regcols.list_name')} value={listName} onChange={(e) => setListName(e.target.value)} />
                 <textarea className="input min-h-20" data-testid="col-list-values" aria-label={t('regcols.list_values')} placeholder={t('regcols.list_values')} value={listValues} onChange={(e) => setListValues(e.target.value)} />
