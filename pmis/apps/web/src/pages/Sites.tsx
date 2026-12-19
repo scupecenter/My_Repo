@@ -39,7 +39,8 @@ import { SitesBoard, SWIMLANES, type Swimlane } from '@/components/SitesBoard';
 import { SitesCalendar } from '@/components/SitesCalendar';
 import { SitesTimeline } from '@/components/SitesTimeline';
 import { useVirtual } from '@/components/useVirtual';
-import { SITE_MASTER_MASTER, SITE_MASTER_NAV } from '@/lib/siteMasterMenus';
+import { SITE_MASTER_MASTER, SITE_MASTER_NAV, siteHubName } from '@/lib/siteMasterMenus';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { fmtDate } from '@/lib/time';
 import { DEFAULT_STREAMS, DEFAULT_VIEWS, DISMANTLE_CODE, isRealStream, statusOf, streamName, viewName } from '@/lib/streams';
 import { useFixedListCodes } from '@/api/lists';
@@ -70,6 +71,7 @@ export function Sites() {
 
 function SitesList() {
   const STATUSES = useFixedListCodes('SiteStatus', STATUSES_FALLBACK);
+  const hubNames = useUiFeatures().site_hub?.names;
   const { t, i18n } = useTranslation();
   const [sp, setSp] = useSearchParams();
   const stream = sp.get('stream') ?? '';
@@ -167,7 +169,7 @@ function SitesList() {
     { id: 'board', label: t('board.board'), hint: t('view.board_hint'), icon: <Columns3 size={14} />, testid: 'sites-layout-board' },
     { id: 'timeline', label: t('timeline.title'), hint: t('timeline.view_hint'), icon: <CalendarRange size={14} />, testid: 'sites-layout-timeline' },
     { id: 'calendar', label: t('calview.title'), hint: t('view.calendar_hint'), icon: <CalendarDays size={14} />, testid: 'sites-layout-calendar' },
-    { id: 'hub', label: t('siteHub.title'), hint: t('siteHub.hint'), icon: <LayoutList size={14} />, testid: 'sites-layout-hub' },
+    { id: 'hub', label: siteHubName(hubNames, 'hub', i18n.language === 'ar'), hint: t('siteHub.hint'), icon: <LayoutList size={14} />, testid: 'sites-layout-hub' },
     { id: 'map', label: t('sites.map'), hint: t('view.map_hint'), icon: <MapIcon size={14} />, testid: 'sites-layout' },
   ];
   const applyView = (id: string) => setParams({ layout: id === 'list' ? '' : id, sel: '' });
@@ -196,7 +198,7 @@ function SitesList() {
   const viewRef = view ? (viewsQ.data ?? DEFAULT_VIEWS).find((x) => x.code === view) : undefined;
   const streamRef = stream ? (streamsQ.data?.length ? streamsQ.data : DEFAULT_STREAMS).find((x) => x.code === stream) : undefined;
   const navSection = section && section !== SITE_MASTER_MASTER ? SITE_MASTER_NAV.find((m) => m.key === section) : undefined;
-  const sectionName = navSection ? (i18n.language === 'ar' ? navSection.ar : navSection.en) : '';
+  const sectionName = navSection ? siteHubName(hubNames, navSection.key, i18n.language === 'ar') : '';
   const subMenu = view ? (viewRef ? viewName(i18n.language, viewRef) : view) : streamRef ? streamName(t, i18n.language, streamRef) : sectionName;
   const real = !!stream && isRealStream(stream, streamsQ.data); // Dismantle has no API stream yet: nothing is fetched for it
   const dismantle = stream === DISMANTLE_CODE && !real;

@@ -2938,7 +2938,7 @@ export const settingsHandlers = [
           else if ((o.recent_max as number) < 1 || (o.recent_max as number) > 50) errs.push({ path: `${path}/recent_max`, code: 'out_of_range' });
         }
       } else if (name === 'site_hub') {
-        for (const k of Object.keys(o)) if (!['pinned', 'scopes', 'default_scopes', 'hidden_cols'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['pinned', 'scopes', 'default_scopes', 'hidden_cols', 'names'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (o.pinned !== undefined) {
           if (typeof o.pinned !== 'number' || !Number.isInteger(o.pinned) || o.pinned < 0) errs.push({ path: `${path}/pinned`, code: 'invalid' });
           else if (o.pinned > 6) errs.push({ path: `${path}/pinned`, code: 'out_of_range' });
@@ -2953,6 +2953,16 @@ export const settingsHandlers = [
           const v = o.hidden_cols;
           if (!Array.isArray(v) || v.some((x) => typeof x !== 'number' || !Number.isInteger(x) || x < 0 || x > 9999)) errs.push({ path: `${path}/hidden_cols`, code: 'invalid' });
           else if (v.length > 400) errs.push({ path: `${path}/hidden_cols`, code: 'out_of_range' });
+        }
+        if (o.names !== undefined) {
+          const v = o.names as { key?: unknown; en?: unknown; ar?: unknown }[];
+          const keys = ['hub', 'design_acq', 'sow', 'cw', 'te', 'hoto', 'dismantle', 'om'];
+          const badName = (x: { key?: unknown; en?: unknown; ar?: unknown }) => !x || typeof x !== 'object' || Array.isArray(x)
+            || Object.keys(x).some((k) => !['key', 'en', 'ar'].includes(k)) || !keys.includes(x.key as string)
+            || typeof x.en !== 'string' || x.en.trim().length < 1 || x.en.trim().length > 80
+            || typeof x.ar !== 'string' || x.ar.trim().length < 1 || x.ar.trim().length > 80;
+          if (!Array.isArray(v) || v.some(badName) || new Set(v.map((x) => x.key)).size !== v.length) errs.push({ path: `${path}/names`, code: 'invalid' });
+          else if (v.length > 8) errs.push({ path: `${path}/names`, code: 'out_of_range' });
         }
       } else if (name === 'charts') {
         for (const k of Object.keys(o)) if (k !== 'tones') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });

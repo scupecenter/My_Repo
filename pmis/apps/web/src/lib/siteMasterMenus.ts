@@ -23,3 +23,20 @@ export const SITE_MASTER_MASTER = 'master';
  * Dismantle value stays hidden without view on the dismantle module (site-master.service registerVisibility).
  */
 export const SITE_MASTER_SUBMENUS = SITE_MASTER_NAV.filter((m) => m.key !== SITE_MASTER_MASTER);
+
+/** One display name in the owner format of this file: a fixed key with its English and Arabic names. */
+export type SiteHubName = { key: string; en: string; ar: string };
+
+/**
+ * The names an admin may set in Settings > Screens > Interface (`ui.features` section `site_hub`, key `names`): the Site Hub itself (`hub`) and its seven
+ * sub-menus, in menu order, each in the same {key, en, ar} format as the menus above. These defaults are the names shown until an admin saves others;
+ * the keys never change, so routes, scopes and saved views keep working whatever the names are.
+ */
+export const SITE_HUB_NAMES: SiteHubName[] = [{ key: 'hub', en: 'Site Hub', ar: 'مركز المواقع' }, ...SITE_MASTER_SUBMENUS];
+
+/** The saved name of the Hub or one sub-menu in the interface language; a missing or blank saved name falls back to the default above. */
+export function siteHubName(names: readonly SiteHubName[] | undefined, key: string, ar: boolean): string {
+  const saved = names?.find((n) => n.key === key);
+  const dflt = SITE_HUB_NAMES.find((n) => n.key === key);
+  return (ar ? saved?.ar?.trim() || dflt?.ar : saved?.en?.trim() || dflt?.en) ?? key;
+}

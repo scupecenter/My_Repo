@@ -5,6 +5,7 @@ import { useMe } from '@/api/hooks';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { Avatar } from '@/components/Avatar';
 import { SiteHubEditor } from '@/components/SiteHubEditor';
+import { SITE_HUB_NAMES } from '@/lib/siteMasterMenus';
 import { DisplayExtrasCard } from '@/components/DisplayExtrasCard';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -278,7 +279,7 @@ export function InterfaceSettings() {
           <input type="number" min={1} max={50} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-records-recent-max" value={v.records?.recent_max ?? ''} onChange={(e) => set('records', { ...v.records, recent_max: Number(e.target.value) })} />
           <FieldErr errs={errs} path="/sections/records/recent_max" />
         </label>
-        <SiteHubEditor value={v.site_hub ?? {}} disabled={!can} onChange={(h) => setF({ ...v, site_hub: { pinned: h.pinned ?? 2, scopes: h.scopes ?? [], default_scopes: h.default_scopes ?? [], hidden_cols: h.hidden_cols ?? [] } })} />
+        <SiteHubEditor value={v.site_hub ?? {}} disabled={!can} onChange={(h) => setF({ ...v, site_hub: { pinned: h.pinned ?? 2, scopes: h.scopes ?? [], default_scopes: h.default_scopes ?? [], hidden_cols: h.hidden_cols ?? [], names: h.names ?? v.site_hub?.names ?? SITE_HUB_NAMES } })} />
         <FieldErr errs={errs} path="/sections/site_hub" />
         <fieldset className="border-0 p-0" disabled={!can}>
           <legend className="text-sm font-semibold">{t('ui.charts_tones')}</legend>

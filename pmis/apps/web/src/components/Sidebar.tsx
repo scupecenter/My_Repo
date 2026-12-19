@@ -8,7 +8,8 @@ import { ICONS, ICON_PROPS } from '@/lib/icons';
 import { loadPref, savePref } from '@/lib/localPref';
 import { headingIcon, headingName, keysOf, NO_PAGE_GROUPS, resolveLayout, type NavHead, type NavSub } from '@/lib/navLayout';
 import { applySidebarOverlay, sanitizeUiNav, type UiNav } from '@/lib/sidebarPrefs';
-import { SITE_MASTER_SUBMENUS } from '@/lib/siteMasterMenus';
+import { SITE_MASTER_SUBMENUS, siteHubName } from '@/lib/siteMasterMenus';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { NavLayoutEditor } from './NavLayoutEditor';
 import { SidebarRecords } from './SidebarRecords';
 import type { NavItem } from './navItems';
@@ -32,6 +33,7 @@ export function siteSelection(pathname: string, search: string): { stream: strin
 /** The seven Site Master sub-menus under "Site Master" (the Master parent is the entry itself), Dismantle included as project execution work. Each opens `/sites?section=`; in the Site Hub the same keys are the scope filter. */
 function SiteSubmenus({ onNavigate }: { onNavigate?: () => void }) {
   const { t, i18n } = useTranslation();
+  const hubNames = useUiFeatures().site_hub?.names;
   const loc = useLocation();
   const sel = siteSelection(loc.pathname, loc.search);
   const item = (testid: string, to: string, on: boolean, text: string) => (
@@ -40,7 +42,7 @@ function SiteSubmenus({ onNavigate }: { onNavigate?: () => void }) {
   );
   return (
     <div className="ms-6 border-s border-line ps-1" role="group" aria-label={t('siteMaster.menus')} data-testid="nav-site-master-menus">
-      {SITE_MASTER_SUBMENUS.map((m) => item(`nav-site-master-${m.key}`, `/sites?section=${m.key}`, sel.section === m.key, i18n.language === 'ar' ? m.ar : m.en))}
+      {SITE_MASTER_SUBMENUS.map((m) => item(`nav-site-master-${m.key}`, `/sites?section=${m.key}`, sel.section === m.key, siteHubName(hubNames, m.key, i18n.language === 'ar')))}
     </div>
   );
 }

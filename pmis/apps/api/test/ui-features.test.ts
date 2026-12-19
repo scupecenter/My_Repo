@@ -55,7 +55,7 @@ const FIN_SEED = { widgets: { advances: true, invoices: true, quick_links: true,
 const FREG_SEED = { keys: [] as string[] };
 const GUARD_SEED = { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true, pages: true };
 const POLL_SEED = { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 };
-const HUB2_SEED = { pinned: 2, scopes: [], default_scopes: [], hidden_cols: [] };
+const HUB2_SEED = { pinned: 2, scopes: [], default_scopes: [], hidden_cols: [], names: [{ key: 'hub', en: 'Site Hub', ar: 'مركز المواقع' }, { key: 'design_acq', en: 'Design & Acquisition', ar: 'التصميم والاستحواذ' }, { key: 'sow', en: 'SOW', ar: 'نطاق العمل' }, { key: 'cw', en: 'CW', ar: 'الأعمال المدنية' }, { key: 'te', en: 'TE', ar: 'التركيبات' }, { key: 'hoto', en: 'HOTO', ar: 'التسليم والإغلاق' }, { key: 'dismantle', en: 'Dismantle', ar: 'الفك' }, { key: 'om', en: 'O&M', ar: 'التشغيل والصيانة' }] };
 const RECORDS_SEED = { recent_max: 6 };
 const CHARTS_SEED = { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] };
 const PANEL_SEED = { mode: 'popover', width: 'medium', show_tabs: true };
@@ -218,14 +218,14 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect((await db.query("SELECT count(*)::int AS n FROM settings WHERE key = 'ui.features'")).rows[0].n).toBe(before === undefined ? 0 : 1);
   });
 
-  it('the site_hub section (0997): pinned 0 to 6, scope keys and hidden column numbers, closed, saved on its own', async () => {
+  it('the site_hub section (0997): pinned 0 to 6, scope keys, hidden column numbers and the {key, en, ar} names of the Hub and its seven sub-menus, closed, saved on its own', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
-    const bad = await put(admin, { sections: { site_hub: { pinned: 9, scopes: ['Bad Key'], hidden_cols: ['x'], extra: 1 } }, reason: 'Bad hub' }, etag(cur));
+    const bad = await put(admin, { sections: { site_hub: { pinned: 9, scopes: ['Bad Key'], hidden_cols: ['x'], names: [{ key: 'bad', en: '', ar: 'x', extra: 1 }, { key: 'cw', en: 'CW', ar: 'الأعمال المدنية' }, { key: 'cw', en: 'CW2', ar: 'x' }], extra: 1 } }, reason: 'Bad hub' }, etag(cur));
     expect(bad.status).toBe(422);
-    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/site_hub/pinned:out_of_range', '/sections/site_hub/scopes:invalid', '/sections/site_hub/hidden_cols:invalid', '/sections/site_hub/extra:unknown_key']));
-    const ok = await put(admin, { sections: { site_hub: { pinned: 3, scopes: ['cw', 'te'], default_scopes: ['cw'], hidden_cols: [12, 13] } }, reason: 'Hub' }, etag(cur));
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/site_hub/pinned:out_of_range', '/sections/site_hub/scopes:invalid', '/sections/site_hub/hidden_cols:invalid', '/sections/site_hub/names:invalid', '/sections/site_hub/extra:unknown_key']));
+    const ok = await put(admin, { sections: { site_hub: { pinned: 3, scopes: ['cw', 'te'], default_scopes: ['cw'], hidden_cols: [12, 13], names: [{ key: 'hub', en: 'Sites Centre', ar: 'مركز مواقعنا' }, { key: 'cw', en: 'Civil', ar: 'مدني' }] } }, reason: 'Hub' }, etag(cur));
     expect(ok.status).toBe(200);
-    expect(ok.body.sections.site_hub).toEqual({ pinned: 3, scopes: ['cw', 'te'], default_scopes: ['cw'], hidden_cols: [12, 13] });
+    expect(ok.body.sections.site_hub).toEqual({ pinned: 3, scopes: ['cw', 'te'], default_scopes: ['cw'], hidden_cols: [12, 13], names: [{ key: 'hub', en: 'Sites Centre', ar: 'مركز مواقعنا' }, { key: 'cw', en: 'Civil', ar: 'مدني' }] });
     const back = await put(admin, { sections: { site_hub: HUB2_SEED }, reason: 'Back to the default' }, etag(ok));
     expect(back.status).toBe(200);
   });

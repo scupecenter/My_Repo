@@ -1,12 +1,13 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useSiteMasterSections } from '@/api/siteMaster';
-import { SITE_MASTER_SUBMENUS } from '@/lib/siteMasterMenus';
+import { SITE_HUB_NAMES, SITE_MASTER_SUBMENUS, siteHubName, type SiteHubName } from '@/lib/siteMasterMenus';
 
-type Hub = { pinned?: number; scopes?: string[]; default_scopes?: string[]; hidden_cols?: number[] };
+type Hub = { pinned?: number; scopes?: string[]; default_scopes?: string[]; hidden_cols?: number[]; names?: SiteHubName[] };
 
 /**
- * Settings > Screens > Interface: the Site Hub. How many columns are pinned (0 to 6), the order of the scope filter, which scopes are on when nobody chose
+ * Settings > Screens > Interface: the Site Hub. The names of the Hub and its seven sub-menus (English and Arabic, in the {key, en, ar} owner format of
+ * siteMasterMenus), how many columns are pinned (0 to 6), the order of the scope filter, which scopes are on when nobody chose
  * (none ticked = every column) and which Master columns the Hub never shows. Presentation only: it never changes what a person may see.
  */
 export function SiteHubEditor({ value, onChange, disabled }: { value: Hub; onChange: (next: Hub) => void; disabled?: boolean }) {
@@ -26,6 +27,8 @@ export function SiteHubEditor({ value, onChange, disabled }: { value: Hub; onCha
     onChange({ ...value, scopes: n });
   };
   const master = sections.data?.items.find((m) => m.key === 'master');
+  const names = SITE_HUB_NAMES.map((d) => value.names?.find((n) => n.key === d.key) ?? d);
+  const setName = (k: string, lang: 'en' | 'ar', v: string) => onChange({ ...value, names: names.map((n) => (n.key === k ? { ...n, [lang]: v } : n)) });
   return (
     <fieldset className="space-y-2 border-0 p-0" disabled={disabled} data-testid="ui-site-hub">
       <legend className="text-sm font-semibold">{t('ui.site_hub')}</legend>
@@ -34,6 +37,23 @@ export function SiteHubEditor({ value, onChange, disabled }: { value: Hub; onCha
         <input type="number" min={0} max={6} className="input ms-2 w-20 font-normal" data-testid="ui-site-hub-pinned" value={value.pinned ?? 2}
           onChange={(e) => onChange({ ...value, pinned: Math.max(0, Math.min(6, Math.trunc(Number(e.target.value) || 0))) })} />
       </label>
+      <div className="space-y-1" data-testid="ui-site-hub-names">
+        <p className="text-sm font-semibold">{t('ui.site_hub_names')}</p>
+        {names.map((n) => {
+          const d = SITE_HUB_NAMES.find((x) => x.key === n.key);
+          return (
+            <div key={n.key} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`ui-site-hub-name-${n.key}`}>
+              <span className="w-44 shrink-0">{ar ? d?.ar : d?.en}</span>
+              <label className="flex items-center gap-1 text-xs">{t('ui.site_hub_name_en')}
+                <input className="input w-44 font-normal" maxLength={80} required data-testid={`ui-site-hub-name-${n.key}-en`} value={n.en} onChange={(e) => setName(n.key, 'en', e.target.value)} />
+              </label>
+              <label className="flex items-center gap-1 text-xs">{t('ui.site_hub_name_ar')}
+                <input className="input w-44 font-normal" maxLength={80} required dir="rtl" data-testid={`ui-site-hub-name-${n.key}-ar`} value={n.ar} onChange={(e) => setName(n.key, 'ar', e.target.value)} />
+              </label>
+            </div>
+          );
+        })}
+      </div>
       <ul className="space-y-1" data-testid="ui-site-hub-scopes">
         {order.map((k, i) => {
           const m = SITE_MASTER_SUBMENUS.find((x) => x.key === k);
@@ -43,7 +63,7 @@ export function SiteHubEditor({ value, onChange, disabled }: { value: Hub; onCha
               <button type="button" className="btn px-1.5 py-1" aria-label={t('ui.site_hub_down')} data-testid={`ui-site-hub-down-${k}`} disabled={i === order.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></button>
               <label className="flex items-center gap-1">
                 <input type="checkbox" data-testid={`ui-site-hub-default-${k}`} checked={dflt.includes(k)} onChange={(e) => onChange({ ...value, scopes: order, default_scopes: e.target.checked ? [...dflt, k] : dflt.filter((x) => x !== k) })} />
-                {ar ? m?.ar : m?.en}
+                {siteHubName(value.names, k, ar) || (ar ? m?.ar : m?.en)}
               </label>
             </li>
           );

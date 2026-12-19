@@ -24,13 +24,15 @@ describe('Site Hub (0997)', () => {
     expect(screen.getByTestId('site-hub-scope-cw')).toHaveAttribute('aria-pressed', 'false');
     expect(all).toBeGreaterThanOrEqual(0);
   });
-  it('the settings editor limits pinned columns, reorders scopes and sets the default scopes', async () => {
+  it('the settings editor edits the names of the Hub and its seven sub-menus, limits pinned columns, reorders scopes and sets the default scopes', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     const onChange = vi.fn();
     renderApp(<SiteHubEditor value={{}} onChange={onChange} />);
     await u.click(screen.getByTestId('ui-site-hub-down-design_acq'));
     expect(onChange).toHaveBeenLastCalledWith({ scopes: ['sow', 'design_acq', 'cw', 'te', 'hoto', 'dismantle', 'om'] });
+    await u.type(screen.getByTestId('ui-site-hub-name-cw-en'), 'X');
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ names: expect.arrayContaining([expect.objectContaining({ key: 'hub', en: 'Site Hub', ar: 'مركز المواقع' }), expect.objectContaining({ key: 'cw', en: 'CWX', ar: 'الأعمال المدنية' }), expect.objectContaining({ key: 'dismantle', en: 'Dismantle' })]) }));
     await u.click(screen.getByTestId('ui-site-hub-default-cw'));
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ scopes: ['design_acq', 'sow', 'cw', 'te', 'hoto', 'dismantle', 'om'], default_scopes: ['cw'] }));
   });

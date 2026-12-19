@@ -1,6 +1,8 @@
 -- 0997_site_hub_defaults: the Site Hub (one table of full site data with a scope filter). One additive change: the section "site_hub" of the guarded ui.features setting
 --   (Settings > Screens > Interface): `pinned` is the number of pinned columns (0 to 6, default 2), `scopes` the order of the scope filter (keys of the Site Master menus), `default_scopes` the scopes on when
---   nobody chose (empty = all), `hidden_cols` the Master column numbers hidden in the Hub. Presentation only: no table and no permission change. Patched IN PLACE and idempotently.
+--   nobody chose (empty = all), `hidden_cols` the Master column numbers hidden in the Hub, `names` the display names of the Hub (`hub`) and its seven sub-menus, each a {key, en, ar} row in the
+--   owner format of apps/web/src/lib/siteMasterMenus.ts (keys fixed: hub, design_acq, sow, cw, te, hoto, dismantle, om; en/ar 1 to 80 characters). Presentation only:
+--   no table and no permission change. Patched IN PLACE and idempotently.
 --   Presentation only: no table, no permission change. The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and
 --   idempotently, so every section added by other migrations stays.
 -- Mirror: db/sql/997_site_hub_defaults.sql (kept byte-identical).
@@ -11,7 +13,7 @@ DO $$
 DECLARE
   def text;
   seed_marker text := '"panel": {';
-  seed_add text := '"site_hub": {"pinned": 2, "scopes": [], "default_scopes": [], "hidden_cols": []}, ';
+  seed_add text := '"site_hub": {"pinned": 2, "scopes": [], "default_scopes": [], "hidden_cols": [], "names": [{"key": "hub", "en": "Site Hub", "ar": "مركز المواقع"}, {"key": "design_acq", "en": "Design & Acquisition", "ar": "التصميم والاستحواذ"}, {"key": "sow", "en": "SOW", "ar": "نطاق العمل"}, {"key": "cw", "en": "CW", "ar": "الأعمال المدنية"}, {"key": "te", "en": "TE", "ar": "التركيبات"}, {"key": "hoto", "en": "HOTO", "ar": "التسليم والإغلاق"}, {"key": "dismantle", "en": "Dismantle", "ar": "الفك"}, {"key": "om", "en": "O&M", "ar": "التشغيل والصيانة"}]}, ';
   list_marker text := '''panel'', ''data_hub''';
   list_add text := '''panel'', ''data_hub'', ''site_hub''';
   block_marker text := '  s := p_sections -> ''panel'';';
@@ -21,7 +23,7 @@ DECLARE
       errs := errs || public.reg_err_item('/sections/site_hub', 'invalid', 'An object.');
     ELSE
       FOR kk IN SELECT jsonb_object_keys(s) LOOP
-        IF kk NOT IN ('pinned', 'scopes', 'default_scopes', 'hidden_cols') THEN errs := errs || public.reg_err_item('/sections/site_hub/' || kk, 'unknown_key', 'Unknown key.'); END IF;
+        IF kk NOT IN ('pinned', 'scopes', 'default_scopes', 'hidden_cols', 'names') THEN errs := errs || public.reg_err_item('/sections/site_hub/' || kk, 'unknown_key', 'Unknown key.'); END IF;
       END LOOP;
       IF s -> 'pinned' IS NOT NULL THEN
         IF jsonb_typeof(s -> 'pinned') <> 'number' OR (s ->> 'pinned') !~ '^[0-9]+$' THEN
@@ -57,6 +59,21 @@ DECLARE
           errs := errs || public.reg_err_item('/sections/site_hub/hidden_cols', 'invalid', 'Column numbers are whole numbers.');
         END IF;
       END IF;
+      IF s -> 'names' IS NOT NULL THEN
+        IF jsonb_typeof(s -> 'names') <> 'array' THEN
+          errs := errs || public.reg_err_item('/sections/site_hub/names', 'invalid', 'A list of {key, en, ar} names.');
+        ELSIF jsonb_array_length(s -> 'names') > 8 THEN
+          errs := errs || public.reg_err_item('/sections/site_hub/names', 'out_of_range', 'At most 8 names: the Hub and its seven sub-menus.');
+        ELSIF EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'names') e
+                      WHERE jsonb_typeof(e) <> 'object'
+                         OR (e ->> 'key') NOT IN ('hub', 'design_acq', 'sow', 'cw', 'te', 'hoto', 'dismantle', 'om')
+                         OR EXISTS (SELECT 1 FROM jsonb_object_keys(e) k WHERE k NOT IN ('key', 'en', 'ar'))
+                         OR jsonb_typeof(e -> 'en') IS DISTINCT FROM 'string' OR char_length(btrim(e ->> 'en')) NOT BETWEEN 1 AND 80
+                         OR jsonb_typeof(e -> 'ar') IS DISTINCT FROM 'string' OR char_length(btrim(e ->> 'ar')) NOT BETWEEN 1 AND 80
+                         OR (SELECT count(*) FROM jsonb_array_elements(s -> 'names') d WHERE d ->> 'key' = e ->> 'key') > 1) THEN
+          errs := errs || public.reg_err_item('/sections/site_hub/names', 'invalid', 'Names are {key, en, ar} rows: a fixed Hub or sub-menu key once, en and ar 1 to 80 characters.');
+        END IF;
+      END IF;
     END IF;
   END IF;
 
@@ -79,7 +96,7 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('site_hub_defaults_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'section site_hub added to ui.features', 'pinned', to_jsonb(2)),
-        'Site Hub setting section, defaults: 2 pinned columns, all scopes, nothing hidden (migration 0997, contract 0.15.997).');
+        'Site Hub setting section, defaults: 2 pinned columns, all scopes, nothing hidden, default names for the Hub and its seven sub-menus (migration 0997, contract 0.15.997).');
 
 DO $$
 DECLARE f text;

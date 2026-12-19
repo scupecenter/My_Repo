@@ -6,7 +6,7 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import { useSiteMasterRowsPaged, useSiteMasterSections } from '@/api/siteMaster';
 import { decodeFilter, encodeFilter } from '@/api/views';
 import { fmtDate } from '@/lib/time';
-import { SITE_MASTER_NAV, SITE_MASTER_SUBMENUS } from '@/lib/siteMasterMenus';
+import { SITE_MASTER_SUBMENUS, siteHubName } from '@/lib/siteMasterMenus';
 import { SavedViews } from './SavedViews';
 import { StandardTable, type StdCol } from './StandardTable';
 import { UnifiedFilter } from './UnifiedFilter';
@@ -63,12 +63,12 @@ export function SiteHub() {
       text, cell: (r) => (c.ord === 2 ? <Link className="mono font-semibold text-accentText hover:underline" to={`/sites/${r.site_id}`}>{text(r) || r.site_code}</Link> : <>{text(r)}</>),
     };
   });
-  const name = (k: string) => { const m = SITE_MASTER_NAV.find((x) => x.key === k); return ar ? m?.ar : m?.en; };
+  const name = (k: string) => siteHubName(hub?.names, k, ar);
   return (
     <div className="space-y-2" data-testid="site-hub">
       <div className="flex flex-wrap items-center gap-2">
         <Link className="btn px-2 py-1 text-xs" to="/sites" data-testid="site-hub-back"><ArrowLeft size={14} className="rtl:rotate-180" aria-hidden />{t('siteHub.back')}</Link>
-        <h1 className="text-2xl font-bold">{t('siteHub.title')}</h1>
+        <h1 className="text-2xl font-bold">{siteHubName(hub?.names, 'hub', ar)}</h1>
       </div>
       <p className="text-sm text-mute">{t('siteHub.subtitle')}</p>
       <div role="group" aria-label={t('siteHub.scope')} className="flex flex-wrap items-center gap-1" data-testid="site-hub-scope">
