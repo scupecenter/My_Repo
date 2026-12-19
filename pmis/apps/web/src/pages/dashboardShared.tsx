@@ -12,6 +12,7 @@ import { type Dashboard as Dash, type DashboardExtras } from "@/api/dashboard";
 import { useRegions } from "@/api/sites";
 import { useRegionHealth } from "@/api/x";
 import { Card } from "./dashboardBits";
+import { LoadingSkeleton } from "@/components/States";
 
 export type DashMilestone = Dash["pipeline"]["nodes"][number];
 
@@ -63,13 +64,7 @@ export function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
   const { t, i18n } = useTranslation();
   if (!ex)
     return (
-      <p
-        className="text-mute"
-        role="status"
-        data-testid="dash-counters-loading"
-      >
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-counters-loading" height={206} />
     );
   const c = ex.counters;
   if (!c.available) {
@@ -199,9 +194,7 @@ export function F13Panel({
   const { t } = useTranslation();
   if (!ex)
     return (
-      <p className="text-mute" role="status" data-testid="dash-f13-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-f13-loading" height={683} />
     );
   const rm = ex.risk_matrix;
   const dq = ex.data_quality;
@@ -431,7 +424,7 @@ export function F13Panel({
           <NoAccess testid="dash-f13-sw-no-access" reason={t("dash.f13.sw_unavailable")} />
         ) : (
           <>
-            <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.f13.sw_title")}>
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("dash.f13.sw_title")}>
             <table className="w-full text-sm" data-testid="dash-swap-table">
               <thead>
                 <tr className="text-start text-mute">
@@ -538,9 +531,7 @@ export function RegionHealthCard({ d }: { d: Dash }) {
           <SitesTreemapBody d={d} />
         </div>
       ) : !q.data ? (
-        <p className="text-mute" role="status" data-testid="dash-region-health-loading">
-          {t("common.loading")}
-        </p>
+        <LoadingSkeleton rows={3} testid="dash-region-health-loading" height={144} />
       ) : (
         <>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

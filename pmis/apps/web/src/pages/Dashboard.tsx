@@ -13,7 +13,7 @@ import { type ReactNode, Fragment } from "react";
 import { Link } from "react-router-dom";
 import { type ExportFormat } from "@/api/dashboard";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
-import { EmptyState } from "@/components/States";
+import { EmptyState, LoadingSkeleton } from "@/components/States";
 import { streamName } from "@/lib/streams";
 import { orderedVisible, type TabLayout, cellClass, effectiveLayout } from "./dashboardLayout";
 import { QuickSiteFilters } from "./dashboardQuickFilters";
@@ -63,6 +63,7 @@ export function Dashboard() {
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
       <div
         role="tablist"
+        tabIndex={-1}
         aria-label={t("dash.tabs.label")}
         className="flex flex-wrap gap-2 print:hidden"
         data-testid="dash-tabs"
@@ -279,7 +280,7 @@ export function Dashboard() {
               role="group"
               aria-label={t("dash.share_menu")}
               data-testid="dash-share-panel"
-              className={`${shareOpen ? "flex" : "hidden"} absolute end-0 top-full z-30 mt-1 min-w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-2 shadow-lg`}
+              className={`${shareOpen ? "flex" : "hidden"} absolute end-0 top-full z-30 mt-1 min-w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-2 pop`}
             >
               <ShareDashboardButton sp={sp} inMenu />
               <Link className="btn justify-start" data-testid="dash-tv" to={`/dashboard?${new URLSearchParams([...sp.entries(), ["tv", "1"]]).toString()}`}>
@@ -433,9 +434,7 @@ export function Dashboard() {
       )}
 
       {!d ? (
-        <p className="text-mute" role="status" data-testid="dash-loading">
-          {t("common.loading")}
-        </p>
+        <LoadingSkeleton rows={3} testid="dash-loading" />
       ) : (
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
