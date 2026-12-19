@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import { createHash, createPublicKey, verify } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbDoorService } from '../platform/db-door';
@@ -8,6 +8,7 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { MODULES } from '../permissions/catalogue';
+import { canonicalJson, loadVendorPublicKey } from '../sales-readiness/signed-license';
 
 type CardKind = 'module' | 'custom_register' | 'ui_feature' | 'module_switch' | 'package';
 /** on: live for everyone; restricted: live but grants limit who may use it; off: not live. */
@@ -314,7 +315,7 @@ export class MarketplaceService {
       SELECT admin_save_external_suspended(${b.suspended}::boolean, ${b.reason}::text, ${version}::int) AS j`);
     return { ...rows[0]!.j, can_edit: true };
   }
-  // ---- Install from file (activation): a signed-by-checksum JSON package, no code runs from it ----
+  // ---- Install from file (activation): a vendor-signed JSON package, no code runs from it ----
   private async packages(): Promise<{ items: PackageRecord[]; version: number }> {
     // No catch-all: inside the request transaction a failed read aborts the
     // transaction anyway, and masking it as "no packages" would turn a database
@@ -444,36 +445,57 @@ const packageSchema = z.object({
   version: z.string().trim().regex(/^\d+\.\d+\.\d+$/),
   payload: z.record(z.string(), z.unknown()),
   checksum: z.string().trim().regex(/^[0-9a-f]{64}$/),
+  signature: z.string().trim().min(80).max(120).regex(/^[A-Za-z0-9+/]+={0,2}$/),
 }).strict();
 
-/** Canonical JSON (sorted keys) so the checksum in the file matches the package bytes. */
-function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  const obj = value as Record<string, unknown>;
-  const keys = Object.keys(obj).filter((k) => obj[k] !== undefined).sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(',')}}`;
+/** SHA-256 over the canonical JSON of every package field except checksum and signature. */
+export function packageChecksum(unsigned: Record<string, unknown>): string {
+  return createHash('sha256').update(canonicalJson(unsigned), 'utf8').digest('hex');
 }
 
-/** SHA-256 over the canonical JSON of every package field except the checksum itself. */
-export function packageChecksum(signed: Record<string, unknown>): string {
-  return createHash('sha256').update(canonicalJson(signed), 'utf8').digest('hex');
-}
-
-/** Parse and verify an uploaded package file. No code in a package is ever executed. */
-export function parsePackage(file: { buffer: Buffer; size: number } | undefined) {
+/**
+ * Parse and verify an uploaded package file. No code in a package is ever executed.
+ * The SHA-256 checksum is integrity only - anyone can recompute it after tampering - so
+ * source authenticity is the Ed25519 signature over the canonical JSON of every field
+ * except the signature itself (checksum included), verified offline against the same
+ * vendor public key as signed licenses and updates. While the release placeholder key
+ * is in place there is no key to verify against and every package is refused (fail
+ * closed for new installs, never a kill-switch for packages already installed).
+ */
+export function parsePackage(
+  file: { buffer: Buffer; size: number } | undefined,
+  publicKeyPem: string | null = loadVendorPublicKey(),
+) {
   if (!file?.buffer?.length) throw new ProblemException(422, 'validation_failed', { detail: 'Choose a package file (.json).' });
   if (file.size > 5 * 1024 * 1024) throw new ProblemException(413, 'validation_failed', { detail: 'The package file is larger than 5 MB.' });
   let raw: unknown;
   try { raw = JSON.parse(file.buffer.toString('utf8')); }
   catch { throw new ProblemException(422, 'validation_failed', { detail: 'The package file is not valid JSON.' }); }
   const pkg = parse(packageSchema, raw);
-  // The checksum covers the whole package except itself - format, key, kind,
-  // names, version and payload - so no field can be swapped after signing.
-  const { checksum: _fileChecksum, ...signed } = raw as Record<string, unknown>;
+  // The checksum covers the whole package except checksum and signature - format, key,
+  // kind, names, version and payload - so no field can be swapped unnoticed.
+  const { checksum: _fileChecksum, signature: _fileSignature, ...unsigned } = raw as Record<string, unknown>;
   void _fileChecksum;
-  if (packageChecksum(signed) !== pkg.checksum) {
+  void _fileSignature;
+  if (packageChecksum(unsigned) !== pkg.checksum) {
     throw new ProblemException(422, 'validation_failed', { detail: 'The package checksum does not match the package; the file was refused.' });
+  }
+  if (!publicKeyPem) {
+    throw new ProblemException(422, 'validation_failed', {
+      detail: 'No vendor public key is installed yet, so the package signature cannot be verified; the file was refused. Packages already installed keep working.',
+    });
+  }
+  const signatureBytes = Buffer.from(pkg.signature, 'base64');
+  let signatureOk = false;
+  try {
+    signatureOk = signatureBytes.length === 64
+      && verify(null, Buffer.from(canonicalJson({ ...unsigned, checksum: pkg.checksum }), 'utf8'),
+        createPublicKey(publicKeyPem), signatureBytes);
+  } catch { signatureOk = false; }
+  if (!signatureOk) {
+    throw new ProblemException(422, 'validation_failed', {
+      detail: 'The package signature does not verify against the vendor public key; the file was refused.',
+    });
   }
   if (pkg.kind === 'custom_register') {
     const p = parse(z.object({

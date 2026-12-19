@@ -24648,8 +24648,10 @@ export interface paths {
         /**
          * Test a package file without installing it (FT-32)
          * @description 0.15.12423. System Admin only. Multipart `file`: a `sham-package/1` JSON package
-         *     (a custom register or a language pack, at most 5 MB). The checksum over the canonical
-         *     payload is verified; nothing is installed and no code from the file is ever executed.
+         *     (a custom register or a language pack, at most 5 MB). The SHA-256 checksum over the
+         *     canonical payload and the Ed25519 vendor signature over every field except the signature
+         *     itself are verified offline against the vendor public key (refused while the release
+         *     placeholder key is in place); nothing is installed and no code from the file is ever executed.
          */
         post: operations["testMarketplacePackage"];
         delete?: never;
@@ -24670,7 +24672,9 @@ export interface paths {
         /**
          * Install a package from file (FT-32)
          * @description 0.15.12423. System Admin only, a reason is required and the change is audited
-         *     (`marketplace_packages_update`). Multipart `file` plus `reason`. Installing actually
+         *     (`marketplace_packages_update`). Multipart `file` plus `reason`. The package checksum
+         *     and Ed25519 vendor signature are verified exactly as in the test route before anything
+         *     is created. Installing actually
          *     creates its part: a custom-register package creates its register through the existing
          *     register door; a language pack serves its translations while enabled. Reinstalling the
          *     same key replaces the package and keeps its register.
