@@ -124,6 +124,7 @@ const jiraImportRow = z.object({
 const jiraImportBody = z.object({
   template: z.literal('jira-import'),
   version: z.literal(1),
+  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/),
   // preview classifies every row (new / duplicate / conflict / rejected) and writes nothing;
   // apply writes each new row once and never overwrites a conflicting link.
   mode: z.enum(['preview', 'apply']).default('apply'),
@@ -926,10 +927,12 @@ export class ExternalIntegrationsService {
    *  the import accepts, with required and optional fields named. */
   async jiraImportTemplate(): Promise<Json> {
     await this.listSettings();
+    const s = await this.setting('jira');
     return {
       template: 'jira-import',
       version: 1,
       system: 'jira',
+      project_key: typeof s.config.project_key === 'string' ? s.config.project_key : null,
       fields: [
         { name: 'entity_type', required: true, type: 'enum', values: ['task', 'record', 'site', 'contractor', 'invoice', 'document'] },
         { name: 'local_id', required: true, type: 'string', max_length: 200 },
@@ -946,75 +949,54 @@ export class ExternalIntegrationsService {
     };
   }
 
-  /** Imports Jira links from the system template only: a wrong template identity or version is
-   *  refused whole. mode=preview classifies every row against the stored links and the file
-   *  itself (new / duplicate / conflict / rejected) and writes nothing. mode=apply (the default)
-   *  writes each new row once through the same link door, skips exact duplicates, refuses
-   *  conflicts instead of overwriting the stored link, and returns refused rows with their row
-   *  number and reason — never a silent partial, never a second copy on re-apply. */
+  /** Separate door from Jira sync: wrong template/version/project refused whole; a row keyed to
+   *  another project is out of scope. Preview classifies new/duplicate/conflict/rejected writing
+   *  nothing; apply is atomic — any conflict/rejected refuses whole, clean file writes once. */
   async jiraImport(raw: unknown): Promise<Json> {
     const b = parse(jiraImportBody, raw);
+    const s = await this.setting('jira');
+    const configured = typeof s.config.project_key === 'string' ? s.config.project_key : '';
+    if (!configured || b.project_key !== configured) {
+      throw problems.validation([{ path: '/project_key', code: 'invalid', message: 'The file belongs to another Jira project; nothing was applied.' }]);
+    }
     const existing = await this.door(Prisma.sql`SELECT sync_links_json('jira'::text) AS r`);
     const stored = ((existing.items as Json[]) ?? []).map((l) => ({
-      entity_type: String(l.entity_type ?? ''), local_id: String(l.local_id ?? ''),
-      external_id: String(l.external_id ?? ''),
+      entity_type: String(l.entity_type ?? ''), local_id: String(l.local_id ?? ''), external_id: String(l.external_id ?? ''),
     }));
-    const seen = new Set<string>();
-    const items: Json[] = [];
-    const errors: Json[] = [];
-    let duplicates = 0;
-    let conflicts = 0;
+    const seen = new Set<string>(); const items: Json[] = []; const errors: Json[] = [];
+    const toWrite: { row: number; data: z.infer<typeof jiraImportRow> }[] = [];
+    let duplicates = 0; let conflicts = 0;
     for (let i = 0; i < b.rows.length; i += 1) {
       const parsed = jiraImportRow.safeParse(b.rows[i]);
-      if (!parsed.success) {
-        errors.push({
-          row: i + 1, status: 'rejected',
-          error: parsed.error.issues.map((x) => `${x.path.join('.') || 'row'}: ${x.message}`).join('; '),
-        });
-        continue;
-      }
+      if (!parsed.success) { errors.push({ row: i + 1, status: 'rejected', error: parsed.error.issues.map((x) => `${x.path.join('.') || 'row'}: ${x.message}`).join('; ') }); continue; }
       const d = parsed.data;
+      if (d.external_key && !d.external_key.startsWith(`${configured}-`)) {
+        errors.push({ row: i + 1, status: 'rejected', error: 'The row belongs to another Jira project (external_key scope); nothing was applied.' }); continue;
+      }
       const key = `${d.entity_type}\u0000${d.local_id}\u0000${d.external_id}`;
       const sameLocal = stored.find((l) => l.entity_type === d.entity_type && l.local_id === d.local_id);
       const sameExternal = stored.find((l) => l.entity_type === d.entity_type && l.external_id === d.external_id);
       if (seen.has(key) || (sameLocal && sameLocal.external_id === d.external_id)) {
-        duplicates += 1;
-        items.push({ row: i + 1, status: 'duplicate', external_id: d.external_id });
-        continue;
+        duplicates += 1; items.push({ row: i + 1, status: 'duplicate', external_id: d.external_id }); continue;
       }
-      if ((sameLocal && sameLocal.external_id !== d.external_id)
-        || (sameExternal && sameExternal.local_id !== d.local_id)
-        || [...seen].some((k) => {
-          const [et, local, external] = k.split('\u0000');
-          return et === d.entity_type && (local === d.local_id || external === d.external_id);
-        })) {
-        conflicts += 1;
-        errors.push({
-          row: i + 1, status: 'conflict',
-          error: 'The row conflicts with a stored or earlier link (same local record or same Jira issue, different pairing); nothing was overwritten.',
-        });
-        continue;
+      if ((sameLocal && sameLocal.external_id !== d.external_id) || (sameExternal && sameExternal.local_id !== d.local_id)
+        || [...seen].some((k) => { const [et, local, external] = k.split('\u0000'); return et === d.entity_type && (local === d.local_id || external === d.external_id); })) {
+        conflicts += 1; errors.push({ row: i + 1, status: 'conflict', error: 'The row conflicts with a stored or earlier link; nothing was overwritten.' }); continue;
       }
-      seen.add(key);
-      if (b.mode === 'preview') {
-        items.push({ row: i + 1, status: 'new', external_id: d.external_id });
-        continue;
-      }
-      try {
-        const saved = await this.door(Prisma.sql`SELECT sync_link_save(
-          ${JSON.stringify({ ...d, system: 'jira' })}::jsonb, ${b.reason}::text) AS r`);
-        stored.push({ entity_type: d.entity_type, local_id: d.local_id, external_id: d.external_id });
-        items.push({ row: i + 1, status: 'imported', id: saved.id ?? null, external_id: d.external_id });
-      } catch {
-        errors.push({ row: i + 1, status: 'rejected', error: 'The row was refused by the database.' });
-      }
+      seen.add(key); toWrite.push({ row: i + 1, data: d }); items.push({ row: i + 1, status: 'new', external_id: d.external_id });
     }
-    return {
-      template: b.template, version: b.version, mode: b.mode,
-      imported: b.mode === 'apply' ? items.filter((x) => x.status === 'imported').length : 0,
-      previewed: b.mode === 'preview' ? items.filter((x) => x.status === 'new').length : 0,
-      duplicates, conflicts, rejected: errors.length - conflicts, items, errors,
-    };
+    const rejected = errors.length - conflicts;
+    const base = { template: b.template, version: b.version, project_key: configured, mode: b.mode,
+      previewed: toWrite.length, duplicates, conflicts, rejected, items, errors };
+    if (b.mode === 'preview') return { ...base, status: 'preview', imported: 0 };
+    if (conflicts > 0 || rejected > 0) return { ...base, status: 'refused', imported: 0 };
+    let imported = 0;
+    for (const w of toWrite) {
+      const saved = await this.door(Prisma.sql`SELECT sync_link_save(${JSON.stringify({ ...w.data, system: 'jira' })}::jsonb, ${b.reason}::text) AS r`);
+      imported += 1; const item = items.find((x) => x.row === w.row);
+      if (item) { item.status = 'imported'; item.id = saved.id ?? null; }
+    }
+    return { ...base, status: 'applied', imported };
   }
 
   async jiraSyncRuns(): Promise<Json> {

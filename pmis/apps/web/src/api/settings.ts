@@ -1053,14 +1053,14 @@ export const useDeleteJiraConnection = () => {
     onSettled: () => refresh(qc, 'external-integrations'),
   });
 };
-export type JiraImportTemplate = { template: string; version: number; system: string; fields: { name: string; required: boolean; type: string }[]; example_row: Record<string, unknown>; rows: Record<string, unknown>[] };
+export type JiraImportTemplate = { template: string; version: number; system: string; project_key: string | null; fields: { name: string; required: boolean; type: string }[]; example_row: Record<string, unknown>; rows: Record<string, unknown>[] };
 export const useJiraImportTemplate = () => useMutation<JiraImportTemplate, ApiError, void>({
   mutationFn: () => api.get('/settings/integrations/external/jira/import-template'),
 });
-export type JiraImportResult = { template: string; version: number; imported: number; rejected: number; items: { row: number; id: string | null; external_id: string }[]; errors: { row: number; error: string }[] };
+export type JiraImportResult = { template: string; version: number; project_key: string; mode: string; status: string; imported: number; previewed: number; duplicates: number; conflicts: number; rejected: number; items: { row: number; status: string; id?: string | null; external_id: string }[]; errors: { row: number; status: string; error: string }[] };
 export const useImportJiraLinks = () => {
   const qc = useQueryClient();
-  return useMutation<JiraImportResult, ApiError, { template: string; version: number; rows: unknown[]; reason: string }>({
+  return useMutation<JiraImportResult, ApiError, { template: string; version: number; project_key: string; mode?: 'preview' | 'apply'; rows: unknown[]; reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/jira/import', { body }),
     onSettled: () => refresh(qc, 'jira-links'),
   });

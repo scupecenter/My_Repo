@@ -225,7 +225,8 @@ function JiraActivity({ ar }: { ar: boolean }) {
   const syncNow = useJiraSyncNow();
   const importTemplate = useJiraImportTemplate();
   const importLinks = useImportJiraLinks();
-  const [importFile, setImportFile] = useState<{ template: string; version: number; rows: unknown[] } | null>(null);
+  const [importFile, setImportFile] = useState<{ template: string; version: number; project_key: string; rows: unknown[] } | null>(null);
+  const [importMode, setImportMode] = useState<'preview' | 'apply'>('preview');
   const [importOpen, setImportOpen] = useState(false);
   const [importResult, setImportResult] = useState<JiraImportResult | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
@@ -315,13 +316,14 @@ function JiraActivity({ ar }: { ar: boolean }) {
             e.target.value = '';
             if (!file) return;
             try {
-              const parsed = JSON.parse(await file.text()) as { template?: unknown; version?: unknown; rows?: unknown };
-              if (typeof parsed.template !== 'string' || typeof parsed.version !== 'number' || !Array.isArray(parsed.rows)) {
+              const parsed = JSON.parse(await file.text()) as { template?: unknown; version?: unknown; project_key?: unknown; rows?: unknown };
+              if (typeof parsed.template !== 'string' || typeof parsed.version !== 'number' || typeof parsed.project_key !== 'string' || !Array.isArray(parsed.rows)) {
                 setImportError(t('extint.import_bad_template'));
                 return;
               }
               setImportError(null);
-              setImportFile({ template: parsed.template, version: parsed.version, rows: parsed.rows });
+              setImportFile({ template: parsed.template, version: parsed.version, project_key: parsed.project_key, rows: parsed.rows });
+              setImportMode('preview');
               setImportOpen(true);
             } catch {
               setImportError(t('extint.import_bad_template'));
@@ -333,7 +335,9 @@ function JiraActivity({ ar }: { ar: boolean }) {
       {importLinks.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(importLinks.error)}</p>}
       {importResult && (
         <div className="mt-2 text-sm" role="status">
-          <p>{t('extint.imported')}: {importResult.imported} · {t('extint.rejected')}: {importResult.rejected}</p>
+          <p>{importResult.project_key} · {importResult.mode} · {importResult.status}</p>
+          <p>{t('extint.imported')}: {importResult.imported} · {t('ui.preview')}: {importResult.previewed} · {t('registers.duplicate')}: {importResult.duplicates} · {t('tmap.review_status_conflict')}: {importResult.conflicts} · {t('extint.rejected')}: {importResult.rejected}</p>
+          {importResult.items.length > 0 && (<ul className="mt-1 list-disc ps-5">{importResult.items.map((x) => <li key={x.row}>{x.row}: {x.external_id} · {x.status}</li>)}</ul>)}
           {importResult.errors.length > 0 && (
             <ul className="mt-1 list-disc ps-5 text-danger">
               {importResult.errors.map((x) => <li key={x.row}>{x.row}: {x.error}</li>)}
@@ -341,8 +345,11 @@ function JiraActivity({ ar }: { ar: boolean }) {
           )}
         </div>
       )}
-      <FormDialog open={importOpen} onClose={() => setImportOpen(false)} title={t('extint.import_file')} reasonRequired onSubmit={async (reason) => {
-        if (importFile) setImportResult(await importLinks.mutateAsync({ ...importFile, reason }));
+      {importFile && importResult?.mode === 'preview' && (
+        <button className="btn btn-primary mt-2" onClick={() => { setImportMode('apply'); setImportOpen(true); }}>{t('extint.import_file')}</button>
+      )}
+      <FormDialog open={importOpen} onClose={() => setImportOpen(false)} title={importMode === 'preview' ? t('ui.preview') : t('extint.import_file')} reasonRequired onSubmit={async (reason) => {
+        if (importFile) setImportResult(await importLinks.mutateAsync({ ...importFile, mode: importMode, reason }));
         toast(t('settings.audited'));
         setImportOpen(false);
       }} />

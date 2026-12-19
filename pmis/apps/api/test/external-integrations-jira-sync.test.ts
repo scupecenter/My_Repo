@@ -196,16 +196,17 @@ describe('jira sync (9625)', () => {
     expect(tpl.status).toBe(200);
     expect(tpl.body.template).toBe('jira-import');
     expect(tpl.body.version).toBe(1);
+    expect(tpl.body.project_key).toBe('OPS');
     const fields = tpl.body.fields as Record<string, unknown>[];
     expect(fields.find((f) => f.name === 'entity_type')?.required).toBe(true);
     expect(fields.find((f) => f.name === 'external_key')?.required).toBe(false);
 
     const wrong = await api.call('post', '/settings/integrations/external/jira/import',
-      { template: 'other-template', version: 1, rows: [{ entity_type: 'task', local_id: 'x', external_id: 'y' }], reason });
+      { template: 'other-template', version: 1, project_key: 'OPS', rows: [{ entity_type: 'task', local_id: 'x', external_id: 'y' }], reason });
     expect(wrong.status).toBe(422);
 
     const imported = await api.call('post', '/settings/integrations/external/jira/import', {
-      template: tpl.body.template, version: tpl.body.version,
+      template: tpl.body.template, version: tpl.body.version, project_key: tpl.body.project_key,
       rows: [
         { entity_type: 'task', local_id: `task-${TAG}-imp`, external_id: `10004-${TAG}`, external_key: 'OPS-IMP' },
         { entity_type: 'nope', local_id: 'x', external_id: 'y' },
@@ -213,18 +214,30 @@ describe('jira sync (9625)', () => {
       ],
       reason,
     });
-    expect(imported.status).toBe(201);
-    expect(imported.body.imported).toBe(1);
-    expect(imported.body.rejected).toBe(2);
+    expect(imported.status).toBe(201); expect(imported.body.status).toBe('refused');
+    expect(imported.body.imported).toBe(0); expect(imported.body.rejected).toBe(2);
     const errors = imported.body.errors as Record<string, unknown>[];
     expect(errors.map((e) => e.row)).toEqual([2, 3]);
+    const links0 = await api.call('get', '/settings/integrations/external/jira/sync/links');
+    expect((links0.body.items as Record<string, unknown>[]).some((l) => l.external_id === `10004-${TAG}`)).toBe(false);
+    expect((await api.call('post', '/settings/integrations/external/jira/import', {
+      template: 'jira-import', version: 1, project_key: 'OTHER',
+      rows: [{ entity_type: 'task', local_id: `task-${TAG}-imp`, external_id: `10004-${TAG}`, external_key: 'OTHER-1' }], reason })).status).toBe(422);
+    const outOfScope = await api.call('post', '/settings/integrations/external/jira/import', {
+      template: 'jira-import', version: 1, project_key: 'OPS', mode: 'preview',
+      rows: [{ entity_type: 'task', local_id: `task-${TAG}-imp`, external_id: `10004-${TAG}`, external_key: 'OTHER-1' }], reason });
+    expect(outOfScope.body.rejected).toBe(1);
+    const clean = await api.call('post', '/settings/integrations/external/jira/import', {
+      template: 'jira-import', version: 1, project_key: 'OPS',
+      rows: [{ entity_type: 'task', local_id: `task-${TAG}-imp`, external_id: `10004-${TAG}`, external_key: 'OPS-IMP' }], reason });
+    expect(clean.body.imported).toBe(1);
     const links = await api.call('get', '/settings/integrations/external/jira/sync/links');
     expect((links.body.items as Record<string, unknown>[]).some((l) => l.external_id === `10004-${TAG}`)).toBe(true);
 
     // Preview writes nothing and classifies new / duplicate / conflict / rejected; apply then
     // writes the new row once, and a second apply of the same file creates no second copy.
     const file = {
-      template: 'jira-import', version: 1,
+      template: 'jira-import', version: 1, project_key: 'OPS',
       rows: [
         { entity_type: 'task', local_id: `task-${TAG}-prev`, external_id: `10005-${TAG}` },
         { entity_type: 'task', local_id: `task-${TAG}-prev`, external_id: `10005-${TAG}` },
@@ -246,12 +259,13 @@ describe('jira sync (9625)', () => {
       .some((l) => l.external_id === `10005-${TAG}`)).toBe(false);
 
     const applied = await api.call('post', '/settings/integrations/external/jira/import', { ...file, mode: 'apply' });
-    expect(applied.body.imported).toBe(1);
-    expect(applied.body.duplicates).toBe(1);
-    expect(applied.body.conflicts).toBe(1);
-    const reapplied = await api.call('post', '/settings/integrations/external/jira/import', { ...file, mode: 'apply' });
-    expect(reapplied.body.imported).toBe(0);
-    expect(reapplied.body.duplicates).toBe(2);
+    expect(applied.body.status).toBe('refused'); expect(applied.body.imported).toBe(0);
+    expect(applied.body.duplicates).toBe(1); expect(applied.body.conflicts).toBe(1);
+    const cleanFile = { template: 'jira-import', version: 1, project_key: 'OPS', reason,
+      rows: [{ entity_type: 'task', local_id: `task-${TAG}-prev`, external_id: `10005-${TAG}` }] };
+    expect((await api.call('post', '/settings/integrations/external/jira/import', { ...cleanFile, mode: 'apply' })).body.imported).toBe(1);
+    const reapplied = await api.call('post', '/settings/integrations/external/jira/import', { ...cleanFile, mode: 'apply' });
+    expect(reapplied.body.imported).toBe(0); expect(reapplied.body.duplicates).toBe(1);
     const finalLinks = await api.call('get', '/settings/integrations/external/jira/sync/links');
     expect((finalLinks.body.items as Record<string, unknown>[])
       .filter((l) => l.external_id === `10005-${TAG}`)).toHaveLength(1);
@@ -389,7 +403,7 @@ describe('jira sync (9625)', () => {
     expect((await v.call('post', '/settings/integrations/external/jira/test', { reason })).status).toBe(403);
     expect((await v.call('get', '/settings/integrations/external/jira/import-template')).status).toBe(403);
     expect((await v.call('post', '/settings/integrations/external/jira/import',
-      { template: 'jira-import', version: 1, rows: [{ entity_type: 'task', local_id: 'x', external_id: 'y' }], reason })).status).toBe(403);
+      { template: 'jira-import', version: 1, project_key: 'OPS', rows: [{ entity_type: 'task', local_id: 'x', external_id: 'y' }], reason })).status).toBe(403);
     expect((await v.call('delete',
       `/settings/integrations/external/jira/connection?reason=${encodeURIComponent(reason)}`)).status).toBe(403);
   });
