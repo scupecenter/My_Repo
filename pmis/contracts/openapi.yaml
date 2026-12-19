@@ -30089,6 +30089,28 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /field-trips/assignment-hub:
+    get:
+      tags: [Fleet]
+      summary: Assignment Hub inbox, counters, next owners and hub relations (12432)
+      description: PMO operational unit beside Financial/Car hubs; dashboard display-only, cards open this hub.
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema: { type: string, enum: [requested, drafting, ready, issued, uploaded, closed] }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 500 }
+      responses:
+        '200':
+          description: Assignment Hub answer
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /field-trips/assignment/{record_id}:
     get:
       tags: [Fleet]

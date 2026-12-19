@@ -1,0 +1,1 @@
+- Assignment Hub: PMO operational unit beside Financial/Car hubs with its own register, screen and inbox; dashboard display-only, cards open the hub (12432).

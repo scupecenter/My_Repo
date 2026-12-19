@@ -1825,7 +1825,8 @@
     "acceptance_tests": "اختبارات القبول والتشغيل",
     "incidents": "الحوادث والأمن",
     "mail": "البريد",
-    "knowledge_base": "قاعدة المعرفة"
+    "knowledge_base": "قاعدة المعرفة",
+    "assignment_hub": "مركز التكليفات"
   },
   "sui": {
     "locked_reason": "حدّد المسؤول هذا الخيار للجميع",
@@ -20450,6 +20451,22 @@
     "plan_complete": "الكل مكتمل: أكمل خطة الموقع",
     "returned_to_plan": "عاد إلى خطة الموقع منفذًا ومقفلًا {{at}}",
     "auto_close": "يصدر المكتب ويختم ويرفع داخل النظام فيقفل الطلب تلقائيًا.",
-    "work_type": "نوع العمل: {{type}} ({{reason}}) من بند الخطة"
+    "work_type": "نوع العمل: {{type}} ({{reason}}) من بند الخطة",
+    "hub_title": "مركز التكليفات",
+    "hub_hint": "وحدة تشغيلية تابعة لمكتب إدارة المشاريع بجانب المركز المالي ومركز السيارات: صندوق طلبات وشاشة خاصان؛ لوحة المؤشرات للعرض فقط وبطاقاتها تفتح هذا المركز للعمل.",
+    "count_open": "مفتوح",
+    "count_requested": "وارد",
+    "count_drafting": "قيد الإعداد",
+    "count_ready": "جاهز للإصدار",
+    "count_closed": "مقفل",
+    "count_overdue": "متأخر",
+    "count_escalated": "مصعّد",
+    "count_closed_today": "أقفل اليوم",
+    "car_hub": "مركز السيارات: {{available}} متاحة، {{reserved}} محجوزة",
+    "financial_hub": "المركز المالي: {{count}} مصروفًا، المجموع {{total}}",
+    "dashboard_display_only": "لوحة مكتب إدارة المشاريع (عرض فقط)",
+    "overdue": "متأخر",
+    "escalated": "مصعّد",
+    "next_owner": "التالي: {{action}}"
   }
 }

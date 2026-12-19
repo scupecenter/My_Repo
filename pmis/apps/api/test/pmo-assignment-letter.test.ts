@@ -135,6 +135,18 @@ describe('PMO assignment in the system (12431)', () => {
     expect(closed.body).toMatchObject({ state: 'closed', closed_by_user_id: pmo.user.id });
     expect(closed.body.returned_to_plan_at).toBeTruthy();
     expect(closed.body.plan.all_complete).toBe(true);
+    const hub = await pmo.api.call('get', '/field-trips/assignment-hub');
+    expect(hub.status).toBe(200);
+    expect(hub.body).toMatchObject({ hub: 'assignment_hub', owner: 'PMO', screen: '/assignment-hub', dashboard_display_only: true });
+    expect(hub.body.counters.closed).toBeGreaterThanOrEqual(1);
+    const item = hub.body.items.find((x: { record_id: string }) => x.record_id === recordId);
+    expect(item).toMatchObject({ state: 'closed', reason: 'inspection' });
+    expect(item.next_owner).toMatchObject({ kind: 'none', action: 'returned_to_plan' });
+    expect(item.plan.all_complete).toBe(true);
+    expect(item.links).toMatchObject({ hub: '/assignment-hub', car_hub: '/registers/car_dispatcher', financial_hub: '/finance-hub' });
+    expect(typeof hub.body.relations.car_hub.available_vehicles).toBe('number');
+    expect(typeof hub.body.relations.car_hub.reserved_vehicles).toBe('number');
+    expect(hub.body.relations.dashboard).toMatchObject({ display_only: true, cards_open_hub: '/assignment-hub' });
     const dots = await pmo.api.call('get', `/field-trips/status?site_id=${site.id}`);
     expect(dots.body.letter).toMatchObject({ state: 'green', assignment_state: 'closed', returned_to_plan: true });
   });

@@ -1817,7 +1817,8 @@
     "acceptance_tests": "Acceptance Tests & Commissioning",
     "incidents": "Incidents & Security",
     "mail": "Mail",
-    "knowledge_base": "Knowledge Base"
+    "knowledge_base": "Knowledge Base",
+    "assignment_hub": "Assignment Hub"
   },
   "sui": {
     "locked_reason": "Your administrator set this for everyone",
@@ -20316,6 +20317,22 @@
     "plan_complete": "all complete: continue the site plan",
     "returned_to_plan": "returned to the site plan executed and closed {{at}}",
     "auto_close": "PMO issues, stamps and uploads in the system and the request closes by itself.",
-    "work_type": "Work type: {{type}} ({{reason}}) from the plan item"
+    "work_type": "Work type: {{type}} ({{reason}}) from the plan item",
+    "hub_title": "Assignment Hub",
+    "hub_hint": "PMO operational unit beside the Financial and Car hubs: its own inbox and screen; the dashboard only displays and its cards open this hub for the work.",
+    "count_open": "Open",
+    "count_requested": "Requested",
+    "count_drafting": "Drafting",
+    "count_ready": "Ready to issue",
+    "count_closed": "Closed",
+    "count_overdue": "Overdue",
+    "count_escalated": "Escalated",
+    "count_closed_today": "Closed today",
+    "car_hub": "Car Hub: {{available}} available, {{reserved}} reserved",
+    "financial_hub": "Financial Hub: {{count}} expenses, {{total}} total",
+    "dashboard_display_only": "PMO Dashboard (display only)",
+    "overdue": "Overdue",
+    "escalated": "Escalated",
+    "next_owner": "Next: {{action}}"
   }
 }

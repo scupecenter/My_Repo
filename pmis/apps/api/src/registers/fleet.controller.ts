@@ -54,6 +54,12 @@ export class FleetController {
     return this.fleet.escalateTrip(auth, body);
   }
 
+  /** Assignment Hub (12432): the PMO operational unit beside Financial/Car hubs - own inbox, counters and relations; dashboard display-only. */
+  @Get('field-trips/assignment-hub')
+  pmoAssignmentHub(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.fleet.pmoAssignmentHub(auth, q);
+  }
+
   /** PMO assignment in the system (12431): PMO chooses the executor, the executor drafts, PMO issues/uploads and closes. */
   @Get('field-trips/assignment/:id')
   pmoAssignment(@Auth() auth: AuthContext, @Param('id') id: string) {

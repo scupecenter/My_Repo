@@ -131,6 +131,16 @@ export class FleetService {
       SELECT fleet_pmo_report(${from ?? null}::date, ${to ?? null}::date) AS r`);
   }
 
+  /** GET /field-trips/assignment-hub : Assignment Hub inbox, counters, next owners and hub relations (12432). */
+  async pmoAssignmentHub(auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
+    const body = parse(z.object({
+      state: z.enum(['requested', 'drafting', 'ready', 'issued', 'uploaded', 'closed']).optional(),
+      limit: z.coerce.number().int().min(1).max(500).optional(),
+    }).strict(), q);
+    return this.registers.call<unknown>(auth, Prisma.sql`
+      SELECT pmo_assignment_hub(${body.state ?? null}::text, ${body.limit ?? null}::integer) AS r`);
+  }
+
   /** GET /field-trips/assignment/{id} : the PMO assignment state, settings and eligible executors (12431). */
   async pmoAssignment(auth: AuthContext, id: string): Promise<unknown> {
     if (!z.string().uuid().safeParse(id).success)

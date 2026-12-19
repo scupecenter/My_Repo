@@ -61,6 +61,15 @@ export const fleetHandlers = [
     const g = guard(); if (g) return g;
     return HttpResponse.json({ owner: 'PMO', dispatcher_role: 'FLEET_DISPATCHER', from: '2026-12-01', to: '2026-12-31', vehicles: VEHICLES.length, booked_vehicle_days: 0, utilisation_percent: 0, by_project: [], overdue_returns: [] });
   }),
+  http.get(`${B}/field-trips/assignment-hub`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ hub: 'assignment_hub', owner: 'PMO', screen: '/assignment-hub', dashboard_display_only: true,
+      counters: { requested: 0, drafting: 0, ready: 0, issued: 0, uploaded: 0, closed: 0, open: 0, overdue: 0, escalated: 0, closed_today: 0 },
+      items: [], relations: { car_hub: { screen: '/registers/car_dispatcher', available_vehicles: 0, reserved_vehicles: 0, vehicles: 0, utilisation_percent: 0 },
+        financial_hub: { screen: '/finance-hub', expenses: { count: 0, total: 0 } },
+        dashboard: { screen: '/pmo', display_only: true, cards_open_hub: '/assignment-hub' },
+        reports: { fleet_pmo_report: '/fleet/pmo-report' } } });
+  }),
   http.get(`${B}/field-trips/assignment/:id`, ({ params }) => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ record_id: params.id, entity_id: params.id, state: 'requested', executor_user_id: null, executor_position: null, draft_text: null, issued_by_user_id: null, issued_at: null, uploaded_at: null, closed_by_user_id: null, closed_at: null, settings: { enabled: true, executor_position_codes: ['PMO_COORDINATOR', 'PMO_ANALYST', 'PROJ_SUPPORT'], issuer_position_codes: ['PMO_MANAGER'], require_uploaded_copy: true, print_only_letter: true }, eligible_executors: [] });

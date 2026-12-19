@@ -129,6 +129,36 @@ export type PmoAssignment = {
     require_uploaded_copy: boolean; print_only_letter: boolean };
   eligible_executors: { user_id: string; display_name: string; position_code: string }[];
 };
+export type PmoAssignmentHubItem = {
+  record_id: string; entity_id: string; state: PmoAssignmentState;
+  work_type: { en: string; ar: string } | null; reason: string | null;
+  origin_task_code: string | null; field_trip_ref: string | null;
+  site_id: string | null; site_code: string | null;
+  project_id: string | null; project_code: string | null;
+  engineer_user_id: string | null; engineer_name: string | null;
+  executor_user_id: string | null; executor_position: string | null;
+  from_date: string | null; to_date: string | null; created_at: string;
+  age_hours: number; overdue: boolean; escalated: boolean; sla_breached: boolean;
+  next_owner: { kind: string; action: string; positions?: string[]; user_id?: string | null; position?: string | null };
+  plan: PmoAssignment['plan'];
+  links: { hub: string; dashboard: string; car_hub: string; financial_hub: string; site: string | null };
+};
+export type PmoAssignmentHub = {
+  hub: string; owner: string; screen: string; dashboard_display_only: boolean;
+  counters: Record<'requested' | 'drafting' | 'ready' | 'issued' | 'uploaded' | 'closed' | 'open' | 'overdue' | 'escalated' | 'closed_today', number>;
+  items: PmoAssignmentHubItem[];
+  relations: {
+    car_hub: { screen: string; available_vehicles: number; reserved_vehicles: number; vehicles: number; utilisation_percent: number };
+    financial_hub: { screen: string; expenses: { count: number; total: number } };
+    dashboard: { screen: string; display_only: boolean; cards_open_hub: string };
+    reports: { fleet_pmo_report: string };
+  };
+};
+export const usePmoAssignmentHub = (state?: PmoAssignmentState) =>
+  useQuery({
+    queryKey: ['pmo-assignment-hub', state ?? 'all'],
+    queryFn: () => api.get<PmoAssignmentHub>(`/field-trips/assignment-hub${state ? `?state=${state}` : ''}`),
+  });
 export const usePmoAssignment = (recordId: string | null) =>
   useQuery({
     queryKey: ['pmo-assignment', recordId], enabled: !!recordId,
@@ -138,7 +168,10 @@ const usePmoAssignmentAction = <B,>(recordId: string, action: string) => {
   const qc = useQueryClient();
   return useMutation<PmoAssignment, ApiError, B>({
     mutationFn: (body) => api.post(`/field-trips/assignment/${recordId}/${action}`, { body: body ?? {} }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ['pmo-assignment', recordId] }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['pmo-assignment', recordId] });
+      void qc.invalidateQueries({ queryKey: ['pmo-assignment-hub'] });
+    },
   });
 };
 export const usePmoAssignmentChoose = (recordId: string) =>

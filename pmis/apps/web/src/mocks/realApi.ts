@@ -2050,6 +2050,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/field-trips/escalate'],
   ['get', '/fleet/pmo-report'],
   // 12431: PMO assignment in the system - choose executor, draft, issue, close.
+  ['get', '/field-trips/assignment-hub'],
   ['get', '/field-trips/assignment/:id'],
   ['post', '/field-trips/assignment/:id/choose-executor'],
   ['post', '/field-trips/assignment/:id/draft'],
