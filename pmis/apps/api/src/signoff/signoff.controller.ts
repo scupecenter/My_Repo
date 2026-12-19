@@ -87,8 +87,8 @@ export class SignoffController {
 
   @Post('settings/trust-activation/test')
   @HttpCode(200)
-  testTrustActivation(@Auth() auth: AuthContext) {
-    return this.svc.testTrustActivation(auth);
+  testTrustActivation() {
+    return this.svc.testTrustActivation();
   }
 
   @Post('settings/trust-activation/anchor')

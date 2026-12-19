@@ -337,7 +337,6 @@ export class SignoffService {
   /** A one-page certificate: the active sign-offs, then the new one. */
   private async certificate(kind: string, ref: string, d: DocInfo, info: StampInfo): Promise<Buffer> {
     const rows = await this.rowsOf(kind, ref);
-    const revoked = new Set(rows.filter((r) => r.event !== 'sign').map((r) => (r.target_id ?? r.revokes_id) as string));
     const active = rows.filter((r) => r.event === 'sign' && r.state === 'active');
     return certificatePdf({
       title: d.title,
@@ -573,7 +572,7 @@ export class SignoffService {
     return { anchor: rows[0]!.j, reason: b.reason };
   }
   /** Live test: chain verification + effective policy + activation state, server-side. */
-  async testTrustActivation(auth: AuthContext) {
+  async testTrustActivation() {
     await this.requireSystemAdmin();
     const chain = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_verify_chain() AS j`);
     const policy = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_resolve_policy('{}'::jsonb) AS j`);
