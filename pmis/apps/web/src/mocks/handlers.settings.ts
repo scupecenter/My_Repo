@@ -851,7 +851,7 @@ const DASH_CATALOGUE = {
     { code: 'ops_scurve', label_en: 'Progress curve: planned vs actual, velocity and forecast', label_ar: 'منحنى التقدم: المخطط مقابل الفعلي والسرعة والتوقع' },
     { code: 'ehs_ptw', label_en: 'EHS / Permit to Work: active permits, stop-work, expiring certificates and PPE inspection due', label_ar: 'السلامة وتصاريح العمل: التصاريح السارية وإيقاف العمل والشهادات المنتهية وفحص مهمات الوقاية' },
     { code: 'ops_permits_hse', label_en: 'Permits and HSE: status, validity, stop-work and PTW checks', label_ar: 'التصاريح والسلامة: الحالة والصلاحية وإيقاف العمل وفحوصات تصاريح العمل' },
-    { code: 'ops_gecol_hlc', label_en: 'Power and fiber readiness: GECOL and HLC waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع GECOL وHLC المنتظرة حسب العمر' },
+    { code: 'ops_gecol_hlc', label_en: 'Power and fiber readiness: power and fiber waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع الكهرباء والألياف المنتظرة حسب العمر' },
     { code: 'ops_contractors', label_en: 'Contractor and supplier scorecard: levels, delay and quality', label_ar: 'بطاقة أداء المقاولين والموردين: المستويات والتأخير والجودة' },
     { code: 'ops_quality', label_en: 'Quality: open snags and NCR, closure age, first-time acceptance', label_ar: 'الجودة: الـSnag والـNCR المفتوحة وعمر الإغلاق والقبول من أول مرة' },
     { code: 'ops_approvals', label_en: 'Pending approvals: waiting review or approval, ages per role', label_ar: 'الموافقات المعلقة: بانتظار المراجعة أو الاعتماد، الأعمار حسب الدور' },
@@ -4844,12 +4844,13 @@ export const settingsHandlers = [
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
       } else if (name === 'field_pwa') {
-        for (const k of Object.keys(o)) if (!['enabled', 'cache_hours', 'max_queue', 'max_photo_mb', 'sync_seconds', 'show_distance', 'distance_unit', 'conflict_enabled', 'conflict_auto_merge', 'conflict_manual_fields', 'conflict_attachment_fields', 'conflict_keep_both', 'conflict_notify_owner', 'conflict_max_retries', 'conflict_backoff_base_seconds', 'conflict_backoff_cap_seconds'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['enabled', 'cache_hours', 'max_queue', 'max_photo_mb', 'sync_seconds', 'show_distance', 'distance_unit', 'conflict_enabled', 'conflict_auto_merge', 'conflict_manual_fields', 'conflict_attachment_fields', 'conflict_keep_both', 'conflict_notify_owner', 'conflict_max_retries', 'conflict_backoff_base_seconds', 'conflict_backoff_cap_seconds', 'warehouse_outbox'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
         for (const k of ['conflict_enabled', 'conflict_auto_merge', 'conflict_keep_both', 'conflict_notify_owner'] as const) if (o[k] !== undefined && typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         for (const k of ['conflict_manual_fields', 'conflict_attachment_fields'] as const) if (o[k] !== undefined && (!Array.isArray(o[k]) || (o[k] as unknown[]).length > 200 || (o[k] as unknown[]).some((e) => typeof e !== 'string' || e.length > 200))) errs.push({ path: `${path}/${k}`, code: 'invalid' });
         for (const [k, lo, hi] of [['conflict_max_retries', 0, 50], ['conflict_backoff_base_seconds', 1, 86400], ['conflict_backoff_cap_seconds', 1, 604800]] as const) if (o[k] !== undefined && (!Number.isInteger(o[k]) || (o[k] as number) < lo || (o[k] as number) > hi)) errs.push({ path: `${path}/${k}`, code: 'invalid' });
         if (o.show_distance !== undefined && typeof o.show_distance !== 'boolean') errs.push({ path: `${path}/show_distance`, code: 'invalid' });
+        if (o.warehouse_outbox !== undefined && typeof o.warehouse_outbox !== 'boolean') errs.push({ path: `${path}/warehouse_outbox`, code: 'invalid' });
         if (o.distance_unit !== undefined && o.distance_unit !== 'km' && o.distance_unit !== 'mi') errs.push({ path: `${path}/distance_unit`, code: 'invalid' });
         for (const [k, lo, hi] of [['cache_hours', 1, 168], ['max_queue', 5, 200], ['max_photo_mb', 1, 25], ['sync_seconds', 15, 600]] as const) {
           const n = o[k];

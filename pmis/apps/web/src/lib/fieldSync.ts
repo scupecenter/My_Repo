@@ -9,7 +9,8 @@ import { groupOf, SNAG_KINDS, type FieldAction, type FieldStore } from './fieldO
  *    never retried by itself and never overwrites anything;
  *  - a submit is sent only if the snag is still "fix_submitted" on the server when it is its turn: if someone else already submitted or closed it, the action is
  *    done with a note; if photos are still missing, it needs attention;
- *  - when an action of a snag needs attention, the later actions of the same snag need attention too (earlier_failed), so nothing is sent out of order.
+ *  - when an action of a snag needs attention, the later actions of the same snag need attention too (earlier_failed), so nothing is sent out of order;
+ *  - a warehouse note (ENG-6) is its own group: it is sent once with its action id as Idempotency-Key and never blocks, or is blocked by, a snag action.
  */
 export const MAX_TRIES = 5;
 
@@ -83,6 +84,16 @@ export function outcomeOfError(e: unknown): SendOutcome {
   }
   return { kind: 'retry' };
 }
+
+
+/** ENG-6 (contract 0.15.1448): a warehouse delivery or return note, sent once with its action id as Idempotency-Key. */
+registerFieldSender('wh_movement', async (a) => {
+  if (!a.movement) return { kind: 'skip', note: 'no note' };
+  const { record_type, site_id, reason, remark, lines } = a.movement;
+  await api.post('/warehouse/movements', { body: { record_type, site_id, ...(reason ? { reason } : {}), ...(remark ? { remark } : {}), lines: lines.map((l) => ({ item_id: l.item_id, qty: l.qty })) }, idempotencyKey: a.id });
+  return { kind: 'ok' };
+});
+
 
 export const apiSender: Sender = async (a) => {
   if (!SNAG_KINDS.includes(a.kind) && a.kind !== 'form_submit' && a.kind !== 'register_entry') {
