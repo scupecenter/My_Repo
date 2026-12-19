@@ -27,8 +27,8 @@ const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString(
 
 async function givePosition(userId: string, code: string): Promise<void> {
   await db.query(
-    `INSERT INTO user_role_assignments (user_id, role_id, valid_from)
-     SELECT $1, id, now() FROM roles WHERE code = $2`,
+    `INSERT INTO user_role_assignments (user_id, role_id, valid_from, all_regions)
+     SELECT $1, id, now(), true FROM roles WHERE code = $2`,
     [userId, code],
   );
 }

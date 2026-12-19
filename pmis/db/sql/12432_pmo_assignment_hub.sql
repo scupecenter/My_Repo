@@ -210,3 +210,6 @@ END $$;
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES
   ('assignment_hub', 'registers', (SELECT coalesce(max(ord), 0) + 1 FROM nav_item_catalogue WHERE default_group = 'registers'), '12432')
 ON CONFLICT (key) DO NOTHING;
+
+-- The arrival trigger is never called directly: not EXECUTE-able by PUBLIC.
+REVOKE ALL ON FUNCTION public.pmo_assignment_hub_arrival() FROM PUBLIC;

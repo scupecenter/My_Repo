@@ -199,7 +199,7 @@ BEGIN
           'on_trip', count(*) FILTER (WHERE coalesce(b.data ->> 'booking_state', '') = 'on_trip'),
           'returned', count(*) FILTER (WHERE coalesce(b.data ->> 'booking_state', '') = 'returned'),
           'overdue', count(*) FILTER (WHERE coalesce(b.data ->> 'booking_state', '') IN ('reserved', 'on_trip')
-                                        AND (b.data ->> 'to_date')::date < public.cal_today()))
+                                        AND (b.data ->> 'to_date')::date < public.cal_today())) AS x
         FROM public.fa_latest('car_dispatcher') b
         LEFT JOIN public.sites s ON s.id::text = b.data ->> 'site_id'
         LEFT JOIN public.projects p ON p.id = coalesce(nullif(b.data ->> 'project_id', '')::uuid, s.project_id)
@@ -222,4 +222,15 @@ BEGIN
       WHERE b.record_type = 'booking'
         AND coalesce(b.data ->> 'booking_state', '') IN ('reserved', 'on_trip')
         AND (b.data ->> 'to_date')::date < public.cal_today()), '[]'::jsonb));
+END $$;
+
+-- The report door is for the application role only; the rules trigger is never called
+-- directly. Neither stays EXECUTE-able by PUBLIC (public-execute gate).
+DO $$
+BEGIN
+  REVOKE ALL ON FUNCTION public.fleet_pmo_report(date, date) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.fleet_pmo_rules() FROM PUBLIC;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.fleet_pmo_report(date, date) TO pmis_app;
+  END IF;
 END $$;

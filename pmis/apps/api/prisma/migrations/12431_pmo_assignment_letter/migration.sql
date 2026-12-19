@@ -389,9 +389,10 @@ CREATE TRIGGER a_pmo_assignment_guard BEFORE UPDATE OF data ON public.register_r
   FOR EACH ROW WHEN (NEW.register_key = 'permits_hse' AND NEW.data ->> 'request_kind' = 'assignment_letter')
   EXECUTE FUNCTION public.pmo_assignment_guard();
 
--- 7. The plan-row dots (0825, patched in place like 1077): the assignment dot is green only
---    when PMO has issued, stamped, uploaded and closed it - returned to the site plan
---    executed and closed - so the plan engineer sees the three requests complete.
+-- 7. The plan-row dots (0825, patched in place like 1077): the assignment dot is green when
+--    PMO has issued, stamped, uploaded and closed it - returned to the site plan executed
+--    and closed - and also when the signed copy already landed in the letter slot (the
+--    issued letter itself); yellow while waiting, red when late.
 DO $$
 DECLARE def text; anchor text; repl text;
 BEGIN
@@ -404,8 +405,6 @@ BEGIN
       'state', CASE WHEN l.data ->> 'assignment_state' = 'closed' THEN 'green'
                     WHEN EXISTS (SELECT 1 FROM public.document_slots sl$r$;
     def := replace(def, anchor, repl);
-    def := replace(def, $a$WHERE sl.register_entity_id = l.entity_id) THEN 'green'$a$,
-                        $r$WHERE sl.register_entity_id = l.entity_id) THEN 'yellow'$r$);
     EXECUTE def;
   END IF;
 END $$;
@@ -415,10 +414,23 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['pmo_assignment_settings()','pmo_assignment_json(uuid)',
     'pmo_assignment_choose_executor(uuid, uuid, text)','pmo_assignment_save_draft(uuid, text)',
-    'pmo_assignment_issue(uuid)','pmo_assignment_close(uuid)','pmo_assignment_plan_json(uuid)'] LOOP
+    'pmo_assignment_issue(uuid)','pmo_assignment_close(uuid)','pmo_assignment_plan_json(uuid)',
+    'pmo_position_codes(uuid)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
     END IF;
+  END LOOP;
+END $$;
+
+-- Internal helpers and triggers: never EXECUTE-able by PUBLIC (public-execute gate); the
+-- doors above call them as their owner.
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['pmo_assignment_require(text)','pmo_assignment_booking(uuid)',
+    'pmo_assignment_write(uuid, jsonb, text)','pmo_assignment_auto_close(uuid, uuid)',
+    'pmo_assignment_uploaded()','pmo_assignment_guard()'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
   END LOOP;
 END $$;
