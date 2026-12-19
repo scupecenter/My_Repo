@@ -135,11 +135,12 @@ describe('report intelligence core (10121)', () => {
     }
   });
 
-  it('reports a portfolio as unavailable while J-1 has not landed', async () => {
+  it('reports a missing portfolio as unavailable instead of failing the compute', async () => {
     await begin();
     try {
       await setKeyEnabled(true);
       const portfolio = '11111111-1111-1111-1111-111111111111';
+      const present = await db.query(`SELECT to_regclass('public.pmo_portfolios') IS NOT NULL AS present`);
       const r = await db.query(`SELECT report_intelligence_compute($1::text, CURRENT_DATE) AS j`, [`portfolio:${portfolio}`]);
       const j = r.rows[0].j as {
         health_score: number | null; health_band: string;
@@ -150,9 +151,12 @@ describe('report intelligence core (10121)', () => {
       expect(j.health_score).toBeNull();
       expect(j.health_band).toBe('unknown');
       expect(j.portfolio.available).toBe(false);
-      expect(j.portfolio.reasons).toContain('pmo_portfolios_absent');
+      // J-1 may or may not have landed on this database: either the table
+      // is absent, or it is present and this portfolio id does not exist.
+      expect(j.portfolio.reasons).toContain(
+        present.rows[0].present ? 'portfolio_not_found' : 'pmo_portfolios_absent');
       expect(j.monte_carlo.available).toBe(false);
-      expect(j.sources.portfolio).toBe('absent');
+      expect(j.sources.portfolio).toBe(present.rows[0].present ? 'present' : 'absent');
     } finally {
       await db.query('ROLLBACK');
     }
@@ -162,11 +166,17 @@ describe('report intelligence core (10121)', () => {
     await begin();
     try {
       await setKeyEnabled(true);
+      // An expected error aborts the transaction in PostgreSQL; roll back
+      // to a savepoint after each one so the next assertion can still run.
+      await db.query('SAVEPOINT before_missing_snapshot');
       await expect(db.query(`SELECT report_intelligence_get('portfolio:11111111-1111-1111-1111-111111111111', CURRENT_DATE)`))
         .rejects.toThrow(/not_found/);
+      await db.query('ROLLBACK TO SAVEPOINT before_missing_snapshot');
       await beginAs(db, otherId);
+      await db.query('SAVEPOINT before_non_member');
       await expect(db.query(`SELECT report_intelligence_get('portfolio:11111111-1111-1111-1111-111111111111', CURRENT_DATE)`))
         .rejects.toThrow(/not_found/);
+      await db.query('ROLLBACK TO SAVEPOINT before_non_member');
     } finally {
       await db.query('ROLLBACK');
     }

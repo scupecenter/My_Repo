@@ -542,7 +542,10 @@ BEGIN
     RETURN jsonb_build_object('available', false, 'reasons', jsonb_build_array('pmo_portfolios_absent'));
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.pmo_portfolios pf WHERE pf.id = p_portfolio) THEN
-    PERFORM public.wf_err('not_found');
+    -- A missing portfolio is unavailable data, not a failed compute: the
+    -- public doors already refuse non-members with not_found before this
+    -- internal block runs, so returning the reason here leaks nothing.
+    RETURN jsonb_build_object('available', false, 'reasons', jsonb_build_array('portfolio_not_found'));
   END IF;
   BEGIN
     EXECUTE 'SELECT public.pmo_portfolio_rollup($1, $2, $3)' INTO rollup USING p_portfolio, p_ref_date, p_actor;
