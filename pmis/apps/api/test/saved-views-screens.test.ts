@@ -13,6 +13,7 @@ describe('sv_screen_module', () => {
     for (const s of ['warehouse-items', 'warehouse-movements', 'warehouse-stock', 'warehouse-dispatch']) expect(await mod(s)).toBe('warehouse');
     expect(await mod('library-forms')).toBe('sites.documents');
     expect(await mod('library-archive')).toBe('sites.documents');
+    expect(await mod('documents-grid')).toBe('sites.documents'); // 3990 (U-14)
     expect(await mod('sites')).toBe('sites');
     expect(await mod('audit-log')).toBe('audit');
     expect(await mod('daily-plan')).toBe('daily_plan');
