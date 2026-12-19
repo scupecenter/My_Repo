@@ -48,13 +48,17 @@ describe('Site Hub (0997)', () => {
 });
 
 describe('PLAN14-08 Site Hub settings catalogue', () => {
-  it('every Site Hub option declares owner, scope, actual reader and disable effect', () => {
+  it('every Site Hub option declares owner, scope, input, default, priority, policy version, reader, disable effect', () => {
     expect(SITE_HUB_SETTINGS_CATALOGUE.map((d) => d.key)).toEqual([
       'site_hub.names', 'site_hub.pinned', 'site_hub.scopes', 'site_hub.default_scopes', 'site_hub.hidden_cols',
     ]);
     for (const d of SITE_HUB_SETTINGS_CATALOGUE) {
-      expect(d.owner).toBeTruthy();
+      expect(d.owner).toBe('System Admin');
       expect(d.scope).toBe('system');
+      expect(d.input).toContain('Settings > Screens > Interface');
+      expect(d.default_value).not.toBeUndefined();
+      expect(d.priority).toBeTruthy();
+      expect(d.policy_version).toContain('ui.features');
       expect(d.reader).toBeTruthy();
       expect(d.disable_effect).toBeTruthy();
     }
