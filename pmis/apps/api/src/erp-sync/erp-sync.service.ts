@@ -119,7 +119,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     const cfg = await this.ext.erpConnection().catch(() => null);
     const fetched = await this.fetchRaw(false);
     const items = fetched?.items ?? null;
-    const mirror = items ? await this.door.doorJ<{ items?: { item_code: string; name: string }[] }>(Prisma.sql`SELECT erp_items_json() AS j`).catch(() => null) : null;
+    const mirror = items ? await this.door.doorJ<{ items?: { item_code: string; name: string; unit: string | null; quantity_on_hand: number | null }[] }>(Prisma.sql`SELECT erp_items_json() AS j`).catch(() => null) : null;
     const preview = items ? classifyErpPreview(items, mirror?.items ?? []) : null;
     return {
       ok: items !== null && !fetched?.companyMismatch,

@@ -72495,6 +72495,7 @@ export interface operations {
             content: {
                 "application/json": {
                     reason: string;
+                    confirm: true;
                 };
             };
         };

@@ -235,4 +235,22 @@ describe('erp sync', () => {
     expect(erpEffectiveMapping({ erp_provider: 'sap', field_item_code: 'Matnr' }).item_code).toBe('Matnr');
     expect(erpProviderFromConfig({ erp_provider: 'nope' })).toBe('generic');
   });
+
+  it('the preview counts a quantity or unit change as a conflict, an identical row as a duplicate', () => {
+    const item = { item_code: 'MAT-9', name: 'Bolt', unit: 'pc', quantity_on_hand: 5, erp_updated_at: '2026-12-05T10:00:00Z' };
+    expect(classifyErpPreview([item], [{ item_code: 'MAT-9', name: 'Bolt', unit: 'pc', quantity_on_hand: 5 }]))
+      .toMatchObject({ previewed: 0, duplicates: 1, conflicts: 0 });
+    expect(classifyErpPreview([item], [{ item_code: 'MAT-9', name: 'Bolt', unit: 'pc', quantity_on_hand: 4 }]))
+      .toMatchObject({ previewed: 0, duplicates: 0, conflicts: 1 });
+    expect(classifyErpPreview([item], [{ item_code: 'MAT-9', name: 'Bolt', unit: 'box', quantity_on_hand: 5 }]))
+      .toMatchObject({ previewed: 0, duplicates: 0, conflicts: 1 });
+  });
+
+  it('the manual run contract carries the explicit confirmation the schema enforces', () => {
+    expect(erpRunSchema.safeParse({ reason: 'run after preview', confirm: true }).success).toBe(true);
+    expect(erpRunSchema.safeParse({ reason: 'run after preview' }).success).toBe(false);
+    const openapi = readFileSync(join(root, 'contracts', 'openapi.yaml'), 'utf8');
+    expect(openapi).toContain('required: [reason, confirm]');
+    expect(openapi).toContain('confirm: {type: boolean, enum: [true]}');
+  });
 });

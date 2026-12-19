@@ -330,15 +330,17 @@ export function erpCompanyMismatch(j: unknown, provider: ErpProvider, companyCod
   return rawErpRows(j, mapping).some((row) => { const v = getPath(row, field);
     return v !== undefined && v !== null && String(v).trim() !== "" && String(v).trim() !== companyCode; });
 }
-export function classifyErpPreview(items: ErpItem[], existing: { item_code: string; name: string }[]):
+export function classifyErpPreview(items: ErpItem[], existing: { item_code: string; name: string; unit?: string | null; quantity_on_hand?: number | string | null }[]):
   { previewed: number; duplicates: number; conflicts: number; items: { item_code: string; status: string }[] } {
-  const stored = new Map(existing.map((e) => [e.item_code, e.name])); const seen = new Set<string>();
+  const stored = new Map(existing.map((e) => [e.item_code, e])); const seen = new Set<string>();
+  const sameQty = (a: number | string | null | undefined, b: number | null): boolean =>
+    (a === null || a === undefined ? null : Number(a)) === b;
   const out: { item_code: string; status: string }[] = []; let previewed = 0; let duplicates = 0; let conflicts = 0;
   for (const it of items) {
     if (seen.has(it.item_code)) { duplicates += 1; out.push({ item_code: it.item_code, status: "duplicate" }); continue; }
     seen.add(it.item_code); const prior = stored.get(it.item_code);
     if (prior === undefined) { previewed += 1; out.push({ item_code: it.item_code, status: "new" }); }
-    else if (prior === it.name) { duplicates += 1; out.push({ item_code: it.item_code, status: "duplicate" }); }
+    else if (prior.name === it.name && (prior.unit ?? null) === it.unit && sameQty(prior.quantity_on_hand, it.quantity_on_hand)) { duplicates += 1; out.push({ item_code: it.item_code, status: "duplicate" }); }
     else { conflicts += 1; out.push({ item_code: it.item_code, status: "conflict" }); }
   }
   return { previewed, duplicates, conflicts, items: out };
