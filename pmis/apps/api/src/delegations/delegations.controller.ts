@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { DelegationDto, DelegationsService } from './delegations.service';
@@ -10,6 +10,28 @@ export class DelegationsController {
   @Get()
   list(@Auth() auth: AuthContext, @Query() query: Record<string, unknown>) {
     return this.delegations.list(auth, query);
+  }
+
+  @Get('policy')
+  policy() {
+    return this.delegations.policy();
+  }
+
+  @Put('policy')
+  savePolicy(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.delegations.savePolicy(auth, ifMatch, body);
+  }
+
+  @Post('policy/test')
+  @HttpCode(200)
+  testPolicy(@Body() body: unknown) {
+    return this.delegations.testPolicy(body);
+  }
+
+  @Post('policy/reset')
+  @HttpCode(200)
+  resetPolicy(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.delegations.resetPolicy(auth, ifMatch, body);
   }
 
   @Post()

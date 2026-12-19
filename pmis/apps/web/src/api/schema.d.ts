@@ -9102,6 +9102,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/delegations/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delegation policy (12431)
+         * @description The delegation/deputisation activation policy. System Admin or an all-regions delegate of `admin.settings` view; 403 otherwise.
+         */
+        get: operations["getDelegationPolicy"];
+        /**
+         * Save the delegation policy (reason, If-Match, audited)
+         * @description Save the delegation policy. System Admin or an all-regions delegate of `admin.settings` edit, a reason and If-Match; audited with before and after. A stale version is 412.
+         */
+        put: operations["saveDelegationPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delegations/policy/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry-run test of the delegation policy (creates nothing)
+         * @description Would a candidate delegation pass the policy? System Admin or an all-regions delegate of `admin.settings` edit. Nothing is created.
+         */
+        post: operations["testDelegationPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delegations/policy/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset the delegation policy to the default (reason, If-Match, audited)
+         * @description Reset the delegation policy to today's behaviour (enabled, no duration limit, full and re-delegation allowed, notify). System Admin or an all-regions delegate of `admin.settings` edit, a reason and If-Match; audited. A stale version is 412.
+         */
+        post: operations["resetDelegationPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/regions": {
         parameters: {
             query?: never;
@@ -47793,6 +47857,55 @@ export interface components {
              */
             valid_to?: string | null;
             reason: components["schemas"]["Reason"];
+        };
+        /** @description 0.15.12431. The delegation/deputisation activation policy: one row, enforced on every delegation create. The default (enabled, no duration limit, full and re-delegation allowed, notify) keeps the behaviour before the policy existed. */
+        DelegationPolicy: {
+            /** @description Delegation creation is enabled at all. */
+            enabled: boolean;
+            /** @description Maximum delegation duration in days; null = no limit. Under a limit an open-ended delegation is refused. */
+            max_days: number | null;
+            /** @description A full delegation is allowed. */
+            allow_full: boolean;
+            /** @description Re-delegation is allowed. */
+            allow_redelegate: boolean;
+            /** @description The delegate (user target) is notified through the central notification unit. */
+            notify_parties: boolean;
+            /** @description Version for If-Match. */
+            version: number;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: uuid */
+            updated_by: string | null;
+        };
+        /** @description 0.15.12431. Save body for the delegation policy; closed body, a reason is required. */
+        DelegationPolicyInput: {
+            enabled: boolean;
+            max_days: number | null;
+            allow_full: boolean;
+            allow_redelegate: boolean;
+            notify_parties: boolean;
+            reason: components["schemas"]["Reason"];
+        };
+        /** @description 0.15.12431. A candidate delegation for the dry-run policy test. */
+        DelegationPolicyTestInput: {
+            /** @enum {string} */
+            scope: "full" | "partial";
+            /** @default false */
+            allow_redelegate?: boolean;
+            /**
+             * @description Candidate duration in days; null = open-ended.
+             * @default null
+             */
+            days?: number | null;
+        };
+        /** @description 0.15.12431. Dry-run answer: whether the candidate would pass, the readable refusal reasons, and the policy it was judged against. Nothing was created. */
+        DelegationPolicyTestResult: {
+            ok: boolean;
+            reasons: string[];
+            notify_parties: boolean;
+            policy: components["schemas"]["DelegationPolicy"];
+            /** @enum {boolean} */
+            dry_run: true;
         };
         Region: {
             id: components["schemas"]["RegionId"];
@@ -87244,6 +87357,117 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getDelegationPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delegation policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelegationPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveDelegationPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelegationPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Saved delegation policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelegationPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testDelegationPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelegationPolicyTestInput"];
+            };
+        };
+        responses: {
+            /** @description Dry-run result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelegationPolicyTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resetDelegationPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Reset delegation policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelegationPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listRegions: {

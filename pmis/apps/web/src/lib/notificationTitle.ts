@@ -20,6 +20,7 @@ const EXACT: Record<string, string> = {
   "Overdue escalation": "t_overdue_escalation",
   "Ethics escalation: ": "t_ethics_escalation",
   "Test notification": "t_test_notification",
+  "Delegation granted": "t_delegation_granted",
   "Level has no holder": "t_level_has_no_holder",
   "No holder for a task level": "t_no_holder_for_a_task_level",
   "No holder for a register level": "t_no_holder_for_a_register_level",

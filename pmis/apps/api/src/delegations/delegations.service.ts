@@ -5,6 +5,7 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
+import { parseIfMatch } from '../common/etag';
 import { FieldError, problems, ProblemException } from '../common/problem';
 import { oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
@@ -33,6 +34,25 @@ const inputSchema = z.object({
 }).strict();
 
 const revokeSchema = z.object({ reason }).strict();
+/** Delegation policy (12431): activation settings enforced on every create. */
+export const DELEGATION_POLICY_DEFAULTS = { enabled: true, max_days: null, allow_full: true, allow_redelegate: true, notify_parties: true } as const;
+const policySaveSchema = z.object({
+  enabled: z.boolean(),
+  max_days: z.number().int().min(1).max(3650).nullable(),
+  allow_full: z.boolean(),
+  allow_redelegate: z.boolean(),
+  notify_parties: z.boolean(),
+  reason,
+}).strict();
+const policyTestSchema = z.object({
+  scope: z.enum(['full', 'partial']),
+  allow_redelegate: z.boolean().default(false),
+  days: z.number().int().min(0).max(3650).nullable().default(null),
+}).strict();
+export interface DelegationPolicy {
+  enabled: boolean; max_days: number | null; allow_full: boolean; allow_redelegate: boolean;
+  notify_parties: boolean; version: number; updated_at: string; updated_by: string | null;
+}
 
 type UserRef = { id: string; display_name: string; employee_id: string | null };
 
@@ -131,12 +151,67 @@ export class DelegationsService {
     // Limited to modules: every action on those modules, stored as grants (not is_full), so deleg_covers and idm_delegate check it as any other grant set.
     const grants = byModules ? grantsFromModules(b.module_codes) : b.scope === 'partial' ? grantsFromRights(b.rights ?? []) : [];
     const parent = await this.parentFor(auth, b.scope === 'full' && !byModules, grants);
+
+    // Delegation policy (12431): disabled, forbidden full/re-delegation and over-long delegations
+    // refuse here. The check sees the effective scope (a module-limited delegation is not full)
+    // and the actual re-delegation (a parent delegation), not only the flag on the new row:
+    // forbidding re-delegation must stop a delegate passing theirs on, whatever flag they set.
+    const check = await this.db.tx.$queryRaw<{ j: { ok: boolean; reasons: string[]; notify_parties: boolean } }[]>(Prisma.sql`
+      SELECT delegation_policy_check(${b.scope === 'full' && !byModules ? 'full' : 'partial'}::text,
+        ${b.allow_redelegate || parent !== null}::boolean,
+        ${validFrom}::timestamptz, ${validTo}::timestamptz) AS j`);
+    if (check[0]!.j.ok !== true) {
+      throw problems.validation(check[0]!.j.reasons.map((message) => ({ path: '/policy', code: 'policy', message })));
+    }
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT idm_delegate(${kind}::"DelegationTarget", ${kind === 'user' ? targetId : null}::uuid,
       ${kind === 'role' ? targetId : null}::uuid, ${kind === 'group' ? targetId : null}::uuid, ${b.scope === 'full' && !byModules}::boolean,
       ${JSON.stringify(grants)}::jsonb, ${b.region_codes.length === 0}::boolean, ${b.region_codes}::int[], ${validFrom}::timestamptz, ${validTo}::timestamptz,
       ${b.allow_redelegate}::boolean, ${parent}::uuid, ${b.reason}::text)::text AS id`);
     await this.db.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
+    if (check[0]!.j.notify_parties && kind === 'user') {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT delegation_notify(${targetId}::uuid,
+        ${'Delegation granted'}::text, ${b.reason}::text)`);
+    }
     return (await this.dtos([rows[0]!.id]))[0]!;
+  }
+
+  /** GET /delegations/policy - the activation policy (12431). */
+  async policy(): Promise<DelegationPolicy> {
+    await this.access.requireAdmin('admin.settings', 'view');
+    const rows = await this.db.tx.$queryRaw<{ j: DelegationPolicy }[]>`SELECT admin_delegation_policy() AS j`;
+    return rows[0]!.j;
+  }
+
+  /** PUT /delegations/policy - reason, If-Match, audited in the door. */
+  async savePolicy(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<DelegationPolicy> {
+    await this.stepUp.require(auth);
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(policySaveSchema, raw);
+    const rows = await this.db.tx.$queryRaw<{ j: DelegationPolicy }[]>(Prisma.sql`
+      SELECT admin_save_delegation_policy(${b.enabled}::boolean, ${b.max_days}::int, ${b.allow_full}::boolean,
+        ${b.allow_redelegate}::boolean, ${b.notify_parties}::boolean, ${b.reason}::text, ${version}::int) AS j`);
+    return rows[0]!.j;
+  }
+
+  /** POST /delegations/policy/test - dry run: would this delegation pass the policy? Nothing is created. */
+  async testPolicy(raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(policyTestSchema, raw ?? {});
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT admin_delegation_policy_test(${b.scope}::text, ${b.allow_redelegate}::boolean, ${b.days}::int) AS j`);
+    return rows[0]!.j;
+  }
+
+  /** POST /delegations/policy/reset - back to today's behaviour. */
+  async resetPolicy(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<DelegationPolicy> {
+    await this.stepUp.require(auth);
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(revokeSchema, raw ?? {});
+    const rows = await this.db.tx.$queryRaw<{ j: DelegationPolicy }[]>(Prisma.sql`
+      SELECT admin_reset_delegation_policy(${b.reason}::text, ${version}::int) AS j`);
+    return rows[0]!.j;
   }
 
   /** POST /delegations/{id}/revoke: a System Admin, or the person who made the delegation. */

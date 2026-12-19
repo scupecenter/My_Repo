@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.9982
+  version: 0.15.12431
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12431 (2026-12-19): delegation/deputisation activation policy (migration 12431, mirror `db/sql/12431_delegation_policy.sql`). Additive. `GET /delegations/policy` (`getDelegationPolicy`, `admin.settings` view), `PUT /delegations/policy` (`saveDelegationPolicy`, `admin.settings` edit, reason, If-Match, audited), `POST /delegations/policy/test` (`testDelegationPolicy`, dry run, creates nothing) and `POST /delegations/policy/reset` (`resetDelegationPolicy`, reason, If-Match, audited). One policy row: enabled, maximum duration in days (null = no limit), full delegation allowed, re-delegation allowed, notify the delegate; the default keeps today's behaviour. Enforcement is on the delegation create path before `idm_delegate`, refused with a readable reason; the delegate is notified through the central notification unit. No new permission key, no secret, no server environment setting.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
@@ -12292,6 +12293,90 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+
+  /delegations/policy:
+    get:
+      tags: [delegations]
+      operationId: getDelegationPolicy
+      summary: Delegation policy (12431)
+      description: The delegation/deputisation activation policy. System Admin or an all-regions delegate of `admin.settings` view; 403 otherwise.
+      responses:
+        '200':
+          description: Delegation policy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DelegationPolicy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [delegations]
+      operationId: saveDelegationPolicy
+      summary: Save the delegation policy (reason, If-Match, audited)
+      description: Save the delegation policy. System Admin or an all-regions delegate of `admin.settings` edit, a reason and If-Match; audited with before and after. A stale version is 412.
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DelegationPolicyInput' }
+      responses:
+        '200':
+          description: Saved delegation policy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DelegationPolicy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /delegations/policy/test:
+    post:
+      tags: [delegations]
+      operationId: testDelegationPolicy
+      summary: Dry-run test of the delegation policy (creates nothing)
+      description: Would a candidate delegation pass the policy? System Admin or an all-regions delegate of `admin.settings` edit. Nothing is created.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DelegationPolicyTestInput' }
+      responses:
+        '200':
+          description: Dry-run result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DelegationPolicyTestResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /delegations/policy/reset:
+    post:
+      tags: [delegations]
+      operationId: resetDelegationPolicy
+      summary: Reset the delegation policy to the default (reason, If-Match, audited)
+      description: Reset the delegation policy to today's behaviour (enabled, no duration limit, full and re-delegation allowed, notify). System Admin or an all-regions delegate of `admin.settings` edit, a reason and If-Match; audited. A stale version is 412.
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Reset delegation policy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DelegationPolicy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
 
   # ------------------------------------------------------------------ regions
   /regions:
@@ -65635,6 +65720,48 @@ components:
         valid_from: { type: string, format: date-time }
         valid_to: { type: [string, 'null'], format: date-time, description: 'null = until revoked.' }
         reason: { $ref: '#/components/schemas/Reason' }
+    DelegationPolicy:
+      type: object
+      description: '0.15.12431. The delegation/deputisation activation policy: one row, enforced on every delegation create. The default (enabled, no duration limit, full and re-delegation allowed, notify) keeps the behaviour before the policy existed.'
+      required: [enabled, max_days, allow_full, allow_redelegate, notify_parties, version, updated_at, updated_by]
+      properties:
+        enabled: { type: boolean, description: 'Delegation creation is enabled at all.' }
+        max_days: { type: [integer, 'null'], minimum: 1, maximum: 3650, description: 'Maximum delegation duration in days; null = no limit. Under a limit an open-ended delegation is refused.' }
+        allow_full: { type: boolean, description: 'A full delegation is allowed.' }
+        allow_redelegate: { type: boolean, description: 'Re-delegation is allowed.' }
+        notify_parties: { type: boolean, description: 'The delegate (user target) is notified through the central notification unit.' }
+        version: { type: integer, minimum: 1, description: 'Version for If-Match.' }
+        updated_at: { type: string, format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+    DelegationPolicyInput:
+      type: object
+      description: '0.15.12431. Save body for the delegation policy; closed body, a reason is required.'
+      required: [enabled, max_days, allow_full, allow_redelegate, notify_parties, reason]
+      properties:
+        enabled: { type: boolean }
+        max_days: { type: [integer, 'null'], minimum: 1, maximum: 3650 }
+        allow_full: { type: boolean }
+        allow_redelegate: { type: boolean }
+        notify_parties: { type: boolean }
+        reason: { $ref: '#/components/schemas/Reason' }
+    DelegationPolicyTestInput:
+      type: object
+      description: '0.15.12431. A candidate delegation for the dry-run policy test.'
+      required: [scope]
+      properties:
+        scope: { type: string, enum: [full, partial] }
+        allow_redelegate: { type: boolean, default: false }
+        days: { type: [integer, 'null'], minimum: 0, maximum: 3650, default: null, description: 'Candidate duration in days; null = open-ended.' }
+    DelegationPolicyTestResult:
+      type: object
+      description: '0.15.12431. Dry-run answer: whether the candidate would pass, the readable refusal reasons, and the policy it was judged against. Nothing was created.'
+      required: [ok, reasons, notify_parties, policy, dry_run]
+      properties:
+        ok: { type: boolean }
+        reasons: { type: array, items: { type: string } }
+        notify_parties: { type: boolean }
+        policy: { $ref: '#/components/schemas/DelegationPolicy' }
+        dry_run: { type: boolean, enum: [true] }
     Region:
       type: object
       required: [id, code, name_en, visible]
