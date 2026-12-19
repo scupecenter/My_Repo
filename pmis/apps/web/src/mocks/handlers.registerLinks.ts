@@ -112,7 +112,7 @@ const db = {
 };
 
 const inboundSource = { id: 'src-1', label: 'Incoming invoices', rev: 1, archived: false, link_id: null as string | null, match_mode: 'create', match_key: null as string | null, ops_enabled: false };
-const masks = [{ id: 'sub-1', link_id: 'lnk-1', label: 'Invoice feed', target: 'https://erp.example.test/events', events: ['record_changed'], active: false, masked_fields: ['record.cost'], row_version: 3, archived_at: null }];
+const masks = [{ id: 'sub-1', link_id: 'lnk-1', label: 'Invoice feed', target: 'https://erp.example.test/events', events: ['record_changed'], active: false, masked_fields: ['record.cost'], row_version: 3, archived_at: null as string | null }];
 const maps = { rows: [{ field_code: 'currency', map_kind: 'currency', from_value: 'USD', to_value: 'US Dollar', precision: 2 }], version: 1 };
 const ifMatchVersion = (request: Request) => Number(request.headers.get('If-Match')?.replace(/"/g, ''));
 const health = () => ({ links: db.links.map((l) => ({ link_id: l.id, code: l.code, label: l.label, mode: l.mode, enabled: l.enabled, last_success_at: '2026-12-08T20:01:10Z', last_run: { status: 'ok', started_at: '2026-12-08T20:00:00Z' }, dead_count: db.dead.length, queue_depth: 0, deliveries_24h: 5, errors_24h: 1, error_rate_24h: 0.2, health: {} })) });

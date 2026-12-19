@@ -274,7 +274,7 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     const obDraft = (await db.query(`SELECT fa_new_draft($1, NULL, NULL, NULL, $2::jsonb) AS id`, [reg.register_key, JSON.stringify({ [reg.field]: 'OB-DEDUP' })])).rows[0].id as string;
     const obRows1 = (await db.query(`SELECT id, dedupe_key, attempts FROM integration_outbox WHERE record_id = $1`, [obDraft])).rows as J[];
     expect(obRows1.length).toBe(1);
-    expect(obRows1[0].dedupe_key).toMatch(/^record:[0-9a-f]{64}$/);
+    expect(obRows1[0]!.dedupe_key).toMatch(/^record:[0-9a-f]{64}$/);
     // a no-op update of the same state enqueues nothing twice
     await db.query(`UPDATE register_records SET data = data WHERE id = $1::uuid`, [obDraft]);
     expect((await db.query(`SELECT count(*)::int AS n FROM integration_outbox WHERE record_id = $1`, [obDraft])).rows[0].n).toBe(1);
@@ -282,14 +282,14 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     await db.query(`UPDATE register_records SET data = data || $2::jsonb WHERE id = $1::uuid`, [obDraft, JSON.stringify({ [reg.field]: 'OB-DEDUP-2' })]);
     const obRows2 = (await db.query(`SELECT id, dedupe_key FROM integration_outbox WHERE record_id = $1 ORDER BY id`, [obDraft])).rows as J[];
     expect(obRows2.length).toBe(2);
-    expect(obRows2[1].dedupe_key).not.toBe(obRows2[0].dedupe_key);
+    expect(obRows2[1]!.dedupe_key).not.toBe(obRows2[0]!.dedupe_key);
     // the enqueue door itself refuses a missing key and an unknown op, and a repeat returns the same row
     await fails(() => db.query(`SELECT integration_outbox_enqueue($1, $2::uuid, 'upsert', '{}'::jsonb, NULL)`, [reg.register_key, obDraft]));
     await fails(() => db.query(`SELECT integration_outbox_enqueue($1, $2::uuid, 'bogus', '{}'::jsonb, 'k1')`, [reg.register_key, obDraft]));
-    const again = (await db.query(`SELECT integration_outbox_enqueue($1, $2::uuid, 'upsert', '{}'::jsonb, $3) AS id`, [reg.register_key, obDraft, obRows2[0].dedupe_key])).rows[0].id;
-    expect(String(again)).toBe(String(obRows2[0].id));
+    const again = (await db.query(`SELECT integration_outbox_enqueue($1, $2::uuid, 'upsert', '{}'::jsonb, $3) AS id`, [reg.register_key, obDraft, obRows2[0]!.dedupe_key])).rows[0].id;
+    expect(String(again)).toBe(String(obRows2[0]!.id));
     // failure path: claim counts the attempt, fail records the error and backs off, the cap parks it dead and visible
-    const obId = obRows2[0].id;
+    const obId = obRows2[0]!.id;
     await db.query(`UPDATE integration_outbox SET next_attempt_at = now() WHERE id = $1`, [obId]);
     await fails(() => db.query(`SELECT integration_outbox_fail($1::bigint, 'boom')`, [obId])); // not the signed fanout job
     await beginAs(db, adminId, { jobName: 'integration_fanout' });
@@ -297,7 +297,7 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     const mine = claimed9995.find((r) => String(r.id) === String(obId));
     expect(mine).toBeTruthy();
     expect(mine!.attempts).toBe(1);
-    expect(mine!.dedupe_key).toBe(obRows2[0].dedupe_key);
+    expect(mine!.dedupe_key).toBe(obRows2[0]!.dedupe_key);
     expect((await db.query(`SELECT integration_outbox_fail($1::bigint, 'fanout boom') AS s`, [obId])).rows[0].s).toBe('retry');
     await beginAs(db, adminId);
     const afterFail = (await db.query(`SELECT attempts, last_error, dead_at, next_attempt_at > now() AS backed_off FROM integration_outbox WHERE id = $1`, [obId])).rows[0] as J;
@@ -312,12 +312,12 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     await beginAs(db, adminId);
     const dl = (await db.query(`SELECT integration_deadletter_json(NULL::uuid, 200::int) AS j`)).rows[0].j as J;
     const deadRow = (dl.outbox_dead as J[]).find((r) => String(r.id) === String(obId));
-    expect(deadRow).toMatchObject({ attempts: 6, last_error: 'still boom', dedupe_key: obRows2[0].dedupe_key });
+    expect(deadRow).toMatchObject({ attempts: 6, last_error: 'still boom', dedupe_key: obRows2[0]!.dedupe_key });
     // requeue needs a reason and a dead row; then the decision is due again with attempts reset, audited
     await fails(() => db.query(`SELECT admin_integration_outbox_requeue($1::bigint, '')`, [obId]));
-    await fails(() => db.query(`SELECT admin_integration_outbox_requeue($1::bigint, 'retry it')`, [obRows2[1].id]));
+    await fails(() => db.query(`SELECT admin_integration_outbox_requeue($1::bigint, 'retry it')`, [obRows2[1]!.id]));
     const rqOb = (await db.query(`SELECT admin_integration_outbox_requeue($1::bigint, 'retry after fix') AS j`, [obId])).rows[0].j as J;
-    expect(rqOb).toMatchObject({ status: 'queued', dedupe_key: obRows2[0].dedupe_key });
+    expect(rqOb).toMatchObject({ status: 'queued', dedupe_key: obRows2[0]!.dedupe_key });
     expect((await db.query(`SELECT attempts, dead_at, last_error FROM integration_outbox WHERE id = $1`, [obId])).rows[0])
       .toMatchObject({ attempts: 0, dead_at: null, last_error: null });
     expect((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'integration_outbox_requeued' AND entity_id = $1`, [String(obId)])).rows[0].n).toBe(1);
@@ -328,7 +328,7 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     expect((await db.query(`SELECT integration_outbox_done($1::bigint[]) AS n`, [[obId]])).rows[0].n).toBe(0);
     await beginAs(db, adminId);
     // the same effect after processing is a new row, never suppressed by history
-    const reEnq = (await db.query(`SELECT integration_outbox_enqueue($1, $2::uuid, 'upsert', '{}'::jsonb, $3) AS id`, [reg.register_key, obDraft, obRows2[0].dedupe_key])).rows[0].id;
+    const reEnq = (await db.query(`SELECT integration_outbox_enqueue($1, $2::uuid, 'upsert', '{}'::jsonb, $3) AS id`, [reg.register_key, obDraft, obRows2[0]!.dedupe_key])).rows[0].id;
     expect(String(reEnq)).not.toBe(String(obId));
 
     await db.query('ROLLBACK');
