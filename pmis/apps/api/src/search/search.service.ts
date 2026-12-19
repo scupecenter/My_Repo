@@ -222,19 +222,6 @@ export class SearchService {
           AND r.register_key <> ALL(${[...OWN_GROUP_REGISTERS]}::text[])
         ORDER BY similarity(search_register_text(r.register_key, r.record_type, r.data), ${norm}) DESC, title LIMIT ${limit} OFFSET ${sc.offset}`);
     }
-    if (type === 'wiki') {
-      // Wiki pages (TEST2-34): the same read rule as the Wiki screen itself - the Library view right,
-      // the Pages switch on, active pages only; row-level security on wiki_pages still applies beneath.
-      // A caller without the right gets no group at all, never a 403 and never a title.
-      if (sc.region !== null || !(await this.access.hasGrant(auth, 'library', 'view'))) return null;
-      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT w.id::text AS id, w.title, w.team AS subtitle, NULL::int AS region_id,
-          concat('/wiki/', w.id::text) AS href, (COUNT(*) OVER())::int AS total
-        FROM public.wiki_pages w
-        WHERE w.is_active
-          AND coalesce((SELECT (value ->> 'enabled')::boolean FROM public.settings WHERE key = 'wiki.pages'), true)
-          AND search_norm(w.title || ' ' || w.team || ' ' || w.body_text) LIKE ${pattern}
-        ORDER BY w.team, w.title LIMIT ${limit} OFFSET ${sc.offset}`);
-    }
     if (type === 'documents') {
       const regions = await this.regs(sc, 'sites', 'view');
       if (regions !== null && regions.length === 0) return [];
@@ -274,7 +261,7 @@ export class SearchService {
         FROM external_parties e WHERE e.is_active AND search_party_text(e.name, e.contract_ref) % ${norm}
         ORDER BY similarity(search_party_text(e.name, e.contract_ref), ${norm}) DESC, e.name LIMIT ${limit} OFFSET ${sc.offset}`);
     }
-    return []; // tasks, warehouse_items, snags: no trigram index, exact search only
+    return []; // tasks, warehouse_items, snags, wiki: no trigram index, exact search only
   }
   /** The OR-clauses that say which register records the caller may read (module right and region, per register), or null when none; `alias` is the table alias. */
   private async registerReach(only: string | null, alias = 'r', sc: Scope = { offset: 0, region: null }): Promise<Prisma.Sql[] | null> {
