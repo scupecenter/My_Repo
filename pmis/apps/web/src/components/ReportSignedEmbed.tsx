@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
   embedUrl,
@@ -12,8 +13,8 @@ import {
 } from '@/api/reportSignedEmbed';
 import { useToast } from '@/components/Toast';
 
-type Translate = (key: string, opts?: Record<string, string | number>) => string;
-const english: Translate = (key, opts) => {
+type Translate = TFunction;
+const english: Translate = ((key: string, opts?: Record<string, string | number>) => {
   const text: Record<string, string> = {
     'signedEmbed.opens': '{{count}} of {{max}} opens',
     'signedEmbed.opens_no_limit': '{{count}} opens (no limit)',
@@ -24,7 +25,7 @@ const english: Translate = (key, opts) => {
     'signedEmbed.hint_letter': 'a letter',
   };
   return (text[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(opts?.[name] ?? ''));
-};
+}) as unknown as Translate;
 
 /** "3 of 5 opens" — or "3 opens (no limit)" when the embed has no view limit. */
 export function openCountText(openCount: number, maxViews: number | null, t: Translate = english): string {
