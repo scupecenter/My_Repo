@@ -5,7 +5,6 @@ import type { components } from "./schema";
 /** Dashboard site health list (contract 0.15.9999): one colour per site from the shared thresholds store (Settings > RAG thresholds). */
 type S = components["schemas"];
 export type SiteHealthList = S["SiteHealthList"];
-export type SiteHealthItem = S["SiteHealthItem"];
 export type SiteHealthBand = S["SiteHealthBand"];
 
 export const useSiteHealth = (health: SiteHealthBand | "", q: string) =>
