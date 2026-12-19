@@ -6,6 +6,7 @@ import { useDashboardWarehouseStock } from "@/api/dashboard";
 import { useRegions } from "@/api/sites";
 import { ApiError } from "@/api/client";
 import { tripoliToday } from "@/lib/today";
+import { RAG_TONE, type RagTone } from "@/lib/rag";
 import { Card, num } from "./dashboardBits";
 
 const PERIODS = [7, 30, 90] as const;
@@ -44,10 +45,10 @@ export function WarehouseStockCard() {
           {t("dash.stock.open")}
         </Link>
       </div>
-      {!q.data ? (
-        q.isError
-          ? <p className="text-mute" role="status" data-testid="dash-stock-loading">{t("dash.stock.error")}</p>
-          : <LoadingSkeleton rows={3} height={120} testid="dash-stock-loading" />
+      {q.isError ? (
+        <p className="text-mute" role="alert" data-testid="dash-stock-error">{t("dash.stock.error")} <button type="button" className="btn ms-2" data-testid="dash-stock-retry" onClick={() => void q.refetch()}>{t("states.retry")}</button></p>
+      ) : !q.data ? (
+        <LoadingSkeleton rows={3} height={120} testid="dash-stock-loading" />
       ) : q.data.groups.length === 0 ? (
         <p className="text-mute" data-testid="dash-stock-empty">{t("dash.stock.empty")}</p>
       ) : (
@@ -58,13 +59,20 @@ export function WarehouseStockCard() {
                 {t(`dash.stock.col_${k}`)} <b className="ms-1 tnum">{num(q.data.totals[k])}</b>
               </span>
             ))}
-            {q.data.totals.stock_value !== undefined && (
-              <span className="chip border border-line" title={t("dash.stock.hint_stock_value")} data-testid="dash-stock-total-stock_value">
-                {t("dash.stock.col_stock_value")} <b className="ms-1 tnum">{q.data.totals.stock_value === null ? "—" : num(q.data.totals.stock_value)}</b>
-              </span>
-            )}
+            {/* ENG-19 (0.15.4918): the two warehouse contexts colour the totals while they are on (Settings > RAG thresholds) */}
+            {(["receive_rate", "shortage_pct"] as const).map((k) => {
+              const rag = (q.data.totals[`${k}_rag` as const] ?? null) as RagTone | "null" | null;
+              const v = q.data.totals[k];
+              if (v === undefined || v === null) return null;
+              const tone = rag && rag !== "null" ? RAG_TONE[rag] : "border border-line";
+              return (
+                <span key={k} className={`chip ${tone}`} title={t(`dash.stock.hint_${k}`)} data-testid={`dash-stock-total-${k}`} data-colour={rag && rag !== "null" ? rag : undefined}>
+                  {t(`dash.stock.col_${k}`)} <b className="ms-1 tnum">{num(v)}%</b>
+                </span>
+              );
+            })}
           </div>
-          <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.stock.title")}>
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("dash.stock.title")}>
             <table className="w-full text-sm" data-testid="dash-stock-table">
               <thead>
                 <tr className="text-xs text-mute">
@@ -72,7 +80,6 @@ export function WarehouseStockCard() {
                   {(["received", "issued", "returned", "on_hand", "available"] as const).map((k) => (
                     <th key={k} className="px-2 text-end font-medium" title={t(`dash.stock.hint_${k}`)}>{t(`dash.stock.col_${k}`)}</th>
                   ))}
-                  {q.data.totals.stock_value !== undefined && <th className="px-2 text-end font-medium" title={t("dash.stock.hint_stock_value")}>{t("dash.stock.col_stock_value")}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -88,11 +95,10 @@ export function WarehouseStockCard() {
                       <td className="px-2 text-end tnum">{num(g.returned)}</td>
                       <td className="px-2 text-end tnum">{num(g.on_hand)}</td>
                       <td className="px-2 text-end tnum">{num(g.available)}</td>
-                      {q.data.totals.stock_value !== undefined && <td className="px-2 text-end tnum" data-testid={`dash-stock-value-${i}`}>{g.stock_value === null || g.stock_value === undefined ? "—" : num(g.stock_value)}</td>}
                     </tr>
                     {open === g.group && (
                       <tr data-testid={`dash-stock-regions-${i}`}>
-                        <td colSpan={q.data.totals.stock_value !== undefined ? 7 : 6} className="pb-2 ps-4 text-xs text-mute">
+                        <td colSpan={6} className="pb-2 ps-4 text-xs text-mute">
                           {g.by_region.length === 0
                             ? t("dash.stock.no_regions")
                             : g.by_region.map((r) => `${regionName(r.region_id)}: ${t("dash.stock.col_issued")} ${num(r.issued)}, ${t("dash.stock.col_returned")} ${num(r.returned)}`).join(" · ")}

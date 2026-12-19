@@ -172,7 +172,7 @@ export const useSiteRelations = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-relations', siteId], enabled, queryFn: () => api.get<SiteRelations>(`/registers/site-relations/${siteId}`) });
 
 /** D60 phase 3: GET /registers/site-linked/{site_id}: the records of a site per register with the records they point to. */
-export type SiteLinkedItem = { entity_id: string; record_id?: string; record_type?: string; state?: string; title?: string; links: { field: string; target_register: string; entity_id: string; label: string; state?: string }[] };
+type SiteLinkedItem = { entity_id: string; record_id?: string; record_type?: string; state?: string; title?: string; links: { field: string; target_register: string; entity_id: string; label: string; state?: string }[] };
 export type SiteLinkedRegister = { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean; items: SiteLinkedItem[] };
 export const useSiteLinked = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-linked', siteId], enabled, queryFn: () => api.get<{ items: SiteLinkedRegister[] }>(`/registers/site-linked/${siteId}`).then((r) => r.items) });
@@ -186,21 +186,9 @@ export const useRegisterSaveWarnings = (key: string, siteId: string | null | und
     queryFn: () => api.get<{ warnings: SaveWarning[] }>(`/registers/${key}/save-warnings`, { query: { ...(siteId ? { site_id: siteId } : {}), data: json } }).then((r) => r.warnings),
   });
 };
+/** L3: GET /registers/links/health: per declared link the rows, the dangling ids and the rows with no value, with example records (System Admin only). */
+type LinkHealthExample = { record_id: string; entity_id: string; site_id?: string | null; value?: string };
+export type RegisterLinkHealth = { register_key: string; field_code: string; target_register: string; rows: number; with_value: number; orphan_rows: number; empty_rows: number; orphans: LinkHealthExample[]; empties: LinkHealthExample[] };
+export const useRegisterLinkHealth = (enabled = true) =>
+  useQuery({ queryKey: ['register-link-health'], enabled, staleTime: 60_000, retry: false, queryFn: () => api.get<{ items: RegisterLinkHealth[] }>('/registers/links/health').then((r) => r.items) });
 
-export type OrderLine = S['OrderLine'];
-
-/** GET /registers/procurement/{id}/lines: the lines (qty, unit cost) of an approved order (9489). */
-export const useOrderLines = (entityId: string | null | undefined, enabled = true) =>
-  useQuery({
-    queryKey: ['order-lines', entityId], enabled: enabled && !!entityId,
-    queryFn: () => api.get<{ items: OrderLine[] }>(`/registers/procurement/${entityId}/lines`).then((r) => r.items),
-  });
-
-/** PUT /registers/procurement/{id}/lines: replace the line set (Procurement edit, reason, audited). */
-export function useSaveOrderLines() {
-  const qc = useQueryClient();
-  return useMutation<OrderLine[], ApiError, { entityId: string; lines: { item_id: string; qty: number; unit_cost?: number | null }[]; reason: string }>({
-    mutationFn: ({ entityId, lines, reason }) => api.put<{ items: OrderLine[] }>(`/registers/procurement/${entityId}/lines`, { body: { lines, reason } }).then((r) => r.items),
-    onSuccess: (r, v) => qc.setQueryData(['order-lines', v.entityId], r),
-  });
-}
