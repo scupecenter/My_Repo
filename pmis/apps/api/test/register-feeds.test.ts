@@ -4,7 +4,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { startApp, superDb } from './helpers';
-import { G, Team, approveFlex, post, recPath, regCell, team } from './reg-helpers';
+import { G, PMO_LINKAGE, PMO_LINKAGE_RISKS_CHANGE, Team, approveFlex, post, recPath, regCell, team } from './reg-helpers';
 import { actor, makeTask } from './wf-helpers';
 
 /**
@@ -45,7 +45,9 @@ const cr = async (entityId: string) =>
     register_record_id, withdrawn, effective_from_approval, change_type, applied FROM change_requests WHERE id = $1`, [entityId]))[0];
 
 async function create(t: Team, key: string, data: Record<string, unknown>, extra: Record<string, unknown> = {}): Promise<Record<string, any>> {
-  const res = await t.entry.api.call('post', recPath(key), { site_id: t.site.id, data, ...extra });
+  const full = key === 'issues' || key === 'quality' ? { ...PMO_LINKAGE, ...data }
+    : key === 'risks' || key === 'change_control' ? { ...PMO_LINKAGE_RISKS_CHANGE, ...data } : data;
+  const res = await t.entry.api.call('post', recPath(key), { site_id: t.site.id, data: full, ...extra });
   if (res.status !== 201) throw new Error(`create failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body as Record<string, any>;
 }

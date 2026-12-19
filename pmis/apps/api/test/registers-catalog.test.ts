@@ -13,6 +13,8 @@ import {
 import { startApp, superDb } from "./helpers";
 import {
   G,
+  PMO_LINKAGE,
+  PMO_LINKAGE_RISKS_CHANGE,
   Team,
   approveFlex,
   otherSite,
@@ -146,6 +148,7 @@ const SPECS: Spec[] = [
     type: "snag",
     fieldsInclude: ["record_code", "stage", "severity", "approved_by"],
     data: () => ({
+      ...PMO_LINKAGE,
       record_code: `QI-${U}`,
       stage: "CW QC",
       severity: "Major",
@@ -169,6 +172,7 @@ const SPECS: Spec[] = [
       "issue_status",
     ],
     data: (t) => ({
+      ...PMO_LINKAGE,
       pending_issue: "Access key missing",
       raised_date: "2026-01-05",
       issue_status: "Open",
@@ -186,6 +190,7 @@ const SPECS: Spec[] = [
     global: true,
     fieldsInclude: ["risk_id", "risk_statement", "probability", "impact"],
     data: () => ({
+      ...PMO_LINKAGE_RISKS_CHANGE,
       risk_id: `RSK-${U}`,
       risk_statement: "Late fiber",
       category: "Schedule",
@@ -193,7 +198,7 @@ const SPECS: Spec[] = [
       impact: 4,
     }),
     bad: {
-      data: { risk_id: `RSK-bad-${U}` },
+      data: { ...PMO_LINKAGE_RISKS_CHANGE, risk_id: `RSK-bad-${U}` },
       path: "/data/risk_statement",
       code: "required",
     },
@@ -203,13 +208,14 @@ const SPECS: Spec[] = [
     module: "change_control",
     fieldsInclude: ["change_id", "change_type", "old_value", "approval_date"],
     data: () => ({
+      ...PMO_LINKAGE_RISKS_CHANGE,
       change_id: `CHG-${U}`,
       change_type: "Suspension",
       request_date: "2026-01-06",
       reason: "Access denied by the owner",
     }),
     bad: {
-      data: { change_id: `CHG-bad-${U}` },
+      data: { ...PMO_LINKAGE_RISKS_CHANGE, change_id: `CHG-bad-${U}` },
       path: "/data/change_type",
       code: "required",
     },
@@ -562,6 +568,7 @@ describe("rules of the spec", () => {
     const c = await t.entry.api.call("post", recPath("change_control"), {
       site_id: t.site.id,
       data: {
+        ...PMO_LINKAGE_RISKS_CHANGE,
         change_id: `CHG-S-${U}`,
         change_type: "Suspension",
         request_date: "2026-01-06",
@@ -582,7 +589,7 @@ describe("rules of the spec", () => {
     });
     const resume = await t.entry.api.call("post", recPath("change_control"), {
       site_id: t.site.id,
-      data: { change_id: `CHG-R-${U}`, change_type: "Resumption" },
+      data: { ...PMO_LINKAGE_RISKS_CHANGE, change_id: `CHG-R-${U}`, change_type: "Resumption" },
     });
     expect(
       (
@@ -597,7 +604,7 @@ describe("rules of the spec", () => {
     ).toMatchObject({ code: "no_suspension" });
     const scope = await t.entry.api.call("post", recPath("change_control"), {
       site_id: t.site.id,
-      data: { change_id: `CHG-X-${U}`, change_type: "Scope Change" },
+      data: { ...PMO_LINKAGE_RISKS_CHANGE, change_id: `CHG-X-${U}`, change_type: "Scope Change" },
     });
     const errs = (
       await post(
@@ -635,7 +642,7 @@ describe("rules of the spec", () => {
     const na = await q.entry.api.call("post", recPath("quality"), {
       site_id: q.site.id,
       record_type: "itp",
-      data: { record_code: `QI-N-${U}`, result: "N/A" },
+      data: { ...PMO_LINKAGE, record_code: `QI-N-${U}`, result: "N/A" },
     });
     expect(
       (
@@ -652,6 +659,7 @@ describe("rules of the spec", () => {
       site_id: q.site.id,
       record_type: "itp",
       data: {
+        ...PMO_LINKAGE,
         record_code: `QI-O-${U}`,
         result: "N/A",
         na_reason: "No ITP for this scope",
@@ -665,7 +673,7 @@ describe("rules of the spec", () => {
     const snag = await q.entry.api.call("post", recPath("quality"), {
       site_id: q.site.id,
       record_type: "snag",
-      data: { record_code: `QI-G-${U}` },
+      data: { ...PMO_LINKAGE, record_code: `QI-G-${U}` },
     });
     expect(
       (
@@ -761,6 +769,7 @@ describe("rules of the spec", () => {
         site_id: i.site.id,
         ...owner,
         data: {
+          ...PMO_LINKAGE,
           pending_issue: "x",
           raised_date: "2026-01-05",
           issue_status: "Open",
@@ -811,6 +820,7 @@ describe("rules of the spec", () => {
     const r = await globalTeam("risks", "risks");
     const rk = await r.entry.api.call("post", recPath("risks"), {
       data: {
+        ...PMO_LINKAGE_RISKS_CHANGE,
         risk_id: `RSK-X-${U}`,
         risk_statement: "s",
         probability: 7,
