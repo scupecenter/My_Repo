@@ -98,6 +98,7 @@ import { SiteMerge } from './SiteMerge';
 import { ContractorMerge } from './ContractorMerge';
 import { KanbanWip } from './KanbanWip';
 import { NumberSequences } from './NumberSequences';
+import { SignoffSettings } from './SignoffSettings';
 import { Studio } from './studio/Studio';
 import { SiteMasterColumns } from './SiteMasterColumns';
 import { DashboardSettings } from './DashboardSettings';
@@ -592,6 +593,7 @@ export function SettingsRoutes() {
           <Route path="pages" element={<WikiPagesSettings />} />
           <Route path="numbering" element={<NumberSequences />} />
           <Route path="legal-holds" element={<LegalHoldsSettings />} />
+          <Route path="signoff" element={<SignoffSettings />} />
           <Route path="search" element={<DocumentSearchIndex />} />
           </Route>
         <Route path="data" element={<TabFrame tab="data" />}>

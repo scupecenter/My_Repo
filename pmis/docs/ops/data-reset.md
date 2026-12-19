@@ -631,6 +631,14 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | audit_log | KEEP | Audit Log, kept `logs.retention.audit_log_days` (default and floor 365, migration 1844); the expired prefix is archived to `audit_log_archive` before the purge. A reset deletes nothing; grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
+| document_signoffs | KEEP | Electronic sign-offs of documents (migration 1453): insert-only evidence, never updated or deleted; the reset keeps them. |
+| trust_key_purposes | KEEP | Separated trust key purposes (migration 12312): policy/evidence register, never reset. |
+| trust_key_purpose_events | KEEP | Trust key-purpose events (migration 12312): insert-only evidence, never reset. |
+| trust_event_catalog | KEEP | Trust event catalogue (migration 12312): seeded policy catalogue, never reset. |
+| trust_evidence_log | KEEP | Hash-chained trust evidence (migration 12312): insert-only evidence, never reset. |
+| trust_assurance_policies | KEEP | Scoped assurance policies (migration 12312): insert-only policy history, never reset. |
+| trust_exceptions | KEEP | Trust exceptions and overrides (migration 12312): insert-only evidence, never reset. |
+| trust_subject_links | KEEP | Trust subject links (migration 12312): evidence links, never reset. |
 | security_log | KEEP | Sign-in and security log. Grows by one `session_ended` row per ended session. |
 | security_log_chain | KEEP | Its hash chain. |
 | log_chain_heads | KEEP | Heads of both chains (they move forward). |

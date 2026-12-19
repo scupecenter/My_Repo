@@ -294,6 +294,17 @@ function qcStateOf(row: FieldFormRow) {
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
+
+// ENG-15 (1453): electronic document sign-off, off by default. The mock rows keep the document and the signer for the order rules; the answer strips them.
+const SO = { enabled: false, steps: 2 as 1 | 2, corner: 'bottom_right', page: 'last', version: 0 };
+const soPublic = () => ({ enabled: SO.enabled, steps: SO.steps });
+const soJson = () => ({ ...soPublic(), corner: SO.corner, page: SO.page, version: SO.version, updated_at: null, updated_by: null });
+interface SoRow { id: string; event: 'sign' | 'revoke' | 'void' | 'supersede' | 'expire'; doc_kind: 'file' | 'generated'; doc_ref: string; level: 1 | 2; revokes_id: string | null; signer_id: string; signer_name: string; signer_employee_id: string | null; reason: string | null; copy_kind: 'stamped' | 'certificate' | null; created_at: string }
+const SO_ROWS: SoRow[] = [];
+/** The mock document that is an older version: listed read-only (`current: false`), nothing to sign. */
+const SO_OLD_REF = '99999999-0000-4000-8000-000000000001';
+const soRow = (r: SoRow) => ({ id: r.id, event: r.event, level: r.level, revokes_id: r.revokes_id, signer_name: r.signer_name, signer_employee_id: r.signer_employee_id, reason: r.reason, copy_kind: r.copy_kind, created_at: r.created_at });
+const SO_PDF = new TextEncoder().encode('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
 type SvItem = { group: string; key: string; kind: 'int' | 'int_list' | 'bool' | 'enum'; min?: number; max?: number; min_items?: number; max_items?: number; values?: string[]; default: number | number[] | boolean | string };
 const SV_CATALOGUE: SvItem[] = [
@@ -4556,6 +4567,177 @@ export const settingsHandlers = [
     if (prev) { prev.effective_to = b.effective_date!; if (b.effective_date! <= today) prev.is_active = false; }
     Object.assign(x, { status: 'published', is_active: b.effective_date! <= today, effective_from: b.effective_date!, reason: b.reason!.trim(), changed_by: me(), published_at: new Date().toISOString(), _rev: x._rev + 1 }); save();
     return HttpResponse.json({ weight_set: wOut(x), previous_set_id: prev?.id ?? null, recalculation_job_id: x.code === 'project_status' ? `job-${crypto.randomUUID().slice(0, 8)}` : null });
+  }),
+
+  // ------------------------------------------------------------------ document sign-off (ENG-15, 1453)
+  http.get(`${B}/signoff-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(soPublic()); }),
+  http.get(`${B}/settings/document-signoff`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(soJson(), tag(SO.version)); }),
+  http.put(`${B}/settings/document-signoff`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, SO.version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean; steps?: number; corner?: string; page?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'required' });
+    if (![1, 2].includes(Number(b.steps))) return fields({ path: '/steps', code: 'invalid' });
+    if (!['bottom_right', 'bottom_left'].includes(String(b.corner))) return fields({ path: '/corner', code: 'invalid' });
+    if (!['first', 'last'].includes(String(b.page))) return fields({ path: '/page', code: 'invalid' });
+    Object.assign(SO, { enabled: b.enabled, steps: Number(b.steps) as 1 | 2, corner: String(b.corner), page: String(b.page), version: SO.version + 1 });
+    return HttpResponse.json(soJson(), tag(SO.version));
+  }),
+  http.get(`${B}/documents/signoffs`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!SO.enabled) return HttpResponse.json({ enabled: false });
+    const u = new URL(request.url), kind = u.searchParams.get('kind'), ref = u.searchParams.get('ref');
+    if (kind !== 'file' && kind !== 'generated') return fields({ path: '/kind', code: 'invalid' });
+    if (!ref) return fields({ path: '/ref', code: 'invalid' });
+    const rows = SO_ROWS.filter((r) => r.doc_kind === kind && r.doc_ref === ref);
+    const revoked = new Set(rows.filter((r) => r.event === 'revoke').map((r) => r.revokes_id));
+    const active = rows.filter((r) => r.event === 'sign' && !revoked.has(r.id));
+    const l1 = active.find((r) => r.level === 1), l2 = active.find((r) => r.level === 2);
+    const myId = me().id;
+    const old = ref === SO_OLD_REF; // a document that can no longer be signed (older version): read-only, revoke stays
+    const next = old ? null : !l1 ? 1 : SO.steps >= 2 && !l2 && l1.signer_id !== myId ? 2 : null;
+    return HttpResponse.json({
+      enabled: true, steps: SO.steps, can_sign: !old, current: !old, next_level: next,
+      signoffs: rows.map((r) => ({ ...soRow(r), revoked: revoked.has(r.id), may_revoke: r.event === 'sign' && !revoked.has(r.id) && (isAdmin() || r.signer_id === myId) && !(r.level === 1 && l2) })),
+    });
+  }),
+  http.post(`${B}/documents/signoffs`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!SO.enabled) return problem(409, 'feature_off', 'Document sign-off is switched off in Settings.');
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ doc_kind?: 'file' | 'generated'; doc_ref?: string; level?: number }>(request);
+    if ((b.doc_kind !== 'file' && b.doc_kind !== 'generated') || !b.doc_ref || ![1, 2].includes(Number(b.level))) return fields({ path: '/doc_ref', code: 'invalid' });
+    const mine = SO_ROWS.filter((r) => r.doc_kind === b.doc_kind && r.doc_ref === b.doc_ref);
+    const revoked = new Set(mine.filter((r) => r.event === 'revoke').map((r) => r.revokes_id));
+    const active = mine.filter((r) => r.event === 'sign' && !revoked.has(r.id));
+    const l1 = active.find((r) => r.level === 1), l2 = active.find((r) => r.level === 2);
+    if (Number(b.level) === 1 && l1) return problem(409, 'invalid_transition', 'Level 1 is already signed.');
+    if (Number(b.level) === 2) {
+      if (!l1) return problem(409, 'invalid_transition', 'Level 1 signs first.');
+      if (l2) return problem(409, 'invalid_transition', 'Level 2 is already signed.');
+      if (l1.signer_id === me().id) return problem(409, 'invalid_transition', 'Level 2 is signed by another person.');
+    }
+    const row = { id: crypto.randomUUID(), event: 'sign' as const, doc_kind: b.doc_kind, doc_ref: b.doc_ref, level: Number(b.level) as 1 | 2, revokes_id: null, signer_id: me().id, signer_name: viewer()?.name ?? '', signer_employee_id: viewer()?.employee_id ?? null, reason: null, copy_kind: 'stamped' as const, created_at: new Date().toISOString() };
+    SO_ROWS.push(row);
+    return HttpResponse.json(soRow(row), { status: 201 });
+  }),
+  http.post(`${B}/documents/signoffs/revocations`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!SO.enabled) return problem(409, 'feature_off', 'Document sign-off is switched off in Settings.');
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ signoff_id?: string; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const tgt = SO_ROWS.find((x) => x.id === b.signoff_id && x.event === 'sign');
+    if (!tgt) return problem(404, 'not_found', 'The sign-off does not exist.');
+    const revoked = new Set(SO_ROWS.filter((x) => x.event === 'revoke').map((x) => x.revokes_id));
+    if (revoked.has(tgt.id)) return problem(409, 'invalid_transition', 'Already revoked.');
+    if (tgt.level === 1 && SO_ROWS.some((x) => x.event === 'sign' && x.doc_kind === tgt.doc_kind && x.doc_ref === tgt.doc_ref && x.level === 2 && !revoked.has(x.id))) return problem(409, 'invalid_transition', 'Revoke level 2 first.');
+    const row = { id: crypto.randomUUID(), event: 'revoke' as const, doc_kind: tgt.doc_kind, doc_ref: tgt.doc_ref, level: tgt.level, revokes_id: tgt.id, signer_id: me().id, signer_name: viewer()?.name ?? '', signer_employee_id: viewer()?.employee_id ?? null, reason: b.reason!.trim(), copy_kind: null, created_at: new Date().toISOString() };
+    SO_ROWS.push(row);
+    return HttpResponse.json(soRow(row), { status: 201 });
+  }),
+  http.get(`${B}/documents/signoffs/:id/copy`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const row = SO_ROWS.find((x) => x.id === params.id && x.event === 'sign');
+    if (!row) return problem(404, 'not_found', 'The signed copy does not exist or is not visible to you.');
+    return new HttpResponse(SO_PDF, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="signoff-${row.id.slice(0, 8)}.pdf"`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' } });
+  }),
+  http.post(`${B}/documents/signoffs/lifecycle`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!SO.enabled) return problem(409, 'feature_off', 'Document sign-off is switched off in Settings.');
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ signoff_id?: string; event?: 'void' | 'supersede' | 'expire'; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!['void', 'supersede', 'expire'].includes(String(b.event))) return fields({ path: '/event', code: 'invalid' });
+    const tgt = SO_ROWS.find((x) => x.id === b.signoff_id && x.event === 'sign');
+    if (!tgt) return problem(404, 'not_found', 'The sign-off does not exist.');
+    const row = { id: crypto.randomUUID(), event: b.event!, doc_kind: tgt.doc_kind, doc_ref: tgt.doc_ref, level: tgt.level, revokes_id: tgt.id, signer_id: me().id, signer_name: viewer()?.name ?? '', signer_employee_id: viewer()?.employee_id ?? null, reason: b.reason!.trim(), copy_kind: null, created_at: new Date().toISOString() };
+    SO_ROWS.push(row);
+    return HttpResponse.json(soRow(row), { status: 201 });
+  }),
+  http.get(`${B}/documents/signoffs/:id/verify`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const row = SO_ROWS.find((x) => x.id === params.id && x.event === 'sign');
+    if (!row) return problem(404, 'not_found', 'The sign-off does not exist or is not visible to you.');
+    const dead = SO_ROWS.some((x) => x.revokes_id === row.id && x.event !== 'sign');
+    return HttpResponse.json({ valid: !dead, digitally_signed: false, state: dead ? 'revoked' : 'active', assurance: 1, frozen_sha256: null, reason: dead ? 'sign-off is revoked; it does not inherit' : 'frozen copy matches its SHA-256' });
+  }),
+  http.get(`${B}/settings/trust-policy`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({
+      policy: { requirement: 'optional', assurance: 1, source: 'global' },
+      events: [{ event_type: 'signed', notification_kind: 'trust_signed', mandatory: false }, { event_type: 'revoked', notification_kind: 'trust_revoked', mandatory: true }],
+      key_purposes: [{ purpose: 'document_signoff', owner_module: 'documents', status: 'active' }],
+      activation: { version: 0, enabled: false, verify_public: false, evidence_retention_days: 3650, anchor_period_days: 1, exception_max_days: 30 },
+      exceptions: [],
+    });
+  }),
+  http.put(`${B}/settings/trust-policy`, async () => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    return HttpResponse.json({ requirement: 'optional', assurance: 1, source: 'global' });
+  }),
+  http.post(`${B}/settings/trust-policy/exceptions`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ action?: string; exception_id?: string; kind?: string; doc_ref?: string; scope?: Record<string, unknown> }>(request);
+    if (b.action === 'approve' || b.action === 'reject') {
+      return HttpResponse.json({ id: b.exception_id, kind: 'exception', status: b.action === 'approve' ? 'active' : 'rejected', visible: true });
+    }
+    if (!b.doc_ref && !Object.values(b.scope ?? {}).some((v) => v)) return fields({ path: '/scope', code: 'invalid' });
+    return HttpResponse.json({ id: crypto.randomUUID(), kind: b.kind ?? 'exception', status: 'pending', visible: true }, { status: 201 });
+  }),
+  http.put(`${B}/settings/trust-activation`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<Record<string, unknown>>(request);
+    return HttpResponse.json({ activation: { version: 1, enabled: b.enabled === true, verify_public: b.verify_public === true, evidence_retention_days: b.evidence_retention_days ?? 3650, anchor_period_days: b.anchor_period_days ?? 1, exception_max_days: b.exception_max_days ?? 30 } });
+  }),
+  http.post(`${B}/settings/trust-activation/test`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: false, checks: { chain: true, activated: false, policy_resolved: true }, tested_at: new Date().toISOString() });
+  }),
+  http.post(`${B}/settings/trust-activation/anchor`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ reason?: string; force?: boolean }>(request);
+    if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'invalid' });
+    return HttpResponse.json({ anchor: { anchored: true, seq: 1, entry_hash: 'a'.repeat(64), anchored_head_hash: 'b'.repeat(64), checked: 1, anchor_period_days: 1, evidence_retention_days: 3650 }, reason: b.reason });
+  }),
+  http.post(`${B}/settings/trust-activation/wipe`, () => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    return HttpResponse.json({ activation: { version: 2, enabled: false }, wiped: true, deactivated: true });
+  }),
+  http.post(`${B}/documents/signoffs/:id/verify`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const row = SO_ROWS.find((x) => x.id === params.id && x.event === 'sign');
+    if (!row) return problem(404, 'not_found', 'The sign-off does not exist or is not visible to you.');
+    const dead = SO_ROWS.some((x) => x.revokes_id === row.id && x.event !== 'sign');
+    return HttpResponse.json({ valid: !dead, integrity_valid: true, digitally_signed: false, state: dead ? 'revoked' : 'active', assurance: 1, frozen_sha256: null, record: { ok: true, recorded: false }, reason: dead ? 'sign-off is revoked; it does not inherit' : 'the stored signed copy matches its recorded SHA-256 and the gate passes' });
+  }),
+  http.post(`${B}/documents/trust/key-purposes/status`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ purpose?: string; status?: string }>(request);
+    if (!['active', 'rotating', 'retired', 'compromised'].includes(String(b.status))) return fields({ path: '/status', code: 'invalid' });
+    return HttpResponse.json([{ purpose: b.purpose, owner_module: 'documents', status: b.status }]);
+  }),
+  http.get(`${B}/documents/trust/key-purposes`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ key_purposes: [{ purpose: 'document_signoff', owner_module: 'documents', status: 'active' }, { purpose: 'esign_provider', owner_module: 'integrations', status: 'active' }] });
+  }),
+  http.get(`${B}/documents/trust/evidence`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url), kind = u.searchParams.get('kind'), ref = u.searchParams.get('ref');
+    if (kind !== 'file' && kind !== 'generated') return fields({ path: '/kind', code: 'invalid' });
+    if (!ref) return fields({ path: '/ref', code: 'invalid' });
+    const rows = SO_ROWS.filter((r) => r.doc_kind === kind && r.doc_ref === ref);
+    return HttpResponse.json({ entries: rows.map((r, i) => ({ seq: String(i + 1), event_type: r.event, signoff_id: r.id, created_at: r.created_at })), chain: { valid: true, entries: rows.length } });
   }),
 
   // ------------------------------------------------------------------ freeze
