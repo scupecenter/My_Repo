@@ -376,3 +376,4 @@ historical exceptions so the gate can run on any tree.
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 | 12424 | activation_settings | #4067 (payment gateway, license vendor key, added languages; settings only, no table) |
 | 9981 | license_completion | #4067 (signed license is the activation: text key refused and gate enforces require_signed_license, license-expiry job switch; sorts after 9968) |
+| 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
