@@ -497,6 +497,10 @@ export interface AiCallRow {
 export type EmailInSettings = S['EmailInSettings'];
 export type EmailInDrafts = S['EmailInDrafts'];
 export type EmailInDraft = EmailInDrafts['items'][number];
+export type SettingImpactRequest = S['SettingImpactRequest'];
+export type IdleImpactPreview = S['IdleImpactPreview'];
+export type WipImpactPreview = S['WipImpactPreview'];
+export type ContractorImpactPreview = S['ContractorImpactPreview'];
 export type WarehouseLots = S['WarehouseLots'];
 export type LotLevel = S['LotLevel'];
 export type SiteCompare = S['SiteCompare'];

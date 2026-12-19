@@ -4,6 +4,7 @@ info:
   version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.941 (2026-11-29): affected-preview before saving a risky setting (migration 0941, mirror `db/sql/941_setting_impact_preview.sql`). Additive, read-only. New `POST /settings/impact-preview` ({key, body}) returns what a proposed value of `tasks.idle_alert` or `kanban.wip_limits` would change; it needs the right of the save of that setting. No table, no setting, no write path.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
@@ -6090,6 +6091,31 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/impact-preview:
+    post:
+      tags: [settings]
+      operationId: previewSettingImpact
+      summary: What a proposed value of a setting would change, before it is saved (0.15.941)
+      description: A read, nothing is saved. Needs the right of the save of that setting (System Admin or a settings delegate for every region; 403 otherwise). `key` is `tasks.idle_alert` (body `{enabled, working_days}`), `kanban.wip_limits` (body `{limits}`) or `contractors.performance` (body `{thresholds}`, the same object the save takes). 422 for a value out of range or an unknown key.
+      x-db-path: preview_idle_alert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingImpactRequest'}
+      responses:
+        '200':
+          description: The counts the proposed value would change.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/IdleImpactPreview'}
+                  - {$ref: '#/components/schemas/WipImpactPreview'}
+                  - {$ref: '#/components/schemas/ContractorImpactPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/link-types/{code}:
     patch:
       tags: [settings]
@@ -60334,6 +60360,54 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    ContractorImpactPreview:
+      type: object
+      required: [key, contractors, now, after, changed, samples]
+      properties:
+        key: {type: string, enum: [contractors.performance]}
+        contractors: {type: integer}
+        now: {$ref: '#/components/schemas/ContractorLevelCounts'}
+        after: {$ref: '#/components/schemas/ContractorLevelCounts'}
+        changed: {type: integer}
+        samples:
+          type: array
+          items:
+            type: object
+            required: [party_id, name, from, to]
+            properties:
+              party_id: {type: string}
+              name: {type: string}
+              from: {type: string, enum: [ok, amber, red, insufficient]}
+              to: {type: string, enum: [ok, amber, red, insufficient]}
+    ContractorLevelCounts:
+      type: object
+      required: [red, amber, ok, insufficient]
+      properties:
+        red: {type: integer}
+        amber: {type: integer}
+        ok: {type: integer}
+        insufficient: {type: integer}
+    IdleImpactPreview:
+      type: object
+      required: [key, open_tasks, idle_now, idle_after, newly_idle, no_longer_idle, samples]
+      properties:
+        key: {type: string, enum: [tasks.idle_alert]}
+        current: {type: object, additionalProperties: true}
+        proposed: {type: object, additionalProperties: true}
+        open_tasks: {type: integer}
+        idle_now: {type: integer}
+        idle_after: {type: integer}
+        newly_idle: {type: integer}
+        no_longer_idle: {type: integer}
+        samples:
+          type: array
+          items:
+            type: object
+            required: [task_id, label, working_days]
+            properties:
+              task_id: {type: string, format: uuid}
+              label: {type: string}
+              working_days: {type: integer}
     AiAskTurn:
       type: object
       required: [seq, question, answer, sources, created_at]
@@ -62213,6 +62287,12 @@ components:
               source_field: {type: string}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    SettingImpactRequest:
+      type: object
+      required: [key, body]
+      properties:
+        key: {type: string, enum: [tasks.idle_alert, kanban.wip_limits, contractors.performance]}
+        body: {type: object, additionalProperties: true}
     RecordFile:
       type: object
       required: [source, id, name, mime_type, size_bytes, sha256, uploaded_at, scan_status]
@@ -66116,6 +66196,28 @@ components:
       type: [string, 'null']
       enum: [system_admin, assignee, null]
       description: '`system_admin`: a delegate acting for the System Admin. `assignee`: a lead acting for the assignee of a level (B12b). Null when `on_behalf_of` is absent.'
+    WipImpactPreview:
+      type: object
+      required: [key, columns, newly_over, no_longer_over, over_after]
+      properties:
+        key: {type: string, enum: [kanban.wip_limits]}
+        newly_over: {type: integer}
+        no_longer_over: {type: integer}
+        over_after: {type: integer}
+        columns:
+          type: array
+          items:
+            type: object
+            required: [key, name_en, name_ar, count, limit_now, limit_after, over_now, over_after]
+            properties:
+              key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              count: {type: integer}
+              limit_now: {type: [integer, 'null']}
+              limit_after: {type: [integer, 'null']}
+              over_now: {type: boolean}
+              over_after: {type: boolean}
     WorkflowStep:
       type: object
       required: [id, level, action, created_at]
