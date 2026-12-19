@@ -28,4 +28,14 @@ describe('Settings > Reports', () => {
     expect((screen.getByTestId('rs-fmt-PM-pdf') as HTMLInputElement).checked).toBe(false);
     expect((screen.getByTestId('rs-row-limit') as HTMLInputElement).value).toBe('1000');
   });
+
+  it('the company contacts switch starts OFF, and turning it on asks for a reason', async () => {
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('rs-contacts-state')).toHaveTextContent(/OFF/);
+    fireEvent.click(screen.getByTestId('rs-contacts-toggle'));
+    fireEvent.change(await screen.findByTestId('rs-contacts-dialog-reason'), { target: { value: 'Contractors need the notice' } });
+    fireEvent.click(screen.getByTestId('rs-contacts-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('rs-contacts-state')).toHaveTextContent(/ON/));
+  });
 });

@@ -377,6 +377,10 @@ import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { ReportsController } from './reports/reports.controller';
+import { ReportsService } from './reports/reports.service';
+import { ReportSchedulesService } from './reports/report-schedules.service';
+import { ReportDesignsService } from './reports/report-designs.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
@@ -465,9 +469,7 @@ SystemValuesController, // 0.15.2785 (own line)
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
-      OnAirBoardController, // 0.15.896 (own line)
-      DashboardFlowController,
-      DashboardFlowSettingsController,
+      ReportsController,
     ],
     providers: [
       ...BI_PROVIDERS,
@@ -561,6 +563,7 @@ SystemValuesService, // 0.15.2785 (own line)
       FinanceControlsService, // 0.15.1065 (GR-7)
       FinanceBudgetService, // 0.15.673 (0673)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
+      ReportDesignsService, ReportSchedulesService, ReportsService,
       { provide: APP_GUARD, useClass: SessionGuard },
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },

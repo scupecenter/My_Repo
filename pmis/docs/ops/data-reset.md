@@ -498,11 +498,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
-| report_deliveries | KEEP | The Report Center delivery log (1631): what was sent, to how many, with the saved snapshot of each run. A record of what went out, never deleted. |
-| report_delivery_recipients | KEEP | One row per recipient of a delivery (1631), with the outcome of its mail; kept with the delivery. |
-| report_schedules | KEEP | The Report Center schedules (1632): removing one hides it (removed_at), the row stays. |
-| report_designs | KEEP | The Report Center saved designs (9426): the display, grouping and colour rules of one report, private or shared; removing one hides it (removed_at), the row stays. |
-| report_designs | KEEP | The Report Center saved designs (1670): removing one hides it (removed_at), the row stays. |
+| report_schedules | KEEP | Report Center schedules (1847): configuration; a removed schedule is hidden (removed_at), never deleted. |
+| report_delivery_contacts | KEEP | The company contacts a report can go to (1820): configuration. |
+| report_designs | KEEP | Saved report designs of the Report Center (1870): configuration. |
+| report_deliveries | KEEP | The Report Center delivery log (1839): a snapshot of each sent report with its as-of time. Evidence, never deleted. |
+| report_delivery_recipients | KEEP | The recipients of each delivery (1839); the row follows its report_deliveries row. |
+| inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
 
 ### MIXED
 
