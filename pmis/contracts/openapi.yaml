@@ -3360,8 +3360,12 @@ paths:
       summary: Enable and configure one external integration (reason, audited)
       description: |
         0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack` or `zoom` (404 `not_found`
-        otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
-        stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
+        otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 4000 characters; leaving it out keeps the
+        stored one, `clear_secret` true drops it; Calendar takes its credential parts envelope
+        `google_service_account_key`/`outlook_client_secret`, merged over the stored envelope so a partial
+        rotation never drops the other credential, and Outlook app-only also needs `client_id`, `tenant_id`
+        and `outlook_user_id` in config) and `reason` (3 to 1000 characters). Deleting a kind's settings is
+        one save with `enabled` false, an empty `config` and `clear_secret` true.
       x-db-path: ext_integration_save
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, slack, zoom, calendar]}}
@@ -3375,7 +3379,7 @@ paths:
               properties:
                 enabled: {type: boolean}
                 config: {type: object, additionalProperties: true}
-                secret: {type: string, minLength: 16, maxLength: 500}
+                secret: {type: string, minLength: 16, maxLength: 4000}
                 clear_secret: {type: boolean}
                 reason: {type: string, minLength: 3, maxLength: 1000}
               additionalProperties: false
@@ -4237,7 +4241,7 @@ paths:
       operationId: calendarTestConnection
       summary: Test the calendar connection now (reason, audited)
       description: |
-        System Admin (403 `action_forbidden` otherwise). The integration must be enabled with a stored secret; the server acquires an access token from the sealed secret and reads the configured calendar back. The secret and token are never returned. `reason` 3 to 1000 characters.
+        System Admin (403 `action_forbidden` otherwise). Runs before activation (configured but still off: no 403) and after it; a missing config field or credential part is 422 naming what to save first. The server acquires a fresh access token from the sealed credential part (pinned outbound, no redirects) and reads the configured calendar back; every attempt is recorded as a `connection_test` sync-log row. Push/pull/links/freebusy keep refusing while off. The secret and token are never returned. `reason` 3 to 1000 characters.
       requestBody:
         required: true
         content:
@@ -4250,7 +4254,7 @@ paths:
               additionalProperties: false
       responses:
         '200':
-          description: The test result (ok, provider, calendar_id, summary, checks).
+          description: The test result (ok, enabled, provider, calendar_id, summary, checks).
           content:
             application/json:
               schema: {type: object, additionalProperties: true}

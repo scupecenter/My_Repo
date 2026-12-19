@@ -76736,7 +76736,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams" | "slack" | "zoom";
+                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams" | "slack" | "zoom" | "calendar";
             };
             cookie?: never;
         };
@@ -77101,7 +77101,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The test result (ok, provider, calendar_id, summary, checks). */
+            /** @description The test result (ok, enabled, provider, calendar_id, summary, checks). */
             200: {
                 headers: {
                     [name: string]: unknown;

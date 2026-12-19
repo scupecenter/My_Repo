@@ -6,3 +6,5 @@
 - ربط المهام والسجلات والمواقع بأحداث التقويم مع التحقق من وجود السجل المحلي؛ دفع الروابط إلى التقويم، وسحب التغييرات، وقراءة الأوقات المشغولة فقط.
 - تعارض التواريخ لا يُطبَّق بصمت أبداً؛ كل تغيير مسجّل ومدقَّق.
 - لا توجد بيانات اعتماد أو عناوين مكتوبة في الكود؛ كل شيء إعدادات يدخلها المدير.
+
+- Direct-activation completion: connection test before activation (recorded), split credential fields with partial rotation, full delete with no resurrection, pinned outbound for every provider call, Outlook app-only via `outlook_user_id` (no `/me`).

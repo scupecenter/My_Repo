@@ -1082,7 +1082,7 @@ export const useCalendarFreeBusy = (timeMin: string, timeMax: string) => useQuer
   queryFn: () => api.get<{ busy: unknown[] }>('/settings/integrations/external/calendar/freebusy', { query: { time_min: timeMin, time_max: timeMax } }),
   enabled: timeMin !== '' && timeMax !== '',
 });
-export interface CalendarConnectionTest { ok: boolean; provider: string; calendar_id: string; summary: string | null; checks: { name: string; ok: boolean; detail: string }[] }
+export interface CalendarConnectionTest { ok: boolean; enabled: boolean; provider: string; calendar_id: string; summary: string | null; checks: { name: string; ok: boolean; detail: string }[] }
 export const useCalendarTestConnection = () => useMutation<CalendarConnectionTest, ApiError, { reason: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/calendar/test-connection', { body }),
 });

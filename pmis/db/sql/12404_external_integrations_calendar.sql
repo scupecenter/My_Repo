@@ -5,8 +5,11 @@
 -- This closes the "calendar sync is not built" gap noted in HANDOVER (N-094).
 --   * Settings: 'calendar' joins the kind list (display order 8). A System Admin enables it in
 --     Settings > Security > Integrations with its config (calendar_provider google/outlook, calendar_id,
---     client_id, tenant_id for Outlook, timezone, direction, sync_interval_minutes) and its secret: the
---     OAuth client secret, or a service-account JSON key (Google), stored encrypted and never returned.
+--     client_id, tenant_id, outlook_user_id for Outlook app-only, timezone, direction,
+--     sync_interval_minutes) and its secret envelope entered part by part
+--     (google_service_account_key / outlook_client_secret), stored encrypted and never returned.
+--     The connection test runs before activation (configured but off) and is recorded as a
+--     calendar_events connection_test row; push/pull/links/freebusy refuse while off.
 --     Enabling needs calendar_provider + calendar_id (service check) and the secret (existing
 --     ext_setting_save rule). The API acquires access tokens itself (Google RS256 JWT exchange, Outlook
 --     client-credentials flow, or a pasted Bearer token as fallback); no token is hardcoded.
@@ -380,6 +383,34 @@ BEGIN
     'note', v_note, 'link_id', link.id);
 END $$;
 
+-- Connection-test record (System Admin): the test door is allowed before activation
+-- (configured but still off), so this recorder deliberately does NOT require the kind to be
+-- enabled; the write right and an audited reason are still required. Push/pull/link doors
+-- keep ext_require_enabled('calendar') and refuse while off.
+CREATE OR REPLACE FUNCTION public.calendar_test_record(p_provider text, p_calendar_id text,
+  p_ok boolean, p_note text, p_enabled boolean, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE ev public.calendar_events%ROWTYPE;
+BEGIN
+  PERFORM public.ext_require_write();
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_provider NOT IN ('google', 'outlook') OR btrim(COALESCE(p_calendar_id, '')) = '' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'provider and calendar_id are required.'));
+  END IF;
+  INSERT INTO public.calendar_events (provider, calendar_id, direction, event_type,
+    dedup_key, status, payload, note, processed_at)
+  VALUES (p_provider, btrim(p_calendar_id), 'outbound', 'connection_test',
+          'connection_test:' || gen_random_uuid()::text,
+          CASE WHEN p_ok THEN 'sent' ELSE 'failed' END,
+          jsonb_build_object('enabled', COALESCE(p_enabled, false)),
+          left(COALESCE(p_note, ''), 500), now())
+  RETURNING * INTO ev;
+  PERFORM public.ext_audit('calendar_test_record', 'calendar_event', ev.id::text, NULL,
+    jsonb_build_object('provider', p_provider, 'ok', p_ok, 'enabled', COALESCE(p_enabled, false)),
+    btrim(p_reason));
+  RETURN jsonb_build_object('event_id', ev.id, 'status', ev.status);
+END $$;
+
 -- Data reset: KEEP (integration configuration and sync history are organisation records and audit history).
 DO $$
 DECLARE def text; marker text := '''api_tokens'', ';
@@ -397,7 +428,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['calendar_link_json(calendar_links)', 'calendar_local_exists(text,text)',
       'calendar_link_save(jsonb,text)', 'calendar_links_json()',
       'calendar_event_outbound(uuid,text,text)', 'calendar_event_mark(uuid,text,text,text)',
-      'calendar_event_inbound(jsonb,text)'] LOOP
+      'calendar_event_inbound(jsonb,text)', 'calendar_test_record(text,text,boolean,text,boolean,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -410,7 +441,8 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION calendar_link_save(jsonb, text), calendar_links_json(),
       calendar_event_outbound(uuid, text, text), calendar_event_mark(uuid, text, text, text),
-      calendar_event_inbound(jsonb, text)
+      calendar_event_inbound(jsonb, text),
+      calendar_test_record(text, text, boolean, text, boolean, text)
       TO pmis_app;
   END IF;
 END $$;

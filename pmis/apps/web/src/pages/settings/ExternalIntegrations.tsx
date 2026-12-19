@@ -47,6 +47,7 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'calendar_id', label: 'extint.calendar_id', type: 'text' },
     { key: 'client_id', label: 'extint.client_id', type: 'text' },
     { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
+    { key: 'outlook_user_id', label: 'extint.outlook_user_id', type: 'text' },
     { key: 'timezone', label: 'extint.timezone', type: 'text' },
     { key: 'direction', label: 'extint.direction', type: 'select', options: [{ value: 'two_way', label: 'extint.dir_two_way' }, { value: 'inbound', label: 'extint.dir_inbound' }, { value: 'outbound', label: 'extint.dir_outbound' }] },
     { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'text' },
@@ -71,6 +72,14 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
   // __MORE_KIND_FIELDS__
 };
 
+// Kinds whose sealed secret is a JSON envelope entered part by part: one password field per
+// credential, only the filled parts are sent, and the server merges them over the stored
+// envelope so a partial rotation never drops the other credentials. Values are never shown.
+const SECRET_PARTS: Record<string, string[]> = {
+  teams: ['webhook_url', 'security_token', 'client_secret'],
+  calendar: ['google_service_account_key', 'outlook_client_secret'],
+};
+
 function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -78,16 +87,17 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const [enabled, setEnabled] = useState(item.enabled);
   const [config, setConfig] = useState<Record<string, unknown>>(item.config);
   const [secret, setSecret] = useState('');
-  const [webhookUrl, setWebhookUrl] = useState('');
-  const [securityToken, setSecurityToken] = useState('');
-  const [clientSecret, setClientSecret] = useState('');
+  const [secretParts, setSecretParts] = useState<Record<string, string>>({});
   const [clearSecret, setClearSecret] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const fields = KIND_FIELDS[item.kind] ?? [];
-  const teamsSecret = item.kind === 'teams' && (webhookUrl || securityToken || clientSecret)
-    ? JSON.stringify({ ...(webhookUrl ? { webhook_url: webhookUrl } : {}), ...(securityToken ? { security_token: securityToken } : {}), ...(clientSecret ? { client_secret: clientSecret } : {}) })
-    : secret;
-  const dirty = enabled !== item.enabled || JSON.stringify(config) !== JSON.stringify(item.config) || teamsSecret !== '' || clearSecret;
+  const partKeys = SECRET_PARTS[item.kind] ?? [];
+  const partsSecret = partKeys.some((k) => secretParts[k])
+    ? JSON.stringify(Object.fromEntries(partKeys.filter((k) => secretParts[k]).map((k) => [k, secretParts[k]])))
+    : '';
+  const effectiveSecret = partsSecret || secret;
+  const dirty = enabled !== item.enabled || JSON.stringify(config) !== JSON.stringify(item.config) || effectiveSecret !== '' || clearSecret;
   const setField = (key: string, value: unknown) => setConfig((c) => ({ ...c, [key]: value }));
   return (
     <div className="rounded border border-border p-3" data-testid={`extint-card-${item.kind}`}>
@@ -139,13 +149,14 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             <span>{t(f.label)}</span>
           </label>
         ))}
-        {item.kind === 'teams' ? (
+        {partKeys.length ? (
           <>
-            {([['webhook_url', webhookUrl, setWebhookUrl], ['security_token', securityToken, setSecurityToken], ['client_secret', clientSecret, setClientSecret]] as const).map(([key, value, set]) => (
+            {partKeys.map((key) => (
               <label key={key} className="block text-sm">
                 <span className="mb-1 block font-medium">{t(`extint.${key}`)}</span>
-                <input className="input w-full" type="password" autoComplete="new-password" value={value}
-                  placeholder={item.has_secret ? t('extint.secret_kept') : t('extint.secret_placeholder')} onChange={(e) => set(e.target.value)} />
+                <input className="input w-full" type="password" autoComplete="new-password" value={secretParts[key] ?? ''}
+                  placeholder={item.has_secret ? t('extint.secret_kept') : t('extint.secret_placeholder')}
+                  onChange={(e) => setSecretParts((v) => ({ ...v, [key]: e.target.value }))} />
               </label>
             ))}
           </>
@@ -165,14 +176,28 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           )}
         </label>
       </div>
-      <div className="mt-3 flex justify-end">
+      <div className="mt-3 flex justify-end gap-2">
+        {item.kind === 'calendar' && (
+          <button type="button" className="btn text-sm" data-testid="extint-calendar-delete" disabled={save.isPending}
+            onClick={() => { if (window.confirm(t('extint.delete_confirm_calendar'))) setDeleteOpen(true); }}>{t('extint.delete_config')}</button>
+        )}
         <button className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
+      {item.kind === 'calendar' && (
+        <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.delete_config')} testid="extint-delete-calendar" onSubmit={async (reason) => {
+          // Delete = wipe config and the sealed secret and switch off, in one audited save:
+          // the card returns unconfigured and nothing is left to revive.
+          await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
+          toast(t('settings.audited'));
+          setEnabled(false); setConfig({}); setSecret(''); setSecretParts({}); setClearSecret(false);
+          setDeleteOpen(false);
+        }} />
+      )}
       {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} testid={`extint-save-${item.kind}`} onSubmit={async (reason) => {
-        await save.mutateAsync({ kind: item.kind, enabled, config, secret: teamsSecret || undefined, clear_secret: clearSecret || undefined, reason });
+        await save.mutateAsync({ kind: item.kind, enabled, config, secret: effectiveSecret || undefined, clear_secret: clearSecret || undefined, reason });
         toast(t('settings.audited'));
-        setSecret(''); setWebhookUrl(''); setSecurityToken(''); setClientSecret('');
+        setSecret(''); setSecretParts({});
         setClearSecret(false);
         setReasonOpen(false);
       }} />

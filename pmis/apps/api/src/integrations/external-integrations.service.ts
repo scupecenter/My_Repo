@@ -33,6 +33,7 @@ const configSchema = z.object({
   push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
   calendar_provider: z.enum(['google', 'outlook']).optional(),
   calendar_id: z.string().trim().min(1).max(500).optional(),
+  outlook_user_id: z.string().trim().regex(/^[A-Za-z0-9._%+\-@]{1,320}$/).optional(), // Outlook app-only mailbox owner (UPN or GUID); /me is delegated-only
   workspace_name: z.string().trim().min(1).max(200).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
@@ -419,8 +420,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (b.enabled && kind === 'zoom' && (b.config.auth_mode ?? 'server_to_server') === 'server_to_server' && !b.config.account_id) {
       throw problems.validation([{ path: '/config/account_id', code: 'invalid', message: 'A Zoom account_id is required for server-to-server OAuth.' }]);
     }
-    if (b.enabled && kind === 'calendar' && (!b.config.calendar_provider || !b.config.calendar_id)) {
-      throw problems.validation([{ path: '/config/calendar_id', code: 'invalid', message: 'A calendar provider and calendar id are required to enable this integration.' }]);
+    if (b.enabled && kind === 'calendar') {
+      const missing: { path: string; code: string; message: string }[] = [];
+      if (!b.config.calendar_provider) missing.push({ path: '/config/calendar_provider', code: 'invalid', message: 'calendar_provider is required to enable Calendar sync.' });
+      if (!b.config.calendar_id) missing.push({ path: '/config/calendar_id', code: 'invalid', message: 'calendar_id is required to enable Calendar sync.' });
+      if (b.config.calendar_provider === 'outlook') {
+        for (const f of ['client_id', 'tenant_id', 'outlook_user_id'] as const) {
+          if (!b.config[f]) missing.push({ path: `/config/${f}`, code: 'invalid', message: `${f} is required to enable Outlook calendar sync (app-only).` });
+        }
+      }
+      if (missing.length) throw problems.validation(missing);
     }
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
@@ -437,7 +446,22 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         })));
       }
     }
-    const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
+    // Calendar partial rotation: the card sends only the credential being replaced; merge it
+    // over the sealed envelope so the other provider credential survives (clear_secret wipes all).
+    let secretToStore = b.secret;
+    if (kind === 'calendar' && b.secret && !b.clear_secret) {
+      secretToStore = await this.calendarMergedSecret(b.secret);
+    }
+    if (b.enabled && kind === 'calendar') {
+      const part = b.config.calendar_provider === 'outlook' ? 'outlook_client_secret' : 'google_service_account_key';
+      const effective = secretToStore && !b.clear_secret
+        ? this.calendarSecretParts(secretToStore)
+        : b.clear_secret ? {} : this.calendarSecretParts((await this.setting('calendar')).secret);
+      if (!effective[part]) {
+        throw problems.validation([{ path: `/secret/${part}`, code: 'invalid', message: `${part} is required to enable Calendar sync; save it in its own field first.` }]);
+      }
+    }
+    const enc = secretToStore ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(secretToStore, 'utf8')) : null;
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
   }
@@ -1886,82 +1910,169 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private calTokenCache = new Map<string, { token: string; exp: number }>();
 
   /**
-   * Access token for the configured provider, acquired from the stored secret (never hardcoded):
-   * Google takes a service-account JSON key (RS256 JWT exchange); Outlook takes the client-credentials
-   * flow (client_id + tenant_id in config, client_secret in the secret); a plain pasted Bearer token is
-   * used as-is. Tokens are cached in memory until a minute before expiry.
+   * The sealed Calendar secret is one JSON envelope entered part by part from the settings
+   * card: {"google_service_account_key"?, "outlook_client_secret"?}. A legacy raw stored
+   * secret is read as the part it plainly is (a service-account JSON key, else the Outlook
+   * client secret) so an already-configured calendar keeps working and is upgraded to the
+   * envelope on its next rotation. Values are never returned.
    */
-  private async calendarAccessToken(provider: string, config: Json, secret: string): Promise<string> {
-    const cacheKey = `${provider}:${(config.calendar_id as string) ?? ''}`;
-    const cached = this.calTokenCache.get(cacheKey);
+  private calendarSecretParts(raw: string | null): Json {
+    if (!raw) return {};
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const o = parsed as Json;
+        if (typeof o.google_service_account_key === 'string' || typeof o.outlook_client_secret === 'string') {
+          return {
+            ...(typeof o.google_service_account_key === 'string' && o.google_service_account_key ? { google_service_account_key: o.google_service_account_key } : {}),
+            ...(typeof o.outlook_client_secret === 'string' && o.outlook_client_secret ? { outlook_client_secret: o.outlook_client_secret } : {}),
+          };
+        }
+        if (typeof o.client_email === 'string' && typeof o.private_key === 'string') {
+          return { google_service_account_key: raw };
+        }
+      }
+    } catch { /* not JSON: legacy Outlook client secret below */ }
+    return { outlook_client_secret: raw };
+  }
+
+  /**
+   * Merge a partial Calendar credential rotation over the stored sealed envelope. Only the
+   * two known parts are accepted; an empty string removes that one credential; clear_secret
+   * (handled by the caller) wipes the whole envelope. Rotating one provider credential
+   * never silently drops the other.
+   */
+  private async calendarMergedSecret(incoming: string): Promise<string> {
+    let parsed: unknown;
+    try { parsed = JSON.parse(incoming); } catch { parsed = null; }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw problems.validation([{ path: '/secret', code: 'invalid', message: 'Enter the Google service-account key and the Outlook client secret in their own fields.' }]);
+    }
+    const keys = ['google_service_account_key', 'outlook_client_secret'];
+    const bad = Object.entries(parsed as Json).filter(([k, v]) => !keys.includes(k) || typeof v !== 'string' || v.length > 4000);
+    if (bad.length) {
+      throw problems.validation(bad.map(([k]) => ({ path: `/secret/${k}`, code: 'invalid', message: `Unknown or invalid Calendar credential: ${k}.` })));
+    }
+    const cur = await this.setting('calendar');
+    const merged: Json = { ...this.calendarSecretParts(cur.secret) };
+    for (const k of keys) {
+      const v = (parsed as Json)[k];
+      if (typeof v !== 'string') continue;
+      if (v.trim()) merged[k] = v.trim(); else delete merged[k];
+    }
+    if (typeof merged.google_service_account_key === 'string') {
+      let key: Json | null = null;
+      try { key = JSON.parse(merged.google_service_account_key) as Json; } catch { key = null; }
+      if (!key || typeof key.client_email !== 'string' || !/@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.gserviceaccount\.com$/.test(key.client_email)
+        || typeof key.private_key !== 'string' || !key.private_key.includes('PRIVATE KEY')) {
+        throw problems.validation([{ path: '/secret/google_service_account_key', code: 'invalid', message: 'The Google service-account key must be the JSON key file content (client_email and private_key).' }]);
+      }
+    }
+    if (typeof merged.outlook_client_secret === 'string' && merged.outlook_client_secret.length < 8) {
+      throw problems.validation([{ path: '/secret/outlook_client_secret', code: 'invalid', message: 'The Outlook client secret is too short.' }]);
+    }
+    if (!Object.keys(merged).length) {
+      throw problems.validation([{ path: '/secret', code: 'invalid', message: 'No Calendar credential remains; use clear secret to delete the stored secret.' }]);
+    }
+    return JSON.stringify(merged);
+  }
+
+  /** The one Outlook calendar path builder (app-only): /users/{outlook_user_id}/calendars/{id}. */
+  private outlookCalendarUrl(config: Json, calendarId: string, suffix = ''): string {
+    const user = encodeURIComponent(String(config.outlook_user_id ?? ''));
+    return `https://graph.microsoft.com/v1.0/users/${user}/calendars/${encodeURIComponent(calendarId)}${suffix}`;
+  }
+
+  /**
+   * Access token for the configured provider, acquired from the stored credential part
+   * (never hardcoded, no pasted-token fallback): Google takes its service-account JSON key
+   * (RS256 JWT exchange); Outlook takes the app-only client-credentials flow (client_id +
+   * tenant_id in config, outlook_client_secret in the envelope). Every outbound call goes
+   * through pinnedFetch (SSRF/DNS-rebinding blocked, redirects never followed). Tokens are
+   * cached in memory under a key carrying the credential fingerprint, so a rotated or
+   * deleted secret can never reuse a token minted from the old one; the connection test
+   * passes noCache so it always proves the current credential.
+   */
+  private async calendarAccessToken(provider: string, config: Json, parts: Json, noCache = false): Promise<string> {
+    const credential = provider === 'google' ? String(parts.google_service_account_key ?? '') : String(parts.outlook_client_secret ?? '');
+    const cacheKey = [provider, String(config.calendar_id ?? ''), String(config.client_id ?? ''),
+      String(config.tenant_id ?? ''), String(config.outlook_user_id ?? ''),
+      createHash('sha256').update(credential).digest('hex')].join(':');
+    const cached = noCache ? undefined : this.calTokenCache.get(cacheKey);
     if (cached && cached.exp > Date.now() / 1000 + 60) return cached.token;
     let token: string | null = null;
     let exp = 0;
-    if (provider === 'google') {
-      try {
-        const key = JSON.parse(secret) as Json;
-        if (typeof key.client_email === 'string' && typeof key.private_key === 'string') {
-          const now = Math.floor(Date.now() / 1000);
-          const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
-          const claims = Buffer.from(JSON.stringify({
-            iss: (() => { const m = /^([a-z0-9._-]+)@([a-z0-9-]+(?:\.[a-z0-9-]+)*\.gserviceaccount\.com)$/.exec(key.client_email as string); if (!m) throw new Error('not a Google service account'); return `${m[1]}@${m[2]}`; })(), scope: 'https://www.googleapis.com/auth/calendar',
-            aud: 'https://oauth2.googleapis.com/token', exp: now + 3600, iat: now,
-          })).toString('base64url');
-          const unsigned = `${header}.${claims}`;
-          const sig = createSign('RSA-SHA256').update(unsigned).sign(key.private_key as string, 'base64url');
-          const res = await fetch('https://oauth2.googleapis.com/token', {
-            method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${encodeURIComponent(`${unsigned}.${sig}`)}`,
-            signal: AbortSignal.timeout(10_000), redirect: 'error',
-          });
-          const data = (await res.json().catch(() => ({}))) as Json;
-          if (!res.ok || typeof data.access_token !== 'string') throw new Error('token exchange failed');
-          token = data.access_token; exp = now + (typeof data.expires_in === 'number' ? data.expires_in : 3600);
-        }
-      } catch {
-        token = null;
+    try {
+      if (provider === 'google') {
+        const key = JSON.parse(credential) as Json;
+        const now = Math.floor(Date.now() / 1000);
+        const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+        const claims = Buffer.from(JSON.stringify({
+          iss: key.client_email, scope: 'https://www.googleapis.com/auth/calendar',
+          aud: 'https://oauth2.googleapis.com/token', exp: now + 3600, iat: now,
+        })).toString('base64url');
+        const unsigned = `${header}.${claims}`;
+        const sig = createSign('RSA-SHA256').update(unsigned).sign(key.private_key as string, 'base64url');
+        const res = await this.pinnedFetch('https://oauth2.googleapis.com/token', {
+          method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${encodeURIComponent(`${unsigned}.${sig}`)}`,
+        });
+        const data = (await res.json().catch(() => ({}))) as Json;
+        if (!res.ok || typeof data.access_token !== 'string') throw new Error('token exchange failed');
+        token = data.access_token as string;
+        exp = now + (typeof data.expires_in === 'number' ? data.expires_in : 3600);
+      } else {
+        const res = await this.pinnedFetch(`https://login.microsoftonline.com/${encodeURIComponent(String(config.tenant_id))}/oauth2/v2.0/token`, {
+          method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: `client_id=${encodeURIComponent(String(config.client_id))}&client_secret=${encodeURIComponent(credential)}&scope=${encodeURIComponent('https://graph.microsoft.com/.default')}&grant_type=client_credentials`,
+        });
+        const data = (await res.json().catch(() => ({}))) as Json;
+        if (!res.ok || typeof data.access_token !== 'string') throw new Error('token exchange failed');
+        token = data.access_token as string;
+        exp = Math.floor(Date.now() / 1000) + (typeof data.expires_in === 'number' ? data.expires_in : 3600);
       }
-    } else if (provider === 'outlook') {
-      const clientId = config.client_id as string | undefined;
-      const tenant = config.tenant_id as string | undefined;
-      if (clientId && tenant) {
-        try {
-          const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
-            method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: `client_id=${encodeURIComponent(clientId)}&client_secret=${encodeURIComponent(secret)}&scope=${encodeURIComponent('https://graph.microsoft.com/.default')}&grant_type=client_credentials`,
-            signal: AbortSignal.timeout(10_000), redirect: 'error',
-          });
-          const data = (await res.json().catch(() => ({}))) as Json;
-          if (!res.ok || typeof data.access_token !== 'string') throw new Error('token exchange failed');
-          token = data.access_token; exp = Math.floor(Date.now() / 1000) + (typeof data.expires_in === 'number' ? data.expires_in : 3600);
-        } catch {
-          token = null;
-        }
-      }
-    }
-    if (!token && /^[A-Za-z0-9._-]{16,}$/.test(secret.trim())) {
-      // Fallback: the secret is a pasted Bearer access token, used as-is.
-      token = secret.trim(); exp = Math.floor(Date.now() / 1000) + 600;
+    } catch {
+      token = null;
     }
     if (!token) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached with the stored credentials.' });
-    this.calTokenCache.set(cacheKey, { token, exp });
+    if (!noCache) this.calTokenCache.set(cacheKey, { token, exp });
     return token;
   }
 
-  private async calendarSetting(): Promise<{ provider: string; calendarId: string; config: Json; secret: string }> {
+  /**
+   * Calendar setting with its credential parts. Push/pull/links/freebusy refuse while off
+   * (403). The connection test is the one door allowed before activation: configured-but-off
+   * is testable (no 403), while a missing field or credential part is a validation error
+   * naming exactly what to save first.
+   */
+  private async calendarSetting(forTest = false): Promise<{ enabled: boolean; provider: string; calendarId: string; config: Json; parts: Json }> {
     const s = await this.setting('calendar');
-    if (!s.enabled || !s.secret) {
+    if (!s.enabled && !forTest) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'Calendar sync is off. A System Admin enables it in Settings first.' });
     }
     const provider = typeof s.config.calendar_provider === 'string' ? s.config.calendar_provider : '';
     const calendarId = typeof s.config.calendar_id === 'string' ? s.config.calendar_id : '';
+    const missing: { path: string; code: string; message: string }[] = [];
     if (provider !== 'google' && provider !== 'outlook') {
-      throw problems.validation([{ path: '/config/calendar_provider', code: 'invalid', message: 'A calendar provider is required.' }]);
+      missing.push({ path: '/config/calendar_provider', code: 'invalid', message: 'calendar_provider is required; save the Calendar settings first.' });
     }
     if (!calendarId) {
-      throw problems.validation([{ path: '/config/calendar_id', code: 'invalid', message: 'A calendar id is required.' }]);
+      missing.push({ path: '/config/calendar_id', code: 'invalid', message: 'calendar_id is required; save the Calendar settings first.' });
     }
-    return { provider, calendarId, config: s.config, secret: s.secret };
+    if (provider === 'outlook') {
+      for (const f of ['client_id', 'tenant_id', 'outlook_user_id']) {
+        if (typeof s.config[f] !== 'string' || !s.config[f]) {
+          missing.push({ path: `/config/${f}`, code: 'invalid', message: `${f} is required for Outlook calendar sync (app-only).` });
+        }
+      }
+    }
+    const parts = this.calendarSecretParts(s.secret);
+    const part = provider === 'outlook' ? 'outlook_client_secret' : 'google_service_account_key';
+    if ((provider === 'google' || provider === 'outlook') && !parts[part]) {
+      missing.push({ path: `/secret/${part}`, code: 'invalid', message: `${part} is required; save it in its own field first, then test the connection.` });
+    }
+    if (missing.length) throw problems.validation(missing);
+    return { enabled: s.enabled, provider, calendarId, config: s.config, parts };
   }
 
   async saveCalendarLink(raw: unknown): Promise<Json> {
@@ -1979,9 +2090,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async pushCalendarLink(linkId: string, raw: unknown): Promise<Json> {
     parse(z.string().uuid(), linkId);
     const b = parse(pushBody, raw);
-    const { provider, calendarId, config, secret } = await this.calendarSetting();
+    const { provider, calendarId, config, parts } = await this.calendarSetting();
     const ev = await this.door(Prisma.sql`SELECT calendar_event_outbound(${linkId}::uuid, ${randomUUID()}::text, ${b.reason}::text) AS r`);
-    const token = await this.calendarAccessToken(provider, config, secret);
+    const token = await this.calendarAccessToken(provider, config, parts);
     const tz = typeof config.timezone === 'string' ? config.timezone : undefined;
     const start = typeof ev.start === 'string' ? ev.start : null;
     const end = typeof ev.end === 'string' ? ev.end : null;
@@ -1996,9 +2107,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           end: end ? { dateTime: end, timeZone: tz ?? 'UTC' } : undefined };
     const url = provider === 'google'
       ? `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events${externalId ? `/${encodeURIComponent(externalId)}` : ''}`
-      : `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events${externalId ? `/${encodeURIComponent(externalId)}` : ''}`;
+      : this.outlookCalendarUrl(config, calendarId, `/events${externalId ? `/${encodeURIComponent(externalId)}` : ''}`);
     try {
-      const res = await fetch(url, {
+      const res = await this.pinnedFetch(url, {
         method: externalId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify(body), signal: AbortSignal.timeout(10_000), redirect: 'error',
@@ -2018,14 +2129,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** Lists the provider events in the window and applies each through calendar_event_inbound. */
   async pullCalendar(raw: unknown): Promise<Json> {
     const b = parse(calendarPullBody, raw);
-    const { provider, calendarId, config, secret } = await this.calendarSetting();
-    const token = await this.calendarAccessToken(provider, config, secret);
+    const { provider, calendarId, config, parts } = await this.calendarSetting();
+    const token = await this.calendarAccessToken(provider, config, parts);
     const timeMin = b.time_min ?? new Date().toISOString();
     const timeMax = b.time_max ?? new Date(Date.now() + 30 * 24 * 3600_000).toISOString();
     let items: Json[] = [];
     if (provider === 'google') {
       const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&singleEvents=true&maxResults=250`;
-      const res = await fetch(url, {
+      const res = await this.pinnedFetch(url, {
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(15_000), redirect: 'error',
       });
@@ -2048,8 +2159,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         };
       });
     } else {
-      const url = `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events?$filter=start/dateTime ge '${encodeURIComponent(timeMin)}' and end/dateTime le '${encodeURIComponent(timeMax)}'&$top=250`;
-      const res = await fetch(url, {
+      const url = this.outlookCalendarUrl(config, calendarId, `/events?$filter=start/dateTime ge '${encodeURIComponent(timeMin)}' and end/dateTime le '${encodeURIComponent(timeMax)}'&$top=250`);
+      const res = await this.pinnedFetch(url, {
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(15_000), redirect: 'error',
       });
@@ -2083,12 +2194,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   /** Reads busy times from the provider (busy blocks only, never event details). */
   async calendarFreeBusy(timeMin: string | undefined, timeMax: string | undefined): Promise<Json> {
-    const { provider, calendarId, config, secret } = await this.calendarSetting();
-    const token = await this.calendarAccessToken(provider, config, secret);
+    const { provider, calendarId, config, parts } = await this.calendarSetting();
+    const token = await this.calendarAccessToken(provider, config, parts);
     const min = timeMin ?? new Date().toISOString();
     const max = timeMax ?? new Date(Date.now() + 7 * 24 * 3600_000).toISOString();
     if (provider === 'google') {
-      const res = await fetch('https://www.googleapis.com/calendar/v3/freeBusy', {
+      const res = await this.pinnedFetch('https://www.googleapis.com/calendar/v3/freeBusy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ timeMin: min, timeMax: max, items: [{ id: calendarId }] }),
@@ -2100,11 +2211,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const cal = (cals[calendarId] as Json) ?? {};
       return { provider, calendar_id: calendarId, busy: (cal.busy as unknown[]) ?? [] };
     }
-    const res = await fetch('https://graph.microsoft.com/v1.0/me/calendar/getSchedule', {
+    const res = await this.pinnedFetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(String(config.outlook_user_id))}/calendar/getSchedule`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({
-        schedules: [calendarId],
+        schedules: [String(config.outlook_user_id)],
         startTime: { dateTime: min, timeZone: 'UTC' }, endTime: { dateTime: max, timeZone: 'UTC' },
         availabilityViewInterval: 60,
       }),
@@ -2116,35 +2227,39 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return { provider, calendar_id: calendarId, busy: (first.scheduleItems as unknown[]) ?? [] };
   }
 
-  // ---- Release management (FT-43) ----
-  async listReleases(): Promise<Json> {
-    return this.door(Prisma.sql`SELECT releases_json() AS r`);
-  }
-
-  async releaseHub(): Promise<Json> {
-
   /**
-   * Connection test (activation criterion): proves the stored secret against the provider
-   * itself - an access token is acquired from the sealed secret and the configured calendar
-   * is read back. Admin door first (calendar_links_json), secret/token never returned.
+   * Connection test (activation criterion): proves the stored credential against the
+   * provider itself - a fresh access token (no cache) is acquired from the sealed part and
+   * the configured calendar is read back through pinnedFetch. It runs before activation
+   * (configured but still off: no 403) and after it; push/pull/links/freebusy keep refusing
+   * while off. Every attempt is recorded as a calendar_events connection_test row (audited,
+   * visible in the sync log); the secret and token are never returned.
    */
   async calendarTestConnection(raw: unknown): Promise<Json> {
-    parse(reasonBody, raw);
-    const { provider, calendarId, config, secret } = await this.calendarSetting();
+    const b = parse(reasonBody, raw);
+    const { enabled, provider, calendarId, config, parts } = await this.calendarSetting(true);
     await this.listCalendarLinks();
-    const token = await this.calendarAccessToken(provider, config, secret);
-    const url = provider === 'google'
-      ? `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}`
-      : `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}`;
-    const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(10_000), redirect: 'error',
-    });
-    if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `The calendar provider answered ${res.status}.` });
-    const data = (await res.json().catch(() => ({}))) as Json;
+    let summary: string | null = null;
+    let error: string | null = null;
+    try {
+      const token = await this.calendarAccessToken(provider, config, parts, true);
+      const url = provider === 'google'
+        ? `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}`
+        : this.outlookCalendarUrl(config, calendarId);
+      const res = await this.pinnedFetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) error = `provider answered ${res.status}`;
+      else {
+        const data = (await res.json().catch(() => ({}))) as Json;
+        summary = typeof data.summary === 'string' ? data.summary : typeof data.name === 'string' ? data.name : null;
+      }
+    } catch {
+      error = 'provider request failed';
+    }
+    await this.door(Prisma.sql`SELECT calendar_test_record(${provider}::text, ${calendarId}::text,
+      ${error === null}::boolean, ${error ?? 'connection test ok'}::text, ${enabled}::boolean, ${b.reason}::text) AS r`);
+    if (error) throw new ProblemException(502, 'service_unavailable', { detail: `The calendar provider could not be reached (${error}).` });
     return {
-      ok: true, provider, calendar_id: calendarId,
-      summary: typeof data.summary === 'string' ? data.summary : typeof data.name === 'string' ? data.name : null,
+      ok: true, enabled, provider, calendar_id: calendarId, summary,
       checks: [{ name: 'calendar_read', ok: true, detail: 'ok' }],
     };
   }

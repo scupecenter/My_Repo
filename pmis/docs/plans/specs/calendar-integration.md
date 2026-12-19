@@ -2,10 +2,13 @@
 
 Migration 12404, contract 0.15.12404. Kind code `calendar`. Off by default; a System Admin
 enables it in Settings > Security > Integrations. No credentials, tokens or URLs are
-hardcoded anywhere: the secret is an admin-entered OAuth client secret or service-account
-JSON key stored encrypted in `ext_integration_settings.secret_enc` and never returned
-(the read shows `has_secret` only). The service acquires access tokens itself; they are
-never stored.
+hardcoded anywhere: the secret is one sealed envelope entered part by part from the settings
+card (`google_service_account_key` / `outlook_client_secret`, one password field each, partial
+rotation merges over the stored envelope so the other credential survives), stored encrypted
+in `ext_integration_settings.secret_enc` and never returned (the read shows `has_secret`
+only). There is no pasted-token fallback and no OAuth door for this kind. The service
+acquires access tokens itself through pinned outbound calls (SSRF/DNS-rebinding blocked, no
+redirects); tokens are cached only under a credential-fingerprint key and never stored.
 
 ## Settings (complete, all present, off by default)
 
@@ -14,14 +17,23 @@ never stored.
 | `enabled` | boolean | — | Off by default. Every door refuses while off. |
 | `config.calendar_provider` | `google` / `outlook` | yes | The provider to sync with. |
 | `config.calendar_id` | string 1–200 | yes | The calendar to read and write (`primary` for Google). |
-| `config.client_id` | string | no | OAuth client id (Google service account or Outlook app). |
-| `config.tenant_id` | string | no | Outlook tenant id (client-credentials flow). |
+| `config.client_id` | string | Outlook | Outlook app client id (app-only client-credentials flow). |
+| `config.tenant_id` | string | Outlook | Outlook tenant id. |
+| `config.outlook_user_id` | string (UPN/GUID) | Outlook | Mailbox owner whose calendar is synced; every Graph path is `/users/{outlook_user_id}/...` (`/me` is delegated-only and never used). |
 | `config.timezone` | string | no | Timezone for all-day and floating events. |
 | `config.direction` | `two_way` / `inbound` / `outbound` | no | Default `two_way`. |
 | `config.sync_interval_minutes` | 5–1440 | no | How often the scheduled sync runs. |
-| `secret` (16–2000 chars) | OAuth secret / JSON key | yes | OAuth client secret, service-account JSON key, or a plain pasted Bearer token (fallback). |
+| `secret.google_service_account_key` | JSON key content | Google | Entered in its own password field; validated as a service-account key on save. |
+| `secret.outlook_client_secret` | string | Outlook | Entered in its own password field. Rotating one part never drops the other; an empty part removes only that credential. |
 
-Enabling also requires a secret (shared DB rule: `ext_setting_save`).
+Enabling requires the provider's credential part (named in the 422 when missing) on top of
+the shared DB secret rule. The connection test runs before activation (configured but off:
+no 403, fresh token with no cache, attempt recorded as a `connection_test` sync-log row)
+and after it; push/pull/links/freebusy refuse while off. Deleting the settings from the
+card wipes config and the sealed secret and switches off in one audited save; the card
+returns unconfigured and re-enabling from the wiped state without a new credential is
+refused. Outlook needs the application permission `Calendars.ReadWrite` with admin consent,
+scoped to the mailbox by an Application Access Policy.
 
 ## Links and relations
 
@@ -51,7 +63,7 @@ Enabling also requires a secret (shared DB rule: `ext_setting_save`).
 - Inbound: the audited admin/automation endpoint `POST
   /settings/integrations/external/calendar/pull` (time_min/time_max) pulls provider
   events and matches them: Google via
-  `extendedProperties.private.sham_entity_type` / `sham_local_id`, Outlook by
+  `extendedProperties.private.sham_entity_type` / `sham_local_id`, Outlook (app-only, `/users/{outlook_user_id}/calendars/{id}/events`) by
   `external_event_id`. There is no inbound webhook in v1 (provider push channels
   need registration; pull is the inbound path).
 - Busy times: `GET /settings/integrations/external/calendar/freebusy` returns busy
