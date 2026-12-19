@@ -985,7 +985,7 @@ export const useSaveExternalIntegration = () => {
   });
 };
 
-/** Teams Graph (9985): connection test, dispatch, meeting link create/update/cancel/sync. */
+/** Teams Graph (99986): connection test, dispatch, meeting link create/update/cancel/sync. */
 type TeamsMeetingLink = { exists?: boolean; id?: string; meeting_id: string; status?: string; join_url?: string | null; recording_url?: string | null; transcript_url?: string | null; transcript_text?: string | null; attendance?: { email: string | null; role: string | null; total_seconds: number | null }[]; error?: string | null; synced_at?: string | null };
 type TeamsConnectionTest = { ok: boolean; checks: { name: string; ok: boolean; detail: string }[]; missing: string[] };
 export const useTeamsTestConnection = () => useMutation<TeamsConnectionTest, ApiError, { reason: string }>({
