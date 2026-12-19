@@ -28,13 +28,18 @@ export function WebPushSettings() {
   const [reason, setReason] = useState('');
   const [clearSecret, setClearSecret] = useState(false);
   const [seeded, setSeeded] = useState(false);
+  const [generated, setGenerated] = useState(false);
+  const [enabledTouched, setEnabledTouched] = useState(false);
   // Seed the form once from the stored values: adjusting state during render is the
   // React-recommended alternative to an effect for this.
   if (!seeded && stored.data && Object.keys(stored.data.config).length > 0) {
     setSeeded(true);
-    setPublicKey(String(stored.data.config.public_key ?? ''));
-    setSubject(String(stored.data.config.subject ?? ''));
-    setEnabled(stored.data.enabled);
+    // A pair generated before the stored values arrive must not be split by seeding:
+    // the stored public key never overwrites the generated one, and a subject or
+    // switch the admin already set is kept.
+    if (!generated) setPublicKey(String(stored.data.config.public_key ?? ''));
+    setSubject((s) => s || String(stored.data.config.subject ?? ''));
+    if (!enabledTouched) setEnabled(stored.data.enabled);
   }
   if (!q.data) return <QueryFallback queries={[q]} />;
   const d = q.data;
@@ -47,7 +52,7 @@ export function WebPushSettings() {
   return (
     <div className="space-y-4" data-testid="settings-web-push">
       <div><h2 className="font-bold">{t('wps.title')}</h2><p className="text-sm text-mute">{t('wps.note')}</p></div>
-      <VapidKeyGenerator onGenerated={(pair) => { setPublicKey(pair.publicKey); setPrivateKey(pair.privateKey); setChecked(false); setClearSecret(false); }} />
+      <VapidKeyGenerator hasExisting={Boolean(stored.data?.has_secret || (publicKey && !generated))} onGenerated={(pair) => { setGenerated(true); setPublicKey(pair.publicKey); setPrivateKey(pair.privateKey); setChecked(false); setClearSecret(false); }} />
       <p className={`card max-w-xl p-3 text-sm ${d.enabled ? '' : 'border-warn'}`} data-testid={d.enabled ? 'wps-on' : 'wps-off'}>{d.enabled ? t('wps.on') : t('wps.off')}</p>
       <dl className="grid max-w-xl grid-cols-2 gap-2">
         <div className="card p-3" data-testid="wps-browsers"><dt className="text-sm text-mute">{t('wps.browsers')}</dt><dd className="text-xl font-bold">{d.subscriptions}</dd></div>
@@ -71,7 +76,7 @@ export function WebPushSettings() {
           {errs.subject && <span className="text-xs text-danger">{t(errs.subject)}</span>}
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" data-testid="wps-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+          <input type="checkbox" data-testid="wps-enabled" checked={enabled} onChange={(e) => { setEnabledTouched(true); setEnabled(e.target.checked); }} />
           {t('wps.enabled')}
         </label>
         {stored.data?.has_secret && (

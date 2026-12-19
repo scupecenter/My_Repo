@@ -20295,9 +20295,6 @@
     "generating": "Generating…",
     "generated_ok": "A new key pair was generated and filled into the fields below.",
     "activation": "Enter the subject below, switch on and save; web push then works at once, with no server file, no restart and no more building.",
-    "public_key": "VAPID public key (generated)",
-    "private_key": "VAPID private key (generated)",
-    "private_key_hint": "Shown once here and filled into the private key field below: save to store it sealed. It is never shown again after saving.",
     "err_generate": "The keys could not be generated in this browser."
   }
 }

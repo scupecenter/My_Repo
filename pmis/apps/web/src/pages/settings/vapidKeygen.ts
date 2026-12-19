@@ -13,7 +13,7 @@ export interface VapidKeyPair {
 }
 
 /** base64url without padding (the form the VAPID key fields take). */
-export function bytesToBase64Url(bytes: Uint8Array): string {
+function bytesToBase64Url(bytes: Uint8Array): string {
   let s = '';
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

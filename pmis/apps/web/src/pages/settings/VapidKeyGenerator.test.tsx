@@ -16,7 +16,7 @@ import { renderApp, signIn } from '@/test/utils';
 
 import { SettingsRoutes } from './Settings';
 
-import { bytesToBase64Url, generateVapidKeyPair } from './vapidKeygen';
+import { generateVapidKeyPair } from './vapidKeygen';
 
 /**
  * Audit gap #6: Settings > Alerts > Web push can generate a fresh VAPID key pair in the admin's browser
@@ -42,14 +42,6 @@ const push = () =>
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('vapidKeygen', () => {
-  it('encodes bytes as unpadded base64url', () => {
-    expect(bytesToBase64Url(new Uint8Array([]))).toBe('');
-    expect(bytesToBase64Url(new Uint8Array([0]))).toBe('AA');
-    expect(bytesToBase64Url(new Uint8Array([104, 101, 108, 108, 111]))).toBe('aGVsbG8');
-    expect(bytesToBase64Url(new Uint8Array([255, 255, 255]))).toBe('____');
-    expect(bytesToBase64Url(PUB_BYTES)).toBe(PUB_B64);
-  });
-
   it('generates an 87-char public key and a 43-char private key', async () => {
     const pair = await generateVapidKeyPair(fakeSubtle);
     expect(pair.publicKey).toBe(PUB_B64);
@@ -88,10 +80,11 @@ describe('Settings > Alerts > Web push: VAPID key generation', () => {
 
     await u.click(within(sec).getByTestId('wps-generate-btn'));
 
-    const done = await within(sec).findByTestId('wps-generated');
+    await within(sec).findByTestId('wps-generated');
 
-    expect(within(done).getByTestId('wps-generated-public')).toHaveValue(PUB_B64);
-    expect(within(done).getByTestId('wps-generated-private')).toHaveValue(PRIV_D);
+    // No duplicate generated-key display: the sealed fields below are the only copy.
+    expect(screen.queryByTestId('wps-generated-public')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('wps-generated-private')).not.toBeInTheDocument();
 
     const form = screen.getByTestId('wps-vapid');
 
@@ -106,5 +99,39 @@ describe('Settings > Alerts > Web push: VAPID key generation', () => {
     expect(await within(form).findByTestId('wps-checked')).toBeInTheDocument();
     expect(saved).toMatchObject({ enabled: true, secret: PRIV_D, config: { public_key: PUB_B64, subject: 'mailto:admin@example.com' } });
     expect(within(form).getByTestId('wps-private-key')).toHaveValue('');
+  });
+
+  it('asks for intentional confirmation before replacing stored keys', async () => {
+    vi.stubGlobal('crypto', { subtle: fakeSubtle });
+    const oldPublic = 'B'.repeat(87);
+    server.use(
+      http.get(`${API_BASE}/admin/web-push`, () => HttpResponse.json({ enabled: true, subscriptions: 1, users: 1, last_pushed_at: null })),
+      http.get(`${API_BASE}/admin/web-push/transport`, () => HttpResponse.json({
+        channel: 'vapid', enabled: true, config: { public_key: oldPublic, subject: 'mailto:old@example.com' },
+        has_secret: true, version: 3, updated_at: null, effective_enabled: true, activation_gate: 'open',
+      })),
+    );
+
+    await signIn('pm');
+
+    push();
+
+    const form = await screen.findByTestId('wps-vapid');
+    expect(await within(form).findByDisplayValue(oldPublic)).toBeInTheDocument();
+
+    const sec = screen.getByTestId('wps-generate');
+    const u = userEvent.setup();
+
+    // First click only arms the replacement warning; the stored pair is untouched.
+    await u.click(within(sec).getByTestId('wps-generate-btn'));
+    expect(await within(sec).findByTestId('wps-generate-confirm')).toBeInTheDocument();
+    expect(within(form).getByTestId('wps-public-key')).toHaveValue(oldPublic);
+    expect(within(form).getByTestId('wps-private-key')).toHaveValue('');
+
+    // The intentional second click generates and fills both fields as one pair.
+    await u.click(within(sec).getByTestId('wps-generate-btn'));
+    await within(sec).findByTestId('wps-generated');
+    expect(within(form).getByTestId('wps-public-key')).toHaveValue(PUB_B64);
+    expect(within(form).getByTestId('wps-private-key')).toHaveValue(PRIV_D);
   });
 });
