@@ -328,7 +328,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | staff_registry_visibility_state | KEEP | Staff registry visibility settings (0142); kept by the `staff` part too (they name roles, groups and users, never a registry row). |
 | staff_registry_visibility_fields | KEEP | Staff registry per-field defaults (0142). |
 | staff_registry_visibility_entries | KEEP | Staff registry allow/deny entries (0142). |
-| sham_context_keys | KEEP | Session-context signing keys. |
+| pmis_context_keys | KEEP | Session-context signing keys. |
 
 ### Optional parts (KEEP unless chosen)
 
@@ -365,9 +365,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | mail_shared_inboxes | KEEP | Shared inboxes (2200): kept with mail_accounts. |
 | mail_shared_members | KEEP | Shared inbox membership (2200): kept with mail_accounts. |
 | mail_shared_items | KEEP | Shared mail items (2200): kept with mail_accounts. |
-| goals | KEEP | Goals (I-7, migration 4245): company configuration. |
-| goal_key_results | KEEP | Key results of the goals. |
-| goal_links | KEEP | Links of the goals. |
 | workflow_streams | KEEP | Streams of a version. |
 | workflow_views | KEEP | Stream views. |
 | workflow_view_members | KEEP | Stream view members. |
@@ -451,8 +448,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
-| report_schedules | KEEP | Report Center schedules (1847): configuration; a removed schedule is hidden (removed_at), never deleted. |
-| report_designs | KEEP | Saved report designs of the Report Center (1870): configuration. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
@@ -472,7 +467,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |
 | announcement_responses | KEEP | Answers (append-only). |
-| email_in_drafts | KEEP | Inbound mail staged for review (0901). Discarding one is a review decision, not a reset. |
 | saved_views | KEEP | Saved views (user preferences). |
 | intake_forms | KEEP | Public intake forms (configuration, token stored as a hash; 0730). |
 | intake_submissions | KEEP | Public intake submissions log (sender hash, reporter name and contact; 0730). |
@@ -504,8 +498,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
-| report_deliveries | KEEP | The Report Center delivery log (1839): a snapshot of each sent report with its as-of time. Evidence, never deleted. |
-| report_delivery_recipients | KEEP | The recipients of each delivery (1839); the row follows its report_deliveries row. |
+| report_deliveries | KEEP | The Report Center delivery log (1631): what was sent, to how many, with the saved snapshot of each run. A record of what went out, never deleted. |
+| report_delivery_recipients | KEEP | One row per recipient of a delivery (1631), with the outcome of its mail; kept with the delivery. |
+| report_schedules | KEEP | The Report Center schedules (1632): removing one hides it (removed_at), the row stays. |
+| report_designs | KEEP | The Report Center saved designs (9426): the display, grouping and colour rules of one report, private or shared; removing one hides it (removed_at), the row stays. |
+| report_designs | KEEP | The Report Center saved designs (1670): removing one hides it (removed_at), the row stays. |
 
 ### MIXED
 
@@ -520,7 +517,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_slots | slots of kept records | Company and team documents stay; slots of tasks and project records go. |
 | document_files | files of kept slots | Same; the files of project data are quarantined. |
 | document_record_snapshots | of kept records | Snapshot of a record's documents. |
-| record_pages | pages of kept records | A record's page (migration 4245) is kept when its record is kept. |
 | comments | comments on kept records | Task comments and comments on project records go. |
 | comment_mentions | mentions of kept comments | Follow their comment. |
 | comment_reactions | MIXED | Reactions on a comment; they follow the comment’s parts (0346). |
@@ -616,7 +612,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | incident_capa_actions | CAPA actions of an incident investigation (migration 9120), deleted with the incidents part, before their investigation. |
 | incident_investigations | Structured incident investigations (migration 9120), deleted with the incidents part. |
 
-Outside the `public` schema nothing is touched (`sham_admin.migrations`, the installer's record of applied migrations, stays).
+Outside the `public` schema nothing is touched (`pmis_admin.migrations`, the installer's record of applied migrations, stays).
 
 ## After a reset: recreating the sites from the Master (0155)
 After a reset of the sites part, the owner's Master cannot be applied as it was ("No typed task column of this file belongs to a site of Workspace"): every Site ID is "Not in Workspace". Upload the Master again and apply it with **"Create the sites that are not in Workspace from the Master"** (a System Admin, or the holder of both levels of `site_creation`): the sites are created first by the New sites path, then their task dates and register rows are entered in the same apply (in the background for a big file). The New sites batch of the run is classified like any batch its site drafts point at (the sites part); `import_batches.master_run_id` and the new columns of `mi_apply_jobs` have no foreign key, so a partial reset that keeps one side never fails on the other. No table was added.

@@ -23,10 +23,6 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
-    - 0.15.604 (2026-11-28): Report Center, step 6, the contractor and company ranking as the first ready report. No migration and no new path. `GET /reports/library` lists `contractor_ranking` (group `projects`) to anyone with the contractors view; `POST /reports/contractor_ranking/run` (and the send, schedule and PDF paths of 0.15.601 to 0.15.603) answers the ranking of the scoring engine of 0.15.4929 (`GET /reports/company-score`): best total first, one column per factor with its weight, the bounded manual adjustment, the band (Strong 80 to 100, Fair 60 to 79, Weak 0 to 59, No data) as the grouping, and the as-of stamp of the read. Region, period and company options do not apply to it. Settings > Reports (row limit, hide, formats per role) apply.
-    - 0.15.609 (2026-11-29): Report Center, saved report designs (R3, migration 1870, db/sql 1870). Additive. `GET /reports/designs` (`listReportDesigns`, optional `report_key`), `PUT /reports/designs` (`saveReportDesign`, create or change one of the caller's own; at most 30 per person), `DELETE /reports/designs/{id}` (`removeReportDesign`, hides it). A design is the options of one report (display, period, grouping, calculated columns and colour rules of 0.15.4931), private or shared read only with every signed-in user. It holds no figures, so a shared design never widens access: the run still reads under the reader's own grants, regions and row rules. No permission logic changed.
-    - 0.15.1700 (2026-12-02): Report Center sort. Additive, no migration. `ReportRunInput`, `ReportSendInput` and `ReportDesignOptions` (and so a schedule's options) gain `sort_by` (the code of one column of the report) and `sort_dir` (`asc` default, or `desc`). The rows are sorted by that column (numbers as numbers, text with numeric collation, empty values last, stable) before the calculated columns and colour rules; an unknown column is 422. Groups, totals and the chart do not depend on row order. The Report Center page also gains a region picker (`region_id` was already accepted). No grant, role or permission change.
-    - 0.15.4931 (2026-11-29): Report Center, calculated columns and colour rules (R4, no migration). Additive. `ReportRunInput.calc` (up to 5: add, sub, mul, div or pct of two number columns, added as `calc_1`.. with group and total figures) and `ReportRunInput.colours` (up to 10 rules: column, comparison, limit, red, amber or green) on run, PDF, Word, Excel, picture, send and schedule params; `ReportRun.cell_colours` lists the painted cells. Both only read figures the run already holds, so no grant, region rule or export lock is touched; the PDF, Word and Excel files paint the same cells.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -40,7 +36,6 @@ info:
     - 0.15.610 (2026-11-29): Report Center, data source catalogue (R2, no migration). Additive. `GET /reports/library` also lists, in the group `sources` (Data sources), one source per enabled register the caller may view in at least one region that has no ready report of its own; its key is `src_<register_key>` and it runs, prints, exports, sends, schedules and saves designs like any report, with the register's list columns. It reads through the same register list service, so the grants, regions and row rules are the register screen's own; unknown or disabled registers answer 404. No new path, table or permission.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
-    - 0.15.5087 (2026-12-03): DAY1-6 code part, the web sends the screen keys `site-master-<menu>` for the saved views and the filter builder of the Site Master menus (the server stores them so since 0.15.75 and still reads the old `site360-<menu>` key as the new one for one release). UI and code only: no database rename, no path, schema or rule change.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
     - **Auth**: session cookie `sham_session` created by the local password sign-in (ADR 0012) or the Entra OIDC flow (ADR 0002). Unsafe methods (POST, PUT, PATCH, DELETE)
@@ -75,6 +70,9 @@ info:
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.604 (2026-11-28): Report Center, step 6, the contractor and company ranking as the first ready report. No migration and no new path. `GET /reports/library` lists `contractor_ranking` (group `projects`) to anyone with the contractors view; `POST /reports/contractor_ranking/run` (and the send, schedule and PDF paths of 0.15.601 to 0.15.603) answers the ranking of the scoring engine of 0.15.600 (`GET /reports/company-score`): best total first, one column per factor with its weight, the bounded manual adjustment, the band (Strong 80 to 100, Fair 60 to 79, Weak 0 to 59, No data) as the grouping, and the as-of stamp of the read. Region, period and company options do not apply to it. Settings > Reports (row limit, hide, formats per role) apply.
+    - 0.15.604 (2026-11-28): Report Center, step 6, the contractor and company ranking as the first ready report. No migration and no new path. `GET /reports/library` lists `contractor_ranking` (group `projects`) to anyone with the contractors view; `POST /reports/contractor_ranking/run` (and the send, schedule and PDF paths of 0.15.601 to 0.15.603) answers the ranking of the scoring engine of 0.15.4929 (`GET /reports/company-score`): best total first, one column per factor with its weight, the bounded manual adjustment, the band (Strong 80 to 100, Fair 60 to 79, Weak 0 to 59, No data) as the grouping, and the as-of stamp of the read. Region, period and company options do not apply to it. Settings > Reports (row limit, hide, formats per role) apply.
+    - 0.15.603 (2026-11-28): Report Center, step 5, Settings > Reports (migration 1848, db/sql 1848). Additive. `GET /settings/reports` (`getReportsSettings`, ETag): logo on or off, header text EN and AR, formats per role, row limit 100 to 5000 (default 5000), hidden reports, delivery log retention 30 to 3650 days (default 365), the roles and reports to pick from, and the formats the caller may use. `PUT /settings/reports` (`setReportsSettings`, If-Match, a reason): System Admin or an all-regions delegate of settings edit, audited. A hidden report leaves the library and its run answers 404; a role with formats listed may use only those for PDF and email (403 otherwise); a run carries `brand`; the delivery log shows the last retention days (rows stay). The defaults keep today's behaviour.
+    - 0.15.602 (2026-11-28): Report Center, step 4b, schedule a report to system users (migration 1847, db/sql 1847). Additive. `GET /reports/schedules` (`listReportSchedules`): the caller's own live schedules (all for a System Admin with Settings view) and whether the unattended switch is on. `PUT /reports/schedules` (`saveReportSchedule`): create (no `id`) or change one of the caller's own schedules (report, options, 1 to 20 active system users, cadence daily, weekly with a weekday, or monthly with a day 1 to 28; at most 20 per person). `DELETE /reports/schedules/{id}` (`removeReportSchedule`): hides it, the row stays. The hourly job runs a due schedule as its owner through the send path of 0.15.601, only while the system switch `export.unattended` is ON and the lock `disable_export` is off; each run is in the delivery log with its snapshot.
     - 0.15.601 (2026-11-28): Report Center, step 4a, send by email with a delivery log and a saved snapshot (migration 1839, db/sql 1839). Additive. `POST /reports/{key}/send` (`sendReport`): runs the report as the caller (same body as a run, plus `recipients`, 1 to 20 active system users, and an optional `note`), saves the figures as a snapshot with the as-of time, logs each recipient and queues one plain text mail (kind `report_ready`) with a link and no data; the recipient opens the report under their own grants and regions, so nothing is widened. `GET /reports/deliveries` (`listReportDeliveries`): the caller's own sends, all of them for a System Admin with Settings view. `GET /reports/deliveries/{id}/snapshot` (`getReportSnapshot`): the saved run, for its sender or such an admin; anyone else gets 404. New tables are door tables (RLS, KEEP in the data reset).
     - 0.15.599 (2026-11-28): Report Center, step 3, PDF engine B (no migration). Additive. `POST /reports/{key}/pdf` (`getReportPdf`): the same body as a run, answered as an A4 landscape PDF made by Chromium on the server (product name, title, filters, as-of stamp, groups with totals, rows, page footer; English and Arabic labels). A file out of the system, so the admin export lock `disable_export` applies (403 `export_locked`). 503 when Chromium is not installed on the host.
     - 0.15.598 (2026-11-28): Report Center, step 1 (spec `docs/plans/2026-11-28-report-center.md`; no migration). Additive. `GET /reports/library` (`getReportLibrary`): the ready reports the caller may run (a report whose register the caller cannot view in any region is left out). `POST /reports/{key}/run` (`runReport`): body `{region_id?, from?, to?, company_id?, group_by?}`; the answer holds `as_of` (the instant the rows were read), `freshness` (`live`), the columns, the rows (voided records left out, at most 5000, `truncated` says when more exist), the groups with counts and sums of number columns, the totals and a bar series for the chart. It reads through the register list service, so the view grant, regions and row rules are the register screen's own; nothing is written and no permission changes. `from` and `to` filter on the creation date of the record.
@@ -251,8 +249,7 @@ info:
     - 0.15.230 (2026-11-27): appearance profiles (the improvement proposal items 1-3; migration 0241; CHANGELOG AppearanceProfiles). Additive. (1) `User` and `MyProfile` gain `ui_prefs` (the stored personal appearance choices; `{}` = the organization defaults) and `appearance` (what the user sees: own choices, else the organization defaults; `ui_effective_prefs`). `MyProfile.identity` gains `defaults` (the organization appearance defaults) and `pref_options` (the dimensions with their allowed values). (2) `MyProfilePatch` gains `ui_prefs` (`UiPrefs`, a subset of the dimensions; while `allow_user_choice` is false a value is 403 `field_read_only`, `errors[0]` `{path: /ui_prefs, code: appearance_choice_locked}`); audited per dimension in `profile_updated`. (3) `UiIdentity` gains `defaults` and `pref_options`; `UiIdentityInput` gains optional `defaults` (omitted keeps the current ones). The dimensions: `density`, `font_scale`, `radius`, `motion`, `icon_style`, `menu_style`, `accent` (`UiPrefs`).
     - 0.15.231 (2026-11-27): the personal sidebar (the improvement proposal item 4; migration 0242; CHANGELOG SidebarPrefs). Additive. `UiPrefsSelf` (the `ui_prefs` of `User`, `MyProfile` and `MyProfilePatch`) gains the key `sidebar` (`UiNav`): `hidden` (screens the menu does not show), `order` (their order inside their heading), `badge_style` (full / dot / none), `pins` (at most 20 pinned shortcuts). The organization layout and the permission filter still apply first; the overlay only hides, reorders inside a heading, restyles badges and pins. A `ui_prefs` body without `sidebar` keeps the stored one; while `identity.allow_user_choice` is false a sidebar-only change stays allowed. Audited per key in `profile_updated`.
     - 0.15.232 (2026-11-27): the workspace logo in the identity (the improvement proposal item 5; migration 0243; CHANGELOG WorkspaceLogo). Additive. The table `ui_assets` keeps small identity images ('logo'); `UiIdentity` gains `logo` (`UiAsset`, null when none was uploaded). `GET /ui/assets/{key}` serves the bytes of an enabled asset to every signed-in user (404 otherwise). A System Admin or a delegate of `settings` edit for all regions uploads with `PUT /settings/identity/logo` (multipart `file` + `reason`, If-Match on the asset version; an upload always enables; audited `ui_asset_update`) and shows or hides it with `PATCH /settings/identity/logo` (`{enabled, reason}`; hiding keeps the row: hide never delete). The logo may also show on the sign-in pages and as the browser tab icon, both OFF by default (owner decision 2026-11-27): `UiAsset` gains `show_on_login` and `use_as_favicon`; `PATCH /settings/identity/logo/display` (`setUiLogoDisplay`, reason, step-up, If-Match, audited `ui_asset_update`) sets them; the public reads `GET /ui/public/identity` and `GET /ui/public/logo/{purpose}` (no session, 30 s cache, rate limited) answer only for an enabled logo whose purpose is on, else null / 404.
-    - 0.15.609 (2026-11-29): Report Center, saved report designs (R3, migration 1870, db/sql 1870). Additive. `GET /reports/designs` (`listReportDesigns`, optional `report_key`), `PUT /reports/designs` (`saveReportDesign`, create or change one of the caller's own; at most 30 per person), `DELETE /reports/designs/{id}` (`removeReportDesign`, hides it). A design is the options of one report (display, period, grouping, calculated columns and colour rules of 0.15.4931), private or shared read only with every signed-in user. It holds no figures, so a shared design never widens access: the run still reads under the reader's own grants, regions and row rules. No permission logic changed.
-    - 0.15.609 (2026-11-29): Report Center, saved report designs (R3, migration 1870, db/sql 1870). Additive. `GET /reports/designs` (`listReportDesigns`, optional `report_key`), `PUT /reports/designs` (`saveReportDesign`, create or change one of the caller's own; at most 30 per person), `DELETE /reports/designs/{id}` (`removeReportDesign`, hides it). A design is the options of one report (display, period, grouping, calculated columns and colour rules of 0.15.608), private or shared read only with every signed-in user. It holds no figures, so a shared design never widens access: the run still reads under the reader's own grants, regions and row rules. No permission logic changed.
+    - 0.15.609 (2026-11-29): Report Center, saved report designs (R3, migration 9426, db/sql 9426). Additive. `GET /reports/designs` (`listReportDesigns`, optional `report_key`), `PUT /reports/designs` (`saveReportDesign`, create or change one of the caller's own; at most 30 per person), `DELETE /reports/designs/{id}` (`removeReportDesign`, hides it). A design is the options of one report (display, period, grouping, calculated columns and colour rules of 0.15.4931), private or shared read only with every signed-in user. It holds no figures, so a shared design never widens access: the run still reads under the reader's own grants, regions and row rules. No permission logic changed.
     - 0.15.606 (2026-11-29): Report Center, more formats (R7, no migration). Additive. `POST /reports/{key}/xlsx` (`getReportXlsx`), `/docx` (`getReportDoc`), `/png` (`getReportPng`): the same body as a run, answered as an Excel workbook, a Word document or a PNG picture. Each follows the existing format setting (xlsx the csv one, docx and png the pdf one) and the admin export lock; no permission or setting changed.
     - 0.15.92 (2026-11-27): order picker for the Car dispatcher and Financial advances (CHANGELOG OrderPickersDispatchAdvances). Additive, no migration. `GET /registers/car_dispatcher/order-options` and `GET /registers/financial_advances/order-options` list the approved, active Procurement orders for the field `procurement_record_id` (the same list as the warehouse picker); each needs its own module view, and only orders in regions where the caller also holds the Procurement view right are listed.
     - 0.15.91 (2026-11-26): warehouse receipt to Procurement order link (migration 0181; CHANGELOG WarehouseProcurementLink). Additive. A warehouse receipt (PL or OPEN) may name the approved, active Procurement order it belongs to (`procurement_order_id`); `pr_no`, `po_wo_no` and `order_contractor` are then derived from the order (read only). New `GET /registers/warehouse/order-options` (the picker) and `GET /registers/procurement/{entity_id}/receipts` (the receipts against an order). New 422 codes `receipt_only`, `order_not_active`, `order_other_site`.
@@ -281,7 +278,6 @@ info:
     - 0.15.869 (2026-11-28): the Issues card gains a Pareto view and a weekly trend (migration 0869, mirror `db/sql/868_issues_trend.sql`). Additive. `GET /dashboard/issues-trend` (`getIssuesTrend`, `dashboard.view`, the caller's issues regions): per ISO week opened, closed and open at week end, 4 to 52 weeks (default 12). The Pareto line (cumulative share with an 80 % marker) is computed in the web app from the existing `by_category` and `by_reason` lists. No table, setting or grant.
     - 0.15.899 (2026-11-29): access transparency, the read-only part of N-092 (part of the security section; migration 0899, mirror `db/sql/899_access_transparency.sql`). `GET /settings/access-explanation` (`getAccessExplanation`, self or System Admin): the sources that grant (module, action) to a user. `GET /settings/access-review` (`getAccessReview`, System Admin only): the active users with at least one action in a module. `GET /settings/view-log-settings` + `PUT /settings/view-log-settings` (`getViewLogSettings` / `setViewLogSettings`, System Admin only, reason, step-up, If-Match, audited `security_view_log_update`): which sensitive reads the who-viewed log records (staff, site, audit; empty by default). `GET /settings/view-log` (`getViewLog`, System Admin only): the recent `record_view` rows. View-as is a separate change with its own switch. No new table.
     - 0.15.871 (2026-11-29): performance of the 0593 site-complexity weighting (review item after the 0593 merge; migration 0871, mirror `db/sql/871_dscf_once.sql`). The per-site complexity coefficient map `_dscf` is built once per transaction and key instead of once per dash_core call (the weekly snapshot build rebuilt it per region), the `dashboard.site_complexity_weighting` setting is read once per call instead of per site row, and the applicability scan is one pass over task_instances. No endpoint, shape, permission or figure changes.
-    - 0.15.901 (2026-11-29): inbound mail staged as review drafts (N-064 of the security section; migration 0901, mirror `db/sql/901_email_in.sql`). New `POST /email-in` (`receiveEmailIn`, public, the mail gateway of the workspace's dedicated inbound address authenticates with the shared token; rate limited): accepted mail (enabled, sender on the allowlist, SPF and DKIM pass while `require_auth_results`) lands in the new table `email_in_drafts` as a review draft, never as a register record. New `GET/PUT /settings/email-in-settings` (`getEmailInSettings` / `setEmailInSettings`, System Admin, reason, step-up, If-Match, audited `email_in_settings_update`; the token is write-only): the guarded setting `mail.email_in` (disabled by default). New `GET /settings/email-in-drafts` and `POST /settings/email-in-drafts/{draft_id}/review` (System Admin, note, audited `email_in_draft_review`): discard a draft, or mark it converted with the issue created through the ordinary new-record form. New schemas `EmailInSettings`, `EmailInSettingsInput`, `EmailInDrafts`, `EmailInReview`, `EmailInReceive`, `EmailInReceived`. New `ErrorCode` values `email_in_disabled`, `email_in_unauthorized`, `email_in_sender_blocked`, `email_in_auth_failed`.
     - 0.15.1631 (2026-11-29): the sign-in block (N-108, block part, part of the security section; migration 0904, mirror `db/sql/904_signin_block.sql`). Additive. New guarded setting `security.signin_block` (`enabled` false by default, with a message in English and Arabic), independent of the maintenance window of 0.15.894: an announcement never blocks, a block never announces. New `GET /settings/signin-block` (`getSigninBlock`, System Admin only), `PUT /settings/signin-block` (`setSigninBlock`, System Admin only; reason, step-up, If-Match, change-only, audited `signin_block_update`) and `GET /settings/signin-block/public` (`getSigninBlockPublic`, no session; only `enabled` and the two texts; cached 30 seconds, rate limited per address). While the block is on, `POST /auth/local/login` after a correct password answers 403 `sign_in_paused` for everyone except a System Admin; a wrong-password attempt still answers the same 401 `invalid_credentials`; active sessions are untouched. `ErrorCode` gains `sign_in_paused`. No new table, no permission change.
     - 0.15.893 (2026-11-29): the security settings pages are hidden from view-only roles (N-050, part of the security section; migration 0893, mirror `db/sql/893_security_settings_role_access.sql`). `GET /settings/security-pages-access` (`getSecurityPagesAccess`, every signed-in user) answers `may_view`: true for a System Admin, a delegate of `settings` edit, or a holder of an allowed role. `GET /settings/security-role-access` (`getSecurityRoleAccess`, System Admin or `settings` edit) and `PUT /settings/security-role-access` (`setSecurityRoleAccess`, System Admin only, reason, step-up, If-Match, audited `security_settings_roles_update`) manage the allowlist `security.settings_roles` (empty by default = hidden from every view-only role). The reads of the security settings pages (`/settings/dlp`, `/settings/log-retention`, `/settings/security-alerts`, `/staff-registry/visibility`, `/settings/ops-limits`, `/settings/support-access`, `/settings/new-device-code`, `/settings/passkeys`) answer 403 `module_forbidden` for a caller without `may_view`; `GET /settings/security-locks` stays readable by every signed-in user because the share and export UI of every screen reads the two lock booleans (0290). Writes keep their existing stricter checks. No new table; no existing permission logic altered.
     - 0.15.920 (2026-11-29): the product name is one identity setting (migration 0920, mirror `db/sql/920_product_name.sql`). Settings > Identity edits it (`PUT /settings/identity/product-name`, reason, step-up, If-Match, audited); `GET /ui/public/product-name` and `GET /ui/public/manifest` read it without a session for the browser tab title (`<page> | <product name>`) and the installed-app manifest name and short_name. Default Telecom Site Delivery Workspace; nothing changes until an admin edits it.
@@ -337,7 +333,7 @@ info:
     - 0.15.673 (2026-11-28): budget and cost tracking (migration 0673, mirror `db/sql/672_budget_cost.sql`). Additive. New setting `finance.budgets` (planned amount per site and per contractor or supplier; `GET`/`PUT /settings/finance-budgets`, reason, If-Match, audited as `finance_budgets_update`) and `GET /finance-hub/budget` (`getFinanceBudget`): planned against the actual cost read from the Invoices register, by the invoice's site and by its supplier company. No table, no grant, no permission change.
     - 0.15.660 (2026-11-28): project start checklist. No migration, no table, no permission change. `GET /settings/start-checklist` (`getStartChecklist`, System Admin or a settings view delegate) answers the standard set-up items of a new project (work calendar, holidays of this year, SLA rule sets, published weights, mail kinds, alert rules, register links, budgets, active staff) as `done`, `count` and the Settings link that owns each. Computed from live state on every read; read only.
     - 0.15.592 (2026-11-28): the SLA breach notice of the contractor performance view (migration 0672, mirror `db/sql/671_sla_breach_alert.sql`). Additive. New alert kind `sla_breach` for the generic alert rules (params `party_type`, `min_late_days`, `min_snags`; one in-app notification per active external party with at least `min_snags` snags past their target date and `min_late_days` days late in all, once per working week; the text never carries an amount). No new endpoint; the kind joins the `AlertRule.kind` enums.
-    - 0.15.607 (2026-11-29): Report Center, alert me (R9, migration 1849, db/sql 1849). Additive. `ReportScheduleInput.alert` and `ReportSchedule.alert`, `last_alert_hit`, `last_alert_value`: a schedule may carry a condition (`metric` = `count` or a number column code, `op` gt, gte, lt or lte, `value`). The hourly job still runs the schedule on its cadence as its owner, under the same switch `export.unattended` and lock `disable_export`, but sends the report only when the total of the metric meets the condition; otherwise it records the value checked and sends nothing. PUT without `alert` clears it. No new route, switch or job.
+    - 0.15.607 (2026-11-29): Report Center, alert me (R9, migration 9425, db/sql 9425). Additive. `ReportScheduleInput.alert` and `ReportSchedule.alert`, `last_alert_hit`, `last_alert_value`: a schedule may carry a condition (`metric` = `count` or a number column code, `op` gt, gte, lt or lte, `value`). The hourly job still runs the schedule on its cadence as its owner, under the same switch `export.unattended` and lock `disable_export`, but sends the report only when the total of the metric meets the condition; otherwise it records the value checked and sends nothing. PUT without `alert` clears it. No new route, switch or job.
     - 0.15.612 (2026-11-29): Report Center, canvas layout (R3, no migration). Additive. `ReportRunInput.canvas` (up to 40 `{code, width}`: the columns the report shows, in order, `narrow`, `normal` or `wide`; also in schedule params and saved design options) is applied last, after the join, calculated columns and colour rules, so the page, CSV, PDF, Word, Excel and picture show the same placement. `ReportRun.columns` then holds the placed columns (each with its `width`) and `ReportRun.available_columns` the full list. Rows keep every value. A code the report does not have is skipped. No path, table or permission change.
     - 0.15.611 (2026-11-29): Report Center, join between two sources (no migration). Additive. `ReportRunInput.join` `{source, left, right, type}` (also in schedule params and saved design options): the report is joined with a second register report (a `src_<register>` source or a ready report that reads a register, not the ranking). Each side is read through its own register list service under the caller's own grants, regions and row rules, then rows are matched in memory on one column of each side (text, ignoring case and spaces); `type` `left` (default) keeps every left row, `inner` keeps matches only. Right columns are added as `r_<code>`; the row limit of Settings > Reports caps the result. A missing key column or a same or ranking source is 422. No new path, table, RLS or permission change.
     - 0.15.610 (2026-11-29): Report Center, data source catalogue (R2, no migration). Additive. `GET /reports/library` also lists, in the group `sources` (Data sources), one source per enabled register the caller may view in at least one region that has no ready report of its own; its key is `src_<register_key>` and it runs, prints, exports, sends, schedules and saves designs like any report, with the register's list columns. It reads through the same register list service, so the grants, regions and row rules are the register screen's own; unknown or disabled registers answer 404. No new path, table or permission.
@@ -14395,136 +14391,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /email-in:
-    post:
-      tags: [settings]
-      operationId: receiveEmailIn
-      summary: Stage one inbound mail as a review draft (mail gateway, token) (0.15.901)
-      description: |
-        The public door the workspace's dedicated inbound address uses (migration 0901). No session: the gateway authenticates with the shared
-        token of the `mail.email_in` setting. The message is accepted only while inbound mail is enabled, the sender is on the allowlist, and
-        (while `require_auth_results`) SPF and DKIM both pass. A repeat `message_id` answers the existing draft (`dedup: true`).
-        Accepted mail lands in `email_in_drafts` for review, never as a register record. 403 `email_in_disabled`, `email_in_unauthorized`,
-        `email_in_sender_blocked` or `email_in_auth_failed`; rate limited per address.
-      x-db-path: email_in_receive
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/EmailInReceive'}
-      responses:
-        '200':
-          description: The draft (or the existing one on a repeat Message-ID).
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/EmailInReceived'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-  /settings/email-in-settings:
-    get:
-      tags: [settings]
-      operationId: getEmailInSettings
-      summary: The inbound-mail setting (System Admin only) (0.15.901)
-      description: |
-        The `mail.email_in` setting (migration 0901). Disabled by default. The token is write-only: `has_token` says whether one is set.
-      x-db-path: email_in_settings_state
-      responses:
-        '200':
-          description: The setting.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/EmailInSettings'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    put:
-      tags: [settings]
-      operationId: setEmailInSettings
-      summary: Set the inbound-mail door (System Admin, reason, step-up, If-Match, audited) (0.15.901)
-      description: |
-        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
-        are required. `token: null` keeps the token in force; enabling needs a token of at least 16 characters (422). Allowlist entries are full
-        addresses or `@domain` (422 `invalid`). Saving the setting already in force is 409 `invalid_transition`. Audited `email_in_settings_update`
-        (the token never enters the audit row).
-      x-step-up: true
-      x-db-path: admin_set_email_in
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/EmailInSettingsInput'}
-      responses:
-        '200':
-          description: Saved.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/EmailInSettings'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/email-in-drafts:
-    get:
-      tags: [settings]
-      operationId: getEmailInDrafts
-      summary: The inbound-mail drafts for review (System Admin only) (0.15.901)
-      description: |
-        The staged messages (newest first, at most 500), optionally one status. N-064 (migration 0901).
-      x-db-path: email_in_drafts
-      parameters:
-      - { name: status, in: query, required: false, schema: { type: string, enum: [pending, converted, discarded] } }
-      - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
-      responses:
-        '200':
-          description: The drafts.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/EmailInDrafts'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/email-in-drafts/{draft_id}/review:
-    post:
-      tags: [settings]
-      operationId: reviewEmailInDraft
-      summary: Discard a draft or mark it converted (System Admin, note, audited) (0.15.901)
-      description: |
-        System Admin only (403 `action_forbidden` otherwise). A note (3+ characters) is required. `converted` may name the issue record created
-        through the ordinary new-record form (`record_id`, checked to exist); `discarded` names none. A reviewed draft is 409 `invalid_transition`.
-        Audited `email_in_draft_review`.
-      x-db-path: email_in_draft_review
-      parameters:
-      - { name: draft_id, in: path, required: true, schema: { type: string, format: uuid } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/EmailInReview'}
-      responses:
-        '200':
-          description: Reviewed.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [id, status]
-                properties:
-                  id: { type: string, format: uuid }
-                  status: { type: string, enum: [converted, discarded] }
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/security-locks:
     get:
       tags: [settings]
@@ -25099,7 +24965,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /knowledge/lessons:
     get:
       tags: [insights]
@@ -25119,7 +24984,6 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/KnowledgeLessons'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/stage-times:
     get:
       tags: [insights]
@@ -29429,8 +29293,6 @@ components:
               op: {type: string, enum: [gt, gte, lt, lte, eq]}
               value: {type: number}
               colour: {type: string, enum: [red, amber, green]}
-        sort_by: {type: string, pattern: '^[a-z][a-z0-9_]{0,59}$', description: '0.15.1700. Code of one column of the report: the rows are sorted by it (numbers as numbers, dates and text in order, empty values last), before the calculated columns and colour rules. 422 when the report has no such column.'}
-        sort_dir: {type: string, enum: [asc, desc], default: asc}
     ReportSendInput:
       type: object
       required: [recipients]
@@ -29443,8 +29305,6 @@ components:
         to: {type: string, format: date}
         company_id: {type: string, format: uuid}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
-        sort_by: {type: string, pattern: '^[a-z][a-z0-9_]{0,59}$'}
-        sort_dir: {type: string, enum: [asc, desc]}
     ReportSendResult:
       type: object
       required: [id, as_of, recipients]
@@ -29543,8 +29403,6 @@ components:
         join: {$ref: '#/components/schemas/ReportRunInput/properties/join'}
         calc: {$ref: '#/components/schemas/ReportRunInput/properties/calc'}
         colours: {$ref: '#/components/schemas/ReportRunInput/properties/colours'}
-        sort_by: {$ref: '#/components/schemas/ReportRunInput/properties/sort_by'}
-        sort_dir: {$ref: '#/components/schemas/ReportRunInput/properties/sort_dir'}
     ReportDesignInput:
       type: object
       required: [report_key, name]
@@ -31054,10 +30912,6 @@ components:
         - plan_incomplete
         - archive_required
         - archive_expired
-        - email_in_disabled
-        - email_in_unauthorized
-        - email_in_sender_blocked
-        - email_in_auth_failed
         - cooloff_active
         - storage_not_supported
         - quarantine_unavailable
@@ -34800,7 +34654,7 @@ components:
         header: { type: [string, 'null'] }
         field: { type: [string, 'null'], description: 'Where Sham PMIS holds the value (`B4:actual_date`, a site field, the issue projection).' }
         master_value: { type: [string, 'null'], description: The value of the file (the cached value of a formula cell). }
-        sham_value: { type: [string, 'null'] }
+        pmis_value: { type: [string, 'null'] }
         kind: { type: string, enum: [diff, missing_in_pmis, missing_in_master, exception] }
         reason: { type: string, description: '`value_differs`, `empty_in_master`, `calculated`, `owned_elsewhere`, `issue_projection`, `site_not_in_pmis`, `site_not_in_master`, `duplicate_in_file`, `formula_in_input`, `ambiguous_mapping`, `region_alias_unknown`, `role_unmapped`, `role_ambiguous`, `role_unknown`.' }
         applicable: { type: boolean, description: A typed task column the apply can enter. }
@@ -38989,19 +38843,6 @@ components:
           properties:
             block_public_sharing: { type: boolean }
             disable_export: { type: boolean }
-    EmailInSettings:
-      type: object
-      description: '0.15.901. The inbound-mail setting (`mail.email_in`, migration 0901).'
-      required: [enabled, has_token, allowlist, require_auth_results, version, can_edit]
-      properties:
-        enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
-        has_token: { type: boolean, description: 'Whether a shared token is set (the token itself is never returned).' }
-        allowlist: { type: array, items: { type: string }, description: 'Senders that may stage mail: full addresses or @domain entries.' }
-        require_auth_results: { type: boolean, description: 'SPF and DKIM must both pass (default true).' }
-        updated_at: { type: [string, 'null'], format: date-time }
-        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
-        version: { type: integer, description: The ETag value. }
-        can_edit: { type: boolean, description: A System Admin only. }
     SigninBlock:
       type: object
       required: [enabled, text_en, text_ar, updated_at, updated_by, version, can_edit]
@@ -39068,76 +38909,6 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean, description: A System Admin only. }
-    EmailInSettingsInput:
-      allOf:
-        - $ref: '#/components/schemas/WithReason'
-        - type: object
-          required: [enabled, allowlist, require_auth_results]
-          properties:
-            enabled: { type: boolean }
-            token: { type: [string, 'null'], maxLength: 200, description: 'null keeps the token in force; a value replaces it (16+ characters while enabled).' }
-            allowlist: { type: array, items: { type: string }, maxItems: 100, description: 'Full addresses or @domain entries.' }
-            require_auth_results: { type: boolean }
-    EmailInDrafts:
-      type: object
-      description: '0.15.901. The inbound-mail drafts for review (migration 0901).'
-      required: [pending_count, items]
-      properties:
-        pending_count: { type: integer }
-        items:
-          type: array
-          items:
-            type: object
-            required: [id, received_at, from, to, subject, body, status]
-            properties:
-              id: { type: string, format: uuid }
-              received_at: { type: string, format: date-time }
-              message_id: { type: [string, 'null'] }
-              from: { type: string }
-              to: { type: string }
-              subject: { type: string }
-              body: { type: string }
-              spf: { type: [string, 'null'], description: 'The SPF result the gateway saw (pass while required).' }
-              dkim: { type: [string, 'null'], description: 'The DKIM result the gateway saw (pass while required).' }
-              status: { type: string, enum: [pending, converted, discarded] }
-              review:
-                oneOf:
-                  - type: 'null'
-                  - type: object
-                    required: [at]
-                    properties:
-                      at: { type: string, format: date-time }
-                      by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
-                      note: { type: [string, 'null'] }
-                      record_id: { type: [string, 'null'], format: uuid, description: 'The issue created from this draft.' }
-    EmailInReview:
-      type: object
-      description: '0.15.901. One inbound-mail review decision (migration 0901).'
-      required: [action, note]
-      properties:
-        action: { type: string, enum: [converted, discarded] }
-        note: { type: string, minLength: 3, maxLength: 900 }
-        record_id: { type: [string, 'null'], format: uuid, description: 'With `converted`: the issue created through the ordinary new-record form.' }
-    EmailInReceive:
-      type: object
-      description: '0.15.901. One message of the mail gateway (migration 0901).'
-      required: [token, from, to]
-      properties:
-        token: { type: string, maxLength: 200 }
-        message_id: { type: [string, 'null'], maxLength: 200, description: 'The Message-ID; a repeat answers the existing draft.' }
-        from: { type: string, minLength: 3, maxLength: 320 }
-        to: { type: string, maxLength: 320 }
-        subject: { type: [string, 'null'], maxLength: 300 }
-        body: { type: [string, 'null'], maxLength: 20000 }
-        spf: { type: [string, 'null'], maxLength: 40, description: 'The SPF result (pass while required).' }
-        dkim: { type: [string, 'null'], maxLength: 40, description: 'The DKIM result (pass while required).' }
-    EmailInReceived:
-      type: object
-      description: '0.15.901. The staged draft (migration 0901).'
-      required: [id, dedup]
-      properties:
-        id: { type: string, format: uuid }
-        dedup: { type: boolean, description: 'true when the Message-ID was already staged.' }
     ViewLogSettingsInput:
       allOf:
         - $ref: '#/components/schemas/WithReason'

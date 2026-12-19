@@ -1,4 +1,4 @@
-# Plan note for PR #1689: Report Center: alert me on schedules (R9, migration 1634)
+# Plan note for PR #1689: Report Center: alert me on schedules (R9, migration 9425)
 
 Extracted from the diff against `feat/report-formats-v2`. It adds no scope. Spec note: `specs/pr-1689-report-center-alert-me-on-schedules-r9-m.md`.
 
@@ -9,7 +9,7 @@ Extracted from the diff against `feat/report-formats-v2`. It adds no scope. Spec
 4. Land through the final review only, in stacked order where the base is another branch (`feat/report-formats-v2`).
 
 ## Rollback
-Revert the PR. The migration 1634_report_alerts.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 9425_report_alerts.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

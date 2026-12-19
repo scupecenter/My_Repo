@@ -218,8 +218,6 @@ import { MeetingCarryController } from './meeting-carry/meeting-carry.controller
 import { MeetingCarryService } from './meeting-carry/meeting-carry.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
-import { EmailInController } from './security/email-in.controller';
-import { EmailInService } from './security/email-in.service';
 import { SigninBlockController } from './settings/signin-block.controller';
 import { SigninBlockService } from './settings/signin-block.service';
 import { SecurityLocksController } from './security/security-locks.controller';
@@ -406,7 +404,6 @@ LinkTriggersController,
 GuestAccessController,
       ReportsController,
       PartialCreditController, // 0.15.269 progress standards
-      EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
@@ -432,12 +429,14 @@ GuestAccessController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
+SystemValuesController, // 0.15.2785 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
       WeatherController, // 0.15.2770 (own line)
       SchedulesController, // 0.15.2772 (own line)
       PasskeySettingController, PasskeyController, // S4
+// 0.15.2785 (own line)
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
@@ -466,17 +465,9 @@ GuestAccessController,
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
-      FileLimitsController, // 0.15.2771 (own line)
       OnAirBoardController, // 0.15.896 (own line)
       DashboardFlowController,
       DashboardFlowSettingsController,
-      WeatherController, // 0.15.2770 (own line)
-      SchedulesController, // 0.15.2772 (own line)
-      FileLimitsController, // 0.15.2771 (own line)
-      OnAirBoardController, // 0.15.896 (own line)
-      DashboardFlowController,
-      DashboardFlowSettingsController,
-      SchedulesController, // 0.15.2772 (own line)
     ],
     providers: [
       ...BI_PROVIDERS,
@@ -501,11 +492,10 @@ StartChecklistService,
       WeeklyDraftService,
 LinkTriggersService,
 GuestAccessService,
+      ReportsService, ReportSchedulesService, ReportDesignsService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
-      EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
-      ReportDesignsService, ReportSchedulesService, ReportsService,
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
@@ -528,14 +518,21 @@ GuestAccessService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      WeatherService, // 0.15.2770 (own line)
+      SchedulesService, // 0.15.2772 (own line)
+      FileLimitsService, // 0.15.2771 (own line)
+      PasskeyService, // S4
+SystemValuesService, // 0.15.2785 (own line)
+            PasskeyService, // S4
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
-      WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
       MeetingCarryService, // 0.15.6021 (own line)
       PasskeyService, // S4
+// 0.15.2785 (own line)
+            PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
@@ -572,14 +569,6 @@ GuestAccessService,
       MaterialsFlowService,
       HealthChecks,
       DashboardFlowService,
-      WeatherService, // 0.15.2770 (own line)
-      SchedulesService, // 0.15.2772 (own line)
-      FileLimitsService, // 0.15.2771 (own line)
-      MaterialsFlowService,
-      HealthChecks,
-      DashboardFlowService,
-      SchedulesService, // 0.15.2772 (own line)
-      FileLimitsService, // 0.15.2771 (own line)
     ],
   })
   class AppModule {}
