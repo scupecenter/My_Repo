@@ -21,6 +21,7 @@ export interface OidcDiscovery {
   authorization_endpoint: string;
   token_endpoint: string;
   jwks_uri: string;
+  end_session_endpoint?: string;
 }
 
 interface Jwk {
@@ -85,7 +86,8 @@ export async function fetchDiscovery(tenant: string): Promise<OidcDiscovery> {
   const doc = await fetchJson(`${ENTRA_ISSUER(tenant)}/.well-known/openid-configuration`);
   const issuer = doc.issuer;
   if (issuer !== ENTRA_ISSUER(tenant)) throw new Error('The issuer does not match the tenant.');
-  if (!isEntraUrl(doc.authorization_endpoint) || !isEntraUrl(doc.token_endpoint) || !isEntraUrl(doc.jwks_uri)) {
+  if (!isEntraUrl(doc.authorization_endpoint) || !isEntraUrl(doc.token_endpoint) || !isEntraUrl(doc.jwks_uri)
+      || (doc.end_session_endpoint !== undefined && !isEntraUrl(doc.end_session_endpoint))) {
     throw new Error('The discovery document names an endpoint outside login.microsoftonline.com.');
   }
   const challenges = doc.code_challenge_methods_supported;
@@ -97,6 +99,7 @@ export async function fetchDiscovery(tenant: string): Promise<OidcDiscovery> {
     authorization_endpoint: doc.authorization_endpoint as string,
     token_endpoint: doc.token_endpoint as string,
     jwks_uri: doc.jwks_uri as string,
+    ...(typeof doc.end_session_endpoint === 'string' ? { end_session_endpoint: doc.end_session_endpoint } : {}),
   };
 }
 
@@ -110,7 +113,8 @@ export async function fetchGenericDiscovery(issuerUrl: string): Promise<OidcDisc
   const doc = await fetchJson(`${issuer}/.well-known/openid-configuration`);
   if (doc.issuer !== issuer) throw new Error('The discovery issuer does not match the entered issuer URL.');
   if (!isHttpsPublicUrl(doc.authorization_endpoint) || !isHttpsPublicUrl(doc.token_endpoint)
-      || !isHttpsPublicUrl(doc.jwks_uri)) {
+      || !isHttpsPublicUrl(doc.jwks_uri)
+      || (doc.end_session_endpoint !== undefined && !isHttpsPublicUrl(doc.end_session_endpoint))) {
     throw new Error('The discovery document names an endpoint that is not an https public address.');
   }
   const challenges = doc.code_challenge_methods_supported;
@@ -122,7 +126,21 @@ export async function fetchGenericDiscovery(issuerUrl: string): Promise<OidcDisc
     authorization_endpoint: doc.authorization_endpoint as string,
     token_endpoint: doc.token_endpoint as string,
     jwks_uri: doc.jwks_uri as string,
+    ...(typeof doc.end_session_endpoint === 'string' ? { end_session_endpoint: doc.end_session_endpoint } : {}),
   };
+}
+
+/**
+ * RP-initiated logout (OpenID Connect RP-Initiated Logout 1.0): the provider end-session URL
+ * for the signed-in person. No id_token is stored, so the client_id names this application and
+ * post_logout_redirect_uri (registered by the admin at the provider, shown in Settings) brings
+ * the browser back to the sign-in page; the local sessions are revoked before this redirect.
+ */
+export function buildOidcLogoutUrl(endSessionEndpoint: string, clientId: string, postLogoutRedirectUri: string): string {
+  const u = new URL(endSessionEndpoint);
+  u.searchParams.set('client_id', clientId);
+  u.searchParams.set('post_logout_redirect_uri', postLogoutRedirectUri);
+  return u.toString();
 }
 
 /** Discovery plus a key-set fetch (the test-connection check): the issuer answers and its keys load. */

@@ -17,7 +17,7 @@ workspace "Telecom PMO over PMIS" "Enterprise Project Management (EPM) platform 
 
         product = softwareSystem "Telecom PMO over PMIS" "One Enterprise Project Management (EPM) product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
             web = container "Web App" "878 page files, 202 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
-                webPages = component "Pages" "src/pages (878 files)" "React"
+                webPages = component "Pages" "src/pages (880 files)" "React"
                 webApi = component "API Clients" "src/api (202 files) + generated schema.d.ts from OpenAPI" "TypeScript"
                 webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
             }
@@ -27,7 +27,7 @@ workspace "Telecom PMO over PMIS" "Enterprise Project Management (EPM) platform 
                 cmMarket = component "Marketplace Client" "src/marketplace.ts - app file from own App Marketplace" "TypeScript"
             }
             api = container "API" "268 controllers, 326 services, 128 module folders, 1 app.module.ts (501 imports)" "NestJS, TypeScript" {
-                identity = component "Identity & Access" "auth, users, roles, permissions, matrix, security, delegations (auth 27, security 22 files)" "NestJS"
+                identity = component "Identity & Access" "auth, users, roles, permissions, matrix, security, delegations, sso (auth 27, security 22, sso 5 files)" "NestJS"
                 pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, portfolios, portfolio-insight, board-pack" "NestJS"
                 pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (32), contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15)" "NestJS"
                 engines = component "Engines" "engines (10) + engines-hub (4) + excel (3: one internal Excel engine/gateway/surfaces) + imports (7) + template-engine + approvals-engine (4) + automation-ops (1); intended: 1 unified engine per concern" "NestJS"
