@@ -10269,6 +10269,55 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /me/trusted-devices:
+    get:
+      tags: [me]
+      operationId: listMyTrustedDevices
+      summary: My own trusted (known) devices
+      description: 9632 (card 16). Only the caller's own known browsers (0292 register), newest activity first. `expires_at` is null when session.trusted_device_days is 0.
+      responses:
+        '200':
+          description: Trusted devices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/MyTrustedDevice' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/trusted-devices/revoke-all:
+    post:
+      tags: [me]
+      operationId: revokeAllMyTrustedDevices
+      summary: Forget all my trusted devices
+      description: 9632 (card 16). Every known browser of the caller is forgotten and challenged again at sign-in. No body.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MySessionRevokeResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/trusted-devices/{device_id}/revoke:
+    post:
+      tags: [me]
+      operationId: revokeMyTrustedDevice
+      summary: Forget one of my trusted devices
+      description: 9632 (card 16). Own devices only (404 for any other id); the browser is challenged again at sign-in.
+      parameters:
+        - name: device_id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+      responses:
+        '200':
+          description: Forgotten.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MySessionRevokeResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /me/profile:
     get:
       tags: [me]
@@ -63617,6 +63666,16 @@ components:
       required: [revoked_count]
       properties:
         revoked_count: { type: integer }
+    MyTrustedDevice:
+      type: object
+      required: [device_id, first_seen_at, last_seen_at, ip, expires_at, expired]
+      properties:
+        device_id: { type: string, pattern: '^[0-9a-f]{64}$' }
+        first_seen_at: { type: string, format: date-time }
+        last_seen_at: { type: string, format: date-time }
+        ip: { type: [string, 'null'] }
+        expires_at: { type: [string, 'null'], format: date-time }
+        expired: { type: boolean }
     MatrixSimulation:
       type: object
       required: [site, kind, code, name_en, name_ar, module, levels]

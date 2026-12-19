@@ -7744,6 +7744,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/trusted-devices": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        /** My own trusted (known) devices */
+        get: operations["listMyTrustedDevices"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/me/trusted-devices/revoke-all": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        get?: never; put?: never;
+        /** Forget all my trusted devices */
+        post: operations["revokeAllMyTrustedDevices"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/me/trusted-devices/{device_id}/revoke": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        get?: never; put?: never;
+        /** Forget one of my trusted devices */
+        post: operations["revokeMyTrustedDevice"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/me/profile": {
         parameters: {
             query?: never;
@@ -45551,6 +45571,17 @@ export interface components {
         };
         MySessionRevokeResult: {
             revoked_count: number;
+        };
+        MyTrustedDevice: {
+            device_id: string;
+            /** Format: date-time */
+            first_seen_at: string;
+            /** Format: date-time */
+            last_seen_at: string;
+            ip: string | null;
+            /** Format: date-time */
+            expires_at: string | null;
+            expired: boolean;
         };
         MatrixSimulation: {
             site: {
@@ -85025,6 +85056,34 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMyTrustedDevices: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            /** @description Trusted devices. */
+            200: { headers: { [name: string]: unknown; }; content: { "application/json": { items: components["schemas"]["MyTrustedDevice"][]; }; }; };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeAllMyTrustedDevices: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: { headers: { [name: string]: unknown; }; content: { "application/json": components["schemas"]["MySessionRevokeResult"]; }; };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeMyTrustedDevice: {
+        parameters: { query?: never; header?: never; path: { device_id: string; }; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten. */
+            200: { headers: { [name: string]: unknown; }; content: { "application/json": components["schemas"]["MySessionRevokeResult"]; }; };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getMyProfile: {
