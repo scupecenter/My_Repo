@@ -136,7 +136,6 @@ export const boardHandlers = [
       const after = !en ? 0 : chains.length > 0 ? 4 : 0;
       return HttpResponse.json({ key: 'gecol.order_warnings', current: { enabled: false, chains: [], billing_after: null }, proposed: { enabled: en, chains, billing_after: gb?.billing_after ?? null }, records: 12, warn_now: 0, warn_after: after, newly_warned: after, cleared: 0,
         samples: after > 0 ? [{ record_id: '00000000-0000-4000-8000-0000000000b1', label: 'GECOL-0001', before: 0, after: 1 }] : [] });
-    }
     if (b.key === 'contractors.performance') {
       return HttpResponse.json({ key: 'contractors.performance', contractors: 6, now: { red: 1, amber: 2, ok: 2, insufficient: 1 }, after: { red: 2, amber: 2, ok: 1, insufficient: 1 }, changed: 1,
         samples: [{ party_id: 'p-1', name: 'Contractor A', from: 'ok', to: 'red' }] });

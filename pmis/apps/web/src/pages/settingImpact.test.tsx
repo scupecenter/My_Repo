@@ -42,16 +42,13 @@ describe('Affected-preview before saving a setting', () => {
   });
 
   it('the GECOL order warnings dialog shows how many records would warn under the new config', async () => {
-    await signIn('pm');
+  it('the contractor thresholds dialog shows the levels after the change', async () => {
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/gecol' });
     fireEvent.click(await screen.findByTestId('gow-enabled'));
     fireEvent.click(screen.getByTestId('gow-save'));
     expect(await screen.findByTestId('impact-gecol')).toBeInTheDocument();
     expect(screen.getByTestId('impact-gecol-summary')).toHaveTextContent(/12/);
     expect(screen.getByTestId('impact-gecol-change')).toBeInTheDocument();
-  });
-
-  it('the contractor thresholds dialog shows the levels after the change', async () => {
     await signIn('pm');
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/contractors' });
     fireEvent.change(await screen.findByTestId('cperf-snag_overdue_pct-amber'), { target: { value: '15' } });
