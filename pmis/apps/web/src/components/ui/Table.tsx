@@ -21,8 +21,8 @@ export function TBody(props: HTMLAttributes<HTMLTableSectionElement>) { return <
 export function Tr({ className = '', ...rest }: HTMLAttributes<HTMLTableRowElement>) {
   return <tr className={['ui-table-row', className].filter(Boolean).join(' ')} {...rest} />;
 }
-export function Th({ className = '', scope = 'col', ...rest }: ThHTMLAttributes<HTMLTableCellElement>) {
-  return <th scope={scope} className={['ui-table-th', className].filter(Boolean).join(' ')} {...rest} />;
+export function Th({ className = '', scope = 'col', sort, ...rest }: ThHTMLAttributes<HTMLTableCellElement> & { sort?: 'ascending' | 'descending' | 'none' }) {
+  return <th scope={scope} aria-sort={sort} className={['ui-table-th', className].filter(Boolean).join(' ')} {...rest} />;
 }
 export function Td({ className = '', ...rest }: TdHTMLAttributes<HTMLTableCellElement>) {
   return <td className={['ui-table-td', className].filter(Boolean).join(' ')} {...rest} />;

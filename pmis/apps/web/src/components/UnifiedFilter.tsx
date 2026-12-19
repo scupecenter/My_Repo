@@ -291,6 +291,11 @@ function FieldEditor({
               negate,
             )
           }
+          onOnly={(v) => {
+            // Filter Only always isolates: in + [v], and the negate switch returns to any_of so the chip never lies.
+            setNegate(false);
+            setList([v], false);
+          }}
         />
         {cond && <RemoveValueButton onRemove={() => { apply(null); done(); }} />}
       </div>

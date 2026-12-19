@@ -519,6 +519,8 @@ export function SiteMasterGrid({
         return (
           <th
             key={ord}
+            scope="col"
+            aria-sort={sortRank(sort, ord) ? (sort.find((k) => k.ord === ord)!.dir === "asc" ? "ascending" : "descending") : "none"}
             data-ord={ord}
             data-testid={`${testid}-field-${c.letter}`}
             style={{

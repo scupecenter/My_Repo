@@ -91,12 +91,23 @@ function ValueEditor({ c, f, onChange, id, screen }: { c: FilterCondition; f: Fi
       <div className="w-64" data-testid={`${id}-value`}>
         <ChoiceList idp={`${id}-choice`} single={!multi} truncated options={f.options.map((o) => ({ value: o.value, label: optLabel(f, o.value, lang) }))} selected={sel}
           search={{ screen, field: f.key, lang }}
-          onToggle={(v) => onChange(multi ? (sel.includes(v) ? sel.filter((x) => x !== v) : [...sel, v]) : v)} />
+          onToggle={(v) => onChange(multi ? (sel.includes(v) ? sel.filter((x) => x !== v) : [...sel, v]) : v)} onOnly={multi ? (v) => onChange([v]) : undefined} />
       </div>
     );
   }
   if (f.type === 'enum' && f.options) {
+    if (MULTI.includes(op) && !f.truncated) {
+      const sel = Array.isArray(c.value) ? c.value.map(String) : [];
+      return (
+        <div className="w-64" data-testid={`${id}-value`}>
+          <ChoiceList idp={`${id}-choice`} options={f.options.map((o) => ({ value: o.value, label: optLabel(f, o.value, lang) }))} selected={sel}
+            onToggle={(v) => onChange(sel.includes(v) ? sel.filter((x) => x !== v) : [...sel, v])}
+            onOnly={(v) => onChange([v])} />
+        </div>
+      );
+    }
     if (MULTI.includes(op)) {
+      // truncated without a screen: the plain multiple select stays (no server search is possible)
       const sel = Array.isArray(c.value) ? c.value.map(String) : [];
       return (
         <select multiple className="input min-h-16 w-48" aria-label={aria} data-testid={`${id}-value`} value={sel}

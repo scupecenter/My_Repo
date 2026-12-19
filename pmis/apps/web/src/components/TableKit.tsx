@@ -334,6 +334,7 @@ export function HeaderRow({
   colMenu,
   hint,
   colTestId,
+  sort,
 }: {
   api: TableApi;
   /** a test id for the header cell of a column (a screen that keeps its own header ids) */
@@ -345,6 +346,8 @@ export function HeaderRow({
   testid?: string;
   /** Items of the menu in a column header (add before or after, rename, hide); a column with no items has no menu. */
   colMenu?: (id: string) => HeaderMenuItem[];
+  /** Active sort levels (first is primary); announced as aria-sort on each column header. Omit when the table does not sort. */
+  sort?: readonly { id: string; dir: 'asc' | 'desc' }[];
 }) {
   const { t } = useTranslation();
   const [drag, setDrag] = useState<string | null>(null);
@@ -389,6 +392,7 @@ export function HeaderRow({
           <div
             key={c.id}
             role="columnheader"
+            aria-sort={sort ? (sort.find((k) => k.id === c.id) ? (sort.find((k) => k.id === c.id)!.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
             tabIndex={-1}
             data-col={c.id}
             data-testid={colTestId?.(c.id)}

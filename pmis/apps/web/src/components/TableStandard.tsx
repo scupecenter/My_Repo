@@ -1,7 +1,8 @@
 import * as Popover from '@radix-ui/react-popover';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { Copy, Download, Search } from 'lucide-react';
-import type { ClipboardEvent, ReactNode } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
+import { perfSettings } from '@/lib/perf';
 import { Trans, useTranslation } from 'react-i18next';
 import type { Me } from '@/api/types';
 import type { ColDef, Display } from '@/lib/tablePrefs';
@@ -116,15 +117,38 @@ function pasteAsTokens(e: ClipboardEvent<HTMLInputElement>, value: string, onCha
   onChange(`${value.slice(0, start)}${start > 0 && !/\s$/.test(value.slice(0, start)) ? ' ' : ''}${flat}${value.slice(end)}`);
 }
 
-/** The search box of a site-data list (W8 item 5): one word searches code and name; several Site IDs pasted from Excel find each of them (on the server). */
+/**
+ * The search box of a site-data list (W8 item 5): one word searches code and name; several Site IDs pasted from Excel find each of them (on the server).
+ * Typing is echoed at once and reported debounced (`searchDebounceMs`): one search per pause, not one per keystroke, and a pending report is
+ * cancelled by further typing or unmount. Enter, blur and a paste flush at once; a value set from outside (clear, saved view) replaces the echo.
+ */
 export function SearchBox({ value, onChange, testid, placeholder, label }: { value: string; onChange: (v: string) => void; testid: string; placeholder?: string; label?: string }) {
   const { t } = useTranslation();
   const ph = placeholder ?? t('tstd.search_sites');
+  const [echo, setEcho] = useState(value);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const emitted = useRef(value);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  useEffect(() => {
+    if (value !== emitted.current) { emitted.current = value; setEcho(value); }
+  }, [value]);
+  const flush = (v: string) => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (v !== emitted.current) { emitted.current = v; onChange(v); }
+  };
   return (
     <span className="relative inline-flex max-w-72 flex-1 items-center" title={t('tstd.search_hint')}>
       <Search size={14} className="pointer-events-none absolute start-2 text-mute" aria-hidden />
-      <input className="input w-full ps-7" data-testid={testid} data-table-search="" placeholder={ph} aria-label={label ?? ph} value={value}
-        onChange={(e) => onChange(e.target.value)} onPaste={(e) => pasteAsTokens(e, value, onChange)} />
+      <input className="input w-full ps-7" data-testid={testid} data-table-search="" placeholder={ph} aria-label={label ?? ph} value={echo}
+        onChange={(e) => {
+          const v = e.target.value;
+          setEcho(v);
+          if (timer.current) clearTimeout(timer.current);
+          timer.current = setTimeout(() => flush(v), perfSettings().searchDebounceMs);
+        }}
+        onKeyDown={(e) => { if (e.key === 'Enter') flush(echo); }}
+        onBlur={() => flush(echo)}
+        onPaste={(e) => pasteAsTokens(e, echo, (v) => { setEcho(v); flush(v); })} />
     </span>
   );
 }

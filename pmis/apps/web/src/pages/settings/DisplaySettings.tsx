@@ -59,6 +59,7 @@ export function DisplaySettings() {
         <FieldErr errs={errs} path="/defaults/select_all_max" />
       </div>
       <SwitchRow label={t('tstd.display_rangeedit')} checked={v.rangeedit} disabled={!can} testid="display-default-rangeedit" def={DISPLAY_SEED.rangeedit} onChange={(on) => setF({ ...v, rangeedit: on })} />
+      <SwitchRow label={t('tstd.display_filteronly')} checked={v.filteronly} disabled={!can} testid="display-default-filteronly" def={DISPLAY_SEED.filteronly} onChange={(on) => setF({ ...v, filteronly: on })} />
       {/* a small sample drawn with the chosen options */}
       <div className="card gx overflow-hidden" {...displayAttrs(v)} data-testid="display-preview">
         {['TR101', 'MI102', 'WM103'].map((code, i) => (
