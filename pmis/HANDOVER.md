@@ -1,5 +1,8 @@
 # Workspace: Handover to the implementation developer
 
+> **Alternative maps provider (2026-12-19, migration 9994, contract 0.15.9994, on #3752 stacked on #3453):** one generic provider next to OSM/self-hosted and Google — Nominatim-compatible geocoding/places, OSRM-compatible routes, https tile template. Admin enters addresses and an optional sealed key in Settings > Screens > Map, tests the connection, enables/disables/deletes; calls go through the server only, fail closed with no silent fall-back, counted monthly with a hard stop inside `maps_alternative_usage_add`. Google paid features stay a settings option, off by default. Test: `apps/api/test/maps-alternative.test.ts`.
+>
+
 > **Maps Google cap policy inside the doors (2026-12-09, migration 9548, stacked on feat/maps-google-provider after 9446):** `maps_google_usage_add(feature)` counts one call and reads the cap, hard stop and alert percent from the stored `ui.features` setting itself (the 9446 six-argument door that took them from the caller is dropped; the API caller in `maps-google.service.ts` updated); `maps_google_usage_get(month)` now checks `admin.settings` view in the door itself. Table, policies and grants unchanged (RLS forced, table closed to pmis_app, EXECUTE on the two doors). Test: `apps/api/test/maps-google-usage.test.ts`.
 > **Engine F (2026-12-12, migration 9920, contract 0.15.9920):** one approval decision record/inbox over the quorum tables (9120), quorum hook in wf_complete_hw/wf_reject, consumer ticks registered once in job_registry/job-gate, cal_* wrappers, entity_lock_state/guard, one ETag convention. OFF by default (approvals.engine). Spec: `docs/specs/engine-f-state-time-locks.md`.
 

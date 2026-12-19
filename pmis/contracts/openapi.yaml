@@ -59510,6 +59510,161 @@ paths:
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/alternative/status:
+    get:
+      tags: [gis]
+      operationId: getAlternativeMapsStatus
+      summary: Alternative maps availability
+      description: '0.15.9994. Whether the alternative provider is on and which services it offers; the key is never returned.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/alternative/geocode:
+    get:
+      tags: [gis]
+      operationId: alternativeGeocode
+      summary: Address lookup through the alternative provider
+      description: '0.15.9994. Nominatim-compatible, through the server; 404 while off, counted as geocoding.'
+      parameters: [{ name: q, in: query, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/alternative/reverse:
+    get:
+      tags: [gis]
+      operationId: alternativeReverse
+      summary: Point to address through the alternative provider
+      description: '0.15.9994. Counted as geocoding against the monthly cap; 404 while off.'
+      parameters: [{ name: lat, in: query, required: true, schema: { type: number } }, { name: lon, in: query, required: true, schema: { type: number } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/alternative/places/autocomplete:
+    get:
+      tags: [gis]
+      operationId: alternativePlacesAutocomplete
+      summary: Place suggestions through the alternative provider
+      description: '0.15.9994. Counted as places; 404 while off.'
+      parameters: [{ name: q, in: query, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/alternative/places/{id}:
+    get:
+      tags: [gis]
+      operationId: alternativePlace
+      summary: One place through the alternative provider
+      description: '0.15.9994. Counted as places; 404 while off.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/alternative/route:
+    get:
+      tags: [gis]
+      operationId: alternativeRoute
+      summary: Road route through the alternative provider
+      description: '0.15.9994. OSRM-compatible, counted as routes; 404 while off.'
+      parameters: [{ name: points, in: query, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/alternative/tiles/{z}/{x}/{y}:
+    get:
+      tags: [gis]
+      operationId: alternativeTile
+      summary: One alternative tile through the server
+      description: '0.15.9994. The browser never contacts the provider; 404 while off.'
+      parameters: [{ name: z, in: path, required: true, schema: { type: integer } }, { name: x, in: path, required: true, schema: { type: integer } }, { name: y, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/map-alternative-provider:
+    get:
+      tags: [gis]
+      operationId: getMapAlternativeProvider
+      summary: Alternative provider configuration
+      description: '0.15.9994. admin.settings view. Returns the configuration and this month's use, never the key; version is the If-Match value, also as ETag.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    put:
+      tags: [gis]
+      operationId: saveMapAlternativeProvider
+      summary: Save, disable or delete the alternative provider
+      description: '0.15.9994. Write-only key, System Admin only with a fresh step-up, a reason and If-Match (428 missing, 412 stale); clear deletes the whole configuration.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/map-alternative-provider/test:
+    post:
+      tags: [gis]
+      operationId: testMapAlternativeProvider
+      summary: Test the alternative provider with one real call
+      description: '0.15.9994. System Admin only with a fresh step-up. Tests the entered address/key, or the stored configuration. Returns only ok and detail; the key is never returned.'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /field-forms/{id}/photos/{key}:
     get:
       tags: [sites]

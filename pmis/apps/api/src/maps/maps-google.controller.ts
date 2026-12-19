@@ -80,4 +80,68 @@ export class MapsGoogleController {
     res.setHeader("ETag", etagHeader(r.version));
     return r;
   }
+
+  // Alternative provider (migration 9994): same server-side pattern, key never returned.
+  @Get("maps/alternative/status")
+  altStatus(@Auth() auth: AuthContext) {
+    return this.svc.altStatus(auth);
+  }
+
+  @Get("maps/alternative/geocode")
+  @Header("Cache-Control", "no-store")
+  altGeocode(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.svc.altGeocode(auth, query);
+  }
+
+  @Get("maps/alternative/reverse")
+  @Header("Cache-Control", "no-store")
+  altReverse(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.svc.altReverse(auth, query);
+  }
+
+  @Get("maps/alternative/places/autocomplete")
+  @Header("Cache-Control", "no-store")
+  altAutocomplete(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.svc.altAutocomplete(auth, query);
+  }
+
+  @Get("maps/alternative/places/:id")
+  @Header("Cache-Control", "no-store")
+  altPlace(@Auth() auth: AuthContext, @Param() params: unknown) {
+    return this.svc.altPlace(auth, params);
+  }
+
+  @Get("maps/alternative/route")
+  @Header("Cache-Control", "no-store")
+  altRoute(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.svc.altRoute(auth, query);
+  }
+
+  @Get("maps/alternative/tiles/:z/:x/:y")
+  async altTile(@Auth() auth: AuthContext, @Param() params: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.altTile(auth, params);
+    res.setHeader("Content-Type", r.contentType);
+    res.setHeader("Cache-Control", "private, max-age=86400");
+    return r.body;
+  }
+
+  @Get("settings/map-alternative-provider")
+  async altSettings(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.altSettings(auth);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Post("settings/map-alternative-provider/test")
+  @HttpCode(200)
+  testAlt(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.testAlt(auth, body);
+  }
+
+  @Put("settings/map-alternative-provider")
+  async saveAlt(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.saveAlt(auth, ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
 }
