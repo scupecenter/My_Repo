@@ -2350,9 +2350,12 @@ export interface paths {
         get?: never;
         /**
          * Enable and configure one external integration (reason, audited)
-         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
+         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams` or `slack` (404 `not_found`
          *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
-         *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
+         *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `slack` the secret is the JSON envelope
+         *     `{webhook_url, bot_token?, signing_secret?}` entered in separate Settings fields; a partial rotation merges over the sealed
+         *     envelope (an empty string removes that one credential), so replacing one credential never drops the others, and the sealed
+         *     secret is never returned.
          */
         put: operations["saveExternalIntegration"];
         post?: never;
@@ -2448,6 +2451,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/teams/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: never;
+        put: never;
+        /** Test the Teams Graph connection (recorded) */
+        post: operations["teamsTestConnection"];
+        delete: never;
+        options: never;
+        head: never;
+        patch: never;
+        trace: never;
+    };
+    "/settings/integrations/external/teams/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: never;
+        put: never;
+        /** Dispatch queued Teams events and automatic meetings */
+        post: operations["teamsDispatch"];
+        delete: never;
+        options: never;
+        head: never;
+        patch: never;
+        trace: never;
+    };
+    "/settings/integrations/external/teams/meetings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Teams link of a Connect meeting */
+        get: operations["teamsMeetingLink"];
+        put: never;
+        post: never;
+        delete: never;
+        options: never;
+        head: never;
+        patch: never;
+        trace: never;
+    };
+    "/settings/integrations/external/teams/meetings/{id}/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: never;
+        put: never;
+        /** Create the Teams meeting for a Connect meeting (idempotent) */
+        post: operations["teamsMeetingCreate"];
+        delete: never;
+        options: never;
+        head: never;
+        patch: never;
+        trace: never;
+    };
+    "/settings/integrations/external/teams/meetings/{id}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: never;
+        put: never;
+        /** Push meeting changes to the Teams event */
+        post: operations["teamsMeetingUpdate"];
+        delete: never;
+        options: never;
+        head: never;
+        patch: never;
+        trace: never;
+    };
+    "/settings/integrations/external/teams/meetings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: never;
+        put: never;
+        /** Cancel the Teams event */
+        post: operations["teamsMeetingCancel"];
+        delete: never;
+        options: never;
+        head: never;
+        patch: never;
+        trace: never;
+    };
+    "/settings/integrations/external/teams/meetings/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: never;
+        put: never;
+        /** Sync recording, transcript and attendance from Graph */
+        post: operations["teamsMeetingSync"];
+        delete: never;
+        options: never;
+        head: never;
+        patch: never;
+        trace: never;
+    };
     "/integrations/teams/webhook": {
         parameters: {
             query?: never;
@@ -2462,6 +2584,92 @@ export interface paths {
          * @description 0.15.9619. Public. The channel signs the raw body with the configured security token (`Authorization: HMAC <base64>`; 401 on a bad signature or when inbound is not configured).
          */
         post: operations["teamsWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a notification to the channel now (reason, audited)
+         * @description 0.15.9986. System Admin (403 `action_forbidden` otherwise). The integration must be enabled (while off the send is refused with 403);
+         *     `event_type` must be in the configured `notify_on` catalogue. The outbound call goes through pinnedFetch (SSRF/DNS-rebinding
+         *     blocked, redirects never followed). `reason` 3 to 1000 characters.
+         */
+        post: operations["slackNotify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the Slack connection now (reason, audited)
+         * @description System Admin (403 `action_forbidden` otherwise). The connection test runs before activation (configured but still off: no 403) and
+         *     after it; a missing webhook URL/bot token is a 422 naming what to save first, and notify/inbound keep refusing while off. With a
+         *     bot token the server calls Slack `auth.test`; with only an incoming webhook it posts a real test message, both through pinnedFetch
+         *     (SSRF/DNS-rebinding blocked, redirects never followed). The attempt is recorded in the channel-chat log (`connection_test`) and
+         *     marked sent or failed; the secret is never returned. `reason` 3 to 1000 characters.
+         */
+        post: operations["slackTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The channel chat message log
+         * @description 0.15.9986. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listSlackMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/slack/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound channel events (public, Slack-signed)
+         * @description 0.15.9986. Public. Slack signs the request (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`, timestamp at most 300 seconds old; 401 on a bad signature or when inbound is not configured). A `url_verification` challenge is answered with `{"challenge": ...}`.
+         */
+        post: operations["slackEvents"];
         delete?: never;
         options?: never;
         head?: never;
@@ -76308,7 +76516,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams";
+                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams" | "slack";
             };
             cookie?: never;
         };
@@ -76465,6 +76673,44 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
+                    event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published" | "meeting_created" | "meeting_cancelled" | "meeting_decision" | "minutes_ready" | "recording_ready" | "transcript_ready";
+                    /** @enum {string} */
+                    entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document";
+                    local_id?: string;
+                    title: string;
+                    text?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Posted (or recorded failed). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    slackNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
                     event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published";
                     /** @enum {string} */
                     entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document";
@@ -76516,11 +76762,309 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    slackTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test result (ok, mode, enabled, checks); a provider failure is ok=false, recorded failed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSlackMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel chat messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    teamsTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsDispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsMeetingLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: { id: string };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsMeetingCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: { id: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsMeetingUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: { id: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsMeetingCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: { id: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsMeetingSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: { id: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     teamsWebhook: {
         parameters: {
             query?: never;
             header?: {
                 Authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    slackEvents: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Slack-Signature"?: string;
+                "X-Slack-Request-Timestamp"?: string;
             };
             path?: never;
             cookie?: never;

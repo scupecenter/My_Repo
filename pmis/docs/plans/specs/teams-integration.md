@@ -90,3 +90,55 @@ Enabling also requires a secret (shared DB rule: `ext_setting_save`).
   `failed`.
 - Inbound: unsigned 401, bad signature 401, signed event recorded once, replay is a
   duplicate.
+
+## Microsoft Graph completion (migration 99986)
+
+Off by default like the kind itself; the admin enters data and activates, nothing else.
+Config adds `graph_enabled`, `tenant_id`, `client_id`, `organizer_upn`, `team_id`,
+`channel_id`, `cloud` (`global`/`us_gov`/`china` — sovereign endpoints are an enum, never a
+free URL), `timezone`, and the switches `auto_create_meetings`, `sync_recording`,
+`sync_transcript`, `apply_transcript_as_minutes`, `post_decisions`, `post_minutes`,
+`record_automatically`, `allow_transcription`, `lobby_bypass`. The secret envelope gains
+`client_secret` (still encrypted, never returned; the settings screen takes webhook URL,
+security token and client secret as separate password fields). Enabling Graph with missing
+data is refused naming every missing field.
+
+- OAuth: client-credentials against the tenant authority; the token is cached in memory
+  only, never stored or logged. Graph calls pass the public-address check, never follow
+  redirects, and surface only status + Graph error code.
+- `POST /settings/integrations/external/teams/test-connection` (System Admin): completeness,
+  token, organizer, team/channel checks; every result is recorded in
+  `teams_connection_tests`, pass or fail.
+- Meetings: `POST .../teams/meetings/:id/create|update|cancel|sync`, `GET .../teams/meetings/:id`.
+  Create is idempotent (one `teams_meeting_links` row per Connect meeting), invitees come
+  from the meeting participants, the join URL is written back to the meeting. With
+  `auto_create_meetings` on, creating a Connect meeting with provider `teams` creates the
+  Teams meeting automatically (a Graph failure is recorded on the link, never blocks the
+  meeting); update and cancel follow the meeting. Sync pulls recording URL, transcript
+  text and attendance into the link; the transcript becomes the minutes only when
+  `apply_transcript_as_minutes` is on and no minutes exist yet. The meeting screen shows
+  status, join, recording, transcript and attendance with create/sync/cancel for the organizer.
+- Channel messages go through Graph (`/teams/{team}/channels/{channel}/messages`) when
+  team/channel ids are set; the incoming webhook stays the fallback.
+- Triggers: a meeting decision writes the general integration outbox (when its switch is
+  on) and queues a `meeting_decision` Teams message; meeting created/cancelled queue their
+  events; `POST .../teams/dispatch` (System Admin) sends the queue and creates queued
+  automatic meetings, and the signed `teams_dispatch` scheduler drains the same queue
+  every minute (failed rows retry up to 3 attempts, then stay failed with the reason),
+  so activation alone is enough and the button is only an immediate manual pass. `notify_on` gains `meeting_created`, `meeting_cancelled`,
+  `meeting_decision`, `minutes_ready`, `recording_ready`, `transcript_ready`.
+- Permissions/RLS: `teams_meeting_links` and `teams_connection_tests` are guarded and
+  RLS definer-only like `teams_messages`, data-reset KEEP. Meeting doors require the
+  organizer or a settings admin; the link read requires a participant or a settings admin;
+  test/dispatch require `admin.settings` edit inside the database.
+- Acceptance with a real tenant (app registration with application permissions
+  `OnlineMeetings.ReadWrite.All`, `Calendars.ReadWrite`, `ChannelMessage.Send` and admin
+  consent, plus a Teams meeting policy allowing recording/transcription) is the customer's
+  activation step; the code, settings, test, triggers and negatives ship complete.
+
+- Decision identity is single: dedup key `decision:<decision_id>` on the Teams queue and
+  the outbox row (`connect_meeting_decisions`, record id = decision id) are the same event;
+  the committee bridge (E) consumes that identity instead of recording a parallel decision.
+- Secrets/OAuth/test run on the merged external-integrations framework (4296/9619 encrypted
+  envelope and doors), not a second store; if the general framework (H) merges, this kind
+  migrates to it in merge order rather than keeping two secret entries.
