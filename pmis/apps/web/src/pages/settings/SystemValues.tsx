@@ -9,7 +9,7 @@ import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { FieldErr } from "./Calendar";
 
 /** The groups of the screen, in order. Each group is a card; the keys, kinds and limits come from the server catalogue. */
-const SYSTEM_VALUE_GROUPS = ["timing", "knowledge", "backup", "search_engine", "scoring_engine", "contract_engine", "label_engine", "attachment_engine", "pmo"] as const;
+const SYSTEM_VALUE_GROUPS = ["timing", "knowledge", "unified_query", "backup", "search_engine", "scoring_engine", "contract_engine", "label_engine", "attachment_engine", "pmo"] as const;
 
 const slug = (key: string) => key.replace(/[^a-z0-9]+/gi, "_");
 

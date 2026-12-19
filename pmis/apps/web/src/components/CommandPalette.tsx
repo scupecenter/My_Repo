@@ -32,7 +32,7 @@ export function siteIdTokens(text: string): string[] | null {
 }
 
 /** The title with the matched ranges marked (ranges come from the server, offsets into the raw title). */
-function Highlighted({ text, ranges }: { text: string; ranges: [number, number][] }) {
+export function Highlighted({ text, ranges }: { text: string; ranges: [number, number][] }) {
   const parts: ReactNode[] = [];
   let pos = 0;
   ranges.forEach(([start, end], i) => {
@@ -57,7 +57,7 @@ interface Option {
 /** DS-7: one icon per kind of search result (the same concepts the menu and the pages use). */
 const TYPE_ICON: Record<SearchType, Concept> = {
   sites: 'site', registers: 'register', documents: 'document', meetings: 'meeting', people: 'people', contractors: 'contractor', tasks: 'dailyPlan',
-  warehouse_items: 'warehouse', snags: 'quality', risks: 'late', issues: 'issue', invoices: 'procurement', linked: 'link', knowledge: 'handbook',
+  warehouse_items: 'warehouse', snags: 'quality', risks: 'late', issues: 'issue', invoices: 'procurement', linked: 'link', knowledge: 'handbook', wiki: 'document',
 };
 const CREATE_ICON: Record<string, Concept> = { site: 'site', status: 'weekly', message: 'message', absence: 'absence' };
 interface Section {
@@ -336,6 +336,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
               </label>
             ))}
           </div>
+          {!ids && term.length >= 2 && <button type="button" className="btn mt-2 w-full text-sm" data-testid="palette-open-query" onClick={() => go(`/query?q=${encodeURIComponent(term)}`)}>{t('palette.open_query')}</button>}
           {!loading && flat.length === 0 && term.length > 0 && <p className="p-2 text-mute">{t('palette.empty')}</p>}
         </Dialog.Content>
       </Dialog.Portal>

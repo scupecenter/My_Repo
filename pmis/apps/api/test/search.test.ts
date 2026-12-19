@@ -150,6 +150,44 @@ describe('GET /search tasks and warehouse_items', () => {
   });
 });
 
+describe('GET /search paging and region filter (FT2-15, 0.15.8602)', () => {
+  it('pages one group with offset and answers the page size and the snippet switch', async () => {
+    const a = await makeSite(db, R, { prefix: 'UQP' });
+    const b = await makeSite(db, R, { prefix: 'UQP' });
+    const first = await admin.api.call('get', '/search?q=UQP&types=sites&limit=1');
+    expect(first.status).toBe(200);
+    expect(first.body.page_size).toBe(25);
+    expect(first.body.show_snippets).toBe(true);
+    expect(first.body.groups[0].truncated).toBe(true);
+    const second = await admin.api.call('get', '/search?q=UQP&types=sites&limit=1&offset=1');
+    expect(second.body.offset).toBe(1);
+    expect(second.body.groups[0].items[0].id).not.toBe(first.body.groups[0].items[0].id);
+    expect([a.code, b.code].some((c) => second.body.groups[0].items[0].title.startsWith(c))).toBe(true);
+  });
+
+  it('allows 50 per page for one group only, and an offset only for one group', async () => {
+    expect((await admin.api.call('get', '/search?q=site&types=sites&limit=50')).status).toBe(200);
+    expect((await admin.api.call('get', '/search?q=site&types=sites,tasks&limit=11')).status).toBe(422);
+    expect((await admin.api.call('get', '/search?q=site&types=sites,tasks&offset=1')).status).toBe(422);
+    expect((await admin.api.call('get', '/search?q=site&types=sites&offset=-1')).status).toBe(422);
+    expect((await admin.api.call('get', '/search?q=site&types=sites&region_id=abc')).status).toBe(422);
+  });
+
+  it('keeps to one region, leaves out the groups without regions, and never widens the callers reach', async () => {
+    const mine = await makeSite(db, R, { prefix: 'UQR' });
+    const other = await makeSite(db, OTHER, { prefix: 'UQR' });
+    const inR = await admin.api.call('get', `/search?q=UQR&types=sites&region_id=${R}`);
+    const titles = (inR.body.groups[0]?.items ?? []).map((i: { title: string }) => i.title).join('|');
+    expect(titles).toContain(mine.code);
+    expect(titles).not.toContain(other.code);
+    expect((await admin.api.call('get', `/search?q=a&types=people&region_id=${R}`)).status).toBe(422); // under two characters still refused
+    const people = await admin.api.call('get', `/search?q=admin&types=people&region_id=${R}`);
+    expect(people.body.groups).toEqual([]);
+    const outside = await inRegion.api.call('get', `/search?q=${other.code}&types=sites&region_id=${OTHER}`);
+    expect(outside.body.groups[0]?.items ?? []).toHaveLength(0);
+  });
+});
+
 describe('POST /search/site-ids', () => {
   it('finds sites in reach, case-insensitively, and lists the others as not found in input order', async () => {
     const mine = await makeSite(db, R, { prefix: 'LST' });
@@ -226,5 +264,23 @@ describe('GET /search: risks, issues, invoices and linked records', () => {
     } finally {
       await db.query('DELETE FROM register_records WHERE id = ANY($1::uuid[])', [[risk.id, issue.id, inv.id]]);
     }
+  });
+});
+
+describe('GET /search wiki pages (TEST2-34)', () => {
+  it('finds an active wiki page for a Library viewer and leaves the group out without the right', async () => {
+    const marker = `WikiSearch${Date.now()}`;
+    await db.query(
+      `INSERT INTO wiki_pages (team, title, slug, body, body_text) VALUES ('ops', $1, $2, '[]'::jsonb, $3)`,
+      [`${marker} procedure`, marker.toLowerCase(), `${marker} body text`],
+    );
+    const viewer = await actor(app, db, { level: 'view', grants: G('library', 'view'), regions: [R], modules: null });
+    const hit = await viewer.api.call('get', `/search?q=${marker}&types=wiki`);
+    expect(hit.status).toBe(200);
+    const group = hit.body.groups.find((g: { type: string }) => g.type === 'wiki');
+    expect(group?.items[0]?.title).toContain(marker);
+    expect(group?.items[0]?.href).toMatch(/^\/wiki\//);
+    const denied = await nothing.api.call('get', `/search?q=${marker}&types=wiki`);
+    expect(denied.body.groups.find((g: { type: string }) => g.type === 'wiki')).toBeUndefined();
   });
 });

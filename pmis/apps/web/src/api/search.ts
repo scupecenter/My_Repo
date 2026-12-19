@@ -1,8 +1,8 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from './client';
 
 /** Global search (contract 0.15.19, plan F4). Read only; the server applies visibility per group. */
-export type SearchType = 'sites' | 'registers' | 'documents' | 'meetings' | 'people' | 'contractors' | 'tasks' | 'warehouse_items' | 'snags' | 'risks' | 'issues' | 'invoices' | 'linked' | 'knowledge';
+export type SearchType = 'sites' | 'registers' | 'documents' | 'meetings' | 'people' | 'contractors' | 'tasks' | 'warehouse_items' | 'snags' | 'risks' | 'issues' | 'invoices' | 'linked' | 'knowledge' | 'wiki';
 
 export interface SearchHit {
   id: string;
@@ -16,7 +16,7 @@ export interface SearchHit {
   snippet?: string | null;
 }
 
-interface SearchGroup {
+export interface SearchGroup {
   type: SearchType;
   total: number;
   truncated: boolean;
@@ -28,6 +28,10 @@ interface SearchGroup {
 export interface SearchResponse {
   q: string;
   groups: SearchGroup[];
+  /** 0.15.8602 (FT2-15): the page size of Settings > Data > System values > Unified query. */
+  page_size?: number;
+  offset?: number;
+  show_snippets?: boolean;
 }
 
 export interface SiteIdLookup {
@@ -35,7 +39,7 @@ export interface SiteIdLookup {
   not_found: string[];
 }
 
-export const SEARCH_GROUP_ORDER: SearchType[] = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'knowledge'];
+export const SEARCH_GROUP_ORDER: SearchType[] = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'knowledge', 'wiki'];
 
 /** The global search for one text (2 to 100 characters). */
 export const useGlobalSearch = (q: string) =>
@@ -53,4 +57,26 @@ export const useSiteIdLookup = (ids: string[]) =>
     queryKey: ['site-id-lookup', ids.join(',')],
     enabled: ids.length > 0,
     queryFn: ({ signal }) => api.post<SiteIdLookup>('/search/site-ids', { body: { ids }, signal }),
+  });
+
+/** FT2-15: the unified query. Every group with a few hits each (the overview), optionally for one region. */
+export const useUnifiedOverview = (q: string, region: string) =>
+  useQuery({
+    queryKey: ['unified-query', 'overview', q, region],
+    enabled: q.length >= 2,
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => api.get<SearchResponse>('/search', { query: { q, limit: 5, region_id: region || undefined }, signal }),
+  });
+
+/** FT2-15: all the hits of one group, a page after the other (the server `page_size` decides how many; the first page asks for 25). */
+export const useUnifiedGroup = (q: string, type: SearchType | '', region: string, pageSize: number) =>
+  useInfiniteQuery({
+    queryKey: ['unified-query', 'group', q, type, region, pageSize],
+    enabled: q.length >= 2 && type !== '',
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) => api.get<SearchResponse>('/search', { query: { q, types: type, limit: pageSize, offset: pageParam, region_id: region || undefined }, signal }),
+    getNextPageParam: (last) => {
+      const g = last.groups[0];
+      return g && g.truncated ? (last.offset ?? 0) + g.items.length : undefined;
+    },
   });
