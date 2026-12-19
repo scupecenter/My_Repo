@@ -383,23 +383,35 @@ BEGIN
   RETURN public.intfw_connection_json(cur);
 END $$;
 
--- Delete connection button: removes the framework row (secret, OAuth tokens,
--- states and events cascade with it) in one audited write. An adopted main
--- connector is cleared and disabled in its own store by the API first, so no
--- copy of the secret survives and nothing revives the connection.
+-- Delete connection button: removes the framework row (config, secret, OAuth
+-- tokens, states and events cascade with it) in one audited write. Inbound
+-- sources linked to it (9996) are disabled in the same write, so their
+-- webhook/API keys cannot keep accepting pushes for a deleted connection
+-- (the FK only nulls the link). An adopted main connector is disabled with
+-- config and secret wiped in its own store by the API first, so no copy
+-- survives and nothing revives the connection.
 CREATE OR REPLACE FUNCTION public.intfw_connection_delete(p_key text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur public.intfw_connections%ROWTYPE; before jsonb;
+DECLARE cur public.intfw_connections%ROWTYPE; before jsonb; inbound_off integer := 0;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO cur FROM public.intfw_connections WHERE key = p_key FOR UPDATE;
   IF cur.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   before := public.intfw_connection_json(cur);
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'inbound_sources'
+               AND column_name = 'connection_key') THEN
+    EXECUTE 'UPDATE public.inbound_sources SET enabled = false WHERE connection_key = $1'
+      USING cur.key;
+    GET DIAGNOSTICS inbound_off = ROW_COUNT;
+  END IF;
   DELETE FROM public.intfw_connections WHERE id = cur.id;
   PERFORM public.ext_audit('intfw_connection_deleted', 'intfw_connection', cur.key, before,
-    jsonb_build_object('key', cur.key, 'deleted', true), btrim(p_reason));
-  RETURN jsonb_build_object('key', cur.key, 'deleted', true);
+    jsonb_build_object('key', cur.key, 'deleted', true,
+      'inbound_sources_disabled', inbound_off), btrim(p_reason));
+  RETURN jsonb_build_object('key', cur.key, 'deleted', true,
+    'inbound_sources_disabled', inbound_off);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.intfw_events_json(p_key text) RETURNS jsonb

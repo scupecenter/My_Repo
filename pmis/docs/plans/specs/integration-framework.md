@@ -18,10 +18,12 @@ any later connector), so each program is data + activation only:
   stops the connection in one audited write, and its **Stop** button
   (`POST :key/disable`) disables it at once while keeping the secret, and its
   **Delete connection** button (`POST :key/delete`, audited
-  `intfw_connection_delete` door) removes the row with its secret and OAuth
-  tokens; adopted main connectors are cleared/stopped in their own store too
-  (deleted ones are cleared and disabled there first, so nothing revives
-  them), a stopped
+  `intfw_connection_delete` door, confirmed in the screen first) removes the
+  row with its config, secret and OAuth tokens and disables inbound sources
+  linked to it in the same write, so their webhook/API keys stop accepting
+  pushes; adopted main connectors are disabled with config and secret wiped
+  in their own store first, so nothing revives them (a later test/stop or a
+  second delete is a plain 404), a stopped
   OAuth connection cannot refresh, and both actions write `intfw_events`
   (`secret_cleared`, `connection_disabled`). Legacy `v1:` ext secrets
   stay readable for adoption. No read returns a secret or token.

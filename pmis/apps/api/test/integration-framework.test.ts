@@ -401,6 +401,20 @@ describe('integration framework doors (9991, database)', () => {
       auth_type: 'api_key', config: { base_url: 'https://delete.example' }, secret: 'delete-secret', reason,
     });
     expect(saved.status).toBe(200);
+    // A linked inbound source with live keys must not survive the delete:
+    // the source is disabled in the same audited write.
+    const overview = await api.call('get', '/settings/integrations/inbound');
+    const registerKey = (overview.body.sources as { register_key?: string }[] | undefined)?.[0]?.register_key ?? 'sites';
+    const srcCode = `del-${Date.now()}`;
+    const src = await api.call('post', '/settings/integrations/inbound/sources', {
+      code: srcCode, label: 'Delete link', register_key: registerKey, enabled: true, reason,
+    });
+    expect(src.status).toBe(200);
+    const srcRow = await db.query('SELECT id FROM inbound_sources WHERE code = $1', [srcCode]);
+    const linked = await api.call('put', `/settings/integrations/inbound/sources/${srcRow.rows[0].id}/framework`, {
+      connection_key: dkey, allowed_events: [], reason,
+    });
+    expect(linked.status).toBe(200);
     expect((await v.call('post', `/settings/integrations/connections/${dkey}/delete`, { reason })).status).toBe(403);
     expect((await api.call('post', '/settings/integrations/connections/no-such-key/delete', { reason })).status).toBe(404);
     const deleted = await api.call('post', `/settings/integrations/connections/${dkey}/delete`, { reason });
@@ -412,6 +426,12 @@ describe('integration framework doors (9991, database)', () => {
     const list = await api.call('get', '/settings/integrations/connections');
     expect((list.body.items as { key: string }[]).map((c) => c.key)).not.toContain(dkey);
     expect((await api.call('post', `/settings/integrations/connections/${dkey}/delete`, { reason })).status).toBe(404);
+    expect((await api.call('post', `/settings/integrations/connections/${dkey}/test`, { reason })).status).toBe(404);
+    expect((await api.call('post', `/settings/integrations/connections/${dkey}/disable`, { reason })).status).toBe(404);
+    const srcAfter = await db.query(
+      'SELECT enabled, connection_key FROM inbound_sources WHERE code = $1', [srcCode]);
+    expect(srcAfter.rows[0].enabled).toBe(false);
+    expect(srcAfter.rows[0].connection_key).toBeNull();
     const audit = await db.query(
       "SELECT count(*)::int AS n FROM audit_log WHERE action = 'intfw_connection_deleted' AND entity_id = $1", [dkey]);
     expect(audit.rows[0].n).toBe(1);
@@ -480,15 +500,22 @@ describe('integration framework doors (9991, database)', () => {
       const extCleared = await db.query("SELECT enabled, secret_enc FROM ext_integration_settings WHERE kind = 'release'");
       expect(extCleared.rows[0].enabled).toBe(false);
       expect(extCleared.rows[0].secret_enc).toBeNull();
-      // Delete removes the mirror and leaves the connector cleared + disabled: nothing revives it.
+      // Delete removes the mirror and wipes the connector's own config +
+      // secret: nothing revives it, and a second delete/test/stop is a 404.
       const deleted = await api.call('post', '/settings/integrations/connections/release/delete', { reason });
       expect(deleted.status).toBe(200);
       expect(deleted.body).toMatchObject({ key: 'release', deleted: true });
       const mirrorGone = await db.query("SELECT id FROM intfw_connections WHERE key = 'release'");
       expect(mirrorGone.rows).toHaveLength(0);
-      const extDeleted = await db.query("SELECT enabled, secret_enc FROM ext_integration_settings WHERE kind = 'release'");
+      const extDeleted = await db.query("SELECT enabled, secret_enc, config FROM ext_integration_settings WHERE kind = 'release'");
       expect(extDeleted.rows[0].enabled).toBe(false);
       expect(extDeleted.rows[0].secret_enc).toBeNull();
+      expect(extDeleted.rows[0].config).toEqual({});
+      expect((await api.call('post', '/settings/integrations/connections/release/delete', { reason })).status).toBe(404);
+      expect((await api.call('post', '/settings/integrations/connections/release/test', { reason })).status).toBe(404);
+      expect((await api.call('post', '/settings/integrations/connections/release/disable', { reason })).status).toBe(404);
+      const mirrorStillGone = await db.query("SELECT id FROM intfw_connections WHERE key = 'release'");
+      expect(mirrorStillGone.rows).toHaveLength(0);
     } finally {
       const restored = await api.call('put', '/settings/integrations/external/release', {
         enabled: true, config: {}, clear_secret: true, reason,

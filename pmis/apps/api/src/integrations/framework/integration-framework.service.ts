@@ -128,6 +128,15 @@ export class IntegrationFrameworkService {
     return this.door(Prisma.sql`SELECT ext_setting_for(${key}::text) AS j`);
   }
 
+  /** A deleted adopted connector is disabled with config and secret wiped: nothing is left to revive. */
+  private extConfigured(ext: Json | null): boolean {
+    if (!ext) return false;
+    const cfg = (ext.config as Json | null) ?? {};
+    return ext.enabled === true
+      || (typeof ext.secret_enc === 'string' && ext.secret_enc.length > 0)
+      || Object.keys(cfg).length > 0;
+  }
+
   /**
    * Adopt an ext kind into intfw_connections through the atomic DB door:
    * the door locks the ext row, preserves its whole config (all six kinds)
@@ -196,20 +205,22 @@ export class IntegrationFrameworkService {
   }
 
   /**
-   * Delete connection button: removes the connection row with its secret and
-   * OAuth tokens in one audited write. An adopted main connector is cleared
-   * and disabled in its own store first, so no secret copy survives and the
-   * connection cannot revive from the connector row.
+   * Delete connection button: removes the connection row with its config,
+   * secret and OAuth tokens in one audited write (linked inbound sources are
+   * disabled in the same door, so no webhook key stays live). An adopted
+   * main connector is disabled with its config and secret wiped in its own
+   * store first, so no copy survives and nothing can revive it; deleting an
+   * already deleted connection is a plain 404.
    */
   async deleteConnection(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
     const ext = await this.extSetting(key);
     const found = await this.door(Prisma.sql`SELECT intfw_connection_for(${key}::text) AS j`);
-    if (!ext && found.found !== true) throw problems.notFound();
-    if (ext) {
+    if (found.found !== true && !this.extConfigured(ext)) throw problems.notFound();
+    if (ext && this.extConfigured(ext)) {
       await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${false}::boolean,
-        ${JSON.stringify(ext.config ?? {})}::jsonb, ${null}::text, ${true}::boolean, ${b.reason}::text) AS j`);
+        ${JSON.stringify({})}::jsonb, ${null}::text, ${true}::boolean, ${b.reason}::text) AS j`);
     }
     if (found.found !== true) return { key, deleted: true };
     return this.door(Prisma.sql`SELECT intfw_connection_delete(${key}::text, ${b.reason}::text) AS j`);
@@ -225,8 +236,8 @@ export class IntegrationFrameworkService {
   private async stopOrClear(key: string, reasonText: string, clear: boolean): Promise<Json> {
     const ext = await this.extSetting(key);
     const found = await this.door(Prisma.sql`SELECT intfw_connection_for(${key}::text) AS j`);
-    if (!ext && found.found !== true) throw problems.notFound();
-    if (ext) {
+    if (found.found !== true && !this.extConfigured(ext)) throw problems.notFound();
+    if (ext && this.extConfigured(ext)) {
       await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${false}::boolean,
         ${JSON.stringify(ext.config ?? {})}::jsonb, ${null}::text, ${clear}::boolean, ${reasonText}::text) AS j`);
     }
@@ -367,7 +378,7 @@ export class IntegrationFrameworkService {
     const b = parse(reasonBody, raw);
     let c: Json;
     const ext = await this.extSetting(key);
-    if (ext) {
+    if (ext && this.extConfigured(ext)) {
       await this.adoptExt(key, b.reason);
       c = await this.connectionFor(key);
       // The ext row is the adopted connector's source of truth: probe its

@@ -17544,6 +17544,7 @@
     "clear_secret": "Clear secret",
     "stop": "Stop",
       "delete": "Delete connection",
+      "delete_confirm": "Delete the connection {{name}}? Its settings and sealed secret are removed and linked inbound sources are disabled. This cannot be undone.",
     "connect": "Connect OAuth",
     "refresh": "Refresh token",
     "on": "On",
