@@ -17,7 +17,6 @@ import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch 
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
-import { LoadingSkeleton } from '@/components/States';
 
 const split = (s: string) =>
   s
@@ -125,7 +124,7 @@ export function Lists() {
             {t("lists.new")}
           </button>
         </div>
-        {q.isLoading && <LoadingSkeleton rows={3} />}
+        {q.isLoading && <p className="text-mute">{t("common.loading")}</p>}
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="lists-table">
             <thead className="text-mute">

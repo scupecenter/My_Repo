@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve as path } from 'node:path';
 import { Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
 import { Shell } from '@/components/Shell';
 import {
   addMain, addSub, defaultLayout, dropOn, headRef, itemRef, keyMove, NAV_SIDE, OTHER_ID, removeHeading, resolveLayout, type Layout,
@@ -29,7 +28,7 @@ describe('the layout model (lib/navLayout)', () => {
     expect(d.headings[0]!.children).toEqual(['dashboard']); // Dashboard is the first main entry on its own (owner, 2026-11-25)
     expect(d.headings[2]).toMatchObject({ name_en: 'Site Master', name_ar: 'سجل المواقع', children: ['sites'] });
 
-    expect(d.headings[1]!.children).toEqual(['my_work', 'daily_plan', 'inbox', 'mail', 'approvals', 'workload', 'status_updates', 'messages', 'capacity', 'absence', 'timesheet', 'field']);
+    expect(d.headings[1]!.children).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals', 'workload', 'status_updates', 'messages', 'capacity', 'absence', 'timesheet', 'field']);
 
     expect(resolveLayout(null)).toEqual(d);
   });
@@ -39,6 +38,7 @@ describe('the layout model (lib/navLayout)', () => {
     const list = /unnest\(\s*ARRAY\[([^\]]+)\]/.exec(read('0081_nav_layout'))![1]!.match(/'([^']+)'/g)!.map((s) => s.slice(1, -1));
     // Later releases add their screens in their own migration (0082: the System Log), one INSERT ... VALUES row per key: (key, default group, ord, added_in).
     // 0149: My Work > Daily Plan; 0151 (W5): Library > Forms and Archive (two rows of one INSERT)
+    const added = ['0082_nav_system_log', '0149_daily_plan', '0151_library', '0183_incidents_register', '0184_lessons_learned_register', '0185_invoices_register', '0326_deliverables_register', '0597_tools_equipment_register', '1134_stakeholder_directory_register', '1130_contract_boq_register', '1137_warranty_dlp_register', '0400_data_hub', '0551_site_contacts', '0406_finance_hub', '0411_field_pwa', '0592_custom_registers', '0666_capacity_plan', '1452_time_tracking'].flatMap((m) => [...read(m).matchAll(/INSERT INTO nav_item_catalogue[^;]*?VALUES([^;]*);/g)]
 
     const added = ['0082_nav_system_log', '0149_daily_plan', '0151_library', '0183_incidents_register', '0184_lessons_learned_register', '0185_invoices_register', '0326_deliverables_register', '0597_tools_equipment_register', '1143_site_leases_register', '1142_stakeholder_directory_register', '1140_site_contacts', '1130_contract_boq_register', '1131_acceptance_tests_register', '1137_warranty_dlp_register', '8260_tenders_register', '0400_data_hub', '0406_finance_hub', '0411_field_pwa', '0592_custom_registers', '0981_library_menu', '0666_capacity_plan', '2200_mail_section', '1452_time_tracking', '8066_wiki_pages_history_sites'].flatMap((m) => [...read(m).matchAll(/INSERT INTO nav_item_catalogue[^;]*?VALUES([^;]*);/g)]
       .flatMap((x) => [...x[1]!.matchAll(/\('([^']+)',\s*'([^']+)'/g)].map((y) => ({ key: y[1]!, group: y[2]! }))));
@@ -95,7 +95,7 @@ describe('the layout model (lib/navLayout)', () => {
     expect(l.headings[3]!.children).not.toContain('gecol');
     expect(l.headings[3]!.children.at(-1)).toMatchObject({ children: ['gecol'] });
     l = dropOn(l, itemRef('my_work'), itemRef('approvals'))!; // the same list: takes the place of the target
-    expect(l.headings[1]!.children.slice(0, 4)).toEqual(['daily_plan', 'inbox', 'mail', 'approvals']);
+    expect(l.headings[1]!.children.slice(0, 4)).toEqual(['daily_plan', 'inbox', 'approvals', 'my_work']);
     l = dropOn(l, itemRef('templates'), itemRef('sites'))!; // another list: before the target
     expect(l.headings[2]!.children).toEqual(['templates', 'sites']);
     l = dropOn(l, headRef(sub), headRef('logs'))!;
@@ -210,16 +210,15 @@ describe('the side menu with a shared layout', () => {
     app();
     await u.click(await screen.findByTestId('nav-edit'));
     expect(screen.getByTestId('nav-editor')).toBeInTheDocument();
-    expect(editItems('work').slice(0, 4)).toEqual(['my_work', 'daily_plan', 'inbox', 'mail']);
+    expect(editItems('work').slice(0, 4)).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals']);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals picked up: position 5 of 12 in Work/);
+    expect(live()).toMatch(/Approvals picked up: position 4 of 11 in Work/);
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
-    key('i:approvals', 'ArrowUp');
-    expect(live()).toMatch(/Approvals: position 1 of 12 in Work/);
+    expect(live()).toMatch(/Approvals: position 1 of 11 in Work/);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals dropped at position 1 of 12 in Work/);
+    expect(live()).toMatch(/Approvals dropped at position 1 of 11 in Work/);
     expect(editItems('work').slice(0, 4)).toEqual(['approvals', 'my_work', 'daily_plan', 'inbox']);
     expect(screen.getByTestId('nav-edit-handle-i:approvals')).toHaveFocus();
     // Escape puts a move back

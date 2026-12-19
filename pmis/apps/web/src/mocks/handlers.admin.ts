@@ -466,10 +466,10 @@ export const adminHandlers = [
     const label = kind === 'user' ? to && byId(to.employee_id).name_en : kind === 'role' ? roleOf(tid!)?.name_en : A().groups.find((x) => x.id === tid)?.name;
     if (!label) return bad(b.target_kind ? '/target_id' : '/to_user_id', 'not_found');
     if (b.scope === 'partial' && !b.rights?.length) return bad('/rights', 'required');
-    // Real API (gap 34): module_codes limits a full delegation to every action on those modules; a partial one lists rights instead.
-    if (b.module_codes?.length && b.scope !== 'full') return bad('/module_codes', 'invalid');
+    // Real API: a delegation cannot be limited to modules yet (module_codes is always [] on read).
+    if (b.module_codes?.length) return bad('/module_codes', 'not_supported');
     if (b.valid_to && b.valid_to < b.valid_from) return bad('/valid_to', 'before_valid_from');
-    const d = { id: crypto.randomUUID(), from: viewer()!.employee_id!, to: to?.employee_id ?? null, target_kind: kind, target_id: tid!, label, scope: b.scope, rights: b.scope === 'partial' ? b.rights! : [], region_codes: b.region_codes ?? [], module_codes: b.module_codes ?? [], allow_redelegate: !!b.allow_redelegate, valid_from: b.valid_from, valid_to: b.valid_to ?? null, revoked_at: null, reason: b.reason!.trim() };
+    const d = { id: crypto.randomUUID(), from: viewer()!.employee_id!, to: to?.employee_id ?? null, target_kind: kind, target_id: tid!, label, scope: b.scope, rights: b.scope === 'partial' ? b.rights! : [], region_codes: b.region_codes ?? [], module_codes: [], allow_redelegate: !!b.allow_redelegate, valid_from: b.valid_from, valid_to: b.valid_to ?? null, revoked_at: null, reason: b.reason!.trim() };
     A().delegations.push(d); save();
     return HttpResponse.json(delegationBody(d), { status: 201 });
   }),
@@ -637,7 +637,7 @@ export const adminHandlers = [
     if (!e) return problem(404, 'not_found', 'Export not found');
     if (e.status === 'expired') return problem(410, 'export_expired', 'The file expired; start a new export');
     if (e.status !== 'done') return problem(409, 'invalid_transition', 'The export is not ready');
-    const name = `PMIS_Site_Master_${TODAY.replace(/-/g, '')}.xlsx`;
+    const name = `GSDN_Site_Master_${TODAY.replace(/-/g, '')}.xlsx`;
     return new HttpResponse(new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]), {
       headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' },
     });

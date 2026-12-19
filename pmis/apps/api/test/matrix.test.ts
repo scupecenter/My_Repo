@@ -49,7 +49,7 @@ const BUILT = ['procurement', 'procurement_hlc', 'gecol', 'hlc', 'permits_hse', 
 /** car_dispatcher and financial_advances (migration 0076), incidents (migration 0183) and lessons_learned (migration 0184): built, with empty holders in the seed (the admin names them; B10 sends a holderless level to the System Admins). site_contacts (migration 1140) and stakeholder_directory (1142): the Matrix rows are seeded empty by convention. */
 const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'site_contacts', 'stakeholder_directory', 'site_leases', 'contract_boq', 'warranty_dlp'];
 /** car_dispatcher and financial_advances (migration 0076), incidents (migration 0183) and lessons_learned (migration 0184): built, with empty holders in the seed (the admin names them; B10 sends a holderless level to the System Admins). */
-const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders'];
+const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'site_contacts', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'stakeholder_directory'];
 const NOT_BUILT = [...REGISTER_CODES.filter((c) => !BUILT.includes(c) && !EMPTY_SEED.includes(c)), 'dismantle'];
 
 const getMatrix = (api: Api, qs = '') => api.call('get', `/matrix${qs}`);
@@ -193,7 +193,7 @@ describe('GET /matrix', () => {
   it('seeds the default holders of the registers and Dismantle (Q85, Q90, migration 0035): L1 the owning team, L2 the Team Lead of the stream, the Project Manager for three rows; never overwrites an admin choice', async () => {
     // Built on a scratch database of its own: the shared one is rewritten by the warehouse and register suites while this file runs.
     const adminUrl = process.env.TEST_PG_ADMIN_URL as string;
-    const name = `sham_mx_seed_${Date.now().toString(36)}`;
+    const name = `pmis_mx_seed_${Date.now().toString(36)}`;
     const admin = new PgClient({ connectionString: adminUrl });
     await admin.connect();
     await admin.query(`CREATE DATABASE ${name}`);

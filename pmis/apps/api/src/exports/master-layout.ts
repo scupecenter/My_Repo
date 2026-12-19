@@ -189,7 +189,7 @@ export class SheetWriter {
 /** The streaming writer of exceljs (already a dependency of apps/api): each committed row goes to the temporary file, nothing is kept in memory. */
 export function workbookWriter(filename: string): ExcelJS.stream.xlsx.WorkbookWriter {
   const wb = new ExcelJS.stream.xlsx.WorkbookWriter({ filename, useStyles: true, useSharedStrings: false });
-  wb.creator = 'Sham PMIS';
+  wb.creator = 'GSDN Workspace';
   wb.created = new Date();
   return wb;
 }
