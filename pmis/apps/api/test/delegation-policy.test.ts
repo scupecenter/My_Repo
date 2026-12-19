@@ -36,6 +36,15 @@ describe('delegation policy (12431)', () => {
     expect(sql).toContain("'delegation_policy_save'");
     expect(sql).toContain("'delegation_policy_reset'");
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
+    // The writing/reading doors check their caller, the check share-locks the policy row so a
+    // concurrent save cannot slip a create past a tightened policy, and each app role's table
+    // revoke is guarded by that role existing.
+    expect(sql).toContain('delegation_notify');
+    expect(sql.match(/no signed-in actor/g)?.length).toBe(2);
+    expect(sql).toContain('WHERE id = 1 FOR SHARE');
+    expect(sql).toContain('REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM pmis_app;');
+    expect(sql).toContain('REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM sham_app;');
+    expect(sql).not.toContain('FROM sham_app, pmis_app');
   });
 
   it('the check refuses disabled, forbidden full/re-delegation and over-long delegations', () => {

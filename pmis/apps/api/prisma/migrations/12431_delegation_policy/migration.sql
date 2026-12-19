@@ -96,10 +96,13 @@ END $$;
 -- when ok is false, and the screen test shows the same answer without creating anything.
 CREATE OR REPLACE FUNCTION delegation_policy_check(p_scope text, p_allow_redelegate boolean,
   p_valid_from timestamptz, p_valid_to timestamptz) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE cur public.delegation_policy; reasons jsonb := '[]'::jsonb;
 BEGIN
-  SELECT * INTO cur FROM public.delegation_policy WHERE id = 1;
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  -- FOR SHARE: a policy save (UPDATE) and a create judged under the old policy cannot both
+  -- commit; the save waits for the create, or the check waits and reads the new policy.
+  SELECT * INTO cur FROM public.delegation_policy WHERE id = 1 FOR SHARE;
   IF NOT cur.enabled THEN reasons := reasons || '"Delegation is disabled in Settings."'::jsonb; END IF;
   IF p_scope = 'full' AND NOT cur.allow_full THEN
     reasons := reasons || '"A full delegation is not allowed by the delegation policy."'::jsonb;
@@ -120,7 +123,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION admin_delegation_policy_test(p_scope text, p_allow_redelegate boolean,
   p_days integer) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   IF p_scope NOT IN ('full', 'partial') THEN
@@ -132,12 +135,15 @@ BEGIN
     || jsonb_build_object('dry_run', true);
 END $$;
 
--- Notify the delegate (user target) through the central notification unit.
+-- Notify the delegate (user target) through the central notification unit. A writing definer
+-- door, so it checks its caller like every other door: no signed-in actor, no notification.
 CREATE OR REPLACE FUNCTION delegation_notify(p_user uuid, p_title text, p_body text) RETURNS void
-LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
-  VALUES (p_user, 'in_app', 'delegation', left(p_title, 180), left(p_body, 2000), '/admin/delegation')
-$$;
+  VALUES (p_user, 'in_app', 'delegation', left(p_title, 180), left(p_body, 2000), '/admin/delegation');
+END $$;
 
 -- The mail kind catalogue gains delegation (patched in place, the migration 0363 pattern); not mailed until an admin lists it.
 DO $$
@@ -170,7 +176,7 @@ BEGIN
       admin_reset_delegation_policy(text, integer),
       delegation_policy_check(text, boolean, timestamptz, timestamptz),
       admin_delegation_policy_test(text, boolean, integer), delegation_notify(uuid, text, text) TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM sham_app, pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT EXECUTE ON FUNCTION admin_delegation_policy(),
@@ -178,6 +184,7 @@ BEGIN
       admin_reset_delegation_policy(text, integer),
       delegation_policy_check(text, boolean, timestamptz, timestamptz),
       admin_delegation_policy_test(text, boolean, integer), delegation_notify(uuid, text, text) TO sham_app;
+    REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM sham_app;
   END IF;
 END $$;
 
