@@ -544,6 +544,8 @@ GuestAccessController,
       EntityLockSettingsController, // 0.15.1470 site and document locks
       WarehouseBinsController, // 0.15.1491 bin per item per store
       EmailInController, // email-in (own line)
+      EntityLockSettingsController, // 0.15.1470 site and document locks
+      WarehouseBinsController, // 0.15.1491 bin per item per store
       SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
@@ -679,6 +681,8 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       EntityLockSettingsService, // 0.15.1470 site and document locks
       WarehouseBinsService, // 0.15.1491 bin per item per store
       EmailInService, // email-in (own line)
+      EntityLockSettingsService, // 0.15.1470 site and document locks
+      WarehouseBinsService, // 0.15.1491 bin per item per store
       SigninBlockService, // sign-in block (own line)
       CodeIntegrityService, // code integrity fingerprint + immediate alert (9656, own line)
       TaskChecklistService, // 0.15.887 (own line)

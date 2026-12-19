@@ -1,0 +1,1 @@
+- PMO unification (decision 397, items 7+8+9): warehouse/movement/stocktake one central PMO register, two perspectives, mandatory linkage; no second register.
