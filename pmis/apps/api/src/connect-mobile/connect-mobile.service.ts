@@ -769,8 +769,10 @@ export class ConnectMobileService {
     try {
       const parts = token.split('.');
       if (parts.length !== 3) return null;
-      const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')) as { alg?: string; kid?: string };
-      const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as Record<string, unknown>;
+      const [headerPart, claimsPart, signaturePart] = parts;
+      if (!headerPart || !claimsPart || !signaturePart) return null;
+      const header = JSON.parse(Buffer.from(headerPart, 'base64url').toString('utf8')) as { alg?: string; kid?: string };
+      const claims = JSON.parse(Buffer.from(claimsPart, 'base64url').toString('utf8')) as Record<string, unknown>;
       if (header.alg !== 'RS256' || !header.kid) return null;
       const now = Math.floor(Date.now() / 1000);
       if (claims.iss !== 'https://token.actions.githubusercontent.com') return null;
@@ -785,8 +787,8 @@ export class ConnectMobileService {
       const jwk = (jwks.keys ?? []).find((k) => k.kid === header.kid && k.kty === 'RSA');
       if (!jwk) return null;
       const key = createPublicKey({ key: jwk as never, format: 'jwk' });
-      const ok = verifySignature('RSA-SHA256', Buffer.from(`${parts[0]}.${parts[1]}`), key,
-        Buffer.from(parts[2], 'base64url'));
+      const ok = verifySignature('RSA-SHA256', Buffer.from(`${headerPart}.${claimsPart}`), key,
+        Buffer.from(signaturePart, 'base64url'));
       if (!ok) return null;
       const str = (v: unknown) => (typeof v === 'string' ? v : '');
       const out: BuildOidcClaims = {
@@ -959,7 +961,7 @@ export class ConnectMobileService {
     // server address is checked too: without it the runner cannot exchange the sealed
     // inventory or register the finished file, so an empty one fails the test here.
     const cfg = await this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_build_config_for_server() AS r`);
-    const token = this.unseal('github_token', typeof cfg.sealed_token === 'string' ? cfg.sealed_token : null);
+    const token = this.unseal('github_token', typeof cfg.sealed_token === 'string' ? cfg.sealed_token : undefined);
     if (cfg.enabled !== true) return out(false, 'The release build is switched off. Turn it on first.');
     if (!cfg.owner || !cfg.repo) return out(false, 'Enter the build repository owner and name first.');
     if (!token) return out(false, 'No build token is entered yet. Enter it first; it is stored sealed.');
