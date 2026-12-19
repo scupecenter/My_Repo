@@ -3,6 +3,7 @@ import type { HistoryEntry } from '@/api/history';
 import { FormDialog } from '@/components/FormDialog';
 import { fmtDateTime } from '@/lib/time';
 import i18n from 'i18next';
+import { LoadingSkeleton } from '@/components/States';
 
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 

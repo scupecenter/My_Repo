@@ -391,6 +391,7 @@ GuestAccessController,
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       OrgZoneController, // 0.15.2773 (own line)
+      FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
       WeatherController, // 0.15.2770 (own line)
       SchedulesController, // 0.15.2772 (own line)
@@ -460,6 +461,7 @@ GuestAccessService,
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
       OrgZoneService, // 0.15.2773 (own line)
+      FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
       WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)

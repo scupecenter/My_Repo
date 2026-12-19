@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { fmtDateTime } from '@/lib/time';
+import { useProductNameText } from '@/lib/useProductName';
 
 /**
  * The one A4 print layout for every report (Report Center, item 1). On screen it shows the content as is. On paper it shows the product name, the report title, the

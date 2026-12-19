@@ -13,6 +13,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { nextRunAt } from '../jobs/jobs.service';
 import { orgZone } from '../org-zone/org-zone';
+import { gated } from '../jobs/job-gate';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 import { applyContext, jobContext } from './context';
 

@@ -9,6 +9,7 @@ import { MediaGeoMap } from './MediaGeoMap';
 import { PanoramaView } from './PanoramaView';
 import { Tip } from './Tip';
 import { fmtDateTime } from '@/lib/time';
+import { LoadingSkeleton } from './States';
 
 /** Distance as people read it: metres under a kilometre, else kilometres with one decimal. */
 export const fmtDistance = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
