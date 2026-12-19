@@ -295,6 +295,8 @@ export const dashboardHandlers = [
       valid_from: tripoliToday(), valid_to: tripoliToday(), hazards: 'Fall from height', controls: 'Harness and rescue plan', executor: null, extension_count: '0',
       checks: { jsa_tra: 'Done', toolbox_talk: 'Done', ppe_verified: 'Done', certificates_verified: 'Done', rescue_plan: 'Done', loto: 'N/A' },
       note: 'Draft summary for AI/Ask; a person reviews and approves, the draft never approves.',
+    });
+  }),
   // 0.15.9999: site health list, a fixed demo set; the real colour comes from the shared thresholds store in the API
   http.get(`${B}/dashboard/site-health`, ({ request }) => {
     const g = guard(); if (g) return g;
