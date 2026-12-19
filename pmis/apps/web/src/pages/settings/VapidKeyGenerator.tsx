@@ -28,8 +28,9 @@ export function VapidKeyGenerator({ onGenerated, hasExisting, disabled = false }
       setGenerated(true);
       setConfirming(false);
       onGenerated(p);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t('vapidgen.err_generate'));
+    } catch {
+      // Never surface the raw (English) Web Crypto error: the translated line only.
+      setError(t('vapidgen.err_generate'));
     } finally {
       setBusy(false);
     }
@@ -40,8 +41,6 @@ export function VapidKeyGenerator({ onGenerated, hasExisting, disabled = false }
       <legend className="px-1 text-sm font-semibold">{t('vapidgen.title')}</legend>
 
       <p className="text-xs text-mute">{t('vapidgen.note')}</p>
-
-      <p className="text-xs text-mute">{t('vapidgen.replace_note')}</p>
 
       {confirming && <p className="text-xs text-danger" data-testid="wps-generate-confirm">{t('vapidgen.replace_note')}</p>}
 

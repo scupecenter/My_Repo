@@ -127,6 +127,8 @@ describe('Settings > Alerts > Web push: VAPID key generation', () => {
     // First click only arms the replacement warning; the stored pair is untouched.
     await u.click(within(sec).getByTestId('wps-generate-btn'));
     expect(await within(sec).findByTestId('wps-generate-confirm')).toBeInTheDocument();
+    // The replacement warning shows exactly once, on the confirmation line only.
+    expect(within(sec).getAllByText(/Generating a new pair replaces the keys/)).toHaveLength(1);
     expect(within(form).getByTestId('wps-public-key')).toHaveValue(oldPublic);
     expect(within(form).getByTestId('wps-private-key')).toHaveValue('');
 
@@ -176,5 +178,24 @@ describe('Settings > Alerts > Web push: VAPID key generation', () => {
     expect(within(sec).queryByTestId('wps-generated')).not.toBeInTheDocument();
     expect(within(form).getByTestId('wps-public-key')).toHaveValue(oldPublic);
     expect(within(form).getByTestId('wps-private-key')).toHaveValue('');
+  });
+
+  it('shows the translated error line, never the raw English Web Crypto message', async () => {
+    vi.stubGlobal('crypto', {});
+    server.use(http.get(`${API_BASE}/admin/web-push`, () => HttpResponse.json({ enabled: false, subscriptions: 0, users: 0, last_pushed_at: null })));
+
+    await signIn('pm');
+
+    push();
+
+    const sec = await screen.findByTestId('wps-generate');
+    await waitFor(() => expect(within(sec).getByTestId('wps-generate-btn')).toBeEnabled());
+    const u = userEvent.setup();
+    await u.click(within(sec).getByTestId('wps-generate-btn'));
+
+    const err = await within(sec).findByTestId('wps-generate-error');
+    expect(err).toHaveTextContent('The keys could not be generated in this browser.');
+    expect(err).not.toHaveTextContent(/secure context/i);
+    expect(within(sec).queryByTestId('wps-generated')).not.toBeInTheDocument();
   });
 });
