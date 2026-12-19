@@ -950,7 +950,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const graphChannel = s.enabled && teamsGraphMissing(s.config, env).length === 0
       && typeof s.config.team_id === 'string' && typeof s.config.channel_id === 'string';
     for (const m of messages) {
-      let error: string | null = null;
+      let error: string | null;
       if (!s.enabled) error = 'Team chat is off.';
       else if (graphChannel) error = await this.teamsPostChannel(s.config, env, String(m.title ?? ''), String(m.text ?? ''));
       else error = await this.teamsPostWebhook(s.config, env, {
