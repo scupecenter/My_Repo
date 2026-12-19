@@ -5,6 +5,7 @@ import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, type Api
 import { makeVault } from '../src/integrations/framework/secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired } from '../src/integrations/framework/oauth';
 import { runConnectionTest } from '../src/integrations/framework/connection-test';
+import { previewFieldMap } from '../src/integrations/framework/integration-framework.service';
 import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
 import { signInbound, timestampFresh, verifyInbound } from '../src/integrations/inbound.signing';
 
@@ -39,6 +40,30 @@ describe('secret vault with rotation (9991)', () => {
     expect(() => v.decrypt('slack-main', enc.replace('v2:k2:', 'v2:k9:'))).toThrow();
     expect(() => v.decrypt('slack-main', `${enc.slice(0, -2)}AA`)).toThrow();
     expect(() => v.decrypt('slack-main', 'plain-text')).toThrow();
+  });
+});
+
+describe('generic connector field-map preview (PLAN14-12)', () => {
+  const map = [
+    { source: 'ItemNumber', target: 'item_code', required: true },
+    { source: 'ItemDescription', target: 'name', required: true },
+    { source: 'UOM', target: 'unit', required: false },
+  ];
+  it('maps rows, rejects foreign fields and missing required, writes nothing', () => {
+    const r = previewFieldMap(map, [
+      { ItemNumber: 'A-1', ItemDescription: 'Antenna', UOM: 'pc' },
+      { ItemNumber: 'A-2', ItemDescription: 'Cable', Foreign: 'x' },
+      { ItemDescription: 'No code' },
+    ]);
+    expect(r.previewed).toBe(1);
+    expect(r.rejected).toBe(2);
+    expect(r.items[0]).toMatchObject({ status: 'previewed', values: { item_code: 'A-1', name: 'Antenna', unit: 'pc' } });
+    expect(r.items[1]?.error).toContain('Foreign');
+    expect(r.items[2]?.error).toContain('ItemNumber');
+  });
+  it('a duplicate source or target refuses the whole preview', () => {
+    expect(() => previewFieldMap([...map, { source: 'Other', target: 'name', required: false }], [])).toThrow();
+    expect(() => previewFieldMap([...map, { source: 'UOM', target: 'other', required: false }], [])).toThrow();
   });
 });
 

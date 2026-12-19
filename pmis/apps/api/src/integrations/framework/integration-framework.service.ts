@@ -33,8 +33,54 @@ export const adoptedConfigShape = {
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
   message_format: z.enum(['card', 'text']).optional(),
 };
+const fieldMapEntry = z.object({
+  source: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,119}$/),
+  target: z.string().trim().regex(/^[a-z][a-z0-9_.-]{0,119}$/),
+  required: z.boolean().default(false),
+}).strict();
+export type ConnectorFieldMapEntry = z.infer<typeof fieldMapEntry>;
+
+/** Pure field-map preview: classifies rows against the saved map and writes nothing.
+ *  A foreign (unmapped) key or a missing required source rejects that row; a duplicate
+ *  source/target in the map itself is a map error and refuses the whole preview. */
+export function previewFieldMap(fieldMap: ConnectorFieldMapEntry[], rows: Record<string, unknown>[]):
+  { previewed: number; rejected: number; items: { row: number; status: string; values?: Record<string, unknown>; error?: string }[] } {
+  const sources = new Set<string>(); const targets = new Set<string>();
+  for (const e of fieldMap) {
+    if (sources.has(e.source) || targets.has(e.target)) {
+      throw problems.validation([{ path: '/config/field_map', code: 'invalid', message: 'The field map has a duplicate source or target; nothing was written.' }]);
+    }
+    sources.add(e.source); targets.add(e.target);
+  }
+  const items: { row: number; status: string; values?: Record<string, unknown>; error?: string }[] = [];
+  let previewed = 0; let rejected = 0;
+  rows.forEach((row, i) => {
+    const foreign = Object.keys(row).filter((k) => !sources.has(k));
+    if (foreign.length > 0) {
+      rejected += 1;
+      items.push({ row: i + 1, status: 'rejected', error: `Foreign field(s) not in the field map: ${foreign.join(', ')}` });
+      return;
+    }
+    const values: Record<string, unknown> = {}; let missing = '';
+    for (const e of fieldMap) {
+      const v = row[e.source];
+      if (v === undefined || v === null || v === '') { if (e.required) missing = e.source; continue; }
+      values[e.target] = v;
+    }
+    if (missing) {
+      rejected += 1;
+      items.push({ row: i + 1, status: 'rejected', error: `Required source field is missing: ${missing}` });
+      return;
+    }
+    previewed += 1;
+    items.push({ row: i + 1, status: 'previewed', values });
+  });
+  return { previewed, rejected, items };
+}
+
 const configSchema = z.object({
   base_url: httpsUrl.optional(),
+  field_map: z.array(fieldMapEntry).max(100).optional(),
   test_path: z.string().trim().regex(/^\/[A-Za-z0-9/_?=&.-]{0,300}$/).optional(),
   auth_header: z.string().trim().regex(/^[A-Za-z0-9-]{1,60}$/).optional(),
   client_id: z.string().trim().min(1).max(300).optional(),
@@ -59,6 +105,10 @@ const saveBody = z.object({
   reason,
 }).strict();
 const reasonBody = z.object({ reason }).strict();
+const previewBody = z.object({
+  rows: z.array(z.record(z.string(), z.unknown())).min(1).max(500),
+  reason,
+}).strict();
 const callbackBody = z.object({
   code: z.string().trim().min(1).max(4000),
   state: z.string().trim().min(1).max(500),
@@ -111,6 +161,7 @@ export class IntegrationFrameworkService {
     if (b.enabled && b.auth_type !== 'none' && !b.config.base_url) {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this connection.' }]);
     }
+    if (b.config.field_map) previewFieldMap(b.config.field_map, []);
     const vault = this.vault();
     const enc = b.secret ? vault.encrypt(b.key, b.secret) : null;
     const pub = { key: b.key, provider: b.provider, display_name: b.display_name, enabled: b.enabled, auth_type: b.auth_type, config: b.config };
@@ -167,6 +218,25 @@ export class IntegrationFrameworkService {
       if (cfg[k] !== undefined) out[k] = cfg[k];
     }
     return out;
+  }
+
+  /** Field-map preview for a generic connector: maps sample rows through the saved field_map,
+   *  classifies previewed/rejected and writes nothing; the result carries its source connector. */
+  async preview(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(previewBody, raw);
+    const c = await this.connectionFor(key);
+    const cfg = (c.config as Json | null) ?? {};
+    const fieldMap = parse(z.array(fieldMapEntry).min(1).max(100), cfg.field_map ?? []);
+    const result = previewFieldMap(fieldMap, b.rows);
+    return {
+      source: key,
+      provider: typeof c.provider === 'string' ? c.provider : null,
+      mode: 'preview',
+      writes: 0,
+      field_map: fieldMap,
+      ...result,
+    };
   }
 
   /** Rewrap the stored secret + OAuth tokens under the active vault key (rotation without re-entry). */

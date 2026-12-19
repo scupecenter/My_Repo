@@ -36,6 +36,12 @@ export class IntegrationFrameworkController {
     return this.svc.test(key, body);
   }
 
+  @Post(':key/preview')
+  @HttpCode(200)
+  preview(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.preview(key, body);
+  }
+
   @Post(':key/rotate-secret')
   @HttpCode(200)
   rotate(@Param('key') key: string, @Body() body: unknown) {
