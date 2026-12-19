@@ -4,7 +4,7 @@ import { DndRoot, DragItem, DropZone, useDndState } from './dnd/Dnd';
 import type { CardSize } from '@/lib/tablePrefs';
 
 /** V6 (0.15.574): the card size of the board (Display option of the screen): the cell air and the card list's spacing and base text. */
-const CARD_SIZE_CLASS: Record<CardSize, { cell: string; list: string }> = {
+export const CARD_SIZE_CLASS: Record<CardSize, { cell: string; list: string }> = {
   sm: { cell: 'p-0.5', list: 'space-y-0.5 text-xs' },
   md: { cell: 'p-1', list: 'space-y-1 text-sm' },
   lg: { cell: 'p-2', list: 'space-y-2 text-base' },

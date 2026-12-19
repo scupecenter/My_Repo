@@ -10,7 +10,7 @@ import { DndRoot, DragItem, DropZone } from './dnd/Dnd';
  * server has the last word). Alt + arrow keys move a focused risk one cell for keyboard users. Risks without a valid rating wait below the grid
  * and can be dropped into a cell to rate them. No new permission: the caller needs `edit` on the record and an unlocked probability and impact.
  */
-const RATING_FIELDS = ['probability', 'impact'] as const;
+export const RATING_FIELDS = ['probability', 'impact'] as const;
 const STEPS = [1, 2, 3, 4, 5] as const;
 
 /** True when the register has the two rating fields (numbers), so the matrix view is offered. */
