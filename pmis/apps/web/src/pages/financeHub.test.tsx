@@ -120,6 +120,7 @@ describe('Finance hub landing', () => {
     useSummary(full);
     renderApp(<Routed />, { route: '/finance-hub' });
     expect(await screen.findByTestId('fh-card-budget')).toBeInTheDocument();
+    expect(screen.getByTestId('fh-budget-table-toolbar')).toBeInTheDocument(); // TA-1: the shared column chooser
     const site = '00000000-0000-4000-8000-000000000a01', party = '00000000-0000-4000-8000-000000000b01';
     expect(screen.getByTestId(`fh-budget-var-site-${site}`)).toHaveTextContent('17,500');
     expect(screen.getByTestId(`fh-budget-var-site-${site}`).className).not.toContain('text-lateInk');
