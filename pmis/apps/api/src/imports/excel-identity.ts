@@ -166,6 +166,9 @@ export function verifyTemplateIdentity(
 ): IdentityVerdict {
   const signature = kv.get('identity_signature') ?? '';
   if (!signature) {
+    if (settings.legacy_until && Date.parse(settings.legacy_until) <= Date.now()) {
+      return { status: 'missing', detail: `Unsigned legacy templates stopped being accepted on ${settings.legacy_until}. Download the template again from the system and fill that file.` };
+    }
     if (settings.require_signed_template || !settings.allow_legacy_unsigned) {
       return { status: 'missing', detail: 'This template carries no signed identity. Download the template again from the system and fill that file.' };
     }
