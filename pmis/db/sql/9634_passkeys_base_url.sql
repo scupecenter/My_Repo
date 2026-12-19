@@ -73,7 +73,7 @@ BEGIN
     'version', public.settings_etag('security.passkeys'), 'can_edit', coalesce(public.app_actor_is_system_admin(), false));
 END $$;
 
-CREATE OR REPLACE FUNCTION admin_set_passkeys(p_enabled boolean, p_reason text, p_version integer DEFAULT NULL, p_base_url text DEFAULT NULL) RETURNS jsonb
+CREATE OR REPLACE FUNCTION admin_set_passkeys(p_enabled boolean, p_reason text, p_version integer DEFAULT NULL, p_base_url text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur jsonb; res jsonb; v_base text := NULL;
 BEGIN
@@ -106,7 +106,8 @@ BEGIN
   RETURN res;
 END $$;
 
--- The three-argument form stays: it keeps the stored address, so every existing caller is unchanged.
+-- The three-argument form stays: it keeps the stored address, so every existing caller is unchanged. The fourth argument has no default,
+-- so a three-argument call (even with an untyped NULL version) resolves to the wrapper alone and is never ambiguous.
 CREATE OR REPLACE FUNCTION admin_set_passkeys(p_enabled boolean, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
