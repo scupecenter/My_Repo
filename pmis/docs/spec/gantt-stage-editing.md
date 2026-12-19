@@ -21,3 +21,14 @@ A "Link stages" mode on the Gantt draws a dependency from one stage to a later s
 ## Security
 
 No new permission key, role or screen right in the date part; the link part adds one table (`site_stage_links`, RLS, no grant to the application role) and no new permission key. Dates and links move only at the final approval of the Change Control record.
+## Draw dependencies (DESIGN — needs the owner's yes: new table)
+
+A "Link stages" mode on the Gantt draws a dependency from one stage to a later stage of the same site. Because `task_predecessors` is workflow-DEFINITION level (shared by every site), a per-site link needs its own store:
+
+- New table `site_stage_links` (site_id, from_code, to_code, created_by/at), RLS like sites, KEEP in `data_reset_plan`.
+- Drawing a link enters a Change Control draft: `change_type` 'Baseline Re-plan', `field_item` `site.stage_link.<from>.<to>`, approved by the same levels; `p4a_feed_change` applies it (insert/delete in `site_stage_links`) at the final approval, audited.
+- NOT in scope of the first draft: the workflow engine reading site links for unlock (the engine locks successors by pipeline order today; enforcing drawn links there is a separate, riskier change).
+
+## Security
+
+No new permission key, role or screen right in the date part; the link part adds one table with sites-style RLS and no new permission key. Dates and links move only at the final approval of the Change Control record.

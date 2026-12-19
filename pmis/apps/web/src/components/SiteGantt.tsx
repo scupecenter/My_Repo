@@ -201,6 +201,7 @@ export function SiteGantt({ site, today, cpm }: { site: SiteDetail; today?: stri
                 {linkMode && r.node.kind !== 'gate'
                   ? <button type="button" className={`btn w-40 shrink-0 justify-start truncate px-1 py-0.5 text-start text-sm ${r.code === lkFrom ? 'btn-primary' : r.code === lkTo ? 'btn-accent' : ''}`} aria-pressed={r.code === lkFrom || r.code === lkTo} data-testid={`gantt-link-pick-${r.code}`} title={t('gantt.link_pick_row', { stage: nm(r.node) })} onClick={() => pickStage(r.code)}>{nm(r.node)}</button>
                   : <span className={`w-40 shrink-0 truncate ${isCrit(r.code) ? 'border-s-2 border-late ps-1 font-semibold' : ''}`} title={isCrit(r.code) ? t('gantt.critical_row') : undefined}>{nm(r.node)}</span>}
+                <span className={`w-40 shrink-0 truncate ${isCrit(r.code) ? 'border-s-2 border-late ps-1 font-semibold' : ''}`} title={isCrit(r.code) ? t('gantt.critical_row') : undefined}>{nm(r.node)}</span>
                 {fl && cpmCfg.show_float && fl[r.code] && (
                   <span className={`w-16 shrink-0 text-end text-xs ${fl[r.code]!.state === 'critical' ? 'font-semibold text-late' : fl[r.code]!.state === 'near' ? 'text-waitInk' : 'text-mute'}`} data-testid={`gantt-float-${r.code}`} data-float-state={fl[r.code]!.state} data-total-float={fl[r.code]!.totalFloat} data-free-float={fl[r.code]!.freeFloat} title={t('gantt.cpm_float_tip')}>{t('gantt.cpm_float', { days: fl[r.code]!.totalFloat })}</span>
                 )}
