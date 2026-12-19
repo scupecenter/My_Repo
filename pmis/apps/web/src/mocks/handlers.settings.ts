@@ -701,6 +701,41 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 const CUR_DEFAULT = [{ code: 'LYD', symbol: '', decimals: 3, active: true, symbol_after: false }, { code: 'USD', symbol: '', decimals: 2, active: true, symbol_after: false }, { code: 'EUR', symbol: '', decimals: 2, active: true, symbol_after: false }];
 let curState = { base: 'LYD', list: CUR_DEFAULT, version: 0, updated_at: null as string | null };
 
+type CurRate = { id: string; rate_date: string; from: string; to: string; rate: number; reason: string; created_at: string; created_by: { id: string; display_name: string } | null };
+let curRates: CurRate[] = [];
+
+/** 0.15.5073 (FT-32 PART 2): the App Marketplace approval workflow and the release records. State persists across tests of one file; the seeded rows belong to other people. */
+type MpaReq = { id: string; card_key: string; action: string; release_id: string | null; requested_by: string; requester_name: string; note: string | null; status: string; created_at: string; expires_at: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number };
+type MpaRel = { id: string; card_key: string; version: string; fingerprint: string | null; compat_min: string | null; compat_max: string | null; changelog_en: string | null; changelog_ar: string | null; scan_status: string; scan_result: string | null; scanned_at: string | null; depends_on: string[]; conflicts: string[]; enabled: boolean; released_by_name: string | null; released_at: string; row_version: number };
+const MPA_SYSTEM_CONTRACT = 5072;
+let mpaSettings = { request_ttl_days: 30, alerts: true, retention_days: 365, version: 1 };
+let mpaReqs: MpaReq[] = [];
+let mpaRels: MpaRel[] = [];
+export const resetMarketplaceApprovalsMock = () => {
+  mpaSettings = { request_ttl_days: 30, alerts: true, retention_days: 365, version: 1 };
+  const iso = '2026-12-06T06:00:00.000Z';
+  mpaReqs = [{ id: uid('7301'), card_key: 'switch:weather', action: 'install', release_id: null, requested_by: uid('7001'), requester_name: 'Sara', note: 'Needed for the site map', status: 'open', created_at: iso, expires_at: '2027-01-05T06:00:00.000Z', decided_by: null, decider_name: null, decided_at: null, decision_reason: null, applied_by: null, applier_name: null, applied_at: null, row_version: 1 }];
+  mpaRels = [
+    { id: uid('7401'), card_key: 'switch:weather', version: '1.0.0', fingerprint: 'sha256:aaaa1111bbbb2222', compat_min: '0.15.5000', compat_max: '0.15.5999', changelog_en: 'First release.', changelog_ar: 'الإصدار الأول.', scan_status: 'scan_pass', scan_result: 'gitleaks, semgrep and grype clean', scanned_at: iso, depends_on: [], conflicts: [], enabled: false, released_by_name: 'System Admin', released_at: iso, row_version: 1 },
+    { id: uid('7402'), card_key: 'switch:outbound', version: '2.0.0', fingerprint: 'sha256:cccc3333dddd4444', compat_min: '0.15.6000', compat_max: null, changelog_en: null, changelog_ar: null, scan_status: 'scan_fail', scan_result: 'one high finding', scanned_at: iso, depends_on: [], conflicts: [], enabled: false, released_by_name: 'System Admin', released_at: iso, row_version: 1 },
+  ];
+};
+resetMarketplaceApprovalsMock();
+const mpaCompat = (r: MpaRel): string[] => {
+  const why: string[] = [];
+  const num = (v: string | null) => (v ? Number(v.split('.')[2]) : null);
+  const lo = num(r.compat_min); const hi = num(r.compat_max);
+  if (lo !== null && MPA_SYSTEM_CONTRACT < lo) why.push(`The system contract is below the minimum ${r.compat_min}.`);
+  if (hi !== null && MPA_SYSTEM_CONTRACT > hi) why.push(`The system contract is above the maximum ${r.compat_max}.`);
+  if (r.scan_status !== 'scan_pass') why.push('The security scan of this release has not passed.');
+  if (r.scan_status === 'scan_pass' && (!r.fingerprint || !r.scan_result || !r.scanned_at)) why.push('The security scan record has no evidence (fingerprint, result, date).');
+  for (const d of r.depends_on) if (!mpaRels.some((x) => x.card_key === d && x.enabled && x.scan_status === 'scan_pass')) why.push(`Dependency ${d} has no enabled, scanned release.`);
+  return why;
+};
+const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, compatible: why.length === 0, compat_reasons: why }; };
+const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
+const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
+
 export const settingsHandlers = [
   // ------------------------------------------------------------------ currencies (contract 0.15.2775)
   http.get(`${B}/settings/currencies`, () => { const g = guard(); if (g) return g; return HttpResponse.json(curState, tag(curState.version)); }),
@@ -725,6 +760,22 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     curState = { base: b.base as string, list, version: curState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json(curState, tag(curState.version));
+  }),
+  http.get(`${B}/settings/currencies/rates`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ rates: curRates }); }),
+  http.post(`${B}/settings/currencies/rates`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string; rate_date?: string; from?: string; to?: string; rate?: number };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const codes = curState.list.map((r) => r.code);
+    if (!codes.includes(b.from ?? '')) errs.push({ path: '/from', code: 'invalid' });
+    if (!codes.includes(b.to ?? '')) errs.push({ path: '/to', code: 'invalid' });
+    if (b.from && b.from === b.to) errs.push({ path: '/to', code: 'invalid' });
+    if (typeof b.rate !== 'number' || !(b.rate > 0)) errs.push({ path: '/rate', code: 'out_of_range' });
+    if (errs.length) return fields(...errs);
+    const row = { id: `00000000-0000-4000-8000-${String(curRates.length + 1).padStart(12, '0')}`, rate_date: b.rate_date as string, from: b.from as string, to: b.to as string, rate: b.rate as number, reason: (b.reason as string).trim(), created_at: new Date().toISOString(), created_by: { id: 'u-admin', display_name: 'Admin' } };
+    curRates = [row, ...curRates];
+    return HttpResponse.json(row, { status: 201 });
   }),
 
   http.get(`${B}/import-header-aliases`, ({ request }) => {
