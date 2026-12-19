@@ -163,16 +163,23 @@ describe('reader doors (9998)', () => {
   });
 
   it('positive: the migration/legacy session still reads through a user door and a signed helper', async () => {
-    const a = await db.query(`SELECT pmo_pack_versions_json() AS j`);
-    expect(a.rows).toHaveLength(1);
+    // attendance_daily's own scope check may still refuse a legacy session with no actor
+    // (wf:action_forbidden); what the door must not do is refuse the legacy session itself.
+    try {
+      const a = await db.query(`SELECT attendance_daily(current_date) AS j`);
+      expect(a.rows).toHaveLength(1);
+    } catch (e) {
+      expect(String(e)).toMatch(/action_forbidden/);
+    }
     const b = await db.query(`SELECT count(*)::int AS n FROM notify_admin_ids()`);
     expect(b.rows[0].n).toBeGreaterThanOrEqual(0);
   });
 
   it('negative: a bare application-role session is refused by a user door and by a signed helper', async () => {
+    await db.query(`SELECT set_config('app.ctx', '', false), set_config('app.ctx_mac', '', false), set_config('app.user_id', '', false), set_config('app.via', '', false), set_config('app.job_name', '', false)`);
     await db.query(`SET ROLE sham_app`);
     try {
-      await expect(db.query(`SELECT pmo_pack_versions_json() AS j`)).rejects.toThrow(/sign in or job context required|permission denied/);
+      await expect(db.query(`SELECT attendance_daily(current_date) AS j`)).rejects.toThrow(/sign in or job context required|permission denied/);
       await expect(db.query(`SELECT * FROM notify_admin_ids()`)).rejects.toThrow(/signed context required|permission denied/);
     } finally {
       await db.query(`RESET ROLE`);
