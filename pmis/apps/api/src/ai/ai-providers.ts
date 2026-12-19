@@ -1,4 +1,4 @@
-import { createHash, createHmac, createPrivateKey, createSign } from "node:crypto";
+import { createHash, createHmac, createPrivateKey, sign } from "node:crypto";
 
 /**
  * Provider adapters (12411): the wire shapes of every provider the admin can pick in Settings > AI,
@@ -216,11 +216,19 @@ function vertexJwt(sa: ServiceAccount, now: Date): string {
   const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claims = b64url(JSON.stringify({
     iss: `${email[1]}@${email[2]}`, scope: "https://www.googleapis.com/auth/cloud-platform",
-    aud: sa.token_uri || "https://oauth2.googleapis.com/token", iat, exp: iat + 3600,
+    // The audience is Google's token endpoint by construction, never the
+    // credential's token_uri: the assertion is addressed only there, and
+    // vertexAccessToken refuses any other token_uri before minting.
+    aud: "https://oauth2.googleapis.com/token", iat, exp: iat + 3600,
   }));
-  const signer = createSign("RSA-SHA256");
-  signer.update(`${head}.${claims}`);
-  return `${head}.${claims}.${b64url(signer.sign(createPrivateKey(sa.private_key)))}`;
+  const signingInput = `${head}.${claims}`;
+  // RS256 is mandated by Google's OAuth2 JWT-bearer exchange: RSA PKCS#1
+  // v1.5 over SHA-256 of the signing input, signed with the service
+  // account's private key. Nothing here hashes or stores a password; the
+  // private key itself never enters the signed bytes.
+  // codeql[js/insufficient-password-hash] false positive: RS256 JWT signing, not password hashing (see above)
+  const signature = sign("RSA-SHA256", Buffer.from(signingInput, "utf8"), createPrivateKey(sa.private_key));
+  return `${signingInput}.${b64url(signature)}`;
 }
 
 const tokenCache = new Map<string, { token: string; expiresAt: number }>();
