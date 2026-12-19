@@ -50,6 +50,9 @@
 @keyframes mo-popover-out { from { opacity: 1; } to { opacity: 0; transform: scale(0.98); } }
 @keyframes mo-toast-in { from { opacity: 0; transform: translateX(calc(var(--dir-sign, 1) * 24px)); } to { opacity: 1; transform: none; } }
 @keyframes mo-tooltip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+/* MO-3: a drawer slides from the end edge (logical: from the right in LTR, from the left in RTL) with no fade of its content, so a long form never flickers. */
+@keyframes mo-drawer-in { from { transform: translateX(calc(var(--dir-sign, 1) * 100%)); } to { transform: none; } }
+@keyframes mo-drawer-out { from { transform: none; } to { transform: translateX(calc(var(--dir-sign, 1) * 100%)); } }
 @keyframes mo-tab-in { from { opacity: 0; } to { opacity: 1; } }
 .mo-dialog[data-state='open'] { animation: mo-dialog-in var(--motion-panel) var(--ease-spring) both; }
 .mo-dialog[data-state='closed'] { animation: mo-dialog-out calc(var(--motion-panel) * 0.7) var(--ease-exit) both; }
@@ -59,6 +62,8 @@
 .mo-popover[data-state='closed'], .mo-menu[data-state='closed'] { animation: mo-popover-out var(--motion-micro) var(--ease-exit) both; }
 .mo-toast { animation: mo-toast-in var(--motion-panel) var(--ease-spring) both; }
 .mo-tooltip[data-state='delayed-open'], .mo-tooltip[data-state='instant-open'] { animation: mo-tooltip-in var(--motion-micro) var(--ease-standard) both; }
+.mo-drawer[data-state='open'] { animation: mo-drawer-in var(--motion-panel) var(--ease-standard) both; }
+.mo-drawer[data-state='closed'] { animation: mo-drawer-out calc(var(--motion-panel) * 0.8) var(--ease-exit) both; }
 .mo-tab-panel { animation: mo-tab-in var(--motion-micro) var(--ease-standard) both; }
 
 /* On-Air celebration (item 20): falling pieces. Reduced motion below sets every animation to nothing, so the pieces stay out of sight and only the message shows. */
