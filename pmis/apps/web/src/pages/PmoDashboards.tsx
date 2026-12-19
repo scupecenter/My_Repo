@@ -192,10 +192,10 @@ export function PmoDashboardsPage() {
                 ))}
               </ul>
             )}
-            {hubs.data.requests.three_requests !== null && typeof hubs.data.requests.three_requests === 'object' && (
+            {hubs.data.requests && hubs.data.requests.three_requests !== null && typeof hubs.data.requests.three_requests === 'object' && (
               <ul className="space-y-1 text-sm" data-testid="pmo-hub-three-requests">
                 {(['car', 'money', 'letter'] as const).map((k) => {
-                  const r = (hubs.data.requests.three_requests as Record<string, Record<string, unknown>>)[k] ?? {};
+                  const r = (hubs.data.requests!.three_requests as Record<string, Record<string, unknown>>)[k] ?? {};
                   const states = (r.by_state ?? {}) as Record<string, unknown>;
                   return (
                     <li key={k}>
