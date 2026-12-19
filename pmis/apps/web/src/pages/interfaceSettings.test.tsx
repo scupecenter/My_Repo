@@ -134,4 +134,21 @@ describe('Avatar component', () => {
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]!.body).toMatchObject({ sections: { bulk_entry: { approve_selected: false } } });
   });
+
+  it('saves the field_hints switches', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    const puts: { body: unknown }[] = [];
+    server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/ui-features')) puts.push({ body: await request.clone().json() }); });
+    settings();
+    const box = await screen.findByTestId('ui-field_hints-enabled');
+    expect(box).toBeChecked();
+    await u.click(box);
+    await u.click(screen.getByTestId('ui-save'));
+    const dlg = await screen.findByTestId('ui-dialog');
+    await u.type(within(dlg).getByRole('textbox'), 'Switch off');
+    await u.click(within(dlg).getByRole('button', { name: /save|confirm|submit/i }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]!.body).toMatchObject({ sections: { field_hints: { enabled: false } } });
+  });
 });
