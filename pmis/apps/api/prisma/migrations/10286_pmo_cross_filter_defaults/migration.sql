@@ -3,15 +3,20 @@
 -- changeable per scope; the caller's favourite dashboard (pmo_user_prefs) overrides the map. The boards that take part in the
 -- shared cross-filter live in pmo.cross_filter_boards (all PMO boards by default; a board is switched off by removing it).
 -- The shared filter state (project/program/portfolio + time range) travels in the URL and is saved per user as last_filter.
+-- Both settings values carry their policy version inside the value ("version": 1, as pmo.dashboard_templates and
+-- pmo.hub_dashboard do); the readers expose it as policy_version, apart from the If-Match etag returned as version.
+-- The defaults setter accepts the version key back (only 1) and both setters always write it, so a saved value
+-- never loses its version. Disabling cross-filter (enabled false, or a board removed) only stops that board sharing
+-- the filter; reading never widens. Dashboard cards stay live readings from the owning unit; no hand-written number.
 -- A filter only narrows: it never adds rows, and a board the caller cannot open stays hidden.
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('pmo.dashboard_defaults', '{"executive": "portfolio", "pmo": "intelligence", "delivery": "project"}'::jsonb,
+VALUES ('pmo.dashboard_defaults', '{"version": 1, "executive": "portfolio", "pmo": "intelligence", "delivery": "project"}'::jsonb,
         'Default PMO dashboards per role (10286): executive, PMO and delivery map to a board; changed only through admin_set_pmo_dashboard_defaults.', now())
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('pmo.cross_filter_boards', '{"enabled": true, "boards": ["portfolio", "intelligence", "project"]}'::jsonb,
+VALUES ('pmo.cross_filter_boards', '{"version": 1, "enabled": true, "boards": ["portfolio", "intelligence", "project"]}'::jsonb,
         'Boards that take part in the shared cross-filter (10286): all PMO boards by default; changed only through admin_set_pmo_cross_filter_boards.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -59,6 +64,7 @@ BEGIN
   RETURN jsonb_build_object('executive', coalesce(s.value ->> 'executive', 'portfolio'),
     'pmo', coalesce(s.value ->> 'pmo', 'intelligence'),
     'delivery', coalesce(s.value ->> 'delivery', 'project'),
+    'policy_version', coalesce((s.value ->> 'version')::integer, 1),
     'version', public.settings_etag('pmo.dashboard_defaults'),
     'updated_at', s.updated_at, 'updated_by', s.updated_by,
     'can_edit', public.app_actor_is_system_admin());
@@ -75,6 +81,12 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.')));
   END IF;
   FOR role IN SELECT jsonb_object_keys(p_map) LOOP
+    IF role = 'version' THEN
+      IF (p_map ->> 'version') IS DISTINCT FROM '1' THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/version', 'invalid', 'Policy version 1.')));
+      END IF;
+      CONTINUE;
+    END IF;
     IF role NOT IN ('executive', 'pmo', 'delivery') THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/' || role, 'unknown_key', 'Only executive, pmo and delivery.')));
     END IF;
@@ -87,12 +99,12 @@ BEGIN
   PERFORM 1 FROM public.settings WHERE key = 'pmo.dashboard_defaults' FOR UPDATE;
   cur := public.pmo_dashboard_defaults_json();
   IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  UPDATE public.settings SET value = jsonb_build_object('executive', coalesce(p_map ->> 'executive', cur ->> 'executive'),
+  UPDATE public.settings SET value = jsonb_build_object('version', 1, 'executive', coalesce(p_map ->> 'executive', cur ->> 'executive'),
       'pmo', coalesce(p_map ->> 'pmo', cur ->> 'pmo'), 'delivery', coalesce(p_map ->> 'delivery', cur ->> 'delivery')),
     updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.dashboard_defaults';
   PERFORM public.log_audit_write('pmo_dashboard_defaults_update', 'setting', 'pmo.dashboard_defaults',
     cur - 'version' - 'updated_at' - 'updated_by' - 'can_edit',
-    jsonb_build_object('executive', coalesce(p_map ->> 'executive', cur ->> 'executive'),
+    jsonb_build_object('version', 1, 'executive', coalesce(p_map ->> 'executive', cur ->> 'executive'),
       'pmo', coalesce(p_map ->> 'pmo', cur ->> 'pmo'), 'delivery', coalesce(p_map ->> 'delivery', cur ->> 'delivery')), btrim(p_reason));
   RETURN public.pmo_dashboard_defaults_json();
 END $$;
@@ -105,6 +117,7 @@ BEGIN
   SELECT * INTO s FROM public.settings WHERE key = 'pmo.cross_filter_boards';
   RETURN jsonb_build_object('enabled', coalesce((s.value ->> 'enabled')::boolean, true),
     'boards', coalesce(s.value -> 'boards', '["portfolio", "intelligence", "project"]'::jsonb),
+    'policy_version', coalesce((s.value ->> 'version')::integer, 1),
     'version', public.settings_etag('pmo.cross_filter_boards'),
     'updated_at', s.updated_at, 'updated_by', s.updated_by,
     'can_edit', public.app_actor_is_system_admin());
@@ -129,11 +142,11 @@ BEGIN
   PERFORM 1 FROM public.settings WHERE key = 'pmo.cross_filter_boards' FOR UPDATE;
   cur := public.pmo_cross_filter_boards_json();
   IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  UPDATE public.settings SET value = jsonb_build_object('enabled', p_enabled, 'boards', to_jsonb(coalesce(p_boards, ARRAY[]::text[]))),
+  UPDATE public.settings SET value = jsonb_build_object('version', 1, 'enabled', p_enabled, 'boards', to_jsonb(coalesce(p_boards, ARRAY[]::text[]))),
     updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.cross_filter_boards';
   PERFORM public.log_audit_write('pmo_cross_filter_boards_update', 'setting', 'pmo.cross_filter_boards',
     cur - 'version' - 'updated_at' - 'updated_by' - 'can_edit',
-    jsonb_build_object('enabled', p_enabled, 'boards', to_jsonb(coalesce(p_boards, ARRAY[]::text[]))), btrim(p_reason));
+    jsonb_build_object('version', 1, 'enabled', p_enabled, 'boards', to_jsonb(coalesce(p_boards, ARRAY[]::text[]))), btrim(p_reason));
   RETURN public.pmo_cross_filter_boards_json();
 END $$;
 
