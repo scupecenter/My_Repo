@@ -33,7 +33,17 @@ export function SiteHealthWeights() {
   const nums = Object.fromEntries(KEYS.map((k) => [k, cur[k] === "" ? NaN : Number(cur[k])])) as Record<K, number>;
   const invalid = weightsInvalid(nums);
   const changed = KEYS.some((k) => nums[k] !== s[k]);
-  const body = { ...nums, reason: "" };
+  const save = (reason: string, done: (ok: boolean) => void) =>
+    set.mutate(
+      { version: s.version, body: { ...nums, reason } },
+      {
+        onSuccess: () => {
+          setDraft(null);
+          done(true);
+        },
+        onError: () => done(false),
+      },
+    );
   return (
     <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="site-health-weights">
       <legend className="px-1 text-sm font-semibold">{t("siteHealthWeights.title")}</legend>
@@ -60,20 +70,7 @@ export function SiteHealthWeights() {
         dirty={draft !== null && changed && !invalid}
         needsReason
         label={t("ui.guard_settings")}
-        onSave={(reason) =>
-          new Promise<boolean>((res) =>
-            set.mutate(
-              { version: s.version, body: { ...nums, reason } },
-              {
-                onSuccess: () => {
-                  setDraft(null);
-                  res(true);
-                },
-                onError: () => res(false),
-              },
-            )
-          )
-        }
+        onSave={(reason) => new Promise<boolean>((res) => save(reason, res))}
       />
       {invalid && <p className="text-sm text-lateInk" data-testid="site-health-weights-invalid">{t("siteHealthWeights.invalid")}</p>}
       <button className="btn btn-accent" data-testid="site-health-weights-save" disabled={!draft || !changed || invalid} onClick={() => setOpen(true)}>
@@ -88,16 +85,12 @@ export function SiteHealthWeights() {
           busy={set.isPending}
           error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) =>
-            set.mutate(
-              { version: s.version, body: { ...body, reason } },
-              {
-                onSuccess: () => {
-                  toast(t("settings.audited"));
-                  setOpen(false);
-                  setDraft(null);
-                },
-              },
-            )
+            save(reason, (ok) => {
+              if (ok) {
+                toast(t("settings.audited"));
+                setOpen(false);
+              }
+            })
           }
         />
       )}

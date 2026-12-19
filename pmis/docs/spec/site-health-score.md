@@ -18,7 +18,7 @@ Tests
 
 # feat(dashboard): site health score, one score and colour per site (migration 0884, contract 0.15.0884)
 
-Status: BUILT in PR #591. Product: Sham PMIS.
+Status: BUILT in PR #591. Product: Sham EPM.
 
 Draft. Site health score: one score (0 to 100) and a colour per site. Migration 0884 (mirror db/sql/884), contract 0.15.0884. Numbers re-checked free against live main and all open PRs and branches at 13:30.
 
