@@ -71,7 +71,8 @@ describe('activation settings', () => {
   });
 
   it('refuses to store a garbage vendor key while disabled and to wipe a missing language', async () => {
-    const emptyDb = { tx: { $queryRaw: async () => [{ j: { value: { items: [] }, version: 0 } }] } };
+    const emptyDb = { rawDoorJ: async () => ({ value: { items: [] }, version: 0 }),
+      doorJ: async () => ({ value: { items: [] }, version: 0 }) };
     const service = new ActivationService(
       emptyDb as never,
       { requireAdmin: async () => undefined } as never,
