@@ -16,6 +16,28 @@ BEGIN
       ADD COLUMN IF NOT EXISTS responsible_ref text,
       ADD COLUMN IF NOT EXISTS due_date date;
     CREATE INDEX IF NOT EXISTS wiki_pages_pmo_project_ref_idx ON public.wiki_pages (project_ref);
+    -- Mandatory linkage is enforced, not just carried: either the whole
+    -- project + plan item + unified request + responsible + due date set is
+    -- present and non-blank, or none of it is. A partial linkage is refused
+    -- by the database on every write path. Existing rows carry all-NULL
+    -- linkage (the columns are new here), so this cannot fail on them.
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_constraint
+       WHERE conname = 'wiki_pages_pmo_linkage_check'
+         AND conrelid = 'public.wiki_pages'::regclass
+    ) THEN
+      ALTER TABLE public.wiki_pages
+        ADD CONSTRAINT wiki_pages_pmo_linkage_check CHECK (
+          (project_ref IS NULL AND plan_item_ref IS NULL
+           AND pmo_request_ref IS NULL AND responsible_ref IS NULL
+           AND due_date IS NULL)
+          OR (project_ref IS NOT NULL AND length(btrim(project_ref)) > 0
+           AND plan_item_ref IS NOT NULL AND length(btrim(plan_item_ref)) > 0
+           AND pmo_request_ref IS NOT NULL AND length(btrim(pmo_request_ref)) > 0
+           AND responsible_ref IS NOT NULL AND length(btrim(responsible_ref)) > 0
+           AND due_date IS NOT NULL)
+        );
+    END IF;
     COMMENT ON TABLE public.wiki_pages IS 'PMO register unification (decision 397): one central PMO-owned register, two perspectives (PMO all allowed, project only its own, filtered server- and database-side); mandatory project/plan/request/responsible/due linkage; no per-project copy.';
   END IF;
 END $$;

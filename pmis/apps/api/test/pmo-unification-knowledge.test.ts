@@ -39,6 +39,47 @@ describe('PMO unification forms, media and knowledge (12634)', () => {
       );
       expect(c.rows).toHaveLength(5);
     }
-    expect(present.rows.length).toBeGreaterThanOrEqual(0);
+    // wiki_pages exists on any base that carries migration 4250; the guarded
+    // no-op case is only for a stacked base that predates it.
+    if (present.rows.length) {
+      const con = await db.query(
+        `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
+          WHERE conname = 'wiki_pages_pmo_linkage_check'
+            AND conrelid = 'public.wiki_pages'::regclass`,
+      );
+      expect(con.rows).toHaveLength(1);
+      for (const col of ['project_ref', 'plan_item_ref', 'pmo_request_ref', 'responsible_ref', 'due_date']) {
+        expect(con.rows[0].def).toContain(col);
+      }
+    }
+  });
+
+  it('refuses a partial mandatory linkage and accepts a complete one', async () => {
+    const present = await db.query(
+      `SELECT 1 FROM information_schema.tables
+        WHERE table_schema = 'public' AND table_name = 'wiki_pages'`,
+    );
+    if (!present.rows.length) return; // stacked base predating 4250: guarded no-op
+    await db.query('BEGIN');
+    try {
+      await expect(
+        db.query(
+          `INSERT INTO public.wiki_pages (team, title, slug, project_ref)
+           VALUES ('pmo-test', 'partial linkage', 'pmo-partial-linkage-test', 'P-1')`,
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+      await db.query('ROLLBACK');
+      await db.query('BEGIN');
+      const ok = await db.query(
+        `INSERT INTO public.wiki_pages
+           (team, title, slug, project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date)
+         VALUES ('pmo-test', 'complete linkage', 'pmo-complete-linkage-test',
+                 'P-1', 'PLAN-1', 'REQ-1', 'RESP-1', DATE '2027-01-31')
+         RETURNING id`,
+      );
+      expect(ok.rows).toHaveLength(1);
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 });

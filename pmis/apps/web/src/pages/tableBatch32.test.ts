@@ -16,3 +16,17 @@ describe('table batch 32 uses StandardTable', () => {
     });
   }
 });
+
+describe('library forms count is filtered-of-total, not results-as-total', () => {
+  it('Forms passes the unfiltered total and the filtered count', () => {
+    const src = readFileSync(join(__dirname, 'library/Forms.tsx'), 'utf8');
+    expect(src).toContain('total={all.length}');
+    expect(src).toContain('filteredTotal={items.length}');
+  });
+
+  it('StandardTable prefers filteredTotal and keeps the client-filter default', () => {
+    const src = readFileSync(join(__dirname, '../components/StandardTable.tsx'), 'utf8');
+    expect(src).toContain('filteredTotal?: number');
+    expect(src).toContain('filtered={filteredTotal ?? (needle ? shown.length : total ?? rows.length)}');
+  });
+});
