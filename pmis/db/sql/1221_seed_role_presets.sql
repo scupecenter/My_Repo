@@ -87,6 +87,10 @@ GRANT EXECUTE ON FUNCTION pmo_financial_advisor_ids() TO pmis_definer;
 -- no region is covered only by an all-regions assignment; an unknown or
 -- null project covers nobody. The disbursement door (carrier B) must call
 -- the project form, never the unscoped form, before giving project money.
+-- public.projects is created by 2640, after 1221 in lexical migration order,
+-- so this body is created without validation (12083 pattern); the full test
+-- suite exercises it after all migrations are applied.
+SET check_function_bodies = off;
 CREATE OR REPLACE FUNCTION pmo_financial_advisor_ids(p_project uuid) RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT DISTINCT a.user_id FROM public.user_role_assignments a
@@ -99,6 +103,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     AND (a.all_modules OR EXISTS (SELECT 1 FROM public.user_role_assignment_modules m
                                    WHERE m.assignment_id = a.id AND m.module_key = 'financial_advances'))
 $$;
+SET check_function_bodies = on;
 REVOKE ALL ON FUNCTION pmo_financial_advisor_ids(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION pmo_financial_advisor_ids(uuid) TO pmis_definer;
 
@@ -151,7 +156,12 @@ DO $$ BEGIN
     ALTER FUNCTION public.pmo_assert_financial_advisor(uuid) OWNER TO pmis_definer;
     ALTER FUNCTION public.pmo_assert_financial_advisor(uuid, uuid) OWNER TO pmis_definer;
     GRANT SELECT ON public.user_role_assignments, public.user_role_assignment_regions,
-      public.user_role_assignment_modules, public.roles, public.users, public.projects TO pmis_definer;
+      public.user_role_assignment_modules, public.roles, public.users TO pmis_definer;
+    -- public.projects arrives in 2640 (lexical order), which grants the
+    -- definers SELECT on it; grant here only where it already exists.
+    IF to_regclass('public.projects') IS NOT NULL THEN
+      EXECUTE 'GRANT SELECT ON public.projects TO pmis_definer';
+    END IF;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
     GRANT EXECUTE ON FUNCTION public.pmo_financial_advisor_ids() TO sham_definer;
@@ -159,6 +169,11 @@ DO $$ BEGIN
     GRANT EXECUTE ON FUNCTION public.pmo_assert_financial_advisor(uuid) TO sham_definer;
     GRANT EXECUTE ON FUNCTION public.pmo_assert_financial_advisor(uuid, uuid) TO sham_definer;
     GRANT SELECT ON public.user_role_assignments, public.user_role_assignment_regions,
-      public.user_role_assignment_modules, public.roles, public.users, public.projects TO sham_definer;
+      public.user_role_assignment_modules, public.roles, public.users TO sham_definer;
+    -- public.projects arrives in 2640 (lexical order), which grants the
+    -- definers SELECT on it; grant here only where it already exists.
+    IF to_regclass('public.projects') IS NOT NULL THEN
+      EXECUTE 'GRANT SELECT ON public.projects TO sham_definer';
+    END IF;
   END IF;
 END $$;
