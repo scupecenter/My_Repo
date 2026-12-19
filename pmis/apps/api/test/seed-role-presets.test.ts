@@ -69,21 +69,21 @@ describe("seeded role presets", () => {
 
   it("holder door: active advisor passes; expired assignment and suspended holder are refused", async () => {
     const role = (await db.query(`SELECT id FROM roles WHERE code = 'FIN_ADVISOR'`)).rows[0].id;
-    const holder = await makeUser(db, { assigned: false });
-    const expired = await makeUser(db, { assigned: false });
+    const holder = await makeUser(db, { assigned: false, status: "active" });
+    const expired = await makeUser(db, { assigned: false, status: "active" });
     const suspended = await makeUser(db, { assigned: false, status: "suspended" });
     const ids = [holder.id, expired.id, suspended.id];
     try {
       await db.query(
-        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, valid_from) VALUES ($1, $2, 'view', now() - interval '1 day')`,
+        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, all_modules, valid_from) VALUES ($1, $2, 'view', true, true, now() - interval '1 day')`,
         [holder.id, role],
       );
       await db.query(
-        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, valid_from, valid_to) VALUES ($1, $2, 'view', now() - interval '2 days', now() - interval '1 day')`,
+        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, all_modules, valid_from, valid_to) VALUES ($1, $2, 'view', true, true, now() - interval '2 days', now() - interval '1 day')`,
         [expired.id, role],
       );
       await db.query(
-        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, valid_from) VALUES ($1, $2, 'view', now() - interval '1 day')`,
+        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, all_modules, valid_from) VALUES ($1, $2, 'view', true, true, now() - interval '1 day')`,
         [suspended.id, role],
       );
       const listed = (await db.query(`SELECT pmo_financial_advisor_ids() AS id`)).rows.map((x) => x.id);
@@ -100,6 +100,57 @@ describe("seeded role presets", () => {
     } finally {
       await db.query(`DELETE FROM user_role_assignments WHERE user_id = ANY($1::uuid[])`, [ids]);
       await db.query(`DELETE FROM users WHERE id = ANY($1::uuid[])`, [ids]);
+    }
+  });
+
+  it("two projects: region-scoped advisor passes project A and is refused for project B; money module required", async () => {
+    const role = (await db.query(`SELECT id FROM roles WHERE code = 'FIN_ADVISOR'`)).rows[0].id;
+    const scoped = await makeUser(db, { assigned: false, status: "active" });
+    const sitesOnly = await makeUser(db, { assigned: false, status: "active" });
+    const tag = Date.now().toString(36).toUpperCase();
+    const projA = (await db.query(`INSERT INTO projects (code, name_en, region_id) VALUES ($1, 'advisor A', 1) RETURNING id`, [`FA${tag}`])).rows[0].id;
+    const projB = (await db.query(`INSERT INTO projects (code, name_en, region_id) VALUES ($1, 'advisor B', 2) RETURNING id`, [`FB${tag}`])).rows[0].id;
+    try {
+      // Region 1 + financial_advances only (deferred scope check runs at COMMIT).
+      await db.query("BEGIN");
+      const a1 = (await db.query(
+        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, valid_from) VALUES ($1, $2, 'view', now() - interval '1 day') RETURNING id`,
+        [scoped.id, role],
+      )).rows[0].id;
+      await db.query(`INSERT INTO user_role_assignment_regions (assignment_id, region_id) VALUES ($1, 1)`, [a1]);
+      await db.query(`INSERT INTO user_role_assignment_modules (assignment_id, module_key) VALUES ($1, 'financial_advances')`, [a1]);
+      await db.query("COMMIT");
+      // All regions but the sites module only: not a money holder anywhere.
+      await db.query("BEGIN");
+      const a2 = (await db.query(
+        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, valid_from) VALUES ($1, $2, 'view', true, now() - interval '1 day') RETURNING id`,
+        [sitesOnly.id, role],
+      )).rows[0].id;
+      await db.query(`INSERT INTO user_role_assignment_modules (assignment_id, module_key) VALUES ($1, 'sites')`, [a2]);
+      await db.query("COMMIT");
+
+      const idsA = (await db.query(`SELECT pmo_financial_advisor_ids($1::uuid) AS id`, [projA])).rows.map((x) => x.id);
+      const idsB = (await db.query(`SELECT pmo_financial_advisor_ids($1::uuid) AS id`, [projB])).rows.map((x) => x.id);
+      expect(idsA).toContain(scoped.id);
+      expect(idsB).not.toContain(scoped.id);
+      expect(idsA).not.toContain(sitesOnly.id);
+      const listed = (await db.query(`SELECT pmo_financial_advisor_ids() AS id`)).rows.map((x) => x.id);
+      expect(listed).toContain(scoped.id);
+      expect(listed).not.toContain(sitesOnly.id);
+      await db.query(`SELECT pmo_assert_financial_advisor($1::uuid, $2::uuid)`, [scoped.id, projA]);
+      await expect(db.query(`SELECT pmo_assert_financial_advisor($1::uuid, $2::uuid)`, [scoped.id, projB])).rejects.toThrow(
+        /only the PMO Financial Advisor for this project/,
+      );
+      await expect(db.query(`SELECT pmo_assert_financial_advisor($1::uuid, NULL::uuid)`, [scoped.id])).rejects.toThrow(
+        /only the PMO Financial Advisor for this project/,
+      );
+      await expect(db.query(`SELECT pmo_assert_financial_advisor($1::uuid, $2::uuid)`, [sitesOnly.id, projA])).rejects.toThrow(
+        /only the PMO Financial Advisor for this project/,
+      );
+    } finally {
+      await db.query(`DELETE FROM user_role_assignments WHERE user_id = ANY($1::uuid[])`, [[scoped.id, sitesOnly.id]]);
+      await db.query(`DELETE FROM users WHERE id = ANY($1::uuid[])`, [[scoped.id, sitesOnly.id]]);
+      await db.query(`DELETE FROM projects WHERE id = ANY($1::uuid[])`, [[projA, projB]]);
     }
   });
 
