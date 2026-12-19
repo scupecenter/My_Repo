@@ -912,7 +912,9 @@
       "manual_review": "Manual review",
       "server_wins": "Server wins",
       "client_wins": "Device wins",
-      "last_write_wins": "Last write wins"
+      "last_write_wins": "Last write wins",
+      "automatic": "Automatic",
+      "manual": "Manual"
     },
     "f": {
       "server": {
@@ -1011,7 +1013,13 @@
         "apnsEnabled": "APNs for iOS (off by default)",
         "apnsSandbox": "APNs sandbox environment",
         "apnsTeamId": "APNs team id",
-        "apnsKeyId": "APNs key id"
+        "apnsKeyId": "APNs key id",
+        "googleServices": {
+          "configured": "google-services.json stored sealed",
+          "packageName": "google-services package name",
+          "projectId": "google-services Firebase project",
+          "uploadedAt": "google-services entered at"
+        }
       },
       "capture": {
         "gpsStampRequired": "GPS stamp required on capture",
@@ -1091,8 +1099,64 @@
         "marketplace": {
           "androidState": "Android marketplace card state",
           "iosState": "iOS marketplace card state"
+        },
+        "ios": {
+          "certificate": {
+            "configured": "iOS certificate stored sealed",
+            "expiresAt": "iOS certificate expiry",
+            "fingerprint": "iOS certificate fingerprint (SHA-256)",
+            "uploadedAt": "iOS certificate entered at"
+          },
+          "provisioningProfile": {
+            "configured": "Provisioning profile stored sealed",
+            "expiresAt": "Provisioning profile expiry",
+            "name": "Provisioning profile name",
+            "uploadedAt": "Provisioning profile entered at"
+          },
+          "signingEnabled": "iOS release signing",
+          "signingStyle": "iOS signing style",
+          "teamId": "Apple team ID"
         }
       }
+    },
+    "iossign": {
+      "cert_file": "Certificate file",
+      "cert_password": "Certificate password",
+      "cert_title": "Distribution certificate (.p12)",
+      "note": "Enter the distribution certificate and provisioning profile once here. They are stored sealed and reused for every signed iOS build. With nothing stored, the iOS file stays the unsigned test build.",
+      "profile_file": "Provisioning profile file (.mobileprovision)",
+      "profile_title": "Provisioning profile",
+      "reason": "Reason",
+      "reason_required": "Enter a reason first.",
+      "required": "Choose the file (and password) first.",
+      "success": "Saved. The stored material is sealed and will not be shown.",
+      "title": "iOS release signing"
+    },
+    "pushkeys": {
+      "apns_file": "APNs key file",
+      "apns_note": "The Apple push key file. Team ID and Key ID are set in the notifications fields above.",
+      "apns_paste": "Or paste the APNs key",
+      "apns_title": "APNs key (.p8)",
+      "clear": "Clear stored",
+      "configured_no": "Not configured",
+      "configured_yes": "Configured",
+      "fcm_file": "FCM service-account file",
+      "fcm_note": "The Firebase service-account JSON the server uses to send Android push.",
+      "fcm_paste": "Or paste the FCM service-account JSON",
+      "fcm_title": "FCM service account (JSON)",
+      "file_error": "The file could not be read.",
+      "google_file": "google-services.json file",
+      "google_note": "The Android client file from the Firebase project. Stored sealed and injected into every Android build.",
+      "google_paste": "Or paste google-services.json",
+      "google_title": "google-services.json",
+      "note": "Enter each item once here. It is stored sealed on the server and reused by the push sender and every build. Stored values are never shown back.",
+      "reason": "Reason",
+      "reason_required": "Enter a reason first.",
+      "required": "Choose a file or paste the value first.",
+      "save": "Save sealed",
+      "saving": "Saving…",
+      "success": "Saved. The stored value is sealed and will not be shown.",
+      "title": "Push keys and Android client file"
     }
   },
   "route": {

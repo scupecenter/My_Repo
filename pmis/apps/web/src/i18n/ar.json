@@ -920,7 +920,9 @@
       "manual_review": "مراجعة يدوية",
       "server_wins": "نسخة الخادم تسود",
       "client_wins": "نسخة الجهاز تسود",
-      "last_write_wins": "آخر كتابة تسود"
+      "last_write_wins": "آخر كتابة تسود",
+      "automatic": "تلقائي",
+      "manual": "يدوي"
     },
     "f": {
       "server": {
@@ -1019,7 +1021,13 @@
         "apnsEnabled": "APNs لآيفون (مغلق افتراضيًا)",
         "apnsSandbox": "بيئة APNs التجريبية",
         "apnsTeamId": "معرف فريق APNs",
-        "apnsKeyId": "معرف مفتاح APNs"
+        "apnsKeyId": "معرف مفتاح APNs",
+        "googleServices": {
+          "configured": "ملف google-services.json مخزن مختومًا",
+          "packageName": "اسم حزمة google-services",
+          "projectId": "مشروع Firebase في google-services",
+          "uploadedAt": "وقت إدخال google-services"
+        }
       },
       "capture": {
         "gpsStampRequired": "اشتراط ختم الموقع عند الالتقاط",
@@ -1099,8 +1107,64 @@
         "marketplace": {
           "androidState": "حالة بطاقة سوق أندرويد",
           "iosState": "حالة بطاقة سوق iOS"
+        },
+        "ios": {
+          "certificate": {
+            "configured": "شهادة iOS مخزنة مختومة",
+            "expiresAt": "انتهاء شهادة iOS",
+            "fingerprint": "بصمة شهادة iOS (SHA-256)",
+            "uploadedAt": "وقت إدخال شهادة iOS"
+          },
+          "provisioningProfile": {
+            "configured": "ملف التجهيز مخزن مختومًا",
+            "expiresAt": "انتهاء ملف التجهيز",
+            "name": "اسم ملف التجهيز",
+            "uploadedAt": "وقت إدخال ملف التجهيز"
+          },
+          "signingEnabled": "توقيع إصدار iOS",
+          "signingStyle": "أسلوب توقيع iOS",
+          "teamId": "معرف فريق Apple"
         }
       }
+    },
+    "iossign": {
+      "cert_file": "ملف الشهادة",
+      "cert_password": "كلمة مرور الشهادة",
+      "cert_title": "شهادة التوزيع ‏(.p12)",
+      "note": "أدخل شهادة التوزيع وملف التجهيز مرة واحدة هنا. يُخزنان مختومين ويُعاد استخدامهما في كل بناء iOS موقع. دون تخزين يبقى ملف iOS بناءً تجريبيًا غير موقع.",
+      "profile_file": "ملف التجهيز ‏(.mobileprovision)",
+      "profile_title": "ملف التجهيز",
+      "reason": "السبب",
+      "reason_required": "أدخل السبب أولًا.",
+      "required": "اختر الملف (وكلمة المرور) أولًا.",
+      "success": "تم الحفظ. المادة المخزنة مختومة ولن تُعرض.",
+      "title": "توقيع إصدار iOS"
+    },
+    "pushkeys": {
+      "apns_file": "ملف مفتاح APNs",
+      "apns_note": "ملف مفتاح دفع Apple. معرف الفريق ومعرف المفتاح يُضبطان في حقول الإشعارات أعلاه.",
+      "apns_paste": "أو الصق مفتاح APNs",
+      "apns_title": "مفتاح APNs ‏(.p8)",
+      "clear": "مسح المخزن",
+      "configured_no": "غير مهيأ",
+      "configured_yes": "مهيأ",
+      "fcm_file": "ملف حساب خدمة FCM",
+      "fcm_note": "ملف JSON لحساب خدمة Firebase الذي يستخدمه الخادم لإرسال دفع أندرويد.",
+      "fcm_paste": "أو الصق JSON حساب خدمة FCM",
+      "fcm_title": "حساب خدمة FCM ‏(JSON)",
+      "file_error": "تعذر قراءة الملف.",
+      "google_file": "ملف google-services.json",
+      "google_note": "ملف عميل أندرويد من مشروع Firebase. يُخزن مختومًا ويُحقن في كل بناء أندرويد.",
+      "google_paste": "أو الصق google-services.json",
+      "google_title": "google-services.json",
+      "note": "أدخل كل عنصر مرة واحدة هنا. يُخزن مختومًا على الخادم ويُعاد استخدامه في مرسل الدفع وكل بناء. القيم المخزنة لا تُعرض أبدًا.",
+      "reason": "السبب",
+      "reason_required": "أدخل السبب أولًا.",
+      "required": "اختر ملفًا أو الصق القيمة أولًا.",
+      "save": "حفظ مختومًا",
+      "saving": "جارٍ الحفظ…",
+      "success": "تم الحفظ. القيمة المخزنة مختومة ولن تُعرض.",
+      "title": "مفاتيح الدفع وملف عميل أندرويد"
     }
   },
   "route": {

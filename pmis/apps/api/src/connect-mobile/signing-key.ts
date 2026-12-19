@@ -44,6 +44,8 @@ export interface InspectedKeystore {
   serialNumber: string;
   /** The friendlyName inside the bundle, when openssl reports one and it fits the alias form. */
   alias: string | null;
+  /** Certificate expiry (X509Certificate.validTo, ISO). */
+  validTo: string;
 }
 
 /** The alias form the settings contract and the record door accept: letters, digits, dot, dash, underscore. */
@@ -166,6 +168,7 @@ export async function inspectKeystore(buffer: Buffer, password: string): Promise
       fingerprint: cert.fingerprint256,
       serialNumber: cert.serialNumber,
       alias: friendly !== null && SIGNING_KEY_ALIAS.test(friendly) ? friendly : null,
+      validTo: new Date(cert.validTo).toISOString(),
     };
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);

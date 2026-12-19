@@ -114,6 +114,12 @@ const settingsContract = z.object({
     pushEnabled: z.boolean(),
     fcmEnabled: z.boolean(),
     fcmProjectId: z.string().trim().max(64),
+    googleServices: z.object({
+      configured: z.boolean(),
+      projectId: z.string().trim().max(64),
+      packageName: z.string().trim().max(128),
+      uploadedAt: z.string().trim().max(64),
+    }).strict(),
     apnsEnabled: z.boolean(),
     apnsSandbox: z.boolean(),
     apnsTeamId: z.string().trim().max(32),
@@ -192,6 +198,23 @@ const settingsContract = z.object({
         source: z.enum(['', 'generated', 'imported']),
         persisted: z.boolean(),
         persistedAt: z.string().trim().max(64),
+      }).strict(),
+    }).strict(),
+    ios: z.object({
+      signingEnabled: z.boolean(),
+      teamId: z.string().trim().max(32),
+      signingStyle: z.enum(['manual', 'automatic']),
+      certificate: z.object({
+        configured: z.boolean(),
+        fingerprint: z.string().trim().max(200),
+        expiresAt: z.string().trim().max(64),
+        uploadedAt: z.string().trim().max(64),
+      }).strict(),
+      provisioningProfile: z.object({
+        configured: z.boolean(),
+        name: z.string().trim().max(256),
+        expiresAt: z.string().trim().max(64),
+        uploadedAt: z.string().trim().max(64),
       }).strict(),
     }).strict(),
     version: z.object({
@@ -274,6 +297,21 @@ const pushKeyBody = z.object({
   provider: z.enum(['apns', 'fcm']),
   /** The key as entered by the admin, or null to clear it. Sealed before storage; never returned. */
   key: z.string().min(20).max(20000).nullable(),
+  reason: z.string().trim().min(3).max(500),
+}).strict();
+
+const googleServicesBody = z.object({
+  /** The google-services.json file content as entered by the admin, or null to clear it. Sealed; never returned. */
+  google_services_json: z.string().min(20).max(100000).nullable(),
+  reason: z.string().trim().min(3).max(500),
+}).strict();
+
+const iosSigningBody = z.object({
+  /** Base64 .p12 distribution certificate, null to clear, absent to leave unchanged. Sealed with its password. */
+  certificate_base64: z.string().min(20).max(200000).nullable().optional(),
+  certificate_password: z.string().min(1).max(200).optional(),
+  /** Base64 .mobileprovision profile, null to clear, absent to leave unchanged. */
+  provisioning_profile_base64: z.string().min(20).max(200000).nullable().optional(),
   reason: z.string().trim().min(3).max(500),
 }).strict();
 
@@ -425,6 +463,111 @@ export class ConnectMobileService {
     }
     await this.call<Record<string, unknown>>(
       Prisma.sql`SELECT mobile_push_key_set(${b.provider}::text, ${sealed}::text, ${b.reason}::text) AS r`);
+    return this.pushKeysState();
+  }
+
+
+  /**
+   * Enter (or clear) google-services.json from the settings screen: the
+   * Android client file is validated (Firebase project + package), sealed,
+   * and its non-secret metadata recorded in the settings contract, so the
+   * admin enters data and activates — no CI secret is sealed by hand.
+   */
+  async setGoogleServices(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(googleServicesBody, raw);
+    await this.stepUp.require(auth);
+    let sealed: string | null = null;
+    let metadata: Record<string, unknown> = { configured: false, projectId: '', packageName: '', uploadedAt: '' };
+    if (b.google_services_json !== null) {
+      let projectId = '';
+      let packageName = '';
+      try {
+        const doc = JSON.parse(b.google_services_json) as {
+          project_info?: { project_id?: unknown };
+          client?: Array<{ client_info?: { android_client_info?: { package_name?: unknown } } }>;
+        };
+        projectId = typeof doc.project_info?.project_id === 'string' ? doc.project_info.project_id.trim() : '';
+        const pkg = doc.client?.[0]?.client_info?.android_client_info?.package_name;
+        packageName = typeof pkg === 'string' ? pkg.trim() : '';
+      } catch { /* handled below */ }
+      if (projectId === '' || packageName === '') {
+        throw new ProblemException(422, 'validation_failed', {
+          detail: 'google-services.json is the Android client file from the Firebase project (project_info.project_id and the client package_name).',
+          errors: [{ path: '/google_services_json', code: 'invalid', message: 'google-services.json must carry project_info.project_id and a client package_name.' }],
+        });
+      }
+      sealed = sealPushKey(this.config.totpEncKey, 'google_services', b.google_services_json.trim());
+      metadata = { configured: true, projectId, packageName, uploadedAt: new Date().toISOString() };
+    }
+    await this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT mobile_build_secret_set(${'google_services'}::text, ${sealed}::text,
+        ${JSON.stringify(metadata)}::jsonb, ${b.reason}::text) AS r`);
+    return this.pushKeysState();
+  }
+
+  /**
+   * Enter (or clear) the iOS distribution certificate and provisioning
+   * profile from the settings screen, like the Android signing key: each is
+   * validated, sealed, and its non-secret metadata recorded in the settings
+   * contract. With nothing stored the iOS build stays the unsigned test file.
+   */
+  async setIosSigning(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(iosSigningBody, raw);
+    await this.stepUp.require(auth);
+    if (b.certificate_base64 !== undefined) {
+      let sealed: string | null = null;
+      let metadata: Record<string, unknown> = { configured: false, fingerprint: '', expiresAt: '', uploadedAt: '' };
+      if (b.certificate_base64 !== null) {
+        if (!b.certificate_password) {
+          throw new ProblemException(422, 'validation_failed', {
+            detail: 'The iOS certificate password is required with the certificate file.',
+            errors: [{ path: '/certificate_password', code: 'invalid', message: 'Enter the certificate password.' }],
+          });
+        }
+        const buffer = Buffer.from(b.certificate_base64, 'base64');
+        let inspected;
+        try {
+          inspected = await inspectKeystore(buffer, b.certificate_password);
+        } catch (e) {
+          throw new ProblemException(422, 'validation_failed', {
+            detail: e instanceof Error ? e.message : 'The certificate could not be opened.',
+            errors: [{ path: '/certificate_base64', code: 'invalid', message: 'The certificate could not be opened with that password.' }],
+          });
+        }
+        sealed = sealPushKey(
+          this.config.totpEncKey, 'ios_certificate',
+          JSON.stringify({ certificate_base64: b.certificate_base64, password: b.certificate_password }),
+        );
+        metadata = {
+          configured: true, fingerprint: inspected.fingerprint,
+          expiresAt: inspected.validTo, uploadedAt: new Date().toISOString(),
+        };
+      }
+      await this.call<Record<string, unknown>>(Prisma.sql`
+        SELECT mobile_build_secret_set(${'ios_certificate'}::text, ${sealed}::text,
+          ${JSON.stringify(metadata)}::jsonb, ${b.reason}::text) AS r`);
+    }
+    if (b.provisioning_profile_base64 !== undefined) {
+      let sealed: string | null = null;
+      let metadata: Record<string, unknown> = { configured: false, name: '', expiresAt: '', uploadedAt: '' };
+      if (b.provisioning_profile_base64 !== null) {
+        const buffer = Buffer.from(b.provisioning_profile_base64, 'base64');
+        const text = buffer.toString('latin1');
+        const name = text.match(/<key>Name<\/key>\s*<string>([^<]{1,256})<\/string>/)?.[1]?.trim() ?? '';
+        const expires = text.match(/<key>ExpirationDate<\/key>\s*<date>([^<]{1,64})<\/date>/)?.[1]?.trim() ?? '';
+        if (!text.includes('<plist') || name === '') {
+          throw new ProblemException(422, 'validation_failed', {
+            detail: 'The provisioning profile is the .mobileprovision file for this app.',
+            errors: [{ path: '/provisioning_profile_base64', code: 'invalid', message: 'That file is not a provisioning profile (.mobileprovision).' }],
+          });
+        }
+        sealed = sealPushKey(this.config.totpEncKey, 'ios_profile', b.provisioning_profile_base64);
+        metadata = { configured: true, name, expiresAt: expires, uploadedAt: new Date().toISOString() };
+      }
+      await this.call<Record<string, unknown>>(Prisma.sql`
+        SELECT mobile_build_secret_set(${'ios_profile'}::text, ${sealed}::text,
+          ${JSON.stringify(metadata)}::jsonb, ${b.reason}::text) AS r`);
+    }
     return this.pushKeysState();
   }
 

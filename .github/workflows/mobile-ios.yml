@@ -1,10 +1,14 @@
-# Connect Mobile iOS build (unsigned).
+# Connect Mobile iOS build.
 # Builds the Capacitor iOS app from pmis/apps/web on a macOS runner and
-# uploads the unsigned .app packaged as an unsigned IPA artifact, listed
-# for the in-system App Marketplace card (mobile:connect-mobile-ios).
-# The iOS file is the unsigned build file, distributed only as a
-# downloadable file from the system's own App Marketplace. The unsigned
-# IPA proves the iOS build only and does not install on a stock iPhone.
+# uploads the IPA artifact, listed for the in-system App Marketplace card
+# (mobile:connect-mobile-ios), distributed only as a downloadable file
+# from the system's own App Marketplace.
+# Signing is activation-only: the admin enters the distribution certificate
+# and provisioning profile once in Settings > Connect > Mobile (sealed on
+# the server) and seals them as the CONNECT_IOS_* build secrets below.
+# With them present the build is signed; without them it is the unsigned
+# test build file, which proves the iOS build only and does not install
+# on a stock iPhone.
 name: Connect Mobile iOS
 
 on:
@@ -29,7 +33,7 @@ concurrency:
 
 jobs:
   ios:
-    name: Connect Mobile iOS unsigned build
+    name: Connect Mobile iOS build
     runs-on: xcode-27 # Capacitor 9 requires Xcode 27; macos-15/26 images stop at Xcode 16/26
     timeout-minutes: 60
     steps:
@@ -76,21 +80,58 @@ jobs:
         working-directory: pmis/apps/web/ios/App
         run: pod install
 
-      - name: Build iOS app unsigned
+      - name: Build iOS app (signed when the admin signing secrets are sealed, unsigned test build otherwise)
         working-directory: pmis/apps/web/ios/App
+        env:
+          CONNECT_IOS_CERT_BASE64: ${{ secrets.CONNECT_IOS_CERT_BASE64 }}
+          CONNECT_IOS_CERT_PASSWORD: ${{ secrets.CONNECT_IOS_CERT_PASSWORD }}
+          CONNECT_IOS_PROFILE_BASE64: ${{ secrets.CONNECT_IOS_PROFILE_BASE64 }}
+          CONNECT_IOS_TEAM_ID: ${{ secrets.CONNECT_IOS_TEAM_ID }}
         run: |
-          xcodebuild \
-            -workspace App.xcworkspace \
-            -scheme App \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build
+          if [ -n "$CONNECT_IOS_CERT_BASE64" ] && [ -n "$CONNECT_IOS_PROFILE_BASE64" ]; then
+            echo "iOS release signing: admin certificate and profile present, building signed"
+            KEYCHAIN="$RUNNER_TEMP/connect-mobile-signing.keychain-db"
+            KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+            security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN"
+            security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+            printf '%s' "$CONNECT_IOS_CERT_BASE64" | base64 --decode > "$RUNNER_TEMP/connect-mobile-ios.p12"
+            security import "$RUNNER_TEMP/connect-mobile-ios.p12" -k "$KEYCHAIN" \
+              -P "$CONNECT_IOS_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+            security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+            mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+            printf '%s' "$CONNECT_IOS_PROFILE_BASE64" | base64 --decode \
+              > "$HOME/Library/MobileDevice/Provisioning Profiles/connect-mobile.mobileprovision"
+            PROFILE_NAME="$(/usr/libexec/PlistBuddy -c 'Print :Name' /dev/stdin <<< "$(security cms -D -i "$HOME/Library/MobileDevice/Provisioning Profiles/connect-mobile.mobileprovision")")"
+            echo "provisioning profile: $PROFILE_NAME"
+            xcodebuild \
+              -workspace App.xcworkspace \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+              CODE_SIGN_STYLE=Manual \
+              DEVELOPMENT_TEAM="$CONNECT_IOS_TEAM_ID" \
+              PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+              CODE_SIGN_IDENTITY="Apple Distribution" \
+              build
+            echo "CONNECT_IOS_SIGNED=1" >> "$GITHUB_ENV"
+          else
+            echo "iOS release signing: no admin certificate/profile sealed, building the unsigned test file"
+            xcodebuild \
+              -workspace App.xcworkspace \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              build
+          fi
 
-      - name: Package unsigned IPA
+      - name: Package IPA
         run: |
           APP_PATH="$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -name '*.app' -type d | head -n 1)"
           echo "app: $APP_PATH"
@@ -98,12 +139,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/Payload"
           cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/"
           cd "$RUNNER_TEMP"
-          zip -qry connect-mobile-ios-unsigned.ipa Payload
-          ls -l connect-mobile-ios-unsigned.ipa
+          if [ "$CONNECT_IOS_SIGNED" = "1" ]; then
+            zip -qry connect-mobile-ios.ipa Payload
+            ls -l connect-mobile-ios.ipa
+          else
+            zip -qry connect-mobile-ios-unsigned.ipa Payload
+            ls -l connect-mobile-ios-unsigned.ipa
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: connect-mobile-ios
-          path: ${{ runner.temp }}/connect-mobile-ios-unsigned.ipa
+          path: ${{ runner.temp }}/connect-mobile-ios*.ipa
           if-no-files-found: error
           retention-days: 30

@@ -10,7 +10,11 @@ import {
   generateConnectMobileSigningKey,
   importConnectMobileSigningKey,
   resolveConnectMobileSettings,
+  setConnectMobileGoogleServices,
+  setConnectMobileIosSigning,
+  setConnectMobilePushKey,
   useConnectMobileFeatures,
+  useConnectMobilePushKeys,
   useSaveConnectMobileFeatures,
   type ConnectMobileSettings,
 } from '@/api/connectMobile';
@@ -385,6 +389,10 @@ const SECTIONS: SectionDef[] = [
       { "path": "notifications.apnsSandbox", "kind": "bool" },
       { "path": "notifications.apnsTeamId", "kind": "text" },
       { "path": "notifications.apnsKeyId", "kind": "text" },
+      { "path": "notifications.googleServices.configured", "kind": "locked-bool" },
+      { "path": "notifications.googleServices.projectId", "kind": "locked-text" },
+      { "path": "notifications.googleServices.packageName", "kind": "locked-text" },
+      { "path": "notifications.googleServices.uploadedAt", "kind": "locked-text" },
       {
         "path": "notifications.pushPayloadIdsOnly",
         "kind": "locked-bool"
@@ -657,6 +665,17 @@ const SECTIONS: SectionDef[] = [
         "path": "release.android.keyGeneration.persisted",
         "kind": "locked-bool"
       },
+      { "path": "release.ios.signingEnabled", "kind": "bool" },
+      { "path": "release.ios.teamId", "kind": "text" },
+      { "path": "release.ios.signingStyle", "kind": "sel", "options": ["manual", "automatic"] },
+      { "path": "release.ios.certificate.configured", "kind": "locked-bool" },
+      { "path": "release.ios.certificate.fingerprint", "kind": "locked-text" },
+      { "path": "release.ios.certificate.expiresAt", "kind": "locked-text" },
+      { "path": "release.ios.certificate.uploadedAt", "kind": "locked-text" },
+      { "path": "release.ios.provisioningProfile.configured", "kind": "locked-bool" },
+      { "path": "release.ios.provisioningProfile.name", "kind": "locked-text" },
+      { "path": "release.ios.provisioningProfile.expiresAt", "kind": "locked-text" },
+      { "path": "release.ios.provisioningProfile.uploadedAt", "kind": "locked-text" },
       {
         "path": "release.version.versionName",
         "kind": "text"
@@ -849,6 +868,8 @@ export function ConnectMobileSettings() {
         ? <p className="text-sm text-mute" data-testid="cmset-readonly">{t('threads.readonly')}</p>
         : <button className="btn btn-accent" data-testid="cmset-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
 
+      {!ro && <PushKeysPanel settings={base} />}
+      {!ro && <IosSigningPanel settings={base} />}
       {base.release.android.keyGeneration.enabled && !ro && <SigningKeyGeneratePanel settings={base} />}
       <MobileReleaseCards settings={v} />
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('cmset.title')}
@@ -1052,6 +1073,262 @@ function SigningKeyGeneratePanel({ settings }: { settings: ConnectMobileSettings
           <span className="break-all font-mono">{fingerprint}</span>
         </p>
       )}
+    </fieldset>
+  );
+}
+
+/**
+ * Push provider keys and the Android client file, entered once from this
+ * screen: the APNs key (.p8), the FCM service-account JSON and
+ * google-services.json are sent to the server, stored sealed, and reused by
+ * the push sender and every Android build — the admin enters data and
+ * activates, nothing is coded or sealed outside the system. Stored values are
+ * never shown back; only configured state and non-secret metadata are.
+ * Every change takes a reason and is audited server-side.
+ */
+function PushKeysPanel({ settings }: { settings: ConnectMobileSettings }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const state = useConnectMobilePushKeys();
+  const [apnsKey, setApnsKey] = useState('');
+  const [fcmKey, setFcmKey] = useState('');
+  const [googleServices, setGoogleServices] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ['connect-mobile-push-keys'] });
+    void qc.invalidateQueries({ queryKey: ['connect-mobile-features'] });
+  };
+  const guard = (value: string): boolean => {
+    setError(null);
+    if (reason.trim().length < 3) { setError(t('cmset.pushkeys.reason_required')); return false; }
+    if (!value.trim()) { setError(t('cmset.pushkeys.required')); return false; }
+    return true;
+  };
+  const run = async (id: string, fn: () => Promise<unknown>, clear: () => void) => {
+    setBusy(id);
+    try {
+      await fn();
+      clear();
+      toast(t('cmset.pushkeys.success'));
+      refresh();
+    } catch (e) {
+      setError(errText(e, t));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const readFile = (file: File | null, set: (v: string) => void) => {
+    if (!file) return;
+    void file.text().then(set).catch(() => setError(t('cmset.pushkeys.file_error')));
+  };
+  const configured = (testid: string, label: string, on: boolean | undefined) => (
+    <p className="text-sm" data-testid={testid}>
+      <span className="font-semibold">{label}:</span>{' '}
+      {t(on ? 'cmset.pushkeys.configured_yes' : 'cmset.pushkeys.configured_no')}
+    </p>
+  );
+  const entry = (
+    id: 'apns' | 'fcm' | 'google',
+    value: string,
+    set: (v: string) => void,
+    accept: string,
+    save: () => void,
+    clearStored: (() => void) | null,
+  ) => (
+    <div className="space-y-2">
+      <h3 className="font-bold">{t(`cmset.pushkeys.${id}_title`)}</h3>
+      <p className="text-sm text-mute">{t(`cmset.pushkeys.${id}_note`)}</p>
+      <label className="block text-sm">
+        <span className="font-semibold">{t(`cmset.pushkeys.${id}_file`)}</span>
+        <input type="file" className="input ms-2 w-72 max-w-full" data-testid={`cmset-pushkeys-${id}-file`}
+          accept={accept} disabled={busy !== null}
+          onChange={(e) => readFile(e.target.files?.[0] ?? null, set)} />
+      </label>
+      <label className="block text-sm">
+        <span className="font-semibold">{t(`cmset.pushkeys.${id}_paste`)}</span>
+        <textarea className="input ms-2 w-full max-w-xl" rows={4} data-testid={`cmset-pushkeys-${id}-value`}
+          autoComplete="off" spellCheck={false} disabled={busy !== null} value={value}
+          onChange={(e) => set(e.target.value)} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-accent" data-testid={`cmset-pushkeys-${id}-save`}
+          disabled={busy !== null} onClick={save}>
+          {busy === id ? t('cmset.pushkeys.saving') : t('cmset.pushkeys.save')}
+        </button>
+        {clearStored && (
+          <button type="button" className="btn" data-testid={`cmset-pushkeys-${id}-clear`}
+            disabled={busy !== null} onClick={clearStored}>
+            {t('cmset.pushkeys.clear')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+  const gs = settings.notifications.googleServices;
+  return (
+    <fieldset className="space-y-3" data-testid="cmset-pushkeys">
+      <legend className="font-bold">{t('cmset.pushkeys.title')}</legend>
+      <p className="text-sm text-mute">{t('cmset.pushkeys.note')}</p>
+      <div className="grid gap-1 md:grid-cols-2" data-testid="cmset-pushkeys-state">
+        {configured('cmset-pushkeys-state-apns', t('cmset.pushkeys.apns_title'), state.data?.apns_configured)}
+        {configured('cmset-pushkeys-state-fcm', t('cmset.pushkeys.fcm_title'), state.data?.fcm_configured)}
+        {configured('cmset-pushkeys-state-google', t('cmset.pushkeys.google_title'), gs.configured)}
+        <p className="text-sm" data-testid="cmset-pushkeys-state-google-project">
+          <span className="font-semibold">{t('cmset.f.notifications.googleServices.projectId')}:</span>{' '}
+          <span className="break-all">{gs.projectId || t('cmset.keygen.state_none')}</span>
+        </p>
+      </div>
+      <label className="block text-sm">
+        <span className="font-semibold">{t('cmset.pushkeys.reason')}</span>
+        <input type="text" className="input ms-2 w-72 max-w-full" data-testid="cmset-pushkeys-reason"
+          disabled={busy !== null} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      {entry('apns', apnsKey, setApnsKey, '.p8,application/octet-stream',
+        () => { if (guard(apnsKey)) void run('apns', () => setConnectMobilePushKey('apns', apnsKey.trim(), reason.trim()), () => setApnsKey('')); },
+        () => { if (guard('clear')) void run('apns-clear', () => setConnectMobilePushKey('apns', null, reason.trim()), () => setApnsKey('')); })}
+      {entry('fcm', fcmKey, setFcmKey, '.json,application/json',
+        () => { if (guard(fcmKey)) void run('fcm', () => setConnectMobilePushKey('fcm', fcmKey.trim(), reason.trim()), () => setFcmKey('')); },
+        () => { if (guard('clear')) void run('fcm-clear', () => setConnectMobilePushKey('fcm', null, reason.trim()), () => setFcmKey('')); })}
+      {entry('google', googleServices, setGoogleServices, '.json,application/json',
+        () => { if (guard(googleServices)) void run('google', () => setConnectMobileGoogleServices(googleServices.trim(), reason.trim()), () => setGoogleServices('')); },
+        () => { if (guard('clear')) void run('google-clear', () => setConnectMobileGoogleServices('', reason.trim()), () => setGoogleServices('')); })}
+      {error && <p className="text-sm" role="alert" data-testid="cmset-pushkeys-error">{error}</p>}
+    </fieldset>
+  );
+}
+
+/**
+ * iOS release signing, entered once from this screen like Android: the
+ * distribution certificate (.p12 + password) and the provisioning profile
+ * (.mobileprovision) are sent to the server, stored sealed, and reused for
+ * every signed iOS build distributed through the system's own App
+ * Marketplace. With nothing stored the build stays the unsigned test file,
+ * labelled as such. Stored material is never shown back.
+ */
+function IosSigningPanel({ settings }: { settings: ConnectMobileSettings }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const ios = settings.release.ios;
+  const [certFile, setCertFile] = useState<File | null>(null);
+  const [certPassword, setCertPassword] = useState('');
+  const [profileFile, setProfileFile] = useState<File | null>(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['connect-mobile-features'] });
+  const guard = (): boolean => {
+    setError(null);
+    if (reason.trim().length < 3) { setError(t('cmset.iossign.reason_required')); return false; }
+    return true;
+  };
+  const toBase64 = (file: File): Promise<string> => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? '').split(',')[1] ?? '');
+    reader.onerror = () => reject(reader.error ?? new Error('File read failed'));
+    reader.readAsDataURL(file);
+  });
+  const run = async (id: string, fn: () => Promise<unknown>, clear: () => void) => {
+    setBusy(id);
+    try {
+      await fn();
+      clear();
+      toast(t('cmset.iossign.success'));
+      refresh();
+    } catch (e) {
+      setError(errText(e, t));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const stateRow = (testid: string, label: string, value: string) => (
+    <p className="text-sm" data-testid={testid}>
+      <span className="font-semibold">{label}:</span> <span className="break-all">{value || t('cmset.keygen.state_none')}</span>
+    </p>
+  );
+  return (
+    <fieldset className="space-y-3" data-testid="cmset-iossign">
+      <legend className="font-bold">{t('cmset.iossign.title')}</legend>
+      <p className="text-sm text-mute">{t('cmset.iossign.note')}</p>
+      <div className="grid gap-1 md:grid-cols-2" data-testid="cmset-iossign-state">
+        {stateRow('cmset-iossign-state-cert', t('cmset.iossign.cert_title'),
+          t(ios.certificate.configured ? 'cmset.pushkeys.configured_yes' : 'cmset.pushkeys.configured_no'))}
+        {stateRow('cmset-iossign-state-fingerprint', t('cmset.f.release.ios.certificate.fingerprint'), ios.certificate.fingerprint)}
+        {stateRow('cmset-iossign-state-profile', t('cmset.iossign.profile_title'),
+          t(ios.provisioningProfile.configured ? 'cmset.pushkeys.configured_yes' : 'cmset.pushkeys.configured_no'))}
+        {stateRow('cmset-iossign-state-profile-name', t('cmset.f.release.ios.provisioningProfile.name'), ios.provisioningProfile.name)}
+      </div>
+      <label className="block text-sm">
+        <span className="font-semibold">{t('cmset.iossign.reason')}</span>
+        <input type="text" className="input ms-2 w-72 max-w-full" data-testid="cmset-iossign-reason"
+          disabled={busy !== null} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <div className="space-y-2">
+        <h3 className="font-bold">{t('cmset.iossign.cert_title')}</h3>
+        <div className="grid gap-2 md:grid-cols-2">
+          <label className="block text-sm">
+            <span className="font-semibold">{t('cmset.iossign.cert_file')}</span>
+            <input type="file" className="input ms-2 w-72 max-w-full" data-testid="cmset-iossign-cert-file"
+              accept=".p12,application/x-pkcs12" disabled={busy !== null}
+              onChange={(e) => setCertFile(e.target.files?.[0] ?? null)} />
+          </label>
+          <label className="block text-sm">
+            <span className="font-semibold">{t('cmset.iossign.cert_password')}</span>
+            <input type="password" className="input ms-2 w-72 max-w-full" data-testid="cmset-iossign-cert-password"
+              autoComplete="current-password" disabled={busy !== null} value={certPassword}
+              onChange={(e) => setCertPassword(e.target.value)} />
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-accent" data-testid="cmset-iossign-cert-save"
+            disabled={busy !== null}
+            onClick={() => {
+              if (!guard()) return;
+              if (!certFile || !certPassword) { setError(t('cmset.iossign.required')); return; }
+              void run('cert', async () => setConnectMobileIosSigning({
+                certificateBase64: await toBase64(certFile), certificatePassword: certPassword, reason: reason.trim(),
+              }), () => { setCertFile(null); setCertPassword(''); });
+            }}>
+            {busy === 'cert' ? t('cmset.pushkeys.saving') : t('cmset.pushkeys.save')}
+          </button>
+          <button type="button" className="btn" data-testid="cmset-iossign-cert-clear"
+            disabled={busy !== null}
+            onClick={() => { if (guard()) void run('cert-clear', () => setConnectMobileIosSigning({ certificateBase64: '', reason: reason.trim() }), () => undefined); }}>
+            {t('cmset.pushkeys.clear')}
+          </button>
+        </div>
+      </div>
+      <div className="space-y-2">
+        <h3 className="font-bold">{t('cmset.iossign.profile_title')}</h3>
+        <label className="block text-sm">
+          <span className="font-semibold">{t('cmset.iossign.profile_file')}</span>
+          <input type="file" className="input ms-2 w-72 max-w-full" data-testid="cmset-iossign-profile-file"
+            accept=".mobileprovision,application/octet-stream" disabled={busy !== null}
+            onChange={(e) => setProfileFile(e.target.files?.[0] ?? null)} />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-accent" data-testid="cmset-iossign-profile-save"
+            disabled={busy !== null}
+            onClick={() => {
+              if (!guard()) return;
+              if (!profileFile) { setError(t('cmset.iossign.required')); return; }
+              void run('profile', async () => setConnectMobileIosSigning({
+                provisioningProfileBase64: await toBase64(profileFile), reason: reason.trim(),
+              }), () => setProfileFile(null));
+            }}>
+            {busy === 'profile' ? t('cmset.pushkeys.saving') : t('cmset.pushkeys.save')}
+          </button>
+          <button type="button" className="btn" data-testid="cmset-iossign-profile-clear"
+            disabled={busy !== null}
+            onClick={() => { if (guard()) void run('profile-clear', () => setConnectMobileIosSigning({ provisioningProfileBase64: '', reason: reason.trim() }), () => undefined); }}>
+            {t('cmset.pushkeys.clear')}
+          </button>
+        </div>
+      </div>
+      {error && <p className="text-sm" role="alert" data-testid="cmset-iossign-error">{error}</p>}
     </fieldset>
   );
 }

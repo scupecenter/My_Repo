@@ -89,7 +89,7 @@ jobs:
             echo "$CONNECT_GOOGLE_SERVICES_JSON_BASE64" | base64 -d > pmis/apps/web/android/app/google-services.json
             echo "FCM: google-services.json present, push plugin applies"
           else
-            echo "FCM: no google-services secret, push stays off (placeholder)"
+            echo "FCM: no google-services secret sealed yet, push stays off (enter it in Settings > Connect > Mobile)"
           fi
 
       - name: Decode release keystore (only when sealed secrets exist)

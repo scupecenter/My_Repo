@@ -48,4 +48,14 @@ export class ConnectMobileController {
   setPushKey(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.mobile.setPushKey(auth, body);
   }
+
+  @Put('settings/connect-mobile-google-services')
+  setGoogleServices(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.mobile.setGoogleServices(auth, body);
+  }
+
+  @Put('settings/connect-mobile-ios-signing')
+  setIosSigning(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.mobile.setIosSigning(auth, body);
+  }
 }
