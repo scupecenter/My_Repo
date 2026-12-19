@@ -65,7 +65,7 @@ describe("P-25 forced row security on the six tables (migration 9151)", () => {
         entity_aliases: 2,
         intake_staged: 1,
         register_header_aliases: 2,
-        site_weather: 1,
+        site_weather: 2, // + project_isolation (9432: site-bound tables)
       };
       for (const t of TABLES) {
         const r = await sdb.query(`SELECT count(*)::int AS n FROM pg_policies WHERE tablename = $1`, [t]);

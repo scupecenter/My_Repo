@@ -1,3 +1,4 @@
+import { makeSetParams } from "@/lib/searchParams";
 import { DashboardFlowPanel } from './dashboardFlow';
 import { useFlowSettings } from '@/api/dashboardFlow';
 import { CardToolsHost } from "@/components/CardTools";
@@ -5,6 +6,7 @@ import { NoAccess } from "@/components/NoAccess";
 import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
+import { RAG_TONE } from "@/lib/rag";
 import { Sparkline } from "./dashboardSpark";
 import { ActivityCalendarCard } from "./dashboardActivity";
 import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
@@ -81,14 +83,16 @@ import { PinnedViewsCard } from "./dashboardPins";
 import { CardPinToggle, PinnedCardsCard } from "./dashboardCardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
+import { EhsPtwCard } from "./dashboardEhsPtw";
 import { OpsReadinessCard } from "./dashboardReadiness";
 import { KpiDisciplinesCard } from "./dashboardKpis";
 import { OpsScorecardCard } from "./dashboardScorecard";
 import { OpsQualityCard } from "./dashboardQuality";
 import { OpsApprovalsCard } from "./dashboardApprovals";
 import { OpsChangesCard } from "./dashboardChanges";
-import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard } from "./dashboardL4";
+import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard, type OpsCompare } from "./dashboardL4";
 import { HubCardsCard } from "./dashboardHubCards";
+import { AttendanceCard } from "./dashboardAttendance";
 import { OpsFinanceCard } from "./dashboardFinance";
 import { OpsCompareCard } from "./dashboardCompare";
 import { QuickSiteFilters } from "./dashboardQuickFilters";
@@ -516,7 +520,7 @@ function F13Panel({
           <NoAccess testid="dash-f13-sw-no-access" reason={t("dash.f13.sw_unavailable")} />
         ) : (
           <>
-            <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.f13.sw_title")}>
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("dash.f13.sw_title")}>
             <table className="w-full text-sm" data-testid="dash-swap-table">
               <thead>
                 <tr className="text-start text-mute">
@@ -672,6 +676,12 @@ export function Dashboard() {
   const prevStream = (code: string) => pd?.streams.items.find((x) => x.code === code);
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
+  // DB-P10b: the finance and operations cards read the same ops endpoint for the earlier day, only while a period is chosen and the option all_cards is on
+  const opsCmpOn = !!cmp && cmpAll.all_cards;
+  const opsPrev = useDashboardOps(q, opsCmpOn && !!d, opsCmpOn && cmp ? compareRefDate(refDate, cmp) : "");
+  const opsCompare: OpsCompare | undefined = opsCmpOn
+    ? { prev: opsPrev.data, chip: (testid, cur, prev, goodUp) => cmpChip(testid, cur, prev, "", goodUp) }
+    : undefined;
   const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend");
   const sparks = useSparklines(!!d);
   const snaps = useProjectStatusSnapshots(!!d);
@@ -716,18 +726,7 @@ export function Dashboard() {
         (g) =>
           g.module_key === "dashboard" && (g.action as string) === "export",
       ));
-  const setParam = (kv: Record<string, string>) =>
-    setSp(
-      (p) => {
-        const n = new URLSearchParams(p);
-        for (const [k, v] of Object.entries(kv)) {
-          if (v) n.set(k, v);
-          else n.delete(k);
-        }
-        return n;
-      },
-      { replace: true },
-    );
+  const setParam = makeSetParams(setSp);
   // DB-P9: the default filter of this user (this browser), applied when the page opens without a filter
   const defFilter = useDashDefaultFilterSettings();
   const [, bump] = useState(0);
@@ -1134,6 +1133,18 @@ export function Dashboard() {
           m ? (
             <>
               {t("dash.pipeline.done_of", { done: m.done, app: m.applicable })}
+              {(m as { weight_value?: number | null }).weight_value != null && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <span data-testid={`dash-kpi-${key}-weight`}>
+                    {t("dash.pipeline.milestone_weight", {
+                      value: (m as { weight_value?: number | null }).weight_value,
+                      sum: (m as { task_weight_sum?: number | null }).task_weight_sum ?? "—",
+                    })}
+                  </span>
+                </>
+              )}
               {cmpChip(`dash-kpi-${key}-change`, m.done_pct, pd?.headline.milestones.find((x) => x.code === code)?.done_pct, " pt", true)}
               {(m.plan ?? 0) > 0 && (
                 <>
@@ -1200,6 +1211,7 @@ export function Dashboard() {
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
       <div
         role="tablist"
+        tabIndex={-1}
         aria-label={t("dash.tabs.label")}
         className="flex flex-wrap gap-2 print:hidden"
         data-testid="dash-tabs"
@@ -1416,7 +1428,7 @@ export function Dashboard() {
               role="group"
               aria-label={t("dash.share_menu")}
               data-testid="dash-share-panel"
-              className={`${shareOpen ? "flex" : "hidden"} absolute end-0 top-full z-30 mt-1 min-w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-2 shadow-lg`}
+              className={`${shareOpen ? "flex" : "hidden"} absolute end-0 top-full z-30 mt-1 min-w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-2 pop`}
             >
               <ShareDashboardButton sp={sp} inMenu />
               <Link className="btn justify-start" data-testid="dash-tv" to={`/dashboard?${new URLSearchParams([...sp.entries(), ["tv", "1"]]).toString()}`}>
@@ -1666,6 +1678,13 @@ export function Dashboard() {
                 </>
               ),
 
+              ehs_ptw: (
+                <>
+                  {/* 0.15.4136 (ISDP-06): live Permit to Work, certificates and PPE figures in the caller's scope */}
+                  <EhsPtwCard />
+                </>
+              ),
+
               ops_gecol_hlc: (
                 <>
                   {/* 0.15.201 (owner approval 2026-11-26, item 4): GECOL/HLC readiness, the waiting sites by age, civilly ready but not electrified */}
@@ -1697,7 +1716,7 @@ export function Dashboard() {
               ops_finance: (
                 <>
                   {/* 0.15.206 (owner approval 2026-11-26, item 9): restricted financial summary; renders nothing unless the caller is a configured reader */}
-                  <OpsFinanceCard ops={ops.data} listed={savedCodes.has("ops_finance")} />
+                  <OpsFinanceCard ops={ops.data} listed={savedCodes.has("ops_finance")} compare={opsCompare} />
                 </>
               ),
 
@@ -1709,6 +1728,7 @@ export function Dashboard() {
                 </>
               ),
               hub_cards: <HubCardsCard ops={ops.data} />,
+              attendance: <AttendanceCard />,
 
               kpi_disciplines: (
                 <>
@@ -1735,14 +1755,14 @@ export function Dashboard() {
                 </>
               ),
 
-              ops_invoices: <OpsInvoicesCard ops={ops.data} />,
-              ops_warehouse: <OpsWarehouseCard ops={ops.data} />,
-              ops_stale: <OpsStaleCard ops={ops.data} />,
+              ops_invoices: <OpsInvoicesCard ops={ops.data} compare={opsCompare} />,
+              ops_warehouse: <OpsWarehouseCard ops={ops.data} compare={opsCompare} />,
+              ops_stale: <OpsStaleCard ops={ops.data} compare={opsCompare} />,
 
               ops_changes: (
                 <>
                   {/* 0.15.205 (owner approval 2026-11-26, item 8): pending change requests and overdue meeting actions */}
-                  <OpsChangesCard ops={ops.data} />
+                  <OpsChangesCard ops={ops.data} compare={opsCompare} />
                 </>
               ),
 
@@ -1864,6 +1884,7 @@ export function Dashboard() {
                         <div className="w-32 shrink-0" title={t("dash.card_tools.drill")}>
                           <EChart
                             build={statusRing}
+                            kind="pie"
                             height={128}
                             label={t("dash.kpi.status_chart", {
                               list: STATUSES.filter((s) => s !== "cancelled")
@@ -2051,7 +2072,7 @@ export function Dashboard() {
                       </span>
                     }
                   >
-                    <div className="mb-3 flex gap-1" role="tablist" aria-label={t("dash.pipeline.title")} onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) { e.preventDefault(); const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')); const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[tabs.length - 1] : tabs.find((x) => x !== document.activeElement); next?.focus(); next?.click(); } }}>
+                    <div className="mb-3 flex gap-1" role="tablist" tabIndex={-1} aria-label={t("dash.pipeline.title")} onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) { e.preventDefault(); const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')); const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[tabs.length - 1] : tabs.find((x) => x !== document.activeElement); next?.focus(); next?.click(); } }}>
                       <button type="button" className="btn" role="tab" id="pipeline-view-tab" aria-controls="pipeline-card-body" tabIndex={pipelineTab === "pipeline" || !flowSettings.data?.enabled ? 0 : -1} aria-selected={pipelineTab === "pipeline" || !flowSettings.data?.enabled} onClick={() => setPipelineTab("pipeline")}>{t("dash.pipeline.title")}</button>
                       {flowSettings.data?.enabled && <button type="button" className="btn" data-testid="dash-flow-tab" role="tab" id="pipeline-flow-tab" aria-controls="pipeline-card-body" tabIndex={pipelineTab === "flow" ? 0 : -1} aria-selected={pipelineTab === "flow"} onClick={() => setPipelineTab("flow")}>{t("dash.flow.tab")}</button>}
                     </div>
@@ -2086,6 +2107,17 @@ export function Dashboard() {
                           if (!n) return null;
                           return (
                             <span data-testid={`dash-node-${m.code}`}>
+                              {/* ENG-19 (0.15.4918): the milestone colour from the milestone_late_days context (null while off) */}
+                              {n.rag && (
+                                <span
+                                  className={`chip ${RAG_TONE[n.rag]}`}
+                                  data-testid={`dash-node-rag-${m.code}`}
+                                  data-colour={n.rag}
+                                  title={t("dash.pipeline.rag_title")}
+                                >
+                                  {t("dash.pipeline.rag", { days: n.late_days })}
+                                </span>
+                              )}{" "}
                               <span className="mono">
                                 {n.completed}/{n.sites_total}
                               </span>
@@ -2155,6 +2187,7 @@ export function Dashboard() {
                         <div className="text-center">
                           <EChart
                             build={gauge}
+                            kind="pie"
                             height={150}
                             label={t("dash.health.chart", {
                               score: d.health.score ?? na(),
@@ -2948,6 +2981,17 @@ export function Dashboard() {
                               data-testid={`dash-region-${r.region_id}`}
                             >
                               <td className="py-1">
+                                {/* ENG-19 (0.15.4918): the worst site health of the region (null while every site-health context is off) */}
+                                {r.site_health && r.site_health !== "null" && (
+                                  <span
+                                    className={`chip me-1 ${RAG_TONE[r.site_health]}`}
+                                    data-testid={`dash-region-site-health-${r.region_id}`}
+                                    data-colour={r.site_health}
+                                    title={t("dash.regions.site_health_hint")}
+                                  >
+                                    {t("dash.regions.site_health")}
+                                  </span>
+                                )}
                                 <Link
                                   className="font-semibold hover:underline"
                                   to={`/sites?region_id=${r.region_id}`}

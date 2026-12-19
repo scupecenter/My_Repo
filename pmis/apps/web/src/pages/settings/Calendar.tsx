@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { AlertTriangle, CalendarCheck, CheckCircle2, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -52,6 +54,7 @@ function HolidayDialog({ h, onClose }: { h: Holiday | null; onClose: () => void 
         const body = { date: f.date, name_en: f.name_en, ...(f.name_ar ? { name_ar: f.name_ar } : {}), kind: f.kind, reason };
         if (h) change.mutate({ h, patch: body }, done); else create.mutate({ ...body, tentative: f.tentative }, done);
       }}>
+        <SaveModelNote model="button" />
       <label className="block text-sm font-semibold">{t('cal.date')}<DateInput className="input mt-1 font-normal" data-testid="holiday-date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
       <FieldErr errs={errs} path="/date" />
       <label className="block text-sm font-semibold">{t('cal.name_en')}<input className="input mt-1 font-normal" data-testid="holiday-name-en" value={f.name_en} onChange={(e) => setF({ ...f, name_en: e.target.value })} /></label>
@@ -60,7 +63,7 @@ function HolidayDialog({ h, onClose }: { h: Holiday | null; onClose: () => void 
       <label className="block text-sm font-semibold">{t('cal.kind')}
         <Select className="input mt-1 font-normal" data-testid="holiday-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Holiday['kind'] })}>
           <option value="national">{t('cal.kind_national')}</option><option value="religious">{t('cal.kind_religious')}</option></Select></label>
-      {!h && <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="holiday-tentative" checked={f.tentative} onChange={(e) => setF({ ...f, tentative: e.target.checked })} />{t('cal.tentative')}</label>}
+      {!h && <SwitchRow label={t('cal.tentative')} checked={f.tentative} testid="holiday-tentative" onChange={(on) => setF({ ...f, tentative: on })} />}
       <p className="text-xs text-mute">{t('cal.recalc_note')}</p>
     </InlinePanel>
   );
@@ -214,7 +217,7 @@ export function Calendar() {
         <h2 className="mb-2 font-bold">{t('cal.weekend')}</h2>
         <div className="flex flex-wrap gap-3 text-sm">
           {[0, 1, 2, 3, 4, 5, 6].map((d) => <label key={d} className="flex items-center gap-1"><input type="checkbox" data-testid={`weekend-${d}`} checked={wk.includes(d)} onChange={(e) => setDays(e.target.checked ? [...wk, d] : wk.filter((x) => x !== d))} />{t(`weekday.${d}`)}</label>)}
-          <button className="btn btn-accent" data-testid="weekend-save" disabled={bad || !days} onClick={() => setDlg({ kind: 'weekend' })}>{t('common.save')}</button>
+          <button className="btn btn-accent" data-testid="weekend-save" data-sui-save="" disabled={bad || !days} onClick={() => setDlg({ kind: 'weekend' })}>{t('common.save')}</button>
         </div>
         {bad && <p role="alert" className="mt-1 text-xs text-lateInk">{t('cal.weekend_invalid')}</p>}
       </section>

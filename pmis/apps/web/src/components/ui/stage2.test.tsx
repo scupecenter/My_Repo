@@ -14,6 +14,16 @@ describe('DS-4 stage 2 primitives', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText(/Active/)).toBe(sw);
   });
+  it('Switch input covers the track inside a relative label, never a clipped sr-only box', () => {
+    render(<Switch label="Active" data-testid="sw-cover" checked={false} onChange={() => {}} />);
+    const sw = screen.getByTestId('sw-cover');
+    // A clipped 1px input is intercepted by its label on a direct click and, with no
+    // positioned ancestor, escapes a scrolling table wrapper and widens the page.
+    expect(sw.className).not.toContain('sr-only');
+    expect(sw.className).toContain('absolute');
+    expect(sw.className).toContain('opacity-0');
+    expect(sw.closest('label')?.className).toContain('relative');
+  });
   it('Switch shows the Saved confirmation only when saved', () => {
     const { rerender } = render(<Switch label="A" checked readOnly />);
     expect(screen.queryByRole('status')).toBeNull();
