@@ -4968,13 +4968,15 @@ export const settingsHandlers = [
         for (const lk of ['scopes', 'default_scopes'] as const) {
           const v = o[lk];
           if (v === undefined) continue;
-          if (!Array.isArray(v) || v.some((x) => typeof x !== 'string' || !/^[a-z][a-z0-9_]{0,40}$/.test(x))) errs.push({ path: `${path}/${lk}`, code: 'invalid' });
+          if (!Array.isArray(v)) errs.push({ path: `${path}/${lk}`, code: 'invalid' });
           else if (v.length > 20) errs.push({ path: `${path}/${lk}`, code: 'out_of_range' });
+          else if (v.some((x) => typeof x !== 'string' || !/^[a-z][a-z0-9_]{0,40}$/.test(x)) || new Set(v).size !== v.length) errs.push({ path: `${path}/${lk}`, code: 'invalid' });
         }
         if (o.hidden_cols !== undefined) {
           const v = o.hidden_cols;
-          if (!Array.isArray(v) || v.some((x) => typeof x !== 'number' || !Number.isInteger(x) || x < 0 || x > 9999)) errs.push({ path: `${path}/hidden_cols`, code: 'invalid' });
+          if (!Array.isArray(v)) errs.push({ path: `${path}/hidden_cols`, code: 'invalid' });
           else if (v.length > 400) errs.push({ path: `${path}/hidden_cols`, code: 'out_of_range' });
+          else if (v.some((x) => typeof x !== 'number' || !Number.isInteger(x) || x < 0 || x > 9999)) errs.push({ path: `${path}/hidden_cols`, code: 'invalid' });
         }
         if (o.names !== undefined) {
           const v = o.names as { key?: unknown; en?: unknown; ar?: unknown }[];
@@ -4983,11 +4985,12 @@ export const settingsHandlers = [
             || Object.keys(x).some((k) => !['key', 'en', 'ar'].includes(k)) || typeof x.key !== 'string' || !/^[a-z][a-z0-9_]{0,40}$/.test(x.key)
             || typeof x.en !== 'string' || x.en.trim().length < 1 || x.en.trim().length > 60
             || typeof x.ar !== 'string' || x.ar.trim().length < 1 || x.ar.trim().length > 60;
-          if (!Array.isArray(v) || v.some(badName) || v.filter((x) => x.key === 'hub').length !== 1
+          if (!Array.isArray(v)) errs.push({ path: `${path}/names`, code: 'invalid' });
+          else if (v.length > 20) errs.push({ path: `${path}/names`, code: 'out_of_range' });
+          else if (v.some(badName) || v.filter((x) => x.key === 'hub').length !== 1
             || new Set(v.map((x) => x.key)).size !== v.length
             || new Set(v.map((x) => norm(x.en))).size !== v.length
             || new Set(v.map((x) => norm(x.ar))).size !== v.length) errs.push({ path: `${path}/names`, code: 'invalid' });
-          else if (v.length > 20) errs.push({ path: `${path}/names`, code: 'out_of_range' });
         }
       } else if (name === 'charts') {
         for (const k of Object.keys(o)) if (k !== 'tones') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
