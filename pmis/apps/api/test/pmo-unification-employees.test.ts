@@ -51,5 +51,32 @@ describe('PMO unification staff registry, users and roles (12616)', () => {
       `SELECT pg_get_functiondef('public.people_save_staff(text,jsonb,text,integer)'::regprocedure) AS def`,
     );
     expect(fn.rows[0].def).toContain("'cw', 'te', 'both', 'none', 'pmo'");
+    // The save door carries the mandatory linkage fields too, not only the table.
+    for (const k of ['project_ref', 'plan_item_ref', 'pmo_request_ref', 'responsible_ref', 'due_date']) {
+      expect(fn.rows[0].def).toContain(k);
+    }
+  });
+  it('enforces the mandatory linkage as all-or-nothing on every write', async () => {
+    const c = await db.query(
+      `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
+       WHERE conname = 'staff_registry_pmo_linkage_check'`,
+    );
+    expect(c.rows).toHaveLength(1);
+    const stamp = Math.floor(Math.random() * 900000 + 100000);
+    const row = (link: string) =>
+      `INSERT INTO staff_registry (employee_id, name_en, name_ar, email, phone, position, team, region ${link ? ', project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date' : ''})
+       VALUES ('${String(stamp).slice(0, 4)}', 'Link Test', 'اختبار الربط', 'link${stamp}@example.com',
+               '+218 91 ${String(stamp).slice(0, 3)} ${String(stamp).slice(0, 4)}', 'Engineer', 'pmo', 'All' ${link})`;
+    // Partial linkage (project only) is refused by the database itself.
+    await db.query('BEGIN');
+    await expect(db.query(row(`, 'PRJ-1', NULL, NULL, NULL, NULL`))).rejects.toMatchObject({ code: '23514' });
+    await db.query('ROLLBACK');
+    // Full linkage is accepted; clearing one field of it is refused.
+    await db.query('BEGIN');
+    await db.query(row(`, 'PRJ-1', 'PLAN-1', 'REQ-1', 'RESP-1', DATE '2027-01-31'`));
+    await expect(
+      db.query(`UPDATE staff_registry SET plan_item_ref = NULL WHERE email = 'link${stamp}@example.com'`),
+    ).rejects.toMatchObject({ code: '23514' });
+    await db.query('ROLLBACK');
   });
 });

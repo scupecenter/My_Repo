@@ -51,9 +51,22 @@ const patchBody = z
     region: z.enum(['Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Sebha', 'All']).optional(),
     notes: z.string().trim().max(2000).nullable().optional(),
     hidden_fields: z.array(field).max(2).optional(),
+    // PMO mandatory linkage (12616): all five together, or all five null to clear; never partial.
+    project_ref: z.string().trim().min(1).max(200).nullable().optional(),
+    plan_item_ref: z.string().trim().min(1).max(200).nullable().optional(),
+    pmo_request_ref: z.string().trim().min(1).max(200).nullable().optional(),
+    responsible_ref: z.string().trim().min(1).max(200).nullable().optional(),
+    due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'A due date as YYYY-MM-DD.').nullable().optional(),
     reason,
   })
-  .strict();
+  .strict()
+  .refine(
+    (b) => {
+      const link = [b.project_ref, b.plan_item_ref, b.pmo_request_ref, b.responsible_ref, b.due_date];
+      return link.every((v) => v === undefined) || link.every((v) => v !== undefined && v !== null) || link.every((v) => v === null);
+    },
+    { message: 'PMO linkage is mandatory as a whole: project, plan item, unified request, responsible and due date together, or none.', path: ['project_ref'] },
+  );
 
 /**
  * Staff registry (B13; migration 0142, contract 0.15.56): the hover card for any signed-in employee, the field-visibility settings of email and phone, and the
