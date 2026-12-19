@@ -84,3 +84,18 @@ export const routeQuerySchema = z
       }, { message: "2 to 25 points as lat,lon separated by ;" }),
   })
   .strict();
+
+// PLAN14-08: every maps setting declares owner, scope, actual reader and disable effect.
+export interface MapSettingDecl { key: string; owner: string; scope: string; reader: string; disable_effect: string }
+export const MAP_SETTINGS_CATALOGUE: MapSettingDecl[] = [
+  { key: 'map.enabled', owner: 'System Admin', scope: 'system', reader: 'SiteMap/TileMap + maps service doors', disable_effect: 'maps off: no tiles, pins, routes or map links are shown; site data and grants stay' },
+  { key: 'map.tile_source', owner: 'System Admin', scope: 'system', reader: 'TileMap tile layer selection', disable_effect: 'google source requires google_enabled + sealed key, otherwise the free default source is used' },
+  { key: 'map.geocoding_provider', owner: 'System Admin', scope: 'system', reader: 'maps geocoding door', disable_effect: 'google provider requires google_enabled + sealed key, otherwise geocoding stays on the free provider' },
+  { key: 'map.google_enabled', owner: 'System Admin', scope: 'system', reader: 'maps-google.service.ts GOOGLE_HOSTS doors + MapSettings google section', disable_effect: 'off (default): no Google host is called, no paid usage accrues; Google Maps is a paid settings option only' },
+  { key: 'map.google_key', owner: 'System Admin', scope: 'system', reader: 'sealed key store read server-side by maps-google.service.ts only', disable_effect: 'clearing the key disables every Google service until a new key is entered and tested; the key is write-only and never displayed' },
+  { key: 'map.google_layer', owner: 'System Admin', scope: 'system', reader: 'SiteMap Google layer (roadmap/satellite)', disable_effect: 'ignored while google_enabled is off; presentation only, never changes what a person may see' },
+  { key: 'map.google_region', owner: 'System Admin', scope: 'system', reader: 'maps-google.service.ts region parameter', disable_effect: 'empty region sends no region bias; results stay inside the caller authorised scope' },
+  { key: 'map.google_services', owner: 'System Admin', scope: 'system', reader: 'maps-google.service.ts per-service switches (7 service keys)', disable_effect: 'a disabled service door refuses before any external call and accrues no usage' },
+  { key: 'map.google_caps', owner: 'System Admin', scope: 'system', reader: 'usage cap/hard_stop guard (reservation 9446) in maps-google.service.ts', disable_effect: 'reaching the cap hard-stops paid calls; free sources keep working' },
+  { key: 'map.google_tier_alert', owner: 'System Admin', scope: 'system', reader: 'maps usage alert rule', disable_effect: 'no alert is raised; the cap/hard_stop guard still applies' },
+];

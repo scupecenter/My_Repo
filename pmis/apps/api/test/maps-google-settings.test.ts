@@ -7,6 +7,7 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
 import { encryptSecret, parseEncKey } from '../src/common/totp';
 import { MapsGoogleController } from '../src/maps/maps-google.controller';
+import { MAP_SETTINGS_CATALOGUE } from '../src/maps/maps-google.schema';
 import { GOOGLE_MAPS_USER_AGENT, GOOGLE_RATE_LIMITS, MapsGoogleService, googleSessionCacheKey } from '../src/maps/maps-google.service';
 
 /**
@@ -343,5 +344,19 @@ describe('Google paid-door guards (unit)', () => {
     await ctl.tile(auth, {}, { setHeader: (k: string, v: string) => { headers[k] = v; } } as never);
     expect(headers['Cache-Control']).toBe('private, max-age=86400');
     expect(headers['Cache-Control']).not.toContain('public');
+  });
+});
+
+describe('PLAN14-08 maps settings catalogue', () => {
+  it('every option declares owner, scope, reader and disable effect', () => {
+    expect(MAP_SETTINGS_CATALOGUE.length).toBe(10);
+    for (const e of MAP_SETTINGS_CATALOGUE) {
+      expect(e.key).toBeTruthy();
+      expect(e.owner).toBe('System Admin');
+      expect(e.scope).toBe('system');
+      expect(e.reader).toBeTruthy();
+      expect(e.disable_effect).toBeTruthy();
+    }
+    expect(new Set(MAP_SETTINGS_CATALOGUE.map((e) => e.key)).size).toBe(MAP_SETTINGS_CATALOGUE.length);
   });
 });
