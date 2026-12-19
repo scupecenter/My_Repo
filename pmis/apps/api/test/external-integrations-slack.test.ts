@@ -61,6 +61,20 @@ describe('channel chat integration (12402)', () => {
     expect(JSON.stringify(saved.body)).not.toContain(SIGNING_SECRET);
   });
 
+  it('connection test records a failed attempt against the refused provider URL; a viewer is refused', async () => {
+    const { api } = await adminApi(app, db);
+    const v = await viewer();
+    expect((await v.call('post', '/settings/integrations/external/slack/test-connection', { reason })).status).toBe(403);
+    const tested = await api.call('post', '/settings/integrations/external/slack/test-connection', { reason });
+    expect(tested.status).toBe(200);
+    expect(tested.body.ok).toBe(false);
+    expect(tested.body.mode).toBe('webhook');
+    expect(JSON.stringify(tested.body)).not.toContain(SIGNING_SECRET);
+    const log = await api.call('get', '/settings/integrations/external/slack/messages');
+    expect(log.body.items.some((m: { event_type: string; status: string }) =>
+      m.event_type === 'connection_test' && m.status === 'failed')).toBe(true);
+  });
+
   it('notify refuses an event outside notify_on; a refused provider URL is recorded failed', async () => {
     const { api } = await adminApi(app, db);
     expect((await api.call('post', '/settings/integrations/external/slack/notify',
