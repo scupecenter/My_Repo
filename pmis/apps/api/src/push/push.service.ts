@@ -30,9 +30,7 @@ export type PushSend = (sub: { endpoint: string; keys: { p256dh: string; auth: s
 
 /**
  * Web Push for field engineers (item 13, contract 0.15.156). Off until VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are set in the environment;
- * the server never creates or stores keys. Settings > Alerts > Web push may generate a pair in the admin's browser only — it never leaves that page
- * and is never sent to the server — for the admin to place in the environment file. A person manages only their own browsers (definer doors, own rows).
- * The sender job runs only
+ * the keys are never created or stored by the app. A person manages only their own browsers (definer doors, own rows). The sender job runs only
  * when JOBS_ENABLED is on and push is configured: it finds browsers with new unread in-app notifications and sends the fixed payload above. The bell and
  * the e-mail are not touched.
  */
@@ -101,7 +99,11 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!this.enabled || this.busy) return { sent: 0, failed: 0 };
     this.busy = true;
     try {
-      const rows = await this.db.client.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n FROM push_due(${PUSH_BATCH}::int)`);
+      // 9998: push_due checks the signed web_push job context, like push_mark below
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('web_push'));
+        return tx.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n FROM push_due(${PUSH_BATCH}::int)`);
+      });
       if (rows.length === 0) return { sent: 0, failed: 0 };
       const id = await this.runs.start('web_push');
       let sent = 0, failed = 0;
