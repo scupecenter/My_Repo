@@ -89,7 +89,7 @@ export function ptwCheckGaps(
 }
 
 /** The scorecard levels of the contractor performance report (migration 0180). */
-export type ScorecardLevel = "ok" | "amber" | "red" | "insufficient";
+type ScorecardLevel = "green" | "amber" | "red" | "none";
 
 /** The report item fields the dashboard scorecard reads (a subset of the contractor performance report item). */
 export interface ScorecardItem {
@@ -132,7 +132,7 @@ export interface ScorecardSummary {
  * with no amounts anywhere.
  */
 export function scorecardSummary(items: ScorecardItem[]): ScorecardSummary {
-  const by_level: Record<ScorecardLevel, number> = { ok: 0, amber: 0, red: 0, insufficient: 0 };
+  const by_level: Record<ScorecardLevel, number> = { green: 0, amber: 0, red: 0, none: 0 };
   const snags = { total: 0, open: 0, overdue: 0, returned: 0 };
   const quality = { total: 0, failed: 0 };
   let delaySum = 0;
@@ -333,7 +333,7 @@ export function actionsSummary(rows: ActionDueRow[]): ActionsSummary {
 
 // ---------------------------------------------------------------- item 9 (0.15.206): restricted financial summary
 
-export const OPEN_ADVANCE_STATES: readonly string[] = ["approved_for_disbursement", "disbursed", "settlement_in_progress"];
+const OPEN_ADVANCE_STATES: readonly string[] = ["approved_for_disbursement", "disbursed", "settlement_in_progress"];
 
 export interface AdvanceRow {
   state: string | null;
@@ -362,7 +362,7 @@ export interface InvoiceAges {
   aging: AgeBuckets;
 }
 
-export const CLOSED_INVOICE_STATES: readonly string[] = ["Paid", "Cancelled"];
+const CLOSED_INVOICE_STATES: readonly string[] = ["Paid", "Cancelled"];
 
 /** Invoice ages: age = today minus the invoice date while the invoice is not Paid or Cancelled; overdue = due date before today. Derived only, nothing typed. */
 export function invoiceAges(rows: InvoiceRow[]): InvoiceAges {
@@ -550,6 +550,8 @@ export function targetInForce(override: boolean, manual: number | null, derived:
 /** Defaults of the settings dashboard.ops_stale_days and dashboard.ops_due_soon_days (2792); the services read the settings. */
 export const STALE_DAYS = 30;
 export const DUE_SOON_DAYS = 7;
+const STALE_DAYS = 30;
+const DUE_SOON_DAYS = 7;
 
 export interface OpenInvoiceRow {
   /** days until the due date (negative when late), null when the invoice has no due date */
