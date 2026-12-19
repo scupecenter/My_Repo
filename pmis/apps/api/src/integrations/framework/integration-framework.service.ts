@@ -28,6 +28,19 @@ const configSchema = z.object({
   tenant: z.string().trim().min(1).max(200).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
+  // Adopted main-connector config (scim/esign/erp/jira/release/teams, 4296/9619):
+  // preserved verbatim by adoption, so it must round-trip through this schema.
+  provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
+  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
+  system_name: z.string().trim().min(1).max(120).optional(),
+  company_code: z.string().trim().min(1).max(60).optional(),
+  issuer: z.string().trim().min(1).max(200).optional(),
+  direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
+  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
+  sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
+  push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
+  message_format: z.enum(['card', 'text']).optional(),
 }).strict();
 const saveBody = z.object({
   key: keySchema,
@@ -115,15 +128,31 @@ export class IntegrationFrameworkService {
     return this.door(Prisma.sql`SELECT ext_setting_for(${key}::text) AS j`);
   }
 
-  /** Mirror an ext kind into intfw_connections (same stored envelope) so test/rotation/events share one record. */
-  private async mirrorExt(key: string, ext: Json, reasonText: string): Promise<void> {
+  /**
+   * Adopt an ext kind into intfw_connections through the atomic DB door:
+   * the door locks the ext row, preserves its whole config (all six kinds)
+   * and creates the mirror only when absent (ON CONFLICT DO NOTHING), so a
+   * concurrent adoption or framework save is never overwritten. Returns the
+   * mirror row plus `adopted` (true only for the creating call).
+   */
+  private async adoptExt(key: string, reasonText: string): Promise<Json> {
+    return this.door(Prisma.sql`SELECT intfw_ext_adopt(${key}::text, ${reasonText}::text) AS j`);
+  }
+
+  /** The adopted connector's own config, allowlisted (never secret material). */
+  private static readonly EXT_CONFIG_KEYS = [
+    'base_url', 'test_path', 'provider', 'project_key', 'system_name', 'company_code',
+    'issuer', 'direction', 'conflict_policy', 'sync_interval_minutes', 'push_path',
+    'channel', 'team_name', 'notify_on', 'message_format',
+  ];
+
+  private extConfig(ext: Json): Json {
     const cfg = (ext.config as Json) ?? {};
-    const enc = typeof ext.secret_enc === 'string' && ext.secret_enc ? ext.secret_enc : null;
-    const keyId = enc?.startsWith('v2:') ? enc.split(':')[1] : 'legacy';
-    await this.door(Prisma.sql`SELECT intfw_connection_save(
-      ${JSON.stringify({ key, provider: key, display_name: key, enabled: ext.enabled === true, auth_type: 'api_key',
-        config: { ...(typeof cfg.base_url === 'string' ? { base_url: cfg.base_url } : {}), test_path: '/' } })}::jsonb,
-      ${enc}::text, ${enc ? keyId : null}::text, ${false}::boolean, ${reasonText}::text) AS j`);
+    const out: Json = { test_path: '/' };
+    for (const k of IntegrationFrameworkService.EXT_CONFIG_KEYS) {
+      if (cfg[k] !== undefined) out[k] = cfg[k];
+    }
+    return out;
   }
 
   /** Rewrap the stored secret + OAuth tokens under the active vault key (rotation without re-entry). */
@@ -136,7 +165,7 @@ export class IntegrationFrameworkService {
       const rotated = this.vault().rotate(key, ext.secret_enc);
       await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${ext.enabled === true}::boolean,
         ${JSON.stringify(ext.config ?? {})}::jsonb, ${rotated}::text, ${false}::boolean, ${b.reason}::text) AS j`);
-      await this.mirrorExt(key, { ...ext, secret_enc: rotated }, b.reason);
+      await this.adoptExt(key, b.reason);
       return this.door(Prisma.sql`SELECT intfw_secret_rotated(${key}::text, ${rotated}::text, ${null}::text,
         ${null}::text, ${this.vault().activeKeyId}::text, ${b.reason}::text) AS j`);
     }
@@ -182,14 +211,19 @@ export class IntegrationFrameworkService {
         ${JSON.stringify(ext.config ?? {})}::jsonb, ${null}::text, ${clear}::boolean, ${reasonText}::text) AS j`);
     }
     if (found.found !== true) {
-      // Adopted connector with no framework row yet: create the stopped mirror row.
-      const cfg = (ext?.config as Json) ?? {};
-      const enc = !clear && typeof ext?.secret_enc === 'string' && ext.secret_enc ? ext.secret_enc : null;
-      const keyId = enc?.startsWith('v2:') ? enc.split(':')[1] : 'legacy';
+      // Adopted connector with no framework row yet: the atomic door creates
+      // the mirror from the already stopped/cleared ext row, config preserved.
+      const adopted = await this.adoptExt(key, reasonText);
+      if (adopted.adopted === true) return adopted;
+      // A concurrent adoption created it first: fall through and stop that row.
+      const raced = await this.door(Prisma.sql`SELECT intfw_connection_for(${key}::text) AS j`);
+      if (raced.found !== true) return adopted;
       return this.door(Prisma.sql`SELECT intfw_connection_save(
-        ${JSON.stringify({ key, provider: key, display_name: key, enabled: false, auth_type: 'api_key',
-          config: { ...(typeof cfg.base_url === 'string' ? { base_url: cfg.base_url } : {}), test_path: '/' } })}::jsonb,
-        ${enc}::text, ${enc ? keyId : null}::text, ${clear}::boolean, ${reasonText}::text) AS j`);
+        ${JSON.stringify({
+          key, provider: raced.provider, display_name: raced.display_name ?? key, enabled: false,
+          auth_type: raced.auth_type, config: raced.config ?? {},
+        })}::jsonb,
+        ${null}::text, ${null}::text, ${clear}::boolean, ${reasonText}::text) AS j`);
     }
     const c = found;
     return this.door(Prisma.sql`SELECT intfw_connection_save(
@@ -268,6 +302,23 @@ export class IntegrationFrameworkService {
       ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${'oauth connect'}::text) AS j`);
   }
 
+  /**
+   * Browser GET callback: only code/state are read (error/next/return_to are
+   * ignored), the outcome is a plain boolean for the fixed redirect, and no
+   * code, state or secret ever reaches the redirect or an error page.
+   */
+  async oauthCallbackRedirect(raw: unknown): Promise<boolean> {
+    const q = (raw && typeof raw === 'object' ? raw : {}) as Json;
+    if (typeof q.error === 'string' && q.error) return false;
+    if (typeof q.code !== 'string' || !q.code || typeof q.state !== 'string' || !q.state) return false;
+    try {
+      await this.oauthCallback({ code: q.code, state: q.state });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** Refresh an expired/expiring OAuth access token before use; wrong/expired refresh token is a clean failure. */
   async oauthRefresh(rawKey: string, raw: unknown): Promise<Json> {
     const { key, reason, c, cfg } = await this.oauthConnection(rawKey, raw);
@@ -297,8 +348,15 @@ export class IntegrationFrameworkService {
     let c: Json;
     const ext = await this.extSetting(key);
     if (ext) {
-      await this.mirrorExt(key, ext, b.reason);
+      await this.adoptExt(key, b.reason);
       c = await this.connectionFor(key);
+      // The ext row is the adopted connector's source of truth: probe its
+      // current config/credential even when the mirror predates a config edit.
+      c = {
+        ...c,
+        auth_type: typeof ext.secret_enc === 'string' && ext.secret_enc ? 'api_key' : c.auth_type,
+        config: { ...((c.config as Json) ?? {}), ...this.extConfig(ext) },
+      };
       // Teams stores the webhook URL inside the secret envelope; probe it without presenting a credential.
       const secret = this.decrypt(key, ext.secret_enc);
       let webhookUrl = '';

@@ -3858,6 +3858,23 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /integrations/oauth/callback:
+    get:
+      tags: [integrations]
+      operationId: integrationOauthCallbackRedirect
+      summary: OAuth browser callback for a generic connection (public, fixed redirect)
+      description: |
+        0.15.9991. Public. The provider redirects the browser here with `code` and the single-use hashed `state`; the code is exchanged, tokens are vault-stored, and the answer is always a 303 to the fixed in-app integrations settings page (`?oauth=connected` or `?oauth=failed`). The destination is never taken from the query and carries no code, state or secret.
+      security: []
+      parameters:
+      - {name: code, in: query, required: false, schema: {type: string, maxLength: 4000}}
+      - {name: state, in: query, required: false, schema: {type: string, maxLength: 500}}
+      - {name: error, in: query, required: false, schema: {type: string, maxLength: 200}}
+      responses:
+        '303':
+          description: Fixed redirect to the integrations settings page.
+          headers:
+            Location:
+              schema: {type: string}
     post:
       tags: [integrations]
       operationId: integrationOauthCallback

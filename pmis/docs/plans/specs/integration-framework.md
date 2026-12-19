@@ -25,7 +25,11 @@ any later connector), so each program is data + activation only:
   authorize URL (state single-use, hashed at rest, 10-minute expiry; code
   verifier vault-encrypted). Public `POST /integrations/oauth/callback`
   consumes the state once, exchanges the code and vault-stores access/refresh
-  tokens with expiry and scope. `POST :key/oauth/refresh` refreshes before
+  tokens with expiry and scope. The provider's browser redirect lands on
+  `GET /integrations/oauth/callback?code&state`, which does the same exchange
+  and answers 303 to the fixed in-app integrations settings page
+  (`?oauth=connected|failed`) — the destination is never taken from the query
+  and carries no code, state or secret. `POST :key/oauth/refresh` refreshes before
   use; expired tokens are never sent. Provider failures are classified
   (`invalid_grant`, `invalid_client`, `unreachable`) without echoing secrets.
 - **Generic connection test.** `POST :key/test` probes the configured https
@@ -58,7 +62,12 @@ erp, jira, release, teams) as a vault envelope and decrypts through the
 vault (legacy v1 still readable, so rotation adopts in place). The framework
 test/rotate endpoints accept those kinds directly and operate on the
 connector's own stored secret — the admin enters each secret once, in the
-connector's own card. New connectors (Slack, Zoom, SharePoint/OneDrive,
+connector's own card. Adoption is the atomic `intfw_ext_adopt` door: it locks
+the ext row, preserves the whole config of all six kinds (allowlisted, never
+secret material) and creates the framework mirror only when absent
+(`ON CONFLICT DO NOTHING`), so concurrent adoption never overwrites a mirror
+or an admin's framework save; stop/clear create the stopped mirror the same
+way when none exists yet. New connectors (Slack, Zoom, SharePoint/OneDrive,
 calendar, SSO) consume `secret-vault.ts`, `oauth.ts` and
 `connection-test.ts` instead of building their own secret/OAuth/test code;
 their provider-specific code is only the API calls. Merge order with sibling

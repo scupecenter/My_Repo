@@ -235,6 +235,52 @@ BEGIN
     FROM (SELECT 1) one LEFT JOIN public.intfw_connections c ON c.key = p_key);
 END $$;
 
+-- Adoption of a main connector (scim/esign/erp/jira/release/teams) into the
+-- framework mirror, atomically: lock the ext row, preserve its whole config
+-- (allowlisted keys, never secret material) and create the mirror ONLY when
+-- absent. ON CONFLICT DO NOTHING means a concurrent adoption or an admin's
+-- framework save is never overwritten; the loser reads the winning row.
+-- `adopted` is true only for the call that created the mirror.
+CREATE OR REPLACE FUNCTION public.intfw_ext_adopt(p_key text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE ext record; cur public.intfw_connections%ROWTYPE; v_config jsonb; v_created boolean;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_key NOT IN ('scim', 'esign', 'erp', 'jira', 'release', 'teams') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Only a main connector kind can be adopted.'));
+  END IF;
+  SELECT kind, enabled, config, secret_enc INTO ext
+    FROM public.ext_integration_settings WHERE kind = p_key FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  v_config := jsonb_build_object('test_path', '/') || COALESCE((
+    SELECT jsonb_object_agg(e.key, e.value)
+      FROM jsonb_each(COALESCE(ext.config, '{}'::jsonb)) e
+     WHERE e.key IN ('base_url', 'test_path', 'provider', 'project_key', 'system_name',
+                     'company_code', 'issuer', 'direction', 'conflict_policy',
+                     'sync_interval_minutes', 'push_path', 'channel', 'team_name',
+                     'notify_on', 'message_format')), '{}'::jsonb);
+  INSERT INTO public.intfw_connections (key, provider, display_name, enabled, auth_type, config,
+      secret_enc, secret_key_id, secret_rotated_at, created_by, updated_by)
+  VALUES (p_key, p_key, p_key, ext.enabled,
+      CASE WHEN ext.secret_enc IS NULL THEN 'none' ELSE 'api_key' END, v_config,
+      ext.secret_enc,
+      CASE WHEN ext.secret_enc LIKE 'v2:%' THEN split_part(ext.secret_enc, ':', 2)
+           WHEN ext.secret_enc IS NOT NULL THEN 'legacy' END,
+      CASE WHEN ext.secret_enc IS NOT NULL THEN now() END,
+      public.app_actor(), public.app_actor())
+  ON CONFLICT (key) DO NOTHING
+  RETURNING * INTO cur;
+  v_created := cur.id IS NOT NULL;
+  IF NOT v_created THEN
+    SELECT * INTO cur FROM public.intfw_connections WHERE key = p_key FOR UPDATE;
+  ELSE
+    PERFORM public.ext_audit('intfw_ext_adopted', 'intfw_connection', cur.key, NULL,
+      public.intfw_connection_json(cur), btrim(p_reason));
+  END IF;
+  RETURN public.intfw_connection_json(cur) || jsonb_build_object('adopted', v_created);
+END $$;
+
 -- Secret rotation: rewrap (or replace) the stored envelopes under the active
 -- key. The API decrypts with the ring and passes fresh envelopes; the door
 -- records key id + time and audits without any secret material.
@@ -246,6 +292,7 @@ BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   UPDATE public.intfw_connections SET
+    auth_type = CASE WHEN p_secret_enc IS NOT NULL AND auth_type = 'none' THEN 'api_key' ELSE auth_type END,
     secret_enc = COALESCE(p_secret_enc, secret_enc),
     oauth_access_enc = COALESCE(p_access_enc, oauth_access_enc),
     oauth_refresh_enc = COALESCE(p_refresh_enc, oauth_refresh_enc),
@@ -356,7 +403,8 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['intfw_connection_event()', 'intfw_connection_json(intfw_connections)',
       'intfw_connections_json()', 'intfw_connection_save(jsonb,text,text,boolean,text)',
-      'intfw_connection_for(text)', 'intfw_secret_rotated(text,text,text,text,text,text)',
+      'intfw_connection_for(text)', 'intfw_ext_adopt(text,text)',
+      'intfw_secret_rotated(text,text,text,text,text,text)',
       'intfw_oauth_state_save(text,text,text,text,text)', 'intfw_oauth_state_consume(text)',
       'intfw_oauth_tokens_save(text,text,text,timestamptz,text,text)',
       'intfw_test_record(text,text,text,text)', 'intfw_events_json(text)'] LOOP
@@ -371,6 +419,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION intfw_connections_json(),
       intfw_connection_save(jsonb, text, text, boolean, text), intfw_connection_for(text),
+      intfw_ext_adopt(text, text),
       intfw_secret_rotated(text, text, text, text, text, text),
       intfw_oauth_state_save(text, text, text, text, text), intfw_oauth_state_consume(text),
       intfw_oauth_tokens_save(text, text, text, timestamptz, text, text),

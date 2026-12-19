@@ -192,6 +192,43 @@ describe('integration framework doors (9991, database)', () => {
     const state = new URL(started.body.authorize_url as string).searchParams.get('state')!;
     const expired = await api.call('post', '/integrations/oauth/callback', { code: 'x', state });
     expect([403, 422]).toContain(expired.status);
+    // Browser GET callback: fixed in-app redirect only. A hostile next/return_to
+    // is ignored (no open redirect) and code/state never reach the Location.
+    const get = await api.call('get',
+      '/integrations/oauth/callback?code=secret-code-xyz&state=not-a-real-state&next=https://evil.example/phish');
+    expect(get.status).toBe(303);
+    expect(get.headers.location).toBe('/admin/settings/security/integrations?oauth=failed');
+    expect(String(get.headers.location)).not.toContain('secret-code-xyz');
+    expect(String(get.headers.location)).not.toContain('evil.example');
+    const bare = await api.call('get', '/integrations/oauth/callback?error=access_denied&return_to=https://evil.example');
+    expect(bare.status).toBe(303);
+    expect(bare.headers.location).toBe('/admin/settings/security/integrations?oauth=failed');
+  });
+
+  it('adopted config shapes for all six main kinds round-trip through the framework schema', async () => {
+    const { api } = await adminApi(app, db);
+    const shapes: Record<string, Record<string, unknown>> = {
+      scim: { base_url: 'https://idp.example', issuer: 'https://idp.example/issuer' },
+      esign: { base_url: 'https://sign.example', provider: 'generic' },
+      erp: {
+        base_url: 'https://erp.example', system_name: 'ERP hub', company_code: 'C100',
+        direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 60, push_path: '/push',
+      },
+      jira: { base_url: 'https://jira.example', project_key: 'OPS' },
+      release: {
+        base_url: 'https://release.example', system_name: 'Release hub',
+        notify_on: ['release_published'], message_format: 'card',
+      },
+      teams: { channel: 'ops-alerts', team_name: 'Operations', notify_on: ['task_created'], message_format: 'text' },
+    };
+    for (const [kind, config] of Object.entries(shapes)) {
+      const saved = await api.call('put', '/settings/integrations/connections', {
+        key: `${KEY}-${kind}`, provider: kind, display_name: kind, enabled: false,
+        auth_type: 'none', config, reason,
+      });
+      expect(saved.status).toBe(200);
+      expect(saved.body.config).toEqual(config);
+    }
   });
 
   it('stop and clear-secret buttons: disable keeps the secret, clear drops secret+tokens and stops, viewer and unknown key refused', async () => {
@@ -237,14 +274,41 @@ describe('integration framework doors (9991, database)', () => {
     const { api } = await adminApi(app, db);
     try {
       const saved = await api.call('put', '/settings/integrations/external/release', {
-        enabled: true, config: {}, secret: 'adoption-secret-0123456789', reason,
+        enabled: true,
+        config: {
+          base_url: 'https://release.example', system_name: 'Release hub',
+          notify_on: ['release_published'], message_format: 'card',
+        },
+        secret: 'adoption-secret-0123456789', reason,
       });
       expect(saved.status).toBe(200);
       const row = await db.query("SELECT secret_enc FROM ext_integration_settings WHERE kind = 'release'");
       expect(row.rows[0].secret_enc).toMatch(/^v2:/);
-      const tested = await api.call('post', '/settings/integrations/connections/release/test', { reason });
-      expect(tested.status).toBe(200);
+      // Concurrent adoption: both calls succeed, exactly one mirror row exists.
+      const [t1, t2] = await Promise.all([
+        api.call('post', '/settings/integrations/connections/release/test', { reason }),
+        api.call('post', '/settings/integrations/connections/release/test', { reason }),
+      ]);
+      expect(t1.status).toBe(200);
+      expect(t2.status).toBe(200);
+      const tested = t1;
       expect(['ok', 'auth_failed', 'expired', 'unreachable', 'provider_error', 'not_configured']).toContain(tested.body.status);
+      const mirrors = await db.query("SELECT config FROM intfw_connections WHERE key = 'release'");
+      expect(mirrors.rows).toHaveLength(1);
+      // The whole ext config is preserved in the mirror, not just base_url.
+      expect(mirrors.rows[0].config).toMatchObject({
+        base_url: 'https://release.example', system_name: 'Release hub',
+        notify_on: ['release_published'], message_format: 'card', test_path: '/',
+      });
+      // Create-if-absent: a later ext config edit never overwrites the mirror.
+      const edited = await api.call('put', '/settings/integrations/external/release', {
+        enabled: true, config: { base_url: 'https://other.example', system_name: 'Changed' }, reason,
+      });
+      expect(edited.status).toBe(200);
+      expect((await api.call('post', '/settings/integrations/connections/release/test', { reason })).status).toBe(200);
+      const afterEdit = await db.query("SELECT config FROM intfw_connections WHERE key = 'release'");
+      expect(afterEdit.rows[0].config.base_url).toBe('https://release.example');
+      expect(afterEdit.rows[0].config.system_name).toBe('Release hub');
       const rotated = await api.call('post', '/settings/integrations/connections/release/rotate-secret', { reason });
       expect(rotated.status).toBe(200);
       const after = await db.query("SELECT secret_enc FROM ext_integration_settings WHERE kind = 'release'");
