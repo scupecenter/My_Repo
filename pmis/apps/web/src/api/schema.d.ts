@@ -25417,6 +25417,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/inbound/sources/{id}/framework": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link an inbound source to a framework connection and set its limits (reason, audited)
+         * @description 0.15.9996. `admin.settings` edit. Links the source to a webhook/api_key connection of the generic framework (9991; a disabled linked connection refuses pushes), sets the allowed events (empty = all, at most 40), the body cap (1024 to 1048576 bytes, over it 413) and the replay window (60 to 900 seconds); `reason` 3 to 1000 characters. Audited. A secret is never returned.
+         */
+        put: operations["saveInboundSourceFramework"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/sources/{id}/test-send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a signed test push through the receiver itself (reason, audited)
+         * @description 0.15.9996. `admin.settings` edit. Builds a signed test body with an active key scoped `inbound:test` and runs it through the same receiver in dry-run; answers the outcome status and HTTP code. The secret is never returned or logged; `reason` 3 to 1000 characters.
+         */
+        post: operations["testSendInboundSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/keys/{keyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set one inbound API key's scopes and expiry (reason, audited)
+         * @description 0.15.9996. `admin.settings` edit. Scopes are a non-empty subset of `inbound:push`, `inbound:files`, `inbound:test`; a key without the needed scope is refused by the receiver. `expires_at` null clears the expiry. The secret is never read back; `reason` 3 to 1000 characters. Audited.
+         */
+        put: operations["updateInboundKey"];
+        post?: never;
+        /**
+         * Delete a revoked or expired inbound API key (reason, audited)
+         * @description 0.15.9996. `admin.settings` edit. An active key cannot be deleted; revoke it first. `reason` 3 to 1000 characters. Audited.
+         */
+        delete: operations["deleteInboundKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/inbound/{code}/files": {
         parameters: {
             query?: never;
@@ -116065,6 +116129,151 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    saveInboundSourceFramework: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    connection_key?: string | null;
+                    allowed_events?: string[];
+                    /** @default 262144 */
+                    max_body_bytes?: number;
+                    /** @default 300 */
+                    replay_window_seconds?: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testSendInboundSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateInboundKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    scopes: ("inbound:push" | "inbound:files" | "inbound:test")[];
+                    /** Format: date-time */
+                    expires_at?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteInboundKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     receiveInboundFile: {
