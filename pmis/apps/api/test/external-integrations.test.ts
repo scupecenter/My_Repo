@@ -183,6 +183,21 @@ describe('external integrations and releases (4296)', () => {
       event_type: 'invoice_updated', external_id: `erp-${TAG}`, external_version: '8',
       payload: { amount: 11 },
     }, SECRET, `del-${TAG}-erp-none`)).status).toBe(403);
+    for (const provider of ['sap', 'oracle', 'dynamics', 'odoo', 'generic']) {
+      expect((await api.call('put', '/settings/integrations/external/erp', {
+        enabled: true, config: { base_url: 'https://127.0.0.1', system_name: 'Test ERP', company_code: 'HQ', erp_provider: provider },
+        secret: SECRET, reason })).status).toBe(200);
+      const foreign = provider === 'sap' ? 'oracle' : 'sap';
+      expect((await signedPost('/integrations/sync/erp/webhook', {
+        event_type: 'invoice_updated', external_id: `erp-${TAG}`, external_version: '9',
+        company_code: 'HQ', provider: foreign, payload: { amount: 12 },
+      }, SECRET, `del-${TAG}-erp-foreign-${provider}`)).status).toBe(403);
+      const own = await signedPost('/integrations/sync/erp/webhook', {
+        event_type: 'invoice_updated', external_id: `erp-${TAG}`, external_version: `10-${provider}`,
+        company_code: 'HQ', provider, payload: { amount: 12 },
+      }, SECRET, `del-${TAG}-erp-own-${provider}`);
+      expect(own.status, provider).toBe(200);
+    }
     // Disabled with the secret kept: push is refused and no outbound event is recorded.
     expect((await api.call('put', '/settings/integrations/external/erp', {
       enabled: false,

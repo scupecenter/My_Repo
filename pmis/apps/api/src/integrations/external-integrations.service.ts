@@ -50,6 +50,7 @@ const configSchema = z.object({
   project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
   system_name: z.string().trim().min(1).max(120).optional(),
   company_code: z.string().trim().min(1).max(60).optional(),
+  erp_provider: z.enum(['sap', 'oracle', 'dynamics', 'odoo', 'generic']).optional(),
   issuer: z.string().trim().min(1).max(200).optional(),
   direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
   conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
@@ -260,6 +261,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     if (b.enabled && kind === 'erp' && !b.config.company_code) {
       throw problems.validation([{ path: '/config/company_code', code: 'invalid', message: 'A company code is required to enable the ERP integration.' }]);
+    }
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
@@ -479,7 +481,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         body: JSON.stringify({
           system, entity_type: ev.entity_type, local_id: ev.local_id,
           external_id: ev.external_id, external_key: ev.external_key, payload,
-          ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
+          ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code, provider: typeof s.config.erp_provider === 'string' ? s.config.erp_provider : 'generic' }),
         }),
         signal: AbortSignal.timeout(10_000),
         redirect: 'error',
@@ -628,6 +630,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const given = typeof body.company_code === 'string' ? body.company_code.trim() : '';
       if (!configured || given !== configured) {
         throw new ProblemException(403, 'action_forbidden', { detail: 'The ERP company code does not match the configured company; nothing was applied.' });
+      }
+      const provider = typeof s.config.erp_provider === 'string' ? s.config.erp_provider : 'generic';
+      const givenProvider = typeof body.provider === 'string' ? body.provider.trim() : '';
+      if (givenProvider && givenProvider !== provider) {
+        throw new ProblemException(403, 'action_forbidden', { detail: 'The ERP provider does not match the configured provider; nothing was applied.' });
       }
     }
     const payload = {
