@@ -541,7 +541,7 @@ export function SiteMasterGrid({
                     aria-pressed={frozen.includes(ord)}
                     onClick={() => toggleFreeze(ord)}
                     title={t("siteMaster.freeze")}
-                    className="text-xs text-mute"
+                    className="text-[0.6875rem] text-mute"
                     data-testid={`${testid}-freeze-${c.letter}`}
                   >
                     {frozen.includes(ord) ? "■" : "□"}
@@ -556,7 +556,7 @@ export function SiteMasterGrid({
                     setFilterSearch("");
                     setMenuOrd((m) => (m === ord ? null : ord));
                   }}
-                  className={`text-xs ${filters[ord] !== undefined ? "text-accentText" : "text-mute"}`}
+                  className={`text-[0.6875rem] ${filters[ord] !== undefined ? "text-accentText" : "text-mute"}`}
                   data-testid={`${testid}-menu-${c.letter}`}
                 >
                   ⋮
@@ -608,7 +608,7 @@ export function SiteMasterGrid({
       return (
         <span
           data-testid={`${testid}-status`}
-          className={`rounded px-1.5 py-px text-xs font-medium ${STATUS_TONE[text] ?? "bg-hover text-mute"}`}
+          className={`rounded px-1.5 py-px text-[0.6875rem] font-medium ${STATUS_TONE[text] ?? "bg-hover text-mute"}`}
         >
           {text.replace(/_/g, " ")}
         </span>
