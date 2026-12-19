@@ -27,6 +27,7 @@ auth_pending # two-factor pending logins; identity owner only (0033_totp_two_fac
 user_totp # two-factor secrets; identity owner only (0033_totp_two_factor)
 user_recovery_codes # recovery codes; identity owner only (0033_totp_two_factor)
 user_sessions # session rows; identity owner only (0009_identity_writes)
+user_role_assignment_projects # identity child like regions/modules; no RLS by design (0003), writes only through idm_* doors, backstop trigger + app-write revokes (12312)
 auth_device_bypass # known-device bypass; identity owner only (0292_new_device_code)
 auth_device_challenge # device challenge state; identity owner only (0292_new_device_code)
 auth_device_pass # device passes; identity owner only (0292_new_device_code)
