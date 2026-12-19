@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { etagHeader } from '../common/etag';
 import { PmoFinanceService } from './pmo-finance.service';
@@ -92,5 +92,47 @@ export class PmoFinanceController {
   @Get('pmo-finance/ledger/reconciliation')
   reconciliation(@Query('as_of') asOf: string | undefined) {
     return this.svc.reconciliation(asOf);
+  }
+
+  // Central Financial Hub (12323): per-project allocations against funding sources,
+  // advisor-only disbursement, per-currency totals and per-source balances.
+
+  @Get('pmo-finance/hub/report')
+  hubReport() {
+    return this.svc.hubReport();
+  }
+
+  @Post('pmo-finance/hub/allocations')
+  @HttpCode(200)
+  createHubAllocation(@Body() body: unknown) {
+    return this.svc.createHubAllocation(body);
+  }
+
+  @Patch('pmo-finance/hub/allocations/:id')
+  updateHubAllocation(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.updateHubAllocation(id, body);
+  }
+
+  /**
+   * Disbursing is the Financial Advisor's act, admin or not: no admin gate on this route
+   * or in the service — the `pmo_hub_disburse` database door refuses everyone who does
+   * not hold an active FIN_ADVISOR assignment, admins included. Allocation writes
+   * likewise carry no admin gate here: the door admits the advisor or an admin.
+   */
+  @Post('pmo-finance/hub/allocations/:id/disburse')
+  @HttpCode(200)
+  disburseHubAllocation(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.disburseHubAllocation(id, body);
+  }
+
+  @Get('pmo-finance/hub/advisor')
+  hubAdvisor() {
+    return this.svc.hubAdvisor();
+  }
+
+  /** Assign the FIN_ADVISOR position (admin only, at the `pmo_hub_advisor_assign` door). */
+  @Put('pmo-finance/hub/advisor')
+  assignHubAdvisor(@Body() body: unknown) {
+    return this.svc.assignHubAdvisor(body);
   }
 }

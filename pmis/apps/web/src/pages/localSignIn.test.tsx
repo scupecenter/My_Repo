@@ -1051,6 +1051,8 @@ describe('hybrid mode list', () => {
       'GET /settings/client-setup/commercial-checklist', 'PUT /settings/client-setup/commercial-checklist', 'GET /settings/client-setup/commercial-checklist/items',
       'POST /settings/client-setup/commercial-checklist/items', 'PATCH /settings/client-setup/commercial-checklist/items/:id', 'POST /settings/client-setup/commercial-checklist/reset',
       'GET /settings/imports/excel-security', 'PUT /settings/imports/excel-security',
+      'GET /pmo-finance/hub/report', 'POST /pmo-finance/hub/allocations', 'PATCH /pmo-finance/hub/allocations/:id',
+      'POST /pmo-finance/hub/allocations/:id/disburse', 'GET /pmo-finance/hub/advisor', 'PUT /pmo-finance/hub/advisor',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

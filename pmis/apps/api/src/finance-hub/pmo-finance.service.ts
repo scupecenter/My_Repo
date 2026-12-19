@@ -69,6 +69,159 @@ const ledgerMatchSchema = z.object({
 }).strict();
 const unmatchSchema = z.object({ reason }).strict();
 
+/**
+ * Central Financial Hub (PMO), database contract 12323_pmo_financial_hub.sql, literally:
+ *   pmo_hub_allocation_create(funding_source_id, project_id, currency, allocated_amount, reason)
+ *   pmo_hub_allocation_update(id, allocated_amount, status, reason)
+ *   pmo_hub_disburse(allocation, amount, currency, advance_ref, invoice_ref, reason)
+ *   pmo_hub_report_json()  -> { is_advisor, can_disburse, can_edit, projects[], totals[], sources[], allocations[] }
+ *   pmo_hub_advisor_json() -> { role, is_advisor, can_assign, advisors[] }
+ *   pmo_hub_advisor_assign(user_id, all_regions, region_ids, all_modules, module_keys, reason)
+ * The doors own every rule atomically: allocations are set by the Financial Advisor or an
+ * admin, only an active FIN_ADVISOR assignment gives money out (admins included in
+ * the refusal), an allocation's currency is its funding source's currency, one active
+ * allocation per (funding source, project, currency), and giving never passes the
+ * allocation cap or the funding source balance. No client-supplied limit or balance is
+ * accepted here. Every write is strict (unknown keys refused) with a mandatory reason.
+ */
+const hubAllocationCreateSchema = z.object({
+  reason,
+  funding_source_id: z.string().uuid(),
+  project_id: z.string().uuid(),
+  currency,
+  allocated_amount: z.number().gt(0).max(1_000_000_000_000),
+}).strict();
+/**
+ * `allocated_amount` and `status` are nullable: null (or absent) keeps the current value.
+ * The database door itself takes concrete values, so the service resolves a null from the
+ * current allocation row before calling it; at least one of the two must be named.
+ */
+const hubAllocationUpdateSchema = z.object({
+  reason,
+  allocated_amount: z.number().gt(0).max(1_000_000_000_000).nullable().optional(),
+  status: z.enum(['active', 'closed']).nullable().optional(),
+}).strict().refine(
+  (b) => b.allocated_amount !== undefined || b.status !== undefined,
+  { message: 'At least one of allocated_amount or status must be given (null keeps the current value).' },
+);
+const hubDisburseSchema = z.object({
+  reason,
+  amount: z.number().gt(0).max(1_000_000_000_000),
+  currency,
+  advance_ref: z.string().uuid().nullable().optional(),
+  invoice_ref: z.string().uuid().nullable().optional(),
+}).strict();
+/** Assigning the FIN_ADVISOR position; the scope is named explicitly, never defaulted. */
+const hubAdvisorAssignSchema = z.object({
+  reason,
+  user_id: z.string().uuid(),
+  all_regions: z.boolean(),
+  region_ids: z.array(z.number().int()).default([]),
+  all_modules: z.boolean(),
+  module_keys: z.array(z.string().trim().min(1).max(100)).default([]),
+}).strict();
+
+export interface PmoHubAllocation {
+  id: string;
+  funding_source_id: string;
+  funding_source_name: string;
+  project_id: string;
+  currency: string;
+  allocated_amount: number;
+  given: number;
+  remaining: number;
+  disbursements: number;
+  status: 'active' | 'closed';
+  reason: string;
+  created_by: string | null;
+  created_at: string;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface PmoHubDisbursement {
+  id: string;
+  allocation_id: string;
+  funding_source_id: string;
+  project_id: string;
+  amount: number;
+  currency: string;
+  advance_ref: string | null;
+  invoice_ref: string | null;
+  given_by: string;
+  allocation: PmoHubAllocation;
+  source_received: number;
+  source_given: number;
+  source_balance: number;
+}
+
+interface PmoHubProjectReport {
+  project_id: string;
+  currency: string;
+  allocated: number;
+  given: number;
+  remaining: number;
+  allocations: number;
+  disbursements: number;
+}
+
+interface PmoHubCurrencyTotal {
+  currency: string;
+  allocated: number;
+  given: number;
+  remaining: number;
+  projects: number;
+  allocations: number;
+  disbursements: number;
+}
+
+interface PmoHubSourceReport {
+  id: string;
+  name: string;
+  currency: string;
+  status: string;
+  committed_amount: number;
+  /** Null when a received amount has no rate into the source currency (rates_missing). */
+  received: number | null;
+  allocated: number;
+  given: number;
+  balance: number | null;
+  rates_missing: boolean;
+}
+
+export interface PmoHubReport {
+  is_advisor: boolean;
+  can_disburse: boolean;
+  can_edit: boolean;
+  projects: PmoHubProjectReport[];
+  totals: PmoHubCurrencyTotal[];
+  sources: PmoHubSourceReport[];
+  allocations: PmoHubAllocation[];
+}
+
+interface PmoHubAdvisorAssignment {
+  assignment_id: string;
+  user_id: string;
+  valid_from: string;
+  valid_to: string | null;
+  active: boolean;
+}
+
+export interface PmoHubAdvisor {
+  role: { id: string; code: string; name_en: string; name_ar: string; is_active: boolean } | null;
+  is_advisor: boolean;
+  can_assign: boolean;
+  advisors: PmoHubAdvisorAssignment[];
+}
+
+export interface PmoHubAdvisorAssignResult {
+  assignment_id: string;
+  user_id: string;
+  role_id: string;
+  role_code: string;
+  advisors: PmoHubAdvisor;
+}
+
 export interface PmoFinanceSettings {
   base_currency: string;
   match_tolerance_pct: number;
@@ -206,6 +359,82 @@ export class PmoFinanceService {
     const b = parse(unmatchSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT pmo07_ledger_unmatch(${matchId}::uuid, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Central Financial Hub: report, allocations, disbursement, advisor.
+  // Database contract (12323): see the schemas above. The doors own the advisor/admin
+  // rules, the allocation cap and the source balance, atomically; no admin gate is
+  // duplicated here, because an advisor who is not an admin must still allocate and
+  // disburse, and an admin who is not the advisor must still be refused disbursement.
+  // ---------------------------------------------------------------------------
+
+  /** The whole hub in one read: caller rights, per-project rows, per-currency totals, per-source balances, allocations. */
+  async hubReport(): Promise<PmoHubReport> {
+    const r = await this.db.tx.$queryRaw<{ j: PmoHubReport }[]>(Prisma.sql`SELECT pmo_hub_report_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** Set an allocation cap for one project against one funding source (advisor or admin, at the door). */
+  async createHubAllocation(raw: unknown): Promise<PmoHubAllocation> {
+    const b = parse(hubAllocationCreateSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: PmoHubAllocation }[]>(Prisma.sql`
+      SELECT pmo_hub_allocation_create(${b.funding_source_id}::uuid, ${b.project_id}::uuid, ${b.currency}::text,
+        ${b.allocated_amount}::numeric, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /**
+   * Change an allocation cap and/or close or reopen it. A null `allocated_amount` or
+   * `status` keeps the current value, resolved from the allocation row before the door
+   * is called with concrete values; the door refuses a cap below what was already given.
+   */
+  async updateHubAllocation(id: string, raw: unknown): Promise<PmoHubAllocation> {
+    const b = parse(hubAllocationUpdateSchema, raw);
+    let allocated = b.allocated_amount ?? null;
+    let status = b.status ?? null;
+    if (allocated === null || status === null) {
+      const cur = await this.db.tx.$queryRaw<{ j: PmoHubAllocation }[]>(Prisma.sql`
+        SELECT pmo_hub_allocation_row(${id}::uuid) AS j`);
+      allocated ??= Number(cur[0]!.j.allocated_amount);
+      status ??= cur[0]!.j.status;
+    }
+    const r = await this.db.tx.$queryRaw<{ j: PmoHubAllocation }[]>(Prisma.sql`
+      SELECT pmo_hub_allocation_update(${id}::uuid, ${allocated}::numeric, ${status}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /**
+   * Give expense money out of an allocation, optionally tied to an advance and/or an
+   * invoice register entity. FIN_ADVISOR only at the door, admins included in the
+   * refusal; the door also enforces the allocation cap and the source balance.
+   */
+  async disburseHubAllocation(id: string, raw: unknown): Promise<PmoHubDisbursement> {
+    const b = parse(hubDisburseSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: PmoHubDisbursement }[]>(Prisma.sql`
+      SELECT pmo_hub_disburse(${id}::uuid, ${b.amount}::numeric, ${b.currency}::text,
+        ${b.advance_ref ?? null}::uuid, ${b.invoice_ref ?? null}::uuid, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** The FIN_ADVISOR position, who holds it, and whether the caller is / may assign it. */
+  async hubAdvisor(): Promise<PmoHubAdvisor> {
+    const r = await this.db.tx.$queryRaw<{ j: PmoHubAdvisor }[]>(Prisma.sql`SELECT pmo_hub_advisor_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** Assign the FIN_ADVISOR position with an explicitly named scope (admin only, at the door). */
+  async assignHubAdvisor(raw: unknown): Promise<PmoHubAdvisorAssignResult> {
+    const b = parse(hubAdvisorAssignSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: PmoHubAdvisorAssignResult }[]>(Prisma.sql`
+      SELECT pmo_hub_advisor_assign(${b.user_id}::uuid, ${b.all_regions}::boolean,
+        (SELECT coalesce(array_agg(x::integer), ARRAY[]::integer[])
+           FROM jsonb_array_elements_text(${JSON.stringify(b.region_ids)}::jsonb) AS x),
+        ${b.all_modules}::boolean,
+        (SELECT coalesce(array_agg(x), ARRAY[]::text[])
+           FROM jsonb_array_elements_text(${JSON.stringify(b.module_keys)}::jsonb) AS x),
+        ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
 

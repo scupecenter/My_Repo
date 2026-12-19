@@ -305,6 +305,7 @@ info:
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.4030 (2026-12-03): unification U-26, `master_header_aliases` joins `entity_aliases` as the kind `master_header` (migration 4030, mirror `db/sql/4030_master_header_aliases_unified.sql`). Additive. `GET /import-aliases?kind=master_header` lists the renamed headers of the legacy Master import (read only, `target` is the Master column letter). The legacy import now reads them from `entity_aliases`; the check stays exact. `entity_aliases` gains `target_key` and an empty `target_id` for this kind only. No new table, role, permission or setting key.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
+    - 0.15.1062 (2026-11-29): G-4, cost baseline vs committed vs invoiced vs forecast (migration 1062, mirror `db/sql/1062_finance_cost_view.sql`). Additive: `GET /finance-hub/summary` gains `cost` (derived from the contract_boq and invoices registers, no new table); the `finance_hub` section of ui.features gains the widget `cost` and `cost_budget` (budget per package).
     - 0.15.8056 (2026-12-02): M1 of the communication program, open internal messaging "Connect" (migration 8056, mirror `db/sql/8056_msg_open.sql`; spec `docs/plans/2026-12-02-msg1-internal-messaging-widen.md`, plan `docs/plans/2026-12-02-m1-connect-chat.md`). Additive and OFF by default: the guarded setting `messaging.features` (Settings > Connect) turns it on. (1) Owner decision D1: with the switch on, any registered user can start a thread with any other registered user (`msg_can_start` widened; with the switch off the direct-manager rule of 0.4.0 is unchanged). `POST /messages/threads` and `POST /messages/threads/{thread_id}/replies` take optional `attachment_ids` and `links` (`MessageLink`: a site, a register or one record, validated and labelled at send). (2) New: `POST /messages/uploads` (one file for a later message; the encrypted store and the virus-scan quarantine of 0.12.4, so a download answers 409 `file_pending_scan` while the rescan runs), `GET /messages/attachments/{attachment_id}/download` (participant only, audited), `PATCH /messages/{message_id}` (the author edits inside `edit_window_minutes`; the replaced text is kept in `message_versions`), `DELETE /messages/{message_id}` (the author, inside `delete_window_minutes`; a tombstone stays), `POST /messages/actions/{message_id}/forward` (copies to the direct thread with another user), `POST /messages/actions/{message_id}/read` and per-message read state (`MessageItem.read_by`, only when `show_read_state`), `GET /messages/search` (comms search over the caller's threads; RLS), `GET /messages/features` (the switch and the windows for the composer) and `GET`/`PUT /settings/messaging-features` (`getMessagingFeatures`/`setMessagingFeatures`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_features_update`; the PUT merges the sent keys). `MessageItem` gains `edited_at`, `deleted`, `forwarded_from`, `attachments`, `links` and `read_by`; `MessageThreadSummary` gains `last_deleted`; `MessageContacts` gains `open`; `NotificationKind` gains `message_received` (in-app only; internal messaging sends no e-mail or SMS). The append-only wall of 0.4.0 becomes a guarded wall: message rows change only through the msg_* doors. No new permission key, role or grant; edit and delete are enforced by ownership and the windows in the database.
     - 0.15.2120 (2026-12-02): M3 of the communication program, meetings in Connect (migration 2120, mirror `db/sql/2120_meetings.sql`; plan `docs/plans/2026-12-02-m3-connect-meetings.md`). Additive and OFF by default: the guarded setting `meetings.features` (Settings > Connect > Meetings) turns it on; while off, no meeting can be created or changed. A meeting has a title, a body, an optional site, a start and an end, a join link (`provider` none, zoom, google_meet, teams or other; `join_url` https only) and participants with roles (organizer, required, optional) and an RSVP (pending, yes, no, maybe; `maybe` while `allow_maybe`). New: `GET /meetings` (`listMeetings`: my meetings, upcoming or past, cursor), `POST /meetings` (`createMeeting`, x-db-path `meeting_create`: me plus at least one other active invitee; every invitee is notified `meeting_invite`), `GET /meetings/{meeting_id}` (`getMeeting`), `PATCH /meetings/{meeting_id}` (`updateMeeting`, `meeting_update`: the organizer, If-Match; invitees are re-notified), `POST /meetings/{meeting_id}/cancel` (`cancelMeeting`, `meeting_cancel`), `POST /meetings/{meeting_id}/respond` (`respondMeeting`, `meeting_respond`; the organizer is notified `meeting_rsvp`), `PUT /meetings/{meeting_id}/minutes` (`setMeetingMinutes`, `meeting_minutes_set`: the organizer, or every participant while `minutes_edit` = participants; If-Match), `POST /meetings/{meeting_id}/decisions` (`addMeetingDecision`, `meeting_decision_add`) and `POST /meetings/decisions/{decision_id}/task` (`linkMeetingDecisionTask`, `meeting_decision_link_task`: a decision is linked to an existing task the caller can see, on the same site when the meeting has one; the system has no ad-hoc task creation). Meetings join the personal calendar feed under the existing `meeting` feed switch, gated on the module; `meeting_invite` and `meeting_rsvp` join the mail kind catalogue (nothing is mailed until an admin lists them in `mail.notification_kinds`). The availability status (the M7 picker, shipped here): `user_presence`, `PUT /me/presence` (`setMyPresence`, `presence_set`: available, busy, away or dnd, an optional message and an optional until) and `GET /meetings/presence` (`getPresenceOf`, `presence_of`: any signed-in user reads any user's status for pickers; an expired until reads as available). `GET /meetings/features` (the switches) and `GET`/`PUT /settings/meetings-features` (same door shape as channels: reason, If-Match, step-up, audited `meetings_features_update`; the PUT merges the sent keys). `NotificationKind` gains `meeting_invite` and `meeting_rsvp`. No new permission key, role or grant: any signed-in user creates a meeting while the module is on and the organizer administers their own.
     - 0.15.2121 (2026-12-03): site-level reading of meeting minutes (migration 2121, mirror `db/sql/2121_meeting_site_minutes.sql`; owner decision 2026-12-03). Additive and behind the same `meetings.features` switch. Any caller whose session regions cover a site's region (the same rule the Site page itself uses) reads the meetings of that site and their minutes: `GET /meetings/site/{site_id}/minutes` (`listSiteMinutes`, x-db-path `meeting_site_minutes_list`: the headers of every meeting of the site, `mine` flags the caller's own) and `GET /meetings/{meeting_id}/site-view` (`getSiteMeetingView`, x-db-path `meeting_site_minutes_read`: the header and the minutes of one meeting; no participants or decisions, those stay participant-only). Every site-level read writes one `audit_log` row (`meeting_minutes_site_list` / `meeting_minutes_site_read`) through the doors; the RLS of 0.15.2120 is unchanged (participants and the organizer only for the ordinary reads) and the caller-scoped `GET /meetings` keeps its shape. No new table, permission key or role; EXECUTE on the three new doors goes to the application role, same shape as 0.15.2120.
@@ -21541,6 +21542,128 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/PmoReconciliation'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/hub/report:
+    get:
+      tags: [templates]
+      operationId: getPmoHubReport
+      summary: The central Financial Hub report (12323)
+      description: Migration 12323. Every signed-in user may read it. Caller rights (`is_advisor`, `can_disburse`, `can_edit`), per-project allocated/given/remaining per currency, per-currency totals (never summed across currencies), per-source received/allocated/given/balance (received and balance null when a rate is missing, `rates_missing` says so) and the allocations (at most 500, newest first).
+      responses:
+        '200':
+          description: The hub report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoHubReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-finance/hub/allocations:
+    post:
+      tags: [templates]
+      operationId: createPmoHubAllocation
+      summary: Set an allocation cap for one project against one funding source (reason, audited)
+      description: |
+        Migration 12323. The Financial Advisor, or a System Admin / all-regions delegate of `settings` edit, at the `pmo_hub_allocation_create` door. The currency is the funding source currency (`currency_mismatch` otherwise); a closed source takes no new allocation (`closed`); one active allocation per funding source, project and currency (`duplicate` — update it instead). Audited as `pmo_hub_allocation_created`.
+      x-db-path: pmo_hub_allocation_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoHubAllocationInput'}
+      responses:
+        '200':
+          description: The created allocation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoHubAllocation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/hub/allocations/{id}:
+    patch:
+      tags: [templates]
+      operationId: updatePmoHubAllocation
+      summary: Change an allocation cap, or close or reopen it (reason, audited)
+      description: |
+        Migration 12323. The Financial Advisor, or a System Admin / all-regions delegate of `settings` edit, at the `pmo_hub_allocation_update` door. A null or absent `allocated_amount` or `status` keeps the current value; at least one of the two must be named. The cap never drops below what was already given (`below_given`); reopening is refused while another active allocation caps the same source, project and currency (`duplicate`). The source, project and currency never change. Audited as `pmo_hub_allocation_updated`.
+      x-db-path: pmo_hub_allocation_update
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoHubAllocationUpdateInput'}
+      responses:
+        '200':
+          description: The allocation after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoHubAllocation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/hub/allocations/{id}/disburse:
+    post:
+      tags: [templates]
+      operationId: disbursePmoHubAllocation
+      summary: Give expense money out of an allocation (reason, audited)
+      description: |
+        Migration 12323. Only a user holding an active FIN_ADVISOR assignment may give money out, at the `pmo_hub_disburse` door — admins without the assignment are refused too. Money is given in the allocation currency (`currency_mismatch`), never past the allocation cap (`exceeds_allocation`) nor past the money received against the funding source (`exceeds_source_balance`); a closed allocation or source gives no more (`closed`, `source_closed`), and a missing FX rate refuses the giving (`missing_rate`). `advance_ref` and `invoice_ref` optionally tie the giving to an advance and an invoice register entity. Audited as `pmo_hub_disbursement_given`.
+      x-db-path: pmo_hub_disburse
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoHubDisburseInput'}
+      responses:
+        '200':
+          description: The disbursement, with the allocation and the source balance after it.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoHubDisbursement'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/hub/advisor:
+    get:
+      tags: [templates]
+      operationId: getPmoHubAdvisor
+      summary: The Financial Advisor position and who holds it (12323)
+      description: Migration 12323. Every signed-in user may read it. The FIN_ADVISOR role (null when absent), whether the caller is the advisor, whether the caller may assign it (`can_assign`), and the current and future assignments.
+      responses:
+        '200':
+          description: The advisor position.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoHubAdvisor'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [templates]
+      operationId: assignPmoHubAdvisor
+      summary: Assign the Financial Advisor position (reason, audited)
+      description: |
+        Migration 12323. System Admin, or a delegate of `settings` edit for all regions, at the `pmo_hub_advisor_assign` door; the assignment goes through the existing identity door with the scope named explicitly — all regions/modules, or the named ones, never a silent all-scope default. A user who already holds the position actively is 409 `invalid_transition`. Audited as `pmo_hub_advisor_assigned`.
+      x-db-path: pmo_hub_advisor_assign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoHubAdvisorAssignInput'}
+      responses:
+        '200':
+          description: The assignment, with the advisor position after it.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoHubAdvisorAssignResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/finance-budgets:
     get:
@@ -70786,6 +70909,160 @@ components:
               entry_date: { type: string, format: date }
               amount: { type: number }
               currency: { type: string }
+    PmoHubAllocation:
+      type: object
+      required: [id, funding_source_id, funding_source_name, project_id, currency, allocated_amount, given, remaining, disbursements, status, reason, created_by, created_at, updated_by, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        funding_source_id: { type: string, format: uuid }
+        funding_source_name: { type: string }
+        project_id: { type: string, format: uuid }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: 'Migration 12323. The funding source currency.' }
+        allocated_amount: { type: number, description: 'Migration 12323. The cap for this project against this source.' }
+        given: { type: number, description: 'Migration 12323. Money already given out of this allocation.' }
+        remaining: { type: number, description: 'Migration 12323. allocated_amount minus given.' }
+        disbursements: { type: integer }
+        status: { type: string, enum: [active, closed] }
+        reason: { type: string }
+        created_by: { type: [string, 'null'], format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+        updated_at: { type: string, format: date-time }
+    PmoHubAllocationInput:
+      type: object
+      required: [reason, funding_source_id, project_id, currency, allocated_amount]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        funding_source_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        allocated_amount: { type: number, exclusiveMinimum: 0, maximum: 1000000000000 }
+    PmoHubAllocationUpdateInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        allocated_amount: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 1000000000000, description: 'Migration 12323. Null or absent keeps the current cap; at least one of allocated_amount or status must be named.' }
+        status: { type: [string, 'null'], enum: [active, closed, null], description: 'Migration 12323. Null or absent keeps the current status.' }
+    PmoHubDisburseInput:
+      type: object
+      required: [reason, amount, currency]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        amount: { type: number, exclusiveMinimum: 0, maximum: 1000000000000 }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: 'Migration 12323. The allocation currency.' }
+        advance_ref: { type: [string, 'null'], format: uuid }
+        invoice_ref: { type: [string, 'null'], format: uuid }
+    PmoHubDisbursement:
+      type: object
+      required: [id, allocation_id, funding_source_id, project_id, amount, currency, advance_ref, invoice_ref, given_by, allocation, source_received, source_given, source_balance]
+      properties:
+        id: { type: string, format: uuid }
+        allocation_id: { type: string, format: uuid }
+        funding_source_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        amount: { type: number }
+        currency: { type: string }
+        advance_ref: { type: [string, 'null'], format: uuid }
+        invoice_ref: { type: [string, 'null'], format: uuid }
+        given_by: { type: string, format: uuid, description: 'Migration 12323. The Financial Advisor who gave the money.' }
+        allocation: {$ref: '#/components/schemas/PmoHubAllocation'}
+        source_received: { type: number, description: 'Migration 12323. Received against the source, in the source currency.' }
+        source_given: { type: number, description: 'Migration 12323. Given from the source across all its allocations, after this disbursement.' }
+        source_balance: { type: number, description: 'Migration 12323. source_received minus source_given.' }
+    PmoHubProjectReport:
+      type: object
+      required: [project_id, currency, allocated, given, remaining, allocations, disbursements]
+      properties:
+        project_id: { type: string, format: uuid }
+        currency: { type: string }
+        allocated: { type: number, description: 'Migration 12323. Active allocations only.' }
+        given: { type: number }
+        remaining: { type: number }
+        allocations: { type: integer }
+        disbursements: { type: integer }
+    PmoHubCurrencyTotal:
+      type: object
+      required: [currency, allocated, given, remaining, projects, allocations, disbursements]
+      properties:
+        currency: { type: string }
+        allocated: { type: number, description: 'Migration 12323. Active allocations only; never summed across currencies.' }
+        given: { type: number }
+        remaining: { type: number }
+        projects: { type: integer }
+        allocations: { type: integer }
+        disbursements: { type: integer }
+    PmoHubSourceReport:
+      type: object
+      required: [id, name, currency, status, committed_amount, received, allocated, given, balance, rates_missing]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        currency: { type: string }
+        status: { type: string, enum: [active, closed] }
+        committed_amount: { type: number }
+        received: { type: [number, 'null'], description: 'Migration 12323. Null when a received amount has no rate into the source currency (rates_missing).' }
+        allocated: { type: number, description: 'Migration 12323. Active allocations only.' }
+        given: { type: number }
+        balance: { type: [number, 'null'], description: 'Migration 12323. received minus given; null when rates_missing.' }
+        rates_missing: { type: boolean }
+    PmoHubReport:
+      type: object
+      required: [is_advisor, can_disburse, can_edit, projects, totals, sources, allocations]
+      properties:
+        is_advisor: { type: boolean, description: 'Migration 12323. The caller holds an active FIN_ADVISOR assignment.' }
+        can_disburse: { type: boolean, description: 'Migration 12323. Only the Financial Advisor gives money out.' }
+        can_edit: { type: boolean, description: 'Migration 12323. The advisor, or a System Admin / all-regions settings delegate, sets allocations.' }
+        projects: { type: array, items: {$ref: '#/components/schemas/PmoHubProjectReport'} }
+        totals: { type: array, items: {$ref: '#/components/schemas/PmoHubCurrencyTotal'} }
+        sources: { type: array, items: {$ref: '#/components/schemas/PmoHubSourceReport'} }
+        allocations: { type: array, items: {$ref: '#/components/schemas/PmoHubAllocation'} }
+    PmoHubAdvisorAssignment:
+      type: object
+      required: [assignment_id, user_id, valid_from, valid_to, active]
+      properties:
+        assignment_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        valid_from: { type: string, format: date-time }
+        valid_to: { type: [string, 'null'], format: date-time }
+        active: { type: boolean }
+    PmoHubAdvisor:
+      type: object
+      required: [role, is_advisor, can_assign, advisors]
+      properties:
+        role:
+          anyOf:
+          - type: object
+            required: [id, code, name_en, name_ar, is_active]
+            properties:
+              id: { type: string, format: uuid }
+              code: { type: string, enum: [FIN_ADVISOR] }
+              name_en: { type: string }
+              name_ar: { type: string }
+              is_active: { type: boolean }
+          - type: 'null'
+        is_advisor: { type: boolean }
+        can_assign: { type: boolean, description: 'Migration 12323. True for a System Admin or an all-regions settings delegate.' }
+        advisors: { type: array, items: {$ref: '#/components/schemas/PmoHubAdvisorAssignment'} }
+    PmoHubAdvisorAssignInput:
+      type: object
+      required: [reason, user_id, all_regions, all_modules]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        user_id: { type: string, format: uuid }
+        all_regions: { type: boolean, description: 'Migration 12323. The scope is named explicitly, never defaulted.' }
+        region_ids: { type: array, items: { type: integer } }
+        all_modules: { type: boolean }
+        module_keys: { type: array, items: { type: string, minLength: 1, maxLength: 100 } }
+    PmoHubAdvisorAssignResult:
+      type: object
+      required: [assignment_id, user_id, role_id, role_code, advisors]
+      properties:
+        assignment_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        role_id: { type: string, format: uuid }
+        role_code: { type: string, enum: [FIN_ADVISOR] }
+        advisors: {$ref: '#/components/schemas/PmoHubAdvisor'}
     ContractorPerformanceThresholds:
       type: object
       required: [thresholds, version, can_edit]
@@ -71485,8 +71762,10 @@ components:
             invoices: { type: boolean }
             quick_links: { type: boolean }
             templates: { type: boolean }
+            cost: { type: boolean, description: '0.15.1062: the cost card (baseline, committed, invoiced, forecast per package).' }
             outstanding: { type: boolean }
             controls: { type: boolean, description: '0.15.1065 (GR-7): the finance controls card.' }
+        cost_budget: { type: object, additionalProperties: { type: number, minimum: 0, maximum: 1000000000000 }, description: '0.15.1062: the budget per package code of the BOQ packages list.' }
         settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
         aging_days: { type: array, minItems: 2, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 } }
         match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
@@ -71585,6 +71864,36 @@ components:
       type: object
       required: [advances, invoices]
       properties:
+        cost:
+          type: [object, 'null']
+          description: '0.15.1062 (G-4). Null when the caller cannot view the contract_boq module. Derived only. baseline = contract quantity x unit price; committed = the lines whose order is linked; invoiced = invoices not Cancelled or Disputed, put on a package through their order (an order on no package or on several goes to unassigned_invoiced); forecast = the largest of baseline, committed and invoiced.'
+          required: [currency, packages, unassigned_invoiced, invoiced_by_region, lines_without_price]
+          properties:
+            currency: { type: string, example: LYD }
+            packages:
+              type: array
+              items:
+                type: object
+                required: [package, budget, baseline, committed, invoiced, forecast]
+                properties:
+                  package: { type: string }
+                  budget: { type: [number, 'null'], description: 'From Settings > Screens > Finance hub; null when none is set.' }
+                  baseline: { type: number }
+                  committed: { type: number }
+                  invoiced: { type: number }
+                  forecast: { type: number }
+            unassigned_invoiced: { type: number }
+            invoiced_by_region:
+              type: array
+              items:
+                type: object
+                required: [region_id, invoiced]
+                properties:
+                  region_id: { type: [integer, 'null'] }
+                  name_en: { type: [string, 'null'] }
+                  name_ar: { type: [string, 'null'] }
+                  invoiced: { type: number }
+            lines_without_price: { type: integer, minimum: 0 }
         advances:
           type: [object, 'null']
           description: Null when the caller cannot view the financial_advances module.
