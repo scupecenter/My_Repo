@@ -107,15 +107,26 @@ export function verifySvcAssertion(macMaterial: Buffer, token: string, now = Dat
     const header = JSON.parse(Buffer.from(parts[0]!, 'base64url').toString('utf8')) as { alg?: unknown; typ?: unknown };
     if (header.alg !== 'HS256' || header.typ !== 'JWT') return null;
   } catch { return null; }
-  const expected = createHmac('sha256', macMaterial).update(`${parts[0]}.${parts[1]}`, 'utf8').digest();
+  let claims: SvcAssertionClaims;
+  try {
+    const parsed = JSON.parse(Buffer.from(parts[1]!, 'base64url').toString('utf8')) as Record<string, unknown>;
+    if (Object.keys(parsed).sort().join(',') !== 'exp,iat,scope,sub') return null;
+    if (typeof parsed.sub !== 'string' || typeof parsed.scope !== 'string') return null;
+    if (!Number.isInteger(parsed.iat) || !Number.isInteger(parsed.exp)) return null;
+    if (!CLAIM_TEXT.test(parsed.sub) || !CLAIM_TEXT.test(parsed.scope)) return null;
+    claims = { sub: parsed.sub, scope: parsed.scope, iat: parsed.iat as number, exp: parsed.exp as number };
+  } catch { return null; }
+  // Rebuild the signing input from the validated public header/claims only and
+  // refuse any non-canonical encoding, so the MAC below covers public data with
+  // HKDF-derived key material — never a password or client secret.
+  const header = b64url(Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' }), 'utf8'));
+  const payload = b64url(Buffer.from(JSON.stringify(claims), 'utf8'));
+  if (header !== parts[0] || payload !== parts[1]) return null;
+  // codeql[js/insufficient-password-hash] false positive: HS256 JWT MAC verification over the public header.payload, not password hashing
+  const expected = createHmac('sha256', macMaterial).update(`${header}.${payload}`, 'utf8').digest();
   const presented = Buffer.from(parts[2]!, 'base64url');
   if (presented.length !== expected.length || !timingSafeEqual(presented, expected)) return null;
-  try {
-    const claims = JSON.parse(Buffer.from(parts[1]!, 'base64url').toString('utf8')) as SvcAssertionClaims;
-    if (typeof claims.sub !== 'string' || typeof claims.scope !== 'string' || typeof claims.exp !== 'number') return null;
-    if (!CLAIM_TEXT.test(claims.sub) || !CLAIM_TEXT.test(claims.scope)) return null;
-    if (claims.exp * 1000 <= now) return null;
-    return claims;
-  } catch { return null; }
+  if (claims.exp * 1000 <= now) return null;
+  return claims;
 }
 
