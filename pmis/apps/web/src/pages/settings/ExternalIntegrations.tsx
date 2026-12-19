@@ -218,6 +218,12 @@ function ErpActivity() {
         <button className="btn btn-primary" data-testid="erp-run" disabled={run.isPending || !status.data?.enabled} onClick={() => setReasonOpen(true)}>{t('extint.erp_run')}</button>
         <button className="btn" data-testid="erp-delete-connection" disabled={deleteConnection.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.erp_delete_connection')}</button>
       </div>
+      {test.data?.preview && (
+        <p className="mt-2 text-sm" role="status" data-testid="erp-preview">
+          {test.data.provider} · {test.data.provider_pack} · {t('ui.preview')}: {test.data.preview.previewed} · {t('registers.duplicate')}: {test.data.preview.duplicates} · {t('tmap.review_status_conflict')}: {test.data.preview.conflicts}
+          {test.data.company_mismatch ? ` · ${t('extint.erp_test_fail')}` : ''}
+        </p>
+      )}
       {test.data?.sample && (
         <p className="mt-2 text-sm" role="status" data-testid="erp-test-sample">
           {t('extint.erp_test_sample', { code: test.data.sample.item_code, name: test.data.sample.name, quantity: test.data.sample.quantity_on_hand ?? '—', unit: test.data.sample.unit ?? '' })}
@@ -230,7 +236,7 @@ function ErpActivity() {
       )}
       {(test.isError || run.isError) && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error ?? run.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.erp_run')} testid="extint-erp-run" onSubmit={async (reason) => {
-        await run.mutateAsync({ reason });
+        await run.mutateAsync({ reason, confirm: true });
         setReasonOpen(false);
       }} />
       <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.erp_delete_connection')} testid="extint-erp-delete" onSubmit={async (reason) => {
