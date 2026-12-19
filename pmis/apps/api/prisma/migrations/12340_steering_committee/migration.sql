@@ -1222,6 +1222,9 @@ CREATE OR REPLACE FUNCTION steering_submit(p_body jsonb, p_reason text) RETURNS 
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
 DECLARE a uuid := public.app_actor(); sid uuid; resolved jsonb; cfg jsonb; stg text; e jsonb;
   cid uuid := (p_body->>'committee_id')::uuid; calc jsonb; summary text;
+  proj_id uuid := nullif(p_body->>'project_id','')::uuid;
+  site_id_v uuid := nullif(p_body->>'site_id','')::uuid;
+  proj_code text; site_proj uuid;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_reason(p_reason);
@@ -1231,7 +1234,35 @@ BEGIN
       WHERE committee_id = cid AND user_id = a AND status = 'active'
         AND role IN ('presenter','pmo_secretary','chair','vice_chair','member','sponsor'))) THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
-  resolved := public.steering_settings_resolve_full(cid, p_body->>'project_code', p_body->>'party_key',
+  -- Identity, never display text: the project is bound by projects.id; a
+  -- supplied project_code must match that row (or resolve to it), and a site
+  -- of another project is refused, so settings scope and visibility can
+  -- never be steered by a display code or a foreign site.
+  IF proj_id IS NOT NULL THEN
+    SELECT code INTO proj_code FROM public.projects WHERE id = proj_id;
+    IF proj_code IS NULL THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','project_not_found')); END IF;
+    IF nullif(btrim(coalesce(p_body->>'project_code','')),'') IS NOT NULL
+       AND btrim(p_body->>'project_code') <> proj_code THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','project_code_mismatch')); END IF;
+  ELSIF nullif(btrim(coalesce(p_body->>'project_code','')),'') IS NOT NULL THEN
+    SELECT id, code INTO proj_id, proj_code FROM public.projects
+     WHERE code = btrim(p_body->>'project_code');
+    IF proj_id IS NULL THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','project_not_found')); END IF;
+  END IF;
+  IF site_id_v IS NOT NULL THEN
+    SELECT project_id INTO site_proj FROM public.sites WHERE id = site_id_v;
+    IF NOT FOUND THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','site_not_found')); END IF;
+    IF proj_id IS NOT NULL AND site_proj IS DISTINCT FROM proj_id THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','site_belongs_to_another_project')); END IF;
+    IF proj_id IS NULL AND site_proj IS NOT NULL THEN
+      proj_id := site_proj;
+      SELECT code INTO proj_code FROM public.projects WHERE id = proj_id;
+    END IF;
+  END IF;
+  resolved := public.steering_settings_resolve_full(cid, proj_code, p_body->>'party_key',
     p_body->>'kind', (p_body->>'portfolio_id')::uuid, NULL);
   cfg := resolved -> 'values';
   IF NOT coalesce((cfg->>'enabled')::boolean, true) THEN
@@ -1254,8 +1285,8 @@ BEGIN
     amount, currency, schedule_delta_days, quorum_policy_id, baseline_ref, previous_baseline_ref,
     change_request_ref, baseline_version_id, board_id, milestone_code, proposed_baseline_date,
     previous_baseline_date, parent_submission_id, gate_ref, settings_snapshot, settings_sources, meeting_mode)
-  VALUES (cid, p_body->>'project_code', p_body->>'party_key', (p_body->>'portfolio_id')::uuid,
-    (p_body->>'project_id')::uuid, (p_body->>'site_id')::uuid,
+  VALUES (cid, proj_code, p_body->>'party_key', (p_body->>'portfolio_id')::uuid,
+    proj_id, site_id_v,
     p_body->>'kind', p_body->>'title', coalesce(summary, ''), a, (p_body->>'sponsor_id')::uuid, stg,
     coalesce((p_body->>'due_at')::timestamptz, now() + make_interval(days => coalesce((cfg->>'decision_due_days')::int,14))),
     CASE WHEN EXISTS (SELECT 1 FROM public.steering_committee_members WHERE committee_id = cid AND user_id = a AND role = 'pmo_secretary')

@@ -485,4 +485,23 @@ describe("steering connect bridge (batch E, grafted)", () => {
         channels: { default: ["in_app", "email"] } },
     });
   });
+
+  it("binds a submission by project identity: foreign site and display-code mismatch are refused", () => {
+    const sql = readFileSync(new URL(
+      "../prisma/migrations/12340_steering_committee/migration.sql", import.meta.url), "utf8");
+    const submit = sql.slice(sql.indexOf("CREATE OR REPLACE FUNCTION steering_submit"),
+      sql.indexOf("CREATE OR REPLACE FUNCTION steering_review"));
+    expect(submit).toContain("SELECT code INTO proj_code FROM public.projects WHERE id = proj_id");
+    expect(submit).toContain("'detail','project_not_found'");
+    expect(submit).toContain("'detail','project_code_mismatch'");
+    expect(submit).toContain("'detail','site_belongs_to_another_project'");
+    expect(submit).toContain("steering_settings_resolve_full(cid, proj_code");
+    expect(submit).toContain("VALUES (cid, proj_code");
+    expect(submit).not.toContain("VALUES (cid, p_body->>'project_code'");
+    // Quorum/delegation/conditions/restart guards stay in the same doors.
+    expect(sql).toContain("quorum_not_met");
+    expect(sql).toContain("conditions_required");
+    expect(sql).toContain("idempotency_key_belongs_to_another_submission");
+    expect(sql).toContain("ON CONFLICT (effect_key) DO NOTHING");
+  });
 });
