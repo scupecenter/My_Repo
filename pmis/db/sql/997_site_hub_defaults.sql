@@ -7,6 +7,8 @@
 --   Presentation only: no table, no permission change. The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and
 --   idempotently, so every section added by other migrations stays.
 -- Mirror: db/sql/997_site_hub_defaults.sql (kept byte-identical).
+-- The names key check aliases jsonb_object_keys AS key_name: ui_features_validate declares a variable k,
+-- and an alias k would be ambiguous (plpgsql variable_conflict=error), raising on any payload carrying names.
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -69,7 +71,7 @@ DECLARE
            OR EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'names') e
                       WHERE jsonb_typeof(e) <> 'object'
                          OR (e ->> 'key') !~ '^[a-z][a-z0-9_]{0,40}$'
-                         OR EXISTS (SELECT 1 FROM jsonb_object_keys(CASE WHEN jsonb_typeof(e) = 'object' THEN e ELSE '{}'::jsonb END) k WHERE k NOT IN ('key', 'en', 'ar'))
+                         OR EXISTS (SELECT 1 FROM jsonb_object_keys(CASE WHEN jsonb_typeof(e) = 'object' THEN e ELSE '{}'::jsonb END) AS key_name WHERE key_name NOT IN ('key', 'en', 'ar'))
                          OR jsonb_typeof(e -> 'en') IS DISTINCT FROM 'string' OR char_length(btrim(e ->> 'en')) NOT BETWEEN 1 AND 60
                          OR jsonb_typeof(e -> 'ar') IS DISTINCT FROM 'string' OR char_length(btrim(e ->> 'ar')) NOT BETWEEN 1 AND 60
                          OR (SELECT count(*) FROM jsonb_array_elements(s -> 'names') d WHERE d ->> 'key' = e ->> 'key') > 1

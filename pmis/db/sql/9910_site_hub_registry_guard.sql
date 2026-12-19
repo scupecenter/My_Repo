@@ -28,7 +28,7 @@
 SELECT set_config('app.region_ids', '*', true);
 
 UPDATE public.settings_registry
-SET description = 'The interface features (sections polling, records, charts, data_hub, contractor_watch, cpm, site_hub). '
+SET description = 'The interface features (sections include polling, records, charts, data_hub, contractor_watch, cpm, site_hub). '
       || 'The site_hub section (0997) holds the Site Hub inside a project: pinned columns, scope order, default scopes, '
       || 'hidden columns and the sub-menu names (hub, design_acq, sow, cw, te, hoto, om, dismantle seventh and last); '
       || 'an admin may rename any name row, delete a sub-menu row and add a custom row from Settings > Screens > Interface '
@@ -37,7 +37,7 @@ SET description = 'The interface features (sections polling, records, charts, da
       || 'sub-menu inside Project, not PMO. Changed only through admin_set_ui_features.',
     consumers = CASE
       WHEN consumers @> '[{"route": "/registers/dismantle"}]'::jsonb THEN consumers
-      ELSE consumers || '[{"surface": "web", "route": "/registers/dismantle", "en": "Project Site Hub sub-menus (Dismantle seventh)", "ar": "قوائم مركز المواقع داخل المشروع (الفك سابعًا)"}]'::jsonb
+      ELSE consumers || '[{"surface": "web", "route": "/registers/dismantle", "en": "Project Site Hub sub-menus (Dismantle seventh)", "ar": "قوائم مركز المواقع داخل المشروع (الفك سابعًا)"}, {"surface": "web", "route": "/sites?layout=hub&scope=dismantle", "en": "Site Hub inside Project, Dismantle scope", "ar": "مركز المواقع داخل المشروع، نطاق الفك"}]'::jsonb
     END,
     source = source || '; site_hub section declared by 9910 (section seeded by 0997, value untouched)',
     updated_at = now()
