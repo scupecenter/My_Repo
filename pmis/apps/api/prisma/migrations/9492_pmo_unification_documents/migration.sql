@@ -72,7 +72,9 @@ BEGIN
         (project_ref IS NULL AND plan_item_ref IS NULL AND pmo_request_ref IS NULL
           AND responsible_ref IS NULL AND due_date IS NULL)
         OR
-        (char_length(btrim(project_ref)) BETWEEN 1 AND 200
+        (project_ref IS NOT NULL AND plan_item_ref IS NOT NULL AND pmo_request_ref IS NOT NULL
+          AND responsible_ref IS NOT NULL
+          AND char_length(btrim(project_ref)) BETWEEN 1 AND 200
           AND char_length(btrim(plan_item_ref)) BETWEEN 1 AND 200
           AND char_length(btrim(pmo_request_ref)) BETWEEN 1 AND 200
           AND char_length(btrim(responsible_ref)) BETWEEN 1 AND 200
@@ -106,13 +108,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    ALTER FUNCTION public.app_project_isolation_on() OWNER TO sham_definer;
+    ALTER FUNCTION public.app_project_job_context() OWNER TO sham_definer;
+    GRANT SELECT ON public.settings TO sham_definer;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     ALTER FUNCTION public.app_project_isolation_on() OWNER TO pmis_definer;
     ALTER FUNCTION public.app_project_job_context() OWNER TO pmis_definer;
     GRANT SELECT ON public.settings TO pmis_definer;
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
-    GRANT SELECT ON public.settings TO sham_definer;
   END IF;
 END $$;
 
@@ -132,7 +135,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
                    AND m.user_id = public.app_actor())
 $$;
 
-DO $$ BEGIN
+DO $$ DECLARE r text;
+BEGIN
+  REVOKE ALL ON FUNCTION public.app_pmo_project_ref_visible(text) FROM PUBLIC;
+  FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.app_pmo_project_ref_visible(text) TO %I', r);
+    END IF;
+  END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
     ALTER FUNCTION public.app_pmo_project_ref_visible(text) OWNER TO sham_definer;
     GRANT SELECT ON public.projects, public.project_members TO sham_definer;
