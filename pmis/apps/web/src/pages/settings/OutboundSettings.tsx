@@ -9,6 +9,7 @@ import {
   type OutboundDestination,
 } from "@/api/outbound";
 import { errText, FormDialog } from "@/components/FormDialog";
+import { StandardTable } from "@/components/StandardTable";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 
@@ -127,29 +128,12 @@ export function OutboundSettings() {
 
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.log")}</legend>
-        <table className="w-full text-xs" data-testid="outbound-log">
-          <thead>
-            <tr className="text-start">
-              <th className="text-start">{t("outbound.log_when")}</th>
-              <th className="text-start">{t("outbound.log_dest")}</th>
-              <th className="text-start">{t("outbound.log_event")}</th>
-              <th className="text-start">{t("outbound.log_status")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(dq.data?.items ?? []).map((r) => (
-              <tr key={r.id}>
-                <td className="mono" dir="ltr">{r.created_at.slice(0, 16).replace("T", " ")}</td>
-                <td>{r.destination}</td>
-                <td>{t(`outbound.event_${r.event}`, { defaultValue: r.event })}</td>
-                <td>
-                  {t(`outbound.status_${r.status}`)}
-                  {r.last_error ? ` (${r.last_error})` : ""}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable screen="outbound-log" testid="outbound-log" cols={[
+          { id: 'when', label: t("outbound.log_when"), w: 150, pinned: true, text: (r) => r.created_at.slice(0, 16).replace("T", " "), cell: (r) => <span className="mono" dir="ltr">{r.created_at.slice(0, 16).replace("T", " ")}</span> },
+          { id: 'dest', label: t("outbound.log_dest"), w: 220, text: (r) => r.destination, cell: (r) => r.destination },
+          { id: 'event', label: t("outbound.log_event"), w: 160, text: (r) => t(`outbound.event_${r.event}`, { defaultValue: r.event }), cell: (r) => t(`outbound.event_${r.event}`, { defaultValue: r.event }) },
+          { id: 'status', label: t("outbound.log_status"), w: 220, text: (r) => `${t(`outbound.status_${r.status}`)}${r.last_error ? ` (${r.last_error})` : ""}`, cell: (r) => <>{t(`outbound.status_${r.status}`)}{r.last_error ? ` (${r.last_error})` : ""}</> },
+        ]} rows={dq.data?.items ?? []} rowId={(r) => r.id} exportName="outbound-log" noun="items" />
       </fieldset>
 
       {dlg?.t === "enabled" && (
