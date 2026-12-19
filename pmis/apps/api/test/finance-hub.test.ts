@@ -81,6 +81,22 @@ describe('Finance hub', () => {
     expect(svc).toContain('ps.project_id <> ALL('); // an excluded project contributes no total
   });
 
+  it('advances and outstanding totals pass the project door (12312) in 12323, guarded before it lands', () => {
+    // Two projects, one excluded: the advances card and the outstanding tile are
+    // database doors (0406/0816), so 12323 redefines both with the same guarded
+    // project filter the cost/invoices totals use in the service. Before 12312
+    // lands the guard keeps the old region rule; after it, an advance of the
+    // excluded project contributes no count and no amount to either total.
+    const mig = readFileSync(new URL('../prisma/migrations/12323_pmo_financial_hub/migration.sql', import.meta.url), 'utf8');
+    const mirror = readFileSync(new URL('../../../db/sql/12323_pmo_financial_hub.sql', import.meta.url), 'utf8');
+    expect(mirror).toBe(mig); // byte-identical mirrors
+    expect(mig).toContain('CREATE OR REPLACE FUNCTION public.finance_hub_advances(');
+    expect(mig).toContain('CREATE OR REPLACE FUNCTION public.finance_hub_outstanding()');
+    expect(mig).toContain(`to_regprocedure('public.app_actor_project_filter(text,"PermissionAction")')`);
+    expect(mig.match(/app_actor_project_filter\('financial_advances', 'view'/g)).toHaveLength(2);
+    expect(mig.match(/ps\.project_id <> ALL\(projs\)/g)).toHaveLength(2); // the excluded project is absent from both totals
+  });
+
   it('summary: a caller without a finance module gets null cards; the admin gets real counts under the threshold', async () => {
     const set = await putUiFeatures(admin, { sections: { finance_hub: HUB }, reason: 'Set the hub thresholds' });
     expect(set.status).toBe(200);

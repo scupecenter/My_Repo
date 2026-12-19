@@ -2,7 +2,8 @@
 -- Mirror: apps/api/prisma/migrations/12323_pmo_financial_hub/migration.sql (kept byte-identical).
 --
 -- WHAT THIS ADDS. One position and two tables on top of the PMO-07 finance doors (9613);
--- nothing existing is rebuilt or overwritten.
+-- nothing existing is rebuilt or overwritten, except the two advances totals
+-- doors of point 6, redefined with the 12312 project filter added.
 --   1. POSITION `FIN_ADVISOR` (المستشار المالي) is the one Financial Advisor
 --      position seeded by migration 1221 (#1257, merged before this carrier);
 --      it is read and assigned here, never seeded a second time.
@@ -31,6 +32,16 @@
 --      An allocation's currency is therefore the funding source's currency, and a hub
 --      disbursement is given in the allocation currency: one currency per chain, so
 --      every limit and balance above is exact, never a converted estimate.
+--   6. PROJECT DOOR ON THE ADVANCES TOTALS: finance_hub_advances (0406) and
+--      finance_hub_outstanding (0816) are redefined below with the project
+--      filter of migration 12312 (#1257, merged before this carrier) added to
+--      their region rule, guarded on that door existing so this carrier still
+--      runs standalone before it lands. An advance whose site belongs to a
+--      project outside the caller's (financial_advances, view) project filter
+--      then contributes no count and no amount, exactly as the register list
+--      and the cost/invoices totals already behave; a record with no site or
+--      a site with no project stays global, and null (System Admin) is
+--      unrestricted. Nothing else in either function changes.
 -- Both tables have row-level security enabled with no policy: only the SECURITY DEFINER
 -- doors below reach them. Amounts are numeric(19,2) and always positive.
 -- project_id names a real row of public.projects: allocation_create refuses an
@@ -525,6 +536,79 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------
+-- The advances totals pass the project door (12312), guarded before it lands.
+-- Both functions keep their 0406/0816 bodies exactly, with one clause added:
+-- an advance of an excluded project is absent from the count and the amount,
+-- the same rule the register list, the cost card and the invoices card use.
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.finance_hub_advances(p_warn_days integer, OUT open_count bigint, OUT overdue_count bigint, OUT open_amount numeric)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE regs integer[]; projs uuid[];
+  door boolean := to_regprocedure('public.app_actor_project_filter(text,"PermissionAction")') IS NOT NULL;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'finance hub: sign in first' USING ERRCODE = 'insufficient_privilege'; END IF;
+  regs := public.wf_actor_regions('financial_advances', 'view');
+  IF regs IS NOT NULL AND cardinality(regs) = 0 THEN open_count := 0; overdue_count := 0; open_amount := NULL; RETURN; END IF;
+  IF door THEN projs := public.app_actor_project_filter('financial_advances', 'view'::"PermissionAction"); END IF;
+  SELECT count(*) FILTER (WHERE coalesce(r.data ->> 'advance_state', '') NOT IN ('settled', 'closed', 'cancelled')),
+         count(*) FILTER (WHERE r.data ->> 'advance_state' IN ('disbursed', 'settlement_in_progress')
+                          AND nullif(r.data ->> 'disbursed_date', '')::date < public.cal_today() - p_warn_days),
+         sum(public.fin_balance(r.entity_id)) FILTER (WHERE coalesce(r.data ->> 'advance_state', '') NOT IN ('settled', 'closed', 'cancelled')
+                                                      AND public.fin_amounts_visible(r.id, 'advance', r.data))
+    INTO open_count, overdue_count, open_amount
+  FROM public.register_records r
+  WHERE r.register_key = 'financial_advances' AND r.record_type = 'advance' AND (regs IS NULL OR r.is_global OR r.region_id = ANY(regs))
+    AND (NOT door OR projs IS NULL OR r.site_id IS NULL
+         OR NOT EXISTS (SELECT 1 FROM public.sites ps WHERE ps.id = r.site_id
+                          AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(projs)))
+    AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.finance_hub_outstanding()
+RETURNS TABLE (custodian_user_id uuid, custodian_name text, site_id uuid, site_code text, site_name text, site_name_ar text, open_count bigint, open_amount numeric)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE regs integer[]; projs uuid[];
+  door boolean := to_regprocedure('public.app_actor_project_filter(text,"PermissionAction")') IS NOT NULL;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'finance hub: sign in first' USING ERRCODE = 'insufficient_privilege'; END IF;
+  regs := public.wf_actor_regions('financial_advances', 'view');
+  IF regs IS NOT NULL AND cardinality(regs) = 0 THEN RETURN; END IF;
+  IF door THEN projs := public.app_actor_project_filter('financial_advances', 'view'::"PermissionAction"); END IF;
+  RETURN QUERY
+  SELECT nullif(r.data ->> 'custodian_user_id', '')::uuid,
+         (SELECT u.display_name FROM public.users u WHERE u.id = nullif(r.data ->> 'custodian_user_id', '')::uuid),
+         r.site_id,
+         s.site_code,
+         s.name,
+         s.name_ar,
+         count(*),
+         sum(public.fin_balance(r.entity_id)) FILTER (WHERE public.fin_amounts_visible(r.id, 'advance', r.data))
+  FROM public.register_records r
+  LEFT JOIN public.sites s ON s.id = r.site_id
+  WHERE r.register_key = 'financial_advances' AND r.record_type = 'advance'
+    AND coalesce(r.data ->> 'advance_state', '') NOT IN ('settled', 'closed', 'cancelled')
+    AND (regs IS NULL OR r.is_global OR r.region_id = ANY(regs))
+    AND (NOT door OR projs IS NULL OR r.site_id IS NULL
+         OR NOT EXISTS (SELECT 1 FROM public.sites ps WHERE ps.id = r.site_id
+                          AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(projs)))
+    AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
+  GROUP BY 1, 2, 3, 4, 5, 6
+  ORDER BY count(*) DESC, 2, 4;
+END $$;
+
+-- The two doors above call the 12312 project filter as pmis_definer; grant
+-- exactly that one function, guarded on it existing (before 12312 lands the
+-- guarded branch never calls it, and the sequence merges 12312 first).
+DO $$
+BEGIN
+  IF to_regprocedure('public.app_actor_project_filter(text,"PermissionAction")') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.app_actor_project_filter(text,"PermissionAction") TO pmis_definer';
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
 -- Ownership and grants: the 9613 pattern. Doors only; no table grant to the app.
 -- ---------------------------------------------------------------------------
 
@@ -540,7 +624,9 @@ BEGIN
     'pmo_hub_disburse(uuid,numeric,text,uuid,uuid,text)',
     'pmo_hub_report_json()',
     'pmo_hub_advisor_json()',
-    'pmo_hub_advisor_assign(uuid,boolean,integer[],boolean,text[],text)'
+    'pmo_hub_advisor_assign(uuid,boolean,integer[],boolean,text[],text)',
+    'finance_hub_advances(integer)',
+    'finance_hub_outstanding()'
   ] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -556,7 +642,9 @@ BEGIN
       'pmo_hub_disburse(uuid,numeric,text,uuid,uuid,text)',
       'pmo_hub_report_json()',
       'pmo_hub_advisor_json()',
-      'pmo_hub_advisor_assign(uuid,boolean,integer[],boolean,text[],text)'
+      'pmo_hub_advisor_assign(uuid,boolean,integer[],boolean,text[],text)',
+      'finance_hub_advances(integer)',
+      'finance_hub_outstanding()'
     ] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
