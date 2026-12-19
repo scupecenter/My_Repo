@@ -383,6 +383,25 @@ BEGIN
   RETURN public.intfw_connection_json(cur);
 END $$;
 
+-- Delete connection button: removes the framework row (secret, OAuth tokens,
+-- states and events cascade with it) in one audited write. An adopted main
+-- connector is cleared and disabled in its own store by the API first, so no
+-- copy of the secret survives and nothing revives the connection.
+CREATE OR REPLACE FUNCTION public.intfw_connection_delete(p_key text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur public.intfw_connections%ROWTYPE; before jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO cur FROM public.intfw_connections WHERE key = p_key FOR UPDATE;
+  IF cur.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  before := public.intfw_connection_json(cur);
+  DELETE FROM public.intfw_connections WHERE id = cur.id;
+  PERFORM public.ext_audit('intfw_connection_deleted', 'intfw_connection', cur.key, before,
+    jsonb_build_object('key', cur.key, 'deleted', true), btrim(p_reason));
+  RETURN jsonb_build_object('key', cur.key, 'deleted', true);
+END $$;
+
 CREATE OR REPLACE FUNCTION public.intfw_events_json(p_key text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
@@ -407,7 +426,8 @@ BEGIN
       'intfw_secret_rotated(text,text,text,text,text,text)',
       'intfw_oauth_state_save(text,text,text,text,text)', 'intfw_oauth_state_consume(text)',
       'intfw_oauth_tokens_save(text,text,text,timestamptz,text,text)',
-      'intfw_test_record(text,text,text,text)', 'intfw_events_json(text)'] LOOP
+      'intfw_test_record(text,text,text,text)', 'intfw_connection_delete(text,text)',
+      'intfw_events_json(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -423,7 +443,8 @@ BEGIN
       intfw_secret_rotated(text, text, text, text, text, text),
       intfw_oauth_state_save(text, text, text, text, text), intfw_oauth_state_consume(text),
       intfw_oauth_tokens_save(text, text, text, timestamptz, text, text),
-      intfw_test_record(text, text, text, text), intfw_events_json(text) TO pmis_app;
+      intfw_test_record(text, text, text, text), intfw_connection_delete(text, text),
+      intfw_events_json(text) TO pmis_app;
   END IF;
 END $$;
 

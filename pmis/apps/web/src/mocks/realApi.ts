@@ -1907,6 +1907,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/connections/:key/rotate-secret'],
   ['post', '/settings/integrations/connections/:key/clear-secret'],
   ['post', '/settings/integrations/connections/:key/disable'],
+  ['post', '/settings/integrations/connections/:key/delete'],
   ['post', '/settings/integrations/connections/:key/oauth/start'],
   ['post', '/settings/integrations/connections/:key/oauth/refresh'],
   ['post', '/integrations/oauth/callback'],

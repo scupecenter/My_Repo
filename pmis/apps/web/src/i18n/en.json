@@ -17543,6 +17543,7 @@
     "rotate": "Rotate secret",
     "clear_secret": "Clear secret",
     "stop": "Stop",
+      "delete": "Delete connection",
     "connect": "Connect OAuth",
     "refresh": "Refresh token",
     "on": "On",

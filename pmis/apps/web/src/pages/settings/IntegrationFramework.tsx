@@ -130,7 +130,7 @@ export function IntegrationFramework() {
     onSuccess: async () => { toast(t('settings.audited')); set('secret', ''); await invalidate(); },
   });
   const act = useMutation({
-    mutationFn: async ({ key, action }: { key: string; action: 'test' | 'rotate-secret' | 'clear-secret' | 'disable' | 'oauth/start' | 'oauth/refresh' }) => {
+    mutationFn: async ({ key, action }: { key: string; action: 'test' | 'rotate-secret' | 'clear-secret' | 'disable' | 'delete' | 'oauth/start' | 'oauth/refresh' }) => {
       const r = await api.post<Record<string, unknown>>(`/settings/integrations/connections/${key}/${action}`, { body: { reason: form.reason || 'settings action' } });
       if (action === 'oauth/start' && typeof r.authorize_url === 'string') window.location.assign(r.authorize_url);
       return r;
@@ -164,6 +164,7 @@ export function IntegrationFramework() {
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'rotate-secret' })}>{t('intfw.rotate')}</button>
               <button className="btn" data-testid={`intfw-clear-secret-${c.key}`} disabled={act.isPending || (!c.has_secret && !c.oauth_connected)} onClick={() => act.mutate({ key: c.key, action: 'clear-secret' })}>{t('intfw.clear_secret')}</button>
               <button className="btn" data-testid={`intfw-stop-${c.key}`} disabled={act.isPending || !c.enabled} onClick={() => act.mutate({ key: c.key, action: 'disable' })}>{t('intfw.stop')}</button>
+              <button className="btn" data-testid={`intfw-delete-${c.key}`} disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'delete' })}>{t('intfw.delete')}</button>
               {c.auth_type === 'oauth2' && (
                 <>
                   <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'oauth/start' })}>{t('intfw.connect')}</button>

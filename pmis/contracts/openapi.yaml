@@ -3791,6 +3791,39 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/delete:
+    post:
+      tags: [settings]
+      operationId: deleteIntegrationConnection
+      summary: Delete the connection (reason, audited)
+      description: |
+        0.15.9991. System Admin. Deletes the connection row with its stored secret and OAuth tokens in one audited write; an adopted main connector is cleared and disabled in its own store too, so nothing revives it. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/connections/{key}/oauth/start:
     post:
       tags: [settings]

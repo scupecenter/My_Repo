@@ -48,6 +48,12 @@ export class IntegrationFrameworkController {
     return this.svc.clearSecret(key, body);
   }
 
+  @Post(':key/delete')
+  @HttpCode(200)
+  deleteConnection(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.deleteConnection(key, body);
+  }
+
   @Post(':key/disable')
   @HttpCode(200)
   disable(@Param('key') key: string, @Body() body: unknown) {

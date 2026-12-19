@@ -16,8 +16,12 @@ any later connector), so each program is data + activation only:
   envelopes under the active key without re-entry. The card's **Clear secret**
   button (`POST :key/clear-secret`) drops the secret and OAuth tokens and
   stops the connection in one audited write, and its **Stop** button
-  (`POST :key/disable`) disables it at once while keeping the secret; adopted
-  main connectors are cleared/stopped in their own store too, a stopped
+  (`POST :key/disable`) disables it at once while keeping the secret, and its
+  **Delete connection** button (`POST :key/delete`, audited
+  `intfw_connection_delete` door) removes the row with its secret and OAuth
+  tokens; adopted main connectors are cleared/stopped in their own store too
+  (deleted ones are cleared and disabled there first, so nothing revives
+  them), a stopped
   OAuth connection cannot refresh, and both actions write `intfw_events`
   (`secret_cleared`, `connection_disabled`). Legacy `v1:` ext secrets
   stay readable for adoption. No read returns a secret or token.

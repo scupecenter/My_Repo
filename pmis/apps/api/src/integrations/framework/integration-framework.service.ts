@@ -195,6 +195,26 @@ export class IntegrationFrameworkService {
     return this.stopOrClear(key, b.reason, true);
   }
 
+  /**
+   * Delete connection button: removes the connection row with its secret and
+   * OAuth tokens in one audited write. An adopted main connector is cleared
+   * and disabled in its own store first, so no secret copy survives and the
+   * connection cannot revive from the connector row.
+   */
+  async deleteConnection(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(reasonBody, raw);
+    const ext = await this.extSetting(key);
+    const found = await this.door(Prisma.sql`SELECT intfw_connection_for(${key}::text) AS j`);
+    if (!ext && found.found !== true) throw problems.notFound();
+    if (ext) {
+      await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${false}::boolean,
+        ${JSON.stringify(ext.config ?? {})}::jsonb, ${null}::text, ${true}::boolean, ${b.reason}::text) AS j`);
+    }
+    if (found.found !== true) return { key, deleted: true };
+    return this.door(Prisma.sql`SELECT intfw_connection_delete(${key}::text, ${b.reason}::text) AS j`);
+  }
+
   /** Stop button: disables the connection (and an adopted connector) at once; the secret stays stored. */
   async disable(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
