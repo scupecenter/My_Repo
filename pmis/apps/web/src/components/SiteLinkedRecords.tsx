@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next';
-import { NoAccess } from './NoAccess';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useSiteLinked } from '@/api/p4c';
