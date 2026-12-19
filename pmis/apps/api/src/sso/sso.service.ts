@@ -13,7 +13,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext, UA_MAX } from '../common/context';
-import { buildOidcLogoutUrl, checkDiscovery, fetchDiscovery, fetchGenericDiscovery, newNonce, newPkce, newState, verifyIdToken } from './oidc';
+import { buildOidcLogoutUrl, checkDiscovery, entraIssuerTenant, fetchDiscovery, fetchGenericDiscovery, newNonce, newPkce, newState, verifyIdToken } from './oidc';
 import type { OidcDiscovery } from './oidc';
 import { ldapAuthenticate, ldapBindTest, ldapStableId } from './ldap';
 import { buildAuthnRedirectUrl, buildLogoutResponse, buildSamlLogoutRedirectUrl, buildSpMetadata, mapSamlGroups, newSamlRequestId, parseIdpMetadata, verifySamlLogoutRequest, verifySamlResponse } from './saml';
@@ -625,7 +625,11 @@ export class SsoService {
     let verified: Awaited<ReturnType<typeof verifyIdToken>>;
     try {
       verified = await verifyIdToken(tokenJson.id_token, {
-        issuer: discovery.issuer, clientId: cfg.oidc_client_id, tenantId: (cfg.oidc_issuer_url ?? '').trim() ? '' : cfg.tenant_id, nonce, jwksUri: discovery.jwks_uri,
+        // The tid check reads the GUID from the verified discovery issuer: a domain
+        // tenant entry (contoso.onmicrosoft.com) never equals the token's tid GUID.
+        issuer: discovery.issuer, clientId: cfg.oidc_client_id,
+        tenantId: (cfg.oidc_issuer_url ?? '').trim() ? '' : entraIssuerTenant(discovery.issuer),
+        nonce, jwksUri: discovery.jwks_uri,
       });
     } catch {
       return fail('token_failed');
@@ -1040,9 +1044,18 @@ export class SsoService {
     const cfg = await this.settingsForJob('sso_verify');
     const sid = typeof query.sid === 'string' ? query.sid.slice(0, 512) : '';
     const iss = typeof query.iss === 'string' ? query.iss : '';
-    const expectedIss = (cfg.oidc_issuer_url ?? '').trim().replace(/\/$/, '')
-      || (cfg.tenant_id ? `https://login.microsoftonline.com/${cfg.tenant_id}/v2.0` : '');
-    if (!cfg.enabled || !cfg.oidc_enabled || !sid || iss !== expectedIss) {
+    if (!cfg.enabled || !cfg.oidc_enabled || !sid || !iss) {
+      return { ok: false, revoked: 0 };
+    }
+    // The expected issuer: the generic issuer as entered, the Entra GUID template, or —
+    // for a domain tenant entry — the GUID issuer discovery proves for that domain.
+    let expectedIss = (cfg.oidc_issuer_url ?? '').trim().replace(/\/$/, '');
+    if (!expectedIss && cfg.tenant_id) {
+      expectedIss = entraIssuerTenant(`https://login.microsoftonline.com/${cfg.tenant_id}/v2.0`)
+        ? `https://login.microsoftonline.com/${cfg.tenant_id}/v2.0`
+        : await this.discovery(cfg).then((d) => d.issuer).catch(() => '');
+    }
+    if (!expectedIss || iss !== expectedIss) {
       return { ok: false, revoked: 0 };
     }
     return this.doorJob(
@@ -1075,7 +1088,7 @@ export class SsoService {
       Prisma.sql`SELECT sso_logout_revoke(${'oidc'}::text, ${externalId}::text, ${sid}::text) AS r`, 'sso_verify');
     if (!endSession || !cfg.oidc_client_id) return { url: '/login' };
     const base = this.config.appBaseUrl?.replace(/\/$/, '') ?? '';
-    return { url: buildOidcLogoutUrl(endSession, cfg.oidc_client_id, base ? `${base}/login` : '/login') };
+    return { url: buildOidcLogoutUrl(endSession, cfg.oidc_client_id, base ? `${base}/login` : '') };
   }
 
   /**

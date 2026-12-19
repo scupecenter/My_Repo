@@ -143,6 +143,12 @@ describe('SAML 2.0 assertion validation (9632)', () => {
     expect(url.origin + url.pathname).toBe('https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/oauth2/v2.0/logout');
     expect(url.searchParams.get('client_id')).toBe('22222222-2222-2222-2222-222222222222');
     expect(url.searchParams.get('post_logout_redirect_uri')).toBe('https://app.example.invalid/login');
+    // No configured public app URL: the relative value is omitted, never sent.
+    const bare = new URL(buildOidcLogoutUrl(
+      'https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/oauth2/v2.0/logout',
+      '22222222-2222-2222-2222-222222222222', ''));
+    expect(bare.searchParams.get('client_id')).toBe('22222222-2222-2222-2222-222222222222');
+    expect(bare.searchParams.has('post_logout_redirect_uri')).toBe(false);
   });
 
   it('builds the SP-initiated HTTP-Redirect LogoutRequest', () => {

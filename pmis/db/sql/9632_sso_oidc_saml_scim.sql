@@ -1015,10 +1015,24 @@ END $$;
 -- SCIM groups (the group side 4296 left out): provisioned on top of the local groups, linked by external_id.
 -- Membership is Entra-owned for a provisioned group: a member list replaces the membership.
 -- ---------------------------------------------------------------------------------------------------------------------
+-- Member ids out of a SCIM members array: Entra sends [{value: "<user resource id>"}], a bare
+-- string is accepted too; anything else is dropped, never guessed.
+CREATE OR REPLACE FUNCTION public.scim_member_ids(p_members jsonb) RETURNS text[]
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
+  SELECT COALESCE(ARRAY(
+    SELECT CASE WHEN jsonb_typeof(e) = 'object' THEN e ->> 'value' ELSE e #>> '{}' END
+      FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_members) = 'array' THEN p_members ELSE '[]'::jsonb END) e
+     WHERE CASE WHEN jsonb_typeof(e) = 'object' THEN e ->> 'value' ELSE e #>> '{}' END IS NOT NULL
+  ), ARRAY[]::text[])
+$$;
+
 CREATE OR REPLACE FUNCTION public.scim_group_json(p_group_id uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('id', g.id, 'external_id', l.external_id, 'display_name', g.name, 'active', g.is_active,
-    'members', COALESCE((SELECT jsonb_agg(gm.user_id) FROM public.group_members gm WHERE gm.group_id = g.id), '[]'::jsonb))
+    'members', COALESCE((SELECT jsonb_agg(COALESCE(i.id::text, gm.user_id::text))
+                           FROM public.group_members gm
+                           LEFT JOIN public.scim_identities i ON i.user_id = gm.user_id
+                          WHERE gm.group_id = g.id), '[]'::jsonb))
   FROM public.groups g LEFT JOIN public.sso_scim_group_links l ON l.group_id = g.id WHERE g.id = p_group_id
 $$;
 
@@ -1026,10 +1040,16 @@ CREATE OR REPLACE FUNCTION public.scim_group_set_members(p_group_id uuid, p_exte
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE m text; uid uuid;
 BEGIN
+  -- A member id is the user resource id Entra was given (the SCIM identity id); the
+  -- external id and the local user id resolve too, so no caller form is silently dropped.
   DELETE FROM public.group_members WHERE group_id = p_group_id
-    AND user_id NOT IN (SELECT i.user_id FROM public.scim_identities i WHERE i.external_id = ANY (p_external_ids));
+    AND user_id NOT IN (SELECT i.user_id FROM public.scim_identities i
+                         WHERE i.external_id = ANY (p_external_ids)
+                            OR i.id::text = ANY (p_external_ids)
+                            OR i.user_id::text = ANY (p_external_ids));
   FOREACH m IN ARRAY p_external_ids LOOP
-    SELECT user_id INTO uid FROM public.scim_identities WHERE external_id = btrim(m);
+    SELECT user_id INTO uid FROM public.scim_identities
+     WHERE external_id = btrim(m) OR id::text = btrim(m) OR user_id::text = btrim(m);
     IF uid IS NOT NULL THEN
       INSERT INTO public.group_members (group_id, user_id) VALUES (p_group_id, uid) ON CONFLICT DO NOTHING;
     END IF;
@@ -1043,7 +1063,7 @@ DECLARE
   v_ext text := btrim(COALESCE(p_json ->> 'external_id', ''));
   v_name text := btrim(COALESCE(p_json ->> 'displayName', ''));
   v_active boolean := COALESCE((p_json ->> 'active')::boolean, true);
-  v_members text[] := COALESCE(ARRAY(SELECT jsonb_array_elements_text(p_json -> 'members')), ARRAY[]::text[]);
+  v_members text[] := public.scim_member_ids(p_json -> 'members');
   v_has_members boolean := jsonb_typeof(p_json -> 'members') = 'array';
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'scim_inbound' THEN
@@ -1108,7 +1128,8 @@ BEGIN
     RAISE EXCEPTION 'permission denied: this door runs only as the signed scim_inbound job' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.ext_require_enabled('scim');
-  SELECT * INTO l FROM public.sso_scim_group_links WHERE external_id = v_ext FOR UPDATE;
+  SELECT * INTO l FROM public.sso_scim_group_links
+   WHERE external_id = v_ext OR (v_ext ~ '^[0-9a-fA-F-]{36}$' AND group_id = v_ext::uuid) FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   SELECT * INTO g FROM public.groups WHERE id = l.group_id FOR UPDATE;
   FOR op IN SELECT value FROM jsonb_array_elements(COALESCE(p_json -> 'Operations', '[]'::jsonb)) LOOP
@@ -1122,7 +1143,7 @@ BEGIN
       ELSIF lower(op ->> 'path') = 'active' THEN
         UPDATE public.groups SET is_active = COALESCE((op ->> 'value')::boolean, true) WHERE id = g.id;
       ELSIF lower(op ->> 'path') = 'members' AND jsonb_typeof(op -> 'value') = 'array' THEN
-        v_members := COALESCE(ARRAY(SELECT jsonb_array_elements_text(op -> 'value')), ARRAY[]::text[]);
+        v_members := public.scim_member_ids(op -> 'value');
         IF lower(op ->> 'op') = 'add' THEN
           -- Add keeps the members the group already has (resolved back to their external ids first).
           PERFORM public.scim_group_set_members(g.id, v_members || ARRAY(
@@ -1137,14 +1158,16 @@ BEGIN
           UPDATE public.sso_scim_group_links SET display_name = left(btrim(op -> 'value' ->> 'displayName'), 200), updated_at = now() WHERE external_id = v_ext;
         END IF;
         IF jsonb_typeof(op -> 'value' -> 'members') = 'array' THEN
-          v_members := COALESCE(ARRAY(SELECT jsonb_array_elements_text(op -> 'value' -> 'members')), ARRAY[]::text[]);
+          v_members := public.scim_member_ids(op -> 'value' -> 'members');
           PERFORM public.scim_group_set_members(g.id, v_members);
         END IF;
       END IF;
     ELSIF lower(op ->> 'op') = 'remove' AND lower(op ->> 'path') = 'members' THEN
       DELETE FROM public.group_members WHERE group_id = g.id
         AND user_id IN (SELECT i.user_id FROM public.scim_identities i
-                        WHERE i.external_id = ANY (COALESCE(ARRAY(SELECT jsonb_array_elements_text(op -> 'value')), ARRAY[]::text[])));
+                        WHERE i.external_id = ANY (public.scim_member_ids(op -> 'value'))
+                           OR i.id::text = ANY (public.scim_member_ids(op -> 'value'))
+                           OR i.user_id::text = ANY (public.scim_member_ids(op -> 'value')));
     END IF;
   END LOOP;
   PERFORM public.sso_audit('scim_group_patch', 'scim_group', g.id::text, NULL,
@@ -1183,7 +1206,10 @@ BEGIN
   PERFORM public.ext_require_enabled('scim');
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(jsonb_build_object('id', g.id, 'external_id', l.external_id, 'display_name', g.name,
-      'members', COALESCE((SELECT jsonb_agg(gm.user_id) FROM public.group_members gm WHERE gm.group_id = g.id),
+      'members', COALESCE((SELECT jsonb_agg(COALESCE(i.id::text, gm.user_id::text))
+                              FROM public.group_members gm
+                              LEFT JOIN public.scim_identities i ON i.user_id = gm.user_id
+                             WHERE gm.group_id = g.id),
                            '[]'::jsonb)) ORDER BY g.name)
     FROM public.groups g LEFT JOIN public.sso_scim_group_links l ON l.group_id = g.id WHERE g.is_active), '[]'::jsonb));
 END $$;
@@ -1201,7 +1227,7 @@ BEGIN
     'sso_ldap_groups_sync(uuid,text[])', 'sso_saml_groups_sync(uuid,text[])', 'sso_oidc_groups_sync(uuid,text[])',
     'sso_identity_sid(text,text,text)', 'sso_logout_revoke(text,text,text)', 'sso_test_audit(text,boolean,text)',
     'sso_saml_assertion_consume(text,timestamptz)',
-    'scim_group_json(uuid)', 'scim_group_set_members(uuid,text[])', 'scim_group_upsert(jsonb)', 'scim_group_get(text)',
+    'scim_member_ids(jsonb)', 'scim_group_json(uuid)', 'scim_group_set_members(uuid,text[])', 'scim_group_upsert(jsonb)', 'scim_group_get(text)',
     'scim_group_patch(jsonb)', 'scim_group_deactivate(text)', 'scim_groups_json()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);

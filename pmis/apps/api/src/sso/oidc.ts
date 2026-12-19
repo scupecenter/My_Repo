@@ -80,12 +80,31 @@ async function fetchJson(url: string): Promise<Record<string, unknown>> {
   return body;
 }
 
+const TENANT_GUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+/**
+ * The tenant GUID inside an Entra issuer URL, or '' when the issuer is not Entra's.
+ * Entra answers discovery for a domain tenant (contoso.onmicrosoft.com) with the GUID
+ * issuer, so the GUID is read from the verified issuer, never assumed from the entry.
+ */
+export function entraIssuerTenant(issuer: string): string {
+  const m = new RegExp(`^https://${ENTRA_HOST}/([0-9a-fA-F-]{36})/v2\\.0$`).exec(issuer);
+  return m && TENANT_GUID_RE.test(m[1]!) ? m[1]!.toLowerCase() : '';
+}
+
+/** A discovery issuer is this tenant's: exact for a GUID tenant; for a domain tenant the GUID issuer Entra returns. */
+export function entraDiscoveryIssuerOk(tenant: string, issuer: unknown): issuer is string {
+  if (typeof issuer !== 'string') return false;
+  if (TENANT_GUID_RE.test(tenant)) return issuer === ENTRA_ISSUER(tenant.toLowerCase()) || issuer === ENTRA_ISSUER(tenant);
+  return entraIssuerTenant(issuer) !== '';
+}
+
 /** The OpenID discovery document of one tenant, checked against the tenant it was asked for. */
 export async function fetchDiscovery(tenant: string): Promise<OidcDiscovery> {
   if (!TENANT_RE.test(tenant)) throw new Error('The tenant id is a GUID or a domain.');
   const doc = await fetchJson(`${ENTRA_ISSUER(tenant)}/.well-known/openid-configuration`);
   const issuer = doc.issuer;
-  if (issuer !== ENTRA_ISSUER(tenant)) throw new Error('The issuer does not match the tenant.');
+  if (!entraDiscoveryIssuerOk(tenant, issuer)) throw new Error('The issuer does not match the tenant.');
   if (!isEntraUrl(doc.authorization_endpoint) || !isEntraUrl(doc.token_endpoint) || !isEntraUrl(doc.jwks_uri)
       || (doc.end_session_endpoint !== undefined && !isEntraUrl(doc.end_session_endpoint))) {
     throw new Error('The discovery document names an endpoint outside login.microsoftonline.com.');
@@ -139,7 +158,12 @@ export async function fetchGenericDiscovery(issuerUrl: string): Promise<OidcDisc
 export function buildOidcLogoutUrl(endSessionEndpoint: string, clientId: string, postLogoutRedirectUri: string): string {
   const u = new URL(endSessionEndpoint);
   u.searchParams.set('client_id', clientId);
-  u.searchParams.set('post_logout_redirect_uri', postLogoutRedirectUri);
+  // Only an absolute registered URI may travel: a relative value is refused by the
+  // provider and would strand the browser on its error page, so it is omitted and the
+  // provider shows its own signed-out page instead.
+  if (/^https?:\/\//.test(postLogoutRedirectUri)) {
+    u.searchParams.set('post_logout_redirect_uri', postLogoutRedirectUri);
+  }
   return u.toString();
 }
 

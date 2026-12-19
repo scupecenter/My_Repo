@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Headers, Inject, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, Inject, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
@@ -88,20 +88,35 @@ export class SsoAuthController {
     return this.svc.oidcFrontChannelLogout(req.ip ?? null, { iss: query.iss, sid: query.sid });
   }
 
-  /** GET /auth/sso/oidc/rp-logout: RP-initiated OIDC single logout for the signed-in person. */
+  /** GET /auth/sso/oidc/rp-logout: RP-initiated OIDC single logout for the signed-in person.
+   * The current local session is revoked and its cookie cleared on every path — OIDC off,
+   * no stored OIDC identity, or the provider unreachable included — so this door never
+   * leaves a live local session behind. */
   @Get('oidc/rp-logout')
-  async oidcRpLogout(@Res() res: Response): Promise<void> {
-    const r = await this.svc.oidcRpLogout();
+  async oidcRpLogout(@Auth() auth: AuthContext, @Res() res: Response): Promise<void> {
+    let url = '/login';
+    try {
+      url = (await this.svc.oidcRpLogout()).url;
+    } catch { /* the plain signed-out redirect; the local revocation below still runs */ }
+    await this.sessions.revoke(auth.session.id, auth.user.id, 'oidc_rp_logout');
+    this.sessions.clearCookie(res);
     res.clearCookie(SSO_STATE_COOKIE, { httpOnly: true, sameSite: 'lax', path: '/api' });
-    res.redirect(r.url);
+    res.redirect(url);
   }
 
-  /** GET /auth/sso/saml/logout: SP-initiated SAML single logout for the signed-in person. */
+  /** GET /auth/sso/saml/logout: SP-initiated SAML single logout for the signed-in person.
+   * Like the OIDC door, the current local session is revoked and its cookie cleared on
+   * every path, so a missing SLO URL or identity never leaves a live local session. */
   @Get('saml/logout')
-  async samlLogout(@Res() res: Response): Promise<void> {
-    const r = await this.svc.samlSpLogout();
+  async samlLogout(@Auth() auth: AuthContext, @Res() res: Response): Promise<void> {
+    let url = '/login';
+    try {
+      url = (await this.svc.samlSpLogout()).url;
+    } catch { /* the plain signed-out redirect; the local revocation below still runs */ }
+    await this.sessions.revoke(auth.session.id, auth.user.id, 'saml_sp_logout');
+    this.sessions.clearCookie(res);
     res.clearCookie(SSO_STATE_COOKIE, { httpOnly: true, sameSite: 'lax', path: '/api' });
-    res.redirect(r.url);
+    res.redirect(url);
   }
 
   /** POST /auth/sso/saml/slo: IdP-initiated SAML single logout (signed LogoutRequest form post). */

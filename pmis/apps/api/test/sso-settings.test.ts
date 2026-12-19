@@ -166,27 +166,31 @@ describe('SSO settings (9632)', () => {
     expect(saved.status).toBe(200);
 
     const email = `scim.group.${TAG}@example.test`;
-    await request(app.getHttpServer()).post(`${API}/scim/v2/Users`).set('Authorization', `Bearer ${SECRET}`)
+    const user = await request(app.getHttpServer()).post(`${API}/scim/v2/Users`).set('Authorization', `Bearer ${SECRET}`)
       .send({ externalId: `ext-sso-user-${TAG}`, userName: email, displayName: 'Group Member', active: true, emails: [{ value: email, primary: true }] })
       .expect(201);
+    // The Entra form: members are [{ value: "<user resource id>" }], and the group is
+    // then addressed by the id this service returned for it.
+    const userId = user.body.id as string;
+    expect(userId).toBeTruthy();
 
     const ext = `ext-sso-group-${TAG}`;
     const created = await request(app.getHttpServer()).post(`${API}/scim/v2/Groups`).set('Authorization', `Bearer ${SECRET}`)
-      .send({ externalId: ext, displayName: 'SSO Test Group', active: true, members: [`ext-sso-user-${TAG}`] });
+      .send({ externalId: ext, displayName: 'SSO Test Group', active: true, members: [{ value: userId }] });
     expect(created.status).toBe(201);
     expect(created.body.displayName).toBe('SSO Test Group');
-    expect(created.body.members).toEqual([{ value: `ext-sso-user-${TAG}` }]);
+    expect(created.body.members).toEqual([{ value: userId }]);
 
-    const read = await request(app.getHttpServer()).get(`${API}/scim/v2/Groups/${ext}`).set('Authorization', `Bearer ${SECRET}`);
+    const read = await request(app.getHttpServer()).get(`${API}/scim/v2/Groups/${created.body.id}`).set('Authorization', `Bearer ${SECRET}`);
     expect(read.status).toBe(200);
     expect(read.body.externalId).toBe(ext);
 
-    const patched = await request(app.getHttpServer()).patch(`${API}/scim/v2/Groups/${ext}`).set('Authorization', `Bearer ${SECRET}`)
-      .send({ Operations: [{ op: 'Replace', path: 'members', value: [] }] });
+    const patched = await request(app.getHttpServer()).patch(`${API}/scim/v2/Groups/${created.body.id}`).set('Authorization', `Bearer ${SECRET}`)
+      .send({ Operations: [{ op: 'Remove', path: `members[value eq "${userId}"]` }] });
     expect(patched.status).toBe(200);
     expect(patched.body.members).toEqual([]);
 
-    const deactivated = await request(app.getHttpServer()).delete(`${API}/scim/v2/Groups/${ext}`).set('Authorization', `Bearer ${SECRET}`);
+    const deactivated = await request(app.getHttpServer()).delete(`${API}/scim/v2/Groups/${created.body.id}`).set('Authorization', `Bearer ${SECRET}`);
     expect(deactivated.status).toBe(200);
     expect(deactivated.body.active).toBe(false);
     const row = await db.query('SELECT is_active FROM groups WHERE name = $1', ['SSO Test Group']);

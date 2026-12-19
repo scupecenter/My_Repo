@@ -1,6 +1,6 @@
 import { createSign, generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { safeRedirectAfter, verifyIdTokenWithKeys, type IdTokenOpts } from '../src/sso/oidc';
+import { entraDiscoveryIssuerOk, entraIssuerTenant, safeRedirectAfter, verifyIdTokenWithKeys, type IdTokenOpts } from '../src/sso/oidc';
 
 /**
  * Migration 9632 OIDC acceptance: the id_token rejection cases, against a TEST-ONLY RSA
@@ -64,6 +64,17 @@ describe('OIDC id_token validation (9632)', () => {
 
   it('rejects an unverified email', () => {
     expect(() => verifyIdTokenWithKeys(token({ email_verified: false }), opts, [jwk])).toThrow(/not verified/);
+  });
+});
+
+describe('Entra tenant entry (9632)', () => {
+  it('a GUID tenant needs its exact issuer; a domain tenant accepts the GUID issuer Entra returns', () => {
+    expect(entraDiscoveryIssuerOk('11111111-2222-3333-4444-555555555555', ISSUER)).toBe(true);
+    expect(entraDiscoveryIssuerOk('99999999-2222-3333-4444-555555555555', ISSUER)).toBe(false);
+    expect(entraDiscoveryIssuerOk('contoso.onmicrosoft.com', ISSUER)).toBe(true);
+    expect(entraDiscoveryIssuerOk('contoso.onmicrosoft.com', 'https://evil.example.invalid/v2.0')).toBe(false);
+    expect(entraIssuerTenant(ISSUER)).toBe('11111111-2222-3333-4444-555555555555');
+    expect(entraIssuerTenant('https://login.microsoftonline.com/contoso.onmicrosoft.com/v2.0')).toBe('');
   });
 });
 

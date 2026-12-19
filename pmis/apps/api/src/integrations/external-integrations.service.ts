@@ -56,11 +56,18 @@ const scimPatchBody = z.object({
     value: z.unknown().optional(),
   }).passthrough()).min(1).max(50),
 }).passthrough();
+/** A SCIM group member as Entra sends it: `{ value: "<user resource id>" }`; a bare string is accepted too. */
+const scimMember = z.union([
+  z.string().trim().min(1).max(512),
+  z.object({ value: z.string().trim().min(1).max(512) }).passthrough(),
+]);
+const scimMemberIds = (members: z.infer<typeof scimMember>[]): string[] =>
+  members.map((m) => (typeof m === 'string' ? m : m.value));
 const scimGroupBody = z.object({
   externalId: z.string().trim().min(1).max(512),
   displayName: z.string().trim().min(1).max(200),
   active: z.boolean().default(true),
-  members: z.array(z.string().trim().min(1).max(512)).max(5000).optional(),
+  members: z.array(scimMember).max(5000).optional(),
 }).passthrough();
 const scimGroupPatchBody = z.object({
   Operations: z.array(z.object({
@@ -404,7 +411,7 @@ export class ExternalIntegrationsService {
     const b = parse(scimGroupBody, raw);
     // Members absent: leave the membership alone; members present (even empty): Entra owns the list.
     const payload = { external_id: b.externalId, displayName: b.displayName, active: b.active,
-      ...(b.members !== undefined ? { members: b.members } : {}) };
+      ...(b.members !== undefined ? { members: scimMemberIds(b.members) } : {}) };
     const r = await this.doorJob(Prisma.sql`SELECT scim_group_upsert(${JSON.stringify(payload)}::jsonb) AS r`, 'scim_inbound');
     return this.scimGroupResource(r);
   }
@@ -418,8 +425,23 @@ export class ExternalIntegrationsService {
   async scimGroupPatch(auth: string | undefined, ip: string | null, id: string, raw: unknown): Promise<Json> {
     await this.requireScim(auth, ip);
     const b = parse(scimGroupPatchBody, raw);
+    // Entra names members as [{ value }] in PATCH too (add/remove/replace, and inside a
+    // pathless replace object); normalise to bare ids before the door.
+    const memberIds = (v: unknown): unknown => Array.isArray(v)
+      ? v.map((m) => (m && typeof m === 'object' && typeof (m as Json).value === 'string' ? (m as Json).value : m))
+      : v;
+    const operations = b.Operations.map((op) => {
+      // The filtered remove form: path 'members[value eq "<id>"]' with no value.
+      const filtered = /^members\[value eq "([^"]+)"\]$/i.exec((op.path ?? '').trim());
+      if (filtered) return { ...op, path: 'members', value: [filtered[1]] };
+      if ((op.path ?? '').toLowerCase() === 'members') return { ...op, value: memberIds(op.value) };
+      if (op.value && typeof op.value === 'object' && !Array.isArray(op.value) && 'members' in (op.value as Json)) {
+        return { ...op, value: { ...(op.value as Json), members: memberIds((op.value as Json).members) } };
+      }
+      return op;
+    });
     const r = await this.doorJob(
-      Prisma.sql`SELECT scim_group_patch(${JSON.stringify({ external_id: id, Operations: b.Operations })}::jsonb) AS r`, 'scim_inbound');
+      Prisma.sql`SELECT scim_group_patch(${JSON.stringify({ external_id: id, Operations: operations })}::jsonb) AS r`, 'scim_inbound');
     return this.scimGroupResource(r);
   }
 
