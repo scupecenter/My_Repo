@@ -5,6 +5,7 @@ import { useSettingChanges } from '@/api/logs';
 import { QueryFallback } from '@/components/States';
 import { diffConfig } from '@/lib/configDiff';
 import { fmtDateTime } from '@/lib/time';
+import { Button } from '@/components/ui';
 
 const SIGN = { added: '+', removed: '-', changed: '~' } as const;
 const TONE = { added: 'text-okText', removed: 'text-dangerText', changed: 'text-warnText' } as const;
@@ -49,7 +50,7 @@ export function ConfigChanges() {
           })}
         </ul>
       )}
-      {q.hasNextPage && <button type="button" className="btn" data-testid="cc-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('configChanges.more')}</button>}
+      {q.hasNextPage && <Button type="button"  data-testid="cc-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('configChanges.more')}</Button>}
     </section>
   );
 }
