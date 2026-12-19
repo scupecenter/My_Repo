@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ENTITY_KINDS } from '../src/relations/entity-related.rules';
-import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
+import { adminApi, loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
 /** FR-1 (migration 0921): the entity kinds catalogue, its Settings write, the resolver and the two foreign keys. */
@@ -27,7 +27,7 @@ describe('entity kinds', () => {
   });
 
   it('a rename needs a reason and If-Match, is audited, and an unknown field or kind is refused', async () => {
-    const api = await loggedIn(app, await makeAdmin(db));
+    const { api } = await adminApi(app, db);
     const cur = (await api.call('get', '/entity-kinds')).body.items.find((k: any) => k.kind === 'user');
     const h = { 'If-Match': `"${cur.version}"` };
     expect((await api.call('patch', '/settings/entity-kinds/user', { name_en: 'Staff member' }, h)).status).toBe(422);
