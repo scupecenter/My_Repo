@@ -1,0 +1,3 @@
+# PMO unification — risks and change control (decision 397, items 13+15)
+
+One central register per topic under PMO; PMO sees all it is allowed, a project sees only its own records filtered server- and database-side. Site Hub and the plan stay under the project; the steering committee stays above PMO. Acceptance: two projects on the one register with no leakage, closure by the specialist reflected in the plan.
