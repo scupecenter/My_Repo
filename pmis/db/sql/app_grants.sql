@@ -298,3 +298,176 @@ REVOKE ALL ON rollout_plans, rollout_plan_lines, rollout_plan_events, rollout_se
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 REVOKE EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) FROM PUBLIC;  -- 9506: explicit, not left on the PostgreSQL default; the door rule in the bodies is the gate
 GRANT EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) TO sham_app;  -- 9506: sham_app only (pmis_app rights flow to it through the 8853 membership)
+
+-- 9998: the context signing key is the migration/installer session's alone. Re-tightened on every deployment so a
+-- later blanket grant cannot hand app_ctx_key_install / app_ctx_key_purge back to the application role.
+DO $$ BEGIN
+  IF to_regprocedure('public.app_ctx_key_install(text,interval)') IS NOT NULL THEN
+    REVOKE EXECUTE ON FUNCTION public.app_ctx_key_install(text, interval) FROM PUBLIC, sham_app, pmis_app;
+  END IF;
+  IF to_regprocedure('public.app_ctx_key_purge(interval)') IS NOT NULL THEN
+    REVOKE EXECUTE ON FUNCTION public.app_ctx_key_purge(interval) FROM PUBLIC, sham_app, pmis_app;
+  END IF;
+END $$;
+
+-- 9998 reader doors, re-tightened on every deployment: the 110 suspected reader SECURITY DEFINER functions
+-- (46 user / 23 producer / 41 signed, classified in db/sql/9998_definer_doors_strix.sql) keep their door even
+-- if a later migration redefines one without it. app_grants.sql runs after every `migrate deploy`, so this
+-- block re-patches any reader body that lost the door (in place, on its stored text), revokes EXECUTE from
+-- PUBLIC on every reader overload and drops pg_temp from its search_path. outbound_event_kinds stays the one
+-- documented exception (IMMUTABLE constant, no table read): PUBLIC only, the application roles keep EXECUTE.
+-- The guard helper is created only when 9998 has not created it yet; it is not SECURITY DEFINER and grants
+-- nothing. Idempotent: a reader already carrying the door keeps its body.
+DO $reader_guard$ BEGIN
+  IF to_regprocedure('public.definer_door_guard(text,text)') IS NULL THEN
+    EXECUTE $guard$
+      CREATE FUNCTION public.definer_door_guard(p_kind text, p_name text) RETURNS void
+      LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, public AS $body$
+      BEGIN
+        -- door rule (9998, tighten only): see the tier doors in the patch below.
+        IF p_kind = 'user' THEN
+          IF public.app_actor() IS NULL AND NOT public.app_ctx_legacy()
+             AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+            RAISE EXCEPTION '%: sign in or job context required', p_name USING ERRCODE = 'insufficient_privilege';
+          END IF;
+        ELSIF p_kind IN ('signed', 'internal', 'producer') THEN
+          IF public.app_ctx() IS NULL AND NOT public.app_ctx_legacy() THEN
+            RAISE EXCEPTION '%: signed context required', p_name USING ERRCODE = 'insufficient_privilege';
+          END IF;
+        ELSE
+          RAISE EXCEPTION 'definer_door_guard: unknown kind %', p_kind;
+        END IF;
+      END $body$
+    $guard$;
+  END IF;
+END $reader_guard$;
+REVOKE EXECUTE ON FUNCTION public.definer_door_guard(text, text) FROM PUBLIC;
+DO $guard_grants$
+DECLARE r text;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer', 'pmis_definer', 'sham_migrator', 'pmis_migrator', 'sham_reset_owner', 'pmis_reset_owner', 'sham_identity_owner', 'pmis_identity_owner'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.definer_door_guard(text, text) TO %I', r);
+    END IF;
+  END LOOP;
+END $guard_grants$;
+
+DO $reader_retighten$
+DECLARE
+  tier record;
+  f record;
+  def text;
+  newdef text;
+  body text;
+  door text;
+  pos integer;
+  patched integer := 0;
+  skipped integer := 0;
+  locked integer := 0;
+BEGIN
+  FOR tier IN
+    SELECT * FROM (VALUES
+      ('user', ARRAY[
+    'attendance_approvals', 'attendance_daily', 'attendance_distance_report', 'attendance_exceptions',
+    'attendance_payroll', 'audit_log_id_range_hash', 'client_setup_verify', 'contractor_merge_log',
+    'dash_sec_issues', 'data_match', 'dp_site_auto', 'entity_alias_target', 'lib_cw_snags', 'lock_exception_list',
+    'lock_stale_list', 'lock_stats', 'log_audit_read', 'log_chain_verify_slice', 'matrix_cell_json',
+    'notif_policy_view', 'people_staff_assignee_json', 'people_staff_json', 'people_staff_visibility_json',
+    'pmo_alloc_export', 'pmo_alloc_qualification_gaps', 'pmo_alloc_simulate', 'pmo_alloc_simulations_json',
+    'pmo_alloc_skills', 'pmo_audit_log_range_hash', 'pmo_demand_row', 'pmo_demand_scores_json',
+    'pmo_gate_decision_deliveries_json', 'pmo_qual_exemptions_list', 'record_lock_unlock_requests_json',
+    'reports_config_errs', 'site_merge_log', 'suggestion_list', 'sv_audience', 'trust_gate', 'view_lock_list',
+    'what_if_scenarios_json', 'one_click_grant_json', 'pmo_pack_archive_json',
+    'pmo_pack_version_diff', 'pmo_pack_version_json', 'pmo_pack_versions_json'
+      ]),
+      ('producer', ARRAY[
+    'admin_override_alert_scan', 'calc_alert', 'calendar_sync_claim', 'calendar_sync_work', 'daily_digest_notify',
+    'data_quality_anomaly_notify', 'imp_async_pending', 'imp_upload_pending', 'mail_send_to_user',
+    'mail_to_system_admins', 'mi_apply_pending', 'modules_no_grants_notify', 'msg_external_digest_due',
+    'msg_external_expire_due', 'my_day_push_due', 'push_due', 'qc_notify_level', 'reg_notify_admins',
+    'sec_log_session_expired', 'sla_escalation_notify', 'task_due_notify', 'weekly_digest_notify',
+    'wf_notify_admins'
+      ]),
+      ('signed', ARRAY[
+    'approval_limit_holder', 'automation_flow_action_errs', 'automation_flow_recipients',
+    'automation_notify_targets', 'automation_rule_errs', 'calc_stage_leads', 'client_setup_existing_id',
+    'client_setup_row_errors', 'data_reset_user_json', 'data_reset_user_kept', 'doc_expiry_recipients',
+    'dp_row_json', 'guest_access_row', 'holder_cover_of', 'imp_role_resolve', 'inbound_map_body', 'lib_cw_signatory',
+    'log_activity_rows', 'log_capability_roles', 'matrix_people', 'notif_admin_users', 'notify_admin_ids',
+    'outbound_event_kinds', 'outbound_user_number', 'p4b_admins', 'p4b_recipients', 'password_expiry_status',
+    'plc22_initiation_validate_follow_ups', 'plc22_initiation_validate_links', 'pmo_alloc_qualification_guard',
+    'pmo_alloc_row_json', 'pmo_stage_gate_decision_json', 'reg_eligible_cell', 'reg_pick_user', 'scim_identity_json',
+    'ss_notify_region_move', 'stakeholder_portal_open', 'support_ticket_recipients', 'wfe_user_ref', 'pmo_pack_setting_bool',
+    'pmo_pack_setting_int'
+      ])
+    ) AS t(kind, names)
+  LOOP
+    FOR f IN
+      SELECT p.oid, p.proname, p.oid::regprocedure AS sig, l.lanname, p.prosecdef
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+      JOIN pg_language l ON l.oid = p.prolang
+      WHERE n.nspname = 'public' AND p.proname = ANY (tier.names)
+      ORDER BY p.proname, p.oid
+    LOOP
+      IF f.proname = 'outbound_event_kinds' THEN
+        -- documented exception above: immutable constant, no body patch; PUBLIC only.
+        EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f.sig);
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+          EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f.sig);
+        END IF;
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+          EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f.sig);
+        END IF;
+        locked := locked + 1;
+        CONTINUE;
+      END IF;
+      def := pg_get_functiondef(f.oid);
+      newdef := def;
+      -- pg_temp leaves the search_path of every touched definer function (the public names already precede it).
+      newdef := replace(newdef, ', ' || chr(39) || 'pg_temp' || chr(39), '');
+      IF position('door rule (9998' IN newdef) > 0 THEN
+        skipped := skipped + 1;
+      ELSE
+        door := CASE tier.kind
+          WHEN 'user' THEN
+            E'\n  -- door rule (9998, tighten only): a signed-in person, the signed job (via = job with a job_name) or the migration session; a bare session is refused.'
+            || E'\n  IF public.app_actor() IS NULL AND NOT public.app_ctx_legacy()'
+            || E'\n     AND (public.app_ctx_get(''via'') IS DISTINCT FROM ''job'' OR public.app_ctx_get(''job_name'') IS NULL) THEN'
+            || format(E'\n    RAISE EXCEPTION ''%s: sign in or job context required'' USING ERRCODE = ''insufficient_privilege'';', f.proname)
+            || E'\n  END IF;'
+          ELSE
+            E'\n  -- door rule (9998, tighten only): a signed context (only the API process can sign one) or the migration session; a bare session is refused.'
+            || E'\n  IF public.app_ctx() IS NULL AND NOT public.app_ctx_legacy() THEN'
+            || format(E'\n    RAISE EXCEPTION ''%s: signed context required'' USING ERRCODE = ''insufficient_privilege'';', f.proname)
+            || E'\n  END IF;'
+        END;
+        IF f.lanname = 'plpgsql' THEN
+          -- the first BEGIN of the body (after AS $function$): exact, indented and same-line shapes all occur
+          pos := position('AS $function$' IN newdef);
+          IF pos = 0 THEN RAISE EXCEPTION '%: the body anchor was not found', f.proname; END IF;
+          pos := pos + position('BEGIN' IN substr(newdef, pos)) - 1;
+          IF pos < position('AS $function$' IN newdef) THEN RAISE EXCEPTION '%: the BEGIN anchor was not found', f.proname; END IF;
+          newdef := left(newdef, pos + 4) || door || substr(newdef, pos + 5);
+        ELSIF f.lanname = 'sql' THEN
+          -- a sql body cannot raise: the guard helper runs as its first statement, the original statement follows
+          pos := position('AS $function$' IN newdef);
+          IF pos = 0 THEN RAISE EXCEPTION '%: the body anchor was not found', f.proname; END IF;
+          body := substr(newdef, pos + length('AS $function$'));
+          body := left(body, length(body) - length(E'\n$function$'));
+          newdef := left(newdef, pos - 1) || 'AS $function$'
+                 || format(E'\n  -- door rule (9998, tighten only): guard first, original statement after.\n  SELECT public.definer_door_guard(%L, %L);', tier.kind, f.proname)
+                 || body || E'\n$function$';
+        ELSE
+          RAISE EXCEPTION '%: language % cannot carry the door rule', f.proname, f.lanname;
+        END IF;
+        patched := patched + 1;
+      END IF;
+      IF newdef <> def THEN
+        EXECUTE newdef;
+      END IF;
+      EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f.sig);
+    END LOOP;
+  END LOOP;
+  RAISE NOTICE '9998 readers re-tightened: % reader function overload(s) patched, % already carrying the door, % constant locked', patched, skipped, locked;
+END $reader_retighten$;
