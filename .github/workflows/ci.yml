@@ -360,7 +360,7 @@ jobs:
 
       - name: Bash syntax check
         working-directory: pmis
-        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh tools/install/migrate-layout.sh tools/install/test-migrate-layout.sh
+        run: bash -n tools/install/install-chromium.sh tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh tools/install/migrate-layout.sh tools/install/test-migrate-layout.sh
 
       - name: nginx site keeps the security headers (SEC-5)
         working-directory: pmis
@@ -380,7 +380,7 @@ jobs:
 
       - name: Shellcheck (errors only)
         working-directory: pmis
-        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh
+        run: shellcheck --severity=error tools/install/install-chromium.sh tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh
 
       - name: Neutral names in live docs
         working-directory: pmis
@@ -536,3 +536,37 @@ jobs:
             pmis/apps/web/test-results/perf-vitals.json
           if-no-files-found: ignore
           retention-days: 30
+
+  # The PDF engine renders Arabic with a real Arabic font. The installer script itself is the
+  # install step (fontconfig, Noto fonts, fc-list :lang=ar check and one headless Arabic render),
+  # then the DB-free render test runs with REQUIRE_PDF_ENGINE=1 so a missing engine, font or
+  # poppler tool fails instead of skipping.
+  pdf-engine:
+    name: PDF engine (Arabic fonts, render test)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: pmis/apps/api/package-lock.json
+
+      - name: Install the PDF engine (Chromium and the Arabic fonts)
+        run: |
+          sudo bash pmis/tools/install/install-chromium.sh
+          sudo apt-get install -y -qq poppler-utils
+
+      - name: Install dependencies
+        working-directory: pmis/apps/api
+        run: npm ci
+
+      - name: Arabic render test (engine required)
+        working-directory: pmis/apps/api
+        env:
+          REQUIRE_PDF_ENGINE: '1'
+        run: npx vitest run --config vitest.pdf.mts

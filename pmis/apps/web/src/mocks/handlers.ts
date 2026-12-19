@@ -267,6 +267,11 @@ export const reportsHandlers = [
     };
     return HttpResponse.json(out);
   }),
+  http.post(`${B}/reports/ready/:key/pdf`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!ITEMS.some((i) => i.key === params.key)) return problem(404, 'not_found', 'Not found');
+    return new HttpResponse('%PDF-1.4\n%%EOF\n', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${String(params.key)}.pdf"` } });
+  }),
   http.get(`${B}/reports/catalogue`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: CATALOGUE }); }),
   http.put(`${B}/reports/catalogue`, async ({ request }) => {
     const g = guard(); if (g) return g;

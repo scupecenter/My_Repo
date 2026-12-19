@@ -39,6 +39,16 @@ describe('report advanced rules (11710)', () => {
     expect(calculatedFieldProblem([fields[0]!, fields[0]!], run([]).columns, 20)).toContain('Duplicate');
   });
 
+  it('refuses a calculated code outside the calc_ allow-list before writing any row', () => {
+    const evil = [{
+      code: '__proto__', label_en: 'x', label_ar: 'x', op: 'pct' as const,
+      left: { kind: 'column' as const, code: 'done' }, right: { kind: 'column' as const, code: 'total' }, decimals: 1,
+    }];
+    expect(() => applyCalculatedFields(run([{ site_code: 'A', state: 'open', done: 3, total: 4 }]), evil as never))
+      .toThrow('Invalid calculated field code');
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
   it('one layout descriptor for screen, print, export and schedule', () => {
     const layout = { view: 'grouped' as const, orientation: 'portrait' as const, paper: 'A4' as const, show_totals: true, show_as_of: true, repeat_header: true, direction: 'ltr' as const, numerals: 'western' as const,
       columns: [{ code: 'total', visible: true }, { code: 'site_code', visible: true }, { code: 'state', visible: false }] };

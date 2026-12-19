@@ -4,6 +4,7 @@ info:
   version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9602 (2026-12-19): PDF engine doors carried from #920 into its successor #1706 (stacked on #1684). Additive; no table, grant or permission change. `POST /reports/ready/{key}/pdf` (`reportPdf`): the ready report as an A4 PDF made by the server PDF engine (Chromium), same body and read path as the run, admin export lock applies, 503 when the engine is not installed or is switched off (`PDF_ENGINE=off`). `GET /dashboard/export` gains `format=pdf`: the same export rows rendered by the PDF engine, audited like the other formats. `Health.checks.pdf` gains `off` (the operator switched the engine off in the installer; the installer now installs the engine by default and the health gate requires `pdf=ok` unless it was turned off on purpose).
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
@@ -3080,6 +3081,31 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/ready/{key}/pdf:
+    post:
+      tags: [reports]
+      operationId: reportPdf
+      summary: The ready report as an A4 PDF (0.15.9602)
+      description: 0.15.9602. Runs the report exactly like `POST /reports/ready/{key}/run` (the caller's grants, regions and row rules) and renders it with the server PDF engine (Chromium, Arabic fonts verified by the installer). A file out of the system, so the admin export lock applies. 503 when the engine is not installed or is switched off (`PDF_ENGINE=off`); unknown or disabled key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The PDF file.
+          headers:
+            Content-Disposition: {schema: {type: string}}
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -44695,7 +44721,7 @@ paths:
     get:
       tags: [dashboard]
       operationId: exportDashboard
-      summary: Export exactly the current dashboard view as an Excel workbook (0.11.0) or a CSV file
+      summary: Export exactly the current dashboard view as an Excel workbook (0.11.0), a CSV file or a PDF file (0.15.9602)
       description: |
         Same query as `GET /dashboard`, plus `format` (0.11.0, Q127): `xlsx` (default) writes an Excel workbook (since 0.12.7, Q187: sheets `Project Overview` with the rows of the view, `CW` and `TE` with the rows of the same filters for those views, `Late tasks`, `Delay attribution`, `Project Status items`, `Regions`, and `About` with the filters, reference date, basis, definitions and versions; landscape, one page wide; text cells are text, never formulas), `csv` the CSV of 0.7.2 (a text that starts like a formula gets a leading quote). The file holds the rows `section,item,metric,value` of the headline figures, the milestones, the Final Closure KPI, the streams, the SLA, the issues, the health index (marked draft), the delay attribution (marked draft) and the regions of the view the caller sees. It is UTF-8 with a byte-order mark so Excel opens Arabic text. Needs `dashboard.export` as well as `dashboard.view` (403 `action_forbidden` otherwise). Scoped by the caller's regions exactly as the dashboard is. Every export writes an audit row (`export`, entity `dashboard`). The Master-format Excel export of `/exports/master` has no dashboard part.
       parameters:
@@ -44707,10 +44733,10 @@ paths:
       - {name: stream, in: query, schema: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$'}}
       - {name: view, in: query, schema: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$'}, description: 'A view code (0.11.0).'}
       - {name: exclude_overrides, in: query, schema: {type: boolean}}
-      - {name: format, in: query, schema: {type: string, enum: [xlsx, csv], default: xlsx}, description: '0.11.0 (Q127). Another value is 422.'}
+      - {name: format, in: query, schema: {type: string, enum: [xlsx, csv, pdf], default: xlsx}, description: '0.11.0 (Q127); pdf since 0.15.9602 (the same rows rendered by the server PDF engine, 503 when it is not installed or switched off). Another value is 422.'}
       responses:
         '200':
-          description: The file `PMIS_Dashboard_<ref_date>.xlsx` (or `.csv`).
+          description: The file `PMIS_Dashboard_<ref_date>.xlsx` (or `.csv`, or `.pdf` since 0.15.9602).
           headers:
             Content-Disposition: {schema: {type: string}}
           content:
@@ -44718,6 +44744,8 @@ paths:
               schema: {type: string, format: binary}
             text/csv:
               schema: {type: string}
+            application/pdf:
+              schema: {type: string, format: binary}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -82097,7 +82125,7 @@ components:
             database: { type: string, enum: [ok, down] }
             migrations: { type: string, enum: [ok, behind, unmanaged, unknown, disabled], description: 'The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).' }
             storage: { type: string, enum: [ok, failing, unknown, disabled], description: 'The document store is writable (local disk) or the bucket answers (S3).' }
-            pdf: { type: string, enum: [ok, missing, unknown, disabled], description: 'A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.' }
+            pdf: { type: string, enum: [ok, missing, 'off', unknown, disabled], description: 'A Chromium binary for the PDF engine was found. `missing`: none found (the installer installs it; the health gate requires ok). `off`: the operator switched the engine off (PDF_ENGINE=off).' }
             mail: { type: string, enum: [ok, disabled, unverified, failing, unknown] }
             integrity: { type: string, enum: [ok, broken, unknown, disabled] }
             jobs: { type: string, enum: [ok, failing, unknown, disabled] }

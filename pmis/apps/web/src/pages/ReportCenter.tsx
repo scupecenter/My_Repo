@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
-import { Download, Eye } from 'lucide-react';
+import { Download, Eye, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { postDownload } from '@/api/client';
 import { useReportLibrary, useRunReport, type CalculatedField, type ReportJoin, type ReportLayout, type ReportRun } from '@/api/reports';
 import { ReportAdvancedPanel } from '@/components/ReportAdvancedPanel';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
@@ -58,6 +59,7 @@ export function ReportCenter() {
   const [calculated, setCalculated] = useState<CalculatedField[]>([]);
   const [layout, setLayout] = useState<ReportLayout>({ orientation: 'landscape', paper: 'A4', show_totals: true, show_as_of: true });
   const [search, setSearch] = useState('');
+  const [pdfErr, setPdfErr] = useState(false);
   const allItems = lib.data?.items ?? [];
   const items = search.trim() ? allItems.filter((i) => `${i.title_en} ${i.title_ar} ${i.key}`.toLowerCase().includes(search.trim().toLowerCase())) : allItems;
   const key = picked || items[0]?.key || '';
@@ -68,6 +70,10 @@ export function ReportCenter() {
   const title = result ? (ar ? result.title_ar : result.title_en) : '';
   const filters = useMemo(() => [from && `${t('reportCenter.from')} ${from}`, to && `${t('reportCenter.to')} ${to}`, by && `${t('reportCenter.group_by')} ${t(`reportCenter.by.${by}`)}`].filter(Boolean) as string[], [from, to, by, t]);
   const doRun = () => run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...(join ? { join } : {}), ...(calculated.length ? { calculated_fields: calculated } : {}), layout: { ...layout, view } } });
+  const pdf = async () => {
+    setPdfErr(false);
+    try { await postDownload(`/reports/ready/${key}/pdf`, { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}), ...(join ? { join } : {}), ...(calculated.length ? { calculated_fields: calculated } : {}), layout: { ...layout, view } }); } catch { setPdfErr(true); }
+  };
   const download = () => {
     if (!result) return;
     const a = document.createElement('a');
@@ -144,9 +150,13 @@ export function ReportCenter() {
               <Tip text={gate.exportLocked ? gate.note(true) : t('reportCenter.download_hint')}>
                 <button type="button" className="btn" data-testid="rc-download" aria-label={t('reportCenter.download')} disabled={gate.exportLocked} onClick={download}><Download size={16} />{t('reportCenter.download')}</button>
               </Tip>
+              <Tip text={gate.exportLocked ? gate.note(true) : t('reportCenter.pdf_hint')}>
+                <button type="button" className="btn" data-testid="rc-pdf" aria-label={t('reportCenter.pdf')} disabled={gate.exportLocked} onClick={() => void pdf()}><FileText size={16} />{t('reportCenter.pdf')}</button>
+              </Tip>
               <PrintButton testId="rc-print" />
             </span>
           </div>
+          {pdfErr && <p className="text-lateInk" role="alert" data-testid="rc-pdf-error">{t('reportCenter.pdf_failed')}</p>}
           {(result.layout?.show_as_of ?? true) && <p className="text-sm text-mute" data-testid="rc-asof">{t('reportCenter.as_of', { when: new Date(result.as_of).toLocaleString(ar ? 'ar' : 'en-GB') })} · {t('reportCenter.freshness_live')}{result.truncated ? ` · ${t('reportCenter.truncated')}` : ''}{result.layout ? ` · ${t('reportAdvanced.layout_hash', { hash: result.layout.hash })}` : ''}{result.quality ? ` · ${t('reportAdvanced.quality_score', { score: result.quality.score })}${result.quality.alerts.length ? ` (${result.quality.alerts.join(', ')})` : ''}` : ''}{result.cache?.hit ? ` · ${t('reportAdvanced.cache_hit')}` : ''}</p>}
 
           {view === 'table' && (
