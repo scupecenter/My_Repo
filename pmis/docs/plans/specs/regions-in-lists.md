@@ -1,5 +1,7 @@
 # Regions managed in Lists (N-109)
 
+Status (checked against main 2026-12-04): appears built, 7 of 7 identifiers and paths it names exist in the code.
+
 Decision: manage the regions in Lists like the other lists, no special setting.
 
 ## Requirement

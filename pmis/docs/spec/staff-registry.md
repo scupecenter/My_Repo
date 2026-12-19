@@ -1,6 +1,9 @@
 # Spec: staff registry
 
-Owner: `people-registry` agent. Sources: CLAUDE.md "Staff registry" (settles B13), B3, B12b. Draft data: `db/seed/staff-registry.draft.csv` (25 synthetic rows, checked by `tools/staff-registry/check_registry.py`).
+Owner: `people-registry` agent. Sources: owner-answers-2026-11-04.md "Staff registry" (settles B13), B3, B12b. Draft data: `db/seed/staff-registry.draft.csv` (25 synthetic rows, checked by `tools/staff-registry/check_registry.py`).
+Status (checked against main 2026-12-04): built, code found: `db/sql/141_staff_registry_api.sql`.
+
+Owner: `people-registry` agent. Sources: owner-answers-2026-11-04.md "Staff registry" (settles B13), B3, B12b. Draft data: `db/seed/staff-registry.draft.csv` (25 synthetic rows, checked by `tools/staff-registry/check_registry.py`).
 
 ## 1. Fields and validation
 | Field | Rule |
@@ -60,7 +63,7 @@ Create, edit, deactivate, reactivate, import (batch ID, counts), link and unlink
 - **SR-10** Given any registry change, then an audit entry exists with before/after values.
 
 ## 8. Requests to other agents
-**Built (migration 0142, contract 0.15.56):** table `staff_registry` (team stored as `cw`/`te`/`both`/`none`, the contract values), the email and phone visibility settings (default, allow, deny per field), and the routes `GET /staff-registry/{employee_id}`, `GET`/`PUT /staff-registry/visibility` and `PATCH /staff-registry/{employee_id}`. Still to build: the list, create, deactivate, reactivate, the TPL-STAFF import and the first sign-in link. No migration seeds the draft (Q611, decided 2026-11-23): the registry starts empty and the owner fills it; the draft CSV is test data only. Defaults of the gaps: Q610 to Q619 in `open-questions.md`.
+**Built (migration 0142, contract 0.15.56):** table `staff_registry` (team stored as `cw`/`te`/`both`/`none`, the contract values), the email and phone visibility settings (default, allow, deny per field), and the routes `GET /staff-registry/{employee_id}`, `GET`/`PUT /staff-registry/visibility` and `PATCH /staff-registry/{employee_id}`. Built since (9102/9103, GAP2-16): the list, create, deactivate, reactivate, bulk deactivation and the TPL-STAFF import (issued template download, preview diff, apply valid rows only, batch audit). Still to build: the first sign-in link. No migration seeds the draft (Q611, decided 2026-11-23): the registry starts empty and the owner fills it; the draft CSV is test data only. Defaults of the gaps: Q610 to Q619 in `open-questions.md`.
 
 **database-engineer** (proposal, not applied): table `staff_registry`
 - `employee_id char(4) primary key check (employee_id ~ '^[0-9]{4}$')`
