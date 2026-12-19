@@ -210,6 +210,29 @@ export function useSetForecastWindow() {
   });
 }
 
+/** 0.15.1051: the band edges and wording of the SPI and CPI labels. Kept in the setting dashboard.index_texts. */
+export type IndexTextsSetting = S["IndexTexts"];
+
+export const useIndexTexts = () =>
+  useQuery({
+    queryKey: ["indexTexts"],
+    queryFn: () => api.get<IndexTextsSetting>("/settings/dashboard/index-texts"),
+    staleTime: 5 * 60_000,
+  });
+
+export function useSetIndexTexts() {
+  const qc = useQueryClient();
+  return useMutation<
+    IndexTextsSetting,
+    ApiError,
+    { version: number; body: { lower: number; upper: number; texts_en: Record<string, string>; texts_ar: Record<string, string>; reason: string } }
+  >({
+    mutationFn: ({ version, body }) => api.put("/settings/dashboard/index-texts", { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["indexTexts"] });
+    },
+  });
+}
 /** 0.15.1190: where the dashboard progress curve reads its figures (snapshots, tasks or tasks plus the daily reports). Kept in the setting dashboard.curve_source. */
 export type CurveSource = S["CurveSource"];
 export type ProgressCurve = S["ProgressCurve"];

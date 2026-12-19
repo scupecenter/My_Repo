@@ -2152,6 +2152,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/index-texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Band edges and wording of the SPI and CPI labels (0.15.1051)
+         * @description 0.15.1051. The setting `dashboard.index_texts`. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
+         */
+        get: operations["getIndexTexts"];
+        /**
+         * Save the band edges and wording of the SPI and CPI labels (reason, If-Match, audited)
+         * @description 0.15.1051. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors (422 `validation_failed`): `invalid` (an edge above 0 up to 10, a text up to 200 characters), `invalid_order` (lower below upper), `unknown_key`.
+         */
+        put: operations["setIndexTexts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     "/settings/entity-kinds/{kind}": {
         parameters: {
             query?: never;
@@ -43076,6 +43099,11 @@ export interface components {
             renewal_notice_days?: number | null;
             renewal_terms?: string | null;
         };
+        IndexTexts: components["schemas"]["IndexTextsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         ReadyReportLibrary: {
             groups: {
                 key: string;
@@ -72260,6 +72288,28 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getIndexTexts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The edges and texts. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexTexts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
     listPmoConnectors: {
         parameters: {
             query?: never;
@@ -72281,6 +72331,38 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    setIndexTexts: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["IndexTextsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexTexts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
     updatePmoConnector: {
         parameters: {
             query?: never;

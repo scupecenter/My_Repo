@@ -29,10 +29,11 @@ import { SnapshotSchedule } from "./SnapshotSchedule";
 import { TabActivities } from "./TabActivities";
 import { SiteComplexitySwitch } from "./SiteComplexitySwitch";
 import { HealthBands } from "./HealthBands";
-import { MilestoneWeightSuggestionSettings } from "./MilestoneWeightSuggestionSettings";
+import { IndexTexts } from "./IndexTexts";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
 import { Switch } from '@/components/ui';
+import { MilestoneWeightSuggestionSettings } from "./MilestoneWeightSuggestionSettings";
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -178,6 +179,7 @@ export function DashboardSettings() {
       <ForecastWindow />
       <HealthBands />
       <MilestoneWeightSuggestionSettings />
+      <IndexTexts />
       <SettingsChangeLog scope="dashboard" />
 
       <fieldset

@@ -203,7 +203,13 @@
       "cpi.ahead": "CPI, under budget",
       "cpi.on": "CPI, on budget",
       "cpi.behind": "CPI, over budget",
-      "cpi.explain": "CPI, explanation"
+      "cpi.explain": "CPI, explanation",
+      "score.green.label": "Score, good, label",
+      "score.green.explain": "Score, good, explanation",
+      "score.amber.label": "Score, watch, label",
+      "score.amber.explain": "Score, watch, explanation",
+      "score.red.label": "Score, poor, label",
+      "score.red.explain": "Score, poor, explanation"
     }
   },
   "bundle": {
@@ -9957,7 +9963,11 @@
     "m_issue_delay_days": "Delay days of issues",
     "m_sites_started_in_time_pct": "Sites started within the grace (%)",
     "m_avg_days_access_to_start": "Days from access to first work start",
-    "m_avg_days_assigned_to_access": "Days from assignment to access"
+    "m_avg_days_assigned_to_access": "Days from assignment to access",
+    "report_title": "Company score report",
+    "report_asof": "Score as of",
+    "report_count": "{{count}} companies",
+    "report_late": "Late tasks / days"
   },
   "acc": {
     "title": "Acceptance tests",
@@ -20265,5 +20275,19 @@
     "landscape": "Landscape",
     "margins": "Margins (mm)",
     "print_note": "The shared A4 print layout (header, logo, table, footer) is derived from the elements."
+  },
+  "scoreReading": {
+    "green": {
+      "label": "Good",
+      "explain": "At or above the green line set in Settings: on track."
+    },
+    "amber": {
+      "label": "Watch",
+      "explain": "Between the amber and green lines set in Settings: needs attention."
+    },
+    "red": {
+      "label": "Poor",
+      "explain": "Below the amber line set in Settings: act now."
+    }
   }
 }
