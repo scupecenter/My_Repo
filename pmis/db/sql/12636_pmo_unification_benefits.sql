@@ -7,7 +7,10 @@
 -- Project perspective is enforced, not declared: a restrictive RLS policy closes the site-less leak for
 -- these two registers, and pmo_benefits_register() filters rows, search and totals from one set.
 -- Totals are benefits-only (a review never double-counts realized value) and carry the variance
--- (realized - target) plus the count of benefits whose next measurement is due, from that same set.
+-- (realized - target) plus the count of post-closure measurements due (follow-up on, closure
+-- reached, next review date reached), from that same set. A legacy record with no linkage yet
+-- is never given an invented link: it stays visible in the PMO perspective to admin/job only,
+-- flagged legacy_linkage, and never enters a project perspective.
 -- Mirror: pmis/db/sql/12636_pmo_unification_benefits.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
@@ -85,7 +88,12 @@ BEGIN
     ok := false;
     IF to_regclass('public.daily_plan_rows') IS NOT NULL
        AND btrim(coalesce(NEW.data ->> 'plan_item_ref','')) ~ '^[0-9a-fA-F-]{36}$' THEN
-      EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.daily_plan_rows r WHERE r.id = $1::uuid AND r.project_id = $2)'
+      -- The plan row's project is read through its real site (daily_plan_rows
+      -- gains its own project_id only with the plan-cycle carrier); a removed
+      -- row is not a live plan item. This holds before and after that carrier.
+      EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.daily_plan_rows r '
+              || 'JOIN public.sites ps ON ps.id = r.site_id '
+              || 'WHERE r.id = $1::uuid AND NOT r.removed AND ps.project_id = $2)'
         INTO ok USING btrim(NEW.data ->> 'plan_item_ref'), proj;
     END IF;
     IF NOT ok THEN
@@ -194,10 +202,9 @@ BEGIN
   WITH filtered AS (
     SELECT r.id, r.entity_id, r.register_key, r.site_id, s.project_id, r.state, r.data
     FROM public.register_records r
-    JOIN public.sites s ON s.id = r.site_id
+    LEFT JOIN public.sites s ON s.id = r.site_id
     WHERE r.register_key IN ('benefits_realization','benefit_reviews')
       AND r.is_current AND r.state <> 'voided'
-      AND s.project_id IS NOT NULL
       AND (CASE WHEN p_perspective = 'project' THEN s.project_id = p_project_id
                 ELSE public.app_actor_is_system_admin() OR public.app_project_job_context()
                      OR EXISTS (SELECT 1 FROM public.project_members m
@@ -210,7 +217,8 @@ BEGIN
   )
   SELECT coalesce(jsonb_agg(jsonb_build_object(
            'id', id, 'entity_id', entity_id, 'register_key', register_key,
-           'site_id', site_id, 'project_id', project_id, 'state', state, 'data', data)
+           'site_id', site_id, 'project_id', project_id, 'state', state, 'data', data,
+           'legacy_linkage', coalesce(btrim(data ->> 'linkage_source'), '') = '')
            ORDER BY register_key, entity_id), '[]'::jsonb),
          count(*)::int,
          coalesce(sum(nullif(data ->> 'target_value','')::numeric)
@@ -218,6 +226,9 @@ BEGIN
          coalesce(sum(nullif(data ->> 'realized_value','')::numeric)
                     FILTER (WHERE register_key = 'benefits_realization'), 0),
          count(*) FILTER (WHERE register_key = 'benefits_realization'
+                    AND coalesce(data ->> 'post_closure_followup','') = 'true'
+                    AND coalesce(data ->> 'closure_date','') ~ '^\d{4}-\d{2}-\d{2}$'
+                    AND (data ->> 'closure_date') <= to_char(CURRENT_DATE, 'YYYY-MM-DD')
                     AND coalesce(data ->> 'next_review_date','') ~ '^\d{4}-\d{2}-\d{2}$'
                     AND (data ->> 'next_review_date') <= to_char(CURRENT_DATE, 'YYYY-MM-DD'))::int
     INTO rows_json, total, target_sum, realized_sum, due_count

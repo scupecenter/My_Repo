@@ -85,6 +85,7 @@ beforeAll(async () => {
       [site, JSON.stringify({
         benefit_code: code, title: `Benefit ${code}`, category: "Operational",
         business_owner: memberA, target_value: target, realized_value: realized, target_date: "2027-06-30", status: "Planned", next_review_date: nextReview,
+        ...(nextReview < "2027-01-01" ? { closure_date: "2019-06-01", post_closure_followup: true } : {}),
         ...linkage(project, memberA),
       })],
     );
@@ -216,6 +217,44 @@ it("conditional source: direct with a formal request and fake plan item are refu
     } finally {
       await db.query(`DELETE FROM register_records WHERE id = $1`, [rev]);
     }
+  });
+
+  it("plan source: a real plan row of this project is accepted, another project's row refused", async () => {
+    const plan = (await db.query(
+      `INSERT INTO daily_plans (region_id, plan_date) VALUES (1, '2099-01-01')
+       ON CONFLICT (region_id, plan_date) DO UPDATE SET updated_at = now() RETURNING id`)).rows[0].id as string;
+    const mkRow = async (site: string) => (await db.query(
+      `INSERT INTO daily_plan_rows (plan_id, region_id, site_id, origin) VALUES ($1, 1, $2, 'added')
+       ON CONFLICT (plan_id, site_id) DO UPDATE SET removed = false RETURNING id`, [plan, site])).rows[0].id as string;
+    const rowA = await mkRow(siteA); const rowB = await mkRow(siteB);
+    const mk = (row: string, code: string) => db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
+       VALUES (gen_random_uuid(), 'benefits_realization', $1, 1, false, false, 'in_review', $2::jsonb) RETURNING id`,
+      [siteA, JSON.stringify({ benefit_code: code, title: "Plan benefit",
+        ...linkage(projectA, memberA), linkage_source: "plan", plan_item_ref: row })]);
+    const okId = (await mk(rowA, `BEN-PLAN-${TAG}`)).rows[0].id as string;
+    await expect(mk(rowB, `BEN-PLANX-${TAG}`)).rejects.toThrow();
+    await db.query(`DELETE FROM register_records WHERE id = $1`, [okId]);
+    await db.query(`DELETE FROM daily_plan_rows WHERE plan_id = $1 AND site_id = ANY($2::uuid[])`, [plan, [siteA, siteB]]);
+  });
+
+  it("legacy record: no invented link, PMO admin sees it flagged, project/member never do", async () => {
+    await db.query(`SET session_replication_role = replica`);
+    let legacyId = "";
+    try {
+      legacyId = (await db.query(
+        `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
+         VALUES (gen_random_uuid(), 'benefits_realization', NULL, 1, false, true, 'approved', $1::jsonb) RETURNING id`,
+        [JSON.stringify({ benefit_code: `BEN-LEG-${TAG}`, title: "Legacy", target_value: 5, realized_value: 5 })])).rows[0].id as string;
+    } finally { await db.query(`SET session_replication_role = origin`); }
+    try {
+      const pmo = await register(adminId, "pmo", null, `BEN-LEG-${TAG}`) as unknown as { rows: { legacy_linkage: boolean; project_id: string | null }[]; total: number };
+      expect(pmo.total).toBe(1);
+      expect(pmo.rows[0].legacy_linkage).toBe(true);
+      expect(pmo.rows[0].project_id).toBeNull();
+      expect((await register(memberA, "pmo", null, `BEN-LEG-${TAG}`)).total).toBe(0);
+      expect((await register(memberA, "project", projectA, `BEN-LEG-${TAG}`)).total).toBe(0);
+    } finally { await db.query(`DELETE FROM register_records WHERE id = $1`, [legacyId]); }
   });
 
   it("server guard: the PMO request must belong to that plan item, not just the same project", () => {
