@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useLinkTypes, useSaveLinkType, type LinkType } from '@/api/linkTypes';
 import { FormDialog, errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { StandardTable } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -27,21 +28,16 @@ export function LinkTypesSettings() {
   return (
     <section className="space-y-3" data-testid="link-types">
       <div><h2 className="font-bold">{t('settings.lt_title')}</h2><p className="text-sm text-mute">{t('settings.lt_note')}</p></div>
-      <table className="w-full text-sm">
-        <thead><tr className="text-start text-mute"><th className="px-2 py-1 text-start">{t('settings.lt_code')}</th><th className="px-2 py-1 text-start">{t('settings.lt_name')}</th><th className="px-2 py-1 text-start">{t('settings.lt_from')}</th><th className="px-2 py-1 text-start">{t('settings.lt_count')}</th><th className="px-2 py-1 text-start">{t('settings.lt_state')}</th><th /></tr></thead>
-        <tbody>
-          {q.data.map((k) => (
-            <tr key={k.code} className="border-t border-line" data-testid={`lt-row-${k.code}`}>
-              <td className="mono px-2 py-1">{k.code}</td>
-              <td className="px-2 py-1">{(i18n.language === 'ar' && k.name_ar) || k.name_en}</td>
-              <td className="mono px-2 py-1">{k.from_kind} → {k.to_kind}</td>
-              <td className="px-2 py-1">{k.link_count}</td>
-              <td className="px-2 py-1">{k.is_active ? t('settings.lt_active') : t('settings.lt_hidden')}</td>
-              <td className="px-2 py-1 text-end"><button type="button" className="btn" data-testid={`lt-edit-${k.code}`} onClick={() => open(k)}>{t('common.edit')}</button></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <StandardTable screen="settings-link-types" testid="lt-table" exportName="link-types" rows={q.data}
+        rowId={(k) => k.code} rowTestId={(k) => `lt-row-${k.code}`}
+        cols={[
+          { id: 'code', label: t('settings.lt_code'), w: 180, cell: (k) => <span className="mono">{k.code}</span>, text: (k) => k.code },
+          { id: 'name', label: t('settings.lt_name'), w: 220, cell: (k) => (i18n.language === 'ar' && k.name_ar) || k.name_en, text: (k) => `${k.name_en} ${k.name_ar ?? ''}` },
+          { id: 'from', label: t('settings.lt_from'), w: 220, cell: (k) => <span className="mono">{k.from_kind} → {k.to_kind}</span>, text: (k) => `${k.from_kind} ${k.to_kind}` },
+          { id: 'count', label: t('settings.lt_count'), w: 110, cell: (k) => k.link_count, text: (k) => String(k.link_count) },
+          { id: 'state', label: t('settings.lt_state'), w: 120, cell: (k) => (k.is_active ? t('settings.lt_active') : t('settings.lt_hidden')), text: (k) => (k.is_active ? t('settings.lt_active') : t('settings.lt_hidden')) },
+          { id: 'edit', label: '', w: 90, action: true, cell: (k) => <button type="button" className="btn" data-testid={`lt-edit-${k.code}`} onClick={() => open(k)}>{t('common.edit')}</button>, text: () => '' },
+        ]} />
       <FormDialog open={!!edit} onClose={() => setEdit(null)} title={t('settings.lt_edit', { code: edit?.code ?? '' })} testid="lt-dialog" busy={save.isPending} disabled={!valid}
         error={save.isError ? errText(save.error, t) : null}
         onSubmit={(reason) => edit && save.mutate({ code: edit.code, version: edit.version, reason, name_en: en.trim(), name_ar: ar.trim() || null, is_active: active, sort_order: n },

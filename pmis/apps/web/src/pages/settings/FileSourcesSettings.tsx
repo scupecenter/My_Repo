@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useFileSources, useSaveFileSource, type FileSource } from '@/api/fileSources';
 import { FormDialog, errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { StandardTable } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -27,21 +28,16 @@ export function FileSourcesSettings() {
   return (
     <section className="space-y-3" data-testid="file-sources">
       <div><h2 className="font-bold">{t('settings.fs_title')}</h2><p className="text-sm text-mute">{t('settings.fs_note')}</p></div>
-      <table className="w-full text-sm">
-        <thead><tr className="text-start text-mute"><th className="px-2 py-1 text-start">{t('settings.fs_source')}</th><th className="px-2 py-1 text-start">{t('settings.fs_name')}</th><th className="px-2 py-1 text-start">{t('settings.fs_owner')}</th><th className="px-2 py-1 text-start">{t('settings.fs_module')}</th><th className="px-2 py-1 text-start">{t('settings.fs_state')}</th><th /></tr></thead>
-        <tbody>
-          {q.data.map((k) => (
-            <tr key={k.source} className="border-t border-line" data-testid={`fs-row-${k.source}`}>
-              <td className="mono px-2 py-1">{k.source}</td>
-              <td className="px-2 py-1">{(i18n.language === 'ar' && k.name_ar) || k.name_en}</td>
-              <td className="mono px-2 py-1">{k.owner_kind}</td>
-              <td className="px-2 py-1">{k.module_key}</td>
-              <td className="px-2 py-1">{k.is_active ? t('settings.fs_active') : t('settings.fs_hidden')}</td>
-              <td className="px-2 py-1 text-end"><button type="button" className="btn" data-testid={`fs-edit-${k.source}`} onClick={() => open(k)}>{t('common.edit')}</button></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <StandardTable screen="settings-file-sources" testid="fs-table" exportName="file-sources" rows={q.data}
+        rowId={(k) => k.source} rowTestId={(k) => `fs-row-${k.source}`}
+        cols={[
+          { id: 'source', label: t('settings.fs_source'), w: 200, cell: (k) => <span className="mono">{k.source}</span>, text: (k) => k.source },
+          { id: 'name', label: t('settings.fs_name'), w: 220, cell: (k) => (i18n.language === 'ar' && k.name_ar) || k.name_en, text: (k) => `${k.name_en} ${k.name_ar ?? ''}` },
+          { id: 'owner', label: t('settings.fs_owner'), w: 160, cell: (k) => <span className="mono">{k.owner_kind}</span>, text: (k) => k.owner_kind },
+          { id: 'module', label: t('settings.fs_module'), w: 160, cell: (k) => k.module_key, text: (k) => k.module_key },
+          { id: 'state', label: t('settings.fs_state'), w: 120, cell: (k) => (k.is_active ? t('settings.fs_active') : t('settings.fs_hidden')), text: (k) => (k.is_active ? t('settings.fs_active') : t('settings.fs_hidden')) },
+          { id: 'edit', label: '', w: 90, action: true, cell: (k) => <button type="button" className="btn" data-testid={`fs-edit-${k.source}`} onClick={() => open(k)}>{t('common.edit')}</button>, text: () => '' },
+        ]} />
       <FormDialog open={!!edit} onClose={() => setEdit(null)} title={t('settings.fs_edit', { source: edit?.source ?? '' })} testid="fs-dialog" busy={save.isPending} disabled={!valid}
         error={save.isError ? errText(save.error, t) : null}
         onSubmit={(reason) => edit && save.mutate({ source: edit.source, version: edit.version, reason, name_en: en.trim(), name_ar: ar.trim() || null, is_active: active, sort_order: n },
