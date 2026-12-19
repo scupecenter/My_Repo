@@ -173,8 +173,8 @@ describe('POST /ai/doc-reading with a PDF (doc_pdf)', () => {
     expect(r.status).toBe(200);
     expect((r.body as { sources: { display: string }[] }).sources.map((x) => x.display)).toEqual(['scan.pdf, p.1']);
   });
-  it('rejects a wrong type, a body that is not a PDF, more than 50 pages and an oversize upload with 400', async () => {
-    expect((await pdf(makePdf(['x']), { mime: 'application/zip' })).status).toBe(400);
+  it('rejects a wrong type with 422, and a body that is not a PDF, more than 50 pages and an oversize upload with 400', async () => {
+    expect((await pdf(makePdf(['x']), { mime: 'application/zip' })).status).toBe(422);
     expect((await pdf(Buffer.from('not a pdf at all'))).status).toBe(400);
     expect((await pdf(makePdf(Array.from({ length: 51 }, () => 'page text for the long file')))).status).toBe(400);
     expect((await pdf(Buffer.alloc(11 * 1024 * 1024, 65))).status).toBe(400);

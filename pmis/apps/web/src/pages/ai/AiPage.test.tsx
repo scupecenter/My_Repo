@@ -122,6 +122,22 @@ describe('AI screen', () => {
     expect(screen.getByTestId('ai-doc-answer-source-1')).toHaveTextContent('scope.pdf, p.2');
   });
 
+  it('the doc tab refuses a file over 10 MB before any upload', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read';
+    aiConfig().features.doc_reading = true;
+    aiConfig().features.doc_pdf = true;
+    save();
+    renderAi();
+    await u.click(await screen.findByTestId('ai-tab-doc'));
+    const big = new File(['x'], 'big.pdf', { type: 'application/pdf' });
+    Object.defineProperty(big, 'size', { value: 10 * 1024 * 1024 + 1 });
+    await u.upload(await screen.findByTestId('ai-doc-file'), big);
+    expect(screen.queryByTestId('ai-doc-picked')).not.toBeInTheDocument();
+    expect(screen.getByTestId('ai-doc-run')).toBeDisabled();
+  });
+
   it('feature switch off: the door refuses', async () => {
     const u = userEvent.setup();
     await signIn('pm');

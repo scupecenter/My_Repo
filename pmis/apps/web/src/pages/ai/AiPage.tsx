@@ -178,6 +178,7 @@ function DocTab() {
     if (!f) return;
     const mime = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(f.type) ? (f.type as 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf') : null;
     if (!mime) { toast(t('ai.doc.bad_type'), 'err'); return; }
+    if (f.size > 10 * 1024 * 1024) { toast(t('ai.doc.too_big'), 'err'); return; }
     const rd = new FileReader();
     rd.onload = () => setFile({ filename: f.name, mime, content_base64: String(rd.result).split(',')[1] ?? '' });
     rd.readAsDataURL(f);
