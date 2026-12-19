@@ -42,7 +42,8 @@ describe('task holder references', () => {
     const t = await newTask();
     await db.query('UPDATE task_instances SET ball_in_court_role_id = $2 WHERE id = $1', [t, role]);
     expect((await db.query('SELECT role_in_use($1) AS used', [role])).rows[0].used).toBe(true);
-    await expect(db.query('DELETE FROM roles WHERE id = $1', [role])).rejects.toBeDefined();
+    // roles_guard refuses first (check_violation 23514); the RESTRICT foreign key is the second wall.
+    await expect(db.query('DELETE FROM roles WHERE id = $1', [role])).rejects.toMatchObject({ code: '23514' });
     const roles = await admin.api.call('get', '/roles?include_inactive=true');
     expect(roles.body.items.find((r: { id: string }) => r.id === role).task_count).toBe(1);
   });
@@ -54,6 +55,16 @@ describe('task holder references', () => {
     expect((await admin.api.call('get', `/groups/${g}`)).body.task_count).toBe(1);
     await db.query('DELETE FROM groups WHERE id = $1', [g]);
     expect((await db.query('SELECT ball_in_court_group_id FROM task_instances WHERE id = $1', [t])).rows[0].ball_in_court_group_id).toBeNull();
+  });
+
+  it('refuses a workflow step holder group that does not exist, and deleting the group clears the step pointer', async () => {
+    const t = await newTask();
+    await expect(db.query("INSERT INTO workflow_steps (task_id, level, action, holder_group_id) VALUES ($1, 1, 'submit', $2)", [t, GHOST])).rejects.toMatchObject({ code: '23503' });
+    const g = (await db.query("INSERT INTO groups (name) VALUES ('Step holder group ' || substr(md5(random()::text), 1, 8)) RETURNING id")).rows[0].id as string;
+    const step = (await db.query("INSERT INTO workflow_steps (task_id, level, action, holder_group_id) VALUES ($1, 1, 'submit', $2) RETURNING id", [t, g])).rows[0].id as string;
+    expect((await db.query('SELECT holder_group_id FROM workflow_steps WHERE id = $1', [step])).rows[0].holder_group_id).toBe(g);
+    await db.query('DELETE FROM groups WHERE id = $1', [g]);
+    expect((await db.query('SELECT holder_group_id FROM workflow_steps WHERE id = $1', [step])).rows[0].holder_group_id).toBeNull();
   });
 
   it('keeps every constraint listed by fk_orphan_report with the count of old orphans (none are edited)', async () => {
