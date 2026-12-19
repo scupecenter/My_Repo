@@ -1,5 +1,6 @@
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
+import { MoreRowsNote } from '@/components/MoreRowsNote';
 import { EntityRelatedButton } from '@/components/EntityRelated';
 import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
@@ -16,12 +17,13 @@ import { useListCatalogues } from '@/api/lists';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
 import { useOrderLines, useWarehouseOrders } from '@/api/p4c';
-import { useWarehouseLots } from '@/api/settings';
 import { useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useValuation, useSetValuation, useReceive, useSerial, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
+import { useWarehouseLots } from '@/api/settings';
 import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { RequiredMark } from '@/components/RequiredMark';
 import { InlinePanel } from '@/components/InlinePanel';
 import { SavedViews } from '@/components/SavedViews';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
@@ -118,7 +120,7 @@ function Items() {
     });
   };
   const Fld = ({ k, label, dir, disabled }: { k: 'code' | 'name_en' | 'name_ar' | 'uom' | 'category'; label: string; dir?: string; disabled?: boolean }) => (
-    <label className="block text-sm font-semibold">{label}
+    <label className="block text-sm font-semibold">{label}{(k === 'code' || k === 'name_en' || k === 'uom') && <RequiredMark />}
       <input className="input mt-1 font-normal" dir={dir} data-testid={`wh-f-${k}`} disabled={disabled} value={f[k]} onChange={(e) => set(k)(e.target.value)} />
       {fe[k] && <span role="alert" data-testid={`wh-error-${k}`} className="mt-1 block font-normal text-lateInk">{fe[k]}</span>}
     </label>
@@ -147,6 +149,7 @@ function Items() {
   ];
   return (
     <div data-testid="wh-items">
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-items-more" />
       {admin && <EntityColumnLocks kind="wh_item" testid="wh-column-locks" options={[
         ...(['name_en', 'name_ar', 'uom', 'category', 'serial_tracked', 'code_source', 'manufacturer', 'contract_qty', 'planned_delivery_date', 'expiry_date', 'progress_item_code'] as const).map((c) => ({ code: c, label: t(`wh.${c === 'serial_tracked' ? 'serial' : c}`, { defaultValue: c }) })),
         ...cols.map((c) => ({ code: c.code, label: colLabel(c) })),
@@ -268,6 +271,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
   ];
   return (
     <div data-testid="wh-movements">
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-movements-more" />
       {creating && <NewMovement onClose={() => setCreating(false)} />}
       <StandardTable<StockMovement> screen="warehouse-movements" testid="wh-movement-table" cols={stdCols} rows={items} rowId={(m) => m.id} rowTestId={(m) => `wh-mv-${m.doc_no ?? m.id}`} rowAttrs={(m) => ({ 'data-status': m.status })} activeId={movementId ?? null}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-movements" noun="documents"
@@ -378,7 +382,7 @@ function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) 
 }
 
 /**
- * Serial lookup (1497, item 8): one serial with its state (in stock, issued, faulty, scrapped), its history from the documents that name it, and the
+ * Serial lookup (9488, item 8): one serial with its state (in stock, issued, faulty, scrapped), its history from the documents that name it, and the
  * Tools & Equipment record with the same Serial No. (stock and custody in one scan). Reads GET /warehouse/serials/{serial}; no second record is kept.
  */
 function SerialPanel() {
@@ -420,7 +424,7 @@ function SerialPanel() {
   );
 }
 
-/** The valuation switch (1497, item 9): off by default; a System Admin turns it on with a reason. */
+/** The valuation switch (9488, item 9): off by default; a System Admin turns it on with a reason. */
 function ValuationSwitch({ enabled, version }: { enabled: boolean; version: number }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -438,44 +442,47 @@ function ValuationSwitch({ enabled, version }: { enabled: boolean; version: numb
 }
 
 /** One line of a receipt. Extra per-line fields (for example a lot) are added as keys of the line and one input each here. */
+/** One receipt line (3822 lots, 9488 cost and serials): the lots add up to at most the line quantity; the rest stays unlotted. */
 type RLot = { lot_no: string; expiry_date: string; qty: string };
 type RLine = { item_id: string; qty: string; unit_cost: string; serials: string; lots: RLot[] };
 const NEW_LINE: RLine = { item_id: '', qty: '', unit_cost: '', serials: '', lots: [] };
 function ReceiptLineFields({ line, items, costOn, lotsOn, onChange, idx }: { line: RLine; items: StockLevel[]; costOn: boolean; lotsOn: boolean; onChange: (p: Partial<RLine>) => void; idx: number }) {
   const { t } = useTranslation();
+  const setLot = (k: number, p: Partial<RLot>) => onChange({ lots: line.lots.map((y, j) => (j === k ? { ...y, ...p } : y)) });
   return (
-    <div className="grid grid-cols-1 gap-2 rounded border border-line p-2 sm:grid-cols-4" data-testid={`wh-rc-line-${idx}`}>
-      <select className="input" aria-label={t('wh.code')} data-testid={`wh-rc-item-${idx}`} value={line.item_id} onChange={(e) => onChange({ item_id: e.target.value })}>
-        <option value="">{t('wh.rc_pick_item')}</option>
-        {items.map((i) => <option key={i.item_id} value={i.item_id}>{i.item_code} {i.item_name}</option>)}
-      </select>
-      <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} data-testid={`wh-rc-qty-${idx}`} value={line.qty} onChange={(e) => onChange({ qty: e.target.value })} />
-      {costOn && <input className="input" type="number" min="0" step="any" aria-label={t('wh.unit_cost')} title={t('wh.unit_cost_hint')} placeholder={t('wh.unit_cost')} data-testid={`wh-rc-cost-${idx}`} value={line.unit_cost} onChange={(e) => onChange({ unit_cost: e.target.value })} />}
-      <textarea className="input min-h-10" dir="ltr" aria-label={t('wh.qx_serials')} placeholder={t('wh.qx_serials')} data-testid={`wh-rc-serials-${idx}`} value={line.serials} onChange={(e) => onChange({ serials: e.target.value })} />
-      {lotsOn && (
-        <div className="space-y-2 sm:col-span-4">
-          {line.lots.map((x, k) => (
-            <div key={k} className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid={`wh-rc-lot-${idx}-${k}`}>
-              <input className="input" dir="ltr" aria-label={t('whlots.lot')} placeholder={t('whlots.lot')} data-testid={`wh-rc-lot-no-${idx}-${k}`} maxLength={60} value={x.lot_no} onChange={(e) => onChange({ lots: line.lots.map((y, j) => (j === k ? { ...y, lot_no: e.target.value } : y)) })} />
-              <DateInput className="input" aria-label={t('whlots.expiry')} data-testid={`wh-rc-lot-expiry-${idx}-${k}`} value={x.expiry_date} onChange={(e) => onChange({ lots: line.lots.map((y, j) => (j === k ? { ...y, expiry_date: e.target.value } : y)) })} />
-              <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} placeholder={t('wh.qty')} data-testid={`wh-rc-lot-qty-${idx}-${k}`} value={x.qty} onChange={(e) => onChange({ lots: line.lots.map((y, j) => (j === k ? { ...y, qty: e.target.value } : y)) })} />
-            </div>
-          ))}
-          <button type="button" className="btn" data-testid={`wh-rc-lot-add-${idx}`} onClick={() => onChange({ lots: [...line.lots, { lot_no: '', expiry_date: '', qty: '' }] })}><Plus size={14} />{t('wh.rc_add_lot')}</button>
-        </div>
-      )}
+    <div className="space-y-2 rounded border border-line p-2" data-testid={`wh-rc-line-${idx}`}>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+        <select className="input" aria-label={t('wh.code')} data-testid={`wh-rc-item-${idx}`} value={line.item_id} onChange={(e) => onChange({ item_id: e.target.value })}>
+          <option value="">{t('wh.rc_pick_item')}</option>
+          {items.map((i) => <option key={i.item_id} value={i.item_id}>{i.item_code} {i.item_name}</option>)}
+        </select>
+        <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} data-testid={`wh-rc-qty-${idx}`} value={line.qty} onChange={(e) => onChange({ qty: e.target.value })} />
+        {costOn && <input className="input" type="number" min="0" step="any" aria-label={t('wh.unit_cost')} title={t('wh.unit_cost_hint')} placeholder={t('wh.unit_cost')} data-testid={`wh-rc-cost-${idx}`} value={line.unit_cost} onChange={(e) => onChange({ unit_cost: e.target.value })} />}
+        <textarea className="input min-h-10" dir="ltr" aria-label={t('wh.qx_serials')} placeholder={t('wh.qx_serials')} data-testid={`wh-rc-serials-${idx}`} value={line.serials} onChange={(e) => onChange({ serials: e.target.value })} />
+      </div>
+        {lotsOn && (
+          <div className="space-y-2">
+            {line.lots.map((x, k) => (
+              <div key={k} className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid={`wh-rc-lot-${idx}-${k}`}>
+                <input className="input" dir="ltr" aria-label={t('whlots.lot')} placeholder={t('whlots.lot')} data-testid={`wh-rc-lot-no-${idx}-${k}`} value={x.lot_no} onChange={(e) => setLot(k, { lot_no: e.target.value })} />
+                <DateInput className="input" aria-label={t('whlots.expiry')} data-testid={`wh-rc-lot-expiry-${idx}-${k}`} value={x.expiry_date} onChange={(e) => setLot(k, { expiry_date: e.target.value })} />
+                <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} placeholder={t('wh.qty')} data-testid={`wh-rc-lot-qty-${idx}-${k}`} value={x.qty} onChange={(e) => setLot(k, { qty: e.target.value })} />
+              </div>
+            ))}
+            <button type="button" className="btn" data-testid={`wh-rc-lot-add-${idx}`} onClick={() => onChange({ lots: [...line.lots, { lot_no: '', expiry_date: '', qty: '' }] })}><Plus size={14} />{t('wh.rc_add_lot')}</button>
+          </div>
+        )}
     </div>
   );
 }
 
-/** Receive stock (1497): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements, with an optional unit cost per line while the valuation is on. */
-function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn: boolean; onClose: () => void }) {
+/** Receive stock (9488): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements, with an optional unit cost per line while the valuation is on. */
+function ReceiveDialog({ items, costOn, lotsOn, onClose }: { items: StockLevel[]; costOn: boolean; lotsOn: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const save = useReceive();
   const [type, setType] = useState<'pl' | 'open'>('pl');
   const [docNo, setDocNo] = useState('');
-  const lotsOn = useWarehouseLots().data?.enabled === true;
   const [orderId, setOrderId] = useState('');
   const [lines, setLines] = useState<RLine[]>([{ ...NEW_LINE }]);
   const [err, setErr] = useState<string | null>(null);
@@ -527,11 +534,10 @@ function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn
           {(orders.data ?? []).map((o) => <option key={o.entity_id} value={o.entity_id}>{o.po_wo_no ?? o.pr_no ?? o.entity_id}{o.external_party ? ` — ${o.external_party.name}` : ''}</option>)}
         </select></label>
       {lines.map((l, i) => <ReceiptLineFields key={i} idx={i} line={l} items={items} costOn={costOn} lotsOn={lotsOn} onChange={(p) => patchLine(i, p)} />)}
-      <button type="button" className="btn" data-testid="wh-rc-add" onClick={() => setLines([...lines, { ...NEW_LINE }])}><Plus size={14} />{t('wh.rc_add_line')}</button>
+      <button type="button" className="btn" data-testid="wh-rc-add" onClick={() => setLines([...lines, { ...NEW_LINE, lots: [] }])}><Plus size={14} />{t('wh.rc_add_line')}</button>
     </FormDialog>
   );
 }
-
 
 function Stock() {
   const { t, i18n } = useTranslation();
@@ -540,6 +546,7 @@ function Stock() {
   const [q, setQ] = useState('');
   const [exit, setExit] = useState<StockLevel | null>(null);
   const [receiving, setReceiving] = useState(false);
+  const lotsOn = !!useWarehouseLots().data?.enabled;
   const list = useStock(q);
   const val = useValuation().data;
   const on = !!val?.enabled;
@@ -562,6 +569,7 @@ function Stock() {
   ];
   return (
     <div data-testid="wh-stock">
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-stock-more" />
       <SerialPanel />
       <div className="mb-2 flex flex-wrap items-center gap-2">
         {on && <span className="chip border border-line" data-testid="wh-stock-total-value" title={t('wh.stock_value_hint')}>{t('wh.stock_value_total')} <b className="ms-1 tnum">{money(list.data?.valuation?.total_value)}</b></span>}
@@ -575,7 +583,7 @@ function Stock() {
         extra={<ScanButton testId="wh-stock-scan" onScan={setQ} />} />
       <StockLots />
       {exit && <ExitDialog row={exit} onClose={() => setExit(null)} />}
-      {receiving && <ReceiveDialog items={items} costOn={on} onClose={() => setReceiving(false)} />}
+      {receiving && <ReceiveDialog items={items} costOn={on} lotsOn={lotsOn} onClose={() => setReceiving(false)} />}
     </div>
   );
 }
@@ -622,6 +630,7 @@ function Dispatch() {
   ];
   return (
     <div data-testid="wh-dispatch">
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-dispatch-more" />
       <StandardTable<(typeof items)[number]> screen="warehouse-dispatch" testid="wh-dispatch-table" cols={stdCols} rows={items} rowId={(d) => d.site_id} rowTestId={(d) => `wh-dispatch-${d.site_code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-dispatch" noun="items"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-dispatch" value={{ status }} empty={{ status: '' }} onApply={(v) => setStatus(String(v.status ?? ''))} />}
@@ -720,6 +729,7 @@ function GateLog() {
         <p className="text-sm text-mute">{t('wh.gate_note')}</p>
         <button type="button" className="btn btn-accent ms-auto" data-testid="wh-gate-add" onClick={() => setOpen(true)}><Plus size={14} />{t('wh.gate_add')}</button>
       </div>
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-gate-more" />
       {list.isLoading ? <LoadingSkeleton rows={3} /> : list.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(list.error, t)}</p> : (
         <table className="w-full text-sm" data-testid="wh-gate-table">
           <thead><tr className="border-b border-line text-start text-xs text-mute"><th className="py-1 text-start">{t('wh.gate_when')}</th><th className="text-start">{t('wh.doc_no')}</th><th className="text-start">{t('wh.site')}</th><th className="text-start">{t('wh.gate_direction')}</th><th className="text-start">{t('wh.gate_vehicle')}</th><th className="text-start">{t('wh.gate_driver')}</th></tr></thead>

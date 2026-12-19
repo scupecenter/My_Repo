@@ -30,6 +30,6 @@ New functions: `wh_lots_enabled` (internal, no app grant), `wh_lots_state` and `
 ## Tests
 Web: Settings screen (off by default, hint, on and off with reason and step-up), stock-per-lot panel and suggestion mock, receipt dialog (no lot fields while off; a line sends its lots with expiry while on; 422 `lots_off` covered). API: unit test of the suggestion order. The SQL (`wh_create_movement` lots branch, radar branch) was written without a database to run it against and needs the DB test run before push.
 
-## Receipt dialog and unit cost (stacked on items 8/9, migration 1497)
-- The receive dialog of 1497 gets, while the option is on, a lot number and an expiry date per line (one lot per line, its quantity is the line quantity; a second lot is another line). A date without a lot number is refused in the form. With the option off the dialog is unchanged.
-- 3822 rewrites `wh_create_movement`, which 1497 patches in place for the unit cost. So 3822 re-applies the 1497 patch when `wh_line_cost()` exists (idempotent, skipped on a database without 1497); otherwise the unit cost would be lost.
+## Receipt dialog and unit cost (stacked on items 8/9, migration 9488)
+- The receive dialog of 9488 gets, while the option is on, a lot number and an expiry date per line (one lot per line, its quantity is the line quantity; a second lot is another line). A date without a lot number is refused in the form. With the option off the dialog is unchanged.
+- 3822 rewrites `wh_create_movement`, which 9488 patches in place for the unit cost. So 3822 re-applies the 9488 patch when `wh_line_cost()` exists (idempotent, skipped on a database without 9488); otherwise the unit cost would be lost.

@@ -15,13 +15,14 @@ export type SkeletonVariant = 'list' | 'table' | 'text' | 'chart';
  * row and grid rows), `text` (lines of mixed widths) and `chart` (a row of bars of mixed heights on a baseline, the shape
  * of the chart that is coming) - and the shimmer sweep follows the loading polish level of
  * Settings > Screens > Interface (level subtle, or the switch off: static blocks; reduced motion kills the sweep by CSS).
+ * `height` (px) reserves the loaded height of the section it stands for, so the page does not shift when data arrives.
  */
-export function LoadingSkeleton({ rows = 5, variant = 'list', testid = 'state-loading' }: { rows?: number; variant?: SkeletonVariant; testid?: string }) {
+export function LoadingSkeleton({ rows = 5, variant = 'list', testid = 'state-loading', height }: { rows?: number; variant?: SkeletonVariant; testid?: string; height?: number }) {
   const { t } = useTranslation();
   const { shimmer } = useLoadingPolish();
   const block = `motion-safe rounded-md bg-card2${shimmer ? ' motion-shimmer' : ''}`;
   return (
-    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} data-variant={variant} className={variant === 'chart' ? 'h-full w-full p-4' : 'space-y-2 p-4'}>
+    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} data-variant={variant} style={height ? { minHeight: height } : undefined} className={variant === 'chart' ? 'h-full w-full p-4' : 'space-y-2 p-4'}>
       {variant === 'chart' && (
         <div className="flex h-full min-h-24 items-end gap-2">
           {[46, 72, 58, 84, 64, 92, 76].map((h, i) => <div key={i} className={`${block} min-h-3 flex-1`} style={{ height: `${h}%` }} />)}

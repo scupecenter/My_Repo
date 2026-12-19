@@ -182,7 +182,7 @@ const line = z
     qty_approved: z.number().positive().nullable().optional(),
     condition: z.enum(["Good", "Faulty", "Damaged"]).nullable().optional(),
     serials: z.array(z.string().trim().min(1).max(80)).max(5000).optional(),
-    // 1497: the price of one unit, receipt lines (PL, OPEN) only and only while the valuation setting is on; the database refuses it otherwise
+    // 9488: the price of one unit, receipt lines (PL, OPEN) only and only while the valuation setting is on; the database refuses it otherwise
     unit_cost: z.number().min(0).max(999999999).nullable().optional(),
     /** 3822: optional lots of the line (only while the warehouse lots option is on; the database refuses them otherwise). */
     lots: z
@@ -314,6 +314,7 @@ const MOVEMENT_SELECT = Prisma.sql`
     (m.status = 'pending' AND (m.kind = 'issue' OR (m.kind = 'adjustment' AND EXISTS (SELECT 1 FROM wh_movement_lines x WHERE x.movement_id = m.id AND x.qty < 0)))) AS reserved,
     coalesce((SELECT jsonb_agg(jsonb_build_object('item_id', l.item_id, 'item_code', w.item_code, 'description', w.name, 'uom', w.unit, 'qty', l.qty::float8,
                 'qty_approved', l.qty_approved::float8, 'condition', l.condition, 'serials', to_jsonb(l.serials), 'unit_cost', l.unit_cost::float8,
+
                 'lots', coalesce((SELECT jsonb_agg(jsonb_build_object('lot_no', o.lot_no, 'expiry_date', o.expiry_date, 'qty', o.qty::float8) ORDER BY o.expiry_date NULLS LAST, o.lot_no)
                                   FROM wh_movement_lots o WHERE o.line_id = l.id), '[]'::jsonb)) ORDER BY l.sort_order)
               FROM wh_movement_lines l JOIN warehouse_items w ON w.id = l.item_id WHERE l.movement_id = m.id), '[]'::jsonb) AS lines,
@@ -604,7 +605,7 @@ export class WarehouseService {
       WHERE ${Prisma.join(conds, " AND ")} ORDER BY i.item_code COLLATE "C" LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    // 1497: with the valuation on, each item carries its average unit cost and its stock value (null when no costed receipt); the central stock has a total
+    // 9488: with the valuation on, each item carries its average unit cost and its stock value (null when no costed receipt); the central stock has a total
     const val = await valuationState(this.db);
     const costs = val.enabled && !site ? await averageCosts(this.db, page.map((r) => r.item_id)) : new Map<string, number>();
     const totals = val.enabled && !site ? await stockValueTotals(this.db) : null;
@@ -623,7 +624,7 @@ export class WarehouseService {
     };
   }
 
-  // ------------------------------------------------------------------ valuation (1497)
+  // ------------------------------------------------------------------ valuation (9488)
   /** GET /warehouse/valuation: whether unit costs and the stock value are on (any user of the Warehouse module). */
   async getValuation(auth: AuthContext): Promise<ValuationState> {
     await this.access.requireModuleView(auth, "warehouse");
@@ -645,7 +646,7 @@ export class WarehouseService {
     );
   }
 
-  // ------------------------------------------------------------------ serial lookup (1497)
+  // ------------------------------------------------------------------ serial lookup (9488)
   /**
    * GET /warehouse/serials/{serial}: one serial with its status, its per-serial history (every non-cancelled document that names it, from the movement lines
    * themselves: no second history table) and the Tools & Equipment record with the same serial number, when the caller may see that register.
@@ -813,17 +814,18 @@ export class WarehouseService {
       ORDER BY 1 LIMIT 500`);
     interface NeedLine { need_unit: string; need_group: string; rule_status: string; need: number | null; short: number | null; line_status: string; items: { item_id: string; item_code: string; item_name: string }[] }
     const byGroup = new Map<string, { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean }>();
-    for (const site of sites) {
-      const lines = await this.db.tx.$queryRaw<NeedLine[]>(Prisma.sql`SELECT * FROM wh_site_need_lines(${site.id}::uuid)`);
-      for (const l of lines) {
-        const key = `${l.need_unit}|${l.need_group}`;
-        const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };
-        g.sites += 1;
-        if (l.need !== null) g.needed += Number(l.need);
-        if (l.short !== null) g.short += Number(l.short);
-        if (l.rule_status !== "confirmed" || l.line_status === "pending_configuration") g.pending = true;
-        byGroup.set(key, g);
-      }
+    // one round trip for all sites (it was one query per site, up to 500), in the order of the site list
+    const lines = sites.length === 0 ? [] : await this.db.tx.$queryRaw<(NeedLine & { site_ord: number })[]>(Prisma.sql`
+      SELECT x.ord::int AS site_ord, l.* FROM unnest(${sites.map((x) => x.id)}::uuid[]) WITH ORDINALITY AS x(id, ord)
+      CROSS JOIN LATERAL wh_site_need_lines(x.id) l ORDER BY x.ord`);
+    for (const l of lines) {
+      const key = `${l.need_unit}|${l.need_group}`;
+      const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };
+      g.sites += 1;
+      if (l.need !== null) g.needed += Number(l.need);
+      if (l.short !== null) g.short += Number(l.short);
+      if (l.rule_status !== "confirmed" || l.line_status === "pending_configuration") g.pending = true;
+      byGroup.set(key, g);
     }
     const items = [...byGroup.values()].sort((a, b) => a.need_unit.localeCompare(b.need_unit) || a.need_group.localeCompare(b.need_group));
     return { days, planned_sites: sites.length, items };

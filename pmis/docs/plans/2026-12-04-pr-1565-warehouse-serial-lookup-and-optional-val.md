@@ -1,4 +1,4 @@
-# Plan note for PR #1565: Warehouse: serial lookup and optional valuation (items 8 and 9, migration 1497)
+# Plan note for PR #1565: Warehouse: serial lookup and optional valuation (items 8 and 9, migration 9488)
 
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1565-warehouse-serial-lookup-and-optional-val.md`.
 
@@ -9,7 +9,7 @@ Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1
 4. Land through the final review only, in stacked order where the base is another branch (`main`).
 
 ## Rollback
-Revert the PR. The migration 1497_warehouse_valuation.sql, 1630_order_lines.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 9488_warehouse_valuation.sql, 9489_order_lines.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

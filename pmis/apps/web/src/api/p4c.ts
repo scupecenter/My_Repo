@@ -15,6 +15,8 @@ export type GecolOrderWarnings = S['GecolOrderWarnings'];
 export type GecolOrderWarningsInput = S['GecolOrderWarningsInput'];
 export type DeriveRules = S['DeriveRules'];
 export type DeriveRule = S['DeriveRule'];
+export type ReadyNotify = S['ReadyNotify'];
+export type ReadyNotifyRule = S['ReadyNotifyRule'];
 
 /** PUT /registers/hlc/records/{id}/purchase-requests (If-Match = record version). */
 export function useSetHlcPurchaseRequests() {
@@ -130,6 +132,16 @@ export function useSetDeriveRules() {
   });
 }
 
+/** 0.15.4997: who is told when an approved record lets the next register start (Settings, Registers). */
+export const useReadyNotify = () => useQuery({ queryKey: ['readyNotify'], queryFn: () => api.get<ReadyNotify>('/settings/ready-notify') });
+export function useSetReadyNotify() {
+  const qc = useQueryClient();
+  return useMutation<ReadyNotify, ApiError, { version: number; body: { rules: ReadyNotifyRule[]; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/ready-notify', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['readyNotify'] }),
+  });
+}
+
 /** D60: the declared links of a register (GET /registers/{key}/links): the fields that name a record of another register. */
 export type RegisterLink = { field: string; target_register: string; target_source?: string | null; target_record_type?: string | null; same_site: boolean; enforce: boolean };
 export const useRegisterLinks = (key: string) =>
@@ -177,7 +189,7 @@ export const useRegisterSaveWarnings = (key: string, siteId: string | null | und
 
 export type OrderLine = S['OrderLine'];
 
-/** GET /registers/procurement/{id}/lines: the lines (qty, unit cost) of an approved order (1630). */
+/** GET /registers/procurement/{id}/lines: the lines (qty, unit cost) of an approved order (9489). */
 export const useOrderLines = (entityId: string | null | undefined, enabled = true) =>
   useQuery({
     queryKey: ['order-lines', entityId], enabled: enabled && !!entityId,

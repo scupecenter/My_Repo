@@ -13,6 +13,9 @@ Status: backend built in this PR; the Settings screen is the stacked PR after it
 ## Reuse
 `admin.settings` (no new permission key), the outbound destination pattern (encrypted secret, admin doors, audited, reason), `fa_new_draft`, the existing API job timer, `data_reset_plan` (sources and keys KEEP, requests are a log). The raw request body is kept next to the parsed one (`rawBody` in the app factory) because the signature covers the exact bytes.
 
+## Screen
+Settings > Alerts > Inbound (system administrators): add and edit a source, switch it on or to dry run, create a key (the secret is shown once), revoke a key, view the request log and retry, and test a sample body against the field map. Every change asks for a reason.
+
 ## Not covered
 - Updating an existing record: inbound requests only open drafts.
 - The notice to entry holders that `fa_new_draft` sends: a job context has no region, so no notice is sent; drafts appear in the register's Data Entry list.
