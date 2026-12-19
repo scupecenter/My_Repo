@@ -284,7 +284,7 @@ export class TemplatesService {
     }
     const buffer = await this.build(t, cols, rows, { prefill, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt, structure });
 
-    // migration 0045: pmis_app writes no log row itself; the ip and the device come from the request context
+    // migration 0045: sham_app writes no log row itself; the ip and the device come from the request context
     void ip;
     await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
         ${JSON.stringify({ version: t.current_version, prefill, rows: rows.length, task_id: taskId ?? null, site_ids: site, region_id: region, register_key: t.register_key })}::jsonb, NULL)`);
