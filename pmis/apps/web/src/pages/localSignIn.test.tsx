@@ -841,7 +841,7 @@ describe('hybrid mode list', () => {
       'GET /me/day', 'GET /me/tasks.ics', 'GET /settings/comment-threads',
       'PUT /settings/comment-threads', 'GET /exports/parts', 'POST /exports/master',
       'GET /exports/master', 'GET /exports/master/:id/download', 'GET /reports/ready',
-      'POST /reports/ready/:key/run', 'GET /reports/advanced/settings', 'GET /reports/quality',
+      'POST /reports/ready/:key/run', 'POST /reports/ready/:key/pdf', 'GET /reports/advanced/settings', 'GET /reports/quality',
       'POST /reports/cache/invalidate', 'POST /reports/ready/:key/consistency-check', 'PUT /reports/advanced/settings',
       'POST /reports/ready/:key/compare', 'GET /reports/packs', 'PUT /reports/packs',
       'DELETE /reports/packs/:id', 'POST /reports/packs/:id/run', 'GET /reports/performance',

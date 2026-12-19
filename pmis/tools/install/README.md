@@ -55,8 +55,16 @@ Only the certificate question is skipped. Every other question is still asked.
 ## Health gate
 
 After the API restarts, the installer (and so `update.sh`) runs `health-gate.sh <api-port>`. It reads `GET /api/v1/health` and stops the install when the database, the
-migrations (the level the installer recorded in the database setting `sham.migration_level` against the newest migration folder shipped) or the document storage is
-not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The same endpoint is for an outside monitor.
+migrations (the level the installer recorded in the database setting `sham.migration_level` against the newest migration folder shipped), the document storage or
+the PDF engine is not `ok`. Mail, jobs and integrity are shown, not required. The same endpoint is for an outside monitor.
+
+## PDF engine
+
+The installer installs the PDF engine (Chromium and the Arabic fonts, `install-chromium.sh`) before the API first starts, so PDF export works from the first day and
+`update.sh` brings it to an older installation too. The script verifies an Arabic font is present (`fc-list :lang=ar`) and proves one headless Arabic render before it
+reports success. Leave it out only on purpose: `SHAM_PDF_ENGINE=off` on the command line (kept in the server environment file as `PDF_ENGINE=off` on every update;
+the health gate then does not require `pdf=ok`, health shows `pdf=off`, and PDF export answers 503). `PDF_CHROMIUM_PATH` in the environment file points at a Chromium
+binary in another place, and `PDF_CHROMIUM_NO_SANDBOX=1` is only for a host that runs the API as root.
 
 ## Database backup (pgBackRest, optional, Q196)
 
@@ -128,7 +136,7 @@ describes how to rotate them.
   Keep a copy offline: without it the stored files cannot be read.
 - **ClamAV virus scan** (on by default since owner answer Q195: installed without a question; `PMIS_VIRUS_SCAN=off` on the command line, or `MALWARE_SCAN=off` in `sham.env`, skips it; `install-clamav.sh` can also be run alone): installs `clamav-daemon` and
   `clamav-freshclam`, sets `MALWARE_SCAN=clamd` and `SCAN_FAILURE=fail_closed` in `sham.env`, and makes the API start after clamd.
-- **PDF engine (Chromium)**, optional: `install-chromium.sh` installs Chromium and fonts so the Report Center can make PDF files on the server (`POST /reports/:key/pdf`). Without it the PDF button answers a clear error and the browser print (Save as PDF) still works. `PDF_CHROMIUM_PATH` names the binary if it is elsewhere; `PDF_CHROMIUM_NO_SANDBOX=1` only if the API runs as root.
+- **PDF engine (Chromium)**: installed by the installer (see "PDF engine" above) so the Report Center can make PDF files on the server (`POST /reports/ready/:key/pdf`) and the dashboard export can answer `format=pdf`. The browser print (Save as PDF) still works without it.
 - **Backup of the stored files** (optional; `install-file-backup.sh`): installs restic, asks for the repository (another building: an absolute
   path on another disk, or `sftp:`), creates the repository password file once, and installs the nightly timer `sham-files-backup` at 02:30
   (retention 14 daily, 8 weekly, 12 monthly).

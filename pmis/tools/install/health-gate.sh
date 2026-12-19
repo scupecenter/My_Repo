@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # PMO/PMIS: wait for the API to report a healthy installation, or fail. Used by install-ubuntu.sh and update.sh after the API restarts.
 #   bash pmis/tools/install/health-gate.sh <api-port> [seconds]
-# Reads GET /api/v1/health from the API on 127.0.0.1 and requires: database ok, migrations ok, storage ok, status not down.
-# Mail, jobs, integrity and the PDF engine are printed, not required (mail and the PDF engine are optional, the rest report their own alerts).
+# Reads GET /api/v1/health from the API on 127.0.0.1 and requires: database ok, migrations ok, storage ok, pdf ok, status not down.
+# The PDF engine is required because the installer installs it; it is not required only when the operator turned it
+# off on purpose (SHAM_PDF_ENGINE=off, or PDF_ENGINE=off in the server environment file, SYSTEM_ENV_FILE).
+# Mail, jobs and integrity are printed, not required (mail is optional, the rest report their own alerts).
 set -euo pipefail
 PORT=${1:?usage: health-gate.sh <api-port> [seconds]}
 WAIT=${2:-90}
@@ -13,7 +15,10 @@ for _ in $(seq 1 "$WAIT"); do
   sleep 1
 done
 [[ -n $body ]] || { echo "Health: no answer from the API on 127.0.0.1:$PORT" >&2; exit 1; }
-python3 - "$body" <<'PY'
+PDF_REQUIRED=1
+ENV_FILE=${SYSTEM_ENV_FILE:-/etc/sham/sham.env}
+if [[ ${SHAM_PDF_ENGINE-} == off ]] || { [[ -r $ENV_FILE ]] && grep -q '^PDF_ENGINE=off' "$ENV_FILE"; }; then PDF_REQUIRED=0; fi
+python3 - "$body" "$PDF_REQUIRED" <<'PY'
 import json, sys
 try:
     h = json.loads(sys.argv[1])
@@ -22,6 +27,8 @@ except Exception:
     print("Health: the answer is not the expected JSON", file=sys.stderr); sys.exit(1)
 print("Health: status=%s %s" % (h.get("status"), " ".join("%s=%s" % (k, c[k]) for k in sorted(c))))
 need = {"database": "ok", "migrations": "ok", "storage": "ok"}
+if len(sys.argv) > 2 and sys.argv[2] == "1":
+    need["pdf"] = "ok"
 bad = [k for k, v in need.items() if c.get(k) != v]
 if h.get("status") == "down" or bad:
     print("Health: required check(s) not ok: %s" % ", ".join(bad or ["status"]), file=sys.stderr); sys.exit(1)

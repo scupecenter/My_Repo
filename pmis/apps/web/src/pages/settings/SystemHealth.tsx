@@ -12,7 +12,7 @@ import { fmtDateTime } from '@/lib/time';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 const TONE: Record<string, string> = { ok: 'bg-okSoft text-okText', degraded: 'bg-warnSoft text-warnText', down: 'bg-dangerSoft text-dangerText' };
-const toneOf = (v: string): string => (v === 'ok' ? TONE.ok : v === 'down' || v === 'failing' || v === 'broken' ? TONE.down : v === 'unknown' || v === 'disabled' ? 'bg-card2 text-mute' : TONE.degraded);
+const toneOf = (v: string): string => (v === 'ok' ? TONE.ok : v === 'down' || v === 'failing' || v === 'broken' ? TONE.down : v === 'unknown' || v === 'disabled' || v === 'off' || v === 'unmanaged' ? 'bg-card2 text-mute' : TONE.degraded);
 
 /**
  * Settings > Data > System health (N-095, part 2). An overview for a System Admin: the answer of the public health door, the mail queue, the last run of
@@ -29,7 +29,7 @@ export function SystemHealth() {
   for (const j of jobs.items) if (!last.has(j.name)) last.set(j.name, j);
   const dep = deps.items[0];
   const refresh = () => { void health.refetch(); void mail.refetch(); void jobs.refetch(); void deps.refetch(); void alerts.refetch(); };
-  const checks = ['database', 'mail', 'integrity', 'jobs'] as const;
+  const checks = ['database', 'migrations', 'storage', 'pdf', 'mail', 'integrity', 'jobs'] as const;
   return (
     <section className="card space-y-4 p-4" data-testid="page-system-health">
       <div className="flex flex-wrap items-start justify-between gap-2">
