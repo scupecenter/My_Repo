@@ -392,17 +392,22 @@ export const useSetImportsUploadPolicy = () => {
 };
 
 /** 10910 (Excel security items 4-9): signed identity, allowlist/limits, worker, scan, rate, retention, audit. */
-export interface ExcelSecuritySettings {
-  enabled: boolean; require_signed_template: boolean; allow_legacy_unsigned: boolean;
-  accept_compatible_versions: boolean; compatible_version_lag: number;
-  max_file_bytes: number; max_uncompressed_bytes: number; max_entries: number; max_sheets: number;
-  max_rows_per_sheet: number; max_columns_per_sheet: number; max_cell_chars: number; max_cells_total: number;
-  worker_enabled: boolean; worker_timeout_ms: number; worker_cpu_ms: number; worker_memory_mb: number; worker_rss_mb: number; worker_max_concurrent: number; worker_queue_max: number; worker_queue_timeout_ms: number;
-  virus_scan_required: boolean; scan_failure: 'fail_closed' | 'fail_open';
-  rate_limit_per_minute: number; download_rate_limit_per_minute: number; retention_days: number; audit_rejections: boolean; audit_acceptances: boolean;
-  updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null;
-  version: number; can_edit: boolean;
-}
+export type ExcelSecuritySettings = {
+  [K in 'enabled' | 'require_signed_template' | 'allow_legacy_unsigned' | 'accept_compatible_versions'
+    | 'worker_enabled' | 'virus_scan_required' | 'audit_rejections' | 'audit_acceptances']: boolean;
+} & {
+  [K in 'compatible_version_lag' | 'max_file_bytes' | 'max_uncompressed_bytes' | 'max_entries'
+    | 'max_sheets' | 'max_rows_per_sheet' | 'max_columns_per_sheet' | 'max_cell_chars' | 'max_cells_total'
+    | 'worker_timeout_ms' | 'worker_cpu_ms' | 'worker_memory_mb' | 'worker_rss_mb' | 'worker_max_concurrent'
+    | 'worker_queue_max' | 'worker_queue_timeout_ms' | 'rate_limit_per_minute'
+    | 'download_rate_limit_per_minute' | 'retention_days']: number;
+} & {
+  scan_failure: 'fail_closed' | 'fail_open';
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number;
+  can_edit: boolean;
+};
 export const useExcelSecuritySettings = () => useQuery({ queryKey: ['excel-security-settings'], queryFn: () => api.get<ExcelSecuritySettings>('/settings/imports/excel-security') });
 export const useSetExcelSecuritySettings = () => {
   const qc = useQueryClient();

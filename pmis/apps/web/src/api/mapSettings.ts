@@ -3,7 +3,7 @@ import { useUiFeatures, type UiFeatures } from './uiFeatures';
 /** Contract 0.15.341 (migration 0412): the site map on real tiles, a section of the interface features (Settings > Screens > Map). Off by default. */
 /** Contract 0.15.9635 (migration 9635, audit gap #11): Google Maps as a settings option next to the self-hosted tiles. */
 type GoogleTileSource = 'self_hosted' | 'google';
-export type GoogleLayer = 'roadmap' | 'satellite';
+type GoogleLayer = 'roadmap' | 'satellite';
 type GeocodingProvider = 'none' | 'google';
 type GisProvider = 'osm' | 'google';
 export type UiMap = UiFeatures['map'] & {

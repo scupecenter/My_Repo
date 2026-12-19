@@ -517,12 +517,12 @@ describe('Q110, Q144, Q147 and D145b: Procurement checks the contract, the deliv
     // In-House
     const inHouse = { scope: 'CW', delivery: 'In-House', po_wo_no: 'WO-P4B', po_wo_date: '2026-01-10', order_status: 'Open' };
     expect((await submitErr(inHouse)).res.body.errors[0]).toMatchObject({ path: '/data/team_id', code: 'internal_team_required' });
-    const aljeel = await partyWithContract(db, { noContract: true, type: 'other' });
-    const vendorTeam = await teamOf(db, aljeel, { codes: ['ADAPTION'], teamType: 'Subcontractor' });
+    const otherParty = await partyWithContract(db, { noContract: true, type: 'other' });
+    const vendorTeam = await teamOf(db, otherParty, { codes: ['ADAPTION'], teamType: 'Subcontractor' });
     expect((await submitErr({ ...inHouse, team_id: vendorTeam })).res.body.errors[0]).toMatchObject({ code: 'not_internal_team' });
-    const internal = await teamOf(db, aljeel, { codes: ['ADAPTION'], teamType: 'Internal' });
+    const internal = await teamOf(db, otherParty, { codes: ['ADAPTION'], teamType: 'Internal' });
     expect((await submitErr({ ...inHouse, team_id: internal })).res.status).toBe(200);   // no contract asked for in-house work
-    const unqualified = await teamOf(db, aljeel, { codes: ['SURVEY'], teamType: 'Internal' });
+    const unqualified = await teamOf(db, otherParty, { codes: ['SURVEY'], teamType: 'Internal' });
     const r = await t.entry.api.call('post', recPath('procurement'), { site_id: t.site.id, data: { ...inHouse, team_id: unqualified } });
     expect(r.body.code).toBe('team_scope_mismatch');
   });
