@@ -60,10 +60,8 @@ migrations are documented exceptions below, not renames.
 | 9612 | pmo_demand_intake_scoring | #3863 |
 | 9613 | pmo07_finance | #3872 |
 | 9614 | pmo_integration_wiring | #3875 |
-| 9615 | external_integrations_slack | #3908 (renumbered from 9620; 9620 keeper is #3885) |
 | 9619 | external_integrations_teams | main |
 | 9620 | task_due_reminder | #3885 (keeper) |
-| 9621 | external_integrations_calendar | #3908 |
 | 9622 | external_integrations_schedule | #3908 |
 | 9623 | notification_matrix_all_channels | #3889 |
 | 9624 | prefill_from_last_seed | main |
@@ -378,3 +376,4 @@ historical exceptions so the gate can run on any tree.
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
+| 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |

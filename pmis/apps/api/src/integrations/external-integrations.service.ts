@@ -15,16 +15,16 @@ import { checkWebhookUrl } from './outbound.service';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
-export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'calendar', 'schedule'] as const;
+export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'schedule'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 /** Connector registrations of this carrier in the one registry (#3862): Jira/schedule are
- *  implementations; teams/slack/calendar register kind+config only, owner engines deliver. */
+ *  implementations; teams registers kind+config only, the owner engine delivers.
+ *  Slack (9615) and Calendar (9621) are not registered here: their full implementations
+ *  live in carrier #3886, so this carrier carries no duplicate stub for them. */
 export const CONNECTOR_REGISTRATIONS = [
   { kind: 'jira', category: 'tracker', owner_engine: 'integration' },
   { kind: 'schedule', category: 'schedule', owner_engine: 'integration' },
   { kind: 'teams', category: 'messaging', owner_engine: 'notifications' },
-  { kind: 'slack', category: 'messaging', owner_engine: 'notifications' },
-  { kind: 'calendar', category: 'calendar', owner_engine: 'calendar' },
 ] as const;
 
 const reason = z.string().trim().min(3).max(1000);
@@ -52,12 +52,6 @@ const configSchema = z.object({
   message_format: z.enum(['card', 'text']).optional(),
   schedule_provider: z.enum(['ms_project', 'p6']).optional(),
   file_format: z.enum(['mpp', 'xml', 'xer']).optional(),
-  calendar_provider: z.enum(['google', 'outlook']).optional(),
-  calendar_id: z.string().trim().min(1).max(500).optional(),
-  client_id: z.string().trim().min(1).max(500).optional(),
-  tenant_id: z.string().trim().min(1).max(200).optional(),
-  timezone: z.string().trim().min(1).max(80).optional(),
-  workspace_name: z.string().trim().min(1).max(200).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -242,10 +236,10 @@ function withoutJiraActivationProof(config: Json): Json {
  * Team chat (migration 9619): channel messages (MessageCard) and inbound channel events. The
  * stored secret is a JSON envelope {"webhook_url", "security_token?"}; the webhook URL is the
  * credential, so it never sits in config.
- * Teams (9619), Slack (9615) and calendar (9621) are connector registrations only here: kind,
- * config and secret in the shared settings, registered in the one connector registry (#3862).
- * They own no message/calendar store in this carrier; delivery/inbound belong to the
- * notifications/calendar engines.
+ * Teams (9619) is a connector registration only here: kind, config and secret in the
+ * shared settings, registered in the one connector registry (#3862); it owns no message
+ * store in this carrier, delivery/inbound belong to the notifications engine. Slack and
+ * Calendar are not registered here (full implementations in carrier #3886).
  * Project schedule sync (migration 9622): import/export of project schedules, WBS, tasks and
  * dependencies. The stored secret is the provider API token, used only for API calls.
  * Jira sync (migration 9625): issue_type_map / status_map in the Jira config, and the scheduled
@@ -360,12 +354,6 @@ export class ExternalIntegrationsService {
     }
     if (b.enabled && kind === 'schedule' && (!b.config.schedule_provider || !b.config.project_key)) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A schedule provider and project key are required to enable this integration.' }]);
-    }
-    if (b.enabled && kind === 'calendar' && (!b.config.calendar_provider || !b.config.calendar_id)) {
-      throw problems.validation([{ path: '/config/calendar_id', code: 'invalid', message: 'A calendar provider and calendar id are required to enable this integration.' }]);
-    }
-    if (b.enabled && kind === 'slack' && !b.config.channel) {
-      throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);

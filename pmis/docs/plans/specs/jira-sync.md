@@ -83,7 +83,7 @@ running/ok/failed/skipped, `counts`, `note`):
   gains `jira_sync`; the registry test reads the 9625 seed from both copies.
 - API: `POST /settings/integrations/external/jira/sync` (run now), `GET .../jira/sync/runs`
   (runs + due + interval + direction + policy). Web: `ExternalIntegrations.tsx` Jira card
-  (mapping editors, `number` + `map` field types; calendar/schedule `sync_interval_minutes`
+  (mapping editors, `number` + `map` field types; schedule `sync_interval_minutes`
   switched to `number` too) and `JiraActivity` (links, push, sync now, runs).
 - OpenAPI 0.15.9625 + `schema.d.ts` hand-mirrored (`jiraSyncNow`, `listJiraSyncRuns`); verify
   with `npm run gen:api`.

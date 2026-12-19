@@ -18,22 +18,6 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
     { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
   ],
-  slack: [
-    { key: 'channel', label: 'extint.channel', type: 'text' },
-    { key: 'workspace_name', label: 'extint.workspace_name', type: 'text' },
-    { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
-    { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
-    { key: 'base_url', label: 'extint.base_url', type: 'text' },
-  ],
-  calendar: [
-    { key: 'calendar_provider', label: 'extint.calendar_provider', type: 'select', options: [{ value: 'google', label: 'extint.provider_google' }, { value: 'outlook', label: 'extint.provider_outlook' }] },
-    { key: 'calendar_id', label: 'extint.calendar_id', type: 'text' },
-    { key: 'client_id', label: 'extint.client_id', type: 'text' },
-    { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
-    { key: 'timezone', label: 'extint.timezone', type: 'text' },
-    { key: 'direction', label: 'extint.direction', type: 'select', options: [{ value: 'two_way', label: 'extint.dir_two_way' }, { value: 'inbound', label: 'extint.dir_inbound' }, { value: 'outbound', label: 'extint.dir_outbound' }] },
-    { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
-  ],
   schedule: [
     { key: 'schedule_provider', label: 'extint.schedule_provider', type: 'select', options: [{ value: 'ms_project', label: 'extint.provider_ms_project' }, { value: 'p6', label: 'extint.provider_p6' }] },
     { key: 'project_key', label: 'extint.project_key', type: 'text' },

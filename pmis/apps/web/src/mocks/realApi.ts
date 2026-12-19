@@ -1908,7 +1908,6 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/settings/integrations/external/jira/connection'],
   ['get', '/settings/integrations/external/jira/import-template'],
   ['post', '/settings/integrations/external/jira/import'],
-  // Channel chat (migration 9615).
   // Team chat (migration 9619).
   ['post', '/scim/v2/Users'],
   ['put', '/scim/v2/Users/:id'],
@@ -1959,6 +1958,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/dashboard/curve-source'],
   ['put', '/settings/dashboard/curve-source'],
   ['get', '/dashboard/progress-curve'],
+  ['get', '/dashboard/site-health'],
   ['get', '/settings/dashboard/forecast-method'],
   ['put', '/settings/dashboard/forecast-method'],
   ['get', '/settings/dashboard/health-bands'],
