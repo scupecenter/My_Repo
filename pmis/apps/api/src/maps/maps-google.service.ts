@@ -163,6 +163,26 @@ export function tileContentType(body: Buffer): string {
   return "image/png";
 }
 
+/** Whether the bytes really are a tile picture (PNG/JPEG/WebP/GIF magic). An HTML
+ * error page answered with 200 is not a tile and must fail closed, never be
+ * passed through or counted as a successful connection test. */
+export function hasTileMagic(body: Buffer): boolean {
+  return (body.length >= 8 && body[0] === 0x89 && body[1] === 0x50 && body[2] === 0x4e && body[3] === 0x47)
+    || (body.length >= 3 && body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff)
+    || (body.length >= 12 && body.toString("ascii", 0, 4) === "RIFF" && body.toString("ascii", 8, 12) === "WEBP")
+    || (body.length >= 6 && body.toString("ascii", 0, 4) === "GIF8");
+}
+
+/** The key a connection test may send to one service: an entered key always; the
+ * stored sealed key only to the stored address it was saved for. A different
+ * entered address gets no stored key, so the test can never steer the sealed
+ * key to a host it was not configured for. */
+export function resolveAltTestKey(enteredKey: string | undefined, enteredUrl: string | undefined, storedUrl: string, storedKey: string | null): string | null {
+  if (enteredKey) return enteredKey;
+  if (enteredUrl === undefined || trimTrailingSlashes(enteredUrl) === trimTrailingSlashes(storedUrl)) return storedKey;
+  return null;
+}
+
 /**
  * Audit gap #11 (migration 9635, contract 0.15.9635): Google Maps as a settings option next to the self-hosted tiles.
  * Everything goes through THIS server: the browser never sees the key and never contacts a Google host, so the page
@@ -791,14 +811,16 @@ export class MapsGoogleService {
   private async altTileFetch(template: string, key: string | null, z: number, x: number, y: number): Promise<GoogleTile | null> {
     const url = template.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y));
     const res = await this.altFetch(url, key, "image/*", TILE_TIMEOUT_MS, 2_000_000);
-    if (!res || res.status !== 200 || res.body.length === 0) return null;
+    if (!res || res.status !== 200 || !hasTileMagic(res.body)) return null;
     return { body: res.body, contentType: tileContentType(res.body) };
   }
 
   /**
    * POST /settings/map-alternative-provider/test: one real call to EVERY configured
    * service (geocoding, routes, tiles), entered values over the stored ones, so the
-   * admin proves each enabled service before enabling. A service with no address is
+   * admin proves each enabled service before enabling. The stored sealed key is
+   * sent only to the stored addresses; a different entered address is tested
+   * with the entered key or no key. A service with no address is
    * not tested and not reported; ok only when at least one service was tested and
    * every tested service answered. The key is never returned or logged.
    */
@@ -809,10 +831,15 @@ export class MapsGoogleService {
     }
     await this.stepUp.require(auth);
     const c = await this.altCfg(auth);
-    const key = b.key ?? (await this.altSecret(auth));
+    const storedKey = await this.altSecret(auth);
     const geocodeBase = trimTrailingSlashes(b.geocode_base_url !== undefined ? b.geocode_base_url : c.geocode_base_url);
     const routeBase = trimTrailingSlashes(b.route_base_url !== undefined ? b.route_base_url : c.route_base_url);
     const tileTemplate = b.tile_url_template !== undefined ? b.tile_url_template : c.tile_url_template;
+    // The stored sealed key goes only to the stored addresses; a different entered
+    // address is tested with the entered key or with no key, never the sealed one.
+    const geocodeKey = resolveAltTestKey(b.key, b.geocode_base_url, c.geocode_base_url, storedKey);
+    const routeKey = resolveAltTestKey(b.key, b.route_base_url, c.route_base_url, storedKey);
+    const tileKey = resolveAltTestKey(b.key, b.tile_url_template, c.tile_url_template, storedKey);
     const services: { service: "geocoding" | "routes" | "tiles"; ok: boolean; detail: string }[] = [];
     const judge = (service: "geocoding" | "routes", r: { status: number; json: unknown } | { error: string }, answered: boolean) => {
       if ("error" in r) services.push({ service, ok: false, detail: "The provider did not answer. Check the address and the server internet connection." });
@@ -822,18 +849,18 @@ export class MapsGoogleService {
       else services.push({ service, ok: false, detail: "The provider did not accept the test call. Check the address and the key." });
     };
     if (geocodeBase) {
-      const r = await this.altGet(`${geocodeBase}/reverse?format=jsonv2&lat=0&lon=0`, key);
+      const r = await this.altGet(`${geocodeBase}/reverse?format=jsonv2&lat=0&lon=0`, geocodeKey);
       judge("geocoding", r, true);
     }
     if (routeBase) {
-      const r = await this.altGet(`${routeBase}/route/v1/driving/0,0;0.01,0.01?overview=false`, key);
+      const r = await this.altGet(`${routeBase}/route/v1/driving/0,0;0.01,0.01?overview=false`, routeKey);
       // OSRM answers code Ok, or NoRoute when the test points have no road: both prove the service and key.
       const code = "error" in r ? "" : ((r.json as { code?: unknown } | null)?.code as string | undefined) ?? "";
       if (!("error" in r) && code === "NoRoute") services.push({ service: "routes", ok: true, detail: "Connected: the provider answered the test call." });
       else judge("routes", r, code === "Ok" || code === "");
     }
     if (tileTemplate) {
-      const tile = await this.altTileFetch(tileTemplate, key, 1, 1, 1);
+      const tile = await this.altTileFetch(tileTemplate, tileKey, 1, 1, 1);
       services.push(tile && /^image\//.test(tile.contentType)
         ? { service: "tiles", ok: true, detail: "Connected: the provider answered the test call." }
         : { service: "tiles", ok: false, detail: "The provider did not return a tile picture. Check the tile template and the key." });

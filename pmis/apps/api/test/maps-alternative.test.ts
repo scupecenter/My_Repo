@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isPublicHttpsUrl, isPublicIpAddress, mapAlternativePutSchema, mapAlternativeTestSchema } from '../src/maps/maps-google.schema';
-import { parseNominatim, parseOsrmRoute, tileContentType } from '../src/maps/maps-google.service';
+import { hasTileMagic, parseNominatim, parseOsrmRoute, resolveAltTestKey, tileContentType } from '../src/maps/maps-google.service';
 
 /** Migration 9994, contract 0.15.9994: the generic alternative maps provider. */
 describe('alternative maps provider (0.15.9994)', () => {
@@ -73,6 +73,23 @@ describe('alternative maps provider (0.15.9994)', () => {
     expect(mapAlternativeTestSchema.safeParse({ route_base_url: 'https://127.0.0.1' }).success).toBe(false);
     expect(mapAlternativeTestSchema.safeParse({ tile_url_template: 'https://tiles.example.com/{z}/{x}.png' }).success).toBe(false);
     expect(mapAlternativeTestSchema.safeParse({}).success).toBe(true); // stored configuration
+  });
+
+  it('never steers the stored sealed key to a different entered address in the test', () => {
+    const stored = 'https://nominatim.example.com';
+    expect(resolveAltTestKey(undefined, undefined, stored, 'sealed')).toBe('sealed');
+    expect(resolveAltTestKey(undefined, stored, stored, 'sealed')).toBe('sealed');
+    expect(resolveAltTestKey(undefined, `${stored}/`, stored, 'sealed')).toBe('sealed');
+    expect(resolveAltTestKey(undefined, 'https://attacker.example.com', stored, 'sealed')).toBeNull();
+    expect(resolveAltTestKey('entered-key', 'https://attacker.example.com', stored, 'sealed')).toBe('entered-key');
+    expect(resolveAltTestKey(undefined, 'https://tiles.example.com/{z}/{x}/{y}.png', '', 'sealed')).toBeNull();
+  });
+
+  it('a tile answer must really be a picture, never an HTML error page with 200', () => {
+    expect(hasTileMagic(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true);
+    expect(hasTileMagic(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe(true);
+    expect(hasTileMagic(Buffer.from('<!doctype html><title>error</title>', 'ascii'))).toBe(false);
+    expect(hasTileMagic(Buffer.alloc(0))).toBe(false);
   });
 
   it('keeps the migration mirror byte-identical, sealed key and hard-stop door inside', () => {

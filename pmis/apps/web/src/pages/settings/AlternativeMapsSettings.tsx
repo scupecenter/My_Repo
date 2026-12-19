@@ -20,12 +20,13 @@ export function AlternativeMapsSettings({ can }: { can: boolean }) {
   const [keyInput, setKeyInput] = useState('');
   const [clearKey, setClearKey] = useState(false);
   const [open, setOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const v = f ?? saved;
   const dirty = f !== null || keyInput.trim() !== '' || clearKey;
   const urlBad = [v.geocode_base_url, v.route_base_url].some((u) => u !== '' && !/^https:\/\/[^\s]+$/.test(u))
     || (v.tile_url_template !== '' && (!/^https:\/\/[^\s]+$/.test(v.tile_url_template) || !v.tile_url_template.includes('{z}') || !v.tile_url_template.includes('{x}') || !v.tile_url_template.includes('{y}')));
   const needsAddress = v.enabled && v.geocode_base_url === '' && v.route_base_url === '' && v.tile_url_template === '';
-  const bad = urlBad || needsAddress || v.cap_monthly < 0;
+  const bad = urlBad || needsAddress || !Number.isInteger(v.cap_monthly) || v.cap_monthly < 0 || v.cap_monthly > 10000000;
   const field = (label: string, testid: string, value: string, onChange: (x: string) => void, placeholder = '', opts: { trim?: boolean; dir?: string; max?: number } = {}) => (
     <label className="block text-sm">
       <span className="font-semibold">{label}</span>
@@ -97,18 +98,20 @@ export function AlternativeMapsSettings({ can }: { can: boolean }) {
         )}
         {test.isError && <span role="alert" className="text-xs text-lateInk" data-testid="maps-alt-test-error">{errText(test.error, t)}</span>}
         <button type="button" className="btn btn-accent" data-testid="maps-alt-save" disabled={!can || !dirty || bad || !q.data}
-          onClick={() => setOpen(true)}>{t('common.save')}</button>
+          onClick={() => { setDeleting(false); setOpen(true); }}>{t('common.save')}</button>
         <button type="button" className="btn" data-testid="maps-alt-discard" disabled={!dirty}
-          onClick={() => { setF(null); setKeyInput(''); setClearKey(false); }}>{t('common.cancel')}</button>
+          onClick={() => { setF(null); setKeyInput(''); setClearKey(false); setDeleting(false); }}>{t('common.cancel')}</button>
         <button type="button" className="btn" data-testid="maps-alt-delete" disabled={!can || !q.data || (!saved.enabled && !saved.key_configured && saved.provider_name === '' && saved.geocode_base_url === '' && saved.route_base_url === '' && saved.tile_url_template === '')}
-          onClick={() => { setF({ ...ALT_OFF, version: saved.version }); setKeyInput(''); setClearKey(false); setOpen(true); }}>{t('maps.alt_delete')}</button>
+          onClick={() => { setDeleting(true); setF({ ...ALT_OFF, version: saved.version }); setKeyInput(''); setClearKey(false); setOpen(true); }}>{t('maps.alt_delete')}</button>
       </div>
       {save.isError && <p role="alert" className="text-xs text-lateInk" data-testid="maps-alt-save-error">{errText(save.error, t)}</p>}
       {open && (
-        <FormDialog open onClose={() => setOpen(false)} testid="maps-alt-dialog" title={t('maps.alt_title')} busy={save.isPending}
+        <FormDialog open onClose={() => { setOpen(false); setDeleting(false); }} testid="maps-alt-dialog" title={t('maps.alt_title')} busy={save.isPending}
           error={save.isError ? errText(save.error, t) : null}
           onSubmit={async (reason) => {
-            const deleting = v.enabled === false && v.geocode_base_url === '' && v.route_base_url === '' && v.tile_url_template === '' && keyInput.trim() === '';
+            // Delete is only the explicit delete button: disabling the provider and
+            // clearing its addresses by hand saves that state and keeps name, cap
+            // and the sealed key, it never silently deletes the whole provider.
             try {
               await save.mutateAsync({
                 enabled: v.enabled, provider_name: v.provider_name.trim(), geocode_base_url: v.geocode_base_url,
@@ -118,7 +121,7 @@ export function AlternativeMapsSettings({ can }: { can: boolean }) {
                 reason, version: saved.version,
               });
             } catch { return; }
-            toast(t('settings.audited')); setOpen(false); setF(null); setKeyInput(''); setClearKey(false);
+            toast(t('settings.audited')); setOpen(false); setDeleting(false); setF(null); setKeyInput(''); setClearKey(false);
           }} />
       )}
     </div>

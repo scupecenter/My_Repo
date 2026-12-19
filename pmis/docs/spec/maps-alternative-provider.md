@@ -17,7 +17,10 @@
   `GET|PUT /settings/map-alternative-provider` plus
   `POST /settings/map-alternative-provider/test` for the admin. The test makes
   one real call to every configured service (geocoding, routes, tiles) with the
-  entered or stored values and returns `ok`, `detail` and a per-service
+  entered or stored values (the stored sealed key is sent only to the stored
+  addresses; a different entered address is tested with the entered key or no
+  key, so the test can never steer the sealed key to another host) and returns
+  `ok`, `detail` and a per-service
   `services` list; a service with no address is not tested.
 - **Consumption**: while the provider is enabled, the screens actually use it:
   SiteMap draws its tiles as the first base (named by the editable provider
