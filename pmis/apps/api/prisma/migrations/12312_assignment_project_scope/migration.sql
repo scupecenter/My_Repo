@@ -219,4 +219,20 @@ BEGIN
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_identity_owner', f);
   END LOOP;
 END $$;
-GRANT SELECT ON user_role_assignment_projects, projects TO pmis_identity_owner;
+GRANT SELECT, INSERT, UPDATE, DELETE ON user_role_assignment_projects TO pmis_identity_owner;
+GRANT SELECT ON projects TO pmis_identity_owner;
+
+-- Identity child like user_role_assignment_regions/modules: no RLS by design
+-- (0003_region_rls), classified in tools/rls-allowlist.txt and the
+-- public-execute gate; writes only through the idm_* doors above, guarded by
+-- the same backstop trigger and app-role revokes as its siblings.
+CREATE TRIGGER a_idm_backstop BEFORE INSERT OR UPDATE OR DELETE ON user_role_assignment_projects
+  FOR EACH ROW EXECUTE FUNCTION idm_backstop();
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_role_assignment_projects FROM sham_app';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_role_assignment_projects FROM pmis_app';
+  END IF;
+END $$;
