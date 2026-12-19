@@ -71,6 +71,37 @@ describe("project scope in the database (12312)", () => {
     await db.query(`SELECT set_config('app.user_id', '', false)`);
   });
 
+  it("advisor door respects an enforced project scope: named for A only, refused for B in the same region", async () => {
+    const role = (await db.query(`SELECT id FROM roles WHERE code = 'FIN_ADVISOR'`)).rows[0]?.id;
+    if (!role) return;
+    const advisor = await makeUser(db, { assigned: false, status: "active" });
+    const tag = Date.now().toString(36).toUpperCase();
+    const projA = (await db.query(`INSERT INTO projects (code, name_en, region_id) VALUES ($1, 'scope A', 1) RETURNING id`, [`SA${tag}`])).rows[0].id;
+    const projB = (await db.query(`INSERT INTO projects (code, name_en, region_id) VALUES ($1, 'scope B', 1) RETURNING id`, [`SB${tag}`])).rows[0].id;
+    try {
+      await db.query("BEGIN");
+      const aid = (await db.query(
+        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, project_scope_enforced, valid_from)
+         VALUES ($1, $2, 'view', true, true, now() - interval '1 day') RETURNING id`,
+        [advisor.id, role],
+      )).rows[0].id;
+      await db.query(`INSERT INTO user_role_assignment_modules (assignment_id, module_key) VALUES ($1, 'financial_advances')`, [aid]);
+      await db.query(`INSERT INTO user_role_assignment_projects (assignment_id, project_id) VALUES ($1, $2)`, [aid, projA]);
+      await db.query("COMMIT");
+      const idsA = (await db.query(`SELECT pmo_financial_advisor_ids($1::uuid) AS id`, [projA])).rows.map((x) => x.id);
+      const idsB = (await db.query(`SELECT pmo_financial_advisor_ids($1::uuid) AS id`, [projB])).rows.map((x) => x.id);
+      expect(idsA).toContain(advisor.id);
+      expect(idsB).not.toContain(advisor.id);
+      await expect(db.query(`SELECT pmo_assert_financial_advisor($1::uuid, $2::uuid)`, [advisor.id, projB])).rejects.toThrow(
+        /only the PMO Financial Advisor for this project/,
+      );
+    } finally {
+      await db.query(`DELETE FROM user_role_assignments WHERE user_id = $1`, [advisor.id]);
+      await db.query(`DELETE FROM users WHERE id = $1`, [advisor.id]);
+      await db.query(`DELETE FROM projects WHERE id = ANY($1::uuid[])`, [[projA, projB]]);
+    }
+  });
+
   it("all_projects is refused for a non-PMO position in the database", async () => {
     const role = (await db.query(`SELECT id FROM roles WHERE code = 'SITE_ENG' LIMIT 1`)).rows[0];
     if (!role) return; // catalogue renamed: the guard is covered by the migration contract below

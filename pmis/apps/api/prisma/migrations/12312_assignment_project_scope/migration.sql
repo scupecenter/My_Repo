@@ -229,10 +229,111 @@ GRANT SELECT ON projects TO pmis_identity_owner;
 CREATE TRIGGER a_idm_backstop BEFORE INSERT OR UPDATE OR DELETE ON user_role_assignment_projects
   FOR EACH ROW EXECUTE FUNCTION idm_backstop();
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_role_assignment_projects FROM sham_app';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_role_assignment_projects FROM sham_app, pmis_app';
   END IF;
+END $$;
+
+-- The definer doors above were created by the migration role and handed to
+-- pmis_identity_owner, so the default-privileges revoke (0002) never applied
+-- to them: revoke PUBLIC explicitly (0008 pattern) and grant EXECUTE only to
+-- the app role for the doors the API calls. The app_assert_* helpers stay
+-- internal to the identity owner (called from idm_assign/idm_update_assignment).
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'app_actor_project_filter(text,"PermissionAction")','app_project_visible(uuid,text,"PermissionAction")',
+    'app_assert_all_projects_role(uuid,boolean)','app_assert_project_grant_within_actor(boolean,uuid[],"PermissionAction")',
+    'idm_assign(uuid,uuid,"PermissionLevel","TeamKind",timestamptz,timestamptz,boolean,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
+    'idm_update_assignment(uuid,"PermissionLevel","TeamKind",timestamptz,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
+    'app_resolve_project_ids(uuid)'
+  ] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+  END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_role_assignment_projects FROM pmis_app';
+    FOREACH f IN ARRAY ARRAY[
+      'app_actor_project_filter(text,"PermissionAction")','app_project_visible(uuid,text,"PermissionAction")',
+      'idm_assign(uuid,uuid,"PermissionLevel","TeamKind",timestamptz,timestamptz,boolean,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
+      'idm_update_assignment(uuid,"PermissionLevel","TeamKind",timestamptz,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
+      'app_resolve_project_ids(uuid)'
+    ] LOOP
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END LOOP;
+  END IF;
+END $$;
+
+-- The Financial Advisor project door (1221) also respects an enforced
+-- project scope: an advisor assignment named for project A only is not a
+-- disbursement holder for project B even when its region scope covers B.
+-- Assignments whose project scope was never set through the idm doors keep
+-- the 1221 region rule (no silent retroactive loss, no widening either).
+CREATE OR REPLACE FUNCTION pmo_financial_advisor_ids(p_project uuid) RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT DISTINCT a.user_id FROM public.user_role_assignments a
+  JOIN public.roles r ON r.id = a.role_id
+  JOIN public.users u ON u.id = a.user_id AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass
+  JOIN public.projects p ON p.id = p_project
+  WHERE r.code = 'FIN_ADVISOR' AND r.is_active AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+    AND (a.all_regions OR EXISTS (SELECT 1 FROM public.user_role_assignment_regions rg
+                                   WHERE rg.assignment_id = a.id AND rg.region_id = p.region_id))
+    AND (a.all_modules OR EXISTS (SELECT 1 FROM public.user_role_assignment_modules m
+                                   WHERE m.assignment_id = a.id AND m.module_key = 'financial_advances'))
+    AND (NOT a.project_scope_enforced OR a.all_projects
+         OR EXISTS (SELECT 1 FROM public.user_role_assignment_projects ap
+                     WHERE ap.assignment_id = a.id AND ap.project_id = p_project))
+$$;
+REVOKE ALL ON FUNCTION pmo_financial_advisor_ids(uuid) FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    ALTER FUNCTION public.pmo_financial_advisor_ids(uuid) OWNER TO pmis_definer;
+    GRANT EXECUTE ON FUNCTION public.pmo_financial_advisor_ids(uuid) TO pmis_definer;
+    GRANT SELECT ON public.user_role_assignment_projects TO pmis_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT EXECUTE ON FUNCTION public.pmo_financial_advisor_ids(uuid) TO sham_definer;
+    GRANT SELECT ON public.user_role_assignment_projects TO sham_definer;
+  END IF;
+END $$;
+
+-- Data reset classification (0151 pattern): without a decision row the
+-- coverage guard of data_reset_core refuses every reset. The project rows
+-- follow their assignment: KEEP unless the roles part is chosen, then
+-- deleted with the other assignment children. The stored function texts are
+-- patched in place (idempotent, anchor exactly once), never rebuilt.
+DO $$
+DECLARE def text; anchor text; n int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''user_role_assignment_projects''' IN def) = 0 THEN
+    anchor := '(''user_role_assignment_profiles'', ''optional'', ''roles'', ''ARRAY[''''roles'''']''),';
+    n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF n <> 1 THEN RAISE EXCEPTION '12312: data_reset_plan profiles anchor found % times, expected exactly 1', n; END IF;
+    def := replace(def, anchor, anchor || '
+    (''user_role_assignment_projects'', ''optional'', ''roles'', ''ARRAY[''''roles'''']''),');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''user_role_assignment_projects''' IN def) = 0 THEN
+    anchor := '''user_role_assignment_modules'', ''user_role_assignment_profiles'',';
+    n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF n <> 1 THEN RAISE EXCEPTION '12312: data_reset_core ident anchor found % times, expected exactly 1', n; END IF;
+    def := replace(def, anchor, anchor || ' ''user_role_assignment_projects'',');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.idm_data_reset_identity(text[],uuid[])'::regprocedure);
+  IF position('user_role_assignment_projects' IN def) = 0 THEN
+    anchor := 'DELETE FROM public.user_role_assignment_modules;';
+    n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF n <> 1 THEN RAISE EXCEPTION '12312: idm_data_reset_identity anchor found % times, expected exactly 1', n; END IF;
+    def := replace(def, anchor, anchor || '
+    DELETE FROM public.user_role_assignment_projects;');
+    EXECUTE def;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.user_role_assignment_projects TO pmis_reset_owner;
   END IF;
 END $$;
