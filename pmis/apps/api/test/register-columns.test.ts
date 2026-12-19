@@ -474,6 +474,23 @@ describe('prefill from the latest record of the site (0776, B3)', () => {
     const r = await rec({ pr_no: `GP-${Date.now()}`, request_date: '2026-01-05' });
     expect((r.data as Record<string, unknown>).c_pfl_text).toBeUndefined();
   });
+  it('seeds the reference-like columns on and nothing else; the door still overrides a seeded column (9624, C3-09)', async () => {
+    // the seeded set is exactly the reference-like types: no other type is flagged anywhere
+    const bad = await q<{ code: string }>(db, `SELECT register_key || '.' || code AS code FROM register_fields WHERE prefill_from_last AND field_type NOT IN ('external_team', 'list', 'list_code', 'multi_site', 'warehouse_item')`);
+    expect(bad).toEqual([]);
+    // seeded on: a team column (0776), a list column, a multi-value list column and a linked-sites column
+    const on = await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE (register_key, code) IN (('procurement', 'team_id'), ('contractors', 'company_type'), ('contract_boq', 'package'), ('meetings', 'linked_site_ids'))`);
+    expect(on.map((r) => r.ok)).toEqual([true, true, true, true]);
+    // seeded off: a file, a child list, a multi-user and a user column stay off
+    const off = await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE (register_key, code) IN (('meetings', 'minutes_file'), ('meetings', 'action_items_list'), ('meetings', 'attendee_users'), ('meetings', 'organiser'))`);
+    expect(off.map((r) => r.ok)).toEqual([false, false, false, false]);
+    // the door still overrides a seeded column: an admin switches it off and back on
+    const door = (enabled: boolean) => admin.api.call('put', '/registers/contractors/fields/company_type/prefill-from-last', { enabled, reason: REASON });
+    expect((await door(false)).status, 'door off').toBe(200);
+    expect((await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE register_key = 'contractors' AND code = 'company_type'`))[0]?.ok).toBe(false);
+    expect((await door(true)).status, 'door on').toBe(200);
+    expect((await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE register_key = 'contractors' AND code = 'company_type'`))[0]?.ok).toBe(true);
+  });
 });
 
 describe('warn about a duplicate number per column (8005, C3-19)', () => {
@@ -518,19 +535,19 @@ describe('warn about a duplicate number per column (8005, C3-19)', () => {
 describe('structure by template (0560): the Structure sheet, the proposal, the review and the approval', () => {
   const SP = '/structure-proposals';
   let second: Actor;
-  const sheetOf = async (): Promise<{ wb: Awaited<ReturnType<typeof import('./tpl-helpers').load>>; ws: import('exceljs').Worksheet }> => {
+  const sheetOf = async (): Promise<{ wb: Awaited<ReturnType<typeof import('./tpl-helpers').load>>; ws: import('./workbook').Worksheet }> => {
     const { load } = await import('./tpl-helpers');
     const dl = await downloadTemplate(admin.api, 'TPL-GECOL');
     expect(dl.status).toBe(200);
     const wb = await load(dl.buffer);
-    return { wb, ws: wb.getWorksheet('Structure') as import('exceljs').Worksheet };
+    return { wb, ws: wb.getWorksheet('Structure') as import('./workbook').Worksheet };
   };
-  const rowOf = (ws: import('exceljs').Worksheet, code: string): number => {
+  const rowOf = (ws: import('./workbook').Worksheet, code: string): number => {
     let at = 0;
     ws.eachRow((r, n) => { if (n > 1 && String(r.getCell(1).value) === code) at = n; });
     return at;
   };
-  const upload = async (wb: import('exceljs').Workbook, who: Actor = admin, reasonText = 'Rename and add from Excel') => {
+  const upload = async (wb: import('./workbook').Workbook, who: Actor = admin, reasonText = 'Rename and add from Excel') => {
     const buffer = Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer);
     const t2 = who.api.raw('post', `${SP}/upload`);
     if (who.api.csrf) t2.set('X-CSRF-Token', who.api.csrf);
@@ -697,7 +714,7 @@ describe('structure by template (0560): the Structure sheet, the proposal, the r
     // the next download carries them in the Structure sheet, and a header written as an alias passes the header check; any other name does not
     const again = await sheetOf();
     expect(String(again.ws.getCell(rowOf(again.ws, 'x_alias_col'), head['Import aliases']!).value)).toBe('Other name; Remarks');
-    const data = again.wb.getWorksheet('Data') as import('exceljs').Worksheet;
+    const data = again.wb.getWorksheet('Data') as import('./workbook').Worksheet;
     let col = 0;
     data.getRow(1).eachCell((c, n) => { if (String(c.value) === 'Alias test column') col = n; });
     expect(col).toBeGreaterThan(0);
@@ -716,3 +733,4 @@ describe('structure by template (0560): the Structure sheet, the proposal, the r
     expect(bad.body.code).toBe('template_rejected');
   });
 });
+

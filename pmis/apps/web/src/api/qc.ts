@@ -96,14 +96,6 @@ export type DocumentsQcSettings = S['DocumentsQcSettings'];
 export const useSnagSeverities = () =>
   useQuery({ queryKey: ['snag-severities'], staleTime: 300_000, queryFn: () => api.get<SnagSeverityList>('/snag-severities') });
 
-export function useSaveSnagSeverities() {
-  const qc = useQueryClient();
-  return useMutation<SnagSeverityList, ApiError, { version: number; reason: string; items: { code: string; name_en: string; name_ar?: string | null; blocks: boolean; is_active?: boolean }[] }>({
-    mutationFn: ({ version, ...body }) => api.put('/snag-severities', { version, body }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ['snag-severities'] }),
-  });
-}
-
 export const useDocumentsQcSettings = () => useQuery({ queryKey: ['documents-qc-settings'], queryFn: () => api.get<DocumentsQcSettings>('/settings/documents-qc') });
 
 export function useSaveDocumentsQcSettings() {

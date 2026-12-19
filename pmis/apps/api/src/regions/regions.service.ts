@@ -12,7 +12,7 @@ export interface RegionDto {
 }
 
 /** The contract's display codes of the seven original regions; a region added in Lists (N-109) shows its own code. Hidden regions are not listed. */
-export const REGION_CODES: Record<number, string> = { 1: 'Tripoli', 2: 'Middle', 3: 'WM', 4: 'Zawia', 5: 'Benghazi', 6: 'GM', 7: 'Sebha' };
+const REGION_CODES: Record<number, string> = { 1: 'Tripoli', 2: 'Middle', 3: 'WM', 4: 'Zawia', 5: 'Benghazi', 6: 'GM', 7: 'Sebha' };
 
 @Injectable()
 export class RegionsService {
