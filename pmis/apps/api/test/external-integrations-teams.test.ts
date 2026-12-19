@@ -1,10 +1,33 @@
 import { createHmac } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
 import { buildTeamsGraphEvent, teamsGraphMissing } from '../src/integrations/external-integrations.service';
+
+// The service reaches Microsoft through the DNS-pinned outbound transport
+// (pinnedFetch), never global fetch, so the fake Graph provider is installed
+// at that transport seam. Inactive (handler null) the real transport runs
+// unchanged, including every SSRF refusal the other tests rely on.
+const fakeGraph = vi.hoisted(() => ({
+  handler: null as null | ((url: string, method: string) => { status: number; body: string }),
+}));
+vi.mock('../src/integrations/outbound.service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/integrations/outbound.service')>();
+  return {
+    ...actual,
+    checkWebhookUrl: async (raw: string) => (fakeGraph.handler ? null : actual.checkWebhookUrl(raw)),
+    resolveWebhookUrl: async (raw: string) => (fakeGraph.handler
+      ? { target: { url: new URL(raw), host: new URL(raw).hostname, addresses: [{ address: '93.184.216.34', family: 4 as const }] } }
+      : actual.resolveWebhookUrl(raw)),
+    requestPinnedHttpsBody: async (target: { url: URL }, opts: { method: string }) => {
+      if (!fakeGraph.handler) return actual.requestPinnedHttpsBody(target as never, opts as never);
+      const r = fakeGraph.handler(target.url.toString(), opts.method);
+      return { status: r.status, body: Buffer.from(r.body, 'utf8') };
+    },
+  };
+});
 
 /** Team chat (migration 9619): off by default, admin-activated, HMAC inbound, dedup. */
 let app: NestExpressApplication;
@@ -180,14 +203,10 @@ describe('team chat integration (9619)', () => {
     expect(saved.status).toBe(200);
     expect(JSON.stringify(saved.body)).not.toContain('fake-client-secret-value');
 
-    const realFetch = globalThis.fetch;
     let channelPosts = 0;
     let tokenOk = true;
-    globalThis.fetch = (async (input: unknown, init?: { method?: string }) => {
-      const url = String(input);
-      const method = init?.method ?? 'GET';
-      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
-        { status, headers: { 'Content-Type': 'application/json' } });
+    fakeGraph.handler = (url: string, method: string) => {
+      const json = (body: unknown, status = 200) => ({ status, body: JSON.stringify(body) });
       if (new URL(url).hostname === 'login.microsoftonline.com') {
         return tokenOk ? json({ access_token: 'fake-token', expires_in: 3600 }) : json({ error: 'invalid_client' }, 401);
       }
@@ -200,13 +219,13 @@ describe('team chat integration (9619)', () => {
       if (url.includes('/events/evt-1') && method === 'PATCH') return json({ id: 'evt-1' });
       if (url.includes('/onlineMeetings?')) return json({ value: [{ id: 'om-1' }] });
       if (url.includes('/recordings')) return json({ value: [{ contentUrl: 'https://example.test/recording' }] });
-      if (url.includes('/transcripts/tr-1/content')) return new Response('WEBVTT\n\nHello minutes', { status: 200 });
+      if (url.includes('/transcripts/tr-1/content')) return { status: 200, body: 'WEBVTT\n\nHello minutes' };
       if (url.includes('/transcripts')) return json({ value: [{ id: 'tr-1', transcriptContentUrl: 'https://example.test/transcript' }] });
       if (url.includes('/attendanceRecords')) return json({ value: [{ emailAddress: 'a@example.test', role: 'Attendee', totalAttendanceInSeconds: 600 }] });
       if (url.includes('/attendanceReports')) return json({ value: [{ id: 'rep-1' }] });
       if (url.includes('/users/org%40example.test')) return json({ id: 'u-1', displayName: 'Org', userPrincipalName: 'org@example.test' });
       return json({ error: { code: 'unexpected' } }, 404);
-    }) as typeof fetch;
+    };
     try {
       const test = await api.call('post', '/settings/integrations/external/teams/test-connection', { reason });
       expect(test.status).toBe(200);
@@ -258,7 +277,7 @@ describe('team chat integration (9619)', () => {
       expect(JSON.stringify(refused.body)).not.toContain('fake-client-secret-value');
       expect(JSON.stringify(refused.body)).not.toContain('fake-token');
     } finally {
-      globalThis.fetch = realFetch;
+      fakeGraph.handler = null;
     }
   });
 
