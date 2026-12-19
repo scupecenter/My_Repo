@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 import type { AsBuiltItem, LotLevel, Page, SiteDispatch, StockLevel, StockMovement, WarehouseAssetLookup, WarehouseConfigGaps, WarehouseItem, WarehouseSerial } from './types';
 
-
 type Row = { id: string; version: number };
 type List<T> = { items: T[] };
 type Snap = { rollback: () => void };
@@ -131,7 +130,6 @@ export function useAdjustment() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
   });
 }
-
 /** A new Warehouse document by hand (POST /warehouse/movements): the server checks the type, the site, the quantities and who may create; it waits for the normal approval. */
 export type MovementType = 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn' | 'pl' | 'open' | 'adj';
 export type NewMovementBody = {
