@@ -61,6 +61,7 @@ import { Profiles } from '@/pages/Profiles';
 import { Roles } from '@/pages/Roles';
 import { UserDetailPage } from '@/pages/UserDetail';
 import { Users } from '@/pages/Users';
+import { ReportDesignerPage } from '@/pages/ReportDesigner';
 import { PackArchivePage } from '@/pages/reports/PackArchive';
 import { Pending } from '@/pages/Pending';
 import { FaviconSync } from '@/components/PublicLogo';
@@ -343,6 +344,7 @@ function staffRoutes() {
         <Route path="reports" element={<ReportBuilderPage />} />
         <Route path="reports/center" element={<ReportCenter />} />
         <Route path="reports/ai-report22" element={<AiDesign48Report22 />} />
+        <Route path="reports/designer/:reportKey" element={<ReportDesignerPage />} />
         <Route path="reports/packs" element={<PackArchivePage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="contract-lifecycle" element={<ContractLifecycle />} />
