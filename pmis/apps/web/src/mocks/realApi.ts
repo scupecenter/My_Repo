@@ -900,6 +900,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/site-merge/log'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
+  // Contract 0.15.2450 (migration 2451; apps/api: settings, warehouse): the Asset QR labels switch and the scan lookups.
+  ['get', '/settings/asset-labels-module'],
+  ['put', '/settings/asset-labels-module'],
+  ['get', '/warehouse/asset-lookup'],
+  ['get', '/warehouse/serials'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
   ['get', '/settings/nav-layout'],
   ['put', '/settings/nav-layout'],
@@ -1470,6 +1475,17 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/data-quality'],
   ['put', '/settings/data-quality'],
   ['get', '/reports/data-quality'],
+  // Contract 0.15.3550: SSCC pallet labels and scan to receive.
+  ['get', '/warehouse/inbound/sscc-settings'],
+  ['put', '/warehouse/inbound/sscc-settings'],
+  ['get', '/warehouse/inbound/receipts/:id/pallet-labels'],
+  ['post', '/warehouse/inbound/receipts/:id/pallet-labels'],
+  ['get', '/warehouse/inbound/receipts/:id/receive-progress'],
+  ['get', '/warehouse/inbound/receive-worklist'],
+  ['get', '/warehouse/inbound/pallet-find'],
+  ['put', '/warehouse/inbound/pallets/:id/sscc'],
+  ['post', '/warehouse/inbound/pallets/:id/scans'],
+  ['post', '/warehouse/inbound/pallets/:id/receive'],
   // Contract 0.15.2520: voice notes (apps/api: voice; migration 2520).
   ['get', '/voice-notes/config'],
   ['put', '/voice-notes/config'],

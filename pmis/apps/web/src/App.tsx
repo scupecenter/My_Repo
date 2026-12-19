@@ -21,6 +21,46 @@ import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
 import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
+import { MatrixPage } from '@/pages/Matrix';
+import { MyWork } from '@/pages/MyWork';
+import { DailyPlan } from '@/pages/DailyPlan';
+import { Mail } from '@/pages/mail/MailPage';
+import { Timesheet } from '@/pages/Timesheet';
+import { RegisterPage, RegisterRecordPage } from '@/pages/Register';
+import { Companies } from '@/pages/Companies';
+import { CompanyPage } from '@/pages/CompanyPage';
+import { RegisterBatch } from '@/pages/RegisterBatch';
+import { DataHubPage } from '@/pages/DataHub';
+import { ReportBuilderPage } from '@/pages/ReportBuilder';
+import { FinanceHubPage } from '@/pages/FinanceHub';
+import { CustomRegistersHub } from './pages/CustomRegistersHub';
+import { TemplatesPage } from '@/pages/Templates';
+import { LibraryForms } from '@/pages/library/Forms';
+import { LibraryTemplates } from '@/pages/library/Templates';
+import { ArchiveList, LibraryArchive } from '@/pages/library/Archive';
+import { LibraryMedia } from '@/pages/library/Media';
+import { LibraryKnowledge } from '@/pages/library/Knowledge';
+import { ReconciliationPage } from '@/pages/Reconciliation';
+import { AsBuiltItems } from '@/pages/AsBuiltItems';
+import { MenuGroup } from './pages/MenuGroup';
+import { Warehouse } from '@/pages/Warehouse';
+import { WarehouseScan } from '@/pages/WarehouseScan';
+import { WarehouseReceive } from '@/pages/WarehouseReceive';
+import { Site } from '@/pages/Site';
+import { Sites } from '@/pages/Sites';
+import { NewSite } from '@/pages/NewSite';
+import { Absence } from '@/pages/Absence';
+import { AnnouncementResults } from '@/pages/AnnouncementResults';
+import { Announcements } from '@/pages/Announcements';
+import { Messages } from '@/pages/Messages';
+import { Delegation } from '@/pages/Delegation';
+import { Groups } from '@/pages/Groups';
+import { MyLabels } from '@/pages/MyLabels';
+import { Assignments } from '@/pages/Assignments';
+import { Profiles } from '@/pages/Profiles';
+import { Roles } from '@/pages/Roles';
+import { UserDetailPage } from '@/pages/UserDetail';
+import { Users } from '@/pages/Users';
 import { ReportDesignerPage } from '@/pages/ReportDesigner';
 import { PackArchivePage } from '@/pages/reports/PackArchive';
 import { Pending } from '@/pages/Pending';
@@ -295,6 +335,9 @@ function staffRoutes() {
         {/* V5: a record on its own page (the person chose so in Settings > Screens > Records) */}
         <Route path="registers/:key/records/:id" element={<RegisterRecordPage />} />
         <Route path="warehouse" element={<Warehouse />} />
+        <Route path="warehouse/scan/:code" element={<WarehouseScan />} />
+        <Route path="warehouse/receive" element={<WarehouseReceive />} />
+        <Route path="warehouse/pallet/:code" element={<WarehouseReceive />} />
         <Route path="as-built/items" element={<AsBuiltItems />} />
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />

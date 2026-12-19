@@ -1,3 +1,4 @@
+import { resetWhSsccMock } from '@/mocks/handlers.whSscc';
 import { resetVoiceMock } from '@/mocks/handlers.voice';
 import '@testing-library/jest-dom/vitest';
 import { afterAll, afterEach, beforeAll } from 'vitest';
@@ -52,5 +53,5 @@ beforeAll(async () => {
     return send(input, { ...init, body: native });
   };
 });
-afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); resetVoiceMock(); localStorage.clear(); sessionStorage.clear(); });
+afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); resetVoiceMock(); resetWhSsccMock(); localStorage.clear(); sessionStorage.clear(); });
 afterAll(() => server.close());

@@ -252,6 +252,8 @@ import { TeamScopeMatchService } from './settings/team-scope-match.service';
 import { GecolOrderWarningsController } from './settings/gecol-order-warnings.controller';
 import { GecolOrderWarningsService } from './settings/gecol-order-warnings.service';
 import { ImportsSettingsController } from './settings/imports-settings.controller';
+import { AssetLabelsSettingsController } from './settings/asset-labels-settings.controller';
+import { AssetLabelsSettingsService } from './settings/asset-labels-settings.service';
 import { TemplateNoticeSettingsController } from './settings/template-notice-settings.controller';
 import { TemplateNoticeSettingsService } from './settings/template-notice-settings.service';
 import { KanbanController } from './kanban/kanban.controller';
@@ -327,6 +329,8 @@ import { WhInboundController } from './warehouse-inbound/wh-inbound.controller';
 import { WhInboundService } from './warehouse-inbound/wh-inbound.service';
 import { WhPackingController } from './warehouse-inbound/wh-packing.controller';
 import { WhPackingService } from './warehouse-inbound/wh-packing.service';
+import { WhSsccController } from './warehouse-inbound/wh-sscc.controller';
+import { WhSsccService } from './warehouse-inbound/wh-sscc.service';
 import { MediaService } from './media/media.service';
 import { MediaAnnotationsController } from './media/media-annotations.controller';
 import { MediaAnnotationsService } from './media/media-annotations.service';
@@ -553,6 +557,7 @@ GuestAccessController,
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       WhInboundController, // 0.15.3240 (own line)
       WhPackingController, // 0.15.3250 (own line)
+      WhSsccController, // 0.15.3550 (own line)
       VoiceController, // 0.15.2520 (own line)
       MediaAnnotationsController, // 0.15.4266 (FT-13 proofing)
       MediaGeoController, // 0.15.539 (own line)
@@ -595,6 +600,7 @@ GuestAccessController,
       SchedulesController, // 0.15.2772 (own line)
       PasskeySettingController, PasskeyController, // S4
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
+      AssetLabelsSettingsController,
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
       ClientErrorsController, // 9113 Report2 opportunity 5
@@ -687,6 +693,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       MediaService, // 0.15.292
       WhInboundService, // 0.15.3240 (own line)
       WhPackingService, // 0.15.3250 (own line)
+      WhSsccService, // 0.15.3550 (own line)
       MediaAnnotationsService, // 0.15.4266
       GeoService, // 0.15.539 (own line)
       DataQualityService, HubService, // 0.15.538 + engines-hub completion
@@ -724,6 +731,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       MeetingCarryService, // 0.15.6021 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
+      AssetLabelsSettingsService,
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
       PmoDemandService, // PMO-02 (9612)

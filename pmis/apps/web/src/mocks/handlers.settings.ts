@@ -747,6 +747,8 @@ export function cleanNavLayout(raw: unknown): { layout: unknown; errors: { path:
 /** 0.14.6: imports.async_rows (a store saved before 0.14.6 starts from the seed). */
 const IM = () => (C().imports ??= initCfg().imports);
 const TN = { enabled: true, days: 14, version: 1, updated_at: null as string | null };
+const ALB = { enabled: false, version: 1, updated_at: null as string | null };
+const assetLabelsView = () => ({ enabled: ALB.enabled, updated_at: ALB.updated_at, updated_by: null, version: ALB.version, can_edit: isAdmin() });
 const tplNoticeView = () => ({ enabled: TN.enabled, days: TN.days, default_days: 14, min: 1, max: 365, updated_at: TN.updated_at, updated_by: null, version: TN.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
 const importsView = () => {
   const c = IM();
@@ -1500,6 +1502,27 @@ export const settingsHandlers = [
   // ------------------------------------------------------------------ warehouse packs and pallets (contract 0.15.3250)
   http.get(`${B}/warehouse/inbound/packing-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whpView(), tag(whpState.version)); }),
   http.put(`${B}/warehouse/inbound/packing-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whpState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; retro_serials?: boolean; pallet_types?: string[]; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (typeof b.retro_serials !== 'boolean') errs.push({ path: '/retro_serials', code: 'invalid' });
+    if (!Array.isArray(b.pallet_types)) errs.push({ path: '/pallet_types', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    whpState = { version: whpState.version + 1, enabled: b.enabled!, retro_serials: b.retro_serials!, pallet_types: b.pallet_types! };
+    return HttpResponse.json(whpView(), tag(whpState.version));
+  }),
+  http.get(`${B}/warehouse/inbound/shipments`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  // ------------------------------------------------------------------ warehouse inbound shipment data (contract 0.15.3240)
+  http.get(`${B}/warehouse/inbound/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whiView(), tag(whiState.version)); }),
+  http.put(`${B}/warehouse/inbound/settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whiState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; required?: string[]; reason?: string };
   // ------------------------------------------------------------------ warehouse inbound shipment data (contract 0.15.3240)
   http.get(`${B}/warehouse/inbound/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whiView(), tag(whiState.version)); }),
     const p = ver(request, whpState.version); if (p) return p;
@@ -1521,6 +1544,8 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     whiState = { version: whiState.version + 1, enabled: b.enabled!, required: b.required! };
     return HttpResponse.json(whiView(), tag(whiState.version));
+  }),
+  http.get(`${B}/warehouse/inbound/report`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: whiState.enabled, required: whiState.required, total: 0, incomplete: 0, items: [] }); }),
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
   http.get(`${B}/warehouse/inbound/report`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: whiState.enabled, required: whiState.required, total: 0, incomplete: 0, items: [] }); }),
   http.get(`${B}/engines/search/corpora`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),
@@ -2581,6 +2606,19 @@ export const settingsHandlers = [
     return HttpResponse.json(tplNoticeView(), tag(TN.version));
   }),
 
+  // ------------------------------------------------------------------ 0.15.2450 (N-128): the Asset QR labels module switch
+  http.get(`${B}/settings/asset-labels-module`, () => { const g = guard(); if (g) return g; return HttpResponse.json(assetLabelsView(), tag(ALB.version)); }),
+  http.put(`${B}/settings/asset-labels-module`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, ALB.version); if (p) return p;
+    const b = await body<{ enabled?: unknown; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (errs.length) return fields(...errs);
+    Object.assign(ALB, { enabled: b.enabled as boolean, version: ALB.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(assetLabelsView(), tag(ALB.version));
 
   // ------------------------------------------------------------------ 0.15.10860: Settings, Client Setup (client branding + trial period)
   http.get(`${B}/settings/client-setup`, () => { const g = guard(); if (g) return g; const j = clientSetupView(); return HttpResponse.json(j, tag(j.branding.version + j.trial.version)); }),

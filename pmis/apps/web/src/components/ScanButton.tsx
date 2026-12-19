@@ -33,7 +33,13 @@ export function ScanButton({ onScan, testId = 'scan', label }: { onScan: (value:
           if (stop) return;
           try {
             const hit = (await det.detect(v))[0]?.rawValue?.trim();
-            if (hit) { onScan(hit.slice(0, 200)); setOpen(false); return; }
+            if (hit) {
+              if (stayOpen) {
+                // N-128: counting scans one unit after another; the dialog stays open and the same code is not handed twice within 1.5s.
+                const now = Date.now();
+                if (hit !== last.current.v || now - last.current.at > 1500) { last.current = { v: hit, at: now }; onScan(hit.slice(0, 200)); }
+              } else { onScan(hit.slice(0, 200)); setOpen(false); return; }
+            }
           } catch { /* a frame that cannot be read is skipped */ }
           timer = window.setTimeout(() => void tick(), 250);
         };

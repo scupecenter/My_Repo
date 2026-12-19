@@ -337,6 +337,8 @@ describe('hybrid mode list', () => {
       'GET /import-intake', 'POST /import-intake/stage', 'POST /import-intake/decide',
       'GET /notifications', 'POST /notifications/read-all', 'POST /notifications/:id/read',
       'GET /warehouse/inbound/settings', 'PUT /warehouse/inbound/settings', 'GET /warehouse/inbound/report',
+      'GET /settings/asset-labels-module', 'PUT /settings/asset-labels-module', 'GET /warehouse/asset-lookup', 'GET /warehouse/serials', 'GET /warehouse/inbound/sscc-settings', 'PUT /warehouse/inbound/sscc-settings', 'GET /warehouse/inbound/receipts/:id/pallet-labels',
+      'POST /warehouse/inbound/receipts/:id/pallet-labels', 'GET /warehouse/inbound/receipts/:id/receive-progress', 'GET /warehouse/inbound/receive-worklist', 'GET /warehouse/inbound/pallet-find', 'PUT /warehouse/inbound/pallets/:id/sscc', 'POST /warehouse/inbound/pallets/:id/scans', 'POST /warehouse/inbound/pallets/:id/receive',
       'GET /warehouse/inbound/packing-settings', 'PUT /warehouse/inbound/packing-settings', 'GET /warehouse/inbound/shipments', 'GET /warehouse/inbound/shipments/:entity_id', 'GET /warehouse/inbound/packing-problems', 'GET /warehouse/items/:id/variants', 'PUT /warehouse/items/:id/variants', 'GET /warehouse/item-lookup',
       'POST /notifications/:id/unread', 'POST /notifications/:id/snooze', 'GET /me/follows',
       'PUT /sites/:id/follow', 'DELETE /sites/:id/follow', 'PUT /registers/:key/records/:id/follow',

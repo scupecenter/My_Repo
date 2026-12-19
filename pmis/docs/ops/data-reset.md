@@ -844,6 +844,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | warehouse_site_qty | Stock per site. |
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
+| wh_pallets, wh_pallet_scans | Pallet codes and receive scans of a receipt (migration 3550); they go with the warehouse movements. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
