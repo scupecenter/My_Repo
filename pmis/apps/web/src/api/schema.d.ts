@@ -11021,8 +11021,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The kinds of record that other records point at (0.15.921)
-         * @description 0.15.921 (FR-1). One catalogue for the polymorphic references: per kind the names, the permission module that governs reading it, where it opens (`href_template`, `{id}` and `{site_id}`), whether the related-records panel supports it, the active flag and the order. Holds no records. Anyone signed in reads it.
+         * The kinds of record that other records point at (0.15.4939)
+         * @description 0.15.4939 (FR-1). One catalogue for the polymorphic references: per kind the names, the permission module that governs reading it, where it opens (`href_template`, `{id}` and `{site_id}`), whether the related-records panel supports it, the active flag and the order. Holds no records. Anyone signed in reads it.
          */
         get: operations["listEntityKinds"];
         put?: never;
@@ -11048,7 +11048,7 @@ export interface paths {
         head?: never;
         /**
          * Edit the name, active flag or order of an entity kind (reason, If-Match, audited)
-         * @description 0.15.921 (FR-1). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, expressions and module are code. A kind is hidden with `is_active` false, never deleted. 404 for an unknown kind. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+         * @description 0.15.4939 (FR-1). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, expressions and module are code. A kind is hidden with `is_active` false, never deleted. 404 for an unknown kind. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
          */
         patch: operations["patchEntityKind"];
         trace?: never;
@@ -33170,9 +33170,9 @@ export interface components {
             value?: components["schemas"]["FilterValue"] | components["schemas"]["FilterValue"][] | null;
         };
         /** @enum {string} */
-        FilterOperator: "is" | "is_not" | "in" | "not_in" | "contains" | "not_contains" | "empty" | "not_empty" | "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "between" | "before" | "after" | "in_last_days" | "in_next_days" | "linked" | "not_linked";
+        FilterOperator: "is" | "is_not" | "in" | "not_in" | "contains" | "not_contains" | "empty" | "not_empty" | "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "between" | "before" | "after" | "in_last_days" | "in_next_days";
         /** @enum {string} */
-        FilterFieldType: "text" | "enum" | "number" | "date" | "bool" | "link";
+        FilterFieldType: "text" | "enum" | "number" | "date" | "bool";
         FilterField: {
             /** @description Built-in key, `f:<code>` (register field), `c:<code>` (site custom field), `ms:<STAGE>` (approved milestone date) or, on `site360-<menu>` (0.15.45), `m:<ord>` (a Master column of the menu). */
             key: string;
