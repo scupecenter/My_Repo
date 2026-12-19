@@ -106,6 +106,32 @@ describe('off by default', () => {
     const audit = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'passkeys_update' AND entity_id = 'security.passkeys'`);
     expect(audit.rows[0].n).toBeGreaterThanOrEqual(2);
   });
+
+  it('the whole setting deletes (9634): reads as never set, no resurrection, second delete 409, audited', async () => {
+    const plain = new Api(app);
+    const u = await makeUser(db, { assigned: true });
+    await plain.login(u.email, u.password);
+    await plain.stepUp(u.password);
+    const tag0 = etag(await admin.api.call('get', '/settings/passkeys'));
+    const saved = await admin.api.call('put', '/settings/passkeys', { enabled: false, base_url: 'https://passkeys.example.test', reason: REASON }, { 'If-Match': tag0 });
+    expect(saved.status).toBe(200);
+    expect(saved.body.base_url).toBe('https://passkeys.example.test');
+    expect((await admin.api.call('delete', '/settings/passkeys', { reason: REASON })).status).toBe(428);
+    expect([401, 403]).toContain((await plain.call('delete', '/settings/passkeys', { reason: REASON }, { 'If-Match': etag(saved) })).status);
+    const gone = await admin.api.call('delete', '/settings/passkeys', { reason: REASON }, { 'If-Match': etag(saved) });
+    expect(gone.status).toBe(200);
+    expect(gone.body).toMatchObject({ enabled: false, base_url: null, updated_at: null, effective_base_url: BASE, base_url_source: 'env' });
+    const read = await admin.api.call('get', '/settings/passkeys');
+    expect(read.body).toMatchObject({ enabled: false, base_url: null, updated_at: null });
+    expect((await admin.api.call('delete', '/settings/passkeys', { reason: REASON }, { 'If-Match': etag(read) })).status).toBe(409);
+    const audit = await db.query(`SELECT before FROM audit_log WHERE action = 'passkeys_delete' AND entity_id = 'security.passkeys' ORDER BY id DESC LIMIT 1`);
+    expect(audit.rows[0].before).toMatchObject({ base_url: 'https://passkeys.example.test' });
+    // a fresh explicit save recreates it; the deleted address stays gone
+    expect((await setting(true)).status).toBe(200);
+    const back = await admin.api.call('get', '/settings/passkeys');
+    expect(back.body).toMatchObject({ enabled: true, base_url: null });
+    expect((await setting(false)).status).toBe(200);
+  });
 });
 
 describe('with passkeys on', () => {

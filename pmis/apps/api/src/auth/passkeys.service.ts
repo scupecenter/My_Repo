@@ -26,6 +26,7 @@ const putBody = z.object({ enabled: z.boolean(), reason, base_url: z.string().ma
 const verifyBody = z.object({ label: z.string().trim().min(1).max(80), response: assertion }).strict();
 export const passkeySignInBody = z.object({ response: assertion }).strict();
 const revokeBody = z.object({ reason }).strict();
+const deleteBody = z.object({ reason }).strict();
 
 export interface PasskeySettingDto { enabled: boolean; ready: boolean; not_ready_reason: 'disabled' | 'base_url_missing' | 'base_url_not_https' | null; not_ready_detail_en: string | null; not_ready_detail_ar: string | null; updated_at: string | null; updated_by: unknown; version: number; can_edit: boolean;
   /** The address stored in the setting (security.passkeys), or null when none is stored. */ base_url: string | null;
@@ -383,6 +384,23 @@ export class PasskeyService {
     await this.db.tx.$queryRaw(Prisma.sql`SELECT passkey_test_audit(${result.ok}::boolean, ${result.reason}::text,
       ${result.base_url}::text, ${result.http_status}::int, ${result.webauthn_discovery}::text, ${result.detail_en}::text) AS r`);
     return result;
+  }
+
+  /**
+   * DELETE /settings/passkeys (migration 9634): the whole setting deleted — switch and stored address
+   * together, the row itself — so the setting reads as never set (off, no stored address) and the deleted
+   * address does not come back. System Admin (repeated in the database door), reason, step-up, If-Match,
+   * audited passkeys_delete; deleting when nothing is set is 409. Registered passkeys are kept.
+   */
+  async deleteSetting(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<PasskeySettingDto> {
+    const b = parse(deleteBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    const wait = await this.limiter.hit(`passkey-setting:${auth.user.id}`, SETTING_PER_MINUTE);
+    if (wait) throw problems.rateLimited(wait);
+    await this.stepUp.require(auth);
+    const rows = await this.db.tx.$queryRaw<{ r: Omit<PasskeySettingDto, 'ready' | 'not_ready_reason' | 'not_ready_detail_en' | 'not_ready_detail_ar' | 'effective_base_url' | 'base_url_source' | 'env_base_url'> }[]>(
+      Prisma.sql`SELECT admin_delete_passkeys(${b.reason}::text, ${etag}::int) AS r`);
+    return withEffectiveBaseUrl(rows[0]!.r, this.config.appBaseUrl);
   }
 
   /** POST /users/{id}/passkeys/revoke: every passkey of one account (lost device). The authenticator code keeps working. */

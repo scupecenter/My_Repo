@@ -20,14 +20,19 @@
 --      check in the database, so a view-only delegate can neither run the probe through the API nor record one.
 --      The probe itself is pinned to the checked public addresses with a capped body, and a localhost address
 --      is refused in production (API side, passkeys.service).
---   6. No table, no trigger, no permission key, no role change. The guarded-key triggers of 0294 already cover the key; the guard checks the admin
+--   6. admin_delete_passkeys(): the whole setting deleted (the row itself, switch and stored address together),
+--      System Admin, reason and If-Match, audited passkeys_delete with the value before. The setting then reads
+--      as never set (off, no stored address, updated_at null) and the deleted address does not come back; only a
+--      fresh explicit save through admin_set_passkeys creates the row again. Deleting when nothing is set is
+--      refused (invalid_transition). Registered passkeys are rows of their own and are kept, as when turning off.
+--   7. No table, no trigger, no permission key, no role change. The guarded-key triggers of 0294 already cover the key; the guard checks the admin
 --      path only, never the value shape (0072). No data-reset change: no new table, and the setting row is already covered by the reset of the
 --      settings table. The mail links keep reading APP_BASE_URL from the server environment only: this setting feeds the passkey relying party alone.
 --
 -- Function rules: SECURITY DEFINER, search_path = pg_catalog, public, pg_temp, EXECUTE revoked from PUBLIC.
 SELECT set_config('app.region_ids', '*', true);
 
-GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE, DELETE ON settings TO pmis_definer;
 
 -- The stored address, when the row has none yet (0294 seeded {"enabled": false}).
 UPDATE public.settings SET value = value || '{"base_url": null}'::jsonb
@@ -136,11 +141,34 @@ BEGIN
   RETURN jsonb_build_object('ok', true);
 END $$;
 
+-- Whole-setting delete: the row itself goes (switch and stored address together), so nothing deleted can
+-- resurrect; the setting reads as never set afterwards. System Admin only, reason, If-Match, audited.
+CREATE OR REPLACE FUNCTION admin_delete_passkeys(p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT coalesce(public.app_actor_is_system_admin(), false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin changes passkeys.'));
+  END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  PERFORM 1 FROM public.settings WHERE key = 'security.passkeys' FOR UPDATE;
+  IF NOT FOUND THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The passkey setting is already deleted.'));
+  END IF;
+  cur := public.passkey_state();
+  IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  DELETE FROM public.settings WHERE key = 'security.passkeys';
+  PERFORM public.log_audit_write('passkeys_delete', 'setting', 'security.passkeys',
+    jsonb_build_object('enabled', cur -> 'enabled', 'base_url', cur -> 'base_url'), NULL, btrim(p_reason));
+  RETURN public.passkey_state();
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['passkey_base_url_valid(text)', 'passkey_cfg()', 'passkey_base_url()', 'passkey_state()',
-                           'admin_set_passkeys(boolean,text,integer,text)', 'admin_set_passkeys(boolean,text,integer)',
+                           'admin_set_passkeys(boolean,text,integer,text)', 'admin_set_passkeys(boolean,text,integer)', 'admin_delete_passkeys(text,integer)',
                            'passkey_test_audit(boolean,text,text,integer,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -149,6 +177,7 @@ BEGIN
   GRANT EXECUTE ON FUNCTION passkey_base_url() TO pmis_identity_owner;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION passkey_state(), admin_set_passkeys(boolean, text, integer, text), admin_set_passkeys(boolean, text, integer),
+      admin_delete_passkeys(text, integer),
       passkey_base_url(), passkey_test_audit(boolean, text, text, integer, text, text) TO pmis_app;
   END IF;
 END $$;
@@ -156,5 +185,5 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('passkeys_base_url_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'security.passkeys', 'base_url', jsonb_build_object('stored', 'passkey_base_url', 'fallback', 'APP_BASE_URL', 'default', 'null'),
-          'read', 'passkey_state', 'write', 'admin_set_passkeys', 'audit', jsonb_build_array('passkeys_update', 'passkeys_test_connection')),
+          'read', 'passkey_state', 'write', 'admin_set_passkeys', 'delete', 'admin_delete_passkeys', 'audit', jsonb_build_array('passkeys_update', 'passkeys_test_connection', 'passkeys_delete')),
         'Passkeys: the public address of the workspace is a setting now (migration 9634), stored in security.passkeys; the relying party reads the stored address first and APP_BASE_URL second. Off by default.');

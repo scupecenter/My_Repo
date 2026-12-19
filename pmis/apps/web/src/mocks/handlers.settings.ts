@@ -3756,6 +3756,20 @@ export const settingsHandlers = [
     const j = passkeyView();
     return HttpResponse.json(j, tag(j.version));
   }),
+  http.delete(`${B}/settings/passkeys`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => k !== 'reason').map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, passkeyState.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (passkeyState.updated_at === null && passkeyState.version === 0) return problem(409, 'invalid_transition', 'The passkey setting is already deleted.');
+    Object.assign(passkeyState, { enabled: false, base_url: null, effective_base_url: passkeyState.env_base_url, base_url_source: passkeyState.env_base_url ? 'env' : null, ready: passkeyState.env_base_url !== null && usableBaseUrl(passkeyState.env_base_url), version: 0, updated_at: null, updated_by: null });
+    const j = passkeyView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   http.post(`${B}/settings/passkeys/test-connection`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();

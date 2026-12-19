@@ -122,6 +122,24 @@ describe('Settings, Passkeys', () => {
     expect(passkeyState.base_url_source).toBe('env');
   });
 
+  it('deletes the whole setting: switch and stored address together, then it reads as never set', async () => {
+    Object.assign(passkeyState, { enabled: true, base_url: 'https://passkeys.example.test', effective_base_url: 'https://passkeys.example.test', base_url_source: 'setting', version: 3, updated_at: new Date().toISOString(), updated_by: { id: 'x', display_name: 'Admin', employee_id: null } });
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    expect(await screen.findByTestId('page-passkeys')).toBeInTheDocument();
+    await u.click(screen.getByTestId('passkeys-delete-setting'));
+    await api.post('/__mock/step-up');
+    await u.type(await screen.findByTestId('passkeys-delete-dialog-reason'), 'Remove the whole setting');
+    await u.click(screen.getByTestId('passkeys-delete-dialog-submit'));
+    await waitFor(() => expect(passkeyState.base_url).toBeNull());
+    expect(passkeyState.enabled).toBe(false);
+    expect(passkeyState.updated_at).toBeNull();
+    expect(passkeyState.effective_base_url).toBe('https://sham.example.test');
+    await waitFor(() => expect(screen.queryByTestId('passkeys-delete-setting')).toBeNull());
+    expect(screen.getByTestId('passkeys-enabled')).not.toBeChecked();
+  });
+
   it('shows a short notice, not the data, to someone who is not a System Admin', async () => {
     await signIn('engineer');
     page();

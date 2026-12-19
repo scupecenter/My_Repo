@@ -120,6 +120,32 @@ describe('passkey doors', () => {
     });
   });
 
+  it('the whole setting deletes (9634): row gone, reads as never set, second delete refused, non-admin refused, audited', async () => {
+    const adm = admin.user;
+    const u = await makeUser(db, { assigned: true });
+    await tx(async (c) => {
+      await beginAs(c, adm.id);
+      await c.query(`SELECT admin_set_passkeys(false, 'Owner decision for the test', NULL, 'https://passkeys.example.test')`);
+      await beginAs(c, u.id);
+      await c.query('SAVEPOINT x');
+      await expect(c.query(`SELECT admin_delete_passkeys('Owner decision for the test', NULL)`)).rejects.toBeTruthy();
+      await c.query('ROLLBACK TO x');
+      await beginAs(c, adm.id);
+      const gone = (await c.query(`SELECT admin_delete_passkeys('Owner decision for the test', NULL) AS r`)).rows[0].r;
+      expect(gone).toMatchObject({ enabled: false, base_url: null, updated_at: null });
+      expect((await c.query(`SELECT count(*)::int AS n FROM settings WHERE key = 'security.passkeys'`)).rows[0].n).toBe(0);
+      expect((await c.query('SELECT passkey_base_url() AS u')).rows[0].u).toBeNull();
+      await c.query('SAVEPOINT y');
+      await expect(c.query(`SELECT admin_delete_passkeys('Owner decision for the test', NULL)`)).rejects.toBeTruthy();
+      await c.query('ROLLBACK TO y');
+      const a = await c.query(`SELECT before FROM audit_log WHERE action = 'passkeys_delete' AND entity_id = 'security.passkeys' ORDER BY id DESC LIMIT 1`);
+      expect(a.rows[0].before).toMatchObject({ enabled: false, base_url: 'https://passkeys.example.test' });
+      // only a fresh explicit save creates it again, and the deleted address does not come back with it
+      const again = (await c.query(`SELECT admin_set_passkeys(true, 'Owner decision for the test', NULL) AS r`)).rows[0].r;
+      expect(again).toMatchObject({ enabled: true, base_url: null });
+    });
+  });
+
   it('the test-connection audit door (9634) records for a settings editor and refuses everyone else', async () => {
     const adm = admin.user;
     const u = await makeUser(db, { assigned: true });

@@ -19528,8 +19528,11 @@ export interface paths {
          */
         put: operations["setPasskeys"];
         post?: never;
-        post?: never;
-        delete?: never;
+        /**
+         * Delete the whole passkey setting (System Admin, reason, step-up, If-Match, audited) (0.15.9634)
+         * @description System Admin only. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. The whole setting is deleted — the switch and the stored address together, the row itself — so it reads as never set afterwards (`enabled` false, `base_url` null, `updated_at` null; the effective address falls back to `APP_BASE_URL`) and the deleted address does not come back: only a fresh explicit save creates the setting again. Deleting when nothing is set is 409 `invalid_transition`. Registered passkeys are kept, as when turning passkeys off; the authenticator code is never affected. Audited `passkeys_delete` with the value before.
+         */
+        delete: operations["deletePasskeys"];
         options?: never;
         head?: never;
         patch?: never;
@@ -105908,6 +105911,40 @@ export interface operations {
         };
         responses: {
             /** @description The setting now in force. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeySetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    deletePasskeys: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description The setting as never set. */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];

@@ -353,6 +353,13 @@ export const useSetPasskeys = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/passkeys', { version, body }), onSettled: () => refresh(qc, 'passkey-setting', 'my-passkeys'),
   });
 };
+/** 0.15.9634: delete the whole passkey setting (switch and stored address together); it reads as never set afterwards. */
+export const useDeletePasskeys = () => {
+  const qc = useQueryClient();
+  return useMutation<PasskeySetting, ApiError, { version: number; reason: string }>({
+    mutationFn: ({ version, reason }) => api.del('/settings/passkeys', { version, body: { reason } }), onSettled: () => refresh(qc, 'passkey-setting', 'my-passkeys'),
+  });
+};
 /** 0.15.9634: live-test the workspace address (typed, or the one in force) with a real HTTPS probe; saves nothing. */
 export const useTestPasskeyConnection = () =>
   useMutation<PasskeyConnectionTest, ApiError, { base_url?: string | null }>({ mutationFn: (body) => api.post('/settings/passkeys/test-connection', { body }) });

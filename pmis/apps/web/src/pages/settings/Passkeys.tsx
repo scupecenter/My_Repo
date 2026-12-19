@@ -2,7 +2,7 @@ import { Fingerprint } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePasskeySetting, useSetPasskeys, useTestPasskeyConnection } from '@/api/settings';
+import { useDeletePasskeys, usePasskeySetting, useSetPasskeys, useTestPasskeyConnection } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -39,6 +39,8 @@ export function Passkeys() {
   const q = usePasskeySetting();
   const set = useSetPasskeys();
   const test = useTestPasskeyConnection();
+  const del = useDeletePasskeys();
+  const [delOpen, setDelOpen] = useState(false);
   const [draft, setDraft] = useState<boolean | null>(null);
   const [urlDraft, setUrlDraft] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -88,8 +90,20 @@ export function Passkeys() {
       {!draftReady && <p className="text-sm text-lateInk" data-testid="passkeys-not-ready">{t('passkeys.not_ready')}</p>}
       <p className="text-xs text-mute">{t('passkeys.recovery_note')}</p>
       <UnsavedGuard scope="settings" dirty={dirty && valid} needsReason label={t('ui.guard_settings')} onSave={save} />
-      <button className="btn btn-accent" data-testid="passkeys-save" disabled={!dirty || !valid || !cur.can_edit} onClick={() => setOpen(true)}>{t('passkeys.save')}</button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn btn-accent" data-testid="passkeys-save" disabled={!dirty || !valid || !cur.can_edit} onClick={() => setOpen(true)}>{t('passkeys.save')}</button>
+        {cur.can_edit && cur.updated_at && (
+          <button type="button" className="btn" data-testid="passkeys-delete-setting" disabled={del.isPending} onClick={() => setDelOpen(true)}>{t('passkeys.delete_setting')}</button>
+        )}
+      </div>
+      {cur.can_edit && cur.updated_at && <p className="text-xs text-mute">{t('passkeys.delete_setting_note')}</p>}
       {cur.updated_at && <p className="text-xs text-mute" data-testid="passkeys-updated">{t('passkeys.updated', { name: (cur.updated_by as { display_name?: string } | null)?.display_name ?? '', when: fmtDateTime(cur.updated_at, ar ? 'ar' : 'en') })}</p>}
+      {delOpen && (
+        <FormDialog open onClose={() => setDelOpen(false)} testid="passkeys-delete-dialog" title={t('passkeys.delete_setting')} busy={del.isPending} error={del.isError ? errText(del.error as never, t) : null}
+          onSubmit={(reason) => del.mutate({ version: cur.version, reason }, { onSuccess: () => { toast(t('settings.audited')); setDelOpen(false); setDraft(null); setUrlDraft(null); } })}>
+          <p className="text-sm text-mute">{t('passkeys.confirm_delete_setting')}</p>
+        </FormDialog>
+      )}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="passkeys-dialog" title={t('passkeys.title')} busy={set.isPending} error={set.isError ? errText(set.error as never, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, enabled: v, base_url: urlDraft === null ? undefined : typed, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setUrlDraft(null); } })}>
