@@ -36,6 +36,8 @@ import {
   revokeLicenseSchema,
   salesReadinessStatusSchema,
   importSignedLicenseSchema,
+  verifyLicenseSchema,
+  licenseExpiryJobSchema,
   saveSalesProtectionSettingsSchema,
   salesProtectionSettingsStateSchema,
   saveSalesUpdateTrustSettingsSchema,
@@ -195,10 +197,35 @@ export class SalesReadinessService {
     return this.call(Prisma.sql`SELECT license_status() AS j`);
   }
 
-  /** POST /sales-readiness/license/activate */
+  /** The protection switches the license doors judge (9968 settings object). */
+  private async protectionSwitches(): Promise<{ enabled: boolean; requireSigned: boolean }> {
+    const j = (await this.call(Prisma.sql`SELECT sales_protection_settings_state() AS j`)) as {
+      settings?: { enabled?: unknown; require_signed_license?: unknown };
+    };
+    return {
+      enabled: j.settings?.enabled !== false,
+      requireSigned: j.settings?.require_signed_license !== false,
+    };
+  }
+
+  /** POST /sales-readiness/license/activate. A text key is proof of purchase only: while a
+   * signed license is required (the seeded default) it does not activate anything and opens
+   * no seat/module gate — the vendor-signed document is the activation. Turning
+   * require_signed_license off in the protection settings is the audited admin decision
+   * that lets the text key activate again (migration 9981 enforces the same in the database). */
   async activateLicense(raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(activateLicenseSchema, raw ?? {});
+    const switches = await this.protectionSwitches();
+    if (switches.enabled && switches.requireSigned) {
+      throw new ProblemException(422, "validation_failed", {
+        detail:
+          "A text key alone does not activate this installation while a signed license is required. " +
+          "Install the vendor public key in Settings, verify the signed license document, then import it; " +
+          "or turn off the signed-license requirement in the protection settings (audited, with a reason).",
+        errors: [{ path: "/key", code: "signed_license_required", message: "Signed license required." }],
+      });
+    }
     const fingerprint = createHash("sha256").update(b.key, "utf8").digest("hex");
     const j = await this.call(
       Prisma.sql`SELECT license_activate(${fingerprint}::text, ${b.issued_to}::text,
@@ -473,6 +500,79 @@ export class SalesReadinessService {
       integrity: manifest ?? j.integrity,
     };
   }
+  /** POST /sales-readiness/license/verify: check a text key and/or a signed document
+   * before activating or importing. Writes nothing and stores no secret: the key is
+   * hashed here and only its fingerprint prefix comes back. */
+  async verifyLicense(raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(verifyLicenseSchema, raw ?? {});
+    const switches = await this.protectionSwitches();
+    const result: Record<string, unknown> = {
+      require_signed_license: switches.enabled && switches.requireSigned,
+      key: null,
+      document: null,
+    };
+    if (b.key !== undefined) {
+      const fingerprint = createHash("sha256").update(b.key, "utf8").digest("hex");
+      result.key = {
+        ok: true,
+        fingerprint_prefix: fingerprint.slice(0, 8),
+        would_activate: !(switches.enabled && switches.requireSigned),
+        detail: switches.enabled && switches.requireSigned
+          ? "The key format is valid, but a text key alone does not activate while a signed license is required."
+          : "The key format is valid and the signed-license requirement is off, so this key can activate.",
+      };
+    }
+    if (b.document !== undefined) {
+      const trust = (await this.call(Prisma.sql`SELECT sales_update_trust_settings_state() AS j`)) as {
+        settings?: { trusted_key_fingerprint?: string };
+      };
+      try {
+        const verified = verifySignedLicense(
+          b.document,
+          await this.vendorKeyPem(),
+          trust.settings?.trusted_key_fingerprint ?? "",
+        );
+        result.document = {
+          ok: true,
+          license_id: verified.payload.license_id,
+          issued_to: verified.payload.issued_to,
+          edition: verified.payload.edition,
+          seat_limit: verified.payload.seat_limit,
+          modules: verified.payload.modules,
+          expires_at: verified.payload.expires_at,
+          grace_days: verified.payload.grace_days,
+          signing_key_fingerprint: verified.signingKeyFingerprint,
+          detail: "The signed license verifies against the installed vendor public key. Nothing was imported.",
+        };
+      } catch (e) {
+        result.document = {
+          ok: false,
+          detail: e instanceof SignedLicenseError ? e.message : "The signed license could not be verified.",
+        };
+      }
+    }
+    return result;
+  }
+
+  /** GET /sales-readiness/license/expiry-job: the sales_readiness registry switch that
+   * runs the license-expiry notices, shown inside the license section itself. */
+  async licenseExpiryJob() {
+    await this.access.requireAdmin("admin.settings", "view");
+    return this.call(Prisma.sql`SELECT license_expiry_job_json() AS j`);
+  }
+
+  /** PUT /sales-readiness/license/expiry-job (step-up): switch the expiry notices on or
+   * off from the license section, with a reason, audited in the database door (9981). */
+  async setLicenseExpiryJob(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(licenseExpiryJobSchema, raw ?? {});
+    await this.stepUp.require(auth);
+    return this.call(
+      Prisma.sql`SELECT license_expiry_job_set(${b.enabled}::boolean, ${b.reason}::text) AS j`,
+    );
+  }
+
   /** POST /sales-readiness/license/import-signed (step-up): verify Ed25519 offline, then import.
    * Importing replaces the signed license the gates judge, so it needs a fresh step-up like revoke.
    * Forged or unsigned documents are refused, recorded in the protection log, audited and notified. */

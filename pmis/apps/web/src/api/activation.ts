@@ -29,7 +29,7 @@ export const useLicenseKey = () =>
   useQuery({ queryKey: ['activation-license-key'], retry: false, queryFn: () => api.get<LicenseKeySettings>('/settings/license-key') });
 export const useSaveLicenseKey = () => {
   const qc = useQueryClient();
-  return useMutation<LicenseKeySettings, ApiError, { enabled: boolean; public_key_pem: string; clear_key?: boolean; reason: string; version: number }>({
+  return useMutation<LicenseKeySettings, ApiError, { enabled: boolean; public_key_pem: string; clear_key?: boolean; confirm_replace?: boolean; reason: string; version: number }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/license-key', { body, version }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['activation-license-key'] }),
   });

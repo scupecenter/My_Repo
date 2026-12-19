@@ -9,6 +9,7 @@ import {
   licenseResponseSchema,
   salesReadinessStatusSchema,
   salesProtectionSettingsSchema,
+  verifyLicenseSchema,
   salesUpdateTrustSettingsSchema,
   slaResponseSchema,
   supportCaseSchema,
@@ -435,6 +436,42 @@ describe("sales readiness (PMO bundle J-5)", () => {
       notify_on_import: true, notify_license_expiry: true, integrity_status: "unknown",
       integrity_detail: "", integrity_checked_at: null,
     }).success).toBe(false);
+  });
+
+  it("license completion (9981): signed is the activation, verify first, expiry switch, setup step", () => {
+    const sql = mig("9981_license_completion");
+    expect(sql).toBe(mirror("9981_license_completion"));
+    expect(sql).toContain("signed_license_required");
+    expect(sql).toContain("license_expiry_job_set(boolean,text)");
+    expect(sql).toContain("license_expiry_job_update");
+    expect(sql).toContain("seats_used')::int, 0) = 0"); // bootstrap first user never refused
+    expect(sql).not.toMatch(/DROP TABLE|DROP DATABASE|TRUNCATE /i);
+    // Text key refused while require_signed_license is on, in service and database.
+    expect(svc).toContain("A text key alone does not activate");
+    expect(svc).toContain("verifyLicense(");
+    expect(svc).toContain("license_expiry_job_set(");
+    expect(ctl).toContain(`@Post("license/verify")`);
+    expect(ctl).toContain(`@Put("license/expiry-job")`);
+    expect(openapi).toContain("/sales-readiness/license/verify");
+    expect(openapi).toContain("/sales-readiness/license/expiry-job");
+    expect(schemaDts).toContain("SalesLicenseVerifyResult");
+    // Verify schema: key, document, or both; never empty, never a secret stored.
+    expect(verifyLicenseSchema.safeParse({ key: "SHAM-AAAA-BBBB-CCCC-DDDD" }).success).toBe(true);
+    expect(verifyLicenseSchema.safeParse({ document: { payload: {}, signature: "x" } }).success).toBe(true);
+    expect(verifyLicenseSchema.safeParse({}).success).toBe(false);
+    expect(verifyLicenseSchema.safeParse({ key: "not-a-key" }).success).toBe(false);
+    // Web: hidden key field, verify buttons, expiry switch, real setup license step.
+    const ui = readFileSync(join(root, "apps", "web", "src", "pages", "settings", "SalesReadinessSettings.tsx"), "utf8");
+    expect(ui).toContain('name="key" type="password" autoComplete="off"');
+    expect(ui).toContain('data-testid="sales-license-verify"');
+    expect(ui).toContain('data-testid="sales-protection-verify"');
+    expect(ui).toContain('data-testid="sales-license-expiry-job"');
+    expect(ui).toContain('data-testid="sales-setup-license"');
+    expect(ui).toContain("importSigned.mutateAsync");
+    const activation = readFileSync(join(root, "apps", "api", "src", "settings", "activation.service.ts"), "utf8");
+    expect(activation).toContain("stepUp.require(auth)");
+    expect(activation).toContain("confirm_replace");
+    expect(activation).toContain("REPLACE_WITH");
   });
 
   it("the signed update is bound to its commit and the module gate is wired (8306)", () => {

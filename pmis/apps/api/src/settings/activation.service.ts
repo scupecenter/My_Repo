@@ -11,7 +11,10 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { checkWebhookUrl } from '../integrations/outbound.service';
-import { publicKeyFingerprint, verifySignedLicense } from '../sales-readiness/signed-license';
+import { isEd25519PublicKeyPem, publicKeyFingerprint, verifySignedLicense } from '../sales-readiness/signed-license';
+import { StepUpService } from '../auth/step-up.service';
+import { Auth } from '../auth/decorators';
+import type { AuthContext } from '../auth/auth.types';
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
@@ -38,6 +41,7 @@ const licenseKeySchema = z.object({
   enabled: z.boolean(),
   public_key_pem: z.string().trim().max(4000).default(''),
   clear_key: z.boolean().optional(),
+  confirm_replace: z.boolean().optional(),
   reason,
 }).strict();
 const packSchema = z.object({
@@ -107,6 +111,7 @@ export class ActivationService {
     private readonly db: DbService,
     private readonly access: AccessService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly stepUp: StepUpService,
   ) {}
 
   private async setting(key: string): Promise<{ value: Json; version: number }> {
@@ -282,6 +287,12 @@ export class ActivationService {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(z.object({ public_key_pem: z.string().trim().max(4000),
       document: z.unknown().optional() }).strict(), raw);
+    if (b.public_key_pem.includes('REPLACE_WITH')) {
+      return { ok: false, detail: 'That is the release placeholder, not a vendor public key. Paste the real Ed25519 public key PEM.' };
+    }
+    if (b.public_key_pem.includes('PRIVATE KEY')) {
+      return { ok: false, detail: 'That is a private key. The private key never enters this system; paste the vendor public key PEM only.' };
+    }
     let key;
     try { key = createPublicKey(b.public_key_pem); }
     catch { return { ok: false, detail: 'That is not a readable public key PEM.' }; }
@@ -294,21 +305,52 @@ export class ActivationService {
     }
     return { ok: true, fingerprint, detail: 'The key is a readable Ed25519 public key.' };
   }
-  async putLicenseKey(ifMatch: string | undefined, raw: unknown) {
+  /** Install, replace or wipe the vendor public key (the trust anchor): admin.settings
+   * edit, a fresh step-up, a reason and the audited activation door. A placeholder or a
+   * private key is never saved, the fingerprint must match the trusted fingerprint in
+   * the signed-update trust settings when one is entered there, and replacing the key
+   * under an existing signed license needs an explicit confirm so it never breaks silently. */
+  async putLicenseKey(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     const version = parseIfMatch(ifMatch);
     const b = parse(licenseKeySchema, raw);
+    await this.stepUp.require(auth);
     const cur = (await this.setting('license.vendor_key')).value;
     const pem = b.clear_key ? '' : b.public_key_pem || cur.public_key_pem || '';
     // A non-empty key is validated even while disabled: garbage is never stored to fail later
     // at enable or import time, and enabling still requires a passing test on the same value.
-    if (pem) {
+    if (pem && !isEd25519PublicKeyPem(pem)) {
       const result = await this.testLicenseKey({ public_key_pem: pem });
-      if (!result.ok) throw problems.validation([{ path: '/public_key_pem', code: 'invalid', message: result.detail }],
+      throw problems.validation([{ path: '/public_key_pem', code: 'invalid', message: result.detail }],
         'The vendor key was not saved: the test failed, so nothing was saved.');
-    } else if (b.enabled) {
+    } else if (!pem && b.enabled) {
       throw problems.validation([{ path: '/public_key_pem', code: 'invalid', message: 'Paste the vendor public key before enabling it.' }],
         'The vendor key was not enabled: no key was entered, so nothing was saved.');
+    }
+    if (pem) {
+      const fingerprint = publicKeyFingerprint(pem);
+      const trustRows = await this.db.tx.$queryRaw<{ j: { settings?: { trusted_key_fingerprint?: string } } }[]>(
+        Prisma.sql`SELECT sales_update_trust_settings_state() AS j`).catch(() => []);
+      const trusted = (trustRows[0]?.j.settings?.trusted_key_fingerprint ?? '').trim().toLowerCase();
+      if (trusted && trusted !== fingerprint) {
+        throw problems.validation([{ path: '/public_key_pem', code: 'key_mismatch',
+          message: 'The vendor public key fingerprint does not match the trusted key fingerprint in the signed-update trust settings.' }],
+          'The vendor key was not saved: its fingerprint does not match the trusted fingerprint.');
+      }
+    }
+    const changing = pem !== (cur.public_key_pem ?? '') || b.enabled !== (cur.enabled === true);
+    if (changing && !b.confirm_replace) {
+      const licRows = await this.db.tx.$queryRaw<{ j: { signed?: boolean; signing_key_fingerprint?: string | null; license_id?: string | null } }[]>(
+        Prisma.sql`SELECT license_signed_state() AS j`).catch(() => []);
+      const lic = licRows[0]?.j;
+      const newFingerprint = pem && b.enabled ? publicKeyFingerprint(pem) : null;
+      if (lic?.signed && lic.signing_key_fingerprint && lic.signing_key_fingerprint !== newFingerprint) {
+        throw problems.validation([{ path: '/confirm_replace', code: 'confirm_replace',
+          message: `A signed license (${lic.license_id ?? 'installed'}) was verified with the current vendor key. ` +
+            'Replacing, disabling or wiping the key means that license can no longer be re-verified; ' +
+            'confirm the replacement explicitly to continue.' }],
+          'The vendor key was not changed: confirm the replacement under the existing signed license first.');
+      }
     }
     const saved = await this.save('license.vendor_key', { enabled: b.enabled, public_key_pem: pem }, b.reason, version);
     return this.licenseDto(saved.value, saved.version);
@@ -404,8 +446,8 @@ export class ActivationController {
     const r = await this.svc.getLicenseKey(); res.setHeader('ETag', etagHeader(r.version)); return r;
   }
   @Put('license-key')
-  async putLicenseKey(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.putLicenseKey(ifMatch, body); res.setHeader('ETag', etagHeader(r.version)); return r;
+  async putLicenseKey(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putLicenseKey(auth, ifMatch, body); res.setHeader('ETag', etagHeader(r.version)); return r;
   }
   @Post('license-key/test') @HttpCode(200)
   testLicenseKey(@Body() body: unknown) { return this.svc.testLicenseKey(body); }

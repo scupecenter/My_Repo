@@ -209,3 +209,22 @@ export function useImportSignedLicense() {
   return useSalesMutation<SalesImportSignedLicenseResult, SalesImportSignedLicenseInput>((body) =>
     api.post("/sales-readiness/license/import-signed", { body }));
 }
+
+/** License completion (9981): verify before activate/import (no write), and the
+ * license-expiry notice switch inside the license section. */
+export type SalesLicenseVerifyInput = S["SalesLicenseVerifyInput"];
+export type SalesLicenseVerifyResult = S["SalesLicenseVerifyResult"];
+export type SalesLicenseExpiryJob = S["SalesLicenseExpiryJob"];
+export type SalesLicenseExpiryJobInput = S["SalesLicenseExpiryJobInput"];
+export function useVerifySalesLicense() {
+  return useMutation<SalesLicenseVerifyResult, ApiError, SalesLicenseVerifyInput>({
+    mutationFn: (body) => api.post("/sales-readiness/license/verify", { body }),
+  });
+}
+export const useSalesLicenseExpiryJob = () =>
+  useQuery({ queryKey: [KEY, "license-expiry-job"],
+    queryFn: () => api.get<SalesLicenseExpiryJob>("/sales-readiness/license/expiry-job") });
+export function useSetSalesLicenseExpiryJob() {
+  return useSalesMutation<SalesLicenseExpiryJob, SalesLicenseExpiryJobInput>((body) =>
+    api.put("/sales-readiness/license/expiry-job", { body }), [[KEY, "license-expiry-job"]]);
+}

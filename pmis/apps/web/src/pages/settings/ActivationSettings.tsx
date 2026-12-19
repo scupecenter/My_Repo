@@ -93,6 +93,7 @@ function LicenseKeySection() {
   const q = useLicenseKey(); const save = useSaveLicenseKey(); const test = useTestLicenseKey();
   const [pem, setPem] = useState(''); const [enabled, setEnabled] = useState<boolean | null>(null);
   const [reason, setReason] = useState(''); const [result, setResult] = useState<string | null>(null);
+  const [confirmReplace, setConfirmReplace] = useState(false);
   if (!q.data) return null;
   const cur = q.data; const on = enabled ?? cur.enabled;
   const err = (e: { problem?: { detail?: string; code?: string } }) => setResult(e.problem?.detail ?? e.problem?.code ?? 'error');
@@ -107,6 +108,13 @@ function LicenseKeySection() {
       <label className="block text-sm">{t('activation.lic_pem')}
         <textarea className="input mt-1 w-full font-mono" dir="ltr" rows={4} data-testid="lic-pem" value={pem}
           onChange={(e) => setPem(e.target.value)} autoComplete="off" /></label>
+      <label className="block text-sm">{t('activation.lic_file')}
+        <input className="input mt-1 w-full" type="file" accept=".pem,.pub,.txt,text/plain" data-testid="lic-file"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then(setPem); }} /></label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" data-testid="lic-confirm-replace" checked={confirmReplace}
+          onChange={(e) => setConfirmReplace(e.target.checked)} />
+        {t('activation.lic_confirm_replace')}</label>
       <label className="block text-sm">{t('activation.reason')}
         <input className="input mt-1 w-full" data-testid="lic-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       {result && <p className="text-sm" data-testid="lic-result">{result}</p>}
@@ -114,11 +122,11 @@ function LicenseKeySection() {
         <button type="button" className="btn" data-testid="lic-test" disabled={!pem || test.isPending}
           onClick={() => test.mutate({ public_key_pem: pem }, { onSuccess: (r) => setResult(r.detail), onError: err })}>{t('activation.test')}</button>
         <button type="button" className="btn btn-accent" data-testid="lic-save" disabled={save.isPending || reason.trim().length < 3}
-          onClick={() => save.mutate({ enabled: on, public_key_pem: pem, reason, version: cur.version },
+          onClick={() => save.mutate({ enabled: on, public_key_pem: pem, confirm_replace: confirmReplace, reason, version: cur.version },
             { onSuccess: () => { setPem(''); setEnabled(null); setReason(''); toast(t('activation.saved')); }, onError: err })}>
           {t('activation.save')}</button>
         <button type="button" className="btn" data-testid="lic-wipe" disabled={save.isPending || reason.trim().length < 3}
-          onClick={() => save.mutate({ enabled: false, public_key_pem: '', clear_key: true, reason, version: cur.version },
+          onClick={() => save.mutate({ enabled: false, public_key_pem: '', clear_key: true, confirm_replace: confirmReplace, reason, version: cur.version },
             { onSuccess: () => { setPem(''); setEnabled(null); setReason(''); toast(t('activation.wiped')); }, onError: err })}>
           {t('activation.wipe')}</button>
       </div>

@@ -40,10 +40,21 @@ opens nothing. Both halves are needed, stored apart.
 
 ## License and backup keys are different
 
-- The **signed-license vendor public key** is entered in Settings → Data → Activation (or read
-  from the installer's trusted-key file). It is public: losing it loses nothing, re-paste it.
-  The vendor **private** key never enters this system; its loss is the vendor's problem, and a
-  new key pair means customers paste the new public key.
+- The **signed-license vendor public key** is entered in Settings → Data → Activation — paste
+  the PEM or upload the `.pem` file, test it, compare its fingerprint with the vendor's, then
+  save and enable it (step-up, reason, audited). The Settings key wins over the installer's
+  trusted-key file and the `SHAM_VENDOR_PUBLIC_KEY_*` environment; those are fallbacks only,
+  never a silent override, and the release placeholder is refused. It is public: losing it
+  loses nothing, re-paste it. The vendor **private** key never enters this system; its loss is
+  the vendor's problem, and a new key pair means customers paste the new public key. Replacing,
+  disabling or wiping the key under an existing signed license needs an explicit confirm in
+  the same screen, so a license is never orphaned silently.
+- **First activation is data entry only** (no environment edit, no code): install the vendor
+  public key as above, then in Settings → Data → Sales readiness use **Verify** on the signed
+  license document, import it, and switch the license-expiry notices on in the license section.
+  The setup wizard's license step does the same in one form. A text `SHAM-…` key alone does
+  not activate while a signed license is required (the default); turning that requirement off
+  in the protection settings is the audited admin decision that re-allows the text key.
 - **Backup encryption keys** (age/recipient keys on the backup page) decrypt backups. Losing
   the private half makes every backup encrypted to it unrestorable, even though the backup
   files are intact. Store it with the master keys, apart from the backups themselves.

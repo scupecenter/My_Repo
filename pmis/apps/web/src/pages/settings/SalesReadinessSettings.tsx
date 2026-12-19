@@ -30,6 +30,9 @@ import {
   useSalesProtectionSettings,
   useSaveSalesProtectionSettings,
   useImportSignedLicense,
+  useVerifySalesLicense,
+  useSalesLicenseExpiryJob,
+  useSetSalesLicenseExpiryJob,
   useSaveSalesEntitlements,
   useSaveSalesEntitlementsSettings,
   useSaveSalesUpdateTrustSettings,
@@ -39,6 +42,7 @@ import {
   type SalesProtectionSettings,
   type SalesReadinessAuditExportResult,
 } from "@/api/salesReadiness";
+import { useLicenseKey, useSaveLicenseKey, useTestLicenseKey } from "@/api/activation";
 
 const TONE: Record<string, string> = {
   ok: "bg-okSoft text-okText",
@@ -457,6 +461,8 @@ function ProtectionSection() {
   const settingsQ = useSalesProtectionSettings();
   const saveSettings = useSaveSalesProtectionSettings();
   const importLicense = useImportSignedLicense();
+  const verifyLicense = useVerifySalesLicense();
+  const [verifyResult, setVerifyResult] = useState("");
   const [importError, setImportError] = useState("");
   const st = settingsQ.data?.settings;
   const d = q.data;
@@ -573,7 +579,23 @@ function ProtectionSection() {
           <textarea name="document" required rows={6} className={inputCls} dir="ltr" data-testid="sales-protection-import-document" /></label>
         {importError && <p className="text-sm text-dangerText">{importError}</p>}
         {reason}
-        <button type="submit" className="btn self-end" disabled={importLicense.isPending} aria-busy={importLicense.isPending} data-testid="sales-protection-import">{t("salesReadiness.prot_import")}</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn" disabled={verifyLicense.isPending} aria-busy={verifyLicense.isPending} data-testid="sales-protection-verify"
+            onClick={(e) => {
+              const form = e.currentTarget.closest("form");
+              const text = form ? String(new FormData(form).get("document") ?? "") : "";
+              let document: Record<string, unknown>;
+              try { document = JSON.parse(text) as Record<string, unknown>; }
+              catch { setImportError(t("salesReadiness.prot_import_invalid_json")); return; }
+              setImportError("");
+              verifyLicense.mutate({ document }, {
+                onSuccess: (r) => setVerifyResult(r.document?.detail ?? ""),
+                onError: (err) => setVerifyResult(errorDetail(err)),
+              });
+            }}>{t("salesReadiness.verify")}</button>
+          <button type="submit" className="btn self-end" disabled={importLicense.isPending} aria-busy={importLicense.isPending} data-testid="sales-protection-import">{t("salesReadiness.prot_import")}</button>
+        </div>
+        {verifyResult && <p className="text-sm" role="status" data-testid="sales-protection-verify-result">{verifyResult}</p>}
       </form>
       <MutationError mutation={importLicense} testid="sales-protection-import-error" />
       <div data-testid="sales-protection-log">
@@ -615,6 +637,16 @@ export function SalesReadinessSettings() {
   const [slaPlan, setSlaPlan] = useState("standard");
   const recordRun = useRecordSalesRun();
   const activate = useActivateSalesLicense();
+  const verifyKey = useVerifySalesLicense();
+  const [keyVerifyResult, setKeyVerifyResult] = useState("");
+  const expiryJobQ = useSalesLicenseExpiryJob();
+  const setExpiryJob = useSetSalesLicenseExpiryJob();
+  const vendorKeyQ = useLicenseKey();
+  const testVendorKey = useTestLicenseKey();
+  const saveVendorKey = useSaveLicenseKey();
+  const importSigned = useImportSignedLicense();
+  const verifySetup = useVerifySalesLicense();
+  const [setupLicenseResult, setSetupLicenseResult] = useState("");
   const revoke = useRevokeSalesLicense();
   const recordStep = useRecordSalesSetupStep();
   const complete = useCompleteSalesSetup();
@@ -759,13 +791,39 @@ export function SalesReadinessSettings() {
             );
           }}
         >
-          <label className={labelCls}>{t("salesReadiness.key")}<input name="key" required className={inputCls} placeholder={t("salesReadiness.key_ph")} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.key")}<input name="key" type="password" autoComplete="off" required className={inputCls} placeholder={t("salesReadiness.key_ph")} dir="ltr" data-testid="sales-license-key" /></label>
           <label className={labelCls}>{t("salesReadiness.issued_to")}<input name="issued_to" required maxLength={200} className={inputCls} /></label>
           <label className={labelCls}>{t("salesReadiness.expires_at")}<input name="expires_at" type="datetime-local" className={inputCls} /></label>
           {reasonField()}
-          <button type="submit" className="btn self-end" disabled={activate.isPending} aria-busy={activate.isPending} data-testid="sales-activate">{t("salesReadiness.activate")}</button>
+          <div className="flex flex-wrap gap-2 self-end">
+            <button type="button" className="btn" disabled={verifyKey.isPending} aria-busy={verifyKey.isPending} data-testid="sales-license-verify"
+              onClick={(e) => {
+                const form = e.currentTarget.closest("form");
+                const key = form ? String(new FormData(form).get("key") ?? "") : "";
+                if (!key) return;
+                verifyKey.mutate({ key }, {
+                  onSuccess: (r) => setKeyVerifyResult(r.key?.detail ?? ""),
+                  onError: (err) => setKeyVerifyResult(errorDetail(err)),
+                });
+              }}>{t("salesReadiness.verify")}</button>
+            <button type="submit" className="btn" disabled={activate.isPending} aria-busy={activate.isPending} data-testid="sales-activate">{t("salesReadiness.activate")}</button>
+          </div>
         </form>
+        {keyVerifyResult && <p className="text-sm" role="status" data-testid="sales-license-verify-result">{keyVerifyResult}</p>}
         <MutationError mutation={activate} testid="sales-activate-error" />
+        <form className="grid gap-2 sm:grid-cols-2" data-testid="sales-license-expiry-job" onSubmit={(e) => {
+          const { values, form } = formValues(e);
+          if (setExpiryJob.isPending) return;
+          setExpiryJob.mutate({ enabled: values.enabled === "on", reason: values.reason }, { onSuccess: () => form.reset() });
+        }}>
+          <label className="text-sm">
+            <input type="checkbox" name="enabled" defaultChecked={expiryJobQ.data?.enabled === true} key={String(expiryJobQ.data?.enabled)} data-testid="sales-license-expiry-enabled" />{" "}
+            {t("salesReadiness.expiry_job")}
+          </label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" disabled={setExpiryJob.isPending} aria-busy={setExpiryJob.isPending} data-testid="sales-license-expiry-save">{t("salesReadiness.expiry_job_save")}</button>
+        </form>
+        <MutationError mutation={setExpiryJob} testid="sales-license-expiry-error" />
         <form
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
@@ -798,6 +856,46 @@ export function SalesReadinessSettings() {
           {s.setup.completed_at && <> · {fmtDateTime(s.setup.completed_at, lang)}</>}
         </p>
         <p className="text-xs text-mute">{t("salesReadiness.project_limit_note")}</p>
+        <form className="grid gap-2" data-testid="sales-setup-license" onSubmit={(e) => {
+          const { values, form } = formValues(e);
+          void (async () => {
+            try {
+              let document: Record<string, unknown>;
+              try { document = JSON.parse(values.document) as Record<string, unknown>; }
+              catch { setSetupLicenseResult(t("salesReadiness.prot_import_invalid_json")); return; }
+              if (values.vendor_key_pem.trim()) {
+                const tested = await testVendorKey.mutateAsync({ public_key_pem: values.vendor_key_pem });
+                if (!tested.ok) { setSetupLicenseResult(tested.detail); return; }
+                await saveVendorKey.mutateAsync({ enabled: true, public_key_pem: values.vendor_key_pem,
+                  confirm_replace: values.confirm_replace === "on", reason: values.reason,
+                  version: vendorKeyQ.data?.version ?? 0 });
+              }
+              const verified = await verifySetup.mutateAsync({ document });
+              if (!verified.document?.ok) { setSetupLicenseResult(verified.document?.detail ?? ""); return; }
+              const imported = await importSigned.mutateAsync({
+                document: document as SalesImportSignedLicenseInput["document"], reason: values.reason });
+              await recordStep.mutateAsync({ step: "license", status: "done", choice: "signed",
+                detail: imported.license.license_id ?? verified.document.license_id ?? undefined, reason: values.reason });
+              setSetupLicenseResult(verified.document.detail);
+              form.reset();
+            } catch (err) {
+              setSetupLicenseResult(errorDetail(err));
+            }
+          })();
+        }}>
+          <h4 className="font-semibold">{t("salesReadiness.setup_license_title")}</h4>
+          <p className="text-sm text-mute">{t("salesReadiness.setup_license_note")}</p>
+          <label className={labelCls}>{t("salesReadiness.setup_vendor_key")}
+            <textarea name="vendor_key_pem" rows={3} className={inputCls} dir="ltr" autoComplete="off" data-testid="sales-setup-vendor-key" /></label>
+          <label className={labelCls}>{t("salesReadiness.prot_import_document")}
+            <textarea name="document" required rows={5} className={inputCls} dir="ltr" data-testid="sales-setup-license-document" /></label>
+          <label className="text-sm"><input type="checkbox" name="confirm_replace" /> {t("salesReadiness.setup_confirm_replace")}</label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="sales-setup-license-activate"
+            disabled={testVendorKey.isPending || saveVendorKey.isPending || verifySetup.isPending || importSigned.isPending || recordStep.isPending}>
+            {t("salesReadiness.setup_license_activate")}</button>
+          {setupLicenseResult && <p className="text-sm" role="status" data-testid="sales-setup-license-result">{setupLicenseResult}</p>}
+        </form>
         <form
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {

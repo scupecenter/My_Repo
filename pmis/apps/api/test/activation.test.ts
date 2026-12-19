@@ -9,6 +9,7 @@ function svc() {
     {} as never,
     { requireAdmin: async () => undefined } as never,
     { totpEncKey: '' } as never,
+    { require: async () => undefined } as never,
   );
 }
 
@@ -27,6 +28,13 @@ describe('activation settings', () => {
     const forged = { payload: { ...payload, issued_to: 'Other' }, signature };
     expect((await svc().testLicenseKey({ public_key_pem: pem, document: forged })).ok).toBe(false);
     expect((await svc().testLicenseKey({ public_key_pem: 'not a key' })).ok).toBe(false);
+    const placeholder = await svc().testLicenseKey({ public_key_pem: 'REPLACE_WITH_VENDOR_ED25519_PUBLIC_KEY_PEM' });
+    expect(placeholder.ok).toBe(false);
+    expect(placeholder.detail).toContain('placeholder');
+    const priv = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+    const privResult = await svc().testLicenseKey({ public_key_pem: priv });
+    expect(privResult.ok).toBe(false);
+    expect(privResult.detail).toContain('private key');
   });
 
   it('tests a language pack and rejects unbalanced placeholders', async () => {
@@ -68,8 +76,9 @@ describe('activation settings', () => {
       emptyDb as never,
       { requireAdmin: async () => undefined } as never,
       { totpEncKey: '' } as never,
+      { require: async () => undefined } as never,
     );
-    await expect(service.putLicenseKey('"0"', { enabled: false, public_key_pem: 'garbage', reason: 'acceptance test' }))
+    await expect(service.putLicenseKey({} as never, '"0"', { enabled: false, public_key_pem: 'garbage', reason: 'acceptance test' }))
       .rejects.toThrow();
     await expect(service.wipeLanguage('fr', { reason: 'acceptance test' })).rejects.toThrow();
   });
