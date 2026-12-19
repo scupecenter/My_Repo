@@ -392,7 +392,7 @@ export class AiService {
     return estimate;
   }
 
-  /** Stamps the settled estimated cost on the call's audit row (the durable ledger, 9981). */
+  /** Stamps the settled estimated cost on the call's audit row (the durable ledger, 9986). */
   private async recordCallCost(callId: string, cost: number): Promise<void> {
     if (cost > 0) await this.db.tx.$executeRaw(Prisma.sql`SELECT public.ai_call_cost_set(${callId}::uuid, ${cost}::numeric)`);
   }

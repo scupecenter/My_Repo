@@ -4,7 +4,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { parse } from "../common/zod";
-import { ProblemException, problems } from "../common/problem";
+import { problems } from "../common/problem";
 import { DbService } from "../db/db.service";
 import { AiService } from "./ai.service";
 import { AiReaderService, kindParam, type AiRecordView } from "./ai-reader.service";
