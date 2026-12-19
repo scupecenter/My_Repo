@@ -6,7 +6,6 @@ import { isSafeTileTemplate } from '@/lib/tileMap';
 import { isFooterContactEmail } from '@/lib/systemFooter';
 import { DEFAULT_DISPLAY_NAME, SYSTEM_IDENTIFIER } from '@/lib/engines';
 import { sblock } from './signinBlock';
-import { mfaGlobal } from './mfaGlobal';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLogEntry, SlaPublishPreview, SlaRuleSet, SlaTaskRule, TeamScopeMatch, TeamScopeMatchInput, TeamSpecialization, WeightSet } from '@/api/types';
@@ -591,6 +590,13 @@ export const whLotsEnabled = () => whLots.enabled;
 const whLotsView = () => ({ ...whLots, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
 const sblockView = () => ({ ...sblock, can_edit: isAdmin() });
+/** 0.15.9633 (audit gap P10, Q621; migration 9633): the global MFA switch, in memory, off by default. */
+export const mfaGlobal: {
+  enabled: boolean; is_set: boolean; exemptions_in_force: number;
+  version: number; updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  audit_trail: { at: string; actor: { id: string; display_name: string; employee_id: string | null } | null; before: { require_mfa: boolean } | null; after: { require_mfa: boolean } | null; reason: string | null }[];
+} = { enabled: false, is_set: false, exemptions_in_force: 0, version: 1, updated_at: null, updated_by: null, audit_trail: [] };
 const mfaGlobalView = () => ({ ...mfaGlobal, can_edit: isAdmin() });
 /** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
 const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
