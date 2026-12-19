@@ -12,6 +12,7 @@ import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Administration > Settings > Screens > Data hub: every Data hub setting in one place. Which widgets show on the landing page, whether the Uploads & batches
@@ -41,8 +42,17 @@ export function DataHubSettings() {
           <SwitchRow key={k} label={t(`dhs.widget_${k}`)} checked={v.widgets[k]} disabled={!can} testid={`dh-widget-${k}`} def={DATA_HUB_SEED.widgets[k]} onChange={(on) => setF({ ...v, widgets: { ...v.widgets, [k]: on } })} />
         ))}
         <SwitchRow label={t('dhs.badge')} checked={v.badge} disabled={!can} testid="dh-badge" def={DATA_HUB_SEED.badge} onChange={(on) => setF({ ...v, badge: on })} />
+          <label key={k} className="flex items-center gap-2 text-sm">
+            <PlainInput type="yes_no" code="field" value={(v.widgets[k]) ? 'true' : ''} onChange={(nv) => setF({ ...v, widgets: { ...v.widgets, [k]: (nv === 'true') } })} disabled={!can} extra={{ testid: `dh-widget-${k}` }} />
+            {t(`dhs.widget_${k}`)}
+          </label>
+        ))}
+        <label className="flex items-center gap-2 text-sm">
+          <PlainInput type="yes_no" code="dh-badge" value={(v.badge) ? 'true' : ''} onChange={(nv) => setF({ ...v, badge: (nv === 'true') })} disabled={!can} extra={{ testid: "dh-badge" }} />
+          {t('dhs.badge')}
+        </label>
         <label className="block text-sm font-semibold">{t('dhs.change_days')}
-          <input type="number" min={7} max={365} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="dh-change-days" value={v.change_days ?? 45} onChange={(e) => setF({ ...v, change_days: Number(e.target.value) })} />
+          <PlainInput type="number" code="dh-change-days" value={String(v.change_days ?? 45)} onChange={(nv) => setF({ ...v, change_days: Number(nv) })} disabled={!can} extra={{ min: 7, max: 365, className: "input mt-1 w-28 font-normal", testid: "dh-change-days" }} />
           <span className="mt-1 block text-xs font-normal text-mute">{t('dhs.change_days_note')}</span>
           <FieldErr errs={errs} path="/sections/data_hub/change_days" />
         </label>

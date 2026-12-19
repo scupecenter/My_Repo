@@ -19,6 +19,18 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/LoginScreenSettings.tsx`: 17
 - `pages/settings/Lists.tsx`: 16
 - `pages/settings/CapacitySettings.tsx`: 14
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 1, Settings A). Remaining: 244 files, 996 raw controls.
+
+Kept on purpose (not a gap): auth fields (password, email, phone, two-factor, step-up, temporary-password), hidden camera/annotation/multi file pickers and callback-ref pickers, combobox and mention internals (Combobox, CommandPalette, Comments, UnifiedFilter), the DateInput library component itself, tri-state checkboxes (TableKit indeterminate), the uncontrolled multi-value editor (FilterBuilder defaultValue), the TableStandard search hook (data-table-search), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
+
+## Remaining files (raw controls)
+
+### Settings screens (102 files, 483 controls)
+
+- `pages/settings/studio/StudioAdd.tsx`: 23
+- `pages/settings/InterfaceSettings.tsx`: 19
+- `pages/settings/LoginScreenSettings.tsx`: 17
+- `pages/settings/Lists.tsx`: 16
 - `pages/settings/wf/SlaWeightSection.tsx`: 14
 - `pages/settings/LoginPage.tsx`: 13
 - `pages/settings/studio/StudioAddColumn.tsx`: 12
@@ -33,6 +45,12 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/CompanyDocumentTypes.tsx`: 8
 - `pages/settings/DailyPlanSettings.tsx`: 8
 - `pages/settings/ExpiryRadar.tsx`: 8
+- `pages/settings/AlertRules.tsx`: 11
+- `pages/settings/SlaRules.tsx`: 11
+- `pages/settings/wf/Conditions.tsx`: 11
+- `pages/settings/GuestAccess.tsx`: 10
+- `pages/settings/SlaRuleAdmin.tsx`: 9
+- `pages/settings/WeightSets.tsx`: 9
 - `pages/settings/FormTemplates.tsx`: 8
 - `pages/settings/Notifications.tsx`: 8
 - `pages/settings/PmSchedulesSettings.tsx`: 8
@@ -68,6 +86,9 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/TeamScopeMatch.tsx`: 5
 - `pages/settings/DisplaySettings.tsx`: 4
 - `pages/settings/FieldPwaSettings.tsx`: 4
+- `pages/settings/CustomWidgets.tsx`: 4
+- `pages/settings/DeriveRules.tsx`: 4
+- `pages/settings/DocumentLibrary.tsx`: 4
 - `pages/settings/IssueTaskMap.tsx`: 4
 - `pages/settings/LinkFills.tsx`: 4
 - `pages/settings/MatrixSimulate.tsx`: 4
@@ -82,6 +103,8 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/ContractorPerfThresholds.tsx`: 3
 - `pages/settings/DataHubSettings.tsx`: 3
 - `pages/settings/DocumentMarksSettings.tsx`: 3
+- `pages/settings/ExpiryRadar.tsx`: 3
+- `pages/settings/ExportSchedules.tsx`: 3
 - `pages/settings/GecolOrderWarnings.tsx`: 3
 - `pages/settings/MatrixCoverage.tsx`: 3
 - `pages/settings/MediaGeoSettings.tsx`: 3
@@ -100,6 +123,12 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/DashKeyboardSettings.tsx`: 2
 - `pages/settings/DashNumberFormatSettings.tsx`: 2
 - `pages/settings/DashPrintSettings.tsx`: 2
+- `pages/settings/AlertSettings.tsx`: 2
+- `pages/settings/Calendar.tsx`: 2
+- `pages/settings/CapacitySettings.tsx`: 2
+- `pages/settings/DailyPlanSettings.tsx`: 2
+- `pages/settings/DataQuality.tsx`: 2
+- `pages/settings/DataReset.tsx`: 2
 - `pages/settings/DuplicateRows.tsx`: 2
 - `pages/settings/FinanceBudgets.tsx`: 2
 - `pages/settings/FinanceReadersPanel.tsx`: 2
@@ -113,6 +142,10 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/AccessReview.tsx`: 1
 - `pages/settings/ConfigChanges.tsx`: 1
 - `pages/settings/CurveSource.tsx`: 1
+- `pages/settings/CompanyScoreSettings.tsx`: 1
+- `pages/settings/CurveSource.tsx`: 1
+- `pages/settings/DashboardSettings.tsx`: 1
+- `pages/settings/FieldPwaSettings.tsx`: 1
 - `pages/settings/ForecastMethod.tsx`: 1
 - `pages/settings/ForecastWindow.tsx`: 1
 - `pages/settings/HomeScreenCard.tsx`: 1

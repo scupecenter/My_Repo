@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Pairs = 'snag_overdue_pct' | 'snag_return_pct' | 'quality_fail_pct' | 'contract_expiry_days';
 const PAIRS: Pairs[] = ['snag_overdue_pct', 'snag_return_pct', 'quality_fail_pct', 'contract_expiry_days'];
@@ -45,14 +46,14 @@ export function ContractorPerfThresholds() {
       <h2 className="font-bold">{t('contractorPerf.thresholds_title')}</h2>
       <p className="text-sm text-mute">{t('contractorPerf.thresholds_note')}</p>
       <label className="block max-w-56 text-sm font-semibold">{t('contractorPerf.min_sample')}
-        <input type="number" min={1} max={100} disabled={ro} className="input mt-1 font-normal" data-testid="cperf-min_sample" value={v.min_sample} onChange={(e) => setF({ ...v, min_sample: e.target.value })} /></label>
+        <PlainInput type="number" code="cperf-min_sample" value={String((v.min_sample) ?? '')} onChange={(nv) => setF({ ...v, min_sample: nv })} disabled={ro} extra={{ min: 1, max: 100, className: "input mt-1 font-normal", testid: "cperf-min_sample" }} /></label>
       {PAIRS.map((k) => (
         <fieldset key={k} className="flex flex-wrap items-end gap-3">
           <legend className="text-sm font-semibold">{t(`contractorPerf.${k}`)}</legend>
           <label className="text-sm">{t('contractorPerf.amber')}
-            <input type="number" min={0} max={max(k)} disabled={ro} className="input mt-1 w-28" data-testid={`cperf-${k}-amber`} value={v[`${k}_amber`]} onChange={(e) => setF({ ...v, [`${k}_amber`]: e.target.value })} /></label>
+            <PlainInput type="number" code="field" value={String((v[`${k}_amber`]) ?? '')} onChange={(nv) => setF({ ...v, [`${k}_amber`]: nv })} disabled={ro} extra={{ min: 0, max: max(k), className: "input mt-1 w-28", testid: `cperf-${k}-amber` }} /></label>
           <label className="text-sm">{t('contractorPerf.red')}
-            <input type="number" min={0} max={max(k)} disabled={ro} className="input mt-1 w-28" data-testid={`cperf-${k}-red`} value={v[`${k}_red`]} onChange={(e) => setF({ ...v, [`${k}_red`]: e.target.value })} /></label>
+            <PlainInput type="number" code="field" value={String((v[`${k}_red`]) ?? '')} onChange={(nv) => setF({ ...v, [`${k}_red`]: nv })} disabled={ro} extra={{ min: 0, max: max(k), className: "input mt-1 w-28", testid: `cperf-${k}-red` }} /></label>
           {errs[`/thresholds/${k}`] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[`/thresholds/${k}`]}`, { defaultValue: errs[`/thresholds/${k}`] })}</p>}
         </fieldset>
       ))}

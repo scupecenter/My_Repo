@@ -9,6 +9,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Draft = Pick<CapacityPlanSettings, 'skills' | 'crews' | 'efforts' | 'days_per_week' | 'utilization_pct' | 'horizon_weeks'>;
 
@@ -62,13 +63,13 @@ export function CapacitySettings() {
         <legend className="mb-2 text-sm font-semibold">{t('capset.week')}</legend>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-xs font-semibold text-mute">{t('capset.days_per_week')}
-            <input type="number" min={1} max={7} className="input mt-1 w-full" data-testid="capset-days" disabled={ro} title={t('capset.days_tip')} value={v.days_per_week} onChange={(e) => patch({ days_per_week: num(e.target.value) })} />
+            <PlainInput type="number" code="capset-days" value={String((v.days_per_week) ?? '')} onChange={(nv) => patch({ days_per_week: num(nv) })} disabled={ro} extra={{ min: 1, max: 7, className: "input mt-1 w-full", testid: "capset-days", title: t('capset.days_tip') }} />
           </label>
           <label className="text-xs font-semibold text-mute">{t('capset.utilization')}
-            <input type="number" min={10} max={100} className="input mt-1 w-full" data-testid="capset-util" disabled={ro} title={t('capset.util_tip')} value={v.utilization_pct} onChange={(e) => patch({ utilization_pct: num(e.target.value) })} />
+            <PlainInput type="number" code="capset-util" value={String((v.utilization_pct) ?? '')} onChange={(nv) => patch({ utilization_pct: num(nv) })} disabled={ro} extra={{ min: 10, max: 100, className: "input mt-1 w-full", testid: "capset-util", title: t('capset.util_tip') }} />
           </label>
           <label className="text-xs font-semibold text-mute">{t('capset.horizon')}
-            <input type="number" min={1} max={26} className="input mt-1 w-full" data-testid="capset-horizon" disabled={ro} title={t('capset.horizon_tip')} value={v.horizon_weeks} onChange={(e) => patch({ horizon_weeks: num(e.target.value) })} />
+            <PlainInput type="number" code="capset-horizon" value={String((v.horizon_weeks) ?? '')} onChange={(nv) => patch({ horizon_weeks: num(nv) })} disabled={ro} extra={{ min: 1, max: 26, className: "input mt-1 w-full", testid: "capset-horizon", title: t('capset.horizon_tip') }} />
           </label>
         </div>
       </fieldset>
@@ -79,9 +80,9 @@ export function CapacitySettings() {
         <div className="space-y-2">
           {v.skills.map((s, i) => (
             <div key={i} className="grid gap-2 rounded-md border border-line p-2 sm:grid-cols-[1fr_1fr_1fr_auto]" data-testid={`capset-skill-${i}`}>
-              <input className="input" dir="ltr" maxLength={30} placeholder={t('capset.skill_code')} aria-label={t('capset.skill_code')} data-testid={`capset-skill-${i}-code`} disabled={ro} value={s.code} onChange={(e) => setSkill(i, { code: e.target.value })} />
-              <input className="input" dir="ltr" maxLength={60} placeholder={t('capset.name_en')} aria-label={t('capset.name_en')} data-testid={`capset-skill-${i}-en`} disabled={ro} value={s.name_en} onChange={(e) => setSkill(i, { name_en: e.target.value })} />
-              <input className="input" dir="rtl" maxLength={60} placeholder={t('capset.name_ar')} aria-label={t('capset.name_ar')} data-testid={`capset-skill-${i}-ar`} disabled={ro} value={s.name_ar} onChange={(e) => setSkill(i, { name_ar: e.target.value })} />
+              <PlainInput type="text" code="field" value={s.code} onChange={(nv) => setSkill(i, { code: nv })} disabled={ro} extra={{ className: "input", dir: "ltr", maxLength: 30, placeholder: t('capset.skill_code'), 'aria-label': t('capset.skill_code'), testid: `capset-skill-${i}-code` }} />
+              <PlainInput type="text" code="field" value={s.name_en} onChange={(nv) => setSkill(i, { name_en: nv })} disabled={ro} extra={{ className: "input", dir: "ltr", maxLength: 60, placeholder: t('capset.name_en'), 'aria-label': t('capset.name_en'), testid: `capset-skill-${i}-en` }} />
+              <PlainInput type="text" code="field" value={s.name_ar} onChange={(nv) => setSkill(i, { name_ar: nv })} disabled={ro} extra={{ className: "input", dir: "rtl", maxLength: 60, placeholder: t('capset.name_ar'), 'aria-label': t('capset.name_ar'), testid: `capset-skill-${i}-ar` }} />
               <button type="button" className="btn btn-danger" disabled={ro} aria-label={t('capset.remove')} data-testid={`capset-skill-${i}-remove`}
                 onClick={() => patch({ skills: v.skills.filter((_, j) => j !== i), crews: v.crews.map((c) => ({ ...c, skills: c.skills.filter((x) => x !== s.code) })), efforts: v.efforts.filter((e) => e.skill !== s.code) })}><Trash2 size={15} aria-hidden /></button>
             </div>
@@ -98,19 +99,18 @@ export function CapacitySettings() {
           {v.crews.map((c, i) => (
             <div key={i} className="space-y-2 rounded-md border border-line p-2" data-testid={`capset-crew-${i}`}>
               <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr_1fr_6rem_auto]">
-                <input className="input" dir="ltr" maxLength={40} placeholder={t('capset.crew_id')} aria-label={t('capset.crew_id')} data-testid={`capset-crew-${i}-id`} disabled={ro} value={c.id} onChange={(e) => setCrew(i, { id: e.target.value })} />
-                <input className="input" maxLength={80} placeholder={t('capset.crew_name')} aria-label={t('capset.crew_name')} data-testid={`capset-crew-${i}-name`} disabled={ro} value={c.name} onChange={(e) => setCrew(i, { name: e.target.value })} />
+                <PlainInput type="text" code="field" value={c.id} onChange={(nv) => setCrew(i, { id: nv })} disabled={ro} extra={{ className: "input", dir: "ltr", maxLength: 40, placeholder: t('capset.crew_id'), 'aria-label': t('capset.crew_id'), testid: `capset-crew-${i}-id` }} />
+                <PlainInput type="text" code="field" value={c.name} onChange={(nv) => setCrew(i, { name: nv })} disabled={ro} extra={{ className: "input", maxLength: 80, placeholder: t('capset.crew_name'), 'aria-label': t('capset.crew_name'), testid: `capset-crew-${i}-name` }} />
                 <select className="input" aria-label={t('capset.region')} data-testid={`capset-crew-${i}-region`} disabled={ro} value={c.region_id} onChange={(e) => setCrew(i, { region_id: Number(e.target.value) })}>
                   {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(ar && r.name_ar) || r.name_en}</option>)}
                 </select>
-                <input type="number" min={1} max={200} className="input" aria-label={t('capset.crew_size')} title={t('capset.size_tip')} data-testid={`capset-crew-${i}-size`} disabled={ro} value={c.size} onChange={(e) => setCrew(i, { size: num(e.target.value) })} />
+                <PlainInput type="number" code="field" value={String((c.size) ?? '')} onChange={(nv) => setCrew(i, { size: num(nv) })} disabled={ro} extra={{ min: 1, max: 200, className: "input", 'aria-label': t('capset.crew_size'), title: t('capset.size_tip'), testid: `capset-crew-${i}-size` }} />
                 <button type="button" className="btn btn-danger" disabled={ro} aria-label={t('capset.remove')} data-testid={`capset-crew-${i}-remove`} onClick={() => patch({ crews: v.crews.filter((_, j) => j !== i) })}><Trash2 size={15} aria-hidden /></button>
               </div>
               <div className="flex flex-wrap gap-2" role="group" aria-label={t('capset.crew_skills')}>
                 {v.skills.filter((s) => CODE.test(s.code.trim())).map((s) => (
                   <label key={s.code} className={`chip cursor-pointer gap-1 border ${c.skills.includes(s.code) ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`}>
-                    <input type="checkbox" className="sr-only" data-testid={`capset-crew-${i}-skill-${s.code}`} disabled={ro} checked={c.skills.includes(s.code)}
-                      onChange={(e) => setCrew(i, { skills: e.target.checked ? [...c.skills, s.code] : c.skills.filter((x) => x !== s.code) })} />
+                    <PlainInput type="yes_no" code="field" value={(c.skills.includes(s.code)) ? 'true' : ''} onChange={(nv) => setCrew(i, { skills: (nv === 'true') ? [...c.skills, s.code] : c.skills.filter((x) => x !== s.code) })} disabled={ro} extra={{ className: "sr-only", testid: `capset-crew-${i}-skill-${s.code}` }} />
                     {(ar && s.name_ar) || s.name_en}
                   </label>
                 ))}
@@ -128,11 +128,11 @@ export function CapacitySettings() {
         <div className="space-y-2">
           {v.efforts.map((e, i) => (
             <div key={i} className="grid gap-2 rounded-md border border-line p-2 sm:grid-cols-[1.4fr_1fr_6rem_auto]" data-testid={`capset-effort-${i}`}>
-              <input className="input" dir="ltr" maxLength={60} placeholder={t('capset.task_code')} aria-label={t('capset.task_code')} data-testid={`capset-effort-${i}-code`} disabled={ro} value={e.task_code} onChange={(x) => setEffort(i, { task_code: x.target.value })} />
+              <PlainInput type="text" code="field" value={e.task_code} onChange={(nv) => setEffort(i, { task_code: nv })} disabled={ro} extra={{ className: "input", dir: "ltr", maxLength: 60, placeholder: t('capset.task_code'), 'aria-label': t('capset.task_code'), testid: `capset-effort-${i}-code` }} />
               <select className="input" aria-label={t('capset.skill')} data-testid={`capset-effort-${i}-skill`} disabled={ro} value={e.skill} onChange={(x) => setEffort(i, { skill: x.target.value })}>
                 {v.skills.filter((s) => CODE.test(s.code.trim())).map((s) => <option key={s.code} value={s.code}>{(ar && s.name_ar) || s.name_en}</option>)}
               </select>
-              <input type="number" min={0.1} max={365} step={0.1} className="input" aria-label={t('capset.person_days')} title={t('capset.pd_tip')} data-testid={`capset-effort-${i}-days`} disabled={ro} value={e.person_days} onChange={(x) => setEffort(i, { person_days: num(x.target.value) })} />
+              <PlainInput type="number" code="field" value={String((e.person_days) ?? '')} onChange={(nv) => setEffort(i, { person_days: num(nv) })} disabled={ro} extra={{ min: 0.1, max: 365, step: 0.1, className: "input", 'aria-label': t('capset.person_days'), title: t('capset.pd_tip'), testid: `capset-effort-${i}-days` }} />
               <button type="button" className="btn btn-danger" disabled={ro} aria-label={t('capset.remove')} data-testid={`capset-effort-${i}-remove`} onClick={() => patch({ efforts: v.efforts.filter((_, j) => j !== i) })}><Trash2 size={15} aria-hidden /></button>
             </div>
           ))}

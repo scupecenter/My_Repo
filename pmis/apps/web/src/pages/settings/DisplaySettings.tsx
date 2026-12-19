@@ -12,6 +12,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DENSITIES, DISPLAY_SEED } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Administration > Settings > Display (W8 item 4, migration 0148): the defaults of the Display menu of every site-data table (text size, alignment of
@@ -52,6 +53,9 @@ export function DisplaySettings() {
       <SwitchRow label={t('tstd.display_wrap')} checked={v.wrap} disabled={!can} testid="display-default-wrap" def={DISPLAY_SEED.wrap} onChange={(on) => setF({ ...v, wrap: on })} />
       <SwitchRow label={t('tstd.display_zebra')} checked={v.zebra} disabled={!can} testid="display-default-zebra" def={DISPLAY_SEED.zebra} onChange={(on) => setF({ ...v, zebra: on })} />
       <SwitchRow label={t('tstd.display_groupbar')} checked={v.groupbar} disabled={!can} testid="display-default-groupbar" def={DISPLAY_SEED.groupbar} onChange={(on) => setF({ ...v, groupbar: on })} />
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="display-default-wrap" value={(v.wrap) ? 'true' : ''} onChange={(nv) => setF({ ...v, wrap: (nv === 'true') })} disabled={!can} extra={{ testid: "display-default-wrap" }} />{t('tstd.display_wrap')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="display-default-zebra" value={(v.zebra) ? 'true' : ''} onChange={(nv) => setF({ ...v, zebra: (nv === 'true') })} disabled={!can} extra={{ testid: "display-default-zebra" }} />{t('tstd.display_zebra')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="display-default-groupbar" value={(v.groupbar) ? 'true' : ''} onChange={(nv) => setF({ ...v, groupbar: (nv === 'true') })} disabled={!can} extra={{ testid: "display-default-groupbar" }} />{t('tstd.display_groupbar')}</label>
       <div className="space-y-1">
         <label className="text-sm font-semibold" htmlFor="display-default-selectall">{t('tstd.display_select_all_max')}</label>
         <input id="display-default-selectall" type="number" min={100} max={5000} step={100} className="input max-w-40" disabled={!can} data-testid="display-default-selectall" value={v.select_all_max ?? SELECT_ALL_SEED} onChange={(e) => setF({ ...v, select_all_max: Number(e.target.value) })} />
@@ -59,6 +63,7 @@ export function DisplaySettings() {
         <FieldErr errs={errs} path="/defaults/select_all_max" />
       </div>
       <SwitchRow label={t('tstd.display_rangeedit')} checked={v.rangeedit} disabled={!can} testid="display-default-rangeedit" def={DISPLAY_SEED.rangeedit} onChange={(on) => setF({ ...v, rangeedit: on })} />
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="display-default-rangeedit" value={(v.rangeedit) ? 'true' : ''} onChange={(nv) => setF({ ...v, rangeedit: (nv === 'true') })} disabled={!can} extra={{ testid: "display-default-rangeedit" }} />{t('tstd.display_rangeedit')}</label>
       {/* a small sample drawn with the chosen options */}
       <div className="card gx overflow-hidden" {...displayAttrs(v)} data-testid="display-preview">
         {['TR101', 'MI102', 'WM103'].map((code, i) => (

@@ -9,6 +9,7 @@ import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Draft = { enabled: boolean; notify_parent_author: boolean };
 
@@ -38,6 +39,14 @@ export function CommentThreadsSettings() {
       </div>
       <SwitchRow label={t('threads.enabled')} hint={t('threads.enabled_note')} checked={v.enabled} disabled={ro} testid="threads-enabled" onChange={(on) => patch({ enabled: on })} />
       <SwitchRow label={t('threads.notify')} hint={t('threads.notify_note')} checked={v.notify_parent_author} disabled={ro || !v.enabled} testid="threads-notify" onChange={(on) => patch({ notify_parent_author: on })} />
+      <label className="flex items-start gap-2 text-sm">
+        <PlainInput type="yes_no" code="threads-enabled" value={(v.enabled) ? 'true' : ''} onChange={(nv) => patch({ enabled: (nv === 'true') })} disabled={ro} extra={{ className: "mt-1", testid: "threads-enabled" }} />
+        <span><span className="font-semibold">{t('threads.enabled')}</span><span className="block text-xs text-mute">{t('threads.enabled_note')}</span></span>
+      </label>
+      <label className="flex items-start gap-2 text-sm">
+        <PlainInput type="yes_no" code="threads-notify" value={(v.notify_parent_author) ? 'true' : ''} onChange={(nv) => patch({ notify_parent_author: (nv === 'true') })} disabled={ro || !v.enabled} extra={{ className: "mt-1", testid: "threads-notify" }} />
+        <span><span className="font-semibold">{t('threads.notify')}</span><span className="block text-xs text-mute">{t('threads.notify_note')}</span></span>
+      </label>
       <p className="text-xs text-mute" data-testid="threads-updated">
         {cur.updated_by && cur.updated_at ? t('threads.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, i18n.language === 'ar' ? 'ar' : 'en') }) : t('threads.never')}
       </p>
