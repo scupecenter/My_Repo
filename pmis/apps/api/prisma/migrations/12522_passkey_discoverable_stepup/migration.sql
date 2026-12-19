@@ -261,11 +261,8 @@ END $$;
 DO $$ BEGIN
   GRANT SELECT, INSERT, UPDATE ON public.passkey_stepup_grants TO pmis_definer;
   REVOKE ALL ON public.passkey_stepup_grants FROM PUBLIC;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.passkey_stepup_grants FROM pmis_app;
-  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE ALL ON public.passkey_stepup_grants FROM sham_app;
+    REVOKE ALL ON public.passkey_stepup_grants FROM sham_app, pmis_app;
   END IF;
 END $$;
 
