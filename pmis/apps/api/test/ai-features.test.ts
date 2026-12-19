@@ -1,12 +1,12 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Client as PgClient } from 'pg';
+import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp } from './helpers';
 import { G } from './reg-helpers';
-import { Actor, actor } from './wf-helpers';
+import { Actor, actor, makeSite } from './wf-helpers';
 
 /** AI features (contract 0.15.1661 door, citations spec): POST /ai/draft-text reads one site the caller can see, answers through the fake model, cites the site; the door refuses a hidden site, a switched-off feature and a user without the ai right. The suite puts the setting back at the end. */
 let app: NestExpressApplication;
@@ -15,12 +15,15 @@ let aiUser: Actor;
 let viewer: Actor;
 let server: Server;
 let site: { id: string; site_code: string; name: string };
-const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
+const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false, semantic_index: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
-  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  // Own database (TEST_DATABASE_URL_AIF, see global-setup): this suite rewrites ai.config and the masking list.
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AIF as string });
+  db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_AIF });
+  await db.connect();
+  await db.query(`SELECT pg_advisory_lock(9734001)`);
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: null, modules: null });
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   server = createServer((req, res) => {
     req.resume();
@@ -31,18 +34,31 @@ beforeAll(async () => {
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
-  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true, summarize: true, nl_search: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
+  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true, summarize: true, nl_search: true, data_quality: true, doc_reading: true, ask: false, ask_memory: false, semantic_index: false }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
   await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(cfg)]);
-  const rows = await q<{ id: string; site_code: string; name: string }>(db, `SELECT id, site_code, name FROM sites WHERE region_id = 5 ORDER BY site_code LIMIT 1`);
-  site = rows[0]!;
+  const made = await makeSite(db, 5);
+  site = { id: made.id, site_code: made.code, name: `Site ${made.code}` };
 });
 afterAll(async () => {
   await db.query(`DELETE FROM ai_calls`).catch(() => undefined);
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.config'`, [JSON.stringify(OFF_CFG)]);
   await new Promise((r) => server.close(r));
+  await db.query(`SELECT pg_advisory_unlock(9734001)`).catch(() => undefined);
   await db.end();
   await app.close();
 });
+
+/** Door rule: the reader proves a signed job inside the database, so this test signs one (beginAs) in a transaction that is rolled back. */
+const asJob = async <T>(run: () => Promise<T>): Promise<T> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { jobName: 'door_test' });
+    return await run();
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
 
 const draft = (who: Actor, body: unknown) => who.api.call('post', '/ai/draft-text', body);
 
@@ -68,7 +84,7 @@ describe('POST /ai/draft-text', () => {
   });
   it('the body is validated', async () => {
     const bad = await draft(aiUser, { site_id: 'not-a-uuid' });
-    expect(bad.status).toBe(400);
+    expect(bad.status).toBe(422);
   });
 });
 
@@ -99,6 +115,73 @@ describe('POST /ai/search', () => {
     const noRight = await viewer.api.call('post', '/ai/search', { question: 'anything' });
     expect(noRight.status).toBe(403);
     const empty = await aiUser.api.call('post', '/ai/search', { question: '  ' });
-    expect(empty.status).toBe(400);
+    expect(empty.status).toBe(422);
+  });
+});
+
+describe('POST /ai/data-quality', () => {
+  it('answers with findings or a clean bill, cites only sites, refuses a user without the ai right', async () => {
+    const r = await aiUser.api.call('post', '/ai/data-quality', { scope: 'sites' });
+    expect(r.status).toBe(200);
+    const b = r.body as { text: string; sources: { entity: string }[] };
+    expect(b.text).toBeTruthy();
+    for (const src of b.sources) expect(src.entity).toBe('site');
+    const noRight = await viewer.api.call('post', '/ai/data-quality', { scope: 'sites' });
+    expect(noRight.status).toBe(403);
+    const badScope = await aiUser.api.call('post', '/ai/data-quality', { scope: 'tasks' });
+    expect(badScope.status).toBe(422);
+  });
+});
+
+describe('POST /ai/doc-reading', () => {
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]).toString('base64');
+  it('sends the image to the model as a data-URL part and cites the upload; the door and the validation hold', async () => {
+    const r = await aiUser.api.call('post', '/ai/doc-reading', { filename: 'note.png', mime: 'image/png', content_base64: PNG, instruction: 'fields only' });
+    expect(r.status).toBe(200);
+    const b = r.body as { text: string; sources: { entity: string; display: string }[] };
+    expect(b.text).toBe('generated draft');
+    expect(b.sources).toEqual([{ entity: 'upload', id: 'note.png', display: 'note.png' }]);
+    const badMime = await aiUser.api.call('post', '/ai/doc-reading', { filename: 'x.gif', mime: 'image/gif', content_base64: PNG });
+    expect(badMime.status).toBe(422);
+    const noRight = await viewer.api.call('post', '/ai/doc-reading', { filename: 'note.png', mime: 'image/png', content_base64: PNG });
+    expect(noRight.status).toBe(403);
+  });
+});
+
+describe('field masking reaches summarize and data quality too', () => {
+  it('a masked name never enters the summarize or data-quality prompt, while the sources still name the sites', async () => {
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{keep_text}', 'true'::jsonb) WHERE key = 'ai.config'`);
+    await db.query(`UPDATE settings SET value = jsonb_build_object('fields', value -> 'fields' || jsonb_build_object('field', 'name', 'scope', 'ai', 'note_en', 'test', 'note_ar', 'test')) WHERE key = 'privacy.masked_fields'`);
+    const sum = await aiUser.api.call('post', '/ai/summarize', { site_id: site.id });
+    expect(sum.status).toBe(200);
+    expect(JSON.stringify(sum.body.sources)).toContain(site.site_code);
+    const dq = await aiUser.api.call('post', '/ai/data-quality', { scope: 'sites' });
+    expect(dq.status).toBe(200);
+    const names = [site.name, ...(dq.body.sources as { display: string }[]).map((x) => x.display.replace(/^\S+ /, ''))].filter((n) => n.length > 2);
+    const rows = await q<{ prompt_text: string }>(db, `SELECT prompt_text FROM ai_calls WHERE feature IN ('summarize', 'data_quality') AND prompt_text IS NOT NULL ORDER BY created_at DESC LIMIT 2`);
+    expect(rows.length).toBe(2);
+    for (const n of names) for (const r of rows) expect(r.prompt_text).not.toContain(n);
+    await db.query(`UPDATE settings SET value = jsonb_build_object('fields', (SELECT coalesce(jsonb_agg(f), '[]'::jsonb) FROM jsonb_array_elements(value -> 'fields') f WHERE f ->> 'field' <> 'name')) WHERE key = 'privacy.masked_fields'`);
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{keep_text}', 'false'::jsonb) WHERE key = 'ai.config'`);
+  });
+});
+
+describe('field masking on the AI side (privacy.masked_fields, migration 1843)', () => {
+  it('a masked field never enters the prompt; unmasking restores it', async () => {
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{keep_text}', 'true'::jsonb) WHERE key = 'ai.config'`);
+    await db.query(`UPDATE settings SET value = jsonb_build_object('fields', value -> 'fields' || jsonb_build_object('field', 'name', 'scope', 'ai', 'note_en', 'test', 'note_ar', 'test')) WHERE key = 'privacy.masked_fields'`);
+    const r = await draft(aiUser, { site_id: site.id });
+    expect(r.status).toBe(200);
+    const rows = await q<{ prompt_text: string }>(db, `SELECT prompt_text FROM ai_calls WHERE feature = 'draft_text' AND prompt_text IS NOT NULL ORDER BY created_at DESC LIMIT 1`);
+    expect(rows[0]!.prompt_text).toContain(site.site_code);
+    expect(rows[0]!.prompt_text).not.toContain(site.name);
+    const masked = await asJob(() => q<{ r: string[] }>(db, `SELECT masked_fields_for('ai') AS r`));
+    expect(masked[0]!.r).toContain('name');
+    await db.query(`UPDATE settings SET value = jsonb_build_object('fields', (SELECT coalesce(jsonb_agg(f), '[]'::jsonb) FROM jsonb_array_elements(value -> 'fields') f WHERE f ->> 'field' <> 'name')) WHERE key = 'privacy.masked_fields'`);
+    const r2 = await draft(aiUser, { site_id: site.id });
+    expect(r2.status).toBe(200);
+    const rows2 = await q<{ prompt_text: string }>(db, `SELECT prompt_text FROM ai_calls WHERE feature = 'draft_text' AND prompt_text IS NOT NULL ORDER BY created_at DESC LIMIT 1`);
+    expect(rows2[0]!.prompt_text).toContain(site.name);
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{keep_text}', 'false'::jsonb) WHERE key = 'ai.config'`);
   });
 });
