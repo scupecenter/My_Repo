@@ -187,6 +187,9 @@ BEGIN
       last_filter = coalesce(p_last_filter, pmo_user_prefs.last_filter),
       updated_at = clock_timestamp()
     RETURNING * INTO p;
+  PERFORM public.log_audit_write('pmo_dashboard_prefs_update', 'pmo_user_prefs', me::text, NULL,
+    jsonb_build_object('favourite_dashboard', p.favourite_dashboard, 'pmo_role', p.pmo_role,
+      'last_filter', p.last_filter), NULL);
   RETURN public.pmo_user_prefs_json();
 END $$;
 

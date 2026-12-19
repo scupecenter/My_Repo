@@ -154,7 +154,17 @@ BEGIN
   IF NOT ((t -> 'scopes') @> to_jsonb(ARRAY['*']) OR (t -> 'scopes') @> to_jsonb(ARRAY[coalesce(p_scope, '*')])) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/scope', 'invalid', 'This template is not enabled for this scope.')));
   END IF;
-  IF EXISTS (SELECT 1 FROM public.pmo_dashboards WHERE key = p_key) THEN
+  -- Restart/replay safety: the same owner re-creating the same dashboard
+  -- from the same template and scope gets the existing row back (no second
+  -- row, no second audit event); a key owned by someone else, or reused for
+  -- a different template/scope, is refused without revealing the owner.
+  SELECT * INTO row FROM public.pmo_dashboards WHERE key = p_key;
+  IF row.id IS NOT NULL THEN
+    IF row.owner_id = me AND row.template_key = p_template_key AND row.scope = coalesce(p_scope, '*') THEN
+      RETURN jsonb_build_object('id', row.id, 'key', row.key, 'template_key', row.template_key, 'scope', row.scope,
+        'definition', row.definition, 'owner_id', row.owner_id, 'created_at', row.created_at,
+        'updated_at', row.updated_at, 'idempotent_replay', true);
+    END IF;
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/key', 'invalid', 'A dashboard with this key already exists.')));
   END IF;
   def := jsonb_build_object('name', btrim(p_name), 'template_key', p_template_key, 'base_board', t ->> 'base_board', 'tiles', t -> 'tiles');
@@ -176,6 +186,19 @@ BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF jsonb_typeof(f) <> 'object' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/filter', 'invalid', 'An object.')));
+  END IF;
+  -- The project cross-filter binds by project identity (projects.id), never
+  -- a display code, and only for a project the caller belongs to (or a
+  -- System Admin): another project's filter is refused, not applied.
+  IF f ? 'project' AND nullif(btrim(coalesce(f ->> 'project','')),'') IS NOT NULL THEN
+    IF (f ->> 'project') !~ '^[0-9a-fA-F-]{36}$'
+       OR NOT EXISTS (SELECT 1 FROM public.projects p WHERE p.id = (f ->> 'project')::uuid)
+       OR NOT (public.app_actor_is_system_admin()
+               OR EXISTS (SELECT 1 FROM public.project_members pm
+                           WHERE pm.project_id = (f ->> 'project')::uuid AND pm.user_id = me)) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/filter/project', 'invalid', 'Project must be a project you belong to, by its id.')));
+    END IF;
   END IF;
   IF (f ? 'project' AND char_length(f ->> 'project') > 120) OR (f ? 'program' AND char_length(f ->> 'program') > 120)
     OR (f ? 'portfolio' AND char_length(f ->> 'portfolio') > 120)

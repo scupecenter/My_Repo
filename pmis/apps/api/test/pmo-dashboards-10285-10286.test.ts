@@ -152,4 +152,15 @@ describe('PMO hub dashboard 12413 (one dashboard, one tab per hub, live readings
     expect(hub).toContain('REVOKE ALL ON FUNCTION pmo_hub_dashboard_json() FROM PUBLIC');
     expect(hub).toContain('GRANT EXECUTE ON FUNCTION pmo_hub_dashboard_json() TO pmis_app');
   });
+
+  it('effective settings and events: replay-safe create, project-identity filter, prefs audit event', () => {
+    expect(a).toContain("'idempotent_replay', true");
+    expect(a).toContain('row.owner_id = me AND row.template_key = p_template_key');
+    expect(a).toContain('FROM public.projects p WHERE p.id = (f ->> \'project\')::uuid');
+    expect(a).toContain('FROM public.project_members pm');
+    expect(a).toContain('Project must be a project you belong to, by its id.');
+    expect(b).toContain("log_audit_write('pmo_dashboard_prefs_update'");
+    expect(mirror('10285_pmo_dashboard_templates')).toBe(a);
+    expect(mirror('10286_pmo_cross_filter_defaults')).toBe(b);
+  });
 });
