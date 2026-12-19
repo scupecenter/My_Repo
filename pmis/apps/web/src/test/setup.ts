@@ -5,6 +5,7 @@ import { cleanup, configure } from '@testing-library/react';
 import { File as NodeFile } from 'node:buffer';
 import { server } from '@/mocks/server';
 import { resetDb } from '@/mocks/db';
+import { resetLinkTriggers } from '@/mocks/handlers.settings';
 import { resetAttendanceMock } from '@/mocks/handlers.attendance';
 
 // A heavy page needs ~1.5s for its first data on a quiet VM and ~4s under load (vite.config.ts); the 1000ms testing-library
@@ -52,5 +53,5 @@ beforeAll(async () => {
     return send(input, { ...init, body: native });
   };
 });
-afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); resetVoiceMock(); localStorage.clear(); sessionStorage.clear(); });
+afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetLinkTriggers(); resetAttendanceMock(); resetVoiceMock(); localStorage.clear(); sessionStorage.clear(); });
 afterAll(() => server.close());
