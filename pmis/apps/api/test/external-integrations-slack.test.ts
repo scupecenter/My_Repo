@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
 
-/** Channel chat (migration 12402): off by default, admin-activated, Slack-signed inbound, url_verification. */
+/** Channel chat (migration 9986): off by default, admin-activated, Slack-signed inbound, url_verification. */
 let app: NestExpressApplication;
 let db: Pg;
 beforeAll(async () => {
@@ -40,7 +40,7 @@ function slackEvent(payload: Record<string, unknown>, secret: string | null = SI
   return req.send(raw);
 }
 
-describe('channel chat integration (12402)', () => {
+describe('channel chat integration (9986)', () => {
   it('off refuses notify; enabling needs a channel and a secret; the secret is never returned', async () => {
     const { api } = await adminApi(app, db);
     expect((await api.call('post', '/settings/integrations/external/slack/notify',

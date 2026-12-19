@@ -985,7 +985,7 @@ export const useSaveExternalIntegration = () => {
   });
 };
 
-/** Teams Graph (12401): connection test, dispatch, meeting link create/update/cancel/sync. */
+/** Teams Graph (9985): connection test, dispatch, meeting link create/update/cancel/sync. */
 type TeamsMeetingLink = { exists?: boolean; id?: string; meeting_id: string; status?: string; join_url?: string | null; recording_url?: string | null; transcript_url?: string | null; transcript_text?: string | null; attendance?: { email: string | null; role: string | null; total_seconds: number | null }[]; error?: string | null; synced_at?: string | null };
 type TeamsConnectionTest = { ok: boolean; checks: { name: string; ok: boolean; detail: string }[]; missing: string[] };
 export const useTeamsTestConnection = () => useMutation<TeamsConnectionTest, ApiError, { reason: string }>({
@@ -1020,10 +1020,10 @@ export const useTeamsNotify = () => {
   });
 };
 
-/** Zoom (migration 12403): test, OAuth connect, meetings, invites, recordings/transcripts, queue. */
-type ZoomMeeting = { id: string; connect_meeting_id: string | null; entity_type: string | null; local_id: string | null; zoom_meeting_id: string | null; topic: string; starts_at: string | null; join_url: string | null; status: string; note: string | null; invites: { id: string; email: string; name: string; role: string; status: string; join_url: string | null }[]; artifacts: { id: string; kind: string; file_type: string | null; status: string; has_transcript: boolean; transcript_text: string | null }[]; created_at: string };
+/** Zoom (migration 9987): test, OAuth connect, meetings, invites, recordings/transcripts, queue. */
+type ZoomMeeting = { id: string; connect_meeting_id: string | null; entity_type: string | null; local_id: string | null; zoom_meeting_id: string | null; topic: string; starts_at: string | null; join_url: string | null; status: string; note: string | null; invites: { id: string; email: string; name: string; role: string; status: string; join_url: string | null }[]; artifacts: { id: string; kind: string; file_type: string | null; status: string; has_transcript: boolean; transcript_text: string | null }[]; attendance: { id: string; email: string | null; name: string | null; join_time: string | null; leave_time: string | null; duration_seconds: number | null; source: string }[]; created_at: string };
 export const useZoomMeetings = () => useQuery({ queryKey: ['zoom-meetings'], queryFn: () => api.get<{ items: ZoomMeeting[]; queue: unknown[]; events: unknown[] }>('/settings/integrations/external/zoom/meetings') });
-export const useZoomTest = () => useMutation<{ ok: boolean; email: string | null; account_id: string | null }, ApiError, { reason: string }>({
+export const useZoomTest = () => useMutation<{ ok: boolean; enabled: boolean; email: string | null; account_id: string | null }, ApiError, { reason: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/zoom/test', { body }),
 });
 export const useZoomOauthStart = () => useMutation<{ authorize_url: string }, ApiError, { redirect_uri: string; reason: string }>({
@@ -1038,7 +1038,7 @@ export const useZoomCreateMeeting = () => {
 };
 export const useZoomMeetingAction = () => {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, { id: string; action: 'cancel' | 'sync-artifacts'; reason: string }>({
+  return useMutation<unknown, ApiError, { id: string; action: 'cancel' | 'sync-artifacts' | 'sync-attendance'; reason: string }>({
     mutationFn: ({ id, action, reason }) => api.post(`/settings/integrations/external/zoom/meetings/${id}/${action}`, { body: { reason } }),
     onSettled: () => refresh(qc, 'zoom-meetings'),
   });
@@ -1051,7 +1051,7 @@ export const useZoomProcessQueue = () => {
   });
 };
 
-/** Channel chat (migration 12402): message log + post a notification now. */
+/** Channel chat (migration 9986): message log + post a notification now. */
 export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
 interface SlackConnectionTest { ok: boolean; mode: string; message_id: string; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
 export const useSlackTestConnection = () => {

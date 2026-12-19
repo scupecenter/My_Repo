@@ -2578,7 +2578,7 @@ export interface paths {
         put?: never;
         /**
          * Test the Zoom connection now (reason, audited)
-         * @description 0.15.12403. System Admin. Zoom must be enabled and configured in Settings first; `reason` 3 to 1000 characters.
+         * @description 0.15.9987. System Admin. Works configured-but-off before activation (no 403 while off; a missing credential is a 422 naming what to save first) and after activation; the result carries `enabled`. `reason` 3 to 1000 characters.
          */
         post: operations["testZoomConnection"];
         delete?: never;
@@ -2598,7 +2598,7 @@ export interface paths {
         put?: never;
         /**
          * Start Zoom user OAuth (reason, audited)
-         * @description 0.15.12403. System Admin. Answers the Zoom authorize URL; the state is hashed, single-use and expiring. `redirect_uri` is an https URL; `reason` 3 to 1000 characters.
+         * @description 0.15.9987. System Admin. Works configured-but-off before activation. Answers the Zoom authorize URL; the state is hashed, single-use and expiring. `redirect_uri` is an https URL; `reason` 3 to 1000 characters.
          */
         post: operations["startZoomOauth"];
         delete?: never;
@@ -2616,13 +2616,13 @@ export interface paths {
         };
         /**
          * The Zoom meetings, queue and events
-         * @description 0.15.12403. System Admin. `Cache-Control: no-store`.
+         * @description 0.15.9987. System Admin. `Cache-Control: no-store`.
          */
         get: operations["listZoomMeetings"];
         put?: never;
         /**
          * Create a Zoom meeting and register its invites (reason, audited)
-         * @description 0.15.12403. System Admin. `topic`, `starts_at`, optional agenda, duration, Connect meeting or entity link and invites; `reason` 3 to 1000 characters.
+         * @description 0.15.9987. System Admin. `topic`, `starts_at`, optional agenda, duration, Connect meeting or entity link and invites; `reason` 3 to 1000 characters.
          */
         post: operations["createZoomMeeting"];
         delete?: never;
@@ -2642,7 +2642,7 @@ export interface paths {
         put?: never;
         /**
          * Add invites to a Zoom meeting (reason, audited)
-         * @description 0.15.12403. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+         * @description 0.15.9987. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
          */
         post: operations["addZoomMeetingInvites"];
         delete?: never;
@@ -2662,7 +2662,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a Zoom meeting (reason, audited)
-         * @description 0.15.12403. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+         * @description 0.15.9987. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
          */
         post: operations["cancelZoomMeeting"];
         delete?: never;
@@ -2682,9 +2682,29 @@ export interface paths {
         put?: never;
         /**
          * Sync recordings and transcript of a Zoom meeting (reason, audited)
-         * @description 0.15.12403. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+         * @description 0.15.9987. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
          */
         post: operations["syncZoomMeetingArtifacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/meetings/{id}/sync-attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync actual attendance of a Zoom meeting (reason, audited)
+         * @description 0.15.9987. System Admin. Past-meeting participants from the Zoom API land in zoom_attendance linked to the meeting; signed participant webhooks record attendance too. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+         */
+        post: operations["syncZoomMeetingAttendance"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2702,7 +2722,7 @@ export interface paths {
         put?: never;
         /**
          * Process the Zoom trigger queue now (reason, audited)
-         * @description 0.15.12403. System Admin. The automatic zoom_sync worker is the normal path; this is the manual override. `reason` 3 to 1000 characters.
+         * @description 0.15.9987. System Admin. The automatic zoom_sync worker is the normal path; this is the manual override. `reason` 3 to 1000 characters.
          */
         post: operations["processZoomQueue"];
         delete?: never;
@@ -2722,7 +2742,7 @@ export interface paths {
         put?: never;
         /**
          * Inbound Zoom webhook (public, HMAC-signed)
-         * @description 0.15.12403. Public. `x-zm-signature` is the HMAC of the raw body with the configured webhook secret token and `x-zm-request-timestamp` must be fresh (401 otherwise, or while Zoom is off); the endpoint URL validation event answers the plain and encrypted tokens.
+         * @description 0.15.9987. Public. `x-zm-signature` is the HMAC of the raw body with the configured webhook secret token and `x-zm-request-timestamp` must be fresh (401 otherwise, or while Zoom is off); the endpoint URL validation event answers the plain and encrypted tokens.
          */
         post: operations["zoomWebhook"];
         delete?: never;
@@ -2740,7 +2760,7 @@ export interface paths {
         };
         /**
          * Zoom OAuth callback (public, single-use state)
-         * @description 0.15.12403. Public. `code`, `state` and `redirect_uri` are required; the state is consumed once, the code exchanged and the token stored encrypted, never returned.
+         * @description 0.15.9987. Public. `code`, `state` and `redirect_uri` are required; the state is consumed once, the code exchanged and the token stored encrypted, never returned.
          */
         get: operations["zoomOauthCallback"];
         put?: never;
@@ -2782,7 +2802,7 @@ export interface paths {
         put?: never;
         /**
          * Post a notification to the channel now (reason, audited)
-         * @description 0.15.12402. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue. `reason` 3 to 1000 characters.
+         * @description 0.15.9986. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue. `reason` 3 to 1000 characters.
          */
         post: operations["slackNotify"];
         delete?: never;
@@ -2816,7 +2836,7 @@ export interface paths {
         };
         /**
          * The channel chat message log
-         * @description 0.15.12402. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         * @description 0.15.9986. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
          */
         get: operations["listSlackMessages"];
         put?: never;
@@ -2838,7 +2858,7 @@ export interface paths {
         put?: never;
         /**
          * Inbound channel events (public, Slack-signed)
-         * @description 0.15.12402. Public. Slack signs the request (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`, timestamp at most 300 seconds old; 401 on a bad signature or when inbound is not configured). A `url_verification` challenge is answered with `{"challenge": ...}`.
+         * @description 0.15.9986. Public. Slack signs the request (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`, timestamp at most 300 seconds old; 401 on a bad signature or when inbound is not configured). A `url_verification` challenge is answered with `{"challenge": ...}`.
          */
         post: operations["slackEvents"];
         delete?: never;
@@ -57817,7 +57837,7 @@ export interface components {
             children: (string | components["schemas"]["NavSubHeading"])[];
         };
         /**
-         * @description 0.15.9731 (9731): `sapphire` (navy sidebar, orange marker) is the design name in the list; visual only, independent of the code identifier and the display name. 0.15.12403 (12403): `carbon` (IBM Carbon foundation and profile) replaces `primer` as the seventh design; stored primer values move to carbon and read as carbon. Visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sapphire` a navy sidebar with an orange marker; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
+         * @description 0.15.9731 (9731): `sapphire` (navy sidebar, orange marker) is the design name in the list; visual only, independent of the code identifier and the display name. 0.15.9987 (9987): `carbon` (IBM Carbon foundation and profile) replaces `primer` as the seventh design; stored primer values move to carbon and read as carbon. Visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sapphire` a navy sidebar with an orange marker; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
          * @enum {string}
          */
         UiBrand: "current" | "sapphire" | "executive" | "field" | "obsidian" | "sahara" | "carbon";
@@ -77369,6 +77389,40 @@ export interface operations {
         };
     };
     syncZoomMeetingArtifacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The synced count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    syncZoomMeetingAttendance: {
         parameters: {
             query?: never;
             header?: never;

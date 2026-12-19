@@ -16,6 +16,12 @@ import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom'] as const;
+/** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
+const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
+  teams: ['webhook_url', 'security_token', 'client_secret'],
+  slack: ['webhook_url', 'bot_token', 'signing_secret'],
+  zoom: ['client_secret', 'webhook_secret_token'],
+};
 export type ExtKind = (typeof EXT_KINDS)[number];
 
 const reason = z.string().trim().min(3).max(1000);
@@ -36,7 +42,7 @@ const configSchema = z.object({
   team_name: z.string().trim().min(1).max(200).optional(),
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'])).max(20).optional(),
   message_format: z.enum(['card', 'text']).optional(),
-  // Teams Graph (12401): tenant/client/organizer/team/channel ids are data, the client secret
+  // Teams Graph (9985): tenant/client/organizer/team/channel ids are data, the client secret
   // lives in the encrypted secret envelope. Sovereign clouds are an enum, never a free URL (SSRF).
   graph_enabled: z.boolean().optional(),
   tenant_id: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{2,99}$/).optional(),
@@ -215,7 +221,7 @@ const PUBLIC_LIMIT = 120;
  * Team chat (migration 9619): channel messages (MessageCard) and inbound channel events. The
  * stored secret is a JSON envelope {"webhook_url", "security_token?", "bot_token?", "signing_secret?"}; the webhook URL is the
  * credential, so it never sits in config.
- * Channel chat (migration 12402): channel messages (Block Kit) and inbound channel events, via
+ * Channel chat (migration 9986): channel messages (Block Kit) and inbound channel events, via
  * the incoming webhook or the bot API. The stored secret is a JSON envelope {"webhook_url",
  * "bot_token?", "signing_secret?"}; the webhook URL is the credential, so it never sits in config.
  * base URL after the same public-address check the outbound webhooks use.
@@ -270,7 +276,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         .catch((e: unknown) => this.log.warn(`zoom_sync failed: ${e instanceof Error ? e.message : 'error'}`));
     }, 60_000);
     this.zoomTimer.unref();
-    // 12401 scheduler: queued Teams events and automatic meetings drain every minute once the
+    // 9985 scheduler: queued Teams events and automatic meetings drain every minute once the
     // admin has activated the kind; no button press is part of activation. Off in tests.
     this.teamsTimer = setInterval(() => void this.teamsDispatchSystem(), 60_000);
     this.teamsTimer.unref();
@@ -377,9 +383,61 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
   }
 
+  /**
+   * Merge a partial credential rotation over the stored sealed envelope: only the known keys
+   * are accepted, an empty string removes that one credential, and the merged envelope is what
+   * gets sealed again, so rotating one part never silently drops the others. A non-envelope
+   * secret or an unknown key is a 422 naming the field; clear_secret wipes the whole envelope.
+   */
+  private async mergedEnvelopeSecret(kind: ExtKind, keys: string[], incoming: string): Promise<string> {
+    let parsed: unknown;
+    try { parsed = JSON.parse(incoming); } catch { parsed = null; }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw problems.validation([{ path: '/secret', code: 'invalid', message: `Enter each ${kind} credential in its own field.` }]);
+    }
+    const bad = Object.entries(parsed as Json).filter(([k, v]) => !keys.includes(k) || typeof v !== 'string' || v.length > 2000);
+    if (bad.length) {
+      throw problems.validation(bad.map(([k]) => ({ path: `/secret/${k}`, code: 'invalid', message: `Unknown or invalid ${kind} credential: ${k}.` })));
+    }
+    const cur = await this.setting(kind);
+    let merged: Json = {};
+    if (cur.secret) {
+      try { merged = { ...this.secretEnvelope(cur.secret) }; } catch { merged = {}; }
+    }
+    for (const k of keys) {
+      const v = (parsed as Json)[k];
+      if (typeof v !== 'string') continue;
+      if (v.trim()) merged[k] = v.trim(); else delete merged[k];
+    }
+    if (kind === 'slack' && typeof merged.webhook_url === 'string'
+      && !/^https:\/\/[^/\s]+/.test(merged.webhook_url)) {
+      throw problems.validation([{ path: '/secret/webhook_url', code: 'invalid', message: 'The Slack incoming-webhook URL must be an https URL.' }]);
+    }
+    if (!Object.keys(merged).length) {
+      throw problems.validation([{ path: '/secret', code: 'invalid', message: `No ${kind} credential remains; use clear secret to delete the stored secret.` }]);
+    }
+    return JSON.stringify(merged);
+  }
+
   async saveSetting(rawKind: string, raw: unknown): Promise<Json> {
     const kind = this.kind(rawKind);
     const b = parse(settingBody, raw);
+    // Envelope kinds: a partial rotation merges over the sealed envelope, and activation is
+    // checked against the effective envelope (new, merged or stored), never the payload alone.
+    const envelopeKeys = ENVELOPE_SECRET_KEYS[kind];
+    let secretText = b.secret;
+    let effectiveEnv: Json = {};
+    if (envelopeKeys) {
+      if (b.clear_secret) {
+        effectiveEnv = {};
+      } else if (b.secret) {
+        secretText = await this.mergedEnvelopeSecret(kind, envelopeKeys, b.secret);
+        effectiveEnv = JSON.parse(secretText) as Json;
+      } else {
+        const cur = await this.setting(kind);
+        effectiveEnv = cur.secret ? this.secretEnvelope(cur.secret) : {};
+      }
+    }
     if (b.enabled && (kind === 'esign' || kind === 'erp' || kind === 'jira') && !b.config.base_url) {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this integration.' }]);
     }
@@ -392,20 +450,24 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (b.enabled && kind === 'slack' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
+    if (b.enabled && kind === 'slack' && !effectiveEnv.webhook_url && !effectiveEnv.bot_token) {
+      throw problems.validation([{ path: '/secret/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required to enable this integration.' }]);
+    }
     if (b.enabled && kind === 'zoom' && !b.config.client_id) {
       throw problems.validation([{ path: '/config/client_id', code: 'invalid', message: 'A Zoom client_id is required to enable this integration.' }]);
     }
     if (b.enabled && kind === 'zoom' && (b.config.auth_mode ?? 'server_to_server') === 'server_to_server' && !b.config.account_id) {
       throw problems.validation([{ path: '/config/account_id', code: 'invalid', message: 'A Zoom account_id is required for server-to-server OAuth.' }]);
     }
+    if (b.enabled && kind === 'zoom' && !effectiveEnv.client_secret) {
+      throw problems.validation([{ path: '/secret/client_secret', code: 'invalid', message: 'A Zoom client_secret is required to enable this integration.' }]);
+    }
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
     if (kind === 'teams' && b.config.graph_enabled) {
       // Graph activation is data-only: every required field is named, nothing is guessed.
-      const env = b.secret ? this.secretEnvelope(b.secret) : {};
-      const missing = teamsGraphMissing(b.config as Json, env)
-        .filter((m) => m !== 'client_secret' || b.secret !== undefined);
+      const missing = teamsGraphMissing(b.config as Json, effectiveEnv);
       if (missing.length) {
         throw problems.validation(missing.map((m) => ({
           path: m === 'client_secret' ? '/secret/client_secret' : `/config/${m}`,
@@ -413,7 +475,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         })));
       }
     }
-    const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
+    const enc = !b.clear_secret && secretText
+      ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(secretText, 'utf8')) : null;
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
   }
@@ -748,7 +811,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.doorJob(Prisma.sql`SELECT teams_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'teams_inbound');
   }
 
-  // ---- Teams Graph (12401): OAuth client-credentials, meetings, recordings, transcripts ----
+  // ---- Teams Graph (9985): OAuth client-credentials, meetings, recordings, transcripts ----
   private teamsTokenCache = new Map<string, { token: string; expiresAt: number }>();
 
   private teamsCloud(config: Json): (typeof TEAMS_CLOUDS)[TeamsCloud] {
@@ -1169,7 +1232,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
 
-  // ---- Channel chat (migration 12402) ----
+  // ---- Channel chat (migration 9986) ----
   private slackBlocks(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Json {
     const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : 'Sham';
     if (config.message_format === 'text') return { text: `${b.title}\n${b.text}` };
@@ -1358,7 +1421,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.doorJob(Prisma.sql`SELECT slack_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'slack_inbound');
   }
 
-  // ---- Zoom (migration 12403) ----
+  // ---- Zoom (migration 9987) ----
   // Off by default like every external kind: a System Admin enters auth_mode, account_id/client_id
   // (config) and the secret envelope {"client_secret", "webhook_secret_token"} (encrypted, never
   // returned), tests the connection, and flips the toggle. After that data entry it is
@@ -1384,9 +1447,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   private async zoomUrlAllowed(url: string): Promise<boolean> {
-    const host = new URL(url).hostname;
-    if (host === 'api.zoom.us' || host === 'zoom.us') return true;
-    return (await checkWebhookUrl(url)) === null;
+    // Provider hosts only (incl. vanity subdomains and Zoom for Government): the configured
+    // base URLs and provider-supplied download URLs never steer the client secret or the
+    // bearer token to an arbitrary public host. pinnedFetch then pins the validated public
+    // addresses (SSRF/DNS-rebinding blocked, redirects never followed).
+    const u = new URL(url);
+    const host = u.hostname.toLowerCase();
+    return u.protocol === 'https:'
+      && (host === 'zoom.us' || host.endsWith('.zoom.us')
+        || host === 'zoomgov.com' || host.endsWith('.zoomgov.com'));
   }
 
   private async zoomFetch(url: string, init: RequestInit): Promise<Response> {
@@ -1452,18 +1521,30 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return token;
   }
 
-  private async zoomSetting(job = false): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
+  /**
+   * Zoom setting with its sealed envelope. Meetings, invites, recordings, attendance, the queue
+   * and the webhook refuse while off (403/401). The connection test and the OAuth connect are
+   * the doors allowed before activation: configured-but-off is testable/connectable with no
+   * 403, while a missing credential is a 422 naming what to save first.
+   */
+  private async zoomSetting(forTest = false, job = false): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
     const s = await this.setting('zoom', job);
-    if (!s.enabled || !s.secret) {
+    if (!s.secret) {
+      if (forTest) {
+        throw problems.validation([{ path: '/secret/client_secret', code: 'invalid', message: 'Save the Zoom client_id and client_secret first, then test the connection.' }]);
+      }
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Zoom is off. A System Admin enables it in Settings first.' });
+    }
+    if (!s.enabled && !forTest) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'Zoom is off. A System Admin enables it in Settings first.' });
     }
     return s;
   }
 
-  /** Connection test: OAuth token + GET /v2/users/me. Never returns the secret or the token. */
+  /** Connection test before and after activation: OAuth token + GET /v2/users/me. Never returns the secret or the token. */
   async zoomTestConnection(raw: unknown): Promise<Json> {
     parse(z.object({ reason }).strict(), raw);
-    const s = await this.zoomSetting();
+    const s = await this.zoomSetting(true);
     this.zoomTokenCache = null;
     const token = await this.zoomAccessToken(s);
     const cfg = this.zoomConfig(s);
@@ -1473,7 +1554,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom answered ${res.status}.` });
     const me = (await res.json()) as Json;
     return {
-      ok: true, auth_mode: cfg.authMode,
+      ok: true, enabled: s.enabled, auth_mode: cfg.authMode,
       user_id: typeof me.id === 'string' ? me.id : null,
       email: typeof me.email === 'string' ? me.email : null,
       account_id: typeof me.account_id === 'string' ? me.account_id : cfg.accountId || null,
@@ -1483,10 +1564,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** Starts user OAuth: returns the Zoom authorize URL; the state is hashed, single-use, expiring. */
   async zoomOauthStart(raw: unknown): Promise<Json> {
     const b = parse(z.object({ redirect_uri: httpsUrl, reason }).strict(), raw);
-    const s = await this.zoomSetting();
+    const s = await this.zoomSetting(true);
     const cfg = this.zoomConfig(s);
     if (!cfg.clientId) {
       throw problems.validation([{ path: '/config/client_id', code: 'invalid', message: 'A Zoom client_id is required.' }]);
+    }
+    if (!this.secretEnvelope(s.secret).client_secret) {
+      throw problems.validation([{ path: '/secret/client_secret', code: 'invalid', message: 'A Zoom client_secret is required.' }]);
     }
     const state = randomUUID() + randomUUID();
     const stateHash = createHash('sha256').update(state).digest('hex');
@@ -1506,10 +1590,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const stateHash = createHash('sha256').update(query.state).digest('hex');
     await this.doorJob(Prisma.sql`SELECT zoom_oauth_state_consume(${stateHash}::text) AS r`, 'zoom_oauth');
     const s = await this.setting('zoom', true);
-    if (!s.enabled || !s.secret) throw problems.unauthenticated('This integration is off.');
+    if (!s.secret) throw problems.unauthenticated('This integration is not configured.');
     const cfg = this.zoomConfig(s);
     const env = this.secretEnvelope(s.secret);
     const clientSecret = typeof env.client_secret === 'string' ? env.client_secret : '';
+    if (!cfg.clientId || !clientSecret) throw problems.unauthenticated('This integration is not configured.');
     const basic = Buffer.from(`${cfg.clientId}:${clientSecret}`).toString('base64');
     const res = await this.zoomFetch(`${cfg.oauthBase}/oauth/token`, {
       method: 'POST',
@@ -1541,7 +1626,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** Creates a Zoom meeting through the API, registers invites, and links it to Connect/the entity. */
   async zoomCreateMeeting(raw: unknown, job = false): Promise<Json> {
     const b = parse(zoomMeetingBody, raw);
-    const s = await this.zoomSetting(job);
+    const s = await this.zoomSetting(false, job);
     const cfg = this.zoomConfig(s);
     const created = await this.doorZoom(Prisma.sql`SELECT zoom_meeting_create(${JSON.stringify({
       connect_meeting_id: b.connect_meeting_id, entity_type: b.entity_type, local_id: b.local_id,
@@ -1729,6 +1814,43 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return { ok: true, synced, meeting_id: meetingRowId };
   }
 
+  /** Syncs actual attendance (past-meeting participants) into zoom_attendance for the minutes. */
+  async zoomSyncAttendance(meetingRowId: string, raw: unknown): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    const s = await this.zoomSetting();
+    const cfg = this.zoomConfig(s);
+    const all = await this.zoomMeetings();
+    const meeting = (all.items as Json[]).find((m) => m.id === meetingRowId);
+    if (!meeting || typeof meeting.zoom_meeting_id !== 'string' || !meeting.zoom_meeting_id) {
+      throw problems.notFound();
+    }
+    const token = await this.zoomAccessToken(s);
+    const res = await this.zoomFetch(
+      `${cfg.apiBase}/v2/past_meetings/${encodeURIComponent(meeting.zoom_meeting_id)}/participants?page_size=300`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom answered ${res.status}.` });
+    const data = (await res.json()) as Json;
+    const participants = Array.isArray(data.participants) ? (data.participants as Json[]) : [];
+    let synced = 0;
+    for (const part of participants) {
+      const email = typeof part.user_email === 'string' ? part.user_email : '';
+      const join = typeof part.join_time === 'string' ? part.join_time : '';
+      const key = String(part.id ?? part.user_id ?? `${email}:${join}`);
+      await this.door(Prisma.sql`SELECT zoom_attendance_record(${JSON.stringify({
+        zoom_meeting_id: meetingRowId, zoom_meeting_ref: meeting.zoom_meeting_id,
+        participant_key: key, email: email || undefined,
+        name: typeof part.name === 'string' ? part.name : undefined,
+        join_time: join || undefined,
+        leave_time: typeof part.leave_time === 'string' ? part.leave_time : undefined,
+        duration_seconds: typeof part.duration === 'number' ? part.duration : undefined,
+        source: 'api', dedup_key: `zoom-att:${meeting.zoom_meeting_id}:${key}`,
+        payload: { status: part.status, registrant_id: part.registrant_id },
+      })}::jsonb, ${b.reason}::text) AS r`);
+      synced += 1;
+    }
+    return { ok: true, synced, meeting_id: meetingRowId };
+  }
+
   /**
    * Processes the trigger queue through the framework (automatic zoom_sync worker, or the manual
    * admin endpoint as an override): create_meeting builds the Zoom meeting for
@@ -1738,7 +1860,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    */
   async zoomProcessQueue(raw: unknown, job = false): Promise<Json> {
     const b = parse(z.object({ reason }).strict(), raw);
-    await this.zoomSetting(job);
+    await this.zoomSetting(false, job);
     // Atomic claim (SKIP LOCKED): the automatic worker and the manual endpoint can race, but a
     // queued meeting/decision row is claimed by exactly one of them, so it is never sent twice.
     const claimed = await this.doorZoom(Prisma.sql`SELECT zoom_queue_claim(${50}::integer) AS r`, job);
@@ -1839,6 +1961,22 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           payload: { recording_type: f.recording_type, file_size: f.file_size },
         })}::jsonb, ${'Zoom recording webhook.'}::text) AS r`, 'zoom_inbound');
       }
+    }
+    if ((event === 'meeting.participant_joined' || event === 'meeting.participant_left')
+      && obj.participant && typeof obj.participant === 'object') {
+      const part = obj.participant as Json;
+      const email = typeof part.email === 'string' ? part.email : '';
+      const when = typeof part.join_time === 'string' ? part.join_time
+        : typeof part.leave_time === 'string' ? part.leave_time : '';
+      const key = String(part.user_id ?? part.id ?? `${email}:${when}`);
+      await this.doorJob(Prisma.sql`SELECT zoom_attendance_record(${JSON.stringify({
+        zoom_meeting_ref: ref, participant_key: key, email: email || undefined,
+        name: typeof part.user_name === 'string' ? part.user_name : undefined,
+        join_time: typeof part.join_time === 'string' ? part.join_time : undefined,
+        leave_time: typeof part.leave_time === 'string' ? part.leave_time : undefined,
+        source: 'webhook', dedup_key: `zoom-att-wh:${ref ?? 'unknown'}:${key}:${event}:${when}`,
+        payload: { event },
+      })}::jsonb, ${'Zoom participant webhook.'}::text) AS r`, 'zoom_inbound');
     }
     return recorded;
   }

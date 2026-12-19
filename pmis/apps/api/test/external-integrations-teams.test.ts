@@ -1,10 +1,27 @@
 import { createHmac } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
 import { buildTeamsGraphEvent, teamsGraphMissing } from '../src/integrations/external-integrations.service';
+// pinnedFetch seam: the provider stub below replaces global fetch, so the pinned transport is
+// routed to it in tests only. Production keeps resolve-then-pin (SSRF/DNS-rebinding blocked).
+vi.mock('../src/integrations/outbound.service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/integrations/outbound.service')>();
+  return {
+    ...actual,
+    resolveWebhookUrl: async (raw: string) => {
+      const url = new URL(raw);
+      return { target: { url, host: url.hostname, addresses: [] } };
+    },
+    requestPinnedHttpsBody: async (target: { url: URL }, opts: { method: string; headers: Record<string, string>; body?: string }) => {
+      const res = await globalThis.fetch(target.url.toString(), { method: opts.method, headers: opts.headers, body: opts.body });
+      return { status: res.status, body: Buffer.from(await res.arrayBuffer()) };
+    },
+  };
+});
+
 
 /** Team chat (migration 9619): off by default, admin-activated, HMAC inbound, dedup. */
 let app: NestExpressApplication;

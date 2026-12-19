@@ -216,7 +216,7 @@ export class TeamsSettingsController {
   }
 }
 
-/** Channel chat (migration 12402): channel messages out, channel events in (public, Slack-signed). */
+/** Channel chat (migration 9986): channel messages out, channel events in (public, Slack-signed). */
 @Controller('integrations/slack')
 export class SlackEventsController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
@@ -257,7 +257,7 @@ export class SlackSettingsController {
 }
 
 
-/** Zoom (migration 12403): webhook + OAuth callback (public, signature/state verified). */
+/** Zoom (migration 9987): webhook + OAuth callback (public, signature/state verified). */
 @Controller('integrations/zoom')
 export class ZoomWebhookController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
@@ -324,6 +324,12 @@ export class ZoomSettingsController {
   @HttpCode(200)
   syncArtifacts(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.zoomSyncArtifacts(id, body);
+  }
+
+  @Post('meetings/:id/sync-attendance')
+  @HttpCode(200)
+  syncAttendance(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.zoomSyncAttendance(id, body);
   }
 
   @Post('queue/process')

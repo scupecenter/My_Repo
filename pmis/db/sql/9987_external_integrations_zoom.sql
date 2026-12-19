@@ -1,6 +1,6 @@
--- 12403_external_integrations_zoom: Zoom as an external integration kind (off by default).
--- Mirror: db/sql/12403_external_integrations_zoom.sql (kept identical to
--- prisma/migrations/12403_external_integrations_zoom/migration.sql).
+-- 9987_external_integrations_zoom: Zoom as an external integration kind (off by default).
+-- Mirror: db/sql/9987_external_integrations_zoom.sql (kept identical to
+-- prisma/migrations/9987_external_integrations_zoom/migration.sql).
 --
 -- WHAT THIS CHANGES. Zoom joins the external integrations (migration 4296) as kind 'zoom', on the
 -- same framework as Teams (9619): nothing works until a System Admin enters the data in
@@ -30,6 +30,11 @@
 --     processed automatically by the zoom_sync worker (job_registry, seeded ON, every minute;
 --     the admin endpoint is only an override), claiming rows atomically so no meeting or
 --     decision is dropped or sent twice: dedup_key is unique per Connect meeting / decision.
+--   * Attendance: zoom_attendance holds actual participants, synced from the Zoom
+--     past-meetings participants API (admin sync door) and from signed
+--     meeting.participant_joined/left webhooks, linked to the Zoom meeting row.
+--   * Connection test and OAuth connect work configured-but-off (before activation);
+--     meetings, invites, recordings, attendance, queue and webhook refuse while off.
 --   * Webhook: POST /integrations/zoom/webhook (public) verifies Zoom's signature
 --     (v0=HMAC-SHA256("v0:{timestamp}:{raw body}", webhook_secret_token)) and answers Zoom's
 --     endpoint.url_validation challenge; events land in zoom_events as the signed job zoom_inbound,
@@ -150,6 +155,24 @@ CREATE TABLE IF NOT EXISTS public.zoom_artifacts (
 );
 CREATE INDEX IF NOT EXISTS zoom_artifacts_meeting_idx ON public.zoom_artifacts (zoom_meeting_id, kind);
 
+CREATE TABLE IF NOT EXISTS public.zoom_attendance (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  zoom_meeting_id uuid REFERENCES public.zoom_meetings(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  zoom_meeting_ref text,
+  participant_key text NOT NULL CHECK (char_length(btrim(participant_key)) BETWEEN 1 AND 512),
+  email           text CHECK (email IS NULL OR char_length(btrim(email)) BETWEEN 3 AND 320),
+  name            text CHECK (name IS NULL OR char_length(name) <= 200),
+  join_time       timestamptz,
+  leave_time      timestamptz,
+  duration_seconds integer CHECK (duration_seconds IS NULL OR duration_seconds >= 0),
+  source          text NOT NULL DEFAULT 'api' CHECK (source IN ('api', 'webhook')),
+  dedup_key       text NOT NULL UNIQUE CHECK (char_length(btrim(dedup_key)) BETWEEN 1 AND 512),
+  payload         jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(payload) = 'object'),
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS zoom_attendance_meeting_idx ON public.zoom_attendance (zoom_meeting_id);
+
 CREATE TABLE IF NOT EXISTS public.zoom_events (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   event_type   text NOT NULL CHECK (char_length(btrim(event_type)) BETWEEN 1 AND 120),
@@ -215,13 +238,13 @@ CREATE TABLE IF NOT EXISTS public.zoom_oauth_states (
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['zoom_meetings', 'zoom_invites', 'zoom_artifacts', 'zoom_events',
+  FOREACH t IN ARRAY ARRAY['zoom_meetings', 'zoom_invites', 'zoom_artifacts', 'zoom_attendance', 'zoom_events',
       'zoom_decision_links', 'zoom_oauth_tokens', 'zoom_oauth_states'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS b_%s_guarded ON public.%I', t, t);
     EXECUTE format('CREATE TRIGGER b_%s_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.%I '
       'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
   END LOOP;
-  FOREACH t IN ARRAY ARRAY['zoom_meetings', 'zoom_invites', 'zoom_artifacts', 'zoom_events',
+  FOREACH t IN ARRAY ARRAY['zoom_meetings', 'zoom_invites', 'zoom_artifacts', 'zoom_attendance', 'zoom_events',
       'zoom_sync_queue', 'zoom_decision_links', 'zoom_oauth_tokens', 'zoom_oauth_states'] LOOP
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
@@ -262,6 +285,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
         'has_transcript', a.transcript_text IS NOT NULL,
         'transcript_text', a.transcript_text, 'created_at', a.created_at) ORDER BY a.created_at)
       FROM public.zoom_artifacts a WHERE a.zoom_meeting_id = p.id), '[]'::jsonb),
+    'attendance', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', a.id, 'email', a.email,
+        'name', a.name, 'join_time', a.join_time, 'leave_time', a.leave_time,
+        'duration_seconds', a.duration_seconds, 'source', a.source) ORDER BY a.join_time NULLS LAST, a.email)
+      FROM public.zoom_attendance a WHERE a.zoom_meeting_id = p.id), '[]'::jsonb),
     'created_at', p.created_at, 'updated_at', p.updated_at)
 $$;
 
@@ -400,6 +427,43 @@ BEGIN
   RETURN jsonb_build_object('id', row.id, 'zoom_meeting_id', row.zoom_meeting_id, 'kind', row.kind,
     'zoom_file_id', row.zoom_file_id, 'file_type', row.file_type, 'status', row.status,
     'has_transcript', row.transcript_text IS NOT NULL);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.zoom_attendance_record(p_json jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE row public.zoom_attendance%ROWTYPE; v_meeting uuid;
+BEGIN
+  IF public.app_ctx_get('job_name') NOT IN ('zoom_sync', 'zoom_inbound') THEN
+    PERFORM public.ext_require_write();
+  END IF;
+  PERFORM public.ext_require_enabled('zoom');
+  PERFORM public.calc_require_reason(p_reason);
+  v_meeting := NULLIF(p_json->>'zoom_meeting_id', '')::uuid;
+  IF v_meeting IS NULL AND NULLIF(p_json->>'zoom_meeting_ref', '') IS NOT NULL THEN
+    SELECT id INTO v_meeting FROM public.zoom_meetings
+     WHERE zoom_meeting_id = p_json->>'zoom_meeting_ref' ORDER BY created_at DESC LIMIT 1;
+  END IF;
+  INSERT INTO public.zoom_attendance (zoom_meeting_id, zoom_meeting_ref, participant_key,
+    email, name, join_time, leave_time, duration_seconds, source, dedup_key, payload)
+  VALUES (v_meeting, NULLIF(p_json->>'zoom_meeting_ref', ''), btrim(p_json->>'participant_key'),
+    NULLIF(lower(btrim(COALESCE(p_json->>'email', ''))), ''), NULLIF(p_json->>'name', ''),
+    NULLIF(p_json->>'join_time', '')::timestamptz, NULLIF(p_json->>'leave_time', '')::timestamptz,
+    NULLIF(p_json->>'duration_seconds', '')::integer,
+    COALESCE(NULLIF(p_json->>'source', ''), 'api'), btrim(p_json->>'dedup_key'),
+    COALESCE(p_json->'payload', '{}'::jsonb))
+  ON CONFLICT (dedup_key) DO UPDATE SET
+    zoom_meeting_id = COALESCE(EXCLUDED.zoom_meeting_id, public.zoom_attendance.zoom_meeting_id),
+    email = COALESCE(EXCLUDED.email, public.zoom_attendance.email),
+    name = COALESCE(EXCLUDED.name, public.zoom_attendance.name),
+    join_time = COALESCE(public.zoom_attendance.join_time, EXCLUDED.join_time),
+    leave_time = COALESCE(EXCLUDED.leave_time, public.zoom_attendance.leave_time),
+    duration_seconds = COALESCE(EXCLUDED.duration_seconds, public.zoom_attendance.duration_seconds),
+    payload = EXCLUDED.payload, updated_at = now()
+  RETURNING * INTO row;
+  PERFORM public.ext_audit('zoom_attendance_record', 'zoom_attendance', row.id::text, NULL,
+    jsonb_build_object('email', row.email, 'source', row.source), btrim(p_reason));
+  RETURN jsonb_build_object('id', row.id, 'zoom_meeting_id', row.zoom_meeting_id,
+    'email', row.email, 'name', row.name, 'source', row.source);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.zoom_meetings_json() RETURNS jsonb
@@ -563,7 +627,8 @@ END $$;
 CREATE OR REPLACE FUNCTION public.zoom_oauth_state_create(p_state_hash text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  PERFORM public.ext_require_enabled('zoom');
+  -- OAuth connect is allowed configured-but-off (before activation); the write right and the
+  -- audited reason are still required, and the state stays hashed, single-use and expiring.
   PERFORM public.ext_require_write();
   PERFORM public.calc_require_reason(p_reason);
   DELETE FROM public.zoom_oauth_states WHERE expires_at < now() OR used_at IS NOT NULL;
@@ -718,7 +783,7 @@ BEGIN
   IF position('zoom_meetings' IN def) = 0 THEN
     IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
     EXECUTE replace(def, marker, marker ||
-      '''zoom_meetings'', ''zoom_invites'', ''zoom_artifacts'', ''zoom_events'', ''zoom_sync_queue'', ''zoom_decision_links'', ''zoom_oauth_tokens'', ''zoom_oauth_states'', ');
+      '''zoom_meetings'', ''zoom_invites'', ''zoom_artifacts'', ''zoom_attendance'', ''zoom_events'', ''zoom_sync_queue'', ''zoom_decision_links'', ''zoom_oauth_tokens'', ''zoom_oauth_states'', ');
   END IF;
 END $$;
 
@@ -727,7 +792,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['zoom_require_write_or_job()', 'zoom_meeting_json(zoom_meetings)', 'zoom_meeting_create(jsonb,text)',
       'zoom_meeting_mark(uuid,jsonb)', 'zoom_invite_record(jsonb,text)',
-      'zoom_artifact_record(jsonb,text)', 'zoom_meetings_json()', 'zoom_queue_claim(integer)',
+      'zoom_artifact_record(jsonb,text)', 'zoom_attendance_record(jsonb,text)', 'zoom_meetings_json()', 'zoom_queue_claim(integer)',
       'zoom_queue_mark(uuid,text,text)', 'zoom_decision_link(jsonb,text)',
       'zoom_event_inbound(jsonb)', 'zoom_oauth_state_create(text,text)',
       'zoom_oauth_state_consume(text)', 'zoom_token_save(text,text)', 'zoom_token_read()',
@@ -743,7 +808,8 @@ BEGIN
     calc_require_reason(text), wf_err(text, jsonb) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION zoom_meeting_create(jsonb, text), zoom_meeting_mark(uuid, jsonb),
-      zoom_invite_record(jsonb, text), zoom_artifact_record(jsonb, text), zoom_meetings_json(),
+      zoom_invite_record(jsonb, text), zoom_artifact_record(jsonb, text),
+      zoom_attendance_record(jsonb, text), zoom_meetings_json(),
       zoom_queue_claim(integer), zoom_queue_mark(uuid, text, text),
       zoom_decision_link(jsonb, text), zoom_event_inbound(jsonb),
       zoom_oauth_state_create(text, text), zoom_oauth_state_consume(text),
@@ -754,6 +820,6 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('external_integrations_zoom_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'external_integrations_zoom',
-          'tables', jsonb_build_array('zoom_meetings', 'zoom_invites', 'zoom_artifacts',
+          'tables', jsonb_build_array('zoom_meetings', 'zoom_invites', 'zoom_artifacts', 'zoom_attendance',
             'zoom_events', 'zoom_sync_queue', 'zoom_decision_links', 'zoom_oauth_tokens', 'zoom_oauth_states')),
-        'External integration kind zoom (migration 12403).');
+        'External integration kind zoom (migration 9987).');

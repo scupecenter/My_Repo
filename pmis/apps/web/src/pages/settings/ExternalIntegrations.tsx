@@ -62,6 +62,15 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
   // __MORE_KIND_FIELDS__
 };
 
+// Kinds whose sealed secret is a JSON envelope entered part by part: one password field per
+// credential, only the filled parts are sent, and the server merges them over the stored
+// envelope so a partial rotation never drops the other credentials. Values are never shown.
+const SECRET_PARTS: Record<string, string[]> = {
+  teams: ['webhook_url', 'security_token', 'client_secret'],
+  slack: ['webhook_url', 'bot_token', 'signing_secret'],
+  zoom: ['client_secret', 'webhook_secret_token'],
+};
+
 function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -69,16 +78,17 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const [enabled, setEnabled] = useState(item.enabled);
   const [config, setConfig] = useState<Record<string, unknown>>(item.config);
   const [secret, setSecret] = useState('');
-  const [webhookUrl, setWebhookUrl] = useState('');
-  const [securityToken, setSecurityToken] = useState('');
-  const [clientSecret, setClientSecret] = useState('');
+  const [secretParts, setSecretParts] = useState<Record<string, string>>({});
   const [clearSecret, setClearSecret] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const fields = KIND_FIELDS[item.kind] ?? [];
-  const teamsSecret = item.kind === 'teams' && (webhookUrl || securityToken || clientSecret)
-    ? JSON.stringify({ ...(webhookUrl ? { webhook_url: webhookUrl } : {}), ...(securityToken ? { security_token: securityToken } : {}), ...(clientSecret ? { client_secret: clientSecret } : {}) })
-    : secret;
-  const dirty = enabled !== item.enabled || JSON.stringify(config) !== JSON.stringify(item.config) || teamsSecret !== '' || clearSecret;
+  const partKeys = SECRET_PARTS[item.kind] ?? [];
+  const partsSecret = partKeys.some((k) => secretParts[k])
+    ? JSON.stringify(Object.fromEntries(partKeys.filter((k) => secretParts[k]).map((k) => [k, secretParts[k]])))
+    : '';
+  const effectiveSecret = partsSecret || secret;
+  const dirty = enabled !== item.enabled || JSON.stringify(config) !== JSON.stringify(item.config) || effectiveSecret !== '' || clearSecret;
   const setField = (key: string, value: unknown) => setConfig((c) => ({ ...c, [key]: value }));
   return (
     <div className="rounded border border-border p-3" data-testid={`extint-card-${item.kind}`}>
@@ -130,13 +140,15 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             <span>{t(f.label)}</span>
           </label>
         ))}
-        {item.kind === 'teams' ? (
+        {partKeys.length ? (
           <>
-            {([['webhook_url', webhookUrl, setWebhookUrl], ['security_token', securityToken, setSecurityToken], ['client_secret', clientSecret, setClientSecret]] as const).map(([key, value, set]) => (
+            {partKeys.map((key) => (
               <label key={key} className="block text-sm">
                 <span className="mb-1 block font-medium">{t(`extint.${key}`)}</span>
-                <input className="input w-full" type="password" autoComplete="new-password" value={value}
-                  placeholder={item.has_secret ? t('extint.secret_kept') : t('extint.secret_placeholder')} onChange={(e) => set(e.target.value)} />
+                <input className="input w-full" type="password" autoComplete="new-password" value={secretParts[key] ?? ''}
+                  data-testid={`extint-${item.kind}-secret-${key}`}
+                  placeholder={item.has_secret ? t('extint.secret_kept') : t('extint.secret_placeholder')}
+                  onChange={(e) => setSecretParts((parts) => ({ ...parts, [key]: e.target.value }))} />
               </label>
             ))}
           </>
@@ -156,14 +168,28 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           )}
         </label>
       </div>
-      <div className="mt-3 flex justify-end">
+      <div className="mt-3 flex justify-end gap-2">
+        {partKeys.length > 0 && (
+          <button type="button" className="btn text-sm" data-testid={`extint-${item.kind}-delete`} disabled={save.isPending}
+            onClick={() => { if (window.confirm(t('extint.delete_confirm'))) setDeleteOpen(true); }}>{t('extint.delete_config')}</button>
+        )}
         <button className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
+      {partKeys.length > 0 && (
+        <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.delete_config')} testid={`extint-delete-${item.kind}`} onSubmit={async (reason) => {
+          // Delete = wipe config and the sealed secret and switch off, in one audited save:
+          // the card returns unconfigured and nothing is left to revive.
+          await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
+          toast(t('settings.audited'));
+          setEnabled(false); setConfig({}); setSecret(''); setSecretParts({}); setClearSecret(false);
+          setDeleteOpen(false);
+        }} />
+      )}
       {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} testid={`extint-save-${item.kind}`} onSubmit={async (reason) => {
-        await save.mutateAsync({ kind: item.kind, enabled, config, secret: teamsSecret || undefined, clear_secret: clearSecret || undefined, reason });
+        await save.mutateAsync({ kind: item.kind, enabled, config, secret: effectiveSecret || undefined, clear_secret: clearSecret || undefined, reason });
         toast(t('settings.audited'));
-        setSecret(''); setWebhookUrl(''); setSecurityToken(''); setClientSecret('');
+        setSecret(''); setSecretParts({});
         setClearSecret(false);
         setReasonOpen(false);
       }} />
@@ -366,8 +392,14 @@ function ZoomActivity({ ar }: { ar: boolean }) {
               {m.join_url && <> · <a className="underline" href={m.join_url} target="_blank" rel="noreferrer">{t('extint.zoom_join')}</a></>}
               <span className="ms-2 inline-flex gap-2">
                 <button className="btn btn-sm" onClick={() => void action.mutateAsync({ id: m.id, action: 'sync-artifacts', reason: 'Sync Zoom recordings and transcript.' })}>{t('extint.zoom_sync_artifacts')}</button>
+                <button className="btn btn-sm" onClick={() => void action.mutateAsync({ id: m.id, action: 'sync-attendance', reason: 'Sync Zoom attendance.' })}>{t('extint.zoom_sync_attendance')}</button>
                 <button className="btn btn-sm" onClick={() => void action.mutateAsync({ id: m.id, action: 'cancel', reason: 'Cancel the Zoom meeting.' })}>{t('extint.zoom_cancel')}</button>
               </span>
+              {(m.attendance?.length ?? 0) > 0 && (
+                <p className="mt-1 text-sm text-mute" data-testid="zoom-attendance">
+                  {t('extint.zoom_attendance')}: {m.attendance!.map((a) => a.email ?? a.name ?? '').filter(Boolean).join(', ')}
+                </p>
+              )}
               {m.artifacts.filter((a) => a.has_transcript).map((a) => (
                 <pre key={a.id} className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 text-xs">{a.transcript_text}</pre>
               ))}
