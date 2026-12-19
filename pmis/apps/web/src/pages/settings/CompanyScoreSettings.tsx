@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FACTORS, useCompanyScoreSettings, useSetCompanyScoreSettings, type ScoreSettings, type ScoreSettingsInput } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
-import { CustomFactorsSettings } from '@/components/CustomFactorsSettings';
-import { FreezeMonth } from '@/components/ScoreHistory';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
@@ -29,7 +27,6 @@ export function CompanyScoreSettings() {
   });
   const ro = !q.data.can_edit;
   return (
-    <>
     <section className="card space-y-3 p-4" data-testid="page-company-score">
       <h2 className="font-bold">{t('companyScore.settings_title')}</h2>
       <p className="text-sm text-mute">{t('companyScore.settings_note')}</p>
@@ -56,9 +53,6 @@ export function CompanyScoreSettings() {
           error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: q.data.version, body: { ...body(), reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
       )}
-      {!ro && <FreezeMonth />}
     </section>
-    <CustomFactorsSettings />
-    </>
   );
 }

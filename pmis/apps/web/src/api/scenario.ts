@@ -52,18 +52,6 @@ export function useRevokeScopeException(siteId: string) {
   });
 }
 
-/** LS-6 (contract 0.15.1093, migration 1093): the workflow scope flags as a Settings-managed list. */
-export type ScopeFlag = { code: string; label_en: string; label_ar: string | null; is_system: boolean; expr_cols: string[]; is_active: boolean };
-export type ScopeFlags = { flags: ScopeFlag[]; site_columns: string[]; version: number; can_edit: boolean };
-export const useScopeFlags = () => useQuery({ queryKey: ['scope-flags'], queryFn: () => api.get<ScopeFlags>('/settings/scope-flags') });
-export const useSaveScopeFlags = () => {
-  const qc = useQueryClient();
-  return useMutation<ScopeFlags, ApiError, { version: number; body: { reason: string; flags: ScopeFlag[] } }>({
-    mutationFn: ({ version, body }) => api.put('/settings/scope-flags', { body, version }),
-    onSettled: () => { void qc.invalidateQueries({ queryKey: ['scope-flags'] }); void qc.invalidateQueries({ queryKey: ['scenario-rules'] }); },
-  });
-};
-
 export const useScenarioRules = () => useQuery({ queryKey: ['scenario-rules'], queryFn: () => api.get<ScenarioRuleList>('/settings/scenario-rules') });
 export const useSlaMasterColumns = () =>
   useQuery({ queryKey: ['sla-master-columns'], staleTime: 300_000, queryFn: () => api.get<{ items: SlaMasterColumn[] }>('/settings/sla-master-columns').then((r) => r.items) });

@@ -17,7 +17,6 @@ import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, u
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar, toCsv } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
-import { StateChip } from '@/components/TableKit';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import type { ColDef } from '@/lib/tablePrefs';
 
@@ -28,7 +27,7 @@ export const STATUS_TONE: Record<LibraryDocStatus, string> = {
 };
 export function StatusChip({ status }: { status: LibraryDocStatus }) {
   const { t } = useTranslation();
-  return <StateChip tone={STATUS_TONE[status]} testid="lib-status" stateAttr={status}>{t(`lib.status.${status}`)}</StateChip>;
+  return <span className={`chip ${STATUS_TONE[status]}`} data-testid="lib-status" data-status={status}>{t(`lib.status.${status}`)}</span>;
 }
 
 /** Library > Archive (W5): one card per document type with a file or a generated copy, grouped by stream, with the counts approved, waiting review, missing. */

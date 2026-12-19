@@ -7,7 +7,7 @@ P="psql -h ${PG_HOST:-127.0.0.1} -p ${PG_PORT:-5433} -U ${PG_SUPER:-postgres} -v
 $P -d postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" -c "CREATE DATABASE $DB"
 $P -d postgres -tc "select 1 from pg_roles where rolname='pmis_app'" | grep -q 1 || $P -d postgres -c "CREATE ROLE pmis_app LOGIN PASSWORD 'walk-pass'"
 $P -d postgres -c "ALTER ROLE pmis_app PASSWORD 'walk-pass'"
-for d in $(ls "$PMIS/apps/api/prisma/migrations" | grep '^[0-9]' | sort); do
+for d in $(ls "$PMIS/apps/api/prisma/migrations" | grep '^0' | sort); do
   $P -d "$DB" -1 -f "$PMIS/apps/api/prisma/migrations/$d/migration.sql" >/dev/null 2>/tmp/walk-err.txt || { echo "FAILED $d"; cat /tmp/walk-err.txt; exit 1; }
 done
 $P -d "$DB" -f "$PMIS/db/sql/app_grants.sql" >/dev/null
