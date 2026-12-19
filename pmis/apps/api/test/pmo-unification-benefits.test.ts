@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { beginAs, makeAdmin, makeUser, superDb } from "./helpers";
+import { beginAs, grantProfile, makeAdmin, makeUser, superDb } from "./helpers";
 import { addAssignment } from "./wf-helpers";
 
 /** Migration 12636 (Master decision 397, item 20): benefits is one central PMO register, two
@@ -84,7 +84,7 @@ beforeAll(async () => {
        VALUES (gen_random_uuid(), 'benefits_realization', $1, 1, false, true, 'approved', $2::jsonb)`,
       [site, JSON.stringify({
         benefit_code: code, title: `Benefit ${code}`, category: "Operational",
-        business_owner: memberA, target_value: target, realized_value: realized, target_date: "2027-06-30", status: "Planned", next_review_date: nextReview,
+        business_owner: memberA, baseline_value: 10, target_value: target, realized_value: realized, target_date: "2027-06-30", status: "Planned", next_review_date: nextReview,
         ...(nextReview < "2027-01-01" ? { closure_date: "2019-06-01", post_closure_followup: true } : {}),
         ...linkage(project, memberA),
       })],
@@ -255,6 +255,143 @@ it("conditional source: direct with a formal request and fake plan item are refu
       expect((await register(memberA, "pmo", null, `BEN-LEG-${TAG}`)).total).toBe(0);
       expect((await register(memberA, "project", projectA, `BEN-LEG-${TAG}`)).total).toBe(0);
     } finally { await db.query(`DELETE FROM register_records WHERE id = $1`, [legacyId]); }
+  });
+
+
+  it("PLAN14-06: owner, baseline and target are enforced leaving entry on every write path", async () => {
+    const base = { benefit_code: `BEN-OWN-${TAG}`, title: "Owned", category: "Operational",
+      business_owner: memberA, baseline_value: 10, target_value: 100, target_date: "2027-06-30",
+      status: "Planned", ...linkage(projectA, memberA) };
+    const mk = (data: Record<string, unknown>) => db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
+       VALUES (gen_random_uuid(), 'benefits_realization', $1, 1, false, false, 'in_review', $2::jsonb) RETURNING id`,
+      [siteA, JSON.stringify(data)]);
+    const noBaseline: Record<string, unknown> = { ...base }; delete noBaseline.baseline_value;
+    const noOwner: Record<string, unknown> = { ...base }; delete noOwner.business_owner;
+    const noTarget: Record<string, unknown> = { ...base }; delete noTarget.target_value;
+    await expect(mk(noBaseline)).rejects.toThrow();
+    await expect(mk(noOwner)).rejects.toThrow();
+    await expect(mk(noTarget)).rejects.toThrow();
+    await expect(mk({ ...base, baseline_value: -1 })).rejects.toThrow();
+    // Post-closure follow-up without a review date on/after closure is refused.
+    await expect(mk({ ...base, post_closure_followup: true, closure_date: "2026-06-01",
+      next_review_date: "2026-01-01" })).rejects.toThrow();
+    const okId = (await mk({ ...base, post_closure_followup: true, closure_date: "2026-06-01",
+      next_review_date: "2026-09-01" })).rows[0].id as string;
+    await db.query(`DELETE FROM register_records WHERE id = $1`, [okId]);
+    const f = await db.query(
+      `SELECT code, required, in_list FROM register_fields
+       WHERE register_key = 'benefits_realization' AND code IN ('business_owner','baseline_value','target_value')`);
+    expect(f.rows).toHaveLength(3);
+    for (const r of f.rows) { expect(r.required).toBe(true); expect(r.in_list).toBe(true); }
+  });
+
+  it("PLAN14-14 journey: two projects, one initiation card each, activation of the same project, benefit with no cross leak", async () => {
+    await db.query("BEGIN");
+    try {
+      const mkTeam = async () => {
+        const sponsor = await makeUser(db, { status: "active" });
+        const pm = await makeUser(db, { status: "active" });
+        for (const person of [sponsor, pm]) {
+          await grantProfile(db, person.id, [["deliverables", "view"], ["deliverables", "edit"],
+            ["deliverables", "approve"], ["approvals", "approve"], ["dashboard", "view"],
+            ["benefits_realization", "view"]]);
+        }
+        return { sponsor, pm };
+      };
+      const journey = async (team: { sponsor: { id: string }; pm: { id: string } }, suffix: string) => {
+        const code = `JRN${TAG}${suffix}`;
+        const payload = {
+          identity: { code, nameEn: `Journey ${suffix}`, type: "delivery", size: "small", risk: "low" },
+          businessCase: { problem: "gap", options: ["build"], benefits: ["coverage"], ownerId: team.sponsor.id },
+          charter: { purpose: "deliver", signedBySponsorId: team.sponsor.id, delegatedPmId: team.pm.id },
+          governance: { pmoMode: "controlling", steeringRequired: false },
+          assignments: [
+            { userId: team.sponsor.id, roleCode: "executive_sponsor", isPrimary: true },
+            { userId: team.pm.id, roleCode: "project_manager", isPrimary: true },
+          ],
+          steering: { required: false, members: [] },
+        };
+        await beginAs(db, team.pm.id);
+        const saved = (await db.query("SELECT plc22_initiation_save(NULL,$1::jsonb,$2::jsonb,$3,$4) AS j",
+          [JSON.stringify(payload), "[]", "a".repeat(64), `idem-${code}`])).rows[0].j;
+        expect(saved.status).toBe("draft");
+        // Same card resumed by idempotency; a second card for the same code is refused.
+        const again = (await db.query("SELECT plc22_initiation_save(NULL,$1::jsonb,$2::jsonb,$3,$4) AS j",
+          [JSON.stringify(payload), "[]", "a".repeat(64), `idem-${code}`])).rows[0].j;
+        expect(again.id).toBe(saved.id);
+        await db.query("SAVEPOINT dup_card");
+        await expect(db.query("SELECT plc22_initiation_save(NULL,$1::jsonb,$2::jsonb,$3,$4) AS j",
+          [JSON.stringify(payload), "[]", "b".repeat(64), `other-${code}`]))
+          .rejects.toThrow(/already has an initiation package/);
+        await db.query("ROLLBACK TO SAVEPOINT dup_card");
+        await db.query("SELECT plc22_initiation_submit($1) AS j", [saved.id]);
+        await beginAs(db, team.sponsor.id);
+        const approved = (await db.query(
+          "SELECT plc22_initiation_decide($1,$2,$3,$4::jsonb,$5::jsonb,$6) AS j",
+          [saved.id, "approved", "Sponsor approves the initiation card",
+           JSON.stringify([{ kind: "business_case", ref: saved.id }, { kind: "charter", ref: saved.id }]),
+           JSON.stringify([{ title: "Confirm benefit owner", ownerId: team.pm.id,
+             dueAt: new Date(Date.now() + 7 * 86400000).toISOString() }]),
+           `decide-${code}`])).rows[0].j;
+        expect(approved.status).toBe("approved_inactive");
+        expect(approved.project_id).toBeTruthy();
+        const draftProject = await db.query("SELECT status FROM projects WHERE code = $1", [code]);
+        expect(draftProject.rows).toHaveLength(1); // exactly one project, still draft
+        expect(draftProject.rows[0].status).toBe("draft");
+        const active = (await db.query("SELECT plc22_initiation_activate($1,$2) AS j",
+          [saved.id, "Sponsor activates the same project"])).rows[0].j;
+        expect(active.status).toBe("active");
+        expect(active.project_id).toBe(approved.project_id); // same project, never a second one
+        const projects = await db.query("SELECT id, status FROM projects WHERE code = $1", [code]);
+        expect(projects.rows).toHaveLength(1);
+        expect(projects.rows[0].status).toBe("active");
+        const members = await db.query(
+          "SELECT user_id FROM project_members WHERE project_id = $1", [approved.project_id]);
+        expect(members.rows.map((r: { user_id: string }) => r.user_id).sort())
+          .toEqual([team.sponsor.id, team.pm.id].sort()); // roles prepared as members
+        // Benefit on this project's site: direct source, owner/baseline/target/due after closure.
+        const site = (await db.query(
+          `INSERT INTO sites (site_code, name, region_id, workflow_version_id, project_id, updated_at)
+           SELECT $1, $1, 1, id, $2, now() FROM workflow_definitions WHERE version = 1 RETURNING id`,
+          [`ZZ-JRN-${TAG}-${suffix}`, approved.project_id])).rows[0].id as string;
+        await db.query(
+          `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
+           VALUES (gen_random_uuid(), 'benefits_realization', $1, 1, false, true, 'approved', $2::jsonb)`,
+          [site, JSON.stringify({ benefit_code: `BEN-JRN-${TAG}-${suffix}`, title: `Journey benefit ${suffix}`,
+            category: "Operational", business_owner: team.sponsor.id, baseline_value: 10,
+            target_value: 100, realized_value: 40, target_date: "2027-06-30", status: "Planned",
+            closure_date: "2019-06-01", post_closure_followup: true, next_review_date: "2020-01-01",
+            linkage_source: "direct", project_ref: approved.project_id,
+            responsible_user: team.pm.id, due_date: "2027-01-31" })]);
+        return { packageId: saved.id as string, projectId: approved.project_id as string };
+      };
+      const teamA = await mkTeam(); const teamB = await mkTeam();
+      const a = await journey(teamA, "A");
+      const b = await journey(teamB, "B");
+      // Cross permissions: B's PM cannot open A's card nor read A's benefit perspective.
+      await beginAs(db, teamB.pm.id);
+      await db.query("SAVEPOINT cross_card");
+      await expect(db.query("SELECT plc22_initiation_get($1) AS j", [a.packageId]))
+        .rejects.toThrow(/outside your scope/);
+      await db.query("ROLLBACK TO SAVEPOINT cross_card");
+      await db.query("SAVEPOINT cross_benefit");
+      await expect(db.query("SELECT public.pmo_benefits_register('project', $1, NULL) AS r", [a.projectId]))
+        .rejects.toThrow();
+      await db.query("ROLLBACK TO SAVEPOINT cross_benefit");
+      const ownB = (await db.query("SELECT public.pmo_benefits_register('project', $1, NULL) AS r",
+        [b.projectId])).rows[0].r;
+      expect(ownB.rows.map((r: { data: { benefit_code: string } }) => r.data.benefit_code))
+        .toEqual([`BEN-JRN-${TAG}-B`]);
+      expect(Number(ownB.totals.variance_value)).toBe(-60);
+      expect(ownB.totals.due_measurements).toBe(1);
+      await beginAs(db, teamA.pm.id);
+      const ownA = (await db.query("SELECT public.pmo_benefits_register('project', $1, $2) AS r",
+        [a.projectId, `BEN-JRN-${TAG}-B`])).rows[0].r;
+      expect(ownA.total).toBe(0); // search cannot leak the other project
+    } finally {
+      await db.query("ROLLBACK");
+    }
   });
 
   it("server guard: the PMO request must belong to that plan item, not just the same project", () => {

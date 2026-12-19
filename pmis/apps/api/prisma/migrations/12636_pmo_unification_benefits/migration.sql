@@ -11,6 +11,10 @@
 -- reached, next review date reached), from that same set. A legacy record with no linkage yet
 -- is never given an invented link: it stays visible in the PMO perspective to admin/job only,
 -- flagged legacy_linkage, and never enters a project perspective.
+-- PLAN14-06: a benefit leaving entry also carries its owner, baseline and target
+-- (real user, non-negative numbers) and, with post-closure follow-up on, its
+-- closure date and a next review date on/after closure -- enforced by the same
+-- guard on every write path, not only through the entry-leaving trigger.
 -- Mirror: pmis/db/sql/12636_pmo_unification_benefits.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
@@ -43,6 +47,11 @@ ON CONFLICT (register_key, code) DO UPDATE SET
   label_en = EXCLUDED.label_en, label_ar = EXCLUDED.label_ar, field_type = EXCLUDED.field_type,
   required = EXCLUDED.required, in_list = true, section = EXCLUDED.section, sort_order = EXCLUDED.sort_order,
   is_active = true;
+
+-- PLAN14-06: baseline is required and shown in list for a benefit (owner and
+-- target already are); a prior wrong row is corrected, never silently kept.
+UPDATE register_fields SET required = true, in_list = true, is_active = true
+WHERE register_key = 'benefits_realization' AND code IN ('business_owner','baseline_value','target_value');
 
 -- Database guard: leaving entry (submit/review/approve) without the full linkage is refused on every
 -- write path, blank included; due_date must be a real date and responsible_user a real user when it
@@ -132,6 +141,34 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = (NEW.data ->> 'responsible_user')::uuid) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
       jsonb_build_array(public.reg_err_item('/data/responsible_user', 'unknown', 'Responsible must be a user.'))));
+  END IF;
+
+  -- PLAN14-06: owner/baseline/target and the post-closure due dates are part of
+  -- the benefit itself; refused here so no write path (direct insert included)
+  -- can leave entry without them. Reviews keep their own linkage only.
+  IF NEW.register_key = 'benefits_realization' THEN
+    IF btrim(coalesce(NEW.data ->> 'business_owner','')) !~ '^[0-9a-fA-F-]{36}$'
+       OR NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = (NEW.data ->> 'business_owner')::uuid) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        jsonb_build_array(public.reg_err_item('/data/business_owner', 'required',
+          'A benefit needs a real business owner before it leaves entry.'))));
+    END IF;
+    FOREACH code IN ARRAY ARRAY['baseline_value','target_value'] LOOP
+      IF btrim(coalesce(NEW.data ->> code,'')) !~ '^[0-9]+(\.[0-9]+)?$' THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+          jsonb_build_array(public.reg_err_item('/data/' || code, 'required',
+            'A benefit needs a non-negative ' || code || ' before it leaves entry.'))));
+      END IF;
+    END LOOP;
+    IF coalesce(NEW.data ->> 'post_closure_followup','') = 'true' THEN
+      IF coalesce(NEW.data ->> 'closure_date','') !~ '^\d{4}-\d{2}-\d{2}$'
+         OR coalesce(NEW.data ->> 'next_review_date','') !~ '^\d{4}-\d{2}-\d{2}$'
+         OR (NEW.data ->> 'next_review_date') < (NEW.data ->> 'closure_date') THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+          jsonb_build_array(public.reg_err_item('/data/next_review_date', 'required',
+            'Post-closure follow-up needs a closure date and a next review date on or after it.'))));
+      END IF;
+    END IF;
   END IF;
   IF NEW.site_id IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
