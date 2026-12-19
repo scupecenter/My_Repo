@@ -16544,7 +16544,10 @@
     "confirm_default": "Every limit goes back to its default. Your password is asked again and the change is written to the audit log.",
     "bad_value": "Use a whole number from {{min}} to {{max}}.",
     "bad_session": "The longest session cannot be shorter than the idle sign-out.",
-    "in_force": "Changed"
+    "in_force": "Changed",
+    "export_download_days": "Days a finished export can be downloaded",
+    "export_download_days_hint": "After this many days the stored export file is deleted and the row shows expired; start the export again for a new file.",
+    "unit_days": "days"
   },
   "sblock": {
     "title": "Sign-in block",
