@@ -6803,6 +6803,7 @@
     "t_overdue": "متأخر",
     "t_overdue_escalation": "تصعيد التأخر",
     "t_test_notification": "إشعار تجريبي",
+    "t_delegation_granted": "تم منحك تفويضًا",
     "t_level_has_no_holder": "مستوى بلا مسؤول",
     "p_escalation_notice": "تصعيد: {{x}}",
     "p_quiet_summary": "أثناء غيابك: {{x}} محجوز",

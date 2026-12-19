@@ -12,6 +12,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { ScopePicker } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 const RIGHTS: DelegableRight[] = ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'integrations.view', 'settings.view', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'];
 const TONE: Record<string, string> = { active: 'bg-doneBg text-doneInk', scheduled: 'bg-openBg text-openInk', expired: 'bg-lockBg text-lockInk', revoked: 'bg-lateBg text-lateInk' };
@@ -134,6 +135,11 @@ function PolicySection() {
   const [draft, setDraft] = useState<Partial<DelegationPolicy>>({});
   const [reason, setReason] = useState('');
   const [result, setResult] = useState<string | null>(null);
+  useUnsavedGuard({ scope: 'settings', dirty: Object.keys(draft).length > 0, needsReason: true, label: t('deleg.policy_title'),
+    onSave: async (r) => { if (!q.data) return false; const v = { ...q.data, ...draft };
+      await save.mutateAsync({ enabled: v.enabled, max_days: v.max_days, allow_full: v.allow_full,
+        allow_redelegate: v.allow_redelegate, notify_parties: v.notify_parties, version: q.data.version, reason: r });
+      setDraft({}); } });
   if (!q.data) return null;
   const v = { ...q.data, ...draft };
   const set = (patch: Partial<DelegationPolicy>) => setDraft((d) => ({ ...d, ...patch }));

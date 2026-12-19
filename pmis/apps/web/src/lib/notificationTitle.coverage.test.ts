@@ -42,6 +42,8 @@ const lits = (e: string) => [...e.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1]
 /** Titles that come from a caller or a template, by migration: not checkable by text. */
 const CALLER_SUPPLIED = new Set([
   'p_title', 'btrim(p_title)', 'left(p_title, 300)', 'ttl', 'v_title', 'NEW.title',
+  // 12431_delegation_policy: delegation_notify stores the caller title truncated to 180 (same caller-supplied class as p_title).
+  'left(p_title, 180)',
   "coalesce(nullif(p_title ->> u.loc, ''), p_title ->> 'en')",
   // 8056_msg_open: a new message notifies with the thread subject the sender just wrote (same caller-supplied class as p_title).
   'btrim(p_subject)', 'subj', 't.subject',

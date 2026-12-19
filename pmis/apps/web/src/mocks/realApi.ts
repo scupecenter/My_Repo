@@ -269,6 +269,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/delegations'],
   ['post', '/delegations'],
   ['post', '/delegations/:id/revoke'],
+  ['get', '/delegations/policy'],
+  ['put', '/delegations/policy'],
+  ['post', '/delegations/policy/test'],
+  ['post', '/delegations/policy/reset'],
   // Contract 0.4.1: Site Register with streams, tasks and approvals (apps/api: sites, workflow; migration 0015).
   // Templates are not in the API yet and stay mocked.
   ['get', '/sites'],

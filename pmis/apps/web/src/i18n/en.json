@@ -6767,6 +6767,7 @@
     "t_overdue": "Overdue",
     "t_overdue_escalation": "Overdue escalation",
     "t_test_notification": "Test notification",
+    "t_delegation_granted": "Delegation granted",
     "t_level_has_no_holder": "Level has no holder",
     "p_escalation_notice": "Escalated: {{x}}",
     "p_quiet_summary": "While you were away: {{x}}",

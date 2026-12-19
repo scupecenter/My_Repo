@@ -139,6 +139,17 @@ LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   VALUES (p_user, 'in_app', 'delegation', left(p_title, 180), left(p_body, 2000), '/admin/delegation')
 $$;
 
+-- The mail kind catalogue gains delegation (patched in place, the migration 0363 pattern); not mailed until an admin lists it.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('mail_kind_catalogue()'::regprocedure);
+  IF def NOT LIKE '%''delegation''%' THEN
+    def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ''delegation''\\1]) WITH ORDINALITY');
+    IF def LIKE '%''delegation''%' THEN EXECUTE def; END IF;
+  END IF;
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
