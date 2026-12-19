@@ -3,7 +3,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
+import { parseEncKey } from '../src/common/totp';
+import { jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 
 /** FT-42 (migration 9625): Jira issue-type/status mapping and the scheduled sync tick that consumes
  * direction, conflict_policy and sync_interval_minutes. The tick is due with no runs; a run-now pass
@@ -31,11 +33,33 @@ function signedPost(path: string, payload: Record<string, unknown>, secret: stri
   return req.send(raw);
 }
 
+/** Seeds the server-only activation proof a successful connection test would have left, for the
+ *  exact base URL / project key / secret being enabled (the test provider URL is refused by the
+ *  public-address check, so no real test can succeed against it). */
+async function seedJiraProof(config: Record<string, unknown>, secret: string = SECRET,
+  exp: number = Date.now() + JIRA_ACTIVATION_PROOF_TTL_MS) {
+  const key = parseEncKey(TEST_TOTP_ENC_KEY);
+  if (!key) throw new Error('test enc key');
+  const proof = jiraActivationProof(key, String(config.base_url ?? ''), String(config.project_key ?? ''), secret, exp);
+  await db.query('SET session_replication_role = replica');
+  try {
+    await db.query(
+      `INSERT INTO ext_integration_settings (kind, enabled, config) VALUES ('jira', false, $1::jsonb)
+       ON CONFLICT (kind) DO UPDATE SET config = ext_integration_settings.config || $1::jsonb`,
+      [JSON.stringify({ [JIRA_ACTIVATION_PROOF_KEY]: proof })]);
+  } finally {
+    await db.query('SET session_replication_role = origin');
+  }
+}
+
 async function putJira(api: { call: (method: string, path: string, body?: unknown) => Promise<{ status: number; body: Record<string, unknown> }> },
   config: Record<string, unknown>) {
+  await seedJiraProof(config);
   const r = await api.call('put', '/settings/integrations/external/jira',
     { enabled: true, config, secret: SECRET, reason });
   expect(r.status).toBe(200);
+  expect(JSON.stringify(r.body)).not.toContain(JIRA_ACTIVATION_PROOF_KEY);
+  expect(JSON.stringify(r.body)).not.toContain(SECRET);
   return r;
 }
 
@@ -196,6 +220,50 @@ describe('jira sync (9625)', () => {
     expect(errors.map((e) => e.row)).toEqual([2, 3]);
     const links = await api.call('get', '/settings/integrations/external/jira/sync/links');
     expect((links.body.items as Record<string, unknown>[]).some((l) => l.external_id === `10004-${TAG}`)).toBe(true);
+  });
+
+  it('activation needs a sealed secret and a recent successful test of the exact connection', async () => {
+    const { api } = await adminApi(app, db);
+    const cfg = jiraConfig();
+    const put = (body: Record<string, unknown>) => api.call('put', '/settings/integrations/external/jira', body);
+    const jiraRow = async () => {
+      const list = await api.call('get', '/settings/integrations/external');
+      return (list.body.items as Record<string, unknown>[]).find((i) => i.kind === 'jira');
+    };
+    expect((await api.call('delete',
+      `/settings/integrations/external/jira/connection?reason=${encodeURIComponent(reason)}`)).status).toBe(200);
+    const noSecret = await put({ enabled: true, config: cfg, reason });
+    expect(noSecret.status).toBe(422);
+    expect((await jiraRow())?.enabled).toBe(false);
+    const untested = await put({ enabled: true, config: cfg, secret: SECRET, reason });
+    expect(untested.status).toBe(422);
+    expect(JSON.stringify(untested.body)).not.toContain(SECRET);
+    expect((await jiraRow())?.enabled).toBe(false);
+    expect((await put({ enabled: false, config: cfg, secret: SECRET, reason })).status).toBe(200);
+    expect((await jiraRow())?.has_secret).toBe(true);
+    expect((await put({ enabled: true, config: cfg, reason })).status).toBe(422);
+    await seedJiraProof(cfg, SECRET, Date.now() - 1000);
+    expect((await put({ enabled: true, config: cfg, reason })).status).toBe(422);
+    await seedJiraProof(jiraConfig({ project_key: 'OTHER' }));
+    expect((await put({ enabled: true, config: cfg, reason })).status).toBe(422);
+    expect((await jiraRow())?.enabled).toBe(false);
+    await seedJiraProof(cfg);
+    const on = await put({ enabled: true, config: cfg, reason });
+    expect(on.status).toBe(200);
+    expect(on.body.enabled).toBe(true);
+    expect(JSON.stringify(on.body)).not.toContain(JIRA_ACTIVATION_PROOF_KEY);
+    expect(JSON.stringify(await jiraRow())).not.toContain(JIRA_ACTIVATION_PROOF_KEY);
+    expect((await put({ enabled: true, config: jiraConfig({ base_url: 'https://jira.example.test' }), reason })).status).toBe(422);
+    expect((await put({ enabled: true, config: jiraConfig({ project_key: 'OTHER' }), reason })).status).toBe(422);
+    expect((await put({ enabled: true, config: cfg, secret: 'another-secret-0123456789', reason })).status).toBe(422);
+    expect((await put({ enabled: true, config: cfg, clear_secret: true, reason })).status).toBe(422);
+    const after = await jiraRow();
+    expect(after?.enabled).toBe(true);
+    expect(after?.has_secret).toBe(true);
+    expect((after?.config as Record<string, unknown>).base_url).toBe('https://127.0.0.1');
+    expect((after?.config as Record<string, unknown>).project_key).toBe('OPS');
+    expect((await put({ enabled: true, config: jiraConfig({ sync_interval_minutes: 30 }), reason })).status).toBe(200);
+    expect((await put({ enabled: true, config: { ...cfg, [JIRA_ACTIVATION_PROOF_KEY]: { v: 1, exp: Date.now() + 600000, mac: '00' } }, reason })).status).toBe(422);
   });
 
   it('the connection test fails closed and deleting the connection wipes config and secret', async () => {

@@ -24,7 +24,16 @@ consumed. The consumer is built here; the fields are not removed.
 | `config.status_map` | record local status → Jira status, max 50 entries, values 1–100 chars | no | Empty = provider default; unmapped values pass through. |
 | `secret` (16–2000 chars) | API token | yes | Bearer token for the Jira REST API. |
 
-Enabling also requires a secret (shared DB rule: `ext_setting_save`).
+Enabling also requires a secret (shared DB rule: `ext_setting_save`) and, server-side in
+`saveSetting`, a recent successful connection test: `POST .../jira/test` of the draft or stored
+connection leaves a server-only activation proof (HMAC over the exact base_url, project_key and
+secret, 10-minute expiry, never returned in any settings response, not client-suppliable).
+Enabling, or changing base_url / project_key / secret while enabled, without a fresh matching
+proof and a sealed secret is refused 422 and nothing is saved; changing any of those three
+values invalidates the proof, a failed test revokes a proof for that exact connection, and
+other fields of an already-enabled unchanged connection save without a new test. The settings
+screen mirrors the gate: save stays disabled with an explanation until a fresh test of the
+current draft succeeds.
 
 ## The tick (the consumer of the dead fields)
 

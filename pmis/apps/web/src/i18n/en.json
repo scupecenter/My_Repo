@@ -17561,6 +17561,7 @@
     "test_connection": "Test connection",
     "test_ok": "Connection test succeeded",
     "test_failed": "Connection test failed",
+    "test_required_before_enable": "Test the connection successfully before enabling Jira. Changing the base URL, project key or secret needs a new test, and a test stays valid for 10 minutes.",
     "delete_connection": "Delete connection",
     "deleted": "Connection deleted; its secret was wiped.",
     "import_template": "Download import template",

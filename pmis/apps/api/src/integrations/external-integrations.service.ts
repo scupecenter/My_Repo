@@ -190,6 +190,46 @@ const scheduleImportBody = z.object({
 
 const PUBLIC_LIMIT = 120;
 
+/** Jira activation proof: a successful connection test leaves this server-only entry in the
+ *  stored Jira config. It is an HMAC (keyed with the secret-sealing key) over the exact base
+ *  URL, project key and secret that were tested, with a short expiry, so saveSetting can refuse
+ *  activation that was never tested, was tested with different connection values, or was tested
+ *  too long ago. The client can neither supply it (configSchema is strict) nor read it (every
+ *  settings response strips it); changing the base URL, project key or secret invalidates it
+ *  because the HMAC no longer matches, and a save that changes any of them drops it. */
+export const JIRA_ACTIVATION_PROOF_KEY = '_jira_activation_proof';
+export const JIRA_ACTIVATION_PROOF_TTL_MS = 10 * 60 * 1000;
+
+const jiraBaseUrl = (v: unknown): string => (typeof v === 'string' ? v.trim().replace(/\/+$/, '') : '');
+const jiraProjectKey = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+function jiraProofMac(key: Buffer, baseUrl: string, projectKey: string, secret: string, exp: number): string {
+  return createHmac('sha256', key)
+    .update(['jira-activation-proof-v1', jiraBaseUrl(baseUrl), jiraProjectKey(projectKey), secret, String(exp)].join('\n'))
+    .digest('hex');
+}
+
+export function jiraActivationProof(key: Buffer, baseUrl: string, projectKey: string, secret: string, exp: number): Json {
+  return { v: 1, exp, mac: jiraProofMac(key, baseUrl, projectKey, secret, exp) };
+}
+
+export function jiraActivationProofValid(key: Buffer, proof: unknown, baseUrl: string, projectKey: string,
+  secret: string, now: number = Date.now()): boolean {
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return false;
+  const { v, exp, mac } = proof as { v?: unknown; exp?: unknown; mac?: unknown };
+  if (v !== 1 || typeof exp !== 'number' || !Number.isFinite(exp) || typeof mac !== 'string') return false;
+  if (exp <= now || exp - now > JIRA_ACTIVATION_PROOF_TTL_MS + 5 * 60 * 1000) return false;
+  const expected = Buffer.from(jiraProofMac(key, baseUrl, projectKey, secret, exp), 'hex');
+  const given = Buffer.from(mac, 'hex');
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+function withoutJiraActivationProof(config: Json): Json {
+  if (!(JIRA_ACTIVATION_PROOF_KEY in config)) return config;
+  const { [JIRA_ACTIVATION_PROOF_KEY]: _proof, ...rest } = config;
+  return rest;
+}
+
 /**
  * FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): SCIM provisioning, e-signature through a configured
  * provider, two-way ERP and tracker sync, and release management. External integrations are OFF by default:
@@ -296,7 +336,10 @@ export class ExternalIntegrationsService {
 
   // ---- Settings (System Admin) ----
   async listSettings(): Promise<Json> {
-    return this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
+    const r = await this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
+    const items = Array.isArray(r.items) ? (r.items as Json[]).map((i) => (i.kind === 'jira'
+      ? { ...i, config: withoutJiraActivationProof((i.config as Json) ?? {}) } : i)) : r.items;
+    return { ...r, items };
   }
 
   async saveSetting(rawKind: string, raw: unknown): Promise<Json> {
@@ -323,9 +366,37 @@ export class ExternalIntegrationsService {
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
+    let configToSave: Json = { ...b.config };
+    if (kind === 'jira') {
+      // Activation gate (fail closed): enabling Jira, or changing its base URL, project key or
+      // secret while it is on, needs a sealed secret and a recent successful connection test of
+      // exactly those values. Saving other fields of an already-enabled, unchanged connection
+      // needs no new test. A proof that no longer matches is dropped, never carried over.
+      const stored = await this.setting('jira');
+      const effectiveSecret = b.clear_secret ? null : (b.secret ?? stored.secret);
+      const baseUrl = jiraBaseUrl(b.config.base_url);
+      const projectKey = jiraProjectKey(b.config.project_key);
+      if (b.enabled && !effectiveSecret) {
+        throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A secret is required to enable this integration.' }]);
+      }
+      const proof = stored.config[JIRA_ACTIVATION_PROOF_KEY];
+      const proofValid = effectiveSecret !== null && baseUrl !== '' && projectKey !== ''
+        && jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey, effectiveSecret);
+      if (b.enabled && effectiveSecret !== null) {
+        const connectionChanged = baseUrl !== jiraBaseUrl(stored.config.base_url)
+          || projectKey !== jiraProjectKey(stored.config.project_key)
+          || effectiveSecret !== stored.secret;
+        if ((!stored.enabled || connectionChanged) && !proofValid) {
+          throw problems.validation([{ path: '/enabled', code: 'invalid',
+            message: 'Test the Jira connection successfully before enabling it. The test must match the base URL, project key and secret being saved and be less than 10 minutes old.' }]);
+        }
+      }
+      if (proofValid) configToSave = { ...configToSave, [JIRA_ACTIVATION_PROOF_KEY]: proof };
+    }
     const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
-    return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
-      ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+    const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
+      ${JSON.stringify(configToSave)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+    return kind === 'jira' ? { ...saved, config: withoutJiraActivationProof((saved.config as Json) ?? {}) } : saved;
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
@@ -780,6 +851,7 @@ export class ExternalIntegrationsService {
     const url = `${baseUrl.replace(/\/$/, '')}/rest/api/3/project/${encodeURIComponent(projectKey)}`;
     const resolved = await resolveWebhookUrl(url);
     if ('error' in resolved) {
+      await this.jiraClearActivationProof(baseUrl, projectKey, secret, b.reason);
       return { ok: false, project_key: projectKey, error: `provider URL refused: ${resolved.error}`, tested_at: testedAt };
     }
     try {
@@ -789,6 +861,7 @@ export class ExternalIntegrationsService {
         timeoutMs: 10_000, maxResponseBytes: 1_000_000,
       });
       if (res.status < 200 || res.status >= 300) {
+        await this.jiraClearActivationProof(baseUrl, projectKey, secret, b.reason);
         return { ok: false, project_key: projectKey, status: res.status, error: `provider answered ${res.status}`, tested_at: testedAt };
       }
       let name: string | undefined;
@@ -796,10 +869,38 @@ export class ExternalIntegrationsService {
         const data = JSON.parse(res.body.toString('utf8')) as Json;
         if (typeof data.name === 'string') name = data.name;
       } catch { /* a 2xx with a non-JSON body still proves the connection */ }
-      return { ok: true, project_key: projectKey, ...(name ? { project_name: name } : {}), status: res.status, tested_at: testedAt };
+      const proofExpiresAt = Date.now() + JIRA_ACTIVATION_PROOF_TTL_MS;
+      try {
+        // Persist the proof against the freshest stored row, preserving its enabled state,
+        // config and sealed secret; only the server-only proof entry changes.
+        const fresh = await this.setting('jira');
+        const freshConfig = { ...withoutJiraActivationProof(fresh.config),
+          [JIRA_ACTIVATION_PROOF_KEY]: jiraActivationProof(this.encKey(), baseUrl, projectKey, secret, proofExpiresAt) };
+        await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, ${fresh.enabled}::boolean,
+          ${JSON.stringify(freshConfig)}::jsonb, ${null}::text, false::boolean, ${b.reason}::text) AS r`);
+      } catch {
+        return { ok: false, project_key: projectKey, tested_at: testedAt,
+          error: 'the connection test succeeded but its activation proof could not be stored; test again' };
+      }
+      return { ok: true, project_key: projectKey, ...(name ? { project_name: name } : {}), status: res.status,
+        tested_at: testedAt, activation_proof_expires_at: new Date(proofExpiresAt).toISOString() };
     } catch {
+      await this.jiraClearActivationProof(baseUrl, projectKey, secret, b.reason);
       return { ok: false, project_key: projectKey, error: 'provider request failed', tested_at: testedAt };
     }
+  }
+
+  /** A failed test of the exact connection an earlier proof covers revokes that proof, so a
+   *  stale success can never activate a connection that has just failed. Best effort: the
+   *  failure result is returned either way and activation still fails closed without a proof. */
+  private async jiraClearActivationProof(baseUrl: string, projectKey: string, secret: string, reason: string): Promise<void> {
+    try {
+      const fresh = await this.setting('jira');
+      const proof = fresh.config[JIRA_ACTIVATION_PROOF_KEY];
+      if (!jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey, secret)) return;
+      await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, ${fresh.enabled}::boolean,
+        ${JSON.stringify(withoutJiraActivationProof(fresh.config))}::jsonb, ${null}::text, false::boolean, ${reason}::text) AS r`);
+    } catch { /* the failed test result stands; no proof is created here */ }
   }
 
   /** Deletes the Jira connection: disabled, config emptied and the sealed secret wiped in one

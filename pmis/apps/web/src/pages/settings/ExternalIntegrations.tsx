@@ -100,8 +100,18 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const [testOpen, setTestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [testResult, setTestResult] = useState<string | null>(null);
+  const [testProof, setTestProof] = useState<{ snapshot: string; expiresAt: number } | null>(null);
   const fields = KIND_FIELDS[item.kind] ?? [];
   const dirty = enabled !== item.enabled || JSON.stringify(config) !== JSON.stringify(item.config) || secret !== '' || clearSecret;
+  // Jira activation gate (the server enforces it too): enabling, or changing the base URL,
+  // project key or secret while on, needs a successful test of exactly this draft, still fresh.
+  // Any change to those fields makes the snapshot differ and invalidates the proof at once.
+  const jiraSnapshot = JSON.stringify([config.base_url ?? '', config.project_key ?? '', secret, clearSecret]);
+  const jiraConnectionChanged = (config.base_url ?? '') !== (item.config.base_url ?? '')
+    || (config.project_key ?? '') !== (item.config.project_key ?? '') || secret !== '' || clearSecret;
+  const jiraNeedsTest = item.kind === 'jira' && enabled && (!item.enabled || jiraConnectionChanged);
+  const jiraTestFresh = testProof !== null && testProof.snapshot === jiraSnapshot && testProof.expiresAt > Date.now();
+  const jiraBlocked = jiraNeedsTest && !jiraTestFresh;
   const setField = (key: string, value: unknown) => setConfig((c) => ({ ...c, [key]: value }));
   return (
     <div className="rounded border border-border p-3" data-testid={`extint-card-${item.kind}`}>
@@ -168,13 +178,16 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             <button className="btn btn-secondary" disabled={jiraDelete.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.delete_connection')}</button>
           </>
         )}
-        <button className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
+        <button className="btn btn-primary" disabled={!dirty || save.isPending || jiraBlocked} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
+      {jiraBlocked && <p className="mt-2 text-sm text-mute" role="status">{t('extint.test_required_before_enable')}</p>}
       {testResult && <p className="mt-2 text-sm" role="status">{testResult}</p>}
       {jiraTest.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraTest.error)}</p>}
       {jiraDelete.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraDelete.error)}</p>}
       <FormDialog open={testOpen} onClose={() => setTestOpen(false)} title={t('extint.test_connection')} reasonRequired onSubmit={async (reason) => {
         const r = await jiraTest.mutateAsync({ config, secret: secret || undefined, reason });
+        setTestProof(r.ok && r.activation_proof_expires_at
+          ? { snapshot: jiraSnapshot, expiresAt: Date.parse(r.activation_proof_expires_at) } : null);
         setTestResult(r.ok ? `${t('extint.test_ok')}${r.project_name ? ` · ${r.project_name}` : ''} · ${r.project_key}` : `${t('extint.test_failed')} · ${r.error ?? ''}`);
         setTestOpen(false);
       }} />
@@ -185,6 +198,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         setSecret('');
         setClearSecret(false);
         setTestResult(null);
+        setTestProof(null);
         toast(t('extint.deleted'));
         setDeleteOpen(false);
       }} />
