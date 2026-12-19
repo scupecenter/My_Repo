@@ -7,6 +7,7 @@ import { useMe } from '@/api/hooks';
 import { useAnnouncements, useDepartments, useSendAnnouncement } from '@/api/msg';
 import type { UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { useToast } from '@/components/Toast';
 import { errorCodes, fmtDateTime } from '@/lib/time';
@@ -80,34 +81,22 @@ export function Announcements() {
   const [creating, setCreating] = useState(false);
   if (me.data && !me.data.effective.nav.includes('announcements' as never) && !me.data.is_system_admin) return <p role="alert" data-testid="ann-forbidden" className="text-lateInk">{t('errors.forbidden')}</p>;
   const items = q.data ?? [];
+  const cols: StdCol<NonNullable<typeof q.data>[number]>[] = [
+    { id: 'title', label: t('ann.col_title'), w: 280, pinned: true, card: 'title', cell: (a) => <Link to={`/admin/announcements/${a.id}`} data-testid={`ann-open-${a.id}`} className="font-semibold hover:underline" dir="auto">{a.title}</Link>, text: (a) => a.title },
+    { id: 'sender', label: t('ann.col_sender'), w: 160, groupable: true, card: 'line', cell: (a) => a.created_by.display_name, text: (a) => a.created_by.display_name },
+    { id: 'sent', label: t('ann.col_sent'), w: 170, card: 'line', cell: (a) => <span className="text-mute">{fmtDateTime(a.created_at, i18n.language)}</span>, text: (a) => fmtDateTime(a.created_at, i18n.language) },
+    { id: 'recipients', label: t('ann.recipients'), w: 100, cell: (a) => <span data-testid={`ann-count-${a.id}-recipients`}>{a.recipient_count}</span>, text: (a) => String(a.recipient_count), num: (a) => a.recipient_count },
+    { id: 'agree', label: t('ann.agree'), w: 90, cell: (a) => <span className="text-doneInk" data-testid={`ann-count-${a.id}-agree`}>{a.agree_count}</span>, text: (a) => String(a.agree_count), num: (a) => a.agree_count },
+    { id: 'disagree', label: t('ann.disagree'), w: 100, cell: (a) => <span className="text-lateInk" data-testid={`ann-count-${a.id}-disagree`}>{a.disagree_count}</span>, text: (a) => String(a.disagree_count), num: (a) => a.disagree_count },
+    { id: 'pending', label: t('ann.pending'), w: 90, card: 'status', cell: (a) => <span className="text-waitInk" data-testid={`ann-count-${a.id}-pending`}>{a.pending_count}</span>, text: (a) => String(a.pending_count), num: (a) => a.pending_count },
+  ];
   return (
     <div data-testid="page-announcements">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="me-auto"><h1 className="text-2xl font-bold">{t('nav.announcements')}</h1><p className="text-mute">{t('ann.subtitle')}</p></div>
         <button className="btn btn-accent" data-testid="ann-new-open" onClick={() => setCreating(true)}><Megaphone size={16} />{t('ann.new')}</button>
       </div>
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>
-            <th className="p-2 text-start">{t('ann.col_title')}</th><th className="p-2 text-start">{t('ann.col_sender')}</th><th className="p-2 text-start">{t('ann.col_sent')}</th>
-            <th className="p-2 text-end">{t('ann.recipients')}</th><th className="p-2 text-end">{t('ann.agree')}</th><th className="p-2 text-end">{t('ann.disagree')}</th><th className="p-2 text-end">{t('ann.pending')}</th>
-          </tr></thead>
-          <tbody data-testid="ann-list">
-            {items.map((a) => (
-              <tr key={a.id} className="border-b border-line hover:bg-hover" data-testid={`ann-row-${a.id}`}>
-                <td className="p-2 font-semibold"><Link to={`/admin/announcements/${a.id}`} data-testid={`ann-open-${a.id}`} className="hover:underline" dir="auto">{a.title}</Link></td>
-                <td className="p-2">{a.created_by.display_name}</td>
-                <td className="p-2 text-mute">{fmtDateTime(a.created_at, i18n.language)}</td>
-                <td className="p-2 text-end" data-testid={`ann-count-${a.id}-recipients`}>{a.recipient_count}</td>
-                <td className="p-2 text-end text-doneInk" data-testid={`ann-count-${a.id}-agree`}>{a.agree_count}</td>
-                <td className="p-2 text-end text-lateInk" data-testid={`ann-count-${a.id}-disagree`}>{a.disagree_count}</td>
-                <td className="p-2 text-end text-waitInk" data-testid={`ann-count-${a.id}-pending`}>{a.pending_count}</td>
-              </tr>
-            ))}
-            {q.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="ann-empty">{t('ann.empty')}</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable screen="announcements" testid="ann" cols={cols} rows={items} rowId={(a) => a.id} rowTestId={(a) => `ann-row-${a.id}`} loading={q.isLoading} empty={t('ann.empty')} noun="items" exportName="announcements" />
       {creating && <NewAnnouncementDialog onClose={() => setCreating(false)} />}
     </div>
   );
