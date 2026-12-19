@@ -300,7 +300,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (escalated > 0) result.slaEscalations = escalated;
     const semantic = await this.semanticIngest();
     if (semantic > 0) result.semanticIndexed = semantic;
-    // 12311: e-sign automation every hour (expiry, reminders, escalation, landing retry,
+    // 12314: e-sign automation every hour (expiry, reminders, escalation, landing retry,
     // auto-supersede + send). No manual middle step; humans decide sign/decline/void only.
     const esign = await this.esignSweep();
     if (esign > 0) result.esignSweep = esign;
@@ -397,7 +397,7 @@ Open the app or reply to this email to answer.
     }
     return mailed;
   }
-  /** 12311: the hourly e-sign sweep as its signed job; registry switch esign_sweep. */
+  /** 12314: the hourly e-sign sweep as its signed job; registry switch esign_sweep. */
   private async esignSweep(): Promise<number> {
     if (!(await this.jobEnabled('esign_sweep'))) return 0;
     try {

@@ -1,9 +1,10 @@
--- 12311_esign_envelope_lifecycle: e-signature provider-specific auth + test-send and the
+-- 12314_esign_envelope_lifecycle: e-signature provider-specific auth + test-send and the
 -- complete envelope lifecycle, as one migration record. Renumbered on the restack onto main
--- dd59aaa26c5e: 9627 is taken on main by 9627_custom_channel_dispatch and 12310 by
--- 12310_trust_core (#1536), so both e-sign parts land together as 12311, provider auth
--- first, then the lifecycle on top of it.
--- Mirror: db/sql/12311_esign_envelope_lifecycle.sql (kept identical to this file).
+-- dd59aaa26c5e: 9627 is taken on main by 9627_custom_channel_dispatch; then renumbered
+-- again from 12311 (positions_catalogue on main), after 12312 trust_core (#1536) and
+-- 12313 daily_plan_photo_read_doors (#4065), so both e-sign parts land together as 12314,
+-- provider auth first, then the lifecycle on top of it.
+-- Mirror: db/sql/12314_esign_envelope_lifecycle.sql (kept identical to this file).
 --
 -- Part 1 of 2: provider-specific auth + test-send (FT-39 audit gap #3).
 --
@@ -1700,4 +1701,4 @@ VALUES ('esign_envelope_lifecycle_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'esign_envelope_lifecycle',
           'tables', jsonb_build_array('esign_test_runs', 'esign_provider_adapters',
             'esign_policy_rules', 'esign_signers', 'esign_webhook_events')),
-        'E-signature provider auth + test-send and envelope lifecycle: routing/quorum, deadline/reminders, signed idempotent webhook, landing, void/supersede (migration 12311).');
+        'E-signature provider auth + test-send and envelope lifecycle: routing/quorum, deadline/reminders, signed idempotent webhook, landing, void/supersede (migration 12314).');

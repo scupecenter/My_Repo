@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
 
 /**
- * E-signature provider auth + test-send (migration 12311): provider fields, OAuth modes, test runs.
+ * E-signature provider auth + test-send (migration 12314): provider fields, OAuth modes, test runs.
  * The esign setting is shared with external-integrations.test.ts (one throw-away database, files in
  * parallel), so every test saves the exact config it needs first, and afterEach leaves esign disabled
  * again so no test leaves the shared setting enabled behind it.
@@ -42,7 +42,7 @@ async function saveEsign(api: Api, config: Record<string, unknown>, secret: stri
   });
 }
 
-describe('e-sign provider auth + test-send (12311)', () => {
+describe('e-sign provider auth + test-send (12314)', () => {
   it('off refuses test-send; a viewer cannot test-send but can read the runs; OAuth modes need their fields; the secret is never returned', async () => {
     const { api } = await adminApi(app, db);
     expect((await api.call('put', '/settings/integrations/external/esign',

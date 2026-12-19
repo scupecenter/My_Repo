@@ -27,7 +27,7 @@ const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.t
 const configSchema = z.object({
   base_url: httpsUrl.optional(),
   provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
-  // E-sign provider auth (migration 12311): the DocuSign account ID / Dropbox Sign account ID, the
+  // E-sign provider auth (migration 12314): the DocuSign account ID / Dropbox Sign account ID, the
   // sign-in mode, and the OAuth fields (client id, token URL, scope, JWT user id, validation URL).
   esign_account_id: z.string().trim().min(1).max(200).optional(),
   esign_auth_mode: z.enum(['bearer', 'oauth_client_credentials', 'oauth_jwt']).optional(),
@@ -36,7 +36,7 @@ const configSchema = z.object({
   esign_oauth_scope: z.string().trim().min(1).max(300).optional(),
   esign_oauth_user_id: z.string().trim().min(1).max(200).optional(),
   esign_userinfo_url: httpsUrl.optional(),
-  // Envelope lifecycle (migration 12311): provider paths for the signed-copy download, the
+  // Envelope lifecycle (migration 12314): provider paths for the signed-copy download, the
   // provider-side void and reminders; {external_id} is substituted. Webhook timestamp tolerance.
   esign_download_path: z.string().trim().regex(/^\/[A-Za-z0-9/_{}-]{0,200}$/).optional(),
   esign_void_path: z.string().trim().regex(/^\/[A-Za-z0-9/_{}-]{0,200}$/).optional(),
@@ -102,7 +102,7 @@ const envelopeBody = z.object({
     role: z.string().trim().max(60).optional(),
     user_id: z.string().uuid().optional(),
   }).strict()).min(1).max(20),
-  // Envelope lifecycle (migration 12311): routing/quorum/deadline/reminders, scope for the
+  // Envelope lifecycle (migration 12314): routing/quorum/deadline/reminders, scope for the
   // per-party/project/document-type/role policy + adapter, approval level of the journey.
   routing_mode: z.enum(['sequential', 'parallel']).optional(),
   quorum: z.number().int().min(1).max(20).optional(),
@@ -211,7 +211,7 @@ const PUBLIC_LIMIT = 120;
  * stored secret is a JSON envelope {"webhook_url", "security_token?"}; the webhook URL is the
  * credential, so it never sits in config.
  * base URL after the same public-address check the outbound webhooks use.
- * E-sign provider auth + test-send (migration 12311): the provider fields (account id, sign-in mode, OAuth
+ * E-sign provider auth + test-send (migration 12314): the provider fields (account id, sign-in mode, OAuth
  * client id / token URL / scope / JWT user id, validation URL) are config; the secret slot holds the API key
  * or bearer token as plain text, or a JSON envelope {"api_key", "oauth_client_secret?"} when an OAuth mode
  * needs a client secret (or RSA key) as well. Test-send validates the credentials without sending anything.
@@ -341,7 +341,7 @@ export class ExternalIntegrationsService {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
     if (b.enabled && kind === 'esign') {
-      // Provider-specific auth (migration 12311): an OAuth mode needs the fields that mode needs, and
+      // Provider-specific auth (migration 12314): an OAuth mode needs the fields that mode needs, and
       // the JWT mode is DocuSign-only (Dropbox Sign has no JWT grant).
       const provider = b.config.provider ?? 'generic';
       const mode = b.config.esign_auth_mode ?? 'bearer';
@@ -510,7 +510,7 @@ export class ExternalIntegrationsService {
   }
 
   /**
-   * Provider-specific auth for e-sign (migration 12311). Bearer mode keeps the current behaviour for
+   * Provider-specific auth for e-sign (migration 12314). Bearer mode keeps the current behaviour for
    * generic providers (Authorization: Bearer); Dropbox Sign takes HTTP Basic with the API key as the
    * username; DocuSign takes the bearer access token. The OAuth modes exchange the configured
    * credentials for an access token first (client-credentials grant, or the DocuSign JWT grant: an
@@ -589,7 +589,7 @@ export class ExternalIntegrationsService {
   }
 
   /**
-   * The config + secret an envelope must use (migration 12311): its scope adapter when one was
+   * The config + secret an envelope must use (migration 12314): its scope adapter when one was
    * resolved at creation (adapter config over the global setting, adapter secret when stored),
    * otherwise the global esign setting. `job` reads through the signed job door for callbacks.
    */
@@ -762,7 +762,7 @@ export class ExternalIntegrationsService {
   }
 
   /**
-   * Test-send (migration 12311): validates the configured provider credentials WITHOUT sending an
+   * Test-send (migration 12314): validates the configured provider credentials WITHOUT sending an
    * envelope. It resolves the provider auth exactly as sendEnvelope does, then calls the provider's
    * account/userinfo endpoint with a GET and records the run in esign_test_runs (provider, sign-in
    * mode, account id, endpoint host, result). No envelope is created, no document is sent, and no
@@ -900,7 +900,7 @@ export class ExternalIntegrationsService {
   }
 
   /**
-   * Provider webhook (migration 12311): HMAC over `<timestamp>.<raw body>` when the provider
+   * Provider webhook (migration 12314): HMAC over `<timestamp>.<raw body>` when the provider
    * sends X-Timestamp (tolerance from settings, default 300s), otherwise over the raw body;
    * the secret is the dedicated webhook_secret when configured, else the provider secret.
    * Forged or stale calls are 401 and never reach the database. The idempotency key is the
@@ -953,7 +953,7 @@ export class ExternalIntegrationsService {
     return env;
   }
 
-  /** Downloads the signed copy through the envelope adapter and lands it once (12311). */
+  /** Downloads the signed copy through the envelope adapter and lands it once (12314). */
   private async landSignedCopy(envelopeId: string, externalId: string): Promise<Json> {
     const adapter = await this.esignAdapterConfig(envelopeId, 'esign_callback');
     const template = adapter.config.esign_download_path as string | undefined;
@@ -997,7 +997,7 @@ export class ExternalIntegrationsService {
       })}::jsonb) AS r`, 'esign_callback');
   }
 
-  // ---- Envelope lifecycle doors (migration 12311) ----
+  // ---- Envelope lifecycle doors (migration 12314) ----
   async voidEnvelope(id: string, raw: unknown): Promise<Json> {
     parse(z.string().uuid(), id);
     const b = parse(voidBody, raw);
@@ -1035,7 +1035,7 @@ export class ExternalIntegrationsService {
   }
 
   /**
-   * Expiry + reminder + escalation sweep (migration 12311). Runs automatically every hour
+   * Expiry + reminder + escalation sweep (migration 12314). Runs automatically every hour
    * from the JobsService policy tick as the signed esign_sweep job; the endpoint is the same
    * pass on demand. Due reminders go to the provider, pending landings are retried, and an
    * auto-superseded replacement round is sent at once: no manual middle step anywhere.

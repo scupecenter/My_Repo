@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.9982
+  version: 0.15.12314
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12314 (2026-12-19): E-signature provider auth + test-send and envelope lifecycle (migration 12314, mirror `db/sql/12314_esign_envelope_lifecycle.sql`; one record, renumbered: 9627 is taken on main by custom channels, 12311 by positions catalogue on main, 12312 by trust core in #1536 and 12313 by daily-plan photo read doors in #4065; contract version moves from 0.15.9982). Additive, off by default. The esign setting gains provider-specific auth fields (`provider` already stored; `esign_account_id`, `esign_auth_mode` bearer / OAuth client-credentials / DocuSign JWT, `esign_oauth_client_id`, `esign_oauth_token_url`, `esign_oauth_scope`, `esign_oauth_user_id`, `esign_userinfo_url`); the secret stays the single encrypted slot (plain API key / bearer token, or a JSON envelope {"api_key", "oauth_client_secret?"} for OAuth modes) and is never returned. `POST /integrations/esign/test-send` validates the configured credentials without sending an envelope (reason, audited; the run is recorded in `esign_test_runs`) and `GET /integrations/esign/tests` lists the runs. Table `esign_test_runs`; guarded trigger, RLS definer-only, data-reset KEEP. `POST /integrations/esign/envelopes/{envelope_id}/send` now authenticates per provider (DocuSign bearer token, Dropbox Sign HTTP Basic with the API key, OAuth access token) and sends `provider` + `account_id` with the envelope. Signers as rows with sequential/parallel routing and quorum, deadline and reminders, signed idempotent provider webhook (`X-Signature`, optional `X-Timestamp`, `X-Idempotency-Key`; forged/stale 401, duplicate returned unchanged, late/out-of-order 409), signed copy lands once as a slot version, per-scope provider adapters and policy rules (party/project/document_type/role/global; disabling an adapter blocks new work only, old evidence stays verifiable), void (second approver for completed/policy) and supersede with return reason, approval-level journey with approving entity in `GET /integrations/esign/envelopes/{envelope_id}/verify`, full automation (policy auto_send, hourly esign_sweep job: expiry, reminders, escalation, landing retry, bounded auto-supersede + send). New paths: `POST /integrations/esign/envelopes/{envelope_id}/void`, `POST /integrations/esign/envelopes/{envelope_id}/supersede`, `GET /integrations/esign/envelopes/{envelope_id}/verify`, `GET /integrations/esign/envelopes/{envelope_id}/events`, `POST /integrations/esign/sweep`, `GET|PUT /integrations/esign/adapters`, `GET|PUT /integrations/esign/policies`. Tables `esign_provider_adapters`, `esign_policy_rules`, `esign_signers`, `esign_webhook_events`; guarded triggers, RLS definer-only, data-reset KEEP.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
-    - 0.15.12311 (2026-12-17): E-signature provider auth + test-send and envelope lifecycle (migration 12311, mirror `db/sql/12311_esign_envelope_lifecycle.sql`; one record, renumbered on restack: 9627 is taken on main by custom channels and 12310 by trust core in #1536). Additive, off by default. The esign setting gains provider-specific auth fields (`provider` already stored; `esign_account_id`, `esign_auth_mode` bearer / OAuth client-credentials / DocuSign JWT, `esign_oauth_client_id`, `esign_oauth_token_url`, `esign_oauth_scope`, `esign_oauth_user_id`, `esign_userinfo_url`); the secret stays the single encrypted slot (plain API key / bearer token, or a JSON envelope {"api_key", "oauth_client_secret?"} for OAuth modes) and is never returned. `POST /integrations/esign/test-send` validates the configured credentials without sending an envelope (reason, audited; the run is recorded in `esign_test_runs`) and `GET /integrations/esign/tests` lists the runs. Table `esign_test_runs`; guarded trigger, RLS definer-only, data-reset KEEP. `POST /integrations/esign/envelopes/{envelope_id}/send` now authenticates per provider (DocuSign bearer token, Dropbox Sign HTTP Basic with the API key, OAuth access token) and sends `provider` + `account_id` with the envelope. Signers as rows with sequential/parallel routing and quorum, deadline and reminders, signed idempotent provider webhook (`X-Signature`, optional `X-Timestamp`, `X-Idempotency-Key`; forged/stale 401, duplicate returned unchanged, late/out-of-order 409), signed copy lands once as a slot version, per-scope provider adapters and policy rules (party/project/document_type/role/global; disabling an adapter blocks new work only, old evidence stays verifiable), void (second approver for completed/policy) and supersede with return reason, approval-level journey with approving entity in `GET /integrations/esign/envelopes/{envelope_id}/verify`, full automation (policy auto_send, hourly esign_sweep job: expiry, reminders, escalation, landing retry, bounded auto-supersede + send). New paths: `POST /integrations/esign/envelopes/{envelope_id}/void`, `POST /integrations/esign/envelopes/{envelope_id}/supersede`, `GET /integrations/esign/envelopes/{envelope_id}/verify`, `GET /integrations/esign/envelopes/{envelope_id}/events`, `POST /integrations/esign/sweep`, `GET|PUT /integrations/esign/adapters`, `GET|PUT /integrations/esign/policies`. Tables `esign_provider_adapters`, `esign_policy_rules`, `esign_signers`, `esign_webhook_events`; guarded triggers, RLS definer-only, data-reset KEEP.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
@@ -4257,7 +4257,7 @@ paths:
       operationId: testEsignSend
       summary: Validate the e-signature provider credentials without sending (reason, audited)
       description: |
-        0.15.12311. FT-39. System Admin (403 `action_forbidden` otherwise). Resolves the configured provider auth (bearer, OAuth client-credentials or DocuSign JWT) and calls the provider account/userinfo endpoint; no envelope is created and nothing is sent. The run is recorded in `esign_test_runs` and returned (never a secret or token). `reason` 3 to 1000 characters.
+        0.15.12314. FT-39. System Admin (403 `action_forbidden` otherwise). Resolves the configured provider auth (bearer, OAuth client-credentials or DocuSign JWT) and calls the provider account/userinfo endpoint; no envelope is created and nothing is sent. The run is recorded in `esign_test_runs` and returned (never a secret or token). `reason` 3 to 1000 characters.
       x-db-path: esign_test_record
       requestBody:
         required: true
@@ -4284,7 +4284,7 @@ paths:
       operationId: listEsignTests
       summary: The e-signature test-send runs
       description: |
-        0.15.12311. FT-39. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+        0.15.12314. FT-39. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
       responses:
         '200':
           description: The test runs.
@@ -4299,7 +4299,7 @@ paths:
       operationId: voidEsignEnvelope
       summary: Void an e-signature envelope (reason, audited; second approver when required)
       description: |
-        0.15.12311. Void never erases evidence; the envelope returns to the raising level with a reason and later callbacks are rejected.
+        0.15.12314. Void never erases evidence; the envelope returns to the raising level with a reason and later callbacks are rejected.
       x-db-path: esign_envelope_void
       parameters:
       - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -4326,7 +4326,7 @@ paths:
       operationId: supersedeEsignEnvelope
       summary: Replace an envelope and re-request signing (reason, audited)
       description: |
-        0.15.12311. The old envelope is superseded (linked both ways); the replacement inherits subject, document, scope and signers unless overridden.
+        0.15.12314. The old envelope is superseded (linked both ways); the replacement inherits subject, document, scope and signers unless overridden.
       x-db-path: esign_envelope_supersede
       parameters:
       - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -4346,7 +4346,7 @@ paths:
       operationId: verifyEsignEnvelope
       summary: Verify envelope evidence and read the approval level and approving entity
       description: |
-        0.15.12311. Valid only when completed with quorum; independent of the provider adapter still being enabled. `Cache-Control: no-store`.
+        0.15.12314. Valid only when completed with quorum; independent of the provider adapter still being enabled. `Cache-Control: no-store`.
       parameters:
       - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -4359,7 +4359,7 @@ paths:
       operationId: listEsignEnvelopeEvents
       summary: The provider webhook ledger of one envelope
       description: |
-        0.15.12311. Processed and rejected deliveries with idempotency outcome. `Cache-Control: no-store`.
+        0.15.12314. Processed and rejected deliveries with idempotency outcome. `Cache-Control: no-store`.
       parameters:
       - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -4371,7 +4371,7 @@ paths:
       operationId: sweepEsignEnvelopes
       summary: Run the expiry, reminder, escalation and landing sweep now
       description: |
-        0.15.12311. The same pass the hourly esign_sweep job runs automatically.
+        0.15.12314. The same pass the hourly esign_sweep job runs automatically.
       x-db-path: esign_envelope_reminder
       responses:
         '200': {description: Swept., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -4383,7 +4383,7 @@ paths:
       operationId: listEsignAdapters
       summary: Provider adapters per scope
       description: |
-        0.15.12311. Secrets are never returned. `Cache-Control: no-store`.
+        0.15.12314. Secrets are never returned. `Cache-Control: no-store`.
       responses:
         '200': {description: Adapters., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -4392,7 +4392,7 @@ paths:
       operationId: saveEsignAdapter
       summary: Save a provider adapter for a scope (System Admin, reason, audited)
       description: |
-        0.15.12311. Scope party/project/document_type/role/global; disabling blocks new envelopes only.
+        0.15.12314. Scope party/project/document_type/role/global; disabling blocks new envelopes only.
       x-db-path: esign_adapter_save
       requestBody:
         required: true
@@ -4410,7 +4410,7 @@ paths:
       operationId: listEsignPolicies
       summary: Signing policy rules per scope with resolved defaults
       description: |
-        0.15.12311. `Cache-Control: no-store`.
+        0.15.12314. `Cache-Control: no-store`.
       responses:
         '200': {description: Policies., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -4419,7 +4419,7 @@ paths:
       operationId: saveEsignPolicy
       summary: Save a signing policy rule for a scope (System Admin, reason, audited)
       description: |
-        0.15.12311. Requirement, assurance 0-3, routing, quorum, deadline, reminders, automation and approval level.
+        0.15.12314. Requirement, assurance 0-3, routing, quorum, deadline, reminders, automation and approval level.
       x-db-path: esign_policy_save
       requestBody:
         required: true

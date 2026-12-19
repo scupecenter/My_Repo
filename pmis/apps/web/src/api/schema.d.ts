@@ -3066,7 +3066,7 @@ export interface paths {
         put?: never;
         /**
          * Validate the e-signature provider credentials without sending (reason, audited)
-         * @description 0.15.12311. FT-39. System Admin (403 `action_forbidden` otherwise). Resolves the configured provider auth (bearer, OAuth client-credentials or DocuSign JWT) and calls the provider account/userinfo endpoint; no envelope is created and nothing is sent. The run is recorded in `esign_test_runs` and returned (never a secret or token). `reason` 3 to 1000 characters.
+         * @description 0.15.12314. FT-39. System Admin (403 `action_forbidden` otherwise). Resolves the configured provider auth (bearer, OAuth client-credentials or DocuSign JWT) and calls the provider account/userinfo endpoint; no envelope is created and nothing is sent. The run is recorded in `esign_test_runs` and returned (never a secret or token). `reason` 3 to 1000 characters.
          */
         post: operations["testEsignSend"];
         delete?: never;
@@ -3084,7 +3084,7 @@ export interface paths {
         };
         /**
          * The e-signature test-send runs
-         * @description 0.15.12311. FT-39. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         * @description 0.15.12314. FT-39. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
          */
         get: operations["listEsignTests"];
         put?: never;
@@ -3128,7 +3128,7 @@ export interface paths {
         put?: never;
         /**
          * Void an e-signature envelope (reason, audited; second approver when required)
-         * @description 0.15.12311.
+         * @description 0.15.12314.
          */
         post: operations["voidEsignEnvelope"];
         delete?: never;
@@ -3150,7 +3150,7 @@ export interface paths {
         put?: never;
         /**
          * Replace an envelope and re-request signing (reason, audited)
-         * @description 0.15.12311.
+         * @description 0.15.12314.
          */
         post: operations["supersedeEsignEnvelope"];
         delete?: never;
@@ -3172,7 +3172,7 @@ export interface paths {
         put?: never;
         /**
          * Verify envelope evidence and read the approval level and approving entity
-         * @description 0.15.12311.
+         * @description 0.15.12314.
          */
         get: operations["verifyEsignEnvelope"];
         delete?: never;
@@ -3194,7 +3194,7 @@ export interface paths {
         put?: never;
         /**
          * The provider webhook ledger of one envelope
-         * @description 0.15.12311.
+         * @description 0.15.12314.
          */
         get: operations["listEsignEnvelopeEvents"];
         delete?: never;

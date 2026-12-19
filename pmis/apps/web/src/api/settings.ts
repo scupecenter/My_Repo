@@ -1113,10 +1113,10 @@ export const useSetPmiCommunications = () => {
   });
 };
 
-/** E-signature provider auth + test-send (migration 12311): the test-send run and its hooks. */
+/** E-signature provider auth + test-send (migration 12314): the test-send run and its hooks. */
 export type EsignTestRun = { id: string; provider: string; auth_mode: string; account_id: string | null; endpoint_host: string; ok: boolean; error: string | null; tested_by: string | null; created_at: string };
 export const useEsignTests = () => useQuery({ queryKey: ['esign-tests'], queryFn: () => api.get<{ items: EsignTestRun[] }>('/integrations/esign/tests') });
-/** E-sign envelope lifecycle (migration 12311): adapters, policies, verify, void/supersede. */
+/** E-sign envelope lifecycle (migration 12314): adapters, policies, verify, void/supersede. */
 export type EsignAdapter = { id: string; scope_kind: string; scope_id: string; provider: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; version: number; updated_at: string };
 export const useEsignAdapters = () => useQuery({ queryKey: ['esign-adapters'], queryFn: () => api.get<{ items: EsignAdapter[] }>('/integrations/esign/adapters') });
 export const useSaveEsignAdapter = () => {

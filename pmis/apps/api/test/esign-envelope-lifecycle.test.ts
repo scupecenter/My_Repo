@@ -14,7 +14,7 @@ import {
 } from '../src/engines/document-esign';
 
 /**
- * E-sign envelope lifecycle (migration 12311, items 8/10/5): sequential/parallel routing,
+ * E-sign envelope lifecycle (migration 12314, items 8/10/5): sequential/parallel routing,
  * quorum, deadline/reminders, signed idempotent webhook (forged/stale/duplicate/late rejected
  * or returned unchanged), landing once, per-scope provider adapter (disabling it blocks new
  * work, never invalidates old evidence), void/supersede, and the approval-level journey:
@@ -82,7 +82,7 @@ function callback(payload: Record<string, unknown>, opts: {
   return req.send(raw);
 }
 
-describe('e-sign engine vocabulary (12311, pure rules the database doors mirror)', () => {
+describe('e-sign engine vocabulary (12314, pure rules the database doors mirror)', () => {
   it('routing, signer states, requirements, assurance and scope kinds are the one vocabulary', () => {
     const routing: EsignRoutingMode[] = [...ESIGN_ROUTING_MODES];
     const states: EsignSignerState[] = [...ESIGN_SIGNER_STATES];
@@ -125,7 +125,7 @@ describe('e-sign engine vocabulary (12311, pure rules the database doors mirror)
   });
 });
 
-describe('e-sign envelope lifecycle (12311)', () => {
+describe('e-sign envelope lifecycle (12314)', () => {
   it('sequential journey: forged/stale/out-of-order rejected, duplicate returned, quorum completes, void needs a second approver, late rejected', async () => {
     const { api } = await adminApi(app, db);
     await enableEsign(api);

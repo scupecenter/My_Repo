@@ -62,7 +62,7 @@ export function slotOwnerError(owners: Partial<Record<SlotOwnerKind, string | nu
 export const slotIsGlobal = (kind: SlotOwnerKind): boolean => kind === 'party';
 
 /**
- * Envelope lifecycle vocabulary (migration 12311, items 8/10/5): routing, signer states and
+ * Envelope lifecycle vocabulary (migration 12314, items 8/10/5): routing, signer states and
  * quorum are decided here once and enforced again in the database doors, so the API, the
  * provider callback and any future screen read the same rules. Approval levels flow
  * continuously (PRINCE2/PMBOK): raise -> appears to the active signer level -> action ->
@@ -133,7 +133,7 @@ export function esignJourneyStage(status: string, landingStatus: string): EsignJ
 }
 
 /**
- * Steering-committee envelope binding (#4050 consumer, migration 12311): the envelope
+ * Steering-committee envelope binding (#4050 consumer, migration 12314): the envelope
  * proves signatures over one frozen steering decision version; approval stays with the
  * steering register. "Digitally signed" may be shown only on a valid verification over
  * the same fingerprint at assurance >= 2 (assurance 3 needs PAdES crypto verification).
