@@ -4288,7 +4288,22 @@
     "clear_secret": "Remove the stored password",
     "reason": "Reason for the change",
     "save": "Save settings",
-    "saved": "SMTP settings saved."
+    "saved": "SMTP settings saved.",
+    "tpl_title": "Email templates",
+    "tpl_note": "One template per mail kind. It wraps the subject and body the system composed; the default changes nothing until you edit it. Saving applies to mail sent afterwards.",
+    "tpl_loading": "Loading templates…",
+    "tpl_kind": "Mail kind",
+    "tpl_enabled": "Template enabled",
+    "tpl_subject": "Subject template",
+    "tpl_body": "Body template",
+    "tpl_placeholders": "Placeholders: {{subject}}, {{body}}, {{kind}}, {{app_url}}. The body template must keep {{body}}.",
+    "tpl_err_body": "Keep {{body}} in the body template so the composed mail is never lost.",
+    "tpl_preview": "Preview",
+    "tpl_sample_subject": "Sample subject",
+    "tpl_sample_body": "Sample mail body with its link.",
+    "tpl_saved": "Template saved.",
+    "tpl_reset": "Restore default",
+    "tpl_reset_done": "Default template restored."
   },
   "ret": {
     "title": "Log retention",
