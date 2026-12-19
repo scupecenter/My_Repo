@@ -109,6 +109,13 @@ describe('PMO assignment in the system (12431)', () => {
       `UPDATE register_records SET data = data || '{"pmo_request_id": "00000000-0000-4000-8000-000000000099"}'::jsonb
        WHERE id = $1`, [recordId],
     )).rejects.toThrow();
+    // Flipping request_kind away (then back) must not smuggle a forged
+    // closed state past the guard into the unified-request sync.
+    await expect(db.query(
+      `UPDATE register_records
+       SET data = (data - 'request_kind') || '{"assignment_state": "closed"}'::jsonb
+       WHERE id = $1`, [recordId],
+    )).rejects.toThrow();
 
     const got = await pmo.api.call('get', base);
     expect(got.status).toBe(200);

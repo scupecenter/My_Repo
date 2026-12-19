@@ -419,6 +419,23 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE k text;
 BEGIN
   IF public.app_is_seeding() OR current_setting('pmo.assignment_door', true) = '1' THEN RETURN NEW; END IF;
+  -- The kind itself is door-written: flipping request_kind away and back
+  -- must not smuggle a forged closed/linked state past this guard into
+  -- the 12528 sync (PMO alone closes the unified request).
+  IF ((OLD.data ->> 'request_kind') IS DISTINCT FROM (NEW.data ->> 'request_kind')
+      OR OLD.register_key IS DISTINCT FROM NEW.register_key)
+     AND ('assignment_letter' IN (OLD.data ->> 'request_kind', NEW.data ->> 'request_kind')) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      'The PMO assignment changes only through its doors: PMO chooses the executor, the executor drafts, PMO issues/uploads and closes.'));
+  END IF;
+  -- Identity is door-written too: moving the record to another site/region
+  -- or entity would leak or hide it across the two perspectives.
+  IF OLD.entity_id IS DISTINCT FROM NEW.entity_id
+     OR OLD.site_id IS DISTINCT FROM NEW.site_id
+     OR OLD.region_id IS DISTINCT FROM NEW.region_id THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      'The PMO assignment changes only through its doors: PMO chooses the executor, the executor drafts, PMO issues/uploads and closes.'));
+  END IF;
   FOREACH k IN ARRAY ARRAY['assignment_state','assignment_executor_user_id','assignment_executor_position',
     'assignment_draft_text','assignment_issued_by_user_id','assignment_issued_at','assignment_uploaded_at',
     'assignment_uploaded_by_user_id','assignment_auto_closed','assignment_chosen_by_user_id',
@@ -433,8 +450,9 @@ BEGIN
   RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS a_pmo_assignment_guard ON public.register_records;
-CREATE TRIGGER a_pmo_assignment_guard BEFORE UPDATE OF data ON public.register_records
-  FOR EACH ROW WHEN (NEW.register_key = 'permits_hse' AND NEW.data ->> 'request_kind' = 'assignment_letter')
+CREATE TRIGGER a_pmo_assignment_guard BEFORE UPDATE ON public.register_records
+  FOR EACH ROW WHEN ('permits_hse' IN (OLD.register_key, NEW.register_key)
+                     AND 'assignment_letter' IN (OLD.data ->> 'request_kind', NEW.data ->> 'request_kind'))
   EXECUTE FUNCTION public.pmo_assignment_guard();
 
 -- A record is born requested through the plan/link doors, never born issued
@@ -466,7 +484,20 @@ BEGIN
      AND nullif(prev.data ->> 'assignment_closed_by_user_id', '')
          IS NOT DISTINCT FROM nullif(NEW.data ->> 'assignment_closed_by_user_id', '')
      AND nullif(prev.data ->> 'assignment_returned_to_plan_at', '')
-         IS NOT DISTINCT FROM nullif(NEW.data ->> 'assignment_returned_to_plan_at', '') THEN
+         IS NOT DISTINCT FROM nullif(NEW.data ->> 'assignment_returned_to_plan_at', '')
+     AND (prev.data -> 'assignment_executor_user_id') IS NOT DISTINCT FROM (NEW.data -> 'assignment_executor_user_id')
+     AND (prev.data -> 'assignment_executor_position') IS NOT DISTINCT FROM (NEW.data -> 'assignment_executor_position')
+     AND (prev.data -> 'assignment_draft_text') IS NOT DISTINCT FROM (NEW.data -> 'assignment_draft_text')
+     AND (prev.data -> 'assignment_issued_at') IS NOT DISTINCT FROM (NEW.data -> 'assignment_issued_at')
+     AND (prev.data -> 'assignment_uploaded_at') IS NOT DISTINCT FROM (NEW.data -> 'assignment_uploaded_at')
+     AND (prev.data -> 'assignment_uploaded_by_user_id') IS NOT DISTINCT FROM (NEW.data -> 'assignment_uploaded_by_user_id')
+     AND (prev.data -> 'assignment_auto_closed') IS NOT DISTINCT FROM (NEW.data -> 'assignment_auto_closed')
+     AND (prev.data -> 'assignment_chosen_by_user_id') IS NOT DISTINCT FROM (NEW.data -> 'assignment_chosen_by_user_id')
+     AND (prev.data -> 'assignment_chosen_at') IS NOT DISTINCT FROM (NEW.data -> 'assignment_chosen_at')
+     AND (prev.data -> 'assignment_draft_at') IS NOT DISTINCT FROM (NEW.data -> 'assignment_draft_at')
+     AND (prev.data -> 'assignment_closed_at') IS NOT DISTINCT FROM (NEW.data -> 'assignment_closed_at')
+     AND (prev.data -> 'project_id') IS NOT DISTINCT FROM (NEW.data -> 'project_id')
+     AND (prev.data -> 'pmo_request_state') IS NOT DISTINCT FROM (NEW.data -> 'pmo_request_state') THEN
     RETURN NEW;
   END IF;
   IF coalesce(nullif(NEW.data ->> 'assignment_state', ''), 'requested')
