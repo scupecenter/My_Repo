@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { Button, type ButtonPriority, type ButtonSize } from './Button';
 import { useFloatingPanel } from './useFloatingPanel';
 
-/** Adapted Primer foundation: a simple dropdown menu. The trigger is the one Button;
+/** Adapted Carbon foundation: a simple dropdown menu. The trigger is the one Button;
  *  the panel uses the existing floating-panel tokens (.pop) and logical alignment, so it
  *  opens from the inline start (or end) and mirrors in RTL. Escape and an outside press
  *  close it; arrows move between items. Choosing an item only calls the caller's handler. */

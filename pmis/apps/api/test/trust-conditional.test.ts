@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, rotatePurpose, ROTATION_DEFAULTS, type KeyPurpose, type KeyRecord, type RotationSettings } from '../src/trust/key-rotation';
-import { KEY_PROVIDER_DEFAULTS, signWithProvider, KeyProviderUnavailable, normalizeKeyProviderSettings, type ExternalSigner, type KeyProviderKind, type KeyProviderSettings } from '../src/trust/key-provider';
+import { KEY_PROVIDER_DEFAULTS, httpExternalSigner, signWithProvider, KeyProviderUnavailable, normalizeKeyProviderSettings, type ExternalSigner, type KeyProviderKind, type KeyProviderSettings } from '../src/trust/key-provider';
 import { issueCredential, verifyCredential, normalizeVcSettings, VC_DEFAULTS, type Credential, type VcSettings } from '../src/trust/verifiable-credential';
 import { authorizeClient, authorizeVerifiedClient, IdempotencyStore, newClientSecret, normalizeOAuthSettings, OAUTH_DEFAULTS, QuotaWindow, secretMatches, type OAuthSettings, type ServiceClient } from '../src/trust/oauth-service';
 import { loadLicensePublicKey } from '../src/sales-readiness/signed-license';
@@ -144,5 +144,36 @@ describe('conditional trust row security (migration 12524 audit repair)', () => 
       .toMatchObject({ ok: false, reason: 'scope_not_granted' });
     expect(authorizeVerifiedClient(normalizeOAuthSettings({}), client, 'reports:read'))
       .toMatchObject({ ok: false, reason: 'oauth_disabled' });
+  });
+});
+
+describe('trust activation-only completion (admin screen doors)', () => {
+  it('the connected HTTP signer signs through the admin-entered endpoint and refuses plain http', async () => {
+    const seen: string[] = [];
+    const signer = httpExternalSigner(async (url, init) => {
+      seen.push(String(url));
+      const body = JSON.parse(String((init as RequestInit).body)) as { key_id: string; message_b64: string };
+      expect(body.key_id).toBe('k1');
+      expect(Buffer.from(body.message_b64, 'base64').toString()).toBe('probe');
+      return new Response(JSON.stringify({ signature_b64: Buffer.from('sig').toString('base64') }), { status: 200 });
+    });
+    await expect(signer.sign({ provider: 'kms', keyId: 'k1', endpoint: 'https://kms.example/sign', message: Buffer.from('probe') }))
+      .resolves.toEqual(Buffer.from('sig'));
+    expect(seen).toEqual(['https://kms.example/sign']);
+    await expect(signer.sign({ provider: 'kms', keyId: 'k1', endpoint: 'http://kms.example/sign', message: Buffer.from('probe') }))
+      .rejects.toBeInstanceOf(KeyProviderUnavailable);
+  });
+  it('every trust write door is System Admin only and the settings door refuses half-activation', () => {
+    const svc = readFileSync(join(__dirname, '..', 'src', 'trust', 'trust-conditional.service.ts'), 'utf8');
+    for (const door of ['registerKey', 'revokeKey', 'createOAuthClient', 'revokeDevice', 'saveSettings', 'testKeyProvider']) {
+      const at = svc.indexOf(`async ${door}(`);
+      expect(at, door).toBeGreaterThan(-1);
+      expect(svc.slice(at, at + 220), door).toContain('this.requireAdmin(auth)');
+    }
+    expect(svc).toContain('needs key_id and endpoint before it can be imposed');
+    expect(svc).toContain('need an issuer DID before activation');
+    const screen = readFileSync(join(__dirname, '..', '..', 'web', 'src', 'pages', 'settings', 'TrustSettings.tsx'), 'utf8');
+    expect(screen).toContain('data-testid="page-trust-settings"');
+    expect(screen).toContain('useTestKeyProvider');
   });
 });

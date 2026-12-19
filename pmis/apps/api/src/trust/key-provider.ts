@@ -54,3 +54,30 @@ export async function signWithProvider(
     throw new KeyProviderUnavailable(`Key provider ${provider} for ${purpose} failed; signing stops without local fallback. (${(e as Error).message})`);
   }
 }
+
+/**
+ * The connected external signer (activation-only): the admin enters the provider endpoint and key
+ * id in Settings > Security > Trust and this door signs through it — POST {key_id, provider,
+ * message_b64} to the endpoint, expecting {signature_b64}. No code change per customer; a provider
+ * that cannot answer fails closed through signWithProvider, never a silent local fallback.
+ */
+export function httpExternalSigner(fetchFn: typeof fetch = fetch): ExternalSigner {
+  return {
+    async sign({ provider, keyId, endpoint, message }) {
+      const url = new URL(endpoint);
+      if (url.protocol !== 'https:') throw new KeyProviderUnavailable('Key provider endpoint must be https.');
+      const res = await fetchFn(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ provider, key_id: keyId, message_b64: message.toString('base64') }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) throw new KeyProviderUnavailable(`Key provider answered ${res.status}.`);
+      const body = (await res.json().catch(() => null)) as { signature_b64?: unknown } | null;
+      if (!body || typeof body.signature_b64 !== 'string' || !body.signature_b64) {
+        throw new KeyProviderUnavailable('Key provider answered without a signature.');
+      }
+      return Buffer.from(body.signature_b64, 'base64');
+    },
+  };
+}

@@ -6,7 +6,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { keyAlerts, normalizeRotationSettings, type KeyRecord } from './key-rotation';
-import { normalizeKeyProviderSettings } from './key-provider';
+import { httpExternalSigner, normalizeKeyProviderSettings, signWithProvider } from './key-provider';
 import { normalizeVcSettings } from './verifiable-credential';
 import { authorizeVerifiedClient, hashSecret, newClientSecret, normalizeOAuthSettings } from './oauth-service';
 
@@ -19,6 +19,11 @@ import { authorizeVerifiedClient, hashSecret, newClientSecret, normalizeOAuthSet
 export class TrustConditionalService {
   constructor(private readonly db: DbDoorService) {}
 
+  /** Every trust write is a System Admin act (activation audit): a signed-in user alone never registers, revokes or reconfigures trust. */
+  private requireAdmin(auth: AuthContext) {
+    if (!auth.state.isAdmin) throw problems.forbidden('action_forbidden', 'Trust settings are System Admin only.');
+  }
+
   private async setting(key: string): Promise<unknown> {
     const rows = await this.db.queryRows<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = ${key}`).catch(() => []);
     return rows[0]?.v;
@@ -30,6 +35,7 @@ export class TrustConditionalService {
     const rotation = normalizeRotationSettings(await this.setting('trust.key_rotation'));
     return {
       keys,
+      key_rotation: rotation,
       rotation_alerts: keyAlerts(keys, rotation),
       key_provider: normalizeKeyProviderSettings(await this.setting('trust.key_provider')),
       verifiable_credential: normalizeVcSettings(await this.setting('trust.verifiable_credential')),
@@ -38,6 +44,7 @@ export class TrustConditionalService {
   }
 
   async registerKey(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
     const b = parse(z.object({
       purpose: z.enum(['report_seal', 'qr_label', 'excel_template', 'vendor_update', 'vendor_license', 'mobile_signing', 'file_encryption', 'context']),
       kid: z.string().trim().min(1).max(128),
@@ -53,6 +60,7 @@ export class TrustConditionalService {
   }
 
   async revokeKey(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
     const b = parse(z.object({
       purpose: z.string().trim().min(1).max(80), kid: z.string().trim().min(1).max(128),
       reason: z.string().trim().min(3).max(500), compromised: z.boolean().default(false),
@@ -71,6 +79,7 @@ export class TrustConditionalService {
   }
 
   async createOAuthClient(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
     const cfg = normalizeOAuthSettings(await this.setting('trust.oauth_service'));
     if (!cfg.enabled) throw problems.forbidden('action_forbidden', 'The OAuth service API is turned off.');
     const b = parse(z.object({
@@ -108,6 +117,7 @@ export class TrustConditionalService {
   }
 
   async revokeDevice(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
     const b = parse(z.object({
       device_id: z.string().trim().min(1).max(128), user_id: z.string().uuid().optional(),
       reason: z.string().trim().min(3).max(500),
@@ -117,6 +127,64 @@ export class TrustConditionalService {
       VALUES (${b.device_id}, ${b.user_id ?? auth.user.id}::uuid, ${b.reason})
       ON CONFLICT (device_id) DO UPDATE SET reason = ${b.reason}, revoked_at = now()`);
     return { device_id: b.device_id, revoked: true, wipe: 'required_on_next_contact' };
+  }
+
+  /**
+   * The one settings write door behind Settings > Security > Trust: the admin enters data and
+   * activates; each slice is normalized by its own rule and stored in the settings table with the
+   * reason. Enabling a slice without its required data is refused here, never half-activated.
+   */
+  async saveSettings(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      reason: z.string().trim().min(3).max(500),
+      key_rotation: z.unknown().optional(),
+      key_provider: z.unknown().optional(),
+      verifiable_credential: z.unknown().optional(),
+      oauth_service: z.unknown().optional(),
+    }).strict(), raw);
+    const writes: [string, unknown][] = [];
+    if (b.key_rotation !== undefined) writes.push(['trust.key_rotation', normalizeRotationSettings(b.key_rotation)]);
+    if (b.key_provider !== undefined) {
+      const cfg = normalizeKeyProviderSettings(b.key_provider);
+      if (cfg.imposed) {
+        for (const [purpose, c] of Object.entries(cfg.by_purpose)) {
+          if (c.provider !== 'local' && (!c.key_id || !c.endpoint)) {
+            throw problems.badRequest(`Key provider for ${purpose} needs key_id and endpoint before it can be imposed.`);
+          }
+        }
+      }
+      writes.push(['trust.key_provider', cfg]);
+    }
+    if (b.verifiable_credential !== undefined) {
+      const cfg = normalizeVcSettings(b.verifiable_credential);
+      if (cfg.external_consumer_enabled && !cfg.issuer_did) {
+        throw problems.badRequest('Verifiable credentials need an issuer DID before activation.');
+      }
+      writes.push(['trust.verifiable_credential', cfg]);
+    }
+    if (b.oauth_service !== undefined) writes.push(['trust.oauth_service', normalizeOAuthSettings(b.oauth_service)]);
+    if (!writes.length) throw problems.badRequest('No trust setting was given.');
+    for (const [key, value] of writes) {
+      await this.db.execute(Prisma.sql`
+        INSERT INTO settings (key, value, description, updated_at)
+        VALUES (${key}, ${JSON.stringify(value)}::jsonb, ${`Trust setting saved from Settings > Security > Trust: ${b.reason}`}, now())
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
+    }
+    return this.status();
+  }
+
+  /** Live test of the configured external signer for one purpose, from the admin screen. */
+  async testKeyProvider(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({ purpose: z.string().trim().min(1).max(80) }).strict(), raw);
+    const cfg = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
+    const probe = Buffer.from(`trust-key-provider-test:${b.purpose}:${new Date().toISOString()}`, 'utf8');
+    const r = await signWithProvider(cfg, b.purpose, probe, {
+      localSign: () => { throw new Error('local signing is not a provider test'); },
+      external: httpExternalSigner(),
+    });
+    return { purpose: b.purpose, provider: r.provider, signature_bytes: r.signature.length, tested_at: new Date().toISOString() };
   }
 
   async deviceWipeReport(raw: unknown) {

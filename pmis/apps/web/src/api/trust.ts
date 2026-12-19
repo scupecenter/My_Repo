@@ -1,0 +1,30 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from './client';
+
+export interface TrustKey { purpose: string; kid: string; status: string; provider?: string; created_at?: string; expires_at?: string | null; verify_until?: string | null }
+export interface TrustStatus {
+  keys: TrustKey[];
+  rotation_alerts: { purpose: string; kid: string; days_left: number; alert_at: number }[];
+  key_rotation: { alert_days: number[]; overlap_days: number; freeze_new_on_expiry: boolean };
+  key_provider: { imposed: boolean; by_purpose: Record<string, { provider: string; key_id?: string; endpoint?: string }> };
+  verifiable_credential: { external_consumer_enabled: boolean; issuer_did: string; status_path: string };
+  oauth_service: { enabled: boolean; token_ttl_seconds: number; default_quota_per_minute: number };
+}
+
+export const useTrustStatus = () =>
+  useQuery({ queryKey: ['trust', 'status'], queryFn: () => api.get<TrustStatus>('/trust/status') });
+
+function useTrustMutation<T>(path: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: T) => api.post<unknown>(path, { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['trust', 'status'] }),
+  });
+}
+
+export const useSaveTrustSettings = () => useTrustMutation<Record<string, unknown>>('/trust/settings');
+export const useRegisterTrustKey = () => useTrustMutation<{ purpose: string; kid: string; provider: string; expires_at: string | null }>('/trust/keys');
+export const useRevokeTrustKey = () => useTrustMutation<{ purpose: string; kid: string; reason: string; compromised: boolean; verify_days: number }>('/trust/keys/revoke');
+export const useCreateOAuthClient = () => useTrustMutation<{ name: string; scopes: string[]; quota_per_minute?: number }>('/trust/oauth/clients');
+export const useRevokeDevice = () => useTrustMutation<{ device_id: string; reason: string }>('/trust/devices/revoke');
+export const useTestKeyProvider = () => useTrustMutation<{ purpose: string }>('/trust/key-provider/test');

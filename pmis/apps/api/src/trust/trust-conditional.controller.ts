@@ -10,6 +10,12 @@ export class TrustConditionalController {
 
   @Get('status') status() { return this.svc.status(); }
 
+  @Post('settings') @HttpCode(200)
+  saveSettings(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveSettings(auth, body); }
+
+  @Post('key-provider/test') @HttpCode(200)
+  testKeyProvider(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.testKeyProvider(auth, body); }
+
   @Post('keys') @HttpCode(200)
   registerKey(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.registerKey(auth, body); }
 
