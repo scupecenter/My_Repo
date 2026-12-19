@@ -386,3 +386,11 @@ describe('departments and manager', () => {
     expect(await within(dlg).findByTestId('org-manager-opt-1102')).toBeDisabled();
   });
 });
+
+describe('New message prefill (UX-1)', () => {
+  it('/messages?new=1&subject=... opens the form with the subject filled in', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/messages" element={<Messages />} /></Routes>, { route: '/messages?new=1&subject=TR101%20Tripoli%20North' });
+    expect(await screen.findByTestId('new-message-subject')).toHaveValue('TR101 Tripoli North');
+  });
+});
