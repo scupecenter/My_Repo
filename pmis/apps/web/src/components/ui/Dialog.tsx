@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from './Button';
 
-/** Adapted Primer foundation: a simple modal dialog shell (title, body, footer actions).
+/** Adapted Carbon foundation: a simple modal dialog shell (title, body, footer actions).
  *  Presentation only: it does not replace FormDialog or any existing dialog, and saving,
  *  permissions and validation stay with the caller. Escape and the close button ask the
  *  caller to close through onClose; focus starts on the panel. */

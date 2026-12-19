@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12308
+  version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
-    - 0.15.1078 (2026-12-01): the Create-plan door gains its third source (decX10 remainder, owner decision 2026-11-28; migration 1078, mirror `db/sql/1078_plan_open_trip.sql`; spec `docs/specs/plan-open-trip.md`). Additive. A site with an open field trip - a trip-linked booking not returned/cancelled, a trip-linked advance not settled/closed/cancelled, or a trip-linked Site Requests record still waiting, on the 0824 latest-version read - now appears in `GET /daily-plans/needs-action` with the new `why` reason `open_trip` even when its work is completed and it has no open problem, and the plan row's request entry also opens an access-permit or exploratory-visit draft of the Site Requests register (prefill only; the register's own entry rights gate the create). Presentation only: same entry gate, same region filter, no permission or visibility change.
+    - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
@@ -17,7 +18,7 @@ info:
     - 0.15.1507 (2026-11-29): visit checklists with a photo per item (N-075, migration 1507, mirror `db/sql/1507_visit_checklists.sql`), on the field forms of 0.15.1496. Additive. `FieldFormField.type` takes `check` (ticked or not, answer boolean) and the optional `photo` (`none`, `optional`, `required`; check items only); `FieldFormSubmit.photos` (field key to JPEG data URL, check items that take a photo only; a ticked item whose photo is required needs one, else 422); `FieldFormSubmission.photo_keys`; new `GET /field-forms/{id}/photos/{key}`. Forms saved before are unchanged.
     - 0.15.12232 (2026-12-15, migrations 12231 and 12232, carrier #2610): Connect Mobile persisted surface (migration 12231, mirror `db/sql/12231_ai48_mobile_persisted.sql`) and stored `perf.ui` settings (migration 12232, mirror `db/sql/12232_perf_ui_persisted.sql`), numbered above main's 12226 so neither replays before 12089 on an existing database; `ai48_item_module` carries the union of main's 12089 mapping and the mobile items. Additive; no operation shape changes.
     - 0.15.9957 (2026-12-15, ISDP-07, migration 9957, mirror `db/sql/9957_attendance_field_link.sql`): field clock-in link inside the attendance owner (9416-9418), off by default (`attendance.config.field_link`). Explicit task choice, Approved/Active Permit to Work (4136) at the site covering the punch day, current active contractors team, EHS photo attachment, team count/members; options, atomic clock-in-field, link, config, aggregated distance report by site/day/task/PTW/team (JSON and CSV), field dashboard and AI/Ask draft doors. No new permission key; reports admin.settings or attendance.read region-scoped, distances and counts only.
-    - 0.15.4136 (2026-12-15): EHS / Permit to Work completion (migration 4136, mirror `db/sql/4136_permits_hse_p1_fields.sql`). Additive. Three registers on the generic paths: `permit_to_work` (hazardous work: tower climb, electrical, work at height, lifting, confined space, hot work, excavation; requester/approver separation, validity cap and Done-checks enforced in the database, central notices on submit/approval/rejection/suspension/stop-work), `ehs_certificates` and `ppe_issues` (expiry/inspection on the expiry radar). `RegisterKey` and `ExportPartKey` gain the three keys. Settings: lists PTWWorkType, PTWHazardLevel, PTWStatus, CertificateType, PPEType, PPECondition and the `ehs.ptw` setting. Read-only wiring: `GET /dashboard/ehs-ptw` (the live EHS / Permit to Work card, card code `ehs_ptw`; `dashboard.view` regions intersected with each register's view regions, a register the caller cannot view answers null figures) and `GET /dashboard/ehs-ptw/ai-draft/{record_id}` (the AI/Ask draft summary of one permit, `permit_to_work.view`, 404 outside the caller's regions; it writes nothing and never approves). No new table; no grant widening (dashboard/AI-draft read functions for pmis_app only).
+    - 0.15.12311 (2026-12-18): positions catalogue (migrations 12310-12311, decision 362). 34 positions (20 existing + 14 new), 12 permission profiles (10 + governance approval + assurance review), comment/recommend independent of approve, atomic local registration bound to a position (POST /users role_id + permission_level), impact preview and safe delete for roles/profiles, dashboard tabs by position (committee/PMO all, CW/TE leads own part unless an admin chose otherwise).\n    - 0.15.4136 (2026-12-15): EHS / Permit to Work completion (migration 4136, mirror `db/sql/4136_permits_hse_p1_fields.sql`). Additive. Three registers on the generic paths: `permit_to_work` (hazardous work: tower climb, electrical, work at height, lifting, confined space, hot work, excavation; requester/approver separation, validity cap and Done-checks enforced in the database, central notices on submit/approval/rejection/suspension/stop-work), `ehs_certificates` and `ppe_issues` (expiry/inspection on the expiry radar). `RegisterKey` and `ExportPartKey` gain the three keys. Settings: lists PTWWorkType, PTWHazardLevel, PTWStatus, CertificateType, PPEType, PPECondition and the `ehs.ptw` setting. Read-only wiring: `GET /dashboard/ehs-ptw` (the live EHS / Permit to Work card, card code `ehs_ptw`; `dashboard.view` regions intersected with each register's view regions, a register the caller cannot view answers null figures) and `GET /dashboard/ehs-ptw/ai-draft/{record_id}` (the AI/Ask draft summary of one permit, `permit_to_work.view`, 404 outside the caller's regions; it writes nothing and never approves). No new table; no grant widening (dashboard/AI-draft read functions for pmis_app only).
     - 0.15.12230 (2026-12-15): standard system footer (migration 12230, mirror `db/sql/12230_system_footer.sql`). Additive. The footer always reads © {current year} Sham; Sham is fixed and the year is derived, neither is a setting or accepted input. Beside it are Terms, Privacy, Security, Support, Documentation, System status, Cookie preferences, Do not share my personal information, and the system version, shown on sign-in, Settings, and reports/print. Each link opens a complete built-in bilingual page by default; Settings > Client Setup > System footer controls the responsible entity, contact details, jurisdiction, effective date, surfaces, link visibility, external https URLs, and bilingual titles/texts through setting `system.footer`, registered in the central settings registry. `GET /settings/client-setup/footer`, `PUT /settings/client-setup/footer` (`admin_set_system_footer`: System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited), and public rate-limited `GET /ui/public/system-footer` (visible links only, no internal status detail).
     - 0.15.12111 (2026-12-14, migration 12111, mirror `db/sql/12111_pmi_reporting.sql`): PMI/PRINCE2 reporting in the Report Center — official templates (business case, charter/initiation, highlight, checkpoint, exception, end-stage, lessons, closure, sustainability report side) assembled from live ready-report runs under the caller's grants, off by default (`reports.pmi`). Exception requires tolerance+decision references, checkpoint/end-stage a stage reference, sustainability figures unit+source+factor reference from the merged site-ESG picture; dedupe key template+project+period+source versions. New `GET/PUT /reports/pmi/settings`, `POST /reports/pmi/assemble`. No new permission key, no parallel report engine.
     - 0.15.11720 (2026-12-14): Customized Reports, citations and Ask presence (migration 11723, mirror `db/sql/11723_report_custom.sql`). Additive. `POST /reports/custom/preview` runs a definition (columns, filters, grouping, aggregations, calculated fields, format, sort, limit, period, scope) over a ready report under the caller's grants and returns table, chart and narrative from that one run, the executed query plan, a citation per number (value, source, filters, period, scope, as-of, record count, formula, definition version, drill) and QC; an uncited number is blocked. Definitions are draft/template/live/snapshot, versioned with diff and rollback, publishable, shareable read-only in the recipient's scope, schedulable (delivery stays with the existing schedule carriers) and exportable with a citations appendix. Six separate reports permissions (view, draft, edit_definition, publish, propose_data, approve_data); publishing a report never approves a data change. Data changes are proposals with diff, QC, maker-checker, optimistic conflict stop, audit and compensating rollback, executed only through the register domain command and off by default; no deletion through AI. `POST /reports/custom/ask-draft` runs one Ask round over one draft definition by reference and version (first round creates it, later rounds patch its columns/filters and re-preview the same draft as its next version; the question goes to the one shared Ask, nothing is published, no source data is written). `GET /reports/ask-presence` reports the clearly labelled, non-blocking Ask entry in Report Center, tables and reports, visible only with the read permission and a membership scope. Full settings `GET/PUT /reports/custom/settings`, including Ask position, size, shortcut, excluded surfaces and mobile position; Ask is a fixed header entry with a contextual panel on wide screens and a restricted bottom entry with a bottom panel on mobile/Connect/field, always by role permission and membership scope. Definition, version and snapshot-retention limits are enforced; publishing is owner-only, never shares by itself and respects `share_enabled`; data-change proposals are visible to `approve_data` holders and every decision is state-guarded. The board pack (`board_pack`, migration 11619) is its own assembled report over the catalogue, off by default in `GET/PUT /reports/board-pack/settings`, never the PMO metrics report again; PMO metrics and the board pack intersect the requested region with the membership scope, a cached snapshot is served only after current grants and regions are re-checked, `definition_version` is bound to the real built-in or admin catalogue definition version, and an enabled admin catalogue key runs, designs, compares, packs and joins like a built-in.
@@ -454,7 +455,7 @@ info:
     - 0.15.138 (2026-11-27): switch a whole register on or off and lock it from Settings (audit item 1 of the relations review; migration 0381). Additive. New paths `GET /settings/register-state` (`listRegisterStates`) and `PUT /settings/register-state/{register_key}` (`setRegisterState`); new schema `RegisterState`. Disabled hides (nothing touched), locked refuses new and changed records with 403 `register_locked` for non-admins; audited; System Admin gate as for the register rename. Existing behaviour is unchanged until an admin uses it.
     - 0.15.136 (2026-11-27): the Invoices register (migrations 0185 and 0380): the supplier and contractor invoices from receipt to payment, linked to the procurement record they bill. Additive. Register key `invoices` in `/registers` and `/registers/{key}` records with its own fields (invoice date, received date, due date, paid date for invoice ages) and the standard two levels, the Dropdown lists InvoiceState and InvoiceKind in Settings, the module `invoices` in the permissions grid (no grant seeded), the nav key, the template TPL-INVOICES, the master-export exclusion, the data reset part, and the order link in the Related-records panel. Existing registers and data are untouched.
     - 0.15.135 (2026-11-27): the Lessons Learned register (C3; migration 0184): one register for the lessons of the project, from an incident, a snag, a delay or any experience, with the recommendation and where it was applied. Additive. Register key `lessons_learned` in `/registers` and `/registers/{key}` records with its own fields and the standard two levels, the Dropdown list LessonCategory in Settings, the module `lessons_learned` in the permissions grid (no grant seeded), the nav key in the catalogue, the template TPL-LESSONS-LEARNED and the master export part. Existing registers and data are untouched.
-    - 0.15.201 (2026-11-27): the dashboard follow-up sections, power and fiber readiness (dashboard proposals item 4; migration 0200). Additive and read only. `GET /dashboard/ops` gains the section `gecol_hlc` (`DashboardOpsGecolHlc`) with one part per utility (`DashboardOpsUtilityReadiness`). Power: the active, not cancelled sites with the power scope, the powered ones (power_on_date set), the waiting ones aged since the power request date in the buckets 0-7, 8-14, 15-30, over 30 calendar days, the in-scope sites with no power record at all, and the civilly ready but not electrified (the CW PAC, task B13, is approved but the power is not on). Fiber: the same over the fiber scope, in service when in_service_date is set, aged since the fiber record's request date or, without one, the PR date of the linked Procurement order, plus the installed lines not yet in service. Each part needs the view right of its register and answers available false without it. The dashboard settings catalogue gains the card `ops_gecol_hlc`. Corrective: `DashboardOpsProcurement.pr_wait` and `po_wait` are documented nullable, as the service has always answered when the caller may not see the Procurement register. No grant, role or permission change.
+    - 0.15.201 (2026-11-27): the dashboard follow-up sections, power and fiber readiness (dashboard proposals item 4; migration 0200). Additive and read only. `GET /dashboard/ops` gains the section `gecol_hlc` (`DashboardOpsGecolHlc`) with one part per utility (`DashboardOpsUtilityReadiness`). power: the active, not cancelled sites with the power scope, the powered ones (power_on_date set), the waiting ones aged since the power request date in the buckets 0-7, 8-14, 15-30, over 30 calendar days, the in-scope sites with no power record at all, and the civilly ready but not electrified (the CW PAC, task B13, is approved but the power is not on). fiber: the same over the fiber scope, in service when in_service_date is set, aged since the fiber record's request date or, without one, the PR date of the linked Procurement order, plus the installed lines not yet in service. Each part needs the view right of its register and answers available false without it. The dashboard settings catalogue gains the card `ops_gecol_hlc`. Corrective: `DashboardOpsProcurement.pr_wait` and `po_wait` are documented nullable, as the service has always answered when the caller may not see the Procurement register. No grant, role or permission change.
     - 0.15.154 (2026-11-27): default value per register column (migration 0254; CHANGELOG ColumnDefaults). Additive. `PUT /registers/{key}/fields/{code}/default` (`setRegisterFieldDefault`, System Admin or delegate of `fields.edit`, reason, optional If-Match; `value` null clears) validated like a record value; `RegisterColumn.default_value` and `RegisterField.default_value`. The register form prefills it on a new record and marks it as prefilled; the server never applies it by itself (imports and API calls are unchanged).
     - 0.15.134 (2026-11-27): the Incidents & Security register (migration 0183): one register for safety incidents, near-misses and security events at sites (theft, vandalism, damaged equipment), with a cause/reason dropdown that also records a day with no execution because of bad weather (owner 2026-11-27). Additive. Register key `incidents` in `/registers` and `/registers/{key}` records with its own fields and the standard two levels, the Dropdown lists IncidentType, IncidentSeverity and IncidentCause in Settings, the module `incidents` in the permissions grid (no grant seeded), the nav key in the catalogue, the template TPL-INCIDENTS and the master export part. Existing registers and data are untouched.
     - 0.15.200 (2026-11-27): the dashboard follow-up sections, permits and HSE (dashboard proposals item 3; migration 0301). Additive and read only. `GET /dashboard/ops` gains the section `permits_hse` (`DashboardOpsPermitsHse`), over the permit records of the active, not cancelled sites: the status mix, the permits waiting for approval (status Applied), the sites with no permit record, the approved dated permits expiring within the next 14 calendar days and the expired ones, the open stop-work orders (not yet lifted), and the safety checks of the open PTWs (permit type beginning PTW, status Applied or Approved). A check counts as covered only when it is Done or N/A; the section reports the open PTWs with at least one gap and the gaps per check. The incident side of item 3 lands with the Incidents register. The dashboard settings catalogue gains the card `ops_permits_hse`. No grant, role or permission change.
@@ -626,7 +627,7 @@ info:
     - 0.15.26 (2026-11-15): SLA and project weight in the workflow editor (F14; owner request 2026-11-15; migration 0109 (was 0099; SLA and weight tables 0109 and 0110); CHANGELOG 145). Additive. New paths `GET /workflow/versions/{version}/weight-totals`, `PUT /workflow/versions/{version}/tasks/{task_code}/sla-rule` (`admin_sla_rule_save`, effective-dated version), `POST /workflow/versions/{version}/tasks/{task_code}/sla-rules/{rule_id}/remove` (`admin_sla_rule_remove`, delete when unused else deactivate) and `PUT /workflow/versions/{version}/tasks/{task_code}/weight` (`admin_wf_task_weight`, draft only). Publishing answers 409 `invalid_transition` with `weights_not_100` detail while a weight group does not total 100. Versions 0.15.16 to 0.15.19 are used by other PRs.
     - 0.15.25 (2026-11-15): register locks (F16; migration 0103 `register_locks`; CHANGELOG 147). Additive. A System Admin or a holder of the administer grant locks or unlocks one record (`POST` and `DELETE` on `/registers/{register_key}/records/{record_id}/lock`) and one column for every record (`POST` and `DELETE` on `/registers/{register_key}/columns/{field_code}/lock`). A locked record refuses changes for everyone except a System Admin; a locked column refuses a changed value. A reason and step-up are required, and every lock change is audited.
     - 0.15.23 (2026-11-15): dropdown lists (F17, owner request 2026-11-15 for maximum flexibility; migration 0102, mirror `db/sql/101_dropdown_lists.sql`; CHANGELOG 148). Additive, one change of behaviour. (1) A list has a value type (`value_type`: text, number, date, person, site or vendor; a number or a date is checked at creation, a person, a site or a vendor must be a real user, site or external party; the type cannot change while the list has values, 422 `value_type_locked`), `multi_select`, and an optional `parent_catalogue` (a dependent list: each value names a `parent_code`, the active value of the parent list; a cycle is 422; the parent cannot change while the list has values, 422 `parent_locked`). (2) A value has `colour` (`#RRGGBB`), `is_default` (one active default per list), `parent_code`, and `deactivate_reason` with `deactivated_at`. A value used by a dependent value or the default cannot be deactivated (422 `has_dependents` or `is_default`). `ListCatalogue.dependent_lists` names the lists that depend on it and `used_by` names the fields that read it. (3) New path `DELETE /list-catalogues/{catalogue_code}/values/{value_id}` (`deleteListValue`): a hard delete with a `reason` query parameter; If-Match is optional; allowed only when the value is unused (not in a register record, a child-list column, a dependent value or the default); otherwise 422 `in_use` (or `is_default`). Audited with before and the reason.
-    - 0.15.21 (2026-11-15): Site Master restructure, the Master view (F15; migration 0101; CHANGELOG 146). Additive. (1) `GET /site-master/sections` (`getSiteMasterSections`): the eight Site Master menus (`master` replaces "All sites", `design_acq`, `sow` (new), `cw`, `te`, `hoto`, `dismantle`, `om`), each with its Master columns in Master order, the 3-level grid header (`bands`: phase band, then `groups`: group, then the column ords), the frozen identity columns (# to Site Name) and `can_move`. A column carries a set of menus (`sections`, may be in several menus); the status columns are in every menu. (2) `PATCH /site-master/columns/{ord}/sections` (`setSiteMasterColumnSections`): a System Admin (`admin.settings` edit, checked in the database) replaces the menus of one Master column; a step-up and a reason; audited with before and after; the status columns cannot be changed. (3) The grid shows the same columns in every menu. No new store: the values are still written through the site and task paths. (4) `GET /site-master/{menu}/rows` (`getSiteMasterRows`, F15, migration 0104): the grid rows of one menu, one page at a time, from the set-based view `site360_master_values` (no per-site path); filters, sort and paging in the database; `total` and `filtered` counts; B3 region scope. (3) Inline edit of task-backed cells: each row of `GET /site-master/{menu}/rows` carries `cells` (keyed by ord) with the task, its If-Match version and the field; the save goes through the existing `PATCH /tasks/{task_id}` (the L1 rules, gates and audit of the task screen), nothing new on the server for writes. (5) Calc columns (migration 0107): Contractor Name (AJ) and Contractor Team (AK) of the first active CW procurement order, and power Status (BW) of the power record; each is a register value (the register's module view applies). The contractor filter `contractor` on the rows endpoint. PR Status, PO / WO Status, CW Access Date, Fiber Status and the gate readiness columns stay empty until their Master formulas are settled.
+    - 0.15.21 (2026-11-15): Site Master restructure, the Master view (F15; migration 0101; CHANGELOG 146). Additive. (1) `GET /site-master/sections` (`getSiteMasterSections`): the eight Site Master menus (`master` replaces "All sites", `design_acq`, `sow` (new), `cw`, `te`, `hoto`, `dismantle`, `om`), each with its Master columns in Master order, the 3-level grid header (`bands`: phase band, then `groups`: group, then the column ords), the frozen identity columns (# to Site Name) and `can_move`. A column carries a set of menus (`sections`, may be in several menus); the status columns are in every menu. (2) `PATCH /site-master/columns/{ord}/sections` (`setSiteMasterColumnSections`): a System Admin (`admin.settings` edit, checked in the database) replaces the menus of one Master column; a step-up and a reason; audited with before and after; the status columns cannot be changed. (3) The grid shows the same columns in every menu. No new store: the values are still written through the site and task paths. (4) `GET /site-master/{menu}/rows` (`getSiteMasterRows`, F15, migration 0104): the grid rows of one menu, one page at a time, from the set-based view `site360_master_values` (no per-site path); filters, sort and paging in the database; `total` and `filtered` counts; B3 region scope. (3) Inline edit of task-backed cells: each row of `GET /site-master/{menu}/rows` carries `cells` (keyed by ord) with the task, its If-Match version and the field; the save goes through the existing `PATCH /tasks/{task_id}` (the L1 rules, gates and audit of the task screen), nothing new on the server for writes. (5) Calc columns (migration 0107): Contractor Name (AJ) and Contractor Team (AK) of the first active CW procurement order, and power Status (BW) of the power record; each is a register value (the register's module view applies). The contractor filter `contractor` on the rows endpoint. PR Status, PO / WO Status, CW Access Date, fiber Fiber Status and the gate readiness columns stay empty until their Master formulas are settled.
     - 0.15.19 (2026-11-15): global search (Ctrl+K and the top-bar button; owner plan F4 of 2026-11-14; migration 0099; CHANGELOG 144). Additive. New paths: `GET /search` (six groups: sites, registers, documents, meetings, people, contractors; Arabic-normalised matching with `match_ranges` for highlighting; read-only, each group limited to what the caller may read) and `POST /search/site-ids` (many Site IDs at once: `found` with the route to open, `not_found`; a site out of reach is reported as not found). `GET /sites` gains `site_codes` (a pasted list of Site IDs, keeps only those sites). New schemas `SearchType`, `SearchHit`, `SearchGroup`, `SearchResponse`, `SiteIdLookupInput`, `SiteIdLookupResult`. No existing field or behaviour changes.
     - 0.15.18 (2026-11-15): dashboard in three sections and the reference-dashboard gaps (F6 and F13 of the features build plan, owner decisions 2026-11-15; CHANGELOG 143; no migration). Additive. (1) The three tabs PMO and management, CW follow-up and TE follow-up are the existing `GET /dashboard` read with no `view`, `view=CW` and `view=TE` (the tab sets the `view` filter; the default tab follows the caller's teams and the last tab used is remembered in the browser); no new path for them. (2) New `GET /dashboard/extras` (`getDashboardExtras`): the F13 sections in one read, `DashboardExtras`: `risk_matrix` (the 5x5 matrix of open risks with the bands low 1 to 4, medium 5 to 9, high 10 to 16, critical 20 to 25, and the top open risks; needs `risks.view`), `data_quality` (the missing actual dates and required values of the sites, from `site_data_gaps`), `swap_relocation` (the sites by delivery scenario and overall status), and `decisions` (the open risks tagged `act_now` or `watch`). Each section the caller may not see answers `available: false`. Read only; not audited. (3) The contract has no SLA median or 85th percentile and no filters for stage, batch, type or owner yet (not built in this version).
     - 0.15.17 (2026-11-15): approved status transitions and time in state (F1, migration 0098; CHANGELOG 142). Additive. (1) `GET /registers/{register_key}/records/{record_id}/time-in-state`: the current state of a register record, the working days it has spent in it and its recorded approved transitions. (2) `GET /reports/state-durations`: median and P85 working days per state, per stage (tasks) or per register (records), per region; needs `view` on `reports` and `sites` for tasks, and `view` on the register's module for records; admin overrides are left out. The transitions come from the approval steps (trigger) and a backfill of the history before 0098; `GET /tasks/{task_id}/time-in-state` is unchanged.
@@ -679,7 +680,7 @@ info:
     - 0.13.1 (2026-11-04): additive except where noted. Follow-up group B of the technical decisions of 2026-11-04 (docs/spec/technical-decisions-2026-11-04.md; migration 0067; CHANGELOG 95). (1) Q270: quarantined Warehouse stock leaves quarantine through three movements, each a Warehouse document with a reason, approved by L2 like any other: `POST /warehouse/quarantine-exits` (`QuarantineExitInput`: `exit_kind` `repaired` = quarantine to available (an ADJ), `written_off` = quarantine to gone (an ADJ), `returned_to_supplier` = quarantine to out (a DN to the vendor, new record type `sup_dn`, numbered by the new sequence `DN-SUP-WH`); `reason` 3 to 500 characters, required; `lines[]` of `item_id`, `qty` above zero and `serials` (one per unit for a serial-tracked item, each in quarantine)). It answers the pending `StockMovement` (201); the movement is submitted, reviewed and approved through its register record and posts on the final approval. Refusals: 403 without the Warehouse `create` right, 422 `insufficient_stock` (`errors[].code` `insufficient_quarantine`) above the quantity in quarantine that is not already in another pending exit, 422 `validation_failed` (`required` on `/reason`, `serial_count`, `serial_not_quarantined`, `serial_reserved`, `unknown_serial`, `not_serial_tracked`, `whole_units`, `not_positive`, `duplicate`, `unknown_item`) and, at submit, `exit_kind_fixed` and `required` on `/data/exit_kind` and `/data/exit_reason`. `StockMovement.kind` gains `quarantine_exit`, `record_type` gains `sup_dn` (not accepted by `POST /warehouse/movements`), and there are the new `exit_kind` and `exit_reason`; `GET /warehouse/movements` takes `kind=quarantine_exit`; `StockLevel.quarantine` now counts what is still in quarantine (posted exits take their quantity out) and the new `StockLevel.quarantine_pending` is the quantity held by pending exits; a repaired exit adds to `on_hand`. The Warehouse register gains the types `sup_dn`, and the header fields `exit_kind` and `exit_reason`. (2) Q281: `GET /warehouse/dispatch-status` leaves out the sites whose overall status is Cancelled (also with `need_status`); `GET /warehouse/dispatch-status/{site_id}` still answers for them. (3) Q245: the setting `calendar.official_confirmed` resets to false when a new year begins (1 January, Africa/Tripoli; the daily job, job `calendar_year_reset`, audited as `calendar_official_confirmed_reset`), so `HolidaySummary.official_calendar_pending` is true again until the new year is confirmed. (4) Q253: the default of `mail.retention_days` is 30 (was 90). (5) Q257: every finished integrity check (nightly or manual) queues a mandatory system mail with the chain head hash to every active System Admin (outbox kind `integrity_head`, never capped); no HTTP change. Q250 is documentation only (tools/install/README.md).
     - 0.13.0 (2026-11-04): follow-up group A of the technical decisions of 2026-11-04 (migration 0066; CHANGELOG 94). Additive except for the grouping of one specialization (Q292). (1) Q292: `team_specializations` is the single source of team specializations. A specialization may belong to both functional groups: `TeamSpecialization.groups` (array of `CW` / `TE`, input and output; `group` stays and is the first group, or null). Dismantle is now in CW and TE, so a scope that allows a group accepts a Dismantle team (the seed groups are Tower RT, Tower GF and Adaption CW, TE TE, Dismantle CW and TE, GECOL, Fiber and Survey none). The list catalogue `TeamSpecialization` (`GET /list-catalogues`) mirrors the table and is never edited on its own: `POST /list-catalogues/TeamSpecialization/values` and `PATCH` of its values answer 422 `validation_failed` with the field error code `managed_elsewhere`. (2) Q300: the database refuses an overlapping assignment on every path; a write that would overlap answers 409 `already_assigned` (the bulk paths report it per item as before). (3) Q303: an approved email change (`POST /email-change-requests/{request_id}/decide`) ends every session of the user and writes a `security_notice` to the user's inbox; a phone change keeps the sessions. (4) Q294: a Contractors company whose status is Suspended or Blacklisted deactivates its external party (an order naming it is refused as `party_inactive`). (5) Q307: audit rows of an administrator's decision on another person's identity (email and phone decisions, two-factor changes) are again flagged as admin overrides (`AuditEntry.is_admin_override`, filter `admin_override`).
     - 0.12.12 (2026-11-04): additive. Shared saved views and server-side drafts (P10, owner answers Q115 and Q117; migration 0065; CHANGELOG 84). (1) Saved views move from the browser to the server: `GET/POST /saved-views`, `GET/PATCH /saved-views/{view_id}`, `POST .../deactivate`, `.../restore`, `.../transfer`, `GET .../versions` and `POST /saved-views/import`. A view holds the filters, columns (order, hidden, width, density) and sort of one list screen (`screen_key`). Every user has private views that nobody else reads; sharing with roles, groups, users or everyone needs `views.share` (grant `views`/`create`, seeded for System Admin, Team Leads and Project Manager, delegable), `everyone` needs it for all regions, a region filter must lie in the sharer's regions, and a view reaches only recipients who may open the screen's module. Hidden columns are stripped server-side for every reader (`stripped_columns`). Views are versioned, audited and deactivated, never deleted. Editing, deactivating and transferring other people's shared views needs `views.manage` (`views`/`administer`); when an owner leaves, their shared views move to their active direct manager, or show `owner_left`. The browser's old local views are imported once per screen (idempotent per `local_id`). (2) Drafts (Q115): `GET /me/drafts`, `GET/PUT/DELETE /me/drafts/{draft_key}` keep unsaved input of a task, a register record or a form on the server for the caller only (setting `drafts.retention_days`, default 30); a draft is never a submission, an approval or an input of any calculation. `DelegableRight` gains `views.share` and `views.manage`; `ModuleKey` examples gain `views`.
-    - 0.12.11 (2026-11-04): additive. Work package P4c of the owner answers 2026-11-04 (migration 0063; CHANGELOG 92). (1) Q150: a fiber record names the fiber purchase requests it covers, `PUT /registers/hlc/records/{record_id}/purchase-requests` (If-Match, L1 of the record while in entry; an empty list = every submitted request of the site), and `RegisterRecord.purchase_requests` (fiber records) shows the required set, the candidates and whether all are approved by fiber. C3 now closes only when every required request has an fiber approval date, on the latest one; a cancelled request (order status `Cancel...`) is ignored. New warnings `hlc_prs_incomplete`, `hlc_prs_not_linked`. (2) Q148: an fiber record with an installation, TX link test or in-service date is refused at submit and at the final approval (`no_approved_hlc_pr`, 422) until the required requests are approved by fiber; the new fields `pr_exception` / `pr_exception_reason` are the emergency exception (only a holder of `administer` on fiber or a System Admin, `pr_exception_forbidden`), warned to the reviewer (`pr_exception_used`) and audited at the approval. (3) Q139: `POST /registers/hlc/legacy-migration` previews (`dry_run`) or runs (reason, step-up) the one-time move of the legacy fiber requests into Procurement drafts of scope fiber. (4) Q114: Dismantle fields `execution_mode`, `procurement_order_id`, `internal_team`; for Outsourced work the contractor (FO / FT, `external_party`) is derived from the chosen approved Procurement order (`contractor_from_order`, `order_choice_required`, `no_active_order`, `order_not_active`), In-House names the internal team; `GET /registers/dismantle/order-options` lists the active orders. (5) Q151: `GET` / `PUT /settings/gecol-order-warnings` (off by default); warnings `gecol_order` and `billing_before_event` carry `related_path`.
+    - 0.12.11 (2026-11-04): additive. Work package P4c of the owner answers 2026-11-04 (migration 0063; CHANGELOG 92). (1) Q150: a fiber record names the fiber purchase requests it covers, `PUT /registers/hlc/records/{record_id}/purchase-requests` (If-Match, L1 of the record while in entry; an empty list = every submitted request of the site), and `RegisterRecord.purchase_requests` (fiber records) shows the required set, the candidates and whether all are approved by fiber. C3 now closes only when every required request has a fiber approval date, on the latest one; a cancelled request (order status `Cancel...`) is ignored. New warnings `hlc_prs_incomplete`, `hlc_prs_not_linked`. (2) Q148: a fiber record with an installation, TX link test or in-service date is refused at submit and at the final approval (`no_approved_hlc_pr`, 422) until the required requests are approved by fiber; the new fields `pr_exception` / `pr_exception_reason` are the emergency exception (only a holder of `administer` on fiber or a System Admin, `pr_exception_forbidden`), warned to the reviewer (`pr_exception_used`) and audited at the approval. (3) Q139: `POST /registers/hlc/legacy-migration` previews (`dry_run`) or runs (reason, step-up) the one-time move of the legacy fiber requests into Procurement drafts of scope fiber. (4) Q114: Dismantle fields `execution_mode`, `procurement_order_id`, `internal_team`; for Outsourced work the contractor (FO / FT, `external_party`) is derived from the chosen approved Procurement order (`contractor_from_order`, `order_choice_required`, `no_active_order`, `order_not_active`), In-House names the internal team; `GET /registers/dismantle/order-options` lists the active orders. (5) Q151: `GET` / `PUT /settings/gecol-order-warnings` (off by default); warnings `gecol_order` and `billing_before_event` carry `related_path`.
     - 0.12.10 (2026-11-04): additive, work package P4a of the owner answers of 2026-11-04 (Q103 except Quality, Q108, Q113, Q225; migration 0062; CHANGELOG 89). (1) Q225: a site field that changes rules (permits, scope; `requires_approval`, seed `near_airport`) is no longer edited directly: `PATCH /sites/{site_id}` answers 422 `validation_failed` with `/custom/<code>` and the field code `approval_required`; the new `POST /sites/{site_id}/change-proposals` (`SiteChangeProposal`, a reason is required) opens one Change Control draft per field (Scope Change, `field_item` `site.custom.<code>`, old and new value), entered by the caller as L1 (an L1 holder of the Change Control row with its `create` right); the value applies to the site on the L2 approval, audited, and the site is recalculated. `SiteCustomField` gains `requires_approval`. (2) An approved register record feeds the calculation layer (no new path): Change Control writes `change_requests` (suspensions and resumptions with their effective dates `suspension_start` / `resumption_date` and the approval date; withdrawn with a new version where `withdrawn` = Yes; a Cancellation cancels the site; a site field change applies), RF & Design the site identity, Acquisition Master T and A3, Readiness & Handover D17 and Z1, Issues and Risks their tables. Change Control gains the fields `suspension_start`, `resumption_date` and `withdrawn`; field codes at submit `before_suspension`, `no_open_suspension`, `resumed_already`, `old_value_changed`, `unknown_site_field`, `scope_scenario_conflict`. (3) Q113: As-Built has the record types `cw_part` and `te_part` (one each per site, each approved on its own; a record created without a type takes it from its values); `cw_as_built_submitted` (BU) is filled by the CW part's submission (never typed) with `cw_submitted_date`; `as_built_date` (EF) is the TE part's submission date unless L1 typed the vendor's earlier date; `part_not_applicable` with `na_reason` gives BU N/A. Write-through fields that the system fills answer `edit_via` `none`. (4) Q108: the As-Built fields `wl_antenna_type`, `mw_antenna_type` and `router_type` list the active Warehouse items of their group (WL, MW, IP); quantities of unit `qty` are whole numbers.
     - 0.12.9 (2026-11-04): work package P4b of the owner answers of 2026-11-04 (Q110, Q142 to Q147) and decision D145b (migration 0061; CHANGELOG 88). Not purely additive for `PUT /settings/team-scope-match`: its columns are now codes of the specialization catalogue (`TeamScopeMatch.catalogue`, seed Tower RT, Tower GF, Adaption, TE, Dismantle, GECOL, Fiber, Survey) and a row may allow a functional group (`allowed_groups`, CW or TE); the old column CW became the group CW, TE the code TE, and the name CW is refused as a column (`is_a_group`). (1) Q143 / Q147: `GET /settings/team-scope-match` is also readable, read-only, with `procurement` or `contractors` view (`can_edit` says whether the caller may save); a save that changes eligibility (rows, cells, groups, active codes, a code's group or aliases) needs a fresh step-up (401 `step_up_required`); a label-only change does not; new field errors `is_a_group`, `name_clash`, `not_a_column`. (2) Q144: HLC stays `exempt` (no team needed) but a named team is checked (seed: Fiber). (3) Q110: the Contractors register gains the record type `contract` (`contractor`, `contract_ref`, `contract_start`, `contract_end`, `contract_scopes`, `contract_status`); a team or a contract links to its company by `external_party_id` (found from a unique `contractor` name; an ambiguous name is never linked: `ambiguous_contractor`, a name that is not the chosen company's: `contractor_mismatch`); an unknown Company Type becomes `other` with a review alert. A Procurement record that names a team is refused at submit (422 `validation_failed`, `no_active_contract` / `party_inactive`) unless the team's company has an active contract covering the scope on the order date. (4) Q142: a team may be saved without a specialization; submit needs one (`specialization_required`) unless it is inactive; teams gain `more_specializations`, `safety_cert_expiry` and `team_lead_user`. (5) Q147 CW Delivery Model (scopes of `ContractorRules.cw_delivery_scopes`): an Outsourced order with its PO / WO needs its party (`party_required`) and an active contract; an In-House order names a qualified internal team (`internal_team_required`, `not_internal_team`). (6) Q146: a GECOL record is approved only with its party, an active party and an active contract covering GECOL (`gecol_party_required`, `party_inactive`, `no_active_contract`). (7) Q145: `GET /reports/team-scope-mismatch` (running orders that no longer match) and `GET /reports/contractors-completeness` (Q142, Q110). (8) D145b: `GET/PUT /settings/contractor-rules` (`ContractorRules`): the safety certificate lead days, the alert roles and the rule lists; the daily job alerts the team lead and Procurement (in-app, `team_safety_cert`) and never blocks an order; running-order mismatches are alerted once (`order_team_mismatch`).
     - 0.12.8 (2026-11-04): additive. Work package P3 of the owner answers of 2026-11-04 (migration 0060; CHANGELOG 91). (1) Q1 / Q211, the admin-only legacy import of the real Site Master (no `_tpl`): `POST /master-import/runs` (System Admin or a delegate of `templates` `administer`; the same package guard as a template: macros, embedded objects, external links, size, zip bomb) identifies the file by its sheet names and the three Master header rows, checks the structure (422 `template_rejected` with `not_a_master`, `structure_mismatch` or `is_pmis_template`, written to the System Log, source `master-import`), stores the original file and its SHA-256, and writes the per-cell comparison with what Sham PMIS holds without changing anything (`MasterImportRun`, `MasterImportDiff`: site, field, both values, `Sheet!row`, kind, reason, resolution). `GET /master-import/runs`, `GET .../{run_id}`, `GET .../{run_id}/diffs`, `GET .../{run_id}/export` (the comparison report as XLSX), `GET .../{run_id}/file` (the original, audited), `PATCH /master-import/diffs/{diff_id}` (the resolution and its note, audited), and `POST .../{run_id}/apply` (reason, step-up, `mode` submit or draft; If-Match): the typed task columns enter through the TPL-MASTER staging and the batch flow (`ImportBatch.source` `master_import`, one `group_id`), so L1 holders, gates, dates, documents and L2 decide as for a person; a file is applied once. Every use is audited and logged. (2) Q8 / Q10: `GET /import-aliases?kind=region|role` and `PUT /import-aliases` (templates edit for all regions, a reason, audited): the Master values that mean a region or a PMIS role; unmapped and ambiguous values are import exceptions; an imported title never grants a right. (3) Q207: `GET /template-mapping` and `POST /template-mapping` (`dry_run` true tests the change and answers its impact per template without saving; a save issues the next template versions with the reason): a calculated or register-owned field never becomes typed (`calculated_field`), a Master column Sham PMIS does not own is never mapped (`column_not_owned`). (4) Q206: `uploadImportBatch` takes `mode` (`submit`, the default, or `draft` = Save Draft / Planning for the stream templates and the Master sheet): a draft row needs no actual date or document, is saved without submission (`ImportRow.decision` `saved`, `ImportBatch.counts.saved`, `ImportBatchOutcome.saved`), and the batch ends `applied`; it has no L2 decision (409). (5) Q208: a task locked by a closed gate is held (`hold_reason` `gate_locked`, warning `held_gate_locked`) instead of refused, and is applied only when the batch is sent again. (6) Q209: a pending task is started with the row's (or the task's) actual start; a task without an Actual Start column uses its actual date; today is never used (`actual_start_required`). (7) Q205: a Master column may carry several task fields (AY/AZ: B8 or B9; BK:BN: B10 or B11 with a documented projection); on upload the task that applies on the site is written, a projected column is not read, and an ambiguous one refuses the row (`ambiguous_mapping`). (8) D112: a file of an older template version is accepted when only non-input columns changed (`ImportBatch.file_template_version`); a changed typed column refuses it with `outdated_version`, the message naming the changed columns.
@@ -11441,6 +11442,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -11473,6 +11479,11 @@ paths:
       responses:
         '200':
           description: Per-row result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BulkResult' }
@@ -11514,6 +11525,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -11547,6 +11563,11 @@ paths:
       responses:
         '200':
           description: Per-row result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BulkResult' }
@@ -11599,6 +11620,27 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /roles/{role_id}:
+    delete:
+      tags: [roles]
+      operationId: deleteRole
+      description: '12311. Safe delete only: refused while assigned or referenced; disable via PATCH is_active=false instead. Reason and step-up required, audited.'
+      summary: Safe-delete a position (refused while assigned; disable via PATCH instead) (12311)
+      x-step-up: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     parameters:
       - name: role_id
         in: path
@@ -11915,6 +11957,27 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /permission-profiles/{profile_id}:
+    delete:
+      tags: [permissions]
+      operationId: deletePermissionProfile
+      description: '12311. Safe delete only: refused while referenced; disable via PUT is_active=false instead. Reason and step-up required, audited.'
+      summary: Safe-delete a permission profile (refused while referenced; disable via PUT instead) (12311)
+      x-step-up: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     parameters:
       - name: profile_id
         in: path
@@ -17135,6 +17198,98 @@ paths:
               schema: {$ref: '#/components/schemas/ExportScheduleList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /reports/designer/settings:
+    get:
+      tags: [reports]
+      operationId: getReportDesignerSettings
+      summary: The report layout designer switch, roles and templates (10280)
+      description: C1-5 (migration 10280). Any signed-in user may read it. OFF by default; the templates carry the ready-made layouts (executive-cover).
+      responses:
+        '200':
+          description: The designer settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsDesignerSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: setReportDesignerSettings
+      summary: Switch the report layout designer on or off (reason, If-Match, audited)
+      description: C1-5 (migration 10280). A System Admin (403 `action_forbidden`). A reason is required; If-Match is checked when sent. Audited as `reports_designer_update`.
+      x-db-path: admin_set_reports_designer
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportsDesignerSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsDesignerSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/designer/{reportKey}:
+    get:
+      tags: [reports]
+      operationId: getReportLayoutDesign
+      summary: The layout of one report - shared default and the caller's own design (10280)
+      description: C1-5 (migration 10280). A design never widens what anyone gets - running the report still re-checks the reader's export grant, regions and field rules.
+      parameters:
+        - { name: reportKey, in: path, required: true, schema: { type: string, maxLength: 120 } }
+      responses:
+        '200':
+          description: The designs and the designer settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLayoutDesigns'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [reports]
+      operationId: saveReportLayoutDesign
+      summary: Save the layout of one report (10280)
+      description: C1-5 (migration 10280). Saves the caller's own layout; shared true saves the shared default and is a System Admin only (403 `action_forbidden`). Elements are placed by numbered grid rows and columns (no drag-and-drop); at most 200 elements.
+      parameters:
+        - { name: reportKey, in: path, required: true, schema: { type: string, maxLength: 120 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportLayoutDesignInput'}
+      responses:
+        '200':
+          description: The saved layout.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDesign'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [reports]
+      operationId: deleteReportLayoutDesign
+      summary: Delete the layout of one report (10280)
+      description: C1-5 (migration 10280). Deletes the caller's own layout, or the shared default (`shared=true`, System Admin only).
+      parameters:
+        - { name: reportKey, in: path, required: true, schema: { type: string, maxLength: 120 } }
+        - { name: shared, in: query, required: false, schema: { type: boolean } }
+      responses:
+        '200':
+          description: The designs after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLayoutDesigns'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /exports/master:
     post:
       tags: [exports]
@@ -19948,7 +20103,7 @@ paths:
       operationId: dailyPlanNeedsAction
       summary: The Create-plan candidates of a region (every site that needs action)
       description: |
-        0.15.805 (migration 0826). A site needs action while it is not closed: closed = `overall_status` `completed` (derived by the system from the workflow's final milestone, e.g. PAC) AND no open problem (a snag of the site in open / fix_uploaded / in_review, not cancelled); cancelled sites never appear. The rule is computed live, so a completed site reappears the moment a problem opens. `why` says why each site is listed (`open_work`, `open_problem`, and since 0.15.1078 `open_trip` - an open field trip keeps a completed site listed). The caller needs entry on the Daily Plan of the region. `discipline.default` is the caller's default view (cw / te / all) from the SITE_ENG_CW / SITE_ENG_TE Matrix roles and the `discipline_view` setting - a view default, never a permission; sites with no scope flag show in every view.
+        0.15.805 (migration 0826). A site needs action while it is not closed: closed = `overall_status` `completed` (derived by the system from the workflow's final milestone, e.g. PAC) AND no open problem (a snag of the site in open / fix_uploaded / in_review, not cancelled); cancelled sites never appear. The rule is computed live, so a completed site reappears the moment a problem opens. `why` says why each site is listed (`open_work`, `open_problem`). The caller needs entry on the Daily Plan of the region. `discipline.default` is the caller's default view (cw / te / all) from the SITE_ENG_CW / SITE_ENG_TE Matrix roles and the `discipline_view` setting - a view default, never a permission; sites with no scope flag show in every view.
       x-db-path: dp_needs_action
       parameters:
       - {name: region_id, in: query, required: true, schema: {type: integer}}
@@ -59679,6 +59834,466 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /roles/{role_id}/impact:
+    get:
+      tags: [roles]
+      operationId: getRoleImpact
+      description: '12311. Assignment and user counts with can_delete/can_disable, read before deleting or disabling a position.'
+      summary: Impact preview of a position before delete or disable (12311)
+      parameters:
+        - { name: role_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Assignment and user counts, can_delete and can_disable.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /permission-profiles/{profile_id}/impact:
+    get:
+      tags: [permissions]
+      operationId: getPermissionProfileImpact
+      description: '12311. Grant, role-default, assignment, user and field-rule counts with can_delete, read before deleting or disabling a profile.'
+      summary: Impact preview of a permission profile before delete or disable (12311)
+      parameters:
+        - { name: profile_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Grant, role-default, assignment, user and field-rule counts, and can_delete.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /roles/{role_id}/responsibilities:
+    get:
+      tags: [roles]
+      operationId: getRoleResponsibilities
+      description: 'K-4 (DAY1-18, migration 10600). The responsibilities of one role: its default profile grants, each with its module, actions, screens and owning role. A role without a default profile carries none.'
+      summary: Responsibilities of a role (K-4)
+      parameters:
+        - { name: role_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Role, default profile, responsibilities, rights, capabilities and dashboard tabs.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /access-requests/{request_id}/grant:
+    post:
+      tags: [permissions]
+      operationId: grantAccessRequest
+      description: 'K-4 (N-045, migration 10600). One server step grants View on the request module to the chosen profile and marks the request granted, behind the one-click-grant switch (off by default). Needs permission_profiles edit for all regions and step-up; nobody grants their own request.'
+      summary: One-click grant of an access request (K-4)
+      x-step-up: true
+      x-db-path: access_request_grant
+      parameters:
+        - { name: request_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [profile_id, reason]
+              properties:
+                profile_id: { type: string, format: uuid }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '204': { description: Granted and marked granted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/one-click-grant:
+    get:
+      tags: [settings]
+      operationId: getOneClickGrant
+      description: 'K-4 (migration 10600). The one-click grant switch, off by default; System Admin only.'
+      summary: One-click grant switch (K-4)
+      responses:
+        '200':
+          description: Enabled, notify_requester and version; ETag carries the version.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, notify_requester, version]
+                properties:
+                  enabled: { type: boolean }
+                  notify_requester: { type: boolean }
+                  version: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: putOneClickGrant
+      description: 'K-4 (migration 10600). Saves the one-click grant switch; System Admin only, reason, step-up and If-Match, audited.'
+      summary: Save the one-click grant switch (K-4)
+      x-step-up: true
+      x-db-path: admin_set_one_click_grant
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, notify_requester, reason]
+              properties:
+                enabled: { type: boolean }
+                notify_requester: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved switch with its new version; ETag carries the version.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, notify_requester, version]
+                properties:
+                  enabled: { type: boolean }
+                  notify_requester: { type: boolean }
+                  version: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /trust/status:
+    get:
+      tags: [settings]
+      operationId: trustStatus
+      summary: Conditional trust slices status
+      description: |
+        0.15.12524. The key registry by purpose with rotation alerts and the
+        key-provider, verifiable-credential and OAuth service settings. Every
+        slice is off or inert until its condition is imposed in settings; no
+        private key material and no client secret or hash is ever returned.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /trust/keys:
+    post:
+      tags: [settings]
+      operationId: trustRegisterKey
+      summary: Register a trust key by purpose
+      description: |
+        0.15.12524. Registers (or refreshes the provider and expiry of) the
+        key id for one purpose. The registry holds purposes and key ids only,
+        never private material.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/keys/revoke:
+    post:
+      tags: [settings]
+      operationId: trustRevokeKey
+      summary: Revoke a trust key
+      description: |
+        0.15.12524. Revokes the active key of a purpose, or marks it
+        compromised. A revoked key keeps verifying through the verify-only
+        overlap when verify_days is given; a compromised key never verifies.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustKeyRevokeInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustKeyRevoked'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/oauth/clients:
+    post:
+      tags: [settings]
+      operationId: trustCreateOAuthClient
+      summary: Create an OAuth service client
+      description: |
+        0.15.12524. Creates a scoped client-credentials service client while
+        the OAuth service slice is on. The secret is shown once; only its
+        hash is stored, and the hash is never read back through the app role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustOAuthClientInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustOAuthClientCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/oauth/token:
+    post:
+      tags: [settings]
+      operationId: trustOAuthToken
+      summary: OAuth client-credentials token
+      description: |
+        0.15.12524. Public door. Exchanges a service client id and secret
+        for a scoped, short-lived token while the OAuth service slice is on;
+        refused while it is off, for a revoked or unknown client, a bad
+        secret, or a scope the client was not granted.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustOAuthTokenInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustOAuthToken'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/devices/revoke:
+    post:
+      tags: [settings]
+      operationId: trustRevokeDevice
+      summary: Revoke a mobile device
+      description: |
+        0.15.12524. Revokes a mobile device; its sealed offline queue must
+        be wiped on next contact and the wipe reported back.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustDeviceRevokeInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustDeviceRevoked'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/devices/wipe-report:
+    post:
+      tags: [settings]
+      operationId: trustDeviceWipeReport
+      summary: Report a revoked device queue wipe
+      description: |
+        0.15.12524. Records how many sealed-queue entries and actions a
+        revoked device wiped. A device that is not revoked answers 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustDeviceWipeReportInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustDeviceWipeReported'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/settings:
+    post:
+      tags: [settings]
+      operationId: saveTrustSettings
+      summary: Register a trust key by purpose
+      description: |
+        0.15.12524. Registers (or refreshes the provider and expiry of) the
+        key id for one purpose. The registry holds purposes and key ids only,
+        never private material.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/key-provider/test:
+    post:
+      tags: [settings]
+      operationId: testTrustKeyProvider
+      summary: Register a trust key by purpose
+      description: |
+        0.15.12524. Registers (or refreshes the provider and expiry of) the
+        key id for one purpose. The registry holds purposes and key ids only,
+        never private material.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /pmo-ledger/status:
+    post:
+      tags: [settings]
+      operationId: pmoLedgerStatus
+      summary: Register a trust key by purpose
+      description: |
+        0.15.12524. Registers (or refreshes the provider and expiry of) the
+        key id for one purpose. The registry holds purposes and key ids only,
+        never private material.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-ledger/settings:
+    post:
+      tags: [settings]
+      operationId: savePmoLedgerSettings
+      summary: Register a trust key by purpose
+      description: |
+        0.15.12524. Registers (or refreshes the provider and expiry of) the
+        key id for one purpose. The registry holds purposes and key ids only,
+        never private material.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-ledger/accounts:
+    post:
+      tags: [settings]
+      operationId: createPmoLedgerAccount
+      summary: Register a trust key by purpose
+      description: |
+        0.15.12524. Registers (or refreshes the provider and expiry of) the
+        key id for one purpose. The registry holds purposes and key ids only,
+        never private material.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-ledger/allocations:
+    post:
+      tags: [settings]
+      operationId: setPmoAllocation
+      summary: Register a trust key by purpose
+      description: |
+        0.15.12524. Registers (or refreshes the provider and expiry of) the
+        key id for one purpose. The registry holds purposes and key ids only,
+        never private material.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-ledger/entries:
+    post:
+      tags: [settings]
+      operationId: addPmoLedgerEntry
+      summary: Register a trust key by purpose
+      description: |
+        0.15.12524. Registers (or refreshes the provider and expiry of) the
+        key id for one purpose. The registry holds purposes and key ids only,
+        never private material.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
 components:
   securitySchemes:
     cookieAuth:
@@ -60771,6 +61386,38 @@ components:
         mine: {type: boolean}
         owner_name: {type: [string, 'null']}
         updated_at: {type: string, format: date-time}
+    ReportLayoutDesign:
+      type: object
+      required: [id, report_key, version, elements, print_layout, shared]
+      properties:
+        id: { type: string, format: uuid }
+        report_key: { type: string }
+        version: { type: integer }
+        elements: { type: array, items: { $ref: '#/components/schemas/ReportDesignElement' } }
+        print_layout: { $ref: '#/components/schemas/ReportPrintLayout' }
+        shared: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+    ReportDesignElement:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [text, image, table, chart, header, logo, footer] }
+        grid_row: { type: integer, minimum: 1, maximum: 100 }
+        grid_col: { type: integer, minimum: 1, maximum: 12 }
+        col_span: { type: integer, minimum: 1, maximum: 12 }
+        row_span: { type: integer, minimum: 1, maximum: 12 }
+        z_index: { type: integer, minimum: 0, maximum: 100 }
+        text: { type: string, maxLength: 4000 }
+        src: { type: string, maxLength: 500 }
+        source: { type: string, maxLength: 120 }
+    ReportPrintLayout:
+      type: object
+      additionalProperties: false
+      properties:
+        page: { type: string, enum: [A4, A3, Letter] }
+        orientation: { type: string, enum: [portrait, landscape] }
+        margins_mm: { type: integer, minimum: 0, maximum: 50 }
     ReportDesignInput:
       type: object
       required: [report_key, name]
@@ -60781,6 +61428,14 @@ components:
         name: {type: string, minLength: 1, maxLength: 80}
         options: {$ref: '#/components/schemas/ReportDesignOptions'}
         shared: {type: boolean}
+    ReportLayoutDesignInput:
+      type: object
+      additionalProperties: false
+      required: [elements]
+      properties:
+        elements: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/ReportDesignElement' } }
+        print_layout: { $ref: '#/components/schemas/ReportPrintLayout' }
+        shared: { type: boolean, description: 'Save the shared default (System Admin only).' }
     ReportDesignOptions:
       type: object
       additionalProperties: false
@@ -60791,12 +61446,49 @@ components:
         to: {type: string, format: date}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
         join: {$ref: '#/components/schemas/ReportJoin'}
+    ReportsDesignerTemplate:
+      type: object
+      required: [key, name_en, name_ar, elements]
+      properties:
+        key: { type: string }
+        name_en: { type: string }
+        name_ar: { type: string }
+        elements: { type: array, items: { $ref: '#/components/schemas/ReportDesignElement' } }
+    ReportsDesignerSettings:
+      type: object
+      description: 'C1-5 (10280). The report layout designer switch.'
+      required: [version, enabled, enabled_roles, default_template, templates]
+      properties:
+        version: { type: integer, description: The ETag value. }
+        enabled: { type: boolean }
+        enabled_roles: { type: array, items: { type: string } }
+        default_template: { type: string }
+        templates: { type: array, items: { $ref: '#/components/schemas/ReportsDesignerTemplate' } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+    ReportsDesignerSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, enabled_roles, reason]
+      properties:
+        enabled: { type: boolean }
+        enabled_roles: { type: array, items: { type: string, minLength: 1, maxLength: 80 } }
+        default_template: { type: string, minLength: 1, maxLength: 80 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     ReportDesigns:
       type: object
       required: [items]
       additionalProperties: false
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/ReportDesign'}}
+    ReportLayoutDesigns:
+      type: object
+      required: [report_key, designer, shared, mine]
+      properties:
+        report_key: { type: string }
+        designer: { $ref: '#/components/schemas/ReportsDesignerSettings' }
+        shared: { type: ['object', 'null'], allOf: [{ $ref: '#/components/schemas/ReportLayoutDesign' }] }
+        mine: { type: ['object', 'null'], allOf: [{ $ref: '#/components/schemas/ReportLayoutDesign' }] }
     ReportJoin:
       type: object
       required: [source, left, right]
@@ -64043,7 +64735,7 @@ components:
         version: { type: integer, minimum: 1 }
     BulkResult:
       type: object
-      required: [bulk_action_id, done, skipped, failed]
+      required: [bulk_action_id, done, skipped, failed, counts, partial]
       properties:
         bulk_action_id: { type: string, format: uuid }
         dry_run: { type: boolean }
@@ -64062,6 +64754,16 @@ components:
         failed:
           type: array
           items: { $ref: '#/components/schemas/BulkItemIssue' }
+        counts:
+          type: object
+          description: 'Explicit outcome counts: done + skipped + failed = total. Never read HTTP 200 alone as full success.'
+          required: [done, skipped, failed, total]
+          properties:
+            done: { type: integer, minimum: 0 }
+            skipped: { type: integer, minimum: 0 }
+            failed: { type: integer, minimum: 0 }
+            total: { type: integer, minimum: 0 }
+        partial: { type: boolean, description: 'True when any row was skipped or failed; the answer is then 207 Multi-Status, not 200.' }
     BulkItemIssue:
       type: object
       required: [ref, code]
@@ -72216,7 +72918,7 @@ components:
               site_code: {type: string}
               site_name: {type: [string, 'null']}
               overall_status: {type: string}
-              why: {type: array, items: {type: string, enum: [open_work, open_problem, open_trip]}}
+              why: {type: array, items: {type: string, enum: [open_work, open_problem]}}
               open_problems: {type: integer}
               blockers: {$ref: '#/components/schemas/FieldTripBlockers'}
               cw: {type: boolean}
@@ -72989,6 +73691,7 @@ components:
               label_ar: { type: [string, 'null'] }
               groups: { type: array, items: { type: string }, description: '0.12.5. Functional groups of the value (for example CW, TE; closed for an action status).' }
               colour: { type: [string, 'null'], description: '0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only.' }
+              kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only.' }
     ListRef:
       type: object
       description: '0.12.5 (Q104). The list catalogue a list field reads.'
@@ -73047,7 +73750,7 @@ components:
         risks: { type: object, additionalProperties: { type: string }, description: '0.15.883. id -> risk code (the action items of a meeting can name a risk).' }
     ListValue:
       type: object
-      required: [id, code, label_en, aliases, groups, sort_order, is_active, version]
+      required: [id, code, label_en, aliases, groups, sort_order, is_active, version, kind]
       properties:
         id: { type: string, format: uuid }
         code: { type: string, description: 'Stable: the text stored in the records.' }
@@ -73057,6 +73760,7 @@ components:
         groups: { type: array, items: { type: string } }
         sort_order: { type: integer }
         is_active: { type: boolean }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.' }
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'] }
@@ -73135,6 +73839,7 @@ components:
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'], maxLength: 80 }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). Absent = neutral.' }
         reason: { type: string, minLength: 3 }
     ListValuePatch:
       type: object
@@ -73150,6 +73855,7 @@ components:
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'], maxLength: 80 }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). Absent = unchanged.' }
         reason: { type: string, minLength: 3 }
     LegacyConversionProposal:
       type: object
@@ -73251,7 +73957,7 @@ components:
       required: [id, register_key, state, data, version]
       properties:
         derived: { type: object, additionalProperties: true, description: '0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record.' }
-        procurement_contractor: { $ref: '#/components/schemas/ExternalPartyRef', description: '0.15.90. power and fiber records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). Fiber: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a power or fiber record stays what the approval rules use (the party the record itself is approved for).' }
+        procurement_contractor: { $ref: '#/components/schemas/ExternalPartyRef', description: '0.15.90. power and fiber records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). fiber: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a power or fiber record stays what the approval rules use (the party the record itself is approved for).' }
         docs:
           type: object
           additionalProperties: false
@@ -74556,8 +75262,8 @@ components:
               - $ref: '#/components/schemas/NavSubHeading'
     UiBrand:
       type: string
-      enum: [current, sapphire, executive, field, obsidian, sahara, primer]
-      description: '0.15.9731 (9731): `sapphire` (navy sidebar, orange marker) is the design name in the list; visual only, independent of the code identifier and the display name. 0.15.9679 (9679): `primer` (GitHub Primer palette over the Primer foundation) added as the seventh design; visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sapphire` a navy sidebar with an orange marker; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.'
+      enum: [current, sapphire, executive, field, obsidian, sahara, carbon]
+      description: '0.15.9731 (9731): `sapphire` (navy sidebar, orange marker) is the design name in the list; visual only, independent of the code identifier and the display name. 0.15.9982 (9982): `carbon` (IBM Carbon foundation and profile) replaces `primer` as the seventh design; stored primer values move to carbon and read as carbon. Visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sapphire` a navy sidebar with an orange marker; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.'
     UiPrefs:
       type: object
       description: '0.15.230 (0241): the appearance dimensions and their allowed values (the database list `ui_pref_options()` is the source). A subset may be sent; each key holds one of its values. `accent` `default` = the accent of the design.'
