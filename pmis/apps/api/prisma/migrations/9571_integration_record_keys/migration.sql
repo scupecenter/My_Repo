@@ -40,11 +40,11 @@ ALTER TABLE public.register_links ADD COLUMN IF NOT EXISTS integrity_mode text N
 ALTER TABLE public.register_links ADD COLUMN IF NOT EXISTS resolve_external boolean NOT NULL DEFAULT false;
 
 GRANT SELECT, INSERT, UPDATE ON integration_record_refs, integration_field_provenance TO pmis_definer;
-GRANT SELECT, UPDATE ON integration_record_refs, integration_field_provenance TO pmis_reset_owner;
+GRANT SELECT, UPDATE, DELETE ON integration_record_refs, integration_field_provenance TO pmis_reset_owner;
 REVOKE ALL ON integration_record_refs, integration_field_provenance FROM PUBLIC;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_record_refs, integration_field_provenance FROM sham_app'; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_record_refs, integration_field_provenance FROM pmis_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_record_refs, integration_field_provenance FROM sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_record_refs, integration_field_provenance FROM sham_app'; END IF;
 END $$;
 
 -- The match-mode lookup of ingest: the record of this register and external ref under this link, or null.
@@ -129,9 +129,25 @@ BEGIN
     IF position('(''team_scope_checks''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: team_scope_checks tuple anchor was not found'; END IF;
     def := replace(def, '(''team_scope_checks''',
       '(''integration_record_refs'', ''mixed'', ''*'', ''(SELECT r.parts FROM pg_temp.reset_rec r WHERE r.id = t.record_id)''), (''integration_field_provenance'', ''mixed'', ''*'', ''(SELECT r.parts FROM pg_temp.reset_rec r WHERE r.id = t.record_id)''), (''team_scope_checks''');
-    IF position('''register_record_locks'', ''register_records''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: delete-order anchor was not found'; END IF;
-    def := replace(def, '''register_record_locks'', ''register_records''',
-      '''register_record_locks'', ''integration_record_refs'', ''integration_field_provenance'', ''register_records''');
     EXECUTE def;
   END IF;
+END $$;
+
+-- The delete order lives in the ord array of data_reset_core (0152), not in data_reset_plan. Patched on the stored function text
+-- (3822 pattern): only the overload that carries the table list is edited, and the guard raises only when no overload has the anchor.
+-- The pair is inserted BEFORE register_record_locks so the 'register_record_locks', 'register_records' anchor that
+-- migration 9613 (PMO finance) patches later in a fresh-install run stays intact; children still delete before records.
+DO $$
+DECLARE r record; def text; marker text := '''register_record_locks'','; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''integration_record_refs''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''integration_record_refs'', ''integration_field_provenance'', ''register_record_locks'',');
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the register_record_locks delete-order anchor was not found'; END IF;
 END $$;

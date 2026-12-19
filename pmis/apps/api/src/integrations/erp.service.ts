@@ -1,15 +1,15 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { AccessService } from "../access/access.service";
-import type { AuthContext } from "../auth/auth.types";
-import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
+import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
+import { TickingJobService } from "../platform/ticking-job.service";
 import { applyContext, jobContext } from "../common/context";
-import { JobRunsService } from "../logs/job-runs.service";
+import { JobRunsService } from "../jobs/job-runs.service";
 import { requestPinnedHttps, resolveWebhookUrl, signPayload } from "./outbound.service";
 import {
   integrationArchiveSchema,
@@ -19,13 +19,15 @@ import {
   integrationInboundLinkSchema,
   integrationLinkSaveSchema,
   integrationReconcileSchema,
+  integrationLinkPoliciesPutSchema,
+  integrationOwnershipPutSchema,
   integrationReasonOnlySchema,
   integrationResolveSchema,
   integrationRevokeSchema,
   integrationRunNowSchema,
+  integrationSilenceSchema,
   integrationSubscriptionSchema,
-  integrationValueMapsPutSchema,
-} from "./erp.schema";
+  integrationValueMapsPutSchema, connectorBody } from "./erp.schema";
 
 const TICK_MS = 60_000;
 type J = Record<string, unknown>;
@@ -38,28 +40,15 @@ type J = Record<string, unknown>;
  * finished failed with connector_not_certified, never silently skipped.
  */
 @Injectable()
-export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDestroy {
-  private readonly log = new Logger("erp-integrations");
-  private timer: NodeJS.Timeout | undefined;
-  private busy: Promise<unknown> | null = null;
+export class ErpIntegrationService extends TickingJobService {
 
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
-  ) {}
-
-  onApplicationBootstrap(): void {
-    if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.tick(), TICK_MS);
-    this.timer.unref();
-  }
-
-  async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
-    if (this.busy) await this.busy.catch(() => undefined);
+    @Inject(APP_CONFIG) config: AppConfig,
+  ) {
+    super(db, "erp-integrations", config, TICK_MS);
   }
 
   private key(): Buffer {
@@ -68,10 +57,8 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
     return k;
   }
 
-  // Prisma.sql only (Strix 2026-12-18): no string-SQL interface exists to misuse;
-  // every value is a bound parameter, as in main and ADR 0003.
   private async door<T>(sql: Prisma.Sql): Promise<T> {
-    const r = (await this.db.tx.$queryRaw<{ j: T }[]>(sql)) as { j: T }[];
+    const r = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
     return r[0]!.j;
   }
 
@@ -93,6 +80,17 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   // ------------------------------------------------------------------ links
 
   /** GET /settings/integration/links and GET /integration/links */
+  /** GET /settings/integration/connectors: the one connector registry every connector registers in. */
+  async connectors() {
+    return this.door<J>(Prisma.sql`SELECT integration_connectors_json() AS j`);
+  }
+
+  /** POST /settings/integration/connectors: register/update a connector (reason, If-Match, audited). */
+  async registerConnector(ifMatch: string | undefined, body: unknown) {
+    const b = parse(connectorBody, body);
+    return this.door<J>(Prisma.sql`SELECT admin_register_integration_connector(${b.kind}, ${b.label_en}, ${b.label_ar}, ${b.category}, ${JSON.stringify(b.capabilities)}::jsonb, ${b.settings_key ?? null}, ${b.owner_engine ?? null}, ${b.enabled ?? false}::boolean, ${b.reason}, ${ifMatch ? parseIfMatch(ifMatch) : null}::int) AS j`);
+  }
+
   async links() {
     await this.access.requireAdmin("admin.integrations", "view");
     return this.door<J>(Prisma.sql`SELECT integration_links_json() AS j`);
@@ -132,6 +130,12 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
     return this.door<J>(Prisma.sql`SELECT admin_revoke_integration_identity(${id}::uuid, ${b.reason}) AS j`);
   }
 
+  /** GET /settings/integration/identities?link= (the list; tokens are never returned, only their metadata). */
+  async identitiesList(linkId: string | undefined) {
+    await this.access.requireAdmin("admin.integrations", "view");
+    return this.door<J>(Prisma.sql`SELECT integration_identities_json(${linkId ?? null}::uuid) AS j`);
+  }
+
   // ------------------------------------------------------------------ value maps
 
   /** PUT /settings/integration/links/:id/value-maps (whole-set, If-Match on the link's row_version) */
@@ -154,7 +158,7 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationSubscriptionSchema, body);
     const secretEnc = b.secret ? encryptSecret(this.key(), id ?? b.link_id, Buffer.from(b.secret, "utf8")) : null;
-    return this.door<J>(Prisma.sql`SELECT admin_save_integration_subscription(${id ?? null}::uuid, ${b.link_id}::uuid, ${b.label}, ${b.target}, ${secretEnc}, ${b.events}::text[], ${b.active ?? null}::boolean, ${b.reason}, ${id ? parseIfMatch(ifMatch) : null}::int) AS j`);
+    return this.door<J>(Prisma.sql`SELECT admin_save_integration_subscription(${id ?? null}::uuid, ${b.link_id}::uuid, ${b.label}, ${b.target}, ${secretEnc}, ${b.events}::text[], ${b.active ?? null}::boolean, ${b.reason}, ${id ? parseIfMatch(ifMatch) : null}::int, ${b.masked_fields ?? null}::text[]) AS j`);
   }
 
   /** POST /settings/integration/subscriptions/:id/archive */
@@ -229,6 +233,64 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
     return this.door<J>(Prisma.sql`SELECT admin_integration_requeue(${id}::uuid, ${b.reason}) AS j`);
   }
 
+  /** POST /integration/deliveries/:id/discard: the dead-letter row is closed without another attempt. */
+  async discard(id: string, body: unknown) {
+    await this.access.requireAdmin("admin.integrations", "edit");
+    const b = parse(integrationReasonOnlySchema, body);
+    return this.door<J>(Prisma.sql`SELECT admin_integration_discard(${id}::uuid, ${b.reason}) AS j`);
+  }
+
+  /** POST /integration/links/:id/pause: scheduled runs of the link stop until it is saved enabled again. */
+  async pauseLink(id: string, body: unknown) {
+    await this.access.requireAdmin("admin.integrations", "edit");
+    const b = parse(integrationReasonOnlySchema, body);
+    return this.door<J>(Prisma.sql`SELECT admin_pause_integration_link(${id}::uuid, ${b.reason}) AS j`);
+  }
+
+  /** POST /integration/links/:id/silence: health alerts for the link stay quiet until the timestamp. */
+  async silenceLink(id: string, body: unknown) {
+    await this.access.requireAdmin("admin.integrations", "edit");
+    const b = parse(integrationSilenceSchema, body);
+    return this.door<J>(Prisma.sql`SELECT admin_silence_integration_link(${id}::uuid, ${b.until}::timestamptz, ${b.reason}) AS j`);
+  }
+
+  /** GET /integration/links/:id/policies and PUT (whole-set, If-Match on the link's row_version). */
+  async linkPoliciesGet(id: string) {
+    await this.access.requireAdmin("admin.integrations", "view");
+    return this.door<J>(Prisma.sql`SELECT integration_link_policies_json(${id}::uuid) AS j`);
+  }
+
+  async linkPoliciesPut(id: string, ifMatch: string | undefined, body: unknown) {
+    await this.access.requireAdmin("admin.integrations", "edit");
+    const b = parse(integrationLinkPoliciesPutSchema, body);
+    const { reason, ...payload } = b;
+    return this.door<J>(Prisma.sql`SELECT admin_save_integration_link_policies(${id}::uuid, ${JSON.stringify(payload)}::jsonb, ${reason}, ${parseIfMatch(ifMatch)}::int) AS j`);
+  }
+
+  /** GET /integration/reconciliation?link=&cursor= */
+  async reconciliation(linkId: string | undefined, cursor: string | undefined) {
+    await this.access.requireAdmin("admin.integrations", "view");
+    return this.door<J>(Prisma.sql`SELECT integration_reconciliation_json(${linkId ?? null}::uuid, ${cursor ?? null}, 200::int) AS j`);
+  }
+
+  /** GET /integration/graph (G8): the register-link catalogue's ERP columns as nodes and edges. */
+  async graph() {
+    await this.access.requireAdmin("admin.integrations", "view");
+    return this.door<J>(Prisma.sql`SELECT integration_graph_json() AS j`);
+  }
+
+  /** GET /integration/ownership?register= and PUT (field.owner + owner_warn_on_edit). */
+  async ownershipList(register: string | undefined) {
+    await this.access.requireAdmin("admin.integrations", "view");
+    return this.door<J>(Prisma.sql`SELECT integration_ownership_json(${register ?? null}) AS j`);
+  }
+
+  async ownershipPut(body: unknown) {
+    await this.access.requireAdmin("admin.integrations", "edit");
+    const b = parse(integrationOwnershipPutSchema, body);
+    return this.door<J>(Prisma.sql`SELECT admin_save_integration_ownership(${b.register}, ${b.field}, ${b.owner}, ${b.owner_warn_on_edit}::boolean, ${b.reason}) AS j`);
+  }
+
   /** GET /integration/conflicts?link=&state= */
   async conflicts(linkId: string | undefined, state: string | undefined) {
     await this.access.requireAdmin("admin.integrations", "view");
@@ -287,7 +349,7 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   async reconcile(linkId: string, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationReconcileSchema, body);
-    const run = await this.door<{ id: string }>(Prisma.sql`SELECT admin_integration_run_now(${linkId}::uuid, 'reconciliation', ${b.reason}) AS j`);
+    const run = await this.door<J>(Prisma.sql`SELECT admin_integration_run_now(${linkId}::uuid, 'reconciliation', ${b.reason}) AS j`);
     const result = await this.door<J>(Prisma.sql`SELECT integration_reconcile(${linkId}::uuid, ${b.register_key}, ${JSON.stringify(b.rows)}::jsonb, NULL::uuid) AS j`);
     await this.db.tx.$queryRaw(Prisma.sql`SELECT integration_run_finish(${run.id}::uuid, 'ok', ${JSON.stringify(result)}::jsonb, NULL)`);
     return result;
@@ -308,7 +370,7 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   // ------------------------------------------------------------------ scheduler and sender
 
   /** The one-minute tick: due schedules, run execution, DLQ requeues, retries and purges are one database call; then the drain. */
-  private tick(): void {
+  protected tick(): void {
     this.busy ??= this.tickInner().catch((e) => this.log.warn(`tick failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`))
       .finally(() => { this.busy = null; });
   }

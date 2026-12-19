@@ -40,8 +40,8 @@ GRANT SELECT, INSERT, UPDATE ON integration_subscriptions TO pmis_definer;
 GRANT SELECT, UPDATE ON integration_subscriptions TO pmis_reset_owner;
 REVOKE ALL ON integration_subscriptions FROM PUBLIC;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_subscriptions FROM sham_app'; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_subscriptions FROM pmis_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_subscriptions FROM sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_subscriptions FROM sham_app'; END IF;
 END $$;
 
 -- The fanout (9574) with the subscription registry: one delivery per active subscription whose events cover the op.
@@ -56,9 +56,9 @@ BEGIN
   SELECT * INTO o FROM public.integration_outbox WHERE id = p_outbox_id;
   IF NOT FOUND THEN RETURN 0; END IF;
   ev := CASE o.op WHEN 'link_changed' THEN 'register_link_changed' ELSE 'register_record_changed' END;
-  FOR l IN SELECT * FROM public.integration_links
-    WHERE enabled AND archived_at IS NULL AND mode = 'live'
-      AND (o.register_key IS NULL OR l.registers ? o.register_key) LOOP
+  FOR l IN SELECT * FROM public.integration_links lk
+    WHERE lk.enabled AND lk.archived_at IS NULL AND lk.mode = 'live'
+      AND (o.register_key IS NULL OR lk.registers ? o.register_key) LOOP
     FOR sub IN SELECT * FROM public.integration_subscriptions s
       WHERE s.link_id = l.id AND s.active AND s.archived_at IS NULL AND ev = ANY (s.events) LOOP
       did := gen_random_uuid();
@@ -73,6 +73,9 @@ BEGIN
 END $$;
 
 -- The claim (9574) now hands the worker the target and secret of the subscription.
+-- 9574's claim returns a narrower row and CREATE OR REPLACE cannot change a function's return type, so the
+-- old claim is dropped first; the grant battery below re-establishes its owner and grants. No dependents exist.
+DROP FUNCTION IF EXISTS public.integration_outbound_claim(integer);
 CREATE OR REPLACE FUNCTION public.integration_outbound_claim(p_limit integer) RETURNS TABLE (id uuid, link_id uuid, target text, secret_enc text, payload jsonb, attempts integer, retry jsonb)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN

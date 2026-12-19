@@ -17,6 +17,14 @@ export class ErpAdminController {
     void _auth; return this.svc.globalPut(ifMatch, body);
   }
 
+  @Get("connectors")
+  connectors(@Auth() _auth: AuthContext) { void _auth; return this.svc.connectors(); }
+
+  @Post("connectors")
+  registerConnector(@Auth() _auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown) {
+    void _auth; return this.svc.registerConnector(ifMatch, body);
+  }
+
   @Get("links")
   links(@Auth() _auth: AuthContext) { void _auth; return this.svc.links(); }
 
@@ -30,6 +38,9 @@ export class ErpAdminController {
 
   @Post("links/:id/archive")
   archiveLink(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.archiveLink(id, body); }
+
+  @Get("identities")
+  identities(@Auth() _auth: AuthContext, @Query("link") link: string | undefined) { void _auth; return this.svc.identitiesList(link); }
 
   @Post("identities")
   addIdentity(@Auth() _auth: AuthContext, @Body() body: unknown) { void _auth; return this.svc.addIdentity(body); }
@@ -97,6 +108,37 @@ export class ErpOpsController {
 
   @Post("deliveries/:id/requeue")
   requeue(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.requeue(id, body); }
+
+  @Post("deliveries/:id/discard")
+  discard(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.discard(id, body); }
+
+  @Post("links/:id/pause")
+  pauseLink(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.pauseLink(id, body); }
+
+  @Post("links/:id/silence")
+  silenceLink(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.silenceLink(id, body); }
+
+  @Get("links/:id/policies")
+  linkPolicies(@Auth() _auth: AuthContext, @Param("id") id: string) { void _auth; return this.svc.linkPoliciesGet(id); }
+
+  @Put("links/:id/policies")
+  saveLinkPolicies(@Auth() _auth: AuthContext, @Param("id") id: string, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown) {
+    void _auth; return this.svc.linkPoliciesPut(id, ifMatch, body);
+  }
+
+  @Get("reconciliation")
+  reconciliation(@Auth() _auth: AuthContext, @Query("link") link: string | undefined, @Query("cursor") cursor: string | undefined) {
+    void _auth; return this.svc.reconciliation(link, cursor);
+  }
+
+  @Get("graph")
+  graph(@Auth() _auth: AuthContext) { void _auth; return this.svc.graph(); }
+
+  @Get("ownership")
+  ownership(@Auth() _auth: AuthContext, @Query("register") register: string | undefined) { void _auth; return this.svc.ownershipList(register); }
+
+  @Put("ownership")
+  saveOwnership(@Auth() _auth: AuthContext, @Body() body: unknown) { void _auth; return this.svc.ownershipPut(body); }
 
   @Get("conflicts")
   conflicts(@Auth() _auth: AuthContext, @Query("link") link: string | undefined, @Query("state") state: string | undefined) {

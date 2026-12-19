@@ -22,11 +22,11 @@ CREATE INDEX IF NOT EXISTS integration_outbox_register ON integration_outbox (re
 ALTER TABLE integration_outbox ENABLE ROW LEVEL SECURITY;   -- no policy: only the doors below
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON integration_outbox TO pmis_definer;
-GRANT SELECT, UPDATE ON integration_outbox TO pmis_reset_owner;
+GRANT SELECT, UPDATE, DELETE ON integration_outbox TO pmis_reset_owner;
 REVOKE ALL ON integration_outbox FROM PUBLIC;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_outbox FROM sham_app'; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_outbox FROM pmis_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_outbox FROM sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_outbox FROM sham_app'; END IF;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.integration_outbox_enabled() RETURNS boolean
@@ -115,12 +115,14 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.integration_outbox_done(p_ids bigint[]) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE n int;
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'integration_fanout' THEN
     RAISE EXCEPTION 'permission denied: integration_outbox_done runs only as the signed integration_fanout job' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  RETURN (WITH u AS (UPDATE public.integration_outbox SET processed_at = now() WHERE id = ANY (p_ids) AND processed_at IS NULL RETURNING 1)
-    SELECT count(*)::int FROM u);
+  WITH u AS (UPDATE public.integration_outbox SET processed_at = now() WHERE id = ANY (p_ids) AND processed_at IS NULL RETURNING 1)
+  SELECT count(*)::int INTO n FROM u;
+  RETURN n;
 END $$;
 
 -- The delta feed (item 13) and the tombstone feed (item 14): rows after a cursor, oldest first, capped.
@@ -147,14 +149,16 @@ END $$;
 -- Retention: purge processed rows older than the setting (the scheduler of 9576 calls this).
 CREATE OR REPLACE FUNCTION public.integration_outbox_purge() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE n int;
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'integration_tick' THEN
     RAISE EXCEPTION 'permission denied: integration_outbox_purge runs only as the signed integration_tick job' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  RETURN (WITH d AS (DELETE FROM public.integration_outbox
+  WITH d AS (DELETE FROM public.integration_outbox
     WHERE processed_at IS NOT NULL AND processed_at < now() - make_interval(days => coalesce(((SELECT value FROM public.settings WHERE key = 'integrations.global') -> 'outbox' ->> 'retention_days')::int, 30))
     RETURNING 1)
-  SELECT count(*)::int FROM d);
+  SELECT count(*)::int INTO n FROM d;
+  RETURN n;
 END $$;
 
 DO $$
@@ -185,8 +189,23 @@ BEGIN
   IF position('''integration_outbox''' IN def) = 0 THEN
     IF position('(''sites'', ''delete''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: delete-tuple anchor was not found'; END IF;
     def := replace(def, '(''sites'', ''delete''', '(''integration_outbox'', ''delete'', ''imports'', ''ARRAY[''''imports'''']''), (''sites'', ''delete''');
-    IF position('''register_record_locks''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: delete-order anchor was not found'; END IF;
-    def := replace(def, '''register_record_locks''', '''integration_outbox'', ''register_record_locks''');
     EXECUTE def;
   END IF;
+END $$;
+
+-- The delete order lives in the ord array of data_reset_core (0152), not in data_reset_plan, where the single literal would hit the
+-- register_record_locks tuple. Patched on the stored function text (3822 pattern) with a trailing-comma marker no tuple can match.
+DO $$
+DECLARE r record; def text; marker text := '''register_record_locks'','; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''integration_outbox''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''integration_outbox'', ''register_record_locks'',');
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the register_record_locks delete-order anchor was not found'; END IF;
 END $$;
