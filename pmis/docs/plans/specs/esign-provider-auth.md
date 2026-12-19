@@ -77,8 +77,12 @@ itself is reached through the admin-configured `push_path` adapter, as today.
   failed`, `provider URL refused: …`, `provider returned no access token`,
   `provider signing key cannot be read`, `no validation endpoint configured
   for this provider`). No secret or token is ever returned or logged.
-- Off, unconfigured, or secret-less e-sign answers 403, as send does. A bad
-  reason answers 422.
+- The test runs before activation and after it: off or unconfigured e-sign is
+  probed exactly as stored and the run is recorded (a nothing-configured run
+  is recorded failed, never a 403 for being off). The trust services are
+  tested independently of the provider, so a trust-only setup (no provider)
+  tests and enables on its own; sending still needs a provider base URL and
+  secret. A bad reason answers 422; a viewer is refused before any probe.
 
 ## Links and relations
 
@@ -137,8 +141,17 @@ responder and CRL URLs, and the require-chain/timestamp/OCSP/CRL switches are
 entered in Settings > Integrations > E-sign. TSA/OCSP credentials are fields of
 the same sealed secret envelope (`tsa_username`, `tsa_password`,
 `ocsp_username`, `ocsp_password`); clear-secret wipes them with the provider
-secret and disabling the card deactivates everything. Test-send probes each
-configured service server-side (CA parse/expiry, TSA token imprint binding,
-OCSP answer, CRL signature) and fails closed for a required service. On
-landing, PAdES crypto verification plus, when required, signer-chain
-verification to the entered anchors decide the assurance-3 claim.
+secret and disabling the card deactivates everything. An unreadable PEM bundle
+is refused on save, and enabling with a require-chain/timestamp/OCSP/CRL
+switch without the data it enforces is refused, so activation cannot pass and
+fail later. Test-send probes each configured service server-side (CA
+parse/expiry, the real PAdES/CAdES engine self-test, TSA token imprint binding,
+OCSP certificate status, CRL signature) and fails closed for a required
+service. On landing, a signed PDF is PAdES-verified and an attached-CMS
+(.p7s) copy is CAdES-verified, each only when its Settings switch is on; every
+require_* switch is then enforced (chain to the entered anchors, timestamp
+token, OCSP good, CRL signature/not-revoked/in-date) and a failure leaves the
+landing pending for a Settings fix instead of claiming verification. The
+card's full delete (`DELETE /settings/integrations/external/{kind}`) wipes the
+config, the sealed secret and, for e-sign, every adapter config/secret, read
+back so nothing resurrects; envelope/test history stays as audit evidence.

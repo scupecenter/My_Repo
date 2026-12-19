@@ -43,11 +43,19 @@ async function saveEsign(api: Api, config: Record<string, unknown>, secret: stri
 }
 
 describe('e-sign provider auth + test-send (12314)', () => {
-  it('off refuses test-send; a viewer cannot test-send but can read the runs; OAuth modes need their fields; the secret is never returned', async () => {
+  it('test-send runs before activation too (off records a failed nothing-configured run, no 403); a viewer cannot test-send but can read the runs; OAuth modes need their fields; the secret is never returned', async () => {
     const { api } = await adminApi(app, db);
     expect((await api.call('put', '/settings/integrations/external/esign',
       { enabled: false, config: {}, reason })).status).toBe(200);
-    expect((await api.call('post', '/integrations/esign/test-send', { reason })).status).toBe(403);
+    const offTest = await api.call('post', '/integrations/esign/test-send', { reason });
+    expect(offTest.status).toBe(201);
+    expect(offTest.body.ok).toBe(false);
+    expect(offTest.body.enabled).toBe(false);
+    expect(offTest.body.error as string).toContain('nothing is configured');
+    expect(offTest.body.provider_check.ok).toBeNull();
+    const offChecks = offTest.body.trust_checks as Record<string, unknown>[];
+    expect(offChecks.find((c) => c.service === 'pades')?.ok).toBe(true);
+    expect(offChecks.find((c) => c.service === 'cades')?.ok).toBe(true);
 
     const v = await viewer();
     expect((await v.call('post', '/integrations/esign/test-send', { reason })).status).toBe(403);
@@ -150,5 +158,84 @@ describe('e-sign provider auth + test-send (12314)', () => {
     expect(sent.status).toBe(201);
     expect(sent.body.status).toBe('draft');
     expect(sent.body.last_error as string).toContain('refused');
+  });
+
+  it('activation gate: require_* without its data and an unreadable PEM are refused; trust-only enables and tests with no provider, before and after activation', async () => {
+    const { api } = await adminApi(app, db);
+    const put = (enabled: boolean, config: Record<string, unknown>) =>
+      api.call('put', '/settings/integrations/external/esign', { enabled, config, reason });
+    expect((await put(true, { trust_require_chain: true })).status).toBe(422);
+    expect((await put(true, { trust_require_timestamp: true })).status).toBe(422);
+    expect((await put(true, { trust_require_ocsp: true, trust_ocsp_url: 'https://127.0.0.1/ocsp' })).status).toBe(422);
+    expect((await put(true, { trust_require_crl: true, trust_crl_url: 'https://127.0.0.1/crl' })).status).toBe(422);
+    expect((await put(false, {
+      trust_ca_pem: '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----',
+    })).status).toBe(422);
+    const trustConfig = { trust_ca_pem: `-----BEGIN CERTIFICATE-----
+MIIDGzCCAgOgAwIBAgIUK7kW5rjVKaEZmDBiV9W25OPwHkIwDQYJKoZIhvcNAQEL
+BQAwHTEbMBkGA1UEAwwSVHJ1c3QgU2VsZi1UZXN0IENBMB4XDTI2MTIxOTE0NTIw
+NFoXDTM2MTIxNjE0NTIwNFowHTEbMBkGA1UEAwwSVHJ1c3QgU2VsZi1UZXN0IENB
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnjBk7h1DHUSWGUqYZ7xf
+KnI3oXsBSiyLnzIJBEdggaCfU8Rg54Miro8Ga1MyvrE6HjUP0k/2eQmHRocPYYUT
+iwJiyTHDgD1zS9Vej4APrIOCoKbuIco8vuA7DsXRNu3C4nqYC4GSIL0q7ySPR8/a
+QiNypHEFcM4FqrEuXIVjmqHmITxWTDluf5akHfeasGe+pdDv6iSjrPmpyWN/Fmz5
+j8q10huAMIvfW96rTVCo1d3+sQSkyYMc7fDsYr8IOEtvQxvDPkHhIfmPgAZHEbZ9
+kN2BCfZ+S2gDtjoGYpOgMQ+02JHIIXyeSc9PZE+/d85v//VPMdNqRbQ9W9ytzjCO
+oQIDAQABo1MwUTAdBgNVHQ4EFgQUfv/ib/GmWeTZHqx2+A3B1so0g2YwHwYDVR0j
+BBgwFoAUfv/ib/GmWeTZHqx2+A3B1so0g2YwDwYDVR0TAQH/BAUwAwEB/zANBgkq
+hkiG9w0BAQsFAAOCAQEAiM6fPVj1fbKtE8VtXtYSgw+Q2yD2p3UVCaSgBvvgH2Ef
+7d87Va/cVjPwh8gxRGu/w+ip1XkltZHZ6nBSNBLqFF+KHiZKuuQ1E9Na+1v/jRDJ
+oXIf/DaD5SL+k9qVldl2Q0lmiecOrrQQBTMNY7PDCrT3CWn8bzTJ/CGp8BtNUD/u
+fgDZWEzXMQmd4qUlRnNbTaURRkpu4jYUSge9S6es5E/wGyElZX6INa2CkzDklI5j
+PEJ9nYEQzst8b3s6Pve1k4d11aSoTrl49IIiXuuvmLOa7lafhBy2oeKlJIXBWOxT
+Tsax1AulSpK1y+TVBtIu0Ci+PQbSB6AmstB+PQxw9A==
+-----END CERTIFICATE-----`, trust_require_chain: true };
+    // Pre-activation: entered trust data tests while still off.
+    expect((await put(false, trustConfig)).status).toBe(200);
+    const before = await api.call('post', '/integrations/esign/test-send', { reason });
+    expect(before.status).toBe(201);
+    expect(before.body.ok).toBe(true);
+    expect(before.body.enabled).toBe(false);
+    expect(before.body.provider_check.ok).toBeNull();
+    const beforeChecks = before.body.trust_checks as Record<string, unknown>[];
+    expect(beforeChecks.find((c) => c.service === 'certificates')?.ok).toBe(true);
+    // Trust-only activation: no provider base URL needed.
+    const enabled = await put(true, trustConfig);
+    expect(enabled.status).toBe(200);
+    expect(enabled.body.enabled).toBe(true);
+    const after = await api.call('post', '/integrations/esign/test-send', { reason });
+    expect(after.status).toBe(201);
+    expect(after.body.ok).toBe(true);
+    expect(after.body.enabled).toBe(true);
+  });
+
+  it('full delete wipes config, secret and adapters with no resurrection', async () => {
+    const { api } = await adminApi(app, db);
+    expect((await saveEsign(api, { provider: 'generic', base_url: 'https://127.0.0.1' })).status).toBe(200);
+    expect((await api.call('put', '/integrations/esign/adapters', {
+      scope_kind: 'global', provider: 'generic', enabled: true,
+      config: { base_url: 'https://127.0.0.1' }, secret: SECRET, reason,
+    })).status).toBe(200);
+    const deleted = await api.call('delete', '/settings/integrations/external/esign', { reason });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.deleted).toBe(true);
+    expect(deleted.body.has_secret).toBe(false);
+    expect(deleted.body.config).toEqual({});
+    const list = await api.call('get', '/settings/integrations/external');
+    const item = (list.body.items as Record<string, unknown>[]).find((i) => i.kind === 'esign');
+    expect(item?.enabled).toBe(false);
+    expect(item?.has_secret).toBe(false);
+    expect(item?.config).toEqual({});
+    const adapters = await api.call('get', '/integrations/esign/adapters');
+    for (const a of adapters.body.items as Record<string, unknown>[]) {
+      expect(a.enabled).toBe(false);
+      expect(a.has_secret).toBe(false);
+      expect(a.config).toEqual({});
+    }
+    const tested = await api.call('post', '/integrations/esign/test-send', { reason });
+    expect(tested.status).toBe(201);
+    expect(tested.body.ok).toBe(false);
+    expect(tested.body.error as string).toContain('nothing is configured');
+    expect(JSON.stringify(tested.body)).not.toContain(SECRET);
   });
 });

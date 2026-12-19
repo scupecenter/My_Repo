@@ -3387,6 +3387,35 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteExternalIntegration
+      summary: Delete one external integration setting/link completely (reason, audited)
+      description: |
+        0.15.12314. System Admin (403 `action_forbidden` otherwise). Wipes the stored config and the sealed secret and switches the integration off, read back so nothing resurrects; for `esign` every per-scope adapter config/secret is wiped too. Envelope and test history stay as audit evidence. `reason` 3 to 1000 characters.
+      x-db-path: ext_integration_save
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted (config and secret wiped, off).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external/{kind}/sync/links:
     get:
       tags: [settings]
@@ -4257,7 +4286,7 @@ paths:
       operationId: testEsignSend
       summary: Validate the e-signature provider credentials without sending (reason, audited)
       description: |
-        0.15.12314. FT-39. System Admin (403 `action_forbidden` otherwise). Resolves the configured provider auth (bearer, OAuth client-credentials or DocuSign JWT) and calls the provider account/userinfo endpoint; no envelope is created and nothing is sent. The run is recorded in `esign_test_runs` and returned (never a secret or token). `reason` 3 to 1000 characters.
+        0.15.12314. FT-39. System Admin (403 `action_forbidden` otherwise). Connection test before and after activation: the entered data is probed exactly as stored, on or off. The provider auth (bearer, OAuth client-credentials or DocuSign JWT) is resolved and the provider account/userinfo endpoint called when a provider is configured; the trust services (certificates, PAdES/CAdES engine self-test, RFC 3161 TSA, OCSP, CRL) are tested independently, so a trust-only setup tests without a provider. No envelope is created and nothing is sent. The run is recorded in `esign_test_runs` and returned with `provider_check` and `trust_checks` (never a secret or token). `reason` 3 to 1000 characters.
       x-db-path: esign_test_record
       requestBody:
         required: true

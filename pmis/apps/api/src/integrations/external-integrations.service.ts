@@ -15,7 +15,8 @@ import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from './ou
 import { StorageService } from '../documents/storage.service';
 import {
   buildOcspRequest, buildTimestampRequest, parseCrl, parseOcspResponse, parsePemCertificates,
-  parseTimestampResponse, verifyCertificateChain, verifyPadesSignature,
+  parsePemCertificatesChecked, parseTimestampResponse, runTrustEngineSelfTest,
+  verifyCadesAttached, verifyCertificateChain, verifyPadesSignature,
 } from '../engines/document-esign';
 
 type Json = Record<string, unknown>;
@@ -329,10 +330,65 @@ export class ExternalIntegrationsService {
     return this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
   }
 
+  /** Any trust service entered in Settings (explicit switch or entered data). */
+  private trustConfigured(config: Json): boolean {
+    return config.trust_pades_enabled === true || config.trust_cades_enabled === true
+      || ['trust_ca_pem', 'trust_intermediate_pem', 'trust_tsa_url', 'trust_ocsp_url', 'trust_crl_url']
+        .some((k) => typeof config[k] === 'string' && (config[k] as string).trim().length > 0)
+      || ['trust_require_chain', 'trust_require_timestamp', 'trust_require_ocsp', 'trust_require_crl']
+        .some((k) => config[k] === true);
+  }
+
+  /**
+   * Trust activation gate: a PEM bundle that cannot be read is refused on every
+   * save (never silently skipped), and enabling with a require_* switch needs
+   * the data that switch enforces, so activation cannot pass and fail later.
+   */
+  private validateTrustConfig(config: Json, enabled: boolean): void {
+    const need = (path: string, message: string) =>
+      problems.validation([{ path, code: 'invalid', message }]);
+    for (const field of ['trust_ca_pem', 'trust_intermediate_pem'] as const) {
+      const pem = config[field];
+      if (typeof pem === 'string' && pem.trim().length > 0) {
+        const checked = parsePemCertificatesChecked(pem);
+        if (checked.invalidBlocks > 0 || checked.strayText || checked.certificates.length === 0) {
+          throw need(`/config/${field}`,
+            'This certificate bundle cannot be read. Paste complete PEM certificate blocks only.');
+        }
+      }
+    }
+    if (!enabled) return;
+    const has = (k: string) => typeof config[k] === 'string' && (config[k] as string).trim().length > 0;
+    if (config.trust_require_chain === true && !has('trust_ca_pem')) {
+      throw need('/config/trust_ca_pem', 'A CA certificate bundle is required when chain verification is required.');
+    }
+    if (config.trust_require_timestamp === true && !has('trust_tsa_url')) {
+      throw need('/config/trust_tsa_url', 'A TSA URL is required when a timestamp is required.');
+    }
+    if (config.trust_require_ocsp === true && !has('trust_ocsp_url')) {
+      throw need('/config/trust_ocsp_url', 'An OCSP responder URL is required when OCSP is required.');
+    }
+    if (config.trust_require_crl === true && !has('trust_crl_url')) {
+      throw need('/config/trust_crl_url', 'A CRL URL is required when CRL checking is required.');
+    }
+    if ((config.trust_require_ocsp === true || config.trust_require_crl === true) && !has('trust_ca_pem')) {
+      throw need('/config/trust_ca_pem', 'A CA certificate bundle is required for OCSP/CRL revocation checking.');
+    }
+    if (config.trust_require_timestamp === true
+        && config.trust_pades_enabled === false && config.trust_cades_enabled === false) {
+      throw need('/config/trust_pades_enabled',
+        'A required timestamp is enforced on the landed signature, so PAdES or CAdES verification must stay on.');
+    }
+  }
+
   async saveSetting(rawKind: string, raw: unknown): Promise<Json> {
     const kind = this.kind(rawKind);
     const b = parse(settingBody, raw);
-    if (b.enabled && (kind === 'esign' || kind === 'erp' || kind === 'jira') && !b.config.base_url) {
+    if (kind === 'esign') this.validateTrustConfig(b.config as Json, b.enabled);
+    // E-sign may be enabled trust-only (PAdES/CAdES/chain/TSA/OCSP/CRL entered in
+    // Settings, no provider): sending still needs a provider base URL + secret.
+    if (b.enabled && ((kind === 'erp' || kind === 'jira') && !b.config.base_url
+        || kind === 'esign' && !b.config.base_url && !this.trustConfigured(b.config as Json))) {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this integration.' }]);
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
@@ -341,7 +397,7 @@ export class ExternalIntegrationsService {
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
-    if (b.enabled && kind === 'esign') {
+    if (b.enabled && kind === 'esign' && b.config.base_url) {
       // Provider-specific auth (migration 12314): an OAuth mode needs the fields that mode needs, and
       // the JWT mode is DocuSign-only (Dropbox Sign has no JWT grant).
       const provider = b.config.provider ?? 'generic';
@@ -362,6 +418,56 @@ export class ExternalIntegrationsService {
     const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+  }
+
+  /**
+   * Full delete of one integration setting/link (reason, audited): the config
+   * and the sealed secret are wiped and the integration is off, read back to
+   * prove nothing resurrects. For e-sign every per-scope adapter config/secret
+   * is wiped too, so no adapter override can bring the link back. Envelope and
+   * test history stay as audit evidence; policies (governance, no link data)
+   * are untouched.
+   */
+  async deleteSetting(rawKind: string, raw: unknown): Promise<Json> {
+    const kind = this.kind(rawKind);
+    const b = parse(testSendBody, raw);
+    await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${false}::boolean,
+      ${JSON.stringify({})}::jsonb, ${null}::text, ${true}::boolean, ${b.reason}::text) AS r`);
+    let adaptersCleared = 0;
+    if (kind === 'esign') {
+      const adapters = await this.listEsignAdapters();
+      for (const item of ((adapters.items as Json[]) ?? [])) {
+        await this.door(Prisma.sql`SELECT esign_adapter_save(${JSON.stringify({
+          scope_kind: item.scope_kind, scope_id: item.scope_id ?? '',
+          provider: item.provider, enabled: false, config: {},
+        })}::jsonb, ${null}::text, ${true}::boolean, ${b.reason}::text) AS r`);
+        adaptersCleared++;
+      }
+    }
+    const list = await this.listSettings();
+    const item = ((list.items as Json[]) ?? []).find((i) => i.kind === kind);
+    const config = (item?.config as Json) ?? {};
+    if (!item || item.enabled !== false || item.has_secret !== false
+        || Object.keys(config).length !== 0) {
+      throw new ProblemException(500, 'internal_error', {
+        detail: 'The integration setting could not be deleted completely.',
+      });
+    }
+    if (kind === 'esign') {
+      const adapters = await this.listEsignAdapters();
+      const left = ((adapters.items as Json[]) ?? []).filter((a) =>
+        a.enabled !== false || a.has_secret !== false
+        || Object.keys((a.config as Json) ?? {}).length !== 0);
+      if (left.length > 0) {
+        throw new ProblemException(500, 'internal_error', {
+          detail: 'An e-sign adapter could not be deleted completely.',
+        });
+      }
+    }
+    return {
+      kind, deleted: true, enabled: false, config: {}, has_secret: false,
+      adapters_cleared: adaptersCleared,
+    };
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
@@ -783,16 +889,30 @@ export class ExternalIntegrationsService {
   private async trustActivationTest(config: Json, secret: string | null): Promise<{ ok: boolean; checks: Json[] }> {
     const checks: Json[] = [];
     const secrets = this.esignSecrets(secret);
-    const roots = typeof config.trust_ca_pem === 'string' ? parsePemCertificates(config.trust_ca_pem) : [];
-    const intermediates = typeof config.trust_intermediate_pem === 'string' ? parsePemCertificates(config.trust_intermediate_pem) : [];
+    const caChecked = typeof config.trust_ca_pem === 'string' && config.trust_ca_pem.trim()
+      ? parsePemCertificatesChecked(config.trust_ca_pem) : null;
+    const intChecked = typeof config.trust_intermediate_pem === 'string' && config.trust_intermediate_pem.trim()
+      ? parsePemCertificatesChecked(config.trust_intermediate_pem) : null;
+    const roots = caChecked?.certificates ?? [];
+    const intermediates = intChecked?.certificates ?? [];
+    const pemBroken = [caChecked, intChecked].some((c) =>
+      c !== null && (c.invalidBlocks > 0 || c.strayText || c.certificates.length === 0));
     const requireChain = config.trust_require_chain === true;
-    if (roots.length > 0) {
-      const expired = roots.filter((c) => new Date(c.validTo) <= new Date());
+    if (pemBroken) {
+      checks.push({ service: 'certificates', ok: false, detail: 'a configured certificate bundle cannot be read; paste complete PEM certificate blocks only' });
+    } else if (roots.length > 0) {
+      const expired = [...roots, ...intermediates].filter((c) => new Date(c.validTo) <= new Date());
       checks.push({ service: 'certificates', ok: expired.length === 0, detail: expired.length ? 'a configured CA certificate is expired' : `${roots.length} anchor(s), ${intermediates.length} intermediate(s) parsed`, anchors: roots.map((c) => c.subject) });
     } else if (requireChain) checks.push({ service: 'certificates', ok: false, detail: 'chain verification is required but no CA bundle is entered' });
     else checks.push({ service: 'certificates', ok: true, detail: 'off (no CA bundle entered)' });
-    checks.push({ service: 'pades', ok: true, detail: config.trust_pades_enabled === false ? 'off in settings' : 'ByteRange/CMS verification on landed copies' });
-    checks.push({ service: 'cades', ok: true, detail: config.trust_cades_enabled === false ? 'off in settings' : 'detached CMS verification available to the envelope engine' });
+    // Real cryptographic self-test (positive + tampered-negative), never a fixed ok.
+    const selfTest = runTrustEngineSelfTest();
+    checks.push(config.trust_pades_enabled === false
+      ? { service: 'pades', ok: true, detail: 'off in settings' }
+      : { service: 'pades', ok: selfTest.pades.ok, detail: selfTest.pades.detail });
+    checks.push(config.trust_cades_enabled === false
+      ? { service: 'cades', ok: true, detail: 'off in settings' }
+      : { service: 'cades', ok: selfTest.cades.ok, detail: selfTest.cades.detail });
     const basic = (u: string | null, pw: string | null): Record<string, string> => (u && pw ? { Authorization: `Basic ${Buffer.from(`${u}:${pw}`, 'utf8').toString('base64')}` } : {});
     if (typeof config.trust_tsa_url === 'string') {
       const probe = createHash('sha256').update(`trust-tsa-test:${new Date().toISOString()}`).digest();
@@ -859,42 +979,75 @@ export class ExternalIntegrationsService {
     return { ok: checks.every((c) => c.ok === true), checks };
   }
 
+  /**
+   * Connection test before AND after activation: the entered provider and
+   * trust data are probed exactly as stored, on or off, and the run is
+   * recorded either way. The trust services are tested independently of the
+   * provider (a provider failure or a trust-only setup still gets every trust
+   * check), and nothing is sent. The setting read is write-gated in the
+   * database, so a viewer is refused before any probe runs.
+   */
   async testEsign(raw: unknown): Promise<Json> {
     const b = parse(testSendBody, raw);
     const s = await this.setting('esign');
-    if (!s.enabled || !s.secret || typeof s.config.base_url !== 'string') {
-      throw new ProblemException(403, 'action_forbidden', { detail: 'E-signature is off. A System Admin enables it in Settings first.' });
-    }
     const provider = (s.config.provider as string) ?? 'generic';
     const mode = (s.config.esign_auth_mode as string) ?? 'bearer';
     const accountId = (s.config.esign_account_id as string) ?? null;
+    const trust = await this.trustActivationTest(s.config, s.secret);
+    const providerConfigured = typeof s.config.base_url === 'string' && !!s.secret;
     const url = this.esignValidationUrl(s.config);
-    const host = url ? this.hostOf(url) : this.hostOf(s.config.base_url);
-    const record = (ok: boolean, error: string | null, providerAccountId: string | null) =>
-      this.door(Prisma.sql`SELECT esign_test_record(${JSON.stringify({
-        provider, auth_mode: mode, account_id: providerAccountId ?? accountId,
-        endpoint_host: host, ok, error,
-      })}::jsonb, ${b.reason}::text) AS r`);
-    const auth = await this.resolveEsignAuth(s.config, this.esignSecrets(s.secret));
-    if (auth.error || !auth.header) return record(false, auth.error ?? 'integration is not fully configured', null);
-    if (!url) return record(false, 'no validation endpoint configured for this provider', null);
-    const bad = await checkWebhookUrl(url);
-    if (bad) return record(false, `provider URL refused: ${bad}`, null);
-    try {
-      const res = await this.pinnedFetch(url, {
-        method: 'GET',
-        headers: { Authorization: auth.header },
-        signal: AbortSignal.timeout(10_000),
-        redirect: 'error',
-      });
-      const body = (await res.json().catch(() => ({}))) as Json;
-      if (!res.ok) return record(false, `provider answered ${res.status}`, null);
-      const trust = await this.trustActivationTest(s.config, s.secret);
-      const recorded = await record(trust.ok, trust.ok ? null : 'trust activation test failed', this.providerAccountId(provider, body));
-      return { ...recorded, trust_checks: trust.checks };
-    } catch {
-      return record(false, 'provider request failed', null);
+    const trustHost = ['trust_tsa_url', 'trust_ocsp_url', 'trust_crl_url']
+      .map((k) => s.config[k]).find((v) => typeof v === 'string') as string | undefined;
+    const host = url ? this.hostOf(url)
+      : typeof s.config.base_url === 'string' ? this.hostOf(s.config.base_url)
+      : trustHost ? this.hostOf(trustHost) : 'local-trust';
+    let providerCheck: { ok: boolean | null; detail: string } = {
+      ok: null,
+      detail: this.trustConfigured(s.config)
+        ? 'provider not configured; trust services tested on their own'
+        : 'provider not configured',
+    };
+    let providerAccountId: string | null = null;
+    if (providerConfigured) {
+      const auth = await this.resolveEsignAuth(s.config, this.esignSecrets(s.secret));
+      if (auth.error || !auth.header) {
+        providerCheck = { ok: false, detail: auth.error ?? 'integration is not fully configured' };
+      } else if (!url) {
+        providerCheck = { ok: false, detail: 'no validation endpoint configured for this provider' };
+      } else {
+        const bad = await checkWebhookUrl(url);
+        if (bad) providerCheck = { ok: false, detail: `provider URL refused: ${bad}` };
+        else {
+          try {
+            const res = await this.pinnedFetch(url, {
+              method: 'GET',
+              headers: { Authorization: auth.header },
+              signal: AbortSignal.timeout(10_000),
+              redirect: 'error',
+            });
+            const body = (await res.json().catch(() => ({}))) as Json;
+            if (!res.ok) providerCheck = { ok: false, detail: `provider answered ${res.status}` };
+            else {
+              providerCheck = { ok: true, detail: 'provider validation endpoint answered' };
+              providerAccountId = this.providerAccountId(provider, body);
+            }
+          } catch {
+            providerCheck = { ok: false, detail: 'provider request failed' };
+          }
+        }
+      }
     }
+    const ok = trust.ok && providerCheck.ok !== false
+      && (providerCheck.ok === true || this.trustConfigured(s.config));
+    const error = ok ? null
+      : providerCheck.ok === false ? providerCheck.detail
+      : !trust.ok ? 'trust activation test failed'
+      : 'nothing is configured to test yet';
+    const recorded = await this.door(Prisma.sql`SELECT esign_test_record(${JSON.stringify({
+      provider, auth_mode: mode, account_id: providerAccountId ?? accountId,
+      endpoint_host: host, ok, error,
+    })}::jsonb, ${b.reason}::text) AS r`);
+    return { ...recorded, enabled: s.enabled, provider_check: providerCheck, trust_checks: trust.checks };
   }
 
   async listEsignTests(): Promise<Json> {
@@ -955,6 +1108,92 @@ export class ExternalIntegrationsService {
     return env;
   }
 
+  /**
+   * Trust enforcement on a verified landed signature: every require_* switch
+   * the admin set is checked against the signer certificate and the entered
+   * endpoints (chain to the CA bundle, RFC 3161 timestamp presence + TSA
+   * entered, OCSP good, CRL signature + signer not revoked + CRL in date).
+   * Any failure is returned as the landing error and the copy stays pending,
+   * so fixing Settings and retrying lands it; nothing unverified is claimed.
+   */
+  private async trustLandingError(config: Json, secret: string | null,
+      signerPem: string | undefined, hasTimestamp: boolean): Promise<string | null> {
+    const secrets = this.esignSecrets(secret);
+    const basic = (u: string | null, pw: string | null): Record<string, string> =>
+      (u && pw ? { Authorization: `Basic ${Buffer.from(`${u}:${pw}`, 'utf8').toString('base64')}` } : {});
+    if (config.trust_require_timestamp === true) {
+      if (!hasTimestamp) return 'timestamp is required but the signature carries no timestamp token';
+      if (typeof config.trust_tsa_url !== 'string') return 'timestamp is required but no TSA URL is entered';
+    }
+    const needSigner = config.trust_require_chain === true
+      || config.trust_require_ocsp === true || config.trust_require_crl === true;
+    if (!needSigner) return null;
+    const leaf = signerPem ? parsePemCertificates(signerPem)[0] : undefined;
+    if (!leaf) return 'no signer certificate in the signature';
+    const caChecked = typeof config.trust_ca_pem === 'string' && config.trust_ca_pem.trim()
+      ? parsePemCertificatesChecked(config.trust_ca_pem) : null;
+    const intChecked = typeof config.trust_intermediate_pem === 'string' && config.trust_intermediate_pem.trim()
+      ? parsePemCertificatesChecked(config.trust_intermediate_pem) : null;
+    if ([caChecked, intChecked].some((c) => c !== null
+        && (c.invalidBlocks > 0 || c.strayText || c.certificates.length === 0))) {
+      return 'a configured certificate bundle cannot be read';
+    }
+    const roots = caChecked?.certificates ?? [];
+    const intermediates = intChecked?.certificates ?? [];
+    if (config.trust_require_chain === true) {
+      const verdict = verifyCertificateChain(leaf, intermediates, roots);
+      if (!verdict.verified) return `chain: ${verdict.detail}`;
+    }
+    const issuer = [...intermediates, ...roots].find((c) => c.subject === leaf.issuer);
+    if (config.trust_require_ocsp === true) {
+      if (typeof config.trust_ocsp_url !== 'string') return 'OCSP is required but no responder URL is entered';
+      if (!issuer) return 'OCSP issuer certificate is not in the configured bundle';
+      const bad = await checkWebhookUrl(config.trust_ocsp_url);
+      if (bad) return `OCSP URL refused: ${bad}`;
+      try {
+        const res = await this.pinnedFetch(config.trust_ocsp_url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/ocsp-request', ...basic(secrets.ocspUsername, secrets.ocspPassword) },
+          body: buildOcspRequest(leaf, issuer),
+          signal: AbortSignal.timeout(15_000), redirect: 'error',
+        });
+        if (!res.ok) return `OCSP responder answered ${res.status}`;
+        const verdict = parseOcspResponse(Buffer.from(await res.arrayBuffer()));
+        if (!verdict.ok) return verdict.detail;
+      } catch { return 'OCSP request failed'; }
+    }
+    if (config.trust_require_crl === true) {
+      if (typeof config.trust_crl_url !== 'string') return 'CRL is required but no CRL URL is entered';
+      const ca = issuer ?? roots[0];
+      if (!ca) return 'CRL verification needs the CA bundle';
+      const bad = await checkWebhookUrl(config.trust_crl_url);
+      if (bad) return `CRL URL refused: ${bad}`;
+      try {
+        const res = await this.pinnedFetch(config.trust_crl_url, {
+          method: 'GET', signal: AbortSignal.timeout(15_000), redirect: 'error',
+        });
+        if (!res.ok) return `CRL endpoint answered ${res.status}`;
+        const verdict = parseCrl(Buffer.from(await res.arrayBuffer()), ca);
+        if (!verdict.ok) return verdict.detail;
+        const serial = leaf.serialNumber.toUpperCase().replace(/^0+/, '');
+        if (verdict.revoked_serials.some((r) => r.replace(/^0+/, '') === serial)) {
+          return 'signer certificate is revoked on the CRL';
+        }
+        if (verdict.next_update) {
+          const m = /^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z$/.exec(verdict.next_update)
+            ?? /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z$/.exec(verdict.next_update);
+          if (m) {
+            const year = m[1]!.length === 2 ? 2000 + Number(m[1]) : Number(m[1]);
+            const next = Date.UTC(year, Number(m[2]) - 1, Number(m[3]),
+              Number(m[4]), Number(m[5]), Number(m[6]));
+            if (next <= Date.now()) return 'CRL is out of date (nextUpdate passed)';
+          }
+        }
+      } catch { return 'CRL request failed'; }
+    }
+    return null;
+  }
+
   /** Downloads the signed copy through the envelope adapter and lands it once (12314). */
   private async landSignedCopy(envelopeId: string, externalId: string): Promise<Json> {
     const adapter = await this.esignAdapterConfig(envelopeId, 'esign_callback');
@@ -966,36 +1205,63 @@ export class ExternalIntegrationsService {
       return { landing_status: 'pending', landing_error: got.error };
     }
     const sha256 = createHash('sha256').update(got.bytes).digest('hex');
-    // Assurance 3 may be claimed only after cryptographic PAdES verification of the
-    // downloaded bytes; the result is frozen on the envelope by esign_land.
-    const pades = verifyPadesSignature(got.bytes);
-    // When the admin requires chain trust, PAdES crypto alone is not enough:
-    // the signer certificate must chain to the entered CA bundle (fail closed).
-    let chainDetail = '';
-    if (pades.verified && adapter.config.trust_require_chain === true) {
-      const roots = typeof adapter.config.trust_ca_pem === 'string' ? parsePemCertificates(adapter.config.trust_ca_pem) : [];
-      const intermediates = typeof adapter.config.trust_intermediate_pem === 'string' ? parsePemCertificates(adapter.config.trust_intermediate_pem) : [];
-      const signerPem = (pades as { signer_certificate_pem?: string }).signer_certificate_pem;
-      const leaf = signerPem ? parsePemCertificates(signerPem)[0] : undefined;
-      const verdict = leaf ? verifyCertificateChain(leaf, intermediates, roots) : { verified: false, detail: 'no signer certificate in the PAdES signature' };
-      chainDetail = `; chain: ${verdict.detail}`;
-      if (!verdict.verified) {
-        return this.doorJob(Prisma.sql`SELECT esign_land(${envelopeId}::uuid,
-          ${JSON.stringify({
-            storage_key: `esign/${envelopeId}/signed.pdf`, original_name: 'signed.pdf',
-            mime_type: got.contentType ?? 'application/pdf', size_bytes: got.bytes.length, sha256,
-            ext: 'pdf', pdf_crypto_verified: false, pdf_crypto_detail: `${pades.detail}${chainDetail}`,
-          })}::jsonb) AS r`, 'esign_callback');
+    const config = adapter.config;
+    const anyRequire = ['trust_require_chain', 'trust_require_timestamp',
+      'trust_require_ocsp', 'trust_require_crl'].some((k) => config[k] === true);
+    const isPdf = got.bytes.subarray(0, 5).toString('latin1') === '%PDF-';
+    // PAdES for a signed PDF, CAdES (attached CMS) for a .p7s signed copy: the
+    // admin switch for that format decides whether crypto verification runs,
+    // and a required trust check can never be satisfied by a switched-off
+    // verifier (fail closed, landing stays pending for a Settings fix).
+    let verified = false;
+    let detail: string;
+    let signerPem: string | undefined;
+    let hasTimestamp = false;
+    if (isPdf) {
+      if (config.trust_pades_enabled === false) {
+        if (anyRequire) {
+          return { landing_status: 'pending', landing_error: 'PAdES verification is off in settings but trust requirements are set' };
+        }
+        detail = 'PAdES verification off in settings; landed without crypto verification';
+      } else {
+        const pades = verifyPadesSignature(got.bytes);
+        verified = pades.verified;
+        detail = pades.detail;
+        signerPem = pades.signer_certificate_pem;
+        hasTimestamp = pades.verified;
       }
+    } else if (config.trust_cades_enabled === false) {
+      if (anyRequire) {
+        return { landing_status: 'pending', landing_error: 'CAdES verification is off in settings but trust requirements are set' };
+      }
+      detail = 'CAdES verification off in settings; landed without crypto verification';
+    } else {
+      const cades = verifyCadesAttached(got.bytes, {
+        requireTimestamp: config.trust_require_timestamp === true,
+      });
+      verified = cades.verified;
+      detail = cades.detail;
+      signerPem = cades.signer_certificate_pem;
+      hasTimestamp = cades.has_timestamp === true;
+    }
+    if (anyRequire) {
+      if (!verified) {
+        return { landing_status: 'pending', landing_error: `trust requirements are set but the signature did not verify: ${detail}` };
+      }
+      const trustError = await this.trustLandingError(config, adapter.secret, signerPem, hasTimestamp);
+      if (trustError) return { landing_status: 'pending', landing_error: trustError };
+      detail = `${detail}; trust requirements enforced (chain/timestamp/OCSP/CRL as set)`;
     }
     // Deterministic key: a retried landing overwrites the same object, never orphans.
-    const key = `esign/${envelopeId}/signed.pdf`;
+    const ext = isPdf ? 'pdf' : 'p7s';
+    const key = `esign/${envelopeId}/signed.${ext}`;
     await this.storage.store.put(key, got.bytes);
     return this.doorJob(Prisma.sql`SELECT esign_land(${envelopeId}::uuid,
       ${JSON.stringify({
-        storage_key: key, original_name: 'signed.pdf', mime_type: got.contentType ?? 'application/pdf',
-        size_bytes: got.bytes.length, sha256, ext: 'pdf',
-        pdf_crypto_verified: pades.verified, pdf_crypto_detail: `${pades.detail}${chainDetail}`,
+        storage_key: key, original_name: `signed.${ext}`,
+        mime_type: got.contentType ?? (isPdf ? 'application/pdf' : 'application/pkcs7-signature'),
+        size_bytes: got.bytes.length, sha256, ext,
+        pdf_crypto_verified: verified, pdf_crypto_detail: detail,
       })}::jsonb) AS r`, 'esign_callback');
   }
 
@@ -1095,6 +1361,10 @@ export class ExternalIntegrationsService {
 
   async saveEsignAdapter(raw: unknown): Promise<Json> {
     const b = parse(adapterBody, raw);
+    // Same trust gate as the global setting, on the merged config the adapter
+    // will actually run with (adapter values over the global setting).
+    const global = await this.setting('esign');
+    this.validateTrustConfig({ ...global.config, ...(b.config as Json) }, b.enabled);
     const enc = b.secret
       ? encryptSecret(this.encKey(), 'ext:esign:adapter', Buffer.from(b.secret, 'utf8')) : null;
     const payload = {

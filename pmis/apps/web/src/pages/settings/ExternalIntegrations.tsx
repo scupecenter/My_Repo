@@ -2,8 +2,9 @@ import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  useEsignAdapters, useEsignPolicies, useEsignTestSend, useEsignTests, useExternalIntegrations,
-  useSaveEsignAdapter, useSaveEsignPolicy, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify,
+  useDeleteExternalIntegration, useEsignAdapters, useEsignPolicies, useEsignTestSend, useEsignTests,
+  useExternalIntegrations, useSaveEsignAdapter, useSaveEsignPolicy, useSaveExternalIntegration,
+  useTeamsMessages, useTeamsNotify,
   type EsignAdapter, type EsignPolicy, type EsignTestRun, type ExtIntegrationSetting,
 } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -60,6 +61,8 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const { t } = useTranslation();
   const toast = useToast();
   const save = useSaveExternalIntegration();
+  const remove = useDeleteExternalIntegration();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [enabled, setEnabled] = useState(item.enabled);
   const [config, setConfig] = useState<Record<string, unknown>>(item.config);
   const [secret, setSecret] = useState('');
@@ -126,10 +129,25 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           )}
         </label>
       </div>
-      <div className="mt-3 flex justify-end">
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2">
+          <button className="btn" disabled={remove.isPending} data-testid={`extint-delete-${item.kind}`}
+            onClick={() => setDeleteOpen(true)}>{t('extint.delete')}</button>
+          <span className="text-xs text-mute">{t('extint.delete_hint')}</span>
+        </span>
         <button className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
       {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
+      {remove.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(remove.error, t)}</p>}
+      <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.delete')} testid={`extint-delete-confirm-${item.kind}`} onSubmit={async (reason) => {
+        await remove.mutateAsync({ kind: item.kind, reason });
+        toast(t('settings.audited'));
+        setEnabled(false);
+        setConfig({});
+        setSecret('');
+        setClearSecret(false);
+        setDeleteOpen(false);
+      }} />
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} testid={`extint-save-${item.kind}`} onSubmit={async (reason) => {
         await save.mutateAsync({ kind: item.kind, enabled, config, secret: secret || undefined, clear_secret: clearSecret || undefined, reason });
         toast(t('settings.audited'));
@@ -235,6 +253,7 @@ function EsignActivity({ ar }: { ar: boolean }) {
   const saveAdapter = useSaveEsignAdapter();
   const savePolicy = useSaveEsignPolicy();
   const [pending, setPending] = useState<null | { title: string; run: (reason: string) => Promise<unknown> }>(null);
+  const [lastTest, setLastTest] = useState<EsignTestRun | null>(null);
   if (!tests.data || !adapters.data || !policies.data) {
     return <QueryFallback queries={[tests, adapters, policies]} testid="esign-loading" />;
   }
@@ -247,11 +266,26 @@ function EsignActivity({ ar }: { ar: boolean }) {
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold">{t('extint.kind_esign')}</h3>
         <button className="btn" disabled={testSend.isPending}
-          onClick={() => ask(t('extint.test_send'), (reason) => testSend.mutateAsync({ reason }))}>
+          onClick={() => ask(t('extint.test_send'), async (reason) => {
+            setLastTest(await testSend.mutateAsync({ reason }));
+          })}>
           {t('extint.test_send')}
         </button>
       </div>
       <p className="text-sm text-mute">{t('extint.test_send_hint')}</p>
+      {lastTest?.trust_checks && (
+        <div data-testid="extint-trust-checks">
+          <h4 className="mt-4 font-semibold">{t('extint.trust_checks')}</h4>
+          <ul className="mt-2 divide-y divide-border">
+            {lastTest.trust_checks.map((c) => (
+              <li key={c.service} className="py-2 text-sm">
+                <span className="font-medium">{c.service}</span>
+                <span className="text-mute"> · {c.ok ? t('extint.test_ok') : t('extint.test_failed')} · {c.detail}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <h4 className="mt-4 font-semibold">{t('extint.adapter')}</h4>
       {adapterRows.length === 0 ? <p className="text-sm text-mute">{t('extint.desc_esign')}</p> : (
         <ul className="mt-2 divide-y divide-border">

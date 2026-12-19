@@ -23,6 +23,12 @@ export class ExternalSettingsController {
     return this.svc.saveSetting(kind, body);
   }
 
+  @Delete(':kind')
+  @HttpCode(200)
+  remove(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.deleteSetting(kind, body);
+  }
+
   @Post(':kind/sync/links')
   saveLink(@Param('kind') kind: string, @Body() body: unknown) {
     return this.svc.saveLink(kind, body);

@@ -106,7 +106,8 @@ CREATE OR REPLACE FUNCTION public.esign_test_record(p_json jsonb, p_reason text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE row public.esign_test_runs%ROWTYPE;
 BEGIN
-  PERFORM public.ext_require_enabled('esign');
+  -- No ext_require_enabled: the connection test runs before activation (off,
+  -- entered data probed as stored) and after it; write right + reason gate it.
   PERFORM public.ext_require_write();
   PERFORM public.calc_require_reason(p_reason);
   IF COALESCE(p_json->>'provider', '') NOT IN ('docusign', 'dropbox_sign', 'generic') THEN

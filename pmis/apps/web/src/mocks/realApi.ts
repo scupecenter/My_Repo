@@ -1889,6 +1889,7 @@ export const REAL_API_AUTH_USERS = [
   // FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296; apps/api: integrations): external integration settings, SCIM provisioning, e-signature, sync webhooks and releases.
   ['get', '/settings/integrations/external'],
   ['put', '/settings/integrations/external/:kind'],
+  ['delete', '/settings/integrations/external/:kind'],
   ['post', '/settings/integrations/external/:kind/sync/links'],
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],

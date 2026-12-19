@@ -345,10 +345,25 @@ export function verifyPadesSignature(pdf: Buffer): { verified: boolean; detail: 
  * registry or engine is created: verification fails closed with a reason.
  */
 export function parsePemCertificates(pem: string): X509Certificate[] {
+  return parsePemCertificatesChecked(pem).certificates;
+}
+
+/**
+ * Strict PEM bundle reading for activation: every certificate block must parse
+ * and nothing but whitespace may sit outside the blocks. An unreadable block is
+ * reported, never silently skipped, so a broken CA bundle cannot pass the
+ * activation gate and fail only later at landing time.
+ */
+export function parsePemCertificatesChecked(pem: string):
+    { certificates: X509Certificate[]; invalidBlocks: number; strayText: boolean } {
   const blocks = pem.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) ?? [];
-  const out: X509Certificate[] = [];
-  for (const b of blocks) { try { out.push(new X509Certificate(b)); } catch { /* skip unreadable block */ } }
-  return out;
+  const certificates: X509Certificate[] = [];
+  let invalidBlocks = 0;
+  for (const b of blocks) {
+    try { certificates.push(new X509Certificate(b)); } catch { invalidBlocks++; }
+  }
+  const residue = pem.replace(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g, '');
+  return { certificates, invalidBlocks, strayText: residue.trim().length > 0 };
 }
 export interface ChainVerdict { verified: boolean; detail: string; leaf_subject?: string; leaf_issuer?: string; fingerprint256?: string; not_after?: string }
 export function verifyCertificateChain(
@@ -521,6 +536,72 @@ export function verifyCadesSignature(
   return fail('no signer verified');
 }
 
+/**
+ * CAdES with the signed data attached (encapContentInfo carries the eContent):
+ * the content is extracted and verified through the same detached path, so a
+ * provider that returns a .p7s signed copy lands only when its CMS signature
+ * really verifies over the attached bytes.
+ */
+export function verifyCadesAttached(
+  cms: Buffer, opts: { requireTimestamp?: boolean } = {},
+): { verified: boolean; detail: string; signer_certificate_pem?: string; has_timestamp?: boolean } {
+  const fail = (detail: string) => ({ verified: false, detail });
+  const root = derNode(cms, 0);
+  if (!root || root.tag !== 0x30) return fail('CAdES signature is not DER');
+  const rootKids = derChildren(cms, root);
+  if (!rootKids || rootKids.length !== 2 || oidText(cms, rootKids[0]!) !== OID.signedData) {
+    return fail('CAdES signature is not SignedData');
+  }
+  const signedData = derChildren(cms, rootKids[1]!)?.[0];
+  const sd = signedData ? derChildren(cms, signedData) : null;
+  if (!sd || sd.length < 4) return fail('malformed CAdES SignedData');
+  const encap = derChildren(cms, sd[2]!);
+  const eContent = encap?.[1];
+  if (!eContent || eContent.tag !== 0xa0) return fail('CAdES signature carries no attached content');
+  const octet = derChildren(cms, eContent)?.[0];
+  if (!octet || octet.tag !== 0x04) return fail('malformed CAdES attached content');
+  const data = cms.subarray(octet.start + octet.headerLen, octet.end);
+  return verifyCadesSignature(Buffer.from(data), cms, opts);
+}
+
+/**
+ * Trust engine self-test vectors (test CA, no trust is placed in them and no
+ * private key is embedded): a detached CAdES signature over the probe text and
+ * a PAdES signed PDF. The activation test runs the real verifiers over these
+ * bytes and over tampered copies, so the pades/cades checks are cryptographic
+ * results, never a fixed ok flag.
+ */
+const TRUST_SELF_TEST_PROBE = 'trust-engine-self-test';
+const TRUST_SELF_TEST_CADES_B64 = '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';
+const TRUST_SELF_TEST_PADES_B64 = 'JVBERi0xLjcKMSAwIG9iago8PCAvVHlwZSAvU2lnIC9GaWx0ZXIgL0Fkb2JlLlBQS0xpdGUgL1N1YkZpbHRlciAvRVRTSS5DQWRFUy5kZXRhY2hlZCAvQnl0ZVJhbmdlIFswMDAwMDAwMDAwIDAwMDAwMDAxNTQgMDAwMDAwNDMwMyAwMDAwMDAwMDQzXSAvQ29udGVudHMgPDMwODIwODE2MDYwOTJhODY0ODg2ZjcwZDAxMDcwMmEwODIwODA3MzA4MjA4MDMwMjAxMDEzMTBmMzAwZDA2MDk2MDg2NDgwMTY1MDMwNDAyMDEwNTAwMzAwYjA2MDkyYTg2NDg4NmY3MGQwMTA3MDFhMDgyMDVlODMwODIwMmM1MzA4MjAxYWQwMjE0NmUzMzNjODk5NTkyM2NhOGQyN2I3NmE3ZTYyMGY1ZjQ1MGJiZmQyZjMwMGQwNjA5MmE4NjQ4ODZmNzBkMDEwMTBiMDUwMDMwMWQzMTFiMzAxOTA2MDM1NTA0MDMwYzEyNTQ3Mjc1NzM3NDIwNTM2NTZjNjYyZDU0NjU3Mzc0MjA0MzQxMzAxZTE3MGQzMjM2MzEzMjMxMzkzMTM0MzUzMjMwMzU1YTE3MGQzMzM2MzEzMjMxMzYzMTM0MzUzMjMwMzU1YTMwMjEzMTFmMzAxZDA2MDM1NTA0MDMwYzE2NTQ3Mjc1NzM3NDIwNTM2NTZjNjYyZDU0NjU3Mzc0MjA1MzY5Njc2ZTY1NzIzMDgyMDEyMjMwMGQwNjA5MmE4NjQ4ODZmNzBkMDEwMTAxMDUwMDAzODIwMTBmMDAzMDgyMDEwYTAyODIwMTAxMDBjY2U5ODYwNDI0ZmRjNDIxYzQ1NzRhMzczZmNmNDM0OTA0NTg5NGZlMGJhZDY5YzliOTNhNDkxMjM0NTE4NTY3MmI3ODdkNjk1ZjljY2NmNGFkYzYyYzU4YWI2NjI3MWUwODA2MjlhYTBlY2M2NjBkMWRkNzY5NzcwYTVkN2QxM2E0NGM3ZGViNDM2OGQzYzYxMzk5NjM2YTVjOWQyYjY2ODgwNjI0OGQ4NDFmYmVhZTYwOTc1MDFkMjY0YTU3OTZjYWE2NjYyMDcwZWE4N2YyZTYxNmQ1N2VkYzU2MTgzZmU5ZTcxNDYzZTI1YmIxNDExMDQzZjE4NTEwOTRiZTgxYmRmMGMyYWUzN2Y3NGZkOWJjNmIwZjU3M2E4ZDYyY2FhN2MzYjMyYmE2OTA5YmJkNTQxOWM1NDBkNjQ0M2MzN2VkMzk4NTMwZjhmOWE1YTZmMWFmYTUwNmY3OGQ0OGNlYzlkNGFmODBlODI2ZjhmYzNjYjMyMjIyYzQ3N2MwNWUxMzYxNjNmNjc4NzY5NTc4ODhkY2NhMjdkNGMwYWVkY2U0NzkyYmVjMzkyNWQ4NDQ3MmVlOGE2MDQyYjlmNmQ0YWU3NWFmMDQyOTgyZGJjNTA1M2EwMzFmOWM5Y2U5NTdjYTdiN2YwMWRhYzU2YzNiYzViOTg5ZmM1YjQ3YTk2NTAyMDMwMTAwMDEzMDBkMDYwOTJhODY0ODg2ZjcwZDAxMDEwYjA1MDAwMzgyMDEwMTAwNjNiYWE2MzcxNjljNTc4ZGFiNGMyOWRmYmJkZjUxNzA2MTkxMzEwNWFlMWE4MTAzNjc2MzhkYTRkMzk0OTQ4YWZmNGIxODMzMDI5NjA3NjE4NjU3ODUxODBmNzZkODg4Mzg3YzVjZDExNzJhMDFkZTg4YzEyYTMxYWU3N2ZmYTMxNDk1ZTUwZmQ4Zjk3YjVjZWNkM2MwMmU4OTI3NjViYjU3MGI1NDJlNzJlOTA4YmUyZGVlMmE0MTA0MDQ2ZGJkMDRlOWVlN2QwZWQyZDg5NzFiMTRiMzZhYzMwMjJmN2EwY2Q0YTU3Y2VjMTJhODhhYmI2ZGMxMjM4YTYxZDAzMjBjYjliODc2MzY0ZmYxOTk4MDgyMDBjNDk5YWZlYWZjOWQzZDE0YWExNzQ0YjI2YWJmMjhhYjkzNzZiZGRiZjc3OTI3ZmY2MjYyZGM1ZWViYzUyNTE1ZTMxYjMwOGYwOTY4ZDU3OTdmNWIxMTE4ZjVjMzRmNzgyMTA3YTQ5YTE4NWViYjg4MmM0MmVmYTkyOGJiYjdlMGI4OTY5MzM5MDYwNzEzZjBlZTUwODcwMWRkNGYwYWEyYTU2ZDExNmQxYTEzZTViZTdiMjlhNWRhYmNmMTkxY2M4NGRjYTBmMDUyNTUzMjFkMmI0MTQ5M2RlMjViNDdmMWRlMTg0NDMwOTEzMDgyMDMxYjMwODIwMjAzYTAwMzAyMDEwMjAyMTQyYmI5MTZlNmI4ZDUyOWExMTk5ODMwNjI1N2Q1YjZlNGUzZjAxZTQyMzAwZDA2MDkyYTg2NDg4NmY3MGQwMTAxMGIwNTAwMzAxZDMxMWIzMDE5MDYwMzU1MDQwMzBjMTI1NDcyNzU3Mzc0MjA1MzY1NmM2NjJkNTQ2NTczNzQyMDQzNDEzMDFlMTcwZDMyMzYzMTMyMzEzOTMxMzQzNTMyMzAzNDVhMTcwZDMzMzYzMTMyMzEzNjMxMzQzNTMyMzAzNDVhMzAxZDMxMWIzMDE5MDYwMzU1MDQwMzBjMTI1NDcyNzU3Mzc0MjA1MzY1NmM2NjJkNTQ2NTczNzQyMDQzNDEzMDgyMDEyMjMwMGQwNjA5MmE4NjQ4ODZmNzBkMDEwMTAxMDUwMDAzODIwMTBmMDAzMDgyMDEwYTAyODIwMTAxMDA5ZTMwNjRlZTFkNDMxZDQ0OTYxOTRhOTg2N2JjNWYyYTcyMzdhMTdiMDE0YTJjOGI5ZjMyMDkwNDQ3NjA4MWEwOWY1M2M0NjBlNzgzMjJhZThmMDY2YjUzMzJiZWIxM2ExZTM1MGZkMjRmZjY3OTA5ODc0Njg3MGY2MTg1MTM4YjAyNjJjOTMxYzM4MDNkNzM0YmQ1NWU4ZjgwMGZhYzgzODJhMGE2ZWUyMWNhM2NiZWUwM2IwZWM1ZDEzNmVkYzJlMjdhOTgwYjgxOTIyMGJkMmFlZjI0OGY0N2NmZGE0MjIzNzJhNDcxMDU3MGNlMDVhYWIxMmU1Yzg1NjM5YWExZTYyMTNjNTY0YzM5NmU3Zjk2YTQxZGY3OWFiMDY3YmVhNWQwZWZlYTI0YTNhY2Y5YTljOTYzN2YxNjZjZjk4ZmNhYjVkMjFiODAzMDhiZGY1YmRlYWI0ZDUwYThkNWRkZmViMTA0YTRjOTgzMWNlZGYwZWM2MmJmMDgzODRiNmY0MzFiYzMzZTQxZTEyMWY5OGY4MDA2NDcxMWI2N2Q5MGRkODEwOWY2N2U0YjY4MDNiNjNhMDY2MjkzYTAzMTBmYjRkODkxYzgyMTdjOWU0OWNmNGY2NDRmYmY3N2NlNmZmZmY1NGYzMWQzNmE0NWI0M2Q1YmRjYWRjZTMwOGVhMTAyMDMwMTAwMDFhMzUzMzA1MTMwMWQwNjAzNTUxZDBlMDQxNjA0MTQ3ZWZmZTI2ZmYxYTY1OWU0ZDkxZWFjNzZmODBkYzFkNmNhMzQ4MzY2MzAxZjA2MDM1NTFkMjMwNDE4MzAxNjgwMTQ3ZWZmZTI2ZmYxYTY1OWU0ZDkxZWFjNzZmODBkYzFkNmNhMzQ4MzY2MzAwZjA2MDM1NTFkMTMwMTAxZmYwNDA1MzAwMzAxMDFmZjMwMGQwNjA5MmE4NjQ4ODZmNzBkMDEwMTBiMDUwMDAzODIwMTAxMDA4OGNlOWYzZDU4ZjU3ZGIyYWQxM2M1NmQ1ZWQ2MTI4MzBmOTBkYjIwZjZhNzc1MTUwOWE0YTAwNmZiZTAxZjYxMWZlZGRmM2I1NWFmZGM1NjMzZjA4N2M4MzE0NDZiYmZjM2U4YTlkNTc5MjViNTkxZDllYTcwNTIzNDEyZWExNDVmOGExZTI2NGFiYWU0MzUxM2QzNWFmYjViZmY4ZDEwYzlhMTcyMWZmYzM2ODNlNTIyZmU5M2RhOTU5NWQ5NzY0MzQ5NjY4OWU3MGVhZWI0MTAwNTMzMGQ2M2IzYzMwYWI0ZjcwOTY5ZmM2ZjM0YzlmYzIxYTlmMDFiNGQ1MDNmZWU3ZTAwZDk1ODRjZDczMTA5OWRlMmE1MjU0NjczNWI0ZGE1MTE0NjRhNmVlMjM2MTQ0YTA3YmQ0YmE3YWNlNDRmZjAxYjIxMjU2NTdlODgzNWFkODI5MzMwZTQ5NDhlNjMzYzQyN2Q5ZDgxMTBjZWNiN2M2ZjdiM2EzZWY3YjU5Mzg3NzVkNWE0YTg0ZWI5NzhmNDgyMjI1ZWViYWY5OGIzOWFlZTU2OWY4NDFjYjZhMWUyYTUyNDg1YzE1OGVjNTM0ZWM2YjFkNDBiYTU0YTkyYjVjYmU0ZDUwNmQyMmVkMDI4YmUzZDA2ZDIwN2EwMjZiMmQwN2UzZDBjNzBmNDMxODIwMWYyMzA4MjAxZWUwMjAxMDEzMDM1MzAxZDMxMWIzMDE5MDYwMzU1MDQwMzBjMTI1NDcyNzU3Mzc0MjA1MzY1NmM2NjJkNTQ2NTczNzQyMDQzNDEwMjE0NmUzMzNjODk5NTkyM2NhOGQyN2I3NmE3ZTYyMGY1ZjQ1MGJiZmQyZjMwMGQwNjA5NjA4NjQ4MDE2NTAzMDQwMjAxMDUwMGEwNjkzMDE4MDYwOTJhODY0ODg2ZjcwZDAxMDkwMzMxMGIwNjA5MmE4NjQ4ODZmNzBkMDEwNzAxMzAxYzA2MDkyYTg2NDg4NmY3MGQwMTA5MDUzMTBmMTcwZDMyMzYzMTMyMzEzOTMwMzAzMDMwMzAzMDVhMzAyZjA2MDkyYTg2NDg4NmY3MGQwMTA5MDQzMTIyMDQyMGRhNDcyMzNmMjAyZmY0OThkZmQ4NTZkNzkwZjVmODdhNjRiZDA4OGE0Y2EwNjZmM2U2ZjhiZjJkZDQ2ZWMyMzEzMDBkMDYwOTJhODY0ODg2ZjcwZDAxMDEwMTA1MDAwNDgyMDEwMDZkMGZlOWZmNDYzOTYyYzEyYWJiYWY0Nzg5ZWRiOTY3M2ViYjY5MmFhM2NiNzMwOTBlNWFiYmZjZjE5ZDQzOTU0M2ZjN2JlODJhZjgzODA5OWNhYWIyY2U1OTBmYTQ5ZTNiYTJmMmI0ZDBjOTY4ZmViNjk1ZDcxY2RlZTk2ZmJkNmU3MjJiMjUxYjVmNjMwN2Q0NWM4ZGU4MjgyMzg0MWVkYTJlMmFiNzlkZjQ3MWQ2ZWQ4ZDk2OGE5NmY3ODczYTAwYTRjZTVmMDFiMzI2YzQwNzBkYjkzNDI2NTJkNzQ1OTJjMGViN2E2MGIxZjM2ZWM3N2Q2YzhkNjg5ODIwM2E1NjVkNzYxYTdkYmU0MDZmYTFmOTJiYWNiMjdiMjllYWM0NmM1YzJiOWJjNjBkZmIzYjBkZWM4ZWJhZWRjMTExZDQ2ZjRjNjczOTBlYzdiMmRiMjQ1OWE2NzM0NWZlYTE0NjBlYmRlNTdiZDc2MDVmZmVlYWI5MjI2YjMxMWZkOTBlNTk5N2RjNjBkYjliZjI2YTUwYWRlMDBiNDNjNmM0ZTNkZDAzZTEyOTQ5NmVkMGFmYmI1YzczZGUyNGYxNTRkZTM3M2M0ZTA4YzM0ZjAyMThmZGU5ODBkYjU3N2Y0OGU4OGQ5MzcxOTcwNjk1ZWMzY2M1YzM3MWU0MjNkMWVkYTEyNTMwMjMwNjBiMmE4NjQ4ODZmNzBkMDEwOTEwMDIwZTMxMTQzMDEyMDYwOTJhODY0ODg2ZjcwZDAxMDcwMmEwMDUzMDAzMDIwMTAxPiA+PgplbmRvYmoKdHJhaWxlcgo8PCAvUm9vdCAxIDAgUiA+PgolJUVPRgo=';
+export function runTrustEngineSelfTest(): {
+  pades: { ok: boolean; detail: string };
+  cades: { ok: boolean; detail: string };
+} {
+  const cms = Buffer.from(TRUST_SELF_TEST_CADES_B64, 'base64');
+  const good = verifyCadesSignature(Buffer.from(TRUST_SELF_TEST_PROBE, 'utf8'), cms);
+  const tampered = verifyCadesSignature(Buffer.from(`${TRUST_SELF_TEST_PROBE}-tampered`, 'utf8'), cms);
+  const pdf = Buffer.from(TRUST_SELF_TEST_PADES_B64, 'base64');
+  const pdfGood = verifyPadesSignature(pdf);
+  const pdfTampered = Buffer.from(pdf);
+  pdfTampered[10] = (pdfTampered[10] ?? 0) ^ 1;
+  const pdfBad = verifyPadesSignature(pdfTampered);
+  return {
+    cades: {
+      ok: good.verified && !tampered.verified,
+      detail: good.verified && !tampered.verified
+        ? 'detached CMS signature verified over the self-test probe; tampered data refused'
+        : `self-test failed: ${good.detail} / tampered: ${tampered.detail}`,
+    },
+    pades: {
+      ok: pdfGood.verified && !pdfBad.verified,
+      detail: pdfGood.verified && !pdfBad.verified
+        ? 'PAdES ByteRange/CMS signature verified on the self-test PDF; tampered copy refused'
+        : `self-test failed: ${pdfGood.detail} / tampered: ${pdfBad.detail}`,
+    },
+  };
+}
+
 /** OCSPRequest (RFC 6960) for one certificate issued by the configured CA. */
 export function buildOcspRequest(leaf: X509Certificate, issuer: X509Certificate): Buffer {
   // SHA-256 CertID (RFC 6960 allows any hash algorithm; SHA-1 is not used).
@@ -557,12 +638,31 @@ export function parseOcspResponse(buf: Buffer): { ok: boolean; detail: string; s
   if (!statusNode || statusNode.tag !== 0x0a) return { ok: false, detail: 'malformed OCSP response' };
   const status = buf[statusNode.start + statusNode.headerLen] ?? -1;
   if (status !== 0) return { ok: false, detail: `OCSP responder refused (status ${status})` };
-  const text = buf.toString('latin1');
-  void text;
-  // BasicOCSPResponse singleExtensions/status is inside [0]; a revoked cert
-  // carries a [1] revokedInfo in SingleResponse. Presence is reported, the
-  // caller treats revoked/unknown as fail-closed when OCSP is required.
-  return { ok: true, detail: 'OCSP responder answered successful', status: 'successful' };
+  // OCSPResponse: responseStatus, [0] EXPLICIT ResponseBytes OPTIONAL.
+  // ResponseBytes: responseType OID (id-pkix-ocsp-basic), response OCTET STRING
+  // holding BasicOCSPResponse: tbsResponseData, signatureAlgorithm, signature.
+  // ResponseData: version [0] EXPLICIT OPTIONAL, responderID, producedAt,
+  // responses SEQUENCE OF SingleResponse. SingleResponse certStatus is
+  // good [0] IMPLICIT NULL, revoked [1] IMPLICIT, unknown [2] IMPLICIT.
+  const responseBytes = kids?.[1] && kids[1].tag === 0xa0 ? derChildren(buf, kids[1])?.[0] : undefined;
+  const rbKids = responseBytes ? derChildren(buf, responseBytes) : null;
+  const octet = rbKids?.[1];
+  if (!octet || octet.tag !== 0x04) return { ok: false, detail: 'OCSP response carries no BasicOCSPResponse' };
+  const basic = buf.subarray(octet.start + octet.headerLen, octet.end);
+  const basicRoot = derNode(basic, 0);
+  const basicKids = basicRoot ? derChildren(basic, basicRoot) : null;
+  const tbs = basicKids?.[0] ? derChildren(basic, basicKids[0]) : null;
+  if (!tbs || tbs.length < 3) return { ok: false, detail: 'malformed BasicOCSPResponse' };
+  let i = tbs[0]!.tag === 0xa0 ? 1 : 0;
+  i += 2; // responderID, producedAt
+  const singles = tbs[i] ? derChildren(basic, tbs[i]!) : null;
+  const single = singles?.[0] ? derChildren(basic, singles[0]) : null;
+  const certStatus = single?.[1];
+  if (!certStatus) return { ok: false, detail: 'OCSP response carries no certificate status' };
+  if (certStatus.tag === 0x80) return { ok: true, detail: 'OCSP responder answered good', status: 'good' };
+  if (certStatus.tag === 0xa1) return { ok: false, detail: 'OCSP responder answered revoked', status: 'revoked' };
+  if (certStatus.tag === 0xa2) return { ok: false, detail: 'OCSP responder answered unknown', status: 'unknown' };
+  return { ok: false, detail: 'OCSP certificate status cannot be read' };
 }
 
 /** CRL (RFC 5280) parse + issuer signature check against the configured CA. */

@@ -984,6 +984,14 @@ export const useSaveExternalIntegration = () => {
     onSettled: () => refresh(qc, 'external-integrations'),
   });
 };
+export type ExtIntegrationDeleted = { kind: string; deleted: boolean; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; adapters_cleared: number };
+export const useDeleteExternalIntegration = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationDeleted, ApiError, { kind: string; reason: string }>({
+    mutationFn: ({ kind, reason }) => api.del(`/settings/integrations/external/${kind}`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'external-integrations', 'esign-adapters'),
+  });
+};
 
 /** Team chat (migration 9619): message log + post a notification now. */
 export const useTeamsMessages = () => useQuery({ queryKey: ['teams-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/teams/messages') });
@@ -1114,7 +1122,8 @@ export const useSetPmiCommunications = () => {
 };
 
 /** E-signature provider auth + test-send (migration 12314): the test-send run and its hooks. */
-export type EsignTestRun = { id: string; provider: string; auth_mode: string; account_id: string | null; endpoint_host: string; ok: boolean; error: string | null; tested_by: string | null; created_at: string };
+export type EsignTrustCheck = { service: string; ok: boolean; detail: string };
+export type EsignTestRun = { id: string; provider: string; auth_mode: string; account_id: string | null; endpoint_host: string; ok: boolean; error: string | null; tested_by: string | null; created_at: string; enabled?: boolean; provider_check?: { ok: boolean | null; detail: string }; trust_checks?: EsignTrustCheck[] };
 export const useEsignTests = () => useQuery({ queryKey: ['esign-tests'], queryFn: () => api.get<{ items: EsignTestRun[] }>('/integrations/esign/tests') });
 /** E-sign envelope lifecycle (migration 12314): adapters, policies, verify, void/supersede. */
 export type EsignAdapter = { id: string; scope_kind: string; scope_id: string; provider: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; version: number; updated_at: string };

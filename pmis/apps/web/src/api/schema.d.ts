@@ -2356,7 +2356,7 @@ export interface paths {
          */
         put: operations["saveExternalIntegration"];
         post?: never;
-        delete?: never;
+        delete: operations["deleteExternalIntegration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -76433,6 +76433,40 @@ export interface operations {
         };
         responses: {
             /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteExternalIntegration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted (config and secret wiped, off). */
             200: {
                 headers: {
                     [name: string]: unknown;

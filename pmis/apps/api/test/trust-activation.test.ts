@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
-  buildOcspRequest, buildTimestampRequest, parseCrl, parsePemCertificates,
-  parseTimestampResponse, verifyCadesSignature, verifyCertificateChain,
+  buildOcspRequest, buildTimestampRequest, parseCrl, parseOcspResponse, parsePemCertificates,
+  parsePemCertificatesChecked, parseTimestampResponse, runTrustEngineSelfTest,
+  verifyCadesAttached, verifyCadesSignature, verifyCertificateChain,
 } from '../src/engines/document-esign';
 
 /** Trust activation crypto (quota 3): real CA/leaf/CAdES/TSA/CRL fixtures. */
@@ -55,6 +56,8 @@ BZmYyQdpfeNXxgj/fxQ9fWzAd+WvFbntWIDxmElbGvn0r+LHqQmltvLjGJ/dRmbL
 gzpFQ6kwTyAcJqA=
 -----END X509 CRL-----`;
 
+const CADES_ATTACHED_B64 = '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';
+
 describe('trust activation crypto', () => {
   it('verifies the certificate chain to the configured anchor and refuses without one', () => {
     const roots = parsePemCertificates(CA);
@@ -78,6 +81,49 @@ describe('trust activation crypto', () => {
     expect(buildTimestampRequest(hash, 7n)[0]).toBe(0x30);
     const roots = parsePemCertificates(CA);
     expect(buildOcspRequest(parsePemCertificates(LEAF)[0]!, roots[0]!)[0]).toBe(0x30);
+  });
+  it('refuses an unreadable PEM block instead of silently skipping it', () => {
+    expect(parsePemCertificatesChecked(CA).invalidBlocks).toBe(0);
+    const bad = parsePemCertificatesChecked(
+      '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----');
+    expect(bad.certificates).toHaveLength(0);
+    expect(bad.invalidBlocks).toBe(1);
+    expect(parsePemCertificatesChecked(`${CA}\njunk`).strayText).toBe(true);
+    expect(parsePemCertificatesChecked(`${CA}\n${LEAF}`).certificates).toHaveLength(2);
+  });
+  it('runs the real PAdES/CAdES engine self-test (positive and tampered-negative)', () => {
+    const selfTest = runTrustEngineSelfTest();
+    expect(selfTest.pades.ok).toBe(true);
+    expect(selfTest.cades.ok).toBe(true);
+  });
+  it('verifies attached CAdES and refuses a detached signature as attached', () => {
+    expect(verifyCadesAttached(Buffer.from(CADES_ATTACHED_B64, 'base64')).verified).toBe(true);
+    expect(verifyCadesAttached(Buffer.from(CADES_B64, 'base64')).verified).toBe(false);
+  });
+  it('reads the real OCSP certificate status (good / revoked / unknown)', () => {
+    const len = (n: number) => (n < 0x80 ? Buffer.from([n]) : Buffer.from([0x81, n]));
+    const tlv = (t: number, c: Buffer) => Buffer.concat([Buffer.from([t]), len(c.length), c]);
+    const seq = (...parts: Buffer[]) => tlv(0x30, Buffer.concat(parts));
+    const ocsp = (statusTag: number, statusContent: Buffer) => {
+      const certId = seq(
+        seq(tlv(0x06, Buffer.from([0x2b, 0x0e, 0x03, 0x02, 0x1a])), Buffer.from([5, 0])),
+        tlv(0x04, Buffer.alloc(20)), tlv(0x04, Buffer.alloc(20)), tlv(0x02, Buffer.from([1])));
+      const single = seq(certId, tlv(statusTag, statusContent),
+        tlv(0x18, Buffer.from('20261219000000Z')));
+      const tbs = seq(tlv(0xa1, Buffer.from('responder')),
+        tlv(0x18, Buffer.from('20261219000000Z')), seq(single));
+      const basic = seq(tbs,
+        seq(tlv(0x06, Buffer.from([0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b])),
+          Buffer.from([5, 0])),
+        tlv(0x03, Buffer.concat([Buffer.from([0]), Buffer.alloc(8)])));
+      const rb = seq(tlv(0x06, Buffer.from([0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x30, 0x01, 0x01])),
+        tlv(0x04, basic));
+      return seq(tlv(0x0a, Buffer.from([0])), tlv(0xa0, rb));
+    };
+    expect(parseOcspResponse(ocsp(0x80, Buffer.alloc(0)))).toMatchObject({ ok: true, status: 'good' });
+    expect(parseOcspResponse(ocsp(0xa1, seq(tlv(0x18, Buffer.from('20261219000000Z'))))))
+      .toMatchObject({ ok: false, status: 'revoked' });
+    expect(parseOcspResponse(ocsp(0xa2, Buffer.alloc(0)))).toMatchObject({ ok: false, status: 'unknown' });
   });
   it('verifies the CRL signature against the configured CA', () => {
     const verdict = parseCrl(Buffer.from(CRL), parsePemCertificates(CA)[0]!);
