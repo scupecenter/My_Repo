@@ -13,7 +13,10 @@ import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
 import { StorageService } from '../documents/storage.service';
-import { verifyPadesSignature } from '../engines/document-esign';
+import {
+  buildOcspRequest, buildTimestampRequest, parseCrl, parseOcspResponse, parsePemCertificates,
+  parseTimestampResponse, verifyCertificateChain, verifyPadesSignature,
+} from '../engines/document-esign';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
@@ -39,6 +42,21 @@ const configSchema = z.object({
   esign_void_path: z.string().trim().regex(/^\/[A-Za-z0-9/_{}-]{0,200}$/).optional(),
   esign_reminder_path: z.string().trim().regex(/^\/[A-Za-z0-9/_{}-]{0,200}$/).optional(),
   esign_webhook_tolerance_seconds: z.number().int().min(30).max(3600).optional(),
+  // Trust activation (quota 3): certificates / RFC 3161 TSA / PAdES / CAdES / OCSP / CRL.
+  // The admin enters these in Settings; TSA/responder credentials ride the one sealed
+  // secret envelope (tsa_username/tsa_password, ocsp_username/ocsp_password), never env.
+  trust_ca_pem: z.string().trim().max(20000).optional(),
+  trust_intermediate_pem: z.string().trim().max(20000).optional(),
+  trust_require_chain: z.boolean().optional(),
+  trust_tsa_url: httpsUrl.optional(),
+  trust_tsa_policy_oid: z.string().trim().regex(/^[0-9]+(\.[0-9]+)+$/).max(100).optional(),
+  trust_require_timestamp: z.boolean().optional(),
+  trust_pades_enabled: z.boolean().optional(),
+  trust_cades_enabled: z.boolean().optional(),
+  trust_ocsp_url: httpsUrl.optional(),
+  trust_require_ocsp: z.boolean().optional(),
+  trust_crl_url: httpsUrl.optional(),
+  trust_require_crl: z.boolean().optional(),
   project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
   system_name: z.string().trim().min(1).max(120).optional(),
   company_code: z.string().trim().min(1).max(60).optional(),
@@ -471,8 +489,8 @@ export class ExternalIntegrationsService {
    * (the RSA private key for the JWT grant). Same envelope idea as Team chat (migration 9619).
    * The envelope is never returned or logged.
    */
-  private esignSecrets(raw: string | null): { apiKey: string | null; oauthClientSecret: string | null; webhookSecret: string | null } {
-    if (!raw) return { apiKey: null, oauthClientSecret: null, webhookSecret: null };
+  private esignSecrets(raw: string | null): { apiKey: string | null; oauthClientSecret: string | null; webhookSecret: string | null; tsaUsername: string | null; tsaPassword: string | null; ocspUsername: string | null; ocspPassword: string | null } {
+    if (!raw) return { apiKey: null, oauthClientSecret: null, webhookSecret: null, tsaUsername: null, tsaPassword: null, ocspUsername: null, ocspPassword: null };
     try {
       const parsed: unknown = JSON.parse(raw);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
@@ -481,10 +499,14 @@ export class ExternalIntegrationsService {
           apiKey: typeof env.api_key === 'string' ? env.api_key : null,
           oauthClientSecret: typeof env.oauth_client_secret === 'string' ? env.oauth_client_secret : null,
           webhookSecret: typeof env.webhook_secret === 'string' && env.webhook_secret ? env.webhook_secret : null,
+          tsaUsername: typeof env.tsa_username === 'string' ? env.tsa_username : null,
+          tsaPassword: typeof env.tsa_password === 'string' ? env.tsa_password : null,
+          ocspUsername: typeof env.ocsp_username === 'string' ? env.ocsp_username : null,
+          ocspPassword: typeof env.ocsp_password === 'string' ? env.ocsp_password : null,
         };
       }
     } catch { /* Not JSON: the whole secret is the API key. */ }
-    return { apiKey: raw, oauthClientSecret: null, webhookSecret: null };
+    return { apiKey: raw, oauthClientSecret: null, webhookSecret: null, tsaUsername: null, tsaPassword: null, ocspUsername: null, ocspPassword: null };
   }
 
   /**
@@ -746,6 +768,95 @@ export class ExternalIntegrationsService {
    * mode, account id, endpoint host, result). No envelope is created, no document is sent, and no
    * secret or token is ever returned or logged.
    */
+
+  /**
+   * Trust activation test (quota 3): every configured trust service is probed
+   * server-side with the entered data and the sealed credentials — CA bundle
+   * parses and is in date, the RFC 3161 TSA timestamps a probe hash and the
+   * token imprint binds, OCSP answers for the CA certificate, the CRL fetches
+   * and its signature verifies against the CA. A required service that fails
+   * fails the whole test (fail closed); an unconfigured optional service is
+   * reported as off, never silently assumed.
+   */
+  private async trustActivationTest(config: Json, secret: string | null): Promise<{ ok: boolean; checks: Json[] }> {
+    const checks: Json[] = [];
+    const secrets = this.esignSecrets(secret);
+    const roots = typeof config.trust_ca_pem === 'string' ? parsePemCertificates(config.trust_ca_pem) : [];
+    const intermediates = typeof config.trust_intermediate_pem === 'string' ? parsePemCertificates(config.trust_intermediate_pem) : [];
+    const requireChain = config.trust_require_chain === true;
+    if (roots.length > 0) {
+      const expired = roots.filter((c) => new Date(c.validTo) <= new Date());
+      checks.push({ service: 'certificates', ok: expired.length === 0, detail: expired.length ? 'a configured CA certificate is expired' : `${roots.length} anchor(s), ${intermediates.length} intermediate(s) parsed`, anchors: roots.map((c) => c.subject) });
+    } else if (requireChain) checks.push({ service: 'certificates', ok: false, detail: 'chain verification is required but no CA bundle is entered' });
+    else checks.push({ service: 'certificates', ok: true, detail: 'off (no CA bundle entered)' });
+    checks.push({ service: 'pades', ok: true, detail: config.trust_pades_enabled === false ? 'off in settings' : 'ByteRange/CMS verification on landed copies' });
+    checks.push({ service: 'cades', ok: true, detail: config.trust_cades_enabled === false ? 'off in settings' : 'detached CMS verification available to the envelope engine' });
+    const basic = (u: string | null, pw: string | null) => (u && pw ? { Authorization: `Basic ${Buffer.from(`${u}:${pw}`, 'utf8').toString('base64')}` } : {});
+    if (typeof config.trust_tsa_url === 'string') {
+      const probe = createHash('sha256').update(`trust-tsa-test:${new Date().toISOString()}`).digest();
+      const bad = await checkWebhookUrl(config.trust_tsa_url);
+      if (bad) checks.push({ service: 'rfc3161_tsa', ok: false, detail: `TSA URL refused: ${bad}` });
+      else {
+        try {
+          const res = await this.pinnedFetch(config.trust_tsa_url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/timestamp-query', ...basic(secrets.tsaUsername, secrets.tsaPassword) },
+            body: buildTimestampRequest(probe, BigInt(Date.now()), typeof config.trust_tsa_policy_oid === 'string' ? config.trust_tsa_policy_oid : undefined),
+            signal: AbortSignal.timeout(15_000), redirect: 'error',
+          });
+          if (!res.ok) checks.push({ service: 'rfc3161_tsa', ok: false, detail: `TSA answered ${res.status}` });
+          else {
+            const verdict = parseTimestampResponse(Buffer.from(await res.arrayBuffer()), probe);
+            checks.push({ service: 'rfc3161_tsa', ok: verdict.verified, detail: verdict.detail, gen_time: verdict.gen_time ?? null, policy: verdict.policy ?? null });
+          }
+        } catch { checks.push({ service: 'rfc3161_tsa', ok: false, detail: 'TSA request failed' }); }
+      }
+    } else if (config.trust_require_timestamp === true) checks.push({ service: 'rfc3161_tsa', ok: false, detail: 'timestamp is required but no TSA URL is entered' });
+    else checks.push({ service: 'rfc3161_tsa', ok: true, detail: 'off (no TSA URL entered)' });
+    if (typeof config.trust_ocsp_url === 'string') {
+      if (roots.length === 0) checks.push({ service: 'ocsp', ok: false, detail: 'OCSP needs the CA bundle to build the request' });
+      else {
+        const bad = await checkWebhookUrl(config.trust_ocsp_url);
+        if (bad) checks.push({ service: 'ocsp', ok: false, detail: `OCSP URL refused: ${bad}` });
+        else {
+          try {
+            const res = await this.pinnedFetch(config.trust_ocsp_url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/ocsp-request', ...basic(secrets.ocspUsername, secrets.ocspPassword) },
+              body: buildOcspRequest(roots[0]!, roots[0]!),
+              signal: AbortSignal.timeout(15_000), redirect: 'error',
+            });
+            if (!res.ok) checks.push({ service: 'ocsp', ok: false, detail: `OCSP responder answered ${res.status}` });
+            else {
+              const verdict = parseOcspResponse(Buffer.from(await res.arrayBuffer()));
+              checks.push({ service: 'ocsp', ok: verdict.ok, detail: verdict.detail });
+            }
+          } catch { checks.push({ service: 'ocsp', ok: false, detail: 'OCSP request failed' }); }
+        }
+      }
+    } else if (config.trust_require_ocsp === true) checks.push({ service: 'ocsp', ok: false, detail: 'OCSP is required but no responder URL is entered' });
+    else checks.push({ service: 'ocsp', ok: true, detail: 'off (no responder URL entered)' });
+    if (typeof config.trust_crl_url === 'string') {
+      if (roots.length === 0) checks.push({ service: 'crl', ok: false, detail: 'CRL verification needs the CA bundle' });
+      else {
+        const bad = await checkWebhookUrl(config.trust_crl_url);
+        if (bad) checks.push({ service: 'crl', ok: false, detail: `CRL URL refused: ${bad}` });
+        else {
+          try {
+            const res = await this.pinnedFetch(config.trust_crl_url, { method: 'GET', signal: AbortSignal.timeout(15_000), redirect: 'error' });
+            if (!res.ok) checks.push({ service: 'crl', ok: false, detail: `CRL endpoint answered ${res.status}` });
+            else {
+              const verdict = parseCrl(Buffer.from(await res.arrayBuffer()), roots[0]!);
+              checks.push({ service: 'crl', ok: verdict.ok, detail: verdict.detail, revoked: verdict.revoked_serials.length, next_update: verdict.next_update ?? null });
+            }
+          } catch { checks.push({ service: 'crl', ok: false, detail: 'CRL request failed' }); }
+        }
+      }
+    } else if (config.trust_require_crl === true) checks.push({ service: 'crl', ok: false, detail: 'CRL is required but no CRL URL is entered' });
+    else checks.push({ service: 'crl', ok: true, detail: 'off (no CRL URL entered)' });
+    return { ok: checks.every((c) => c.ok === true), checks };
+  }
+
   async testEsign(raw: unknown): Promise<Json> {
     const b = parse(testSendBody, raw);
     const s = await this.setting('esign');
@@ -776,7 +887,9 @@ export class ExternalIntegrationsService {
       });
       const body = (await res.json().catch(() => ({}))) as Json;
       if (!res.ok) return record(false, `provider answered ${res.status}`, null);
-      return record(true, null, this.providerAccountId(provider, body));
+      const trust = await this.trustActivationTest(s.config, s.secret);
+      const recorded = await record(trust.ok, trust.ok ? null : 'trust activation test failed', this.providerAccountId(provider, body));
+      return { ...recorded, trust_checks: trust.checks };
     } catch {
       return record(false, 'provider request failed', null);
     }
@@ -854,6 +967,25 @@ export class ExternalIntegrationsService {
     // Assurance 3 may be claimed only after cryptographic PAdES verification of the
     // downloaded bytes; the result is frozen on the envelope by esign_land.
     const pades = verifyPadesSignature(got.bytes);
+    // When the admin requires chain trust, PAdES crypto alone is not enough:
+    // the signer certificate must chain to the entered CA bundle (fail closed).
+    let chainDetail = '';
+    if (pades.verified && adapter.config.trust_require_chain === true) {
+      const roots = typeof adapter.config.trust_ca_pem === 'string' ? parsePemCertificates(adapter.config.trust_ca_pem) : [];
+      const intermediates = typeof adapter.config.trust_intermediate_pem === 'string' ? parsePemCertificates(adapter.config.trust_intermediate_pem) : [];
+      const signerPem = (pades as { signer_certificate_pem?: string }).signer_certificate_pem;
+      const leaf = signerPem ? parsePemCertificates(signerPem)[0] : undefined;
+      const verdict = leaf ? verifyCertificateChain(leaf, intermediates, roots) : { verified: false, detail: 'no signer certificate in the PAdES signature' };
+      chainDetail = `; chain: ${verdict.detail}`;
+      if (!verdict.verified) {
+        return this.doorJob(Prisma.sql`SELECT esign_land(${envelopeId}::uuid,
+          ${JSON.stringify({
+            storage_key: `esign/${envelopeId}/signed.pdf`, original_name: 'signed.pdf',
+            mime_type: got.contentType ?? 'application/pdf', size_bytes: got.bytes.length, sha256,
+            ext: 'pdf', pdf_crypto_verified: false, pdf_crypto_detail: `${pades.detail}${chainDetail}`,
+          })}::jsonb) AS r`, 'esign_callback');
+      }
+    }
     // Deterministic key: a retried landing overwrites the same object, never orphans.
     const key = `esign/${envelopeId}/signed.pdf`;
     await this.storage.store.put(key, got.bytes);
@@ -861,7 +993,7 @@ export class ExternalIntegrationsService {
       ${JSON.stringify({
         storage_key: key, original_name: 'signed.pdf', mime_type: got.contentType ?? 'application/pdf',
         size_bytes: got.bytes.length, sha256, ext: 'pdf',
-        pdf_crypto_verified: pades.verified, pdf_crypto_detail: pades.detail,
+        pdf_crypto_verified: pades.verified, pdf_crypto_detail: `${pades.detail}${chainDetail}`,
       })}::jsonb) AS r`, 'esign_callback');
   }
 

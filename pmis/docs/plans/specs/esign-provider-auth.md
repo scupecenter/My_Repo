@@ -128,3 +128,17 @@ itself is reached through the admin-configured `push_path` adapter, as today.
   `esign_oauth_scope`, `esign_oauth_user_id`, `esign_userinfo_url`, plus a
   test-send button calling `useEsignTestSend` and the run list from
   `useEsignTests`.
+
+## Trust activation (2026-12-19, quota 3)
+
+Certificates, RFC 3161, PAdES, CAdES and OCSP/CRL ride this carrier and the one
+document-esign engine: CA/intermediate PEM bundles, TSA URL + policy OID, OCSP
+responder and CRL URLs, and the require-chain/timestamp/OCSP/CRL switches are
+entered in Settings > Integrations > E-sign. TSA/OCSP credentials are fields of
+the same sealed secret envelope (`tsa_username`, `tsa_password`,
+`ocsp_username`, `ocsp_password`); clear-secret wipes them with the provider
+secret and disabling the card deactivates everything. Test-send probes each
+configured service server-side (CA parse/expiry, TSA token imprint binding,
+OCSP answer, CRL signature) and fails closed for a required service. On
+landing, PAdES crypto verification plus, when required, signer-chain
+verification to the entered anchors decide the assurance-3 claim.

@@ -11,7 +11,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
-type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi'; options?: { value: string; label: string }[] };
+type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi' | 'textarea' | 'bool'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
 const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document'] as const;
 
@@ -40,6 +40,18 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'esign_oauth_scope', label: 'extint.esign_oauth_scope', type: 'text' },
     { key: 'esign_oauth_user_id', label: 'extint.esign_oauth_user_id', type: 'text' },
     { key: 'esign_userinfo_url', label: 'extint.esign_userinfo_url', type: 'text' },
+    { key: 'trust_ca_pem', label: 'extint.trust_ca_pem', type: 'textarea' },
+    { key: 'trust_intermediate_pem', label: 'extint.trust_intermediate_pem', type: 'textarea' },
+    { key: 'trust_require_chain', label: 'extint.trust_require_chain', type: 'bool' },
+    { key: 'trust_tsa_url', label: 'extint.trust_tsa_url', type: 'text' },
+    { key: 'trust_tsa_policy_oid', label: 'extint.trust_tsa_policy_oid', type: 'text' },
+    { key: 'trust_require_timestamp', label: 'extint.trust_require_timestamp', type: 'bool' },
+    { key: 'trust_pades_enabled', label: 'extint.trust_pades_enabled', type: 'bool' },
+    { key: 'trust_cades_enabled', label: 'extint.trust_cades_enabled', type: 'bool' },
+    { key: 'trust_ocsp_url', label: 'extint.trust_ocsp_url', type: 'text' },
+    { key: 'trust_require_ocsp', label: 'extint.trust_require_ocsp', type: 'bool' },
+    { key: 'trust_crl_url', label: 'extint.trust_crl_url', type: 'text' },
+    { key: 'trust_require_crl', label: 'extint.trust_require_crl', type: 'bool' },
   ],
   // __MORE_KIND_FIELDS__
 };
@@ -75,6 +87,12 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             <span className="mb-1 block font-medium">{t(f.label)}</span>
             {f.type === 'text' && (
               <input className="input w-full" value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)} />
+            )}
+            {f.type === 'textarea' && (
+              <textarea className="input w-full mono" rows={4} data-testid={`extint-field-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)} />
+            )}
+            {f.type === 'bool' && (
+              <input type="checkbox" data-testid={`extint-field-${f.key}`} checked={config[f.key] === true} onChange={(e) => setField(f.key, e.target.checked)} />
             )}
             {f.type === 'select' && (
               <select className="input w-full" value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)}>

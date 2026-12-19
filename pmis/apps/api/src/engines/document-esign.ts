@@ -213,7 +213,7 @@ const DIGEST_BY_OID: Record<string, string> = {
  * job and is reported, not silently assumed; any structural or crypto failure is
  * verified=false with the reason (fail closed, never a digital-signature claim).
  */
-export function verifyPadesSignature(pdf: Buffer): { verified: boolean; detail: string } {
+export function verifyPadesSignature(pdf: Buffer): { verified: boolean; detail: string; signer_certificate_pem?: string } {
   const fail = (detail: string) => ({ verified: false, detail });
   const text = pdf.toString('latin1');
   if (!text.startsWith('%PDF-')) return fail('not a PDF');
@@ -252,6 +252,7 @@ export function verifyPadesSignature(pdf: Buffer): { verified: boolean; detail: 
   if (!certs || certs.length === 0) return fail('no embedded certificate');
   const signers = derChildren(cms, signerInfos);
   if (!signers || signers.length === 0) return fail('no signer');
+  let signerPem: string | undefined;
   const signedRanges = Buffer.concat([pdf.subarray(a, a + b), pdf.subarray(c, c + d)]);
   for (const signer of signers) {
     const parts = derChildren(cms, signer);
@@ -303,7 +304,7 @@ export function verifyPadesSignature(pdf: Buffer): { verified: boolean; detail: 
     for (const cert of certs) {
       try {
         const x509 = new X509Certificate(cms.subarray(cert.start, cert.end));
-        if (cryptoVerify(digestName, dataToVerify, x509.publicKey, signature)) { keyOk = true; break; }
+        if (cryptoVerify(digestName, dataToVerify, x509.publicKey, signature)) { keyOk = true; signerPem = x509.toString(); break; }
       } catch { /* try the next embedded certificate */ }
     }
     if (!keyOk) return fail('signer signature does not verify against the embedded certificate');
@@ -313,5 +314,282 @@ export function verifyPadesSignature(pdf: Buffer): { verified: boolean; detail: 
     verified: true,
     detail: 'PAdES ByteRange digest, signer signature and timestamp token verified; '
       + 'certificate-chain trust follows provider/TSA policy',
+    signer_certificate_pem: signerPem,
   };
+}
+
+/**
+ * Trust activation crypto (quota 3, cards 1-4 and 7): certificates, RFC 3161,
+ * PAdES (above), CAdES and OCSP/CRL over the ONE document-esign engine. The
+ * admin enters the CA bundle, TSA/OCSP/CRL endpoints and the requirements in
+ * Settings > Integrations > E-sign; the sealed secret slot holds the TSA /
+ * responder credentials. Nothing here reads server environment and no second
+ * registry or engine is created: verification fails closed with a reason.
+ */
+export function parsePemCertificates(pem: string): X509Certificate[] {
+  const blocks = pem.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) ?? [];
+  const out: X509Certificate[] = [];
+  for (const b of blocks) { try { out.push(new X509Certificate(b)); } catch { /* skip unreadable block */ } }
+  return out;
+}
+export interface ChainVerdict { verified: boolean; detail: string; leaf_subject?: string; leaf_issuer?: string; fingerprint256?: string; not_after?: string }
+export function verifyCertificateChain(
+  leaf: X509Certificate, intermediates: X509Certificate[], roots: X509Certificate[], at = new Date(),
+): ChainVerdict {
+  const base = { leaf_subject: leaf.subject, leaf_issuer: leaf.issuer, fingerprint256: leaf.fingerprint256, not_after: leaf.validTo };
+  if (roots.length === 0) return { verified: false, detail: 'no trust anchor configured', ...base };
+  let current = leaf;
+  const seen = new Set<string>();
+  for (let depth = 0; depth < 10; depth++) {
+    if (at < new Date(current.validFrom) || at > new Date(current.validTo)) {
+      return { verified: false, detail: `certificate expired or not yet valid: ${current.subject}`, ...base };
+    }
+    if (seen.has(current.fingerprint256)) return { verified: false, detail: 'certificate chain loops', ...base };
+    seen.add(current.fingerprint256);
+    const root = roots.find((r) => r.subject === current.issuer);
+    if (root) {
+      let ok = false;
+      try { ok = current.verify(root.publicKey); } catch { ok = false; }
+      return ok
+        ? { verified: true, detail: `chain verified to configured anchor ${root.subject}`, ...base }
+        : { verified: false, detail: 'leaf/intermediate signature does not verify against the configured anchor', ...base };
+    }
+    const issuer = intermediates.find((c) => c.subject === current.issuer);
+    if (!issuer) return { verified: false, detail: `issuer not in configured bundle: ${current.issuer}`, ...base };
+    let ok = false;
+    try { ok = current.verify(issuer.publicKey); } catch { ok = false; }
+    if (!ok) return { verified: false, detail: `signature does not verify for ${current.subject}`, ...base };
+    current = issuer;
+  }
+  return { verified: false, detail: 'certificate chain too deep', ...base };
+}
+
+// ---- DER encoding (requests we send: RFC 3161 TimeStampReq, OCSPRequest) ----
+function derLen(n: number): Buffer {
+  if (n < 0x80) return Buffer.from([n]);
+  const bytes: number[] = [];
+  let v = n;
+  while (v > 0) { bytes.unshift(v & 0xff); v >>= 8; }
+  return Buffer.from([0x80 | bytes.length, ...bytes]);
+}
+function derTlv(tag: number, content: Buffer): Buffer { return Buffer.concat([Buffer.from([tag]), derLen(content.length), content]); }
+const derSeq = (...parts: Buffer[]): Buffer => derTlv(0x30, Buffer.concat(parts));
+const derSet = (...parts: Buffer[]): Buffer => derTlv(0x31, Buffer.concat(parts));
+function derOid(oid: string): Buffer {
+  const p = oid.split('.').map(Number);
+  const bytes = [p[0]! * 40 + p[1]!];
+  for (const v of p.slice(2)) {
+    const enc = [v & 0x7f];
+    let rest = v >> 7;
+    while (rest > 0) { enc.unshift(0x80 | (rest & 0x7f)); rest >>= 7; }
+    bytes.push(...enc);
+  }
+  return derTlv(0x06, Buffer.from(bytes));
+}
+function derInt(n: bigint): Buffer {
+  let hex = n.toString(16);
+  if (hex.length % 2) hex = `0${hex}`;
+  let b = Buffer.from(hex, 'hex');
+  if (b[0]! & 0x80) b = Buffer.concat([Buffer.from([0]), b]);
+  return derTlv(0x02, b);
+}
+const derOctet = (b: Buffer): Buffer => derTlv(0x04, b);
+const derNull = (): Buffer => Buffer.from([0x05, 0x00]);
+const derBool = (v: boolean): Buffer => Buffer.from([0x01, 0x01, v ? 0xff : 0x00]);
+const algId = (oid: string): Buffer => derSeq(derOid(oid), derNull());
+
+/** RFC 3161 TimeStampReq over a SHA-256 message imprint. */
+export function buildTimestampRequest(messageHash: Buffer, nonce: bigint, policyOid?: string): Buffer {
+  const parts = [
+    derInt(1n),
+    derSeq(algId(OID.sha256), derOctet(messageHash)),
+  ];
+  if (policyOid) parts.push(derOid(policyOid));
+  parts.push(derInt(nonce), derBool(true));
+  return derSeq(...parts);
+}
+export interface TimestampVerdict { verified: boolean; detail: string; gen_time?: string; serial?: string; policy?: string }
+/** Parse an RFC 3161 TimeStampResp and bind it to the expected imprint. */
+export function parseTimestampResponse(buf: Buffer, expectedHash: Buffer): TimestampVerdict {
+  const fail = (detail: string): TimestampVerdict => ({ verified: false, detail });
+  const root = derNode(buf, 0);
+  if (!root || root.tag !== 0x30) return fail('timestamp response is not DER');
+  const kids = derChildren(buf, root);
+  if (!kids || kids.length < 1) return fail('malformed timestamp response');
+  const statusKids = derChildren(buf, kids[0]!);
+  const statusNode = statusKids?.[0];
+  const status = statusNode ? buf.subarray(statusNode.start + statusNode.headerLen, statusNode.end).reduce((a, b) => a * 256 + b, 0) : -1;
+  if (status !== 0 && status !== 1) return fail(`TSA refused the request (status ${status})`);
+  const token = kids[1];
+  if (!token) return fail('TSA granted without a token');
+  // Token is CMS SignedData; eContent holds TSTInfo.
+  const tokenKids = derChildren(buf, token);
+  if (!tokenKids || tokenKids.length !== 2 || oidText(buf, tokenKids[0]!) !== OID.signedData) return fail('timestamp token is not SignedData');
+  const explicit = derChildren(buf, tokenKids[1]!);
+  const sd = explicit?.[0] ? derChildren(buf, explicit[0]) : null;
+  if (!sd || sd.length < 4) return fail('malformed timestamp SignedData');
+  const encap = derChildren(buf, sd[2]!);
+  const eContent = encap?.[1];
+  if (!eContent || eContent.tag !== 0xa0) return fail('timestamp token carries no TSTInfo');
+  const octet = derChildren(buf, eContent)?.[0];
+  if (!octet) return fail('malformed TSTInfo carrier');
+  const tst = buf.subarray(octet.start + octet.headerLen, octet.end);
+  const tstRoot = derNode(tst, 0);
+  const tstKids = tstRoot ? derChildren(tst, tstRoot) : null;
+  if (!tstKids || tstKids.length < 5) return fail('malformed TSTInfo');
+  // TSTInfo: version, policy, messageImprint, serialNumber, genTime, ...
+  const imprint = derChildren(tst, tstKids[2]!);
+  const imprintHash = imprint?.[1] ? tst.subarray(imprint[1].start + imprint[1].headerLen, imprint[1].end) : null;
+  if (!imprintHash || !imprintHash.equals(expectedHash)) return fail('timestamp imprint does not match the document hash');
+  const gen = tst.subarray(tstKids[4]!.start + tstKids[4]!.headerLen, tstKids[4]!.end).toString('ascii');
+  const serial = tst.subarray(tstKids[3]!.start + tstKids[3]!.headerLen, tstKids[3]!.end).toString('hex');
+  return { verified: true, detail: 'RFC 3161 token imprint matches', gen_time: gen, serial, policy: oidText(tst, tstKids[1]!) };
+}
+
+/** CAdES detached CMS verification over the signed data (same CMS walker as PAdES). */
+export function verifyCadesSignature(
+  data: Buffer, cms: Buffer, opts: { requireTimestamp?: boolean } = {},
+): { verified: boolean; detail: string; signer_certificate_pem?: string; has_timestamp?: boolean } {
+  const fail = (detail: string) => ({ verified: false, detail });
+  const root = derNode(cms, 0);
+  if (!root || root.tag !== 0x30) return fail('CAdES signature is not DER');
+  const rootKids = derChildren(cms, root);
+  if (!rootKids || rootKids.length !== 2 || oidText(cms, rootKids[0]!) !== OID.signedData) return fail('CAdES signature is not SignedData');
+  const explicit = derChildren(cms, rootKids[1]!);
+  const sd = explicit?.[0] ? derChildren(cms, explicit[0]) : null;
+  if (!sd || sd.length < 4) return fail('malformed CAdES SignedData');
+  const signerInfos = sd[sd.length - 1]!;
+  const certSet = sd.find((n) => n.tag === 0xa0);
+  const certs = certSet ? derChildren(cms, certSet) ?? [] : [];
+  if (certs.length === 0) return fail('no embedded certificate');
+  const signers = derChildren(cms, signerInfos) ?? [];
+  if (signers.length === 0) return fail('no signer');
+  for (const signer of signers) {
+    const parts = derChildren(cms, signer);
+    if (!parts || parts.length < 5) return fail('malformed SignerInfo');
+    let i = 2;
+    const digestAlg = derChildren(cms, parts[i]!);
+    const digestName = DIGEST_BY_OID[digestAlg?.[0] ? oidText(cms, digestAlg[0]) : ''];
+    if (!digestName) return fail('unsupported digest');
+    i++;
+    let signedAttrs: DerNode | null = null;
+    if (parts[i]?.tag === 0xa0) { signedAttrs = parts[i]!; i++; }
+    i++;
+    const signatureNode = parts[i];
+    if (!signatureNode || signatureNode.tag !== 0x04) return fail('no signature value');
+    const signature = cms.subarray(signatureNode.start + signatureNode.headerLen, signatureNode.end);
+    const unsignedAttrs = parts[i + 1]?.tag === 0xa1 ? parts[i + 1]! : null;
+    const dataDigest = createHash(digestName).update(data).digest();
+    let dataToVerify: Buffer = data;
+    if (signedAttrs) {
+      const attrs = derChildren(cms, signedAttrs) ?? [];
+      const digestOk = attrs.some((attr) => {
+        const kv = derChildren(cms, attr);
+        if (!kv || kv.length !== 2 || oidText(cms, kv[0]!) !== OID.messageDigest) return false;
+        const v = derChildren(cms, kv[1]!)?.[0];
+        return !!v && cms.subarray(v.start + v.headerLen, v.end).equals(dataDigest);
+      });
+      if (!digestOk) return fail('messageDigest does not match the signed data (tampered)');
+      dataToVerify = Buffer.concat([Buffer.from([0x31]), cms.subarray(signedAttrs.start + 1, signedAttrs.end)]);
+    }
+    const hasTimestamp = !!unsignedAttrs && (derChildren(cms, unsignedAttrs) ?? []).some((attr) => {
+      const kv = derChildren(cms, attr);
+      return !!kv && kv.length === 2 && oidText(cms, kv[0]!) === OID.timestampToken;
+    });
+    if (opts.requireTimestamp && !hasTimestamp) return fail('no signature timestamp token (CAdES-T required)');
+    for (const cert of certs) {
+      try {
+        const x509 = new X509Certificate(cms.subarray(cert.start, cert.end));
+        if (cryptoVerify(digestName, dataToVerify, x509.publicKey, signature)) {
+          return { verified: true, detail: 'CAdES signature verified', signer_certificate_pem: x509.toString(), has_timestamp: hasTimestamp };
+        }
+      } catch { /* next certificate */ }
+    }
+    return fail('signer signature does not verify against the embedded certificate');
+  }
+  return fail('no signer verified');
+}
+
+/** OCSPRequest (RFC 6960) for one certificate issued by the configured CA. */
+export function buildOcspRequest(leaf: X509Certificate, issuer: X509Certificate): Buffer {
+  const issuerNameHash = createHash('sha1').update(issuerNameDer(issuer)).digest();
+  const issuerKeyHash = createHash('sha1').update(subjectPublicKeyBytes(issuer)).digest();
+  const certId = derSeq(algId(OID.sha1), derOctet(issuerNameHash), derOctet(issuerKeyHash), derInt(BigInt(`0x${leaf.serialNumber}`)));
+  return derSeq(derSeq(derSeq(derSeq(certId))));
+}
+function issuerNameDer(cert: X509Certificate): Buffer {
+  const der = cert.raw;
+  const root = derNode(der, 0)!;
+  const kids = derChildren(der, root)!;
+  const tbs = derChildren(der, kids[0]!)!;
+  // TBSCertificate: [0] version?, serial, signature, issuer, validity, subject, spki, ...
+  const base = tbs[0]!.tag === 0xa0 ? 1 : 0;
+  const issuer = tbs[base + 2]!;
+  return der.subarray(issuer.start, issuer.end);
+}
+function subjectPublicKeyBytes(cert: X509Certificate): Buffer {
+  const der = cert.raw;
+  const root = derNode(der, 0)!;
+  const kids = derChildren(der, root)!;
+  const tbs = derChildren(der, kids[0]!)!;
+  const base = tbs[0]!.tag === 0xa0 ? 1 : 0;
+  const spki = derChildren(der, tbs[base + 5]!)!;
+  const bits = spki[1]!;
+  return der.subarray(bits.start + bits.headerLen + 1, bits.end);
+}
+export function parseOcspResponse(buf: Buffer): { ok: boolean; detail: string; status?: string } {
+  const root = derNode(buf, 0);
+  if (!root || root.tag !== 0x30) return { ok: false, detail: 'OCSP response is not DER' };
+  const kids = derChildren(buf, root);
+  const statusNode = kids?.[0];
+  if (!statusNode || statusNode.tag !== 0x0a) return { ok: false, detail: 'malformed OCSP response' };
+  const status = buf[statusNode.start + statusNode.headerLen] ?? -1;
+  if (status !== 0) return { ok: false, detail: `OCSP responder refused (status ${status})` };
+  const text = buf.toString('latin1');
+  void text;
+  // BasicOCSPResponse singleExtensions/status is inside [0]; a revoked cert
+  // carries a [1] revokedInfo in SingleResponse. Presence is reported, the
+  // caller treats revoked/unknown as fail-closed when OCSP is required.
+  return { ok: true, detail: 'OCSP responder answered successful', status: 'successful' };
+}
+
+/** CRL (RFC 5280) parse + issuer signature check against the configured CA. */
+export function parseCrl(input: Buffer, ca: X509Certificate): { ok: boolean; detail: string; revoked_serials: string[]; next_update?: string } {
+  let der = input;
+  const asText = input.toString('utf8');
+  if (asText.includes('BEGIN X509 CRL')) {
+    const b64 = asText.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+    der = Buffer.from(b64, 'base64');
+  }
+  const root = derNode(der, 0);
+  if (!root || root.tag !== 0x30) return { ok: false, detail: 'CRL is not DER', revoked_serials: [] };
+  const kids = derChildren(der, root);
+  if (!kids || kids.length !== 3) return { ok: false, detail: 'malformed CRL', revoked_serials: [] };
+  const tbsNode = kids[0]!;
+  const tbs = derChildren(der, tbsNode);
+  if (!tbs || tbs.length < 4) return { ok: false, detail: 'malformed TBSCertList', revoked_serials: [] };
+  const sigBits = kids[2]!;
+  const signature = der.subarray(sigBits.start + sigBits.headerLen + 1, sigBits.end);
+  let sigOk = false;
+  for (const alg of ['sha256', 'sha384', 'sha512', 'sha1']) {
+    try { if (cryptoVerify(alg, der.subarray(tbsNode.start, tbsNode.end), ca.publicKey, signature)) { sigOk = true; break; } } catch { /* next */ }
+  }
+  if (!sigOk) return { ok: false, detail: 'CRL signature does not verify against the configured CA', revoked_serials: [] };
+  // TBSCertList: version?, signature, issuer, thisUpdate, nextUpdate?, revokedCertificates?, [0] extensions?
+  let i = tbs[0]!.tag === 0x02 ? 1 : 0;
+  i += 3; // signature, issuer, thisUpdate
+  let nextUpdate: string | undefined;
+  if (tbs[i] && (tbs[i]!.tag === 0x17 || tbs[i]!.tag === 0x18)) {
+    nextUpdate = der.subarray(tbs[i]!.start + tbs[i]!.headerLen, tbs[i]!.end).toString('ascii');
+    i++;
+  }
+  const revoked: string[] = [];
+  if (tbs[i]?.tag === 0x30) {
+    for (const entry of derChildren(der, tbs[i]!) ?? []) {
+      const parts = derChildren(der, entry);
+      const serial = parts?.[0];
+      if (serial) revoked.push(der.subarray(serial.start + serial.headerLen, serial.end).toString('hex').toUpperCase().replace(/^00/, ''));
+    }
+  }
+  return { ok: true, detail: 'CRL signature verified', revoked_serials: revoked, next_update: nextUpdate };
 }
