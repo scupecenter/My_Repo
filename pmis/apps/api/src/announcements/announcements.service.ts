@@ -1,5 +1,5 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
@@ -8,7 +8,7 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import type { DepartmentRef, UserRef } from '../users/users.repo';
+import type { DepartmentRef, UserRef } from '../me/users.repo';
 
 const ids = (max: number) => z.array(z.guid()).max(max).default([]);
 const sendSchema = z.object({

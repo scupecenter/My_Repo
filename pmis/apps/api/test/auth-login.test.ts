@@ -29,7 +29,7 @@ describe('POST /auth/local/login', () => {
       expect(res.status, identifier).toBe(200);
       expect(res.body).toMatchObject({ authenticated: true, auth_method: 'local', must_change_password: false, status: 'active', user: { id: u.id, employee_id: u.employeeId } });
       expect(res.body.csrf_token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-      const cookie = setCookies(res).find((c) => c.startsWith('pmis_session='))!;
+      const cookie = setCookies(res).find((c) => c.startsWith('sham_session='))!;
       expect(cookie).toMatch(/HttpOnly/);
       expect(cookie).toMatch(/SameSite=Strict/);
       expect(cookie).toMatch(/Path=\/api(;|$)/);
@@ -130,7 +130,7 @@ describe('POST /auth/local/login', () => {
   });
 
   it('rate limits 5 a minute per identifier and 10 a minute per IP with 429 rate_limited', async () => {
-    app.get(RateLimiter).reset();
+    await app.get(RateLimiter).reset();
     const id = 'rate.limit.target@example.test';
     for (let i = 0; i < 5; i++) expect((await new Api(app).login(id, 'Whatever-Pass-123')).status).toBe(401);
     const sixth = await new Api(app).login(id, 'Whatever-Pass-123'); // another IP, same identifier
@@ -144,7 +144,7 @@ describe('POST /auth/local/login', () => {
     const eleventh = await ip.login('someone.99@example.test', 'Whatever-Pass-123');
     expect(eleventh.status).toBe(429);
     expect(eleventh.body.code).toBe('rate_limited');
-    app.get(RateLimiter).reset();
+    await app.get(RateLimiter).reset();
   });
 
   it('needs Content-Type: application/json and a well-formed body', async () => {
@@ -181,5 +181,40 @@ describe('POST /auth/local/login', () => {
 
   it('a user state cache entry never outlives a 60 s window (the service can be flushed)', () => {
     expect(() => app.get(UserStateService).invalidateAll()).not.toThrow();
+  });
+});
+
+describe('auth_local_lookup (migration 8615: three UNION ALL branches)', () => {
+  // 8615 splits the OR of 0013 into one indexed branch per identifier shape. The branches are
+  // mutually exclusive (4-digit code / e-mail with @ / +-phone), so every identifier must return
+  // exactly the row the OR form returned: the same user for all three shapes, nothing otherwise.
+  const lookup = async (identifier: string) =>
+    (await db.query('SELECT user_id, must_change, status FROM auth_local_lookup($1)', [identifier])).rows;
+
+  it('returns the identical row by employee ID, e-mail (any case, padded) and phone', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const byId = await lookup(u.employeeId);
+    expect(byId).toHaveLength(1);
+    expect(byId[0].user_id).toBe(u.id);
+    for (const identifier of [u.email, u.email.toUpperCase(), `  ${u.email}  `, u.phone]) {
+      expect(await lookup(identifier), identifier).toEqual(byId);
+    }
+  });
+
+  it('returns nothing for a disabled, deleted or break-glass account, or a non-matching shape', async () => {
+    const disabled = await makeUser(db, { status: 'disabled' });
+    const deleted = await makeUser(db, { assigned: true });
+    // users_deleted_is_disabled: a deleted account is disabled too.
+    await db.query("UPDATE users SET deleted_at = now(), status = 'disabled' WHERE id = $1", [deleted.id]);
+    const breakGlass = await makeUser(db, { assigned: true });
+    await db.query('UPDATE users SET is_break_glass = true WHERE id = $1', [breakGlass.id]);
+    for (const u of [disabled, deleted, breakGlass]) {
+      for (const identifier of [u.employeeId, u.email, u.phone]) {
+        expect(await lookup(identifier), identifier).toHaveLength(0);
+      }
+    }
+    for (const identifier of ['123', '12345', 'not-an-email', '+0123', '']) {
+      expect(await lookup(identifier), identifier).toHaveLength(0);
+    }
   });
 });
