@@ -5,6 +5,7 @@ import { useRegisterDefs } from "@/api/registers";
 import { useFilterFields, type FilterTree } from "@/api/views";
 import { FilterTreeEditor } from "@/components/FilterBuilder";
 import { errText, FormDialog } from "@/components/FormDialog";
+import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 
 const MEASURES = ["count", "share", "avg_days"] as const;
@@ -26,7 +27,7 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
   const [to, setTo] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
   const fields = useFilterFields(reg ? `register-${reg}` : "", !!reg);
-  if (!q.data) return null;
+  if (!q.data) return <QueryFallback queries={[q]} testid="cwidgets-loading" />;
   const s = q.data;
   const dates = (fields.data?.items ?? []).filter((f) => f.type === "date");
   const regName = (k: string) => {

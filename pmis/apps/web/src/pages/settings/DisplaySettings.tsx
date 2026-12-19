@@ -30,9 +30,9 @@ function DisplaySettingsForm({ data }: { data: NonNullable<ReturnType<typeof use
   const toast = useToast();
   const me = useMe(true).data;
   const save = useSaveTableDisplay();
-  const [f, setF] = useState<Display | null>(null);
+  const [f, setF] = useState<DisplayDefaults | null>(null);
   const [open, setOpen] = useState(false);
-  const v: Display = f ?? { ...DISPLAY_SEED, ...data.defaults };
+  const v: DisplayDefaults = f ?? { ...DISPLAY_SEED, select_all_max: SELECT_ALL_SEED, ...data.defaults };
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   const radio = <T extends string>(name: string, values: readonly T[], cur: T, set: (x: T) => void, label: (x: T) => string) => (
