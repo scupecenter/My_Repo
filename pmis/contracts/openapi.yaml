@@ -1764,6 +1764,46 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /registers/{register_key}/fields/{code}/logic:
+    put:
+      tags: [registers]
+      operationId: setRegisterFieldLogic
+      summary: Set or clear the required-if and default-from rules of a register column
+      description: |
+        0.15.970 (N-084 part 2). System Admin or a delegate of `fields.edit` (403 otherwise). `required_if` is `{field, op, value}` (same shape as show-if): the column is required while the rule holds (422 `required_if` on save or upload), unless its own show-if rule hides it. `default_from` is `{field}`: a new record takes the value of that column when this one is empty. `field` is another active column of the same register (422 `unknown_column`; 422 `loop` when that column takes its default from this one). Each rule null clears it. If-Match (the column version) is optional. Audited (`register_field_logic`).
+      parameters:
+        - { name: register_key, in: path, required: true, schema: { type: string } }
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [required_if, default_from, reason]
+              properties:
+                required_if: { type: [object, 'null'], properties: { field: { type: string }, op: { type: string, enum: [eq, ne, in, filled, empty] }, value: {} } }
+                default_from: { type: [object, 'null'], properties: { field: { type: string } } }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, version]
+                properties:
+                  code: { type: string }
+                  version: { type: integer }
+                  required_if: {}
+                  default_from: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
