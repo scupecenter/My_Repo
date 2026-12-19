@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { Switch } from '@/components/ui/Switch';
 import { CheckCircle2, Copy, Eye, Upload, X, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +17,7 @@ const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map
 const TONE: Record<string, string> = { draft: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', retired: 'bg-lockBg text-lockInk' };
 
 /** "owner = site.tower_owner" lines to an object; null when a line does not read. */
-export function parseBindings(text: string): Record<string, string> | null {
+function parseBindings(text: string): Record<string, string> | null {
   const out: Record<string, string> = {};
   for (const line of text.split('\n').map((l) => l.trim()).filter(Boolean)) {
     const m = /^([a-z][a-z0-9_]{0,40})\s*=\s*([a-z_][a-z0-9_.]{0,120})$/.exec(line);
@@ -25,7 +26,6 @@ export function parseBindings(text: string): Record<string, string> | null {
   }
   return out;
 }
-
 
 type SiteHit = { id: string; site_code: string; name: string | null };
 
@@ -105,7 +105,7 @@ function ChecklistBuilder({ onBuild }: { onBuild: (file: File, name: string) => 
       <p className="mt-2 text-sm text-mute">{t('ft.cl_note')}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold">{t('ft.cl_name')}<input className="input mt-1 w-full" data-testid="ft-cl-title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-        <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" data-testid="ft-cl-rtl" checked={rtl} onChange={(e) => setRtl(e.target.checked)} />{t('ft.cl_rtl')}</label>
+        <div className="flex items-center gap-2 self-end text-sm"><Switch data-testid="ft-cl-rtl" checked={rtl} onChange={(e) => setRtl(e.target.checked)} label={t('ft.cl_rtl')} /></div>
         <label className="block text-sm font-semibold sm:col-span-2">{t('ft.cl_items')}
           <textarea className="input mt-1 w-full" rows={6} data-testid="ft-cl-items" value={text} onChange={(e) => setText(e.target.value)} />
           <span className="text-xs font-normal text-mute">{t('ft.cl_count', { count: items.length })}</span></label>
@@ -129,7 +129,7 @@ export function FormTemplates() {
   const [uploading, setUploading] = useState(false);
   const [previewing, setPreviewing] = useState<LibraryFormTemplate | null>(null);
   const arch = useArchive();
-  const docCodes = [...new Set((arch.data?.groups ?? []).flatMap((g) => g.cards.map((c) => c.doc_code)))].sort();
+  const docCodes = [...new Set((arch.data?.groups ?? []).flatMap((g) => g.cards.map((c) => c.doc_code)))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   const bind = parseBindings(f.bindings);
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const ready = f.code && f.name_en && f.doc_code && f.trigger_task_code && f.numbering_pattern && file && bind;

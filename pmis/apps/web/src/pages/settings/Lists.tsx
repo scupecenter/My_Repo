@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { ArrowDown, ArrowUp, Download, GripVertical, Pencil, Plus, Trash2, Type } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +20,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { Switch } from '@/components/ui';
+import { LoadingSkeleton } from '@/components/States';
 
 const split = (s: string) =>
   s
@@ -105,6 +108,7 @@ export function Lists() {
     <section className="space-y-3" data-testid="page-lists">
       <div className="card space-y-3 p-4">
         <h2 className="font-bold">{t("lists.title")}</h2>
+        <SaveModelNote model="button" />
         <p className="text-sm text-mute">{t("lists.note")}</p>
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -125,7 +129,7 @@ export function Lists() {
             {t("lists.new")}
           </button>
         </div>
-        {q.isLoading && <p className="text-mute">{t("common.loading")}</p>}
+        {q.isLoading && <LoadingSkeleton rows={3} />}
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="lists-table">
             <thead className="text-mute">
