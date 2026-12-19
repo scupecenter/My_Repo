@@ -1181,9 +1181,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     };
   }
 
-  /** Posts one notification to the configured channel (bot API when a bot token is set, else the incoming webhook). A provider failure keeps the message queued with the error. */
-  async slackNotify(raw: unknown): Promise<Json> {
-    const b = parse(notifyBody, raw);
+  /** Enabled Slack setting with its webhook/bot credentials; both Slack doors refuse identically when it is off or unconfigured. */
+  private async slackSetting(): Promise<{ s: { enabled: boolean; config: Json; secret: string | null }; webhookUrl: string; botToken: string }> {
     const s = await this.setting('slack');
     if (!s.enabled || !s.secret) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off. A System Admin enables it in Settings first.' });
@@ -1194,6 +1193,31 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (!/^https:\/\/[^/\s]+/.test(webhookUrl) && !botToken) {
       throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required.' }]);
     }
+    return { s, webhookUrl, botToken };
+  }
+
+  /** Posts to the Slack incoming webhook; returns the provider error, or null when Slack accepted the post. */
+  private async slackWebhookPost(webhookUrl: string, body: Json): Promise<string | null> {
+    const bad = await checkWebhookUrl(webhookUrl);
+    if (bad) return `provider URL refused: ${bad}`;
+    try {
+      const res = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
+      });
+      return res.ok ? null : `provider answered ${res.status}`;
+    } catch {
+      return 'provider request failed';
+    }
+  }
+
+  /** Posts one notification to the configured channel (bot API when a bot token is set, else the incoming webhook). A provider failure keeps the message queued with the error. */
+  async slackNotify(raw: unknown): Promise<Json> {
+    const b = parse(notifyBody, raw);
+    const { s, webhookUrl, botToken } = await this.slackSetting();
     const allowed = (s.config.notify_on as string[] | undefined) ?? [...NOTIFY_EVENTS];
     if (!allowed.includes(b.event_type)) {
       throw problems.validation([{ path: '/event_type', code: 'invalid', message: 'This event type is not enabled for Channel chat.' }]);
@@ -1227,22 +1251,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
       }
     } else {
-      const bad = await checkWebhookUrl(webhookUrl);
-      if (bad) error = `provider URL refused: ${bad}`;
-      else {
-        try {
-          const res = await fetch(webhookUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(this.slackBlocks(s.config, b)),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
-          });
-          if (!res.ok) error = `provider answered ${res.status}`;
-        } catch {
-          error = 'provider request failed';
-        }
-      }
+      error = await this.slackWebhookPost(webhookUrl, this.slackBlocks(s.config, b));
     }
     return this.door(Prisma.sql`SELECT slack_message_mark(${created.id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'posted'}::text, ${externalId}::text) AS r`);
@@ -1257,16 +1266,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    */
   async slackTestConnection(raw: unknown): Promise<Json> {
     const b = parse(reasonBody, raw);
-    const s = await this.setting('slack');
-    if (!s.enabled || !s.secret) {
-      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off. A System Admin enables it in Settings first.' });
-    }
-    const env = this.secretEnvelope(s.secret);
-    const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
-    const botToken = typeof env.bot_token === 'string' ? env.bot_token : '';
-    if (!/^https:\/\/[^/\s]+/.test(webhookUrl) && !botToken) {
-      throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required.' }]);
-    }
+    const { s, webhookUrl, botToken } = await this.slackSetting();
     const mode = botToken ? 'bot' : 'webhook';
     const created = await this.door(Prisma.sql`SELECT slack_message_create(${JSON.stringify({
       channel: s.config.channel, workspace_name: s.config.workspace_name,
@@ -1301,24 +1301,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
       }
     } else {
-      const bad = await checkWebhookUrl(webhookUrl);
-      if (bad) error = `provider URL refused: ${bad}`;
-      else {
-        try {
-          const res = await fetch(webhookUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(this.slackBlocks(s.config, {
-              event_type: 'connection_test', title: 'Connection test', text: 'Connection test from Settings.',
-            })),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
-          });
-          if (!res.ok) error = `provider answered ${res.status}`;
-        } catch {
-          error = 'provider request failed';
-        }
-      }
+      error = await this.slackWebhookPost(webhookUrl, this.slackBlocks(s.config, {
+        event_type: 'connection_test', title: 'Connection test', text: 'Connection test from Settings.',
+      }));
     }
     await this.door(Prisma.sql`SELECT slack_message_mark(${created.id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'connection test ok'}::text, ${externalId}::text) AS r`);
