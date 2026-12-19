@@ -126,7 +126,12 @@ const SPECS: Spec[] = [
     global: true,
     type: "company",
     fieldsInclude: ["contractor_name", "team_name", "contract_end"],
-    data: () => ({
+    data: (t) => ({
+      project_ref: "PRJ-TEST",
+      plan_item_ref: "PLAN-TEST",
+      pmo_request_ref: "REQ-TEST",
+      responsible_user: t.entry.user.id,
+      due_date: "2027-01-01",
       contractor_name: `Co ${U}`,
       company_type: "CW Contractor",
       contract_ref: "C-1",
@@ -451,10 +456,12 @@ describe.each(SPECS)("$key register", (s) => {
 describe("rules of the spec", () => {
   it("Contractors: an approved company becomes an external party, a team needs an existing company and becomes an external team", async () => {
     const t = await globalTeam("contractors", "contractors");
+    const LINK = { project_ref: "PRJ-TEST", plan_item_ref: "PLAN-TEST", pmo_request_ref: "REQ-TEST", responsible_user: t.entry.user.id, due_date: "2027-01-01" };
     const name = `Rules Co ${U}`;
     const co = await t.entry.api.call("post", recPath("contractors"), {
       record_type: "company",
       data: {
+        ...LINK,
         contractor_name: name,
         company_type: "CW Contractor",
         contract_start: "2026-01-01",
@@ -464,7 +471,7 @@ describe("rules of the spec", () => {
     // the team of a company that does not exist yet is refused
     const orphan = await t.entry.api.call("post", recPath("contractors"), {
       record_type: "team",
-      data: { team_name: "T-1", contractor: name },
+      data: { ...LINK, team_name: "T-1", contractor: name },
     });
     expect(
       (
@@ -490,7 +497,7 @@ describe("rules of the spec", () => {
     });
     const team1 = await t.entry.api.call("post", recPath("contractors"), {
       record_type: "team",
-      data: { team_name: "T-2", contractor: name, specialization: "Tower RT" },  // 0057 (Q104): the agreed TeamSpecialization values; CW is a group, kept as an inactive value
+      data: { ...LINK, team_name: "T-2", contractor: name, specialization: "Tower RT" },  // 0057 (Q104): the agreed TeamSpecialization values; CW is a group, kept as an inactive value
     });
     const tdone = await approveFlex(t, team1.body.id, team1.body.version);
     const et = await db.query(
@@ -504,7 +511,7 @@ describe("rules of the spec", () => {
     // a company-only field on a team, a contract end before its start, a duplicate company
     const bad = await t.entry.api.call("post", recPath("contractors"), {
       record_type: "team",
-      data: { team_name: "T-3", contractor: name, contract_ref: "x" },
+      data: { ...LINK, team_name: "T-3", contractor: name, contract_ref: "x" },
     });
     expect(
       (
@@ -524,6 +531,7 @@ describe("rules of the spec", () => {
     const dates = await t.entry.api.call("post", recPath("contractors"), {
       record_type: "company",
       data: {
+        ...LINK,
         contractor_name: `Dates ${U}`,
         contract_start: "2026-05-01",
         contract_end: "2026-01-01",
@@ -542,7 +550,7 @@ describe("rules of the spec", () => {
     ).toMatchObject({ code: "date_error" });
     const dup = await t.entry.api.call("post", recPath("contractors"), {
       record_type: "company",
-      data: { contractor_name: name.toUpperCase() },
+      data: { ...LINK, contractor_name: name.toUpperCase() },
     });
     expect(
       (

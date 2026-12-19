@@ -274,7 +274,11 @@ describe('Q142 and Q110: teams, companies and contracts in the Contractors regis
   beforeEach(async () => {
     t ??= await contractorsTeam();
   });
-  const create = (body: Record<string, unknown>) => t.entry.api.call('post', recPath('contractors'), body);
+  // 12631: the PMO linkage (project + plan item + unified request + responsible + due date) is mandatory at submit.
+  const create = (body: Record<string, unknown>) => t.entry.api.call('post', recPath('contractors'), {
+    ...body,
+    data: { project_ref: 'PRJ-TEST', plan_item_ref: 'PLAN-TEST', pmo_request_ref: 'REQ-TEST', responsible_user: t.entry.user.id, due_date: '2027-01-01', ...((body.data as Record<string, unknown>) ?? {}) },
+  });
 
   async function company(name: string, companyType: string): Promise<string> {
     const co = await create({ record_type: 'company', data: { contractor_name: name, company_type: companyType } });
