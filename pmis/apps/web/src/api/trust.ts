@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 
-export interface TrustKey { purpose: string; kid: string; status: string; provider?: string; created_at?: string; expires_at?: string | null; verify_until?: string | null }
+interface TrustKey { purpose: string; kid: string; status: string; provider?: string; created_at?: string; expires_at?: string | null; verify_until?: string | null }
 export interface TrustStatus {
   keys: TrustKey[];
   rotation_alerts: { purpose: string; kid: string; days_left: number; alert_at: number }[];

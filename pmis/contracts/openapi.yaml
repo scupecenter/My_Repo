@@ -60135,22 +60135,23 @@ paths:
     post:
       tags: [settings]
       operationId: saveTrustSettings
-      summary: Register a trust key by purpose
+      summary: Save conditional trust settings (System Admin)
       description: |
-        0.15.12524. Registers (or refreshes the provider and expiry of) the
-        key id for one purpose. The registry holds purposes and key ids only,
-        never private material.
+        0.15.12524. The one settings write door behind Settings > Security >
+        Trust: each slice is normalized by its own rule and stored with the
+        reason; enabling a slice without its required data is refused.
+        Sealed activation secrets are accepted here and never returned.
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
+            schema: {$ref: '#/components/schemas/TrustSettingsInput'}
       responses:
         '200':
           description: Done.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
+              schema: {$ref: '#/components/schemas/TrustStatus'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -60158,22 +60159,22 @@ paths:
     post:
       tags: [settings]
       operationId: testTrustKeyProvider
-      summary: Register a trust key by purpose
+      summary: Live test of the configured external signer for one purpose
       description: |
-        0.15.12524. Registers (or refreshes the provider and expiry of) the
-        key id for one purpose. The registry holds purposes and key ids only,
-        never private material.
+        0.15.12524. Signs a probe with the configured HSM/KMS provider for
+        the named purpose; local signing is not a provider test and an
+        imposed provider with no reachable endpoint fails closed.
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
+            schema: {$ref: '#/components/schemas/TrustKeyProviderTestInput'}
       responses:
         '200':
           description: Done.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
+              schema: {$ref: '#/components/schemas/TrustKeyProviderTestResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -60627,6 +60628,140 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    TrustStatus:
+      type: object
+      description: 'Conditional trust slices status (0.15.12524): key registry, rotation alerts and the key-provider, verifiable-credential and OAuth settings; no private material, secret or hash is returned.'
+      properties:
+        keys: { type: array, items: { $ref: '#/components/schemas/TrustKeyRecord' } }
+        rotation_alerts: { type: array, items: { type: object, additionalProperties: true } }
+        key_rotation: { type: object, additionalProperties: true }
+        key_provider: { type: object, additionalProperties: true }
+        verifiable_credential: { type: object, additionalProperties: true }
+        oauth_service: { type: object, additionalProperties: true }
+        activation_secrets: { type: object, additionalProperties: { type: boolean } }
+    TrustKeyRecord:
+      type: object
+      required: [purpose, kid, status]
+      properties:
+        purpose: { type: string }
+        kid: { type: string }
+        status: { type: string, enum: [active, verify_only, revoked, compromised] }
+        provider: { type: string, enum: [local, hsm, kms, pkcs11] }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+        verify_until: { type: [string, 'null'], format: date-time }
+    TrustKeyRegisterInput:
+      type: object
+      required: [purpose, kid]
+      properties:
+        purpose: { type: string, enum: [report_seal, qr_label, excel_template, vendor_update, vendor_license, mobile_signing, file_encryption, context] }
+        kid: { type: string, minLength: 1, maxLength: 128 }
+        provider: { type: string, enum: [local, hsm, kms, pkcs11], default: local }
+        expires_at: { type: [string, 'null'], format: date-time }
+    TrustKeyRevokeInput:
+      type: object
+      required: [purpose, kid, reason]
+      properties:
+        purpose: { type: string, minLength: 1, maxLength: 80 }
+        kid: { type: string, minLength: 1, maxLength: 128 }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        compromised: { type: boolean, default: false }
+        verify_days: { type: integer, minimum: 0, maximum: 3650, default: 0 }
+    TrustKeyRevoked:
+      type: object
+      required: [purpose, kid, status]
+      properties:
+        purpose: { type: string }
+        kid: { type: string }
+        status: { type: string, enum: [revoked, compromised] }
+        verify_until: { type: [string, 'null'], format: date-time }
+    TrustOAuthClientInput:
+      type: object
+      required: [name, scopes]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        scopes: { type: array, items: { type: string, minLength: 1, maxLength: 80 }, minItems: 1, maxItems: 50 }
+        quota_per_minute: { type: integer, minimum: 1, maximum: 100000 }
+    TrustOAuthClientCreated:
+      type: object
+      required: [client_id, client_secret, scopes]
+      description: 'The secret is shown once; only its hash is stored.'
+      properties:
+        client_id: { type: string, format: uuid }
+        client_secret: { type: string }
+        scopes: { type: array, items: { type: string } }
+        note: { type: string }
+    TrustOAuthTokenInput:
+      type: object
+      required: [grant_type, client_id, client_secret, scope]
+      properties:
+        grant_type: { type: string, const: client_credentials }
+        client_id: { type: string, format: uuid }
+        client_secret: { type: string, minLength: 1, maxLength: 500 }
+        scope: { type: string, minLength: 1, maxLength: 80 }
+    TrustOAuthToken:
+      type: object
+      required: [token_type, scope, expires_in, client_id]
+      properties:
+        token_type: { type: string }
+        scope: { type: string }
+        expires_in: { type: integer }
+        client_id: { type: string, format: uuid }
+    TrustDeviceRevokeInput:
+      type: object
+      required: [device_id, reason]
+      properties:
+        device_id: { type: string, minLength: 1, maxLength: 128 }
+        user_id: { type: string, format: uuid }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    TrustDeviceRevoked:
+      type: object
+      required: [device_id, revoked, wipe]
+      properties:
+        device_id: { type: string }
+        revoked: { type: boolean }
+        wipe: { type: string }
+    TrustDeviceWipeReportInput:
+      type: object
+      required: [device_id, wiped_entries, wiped_actions]
+      properties:
+        device_id: { type: string, minLength: 1, maxLength: 128 }
+        wiped_entries: { type: integer, minimum: 0 }
+        wiped_actions: { type: integer, minimum: 0 }
+    TrustDeviceWipeReported:
+      type: object
+      required: [device_id, wipe_recorded]
+      properties:
+        device_id: { type: string }
+        wipe_recorded: { type: boolean }
+    TrustSettingsInput:
+      type: object
+      required: [reason]
+      description: 'One trust settings save: any subset of slices, each normalized by its own rule; sealed secret values are write-only.'
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        key_rotation: { type: object, additionalProperties: true }
+        key_provider: { type: object, additionalProperties: true }
+        verifiable_credential: { type: object, additionalProperties: true }
+        oauth_service: { type: object, additionalProperties: true }
+        key_provider_secret: { type: string, minLength: 1, maxLength: 8000 }
+        clear_key_provider_secret: { type: boolean }
+        vc_signing_key_pem: { type: string, minLength: 1, maxLength: 8000 }
+        vc_generate_key: { type: boolean }
+        clear_vc_secret: { type: boolean }
+    TrustKeyProviderTestInput:
+      type: object
+      required: [purpose]
+      properties:
+        purpose: { type: string, minLength: 1, maxLength: 80 }
+    TrustKeyProviderTestResult:
+      type: object
+      required: [purpose, provider, signature_bytes, tested_at]
+      properties:
+        purpose: { type: string }
+        provider: { type: string }
+        signature_bytes: { type: integer }
+        tested_at: { type: string, format: date-time }
     AiAskTurn:
       type: object
       required: [seq, question, answer, sources, created_at]

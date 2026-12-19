@@ -33,7 +33,9 @@ export function issueCredential(cfg: VcSettings, privateKeyPem: string, input: {
 }
 export function verifyCredential(cred: Credential, publicKeyPem: string): { integrity: 'valid' | 'invalid'; revocation_fresh: false; status_path: string } {
   const { signature, ...body } = cred;
-  let ok = false;
-  try { ok = verify(null, Buffer.from(canonical(body), 'utf8'), createPublicKey(publicKeyPem), Buffer.from(signature, 'base64url')); } catch { ok = false; }
+  const ok = ((): boolean => {
+    try { return verify(null, Buffer.from(canonical(body), 'utf8'), createPublicKey(publicKeyPem), Buffer.from(signature, 'base64url')); }
+    catch { return false; }
+  })();
   return { integrity: ok ? 'valid' : 'invalid', revocation_fresh: false, status_path: cred.status_path };
 }

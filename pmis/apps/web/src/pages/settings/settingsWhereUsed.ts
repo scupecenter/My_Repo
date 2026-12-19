@@ -129,6 +129,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'security/dlp': { en: 'The months of history covered by the data-leak rules on exports and downloads.', ar: 'أشهر السجل التي تغطيها قواعد منع تسرب البيانات في التصدير والتنزيل.' },
   'security/locks': { en: 'The lock keys of the security section: who can lock and unlock.', ar: 'مفاتيح القفل في قسم الأمان: من يستطيع القفل وفتح القفل.' },
   'security/limits': { en: 'The operational limits of the system, applied across screens and jobs.', ar: 'الحدود التشغيلية للنظام، وتُطبق في الشاشات والمهام.' },
+  'security/trust': { en: 'Conditional trust slices: key registry and rotation, HSM/KMS provider, verifiable credentials, OAuth service clients and mobile device revocation. Each slice stays off until its condition is imposed here.', ar: 'شرائح الثقة المشروطة: سجل المفاتيح وتدويرها، ومزود HSM/KMS، والاعتمادات القابلة للتحقق، وعملاء خدمة OAuth وإلغاء أجهزة الجوال. تبقى كل شريحة معطلة حتى يُفرض شرطها هنا.' },
   'security/alerts': { en: 'The security alert rules and what they flag.', ar: 'قواعد تنبيهات الأمان وما تُبلغ عنه.' },
   'security/support': { en: 'Time-limited support access to the workspace.', ar: 'وصول الدعم المحدود بوقت إلى مساحة العمل.' },
   'security/newdevice': { en: 'The code asked when someone signs in from a new device.', ar: 'الرمز المطلوب عند تسجيل الدخول من جهاز جديد.' },

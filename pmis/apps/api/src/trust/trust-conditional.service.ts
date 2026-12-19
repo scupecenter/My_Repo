@@ -248,7 +248,13 @@ export class TrustConditionalService {
       }
       writes.push(['trust.verifiable_credential', cfg]);
     }
-    if (b.oauth_service !== undefined) writes.push(['trust.oauth_service', normalizeOAuthSettings(b.oauth_service)]);
+    // The OAuth slice is always written from its normalized value: the
+    // admin-entered value when given, otherwise the stored value read back
+    // strictly (a failed read refuses the save instead of resetting the
+    // slice). No user-supplied presence flag decides a security setting.
+    const oauthCfg = normalizeOAuthSettings(b.oauth_service ?? (await this.db.queryRows<{ v: unknown }[]>(
+      Prisma.sql`SELECT value AS v FROM settings WHERE key = 'trust.oauth_service'`))[0]?.v);
+    writes.push(['trust.oauth_service', oauthCfg]);
     if (b.key_provider_secret !== undefined || b.clear_key_provider_secret) {
       await this.saveSecret('key_provider', b.key_provider_secret ?? null, b.clear_key_provider_secret === true);
     }
@@ -263,7 +269,7 @@ export class TrustConditionalService {
       }
       await this.saveSecret('verifiable_credential', b.vc_signing_key_pem ?? null, b.clear_vc_secret === true);
     }
-    if (!writes.length && b.key_provider_secret === undefined && !b.clear_key_provider_secret
+    if (b.key_rotation === undefined && b.key_provider === undefined && b.verifiable_credential === undefined && b.oauth_service === undefined && b.key_provider_secret === undefined && !b.clear_key_provider_secret
       && b.vc_signing_key_pem === undefined && !b.vc_generate_key && !b.clear_vc_secret) {
       throw problems.badRequest('No trust setting was given.');
     }
