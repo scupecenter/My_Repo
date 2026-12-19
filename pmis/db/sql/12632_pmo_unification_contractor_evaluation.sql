@@ -11,14 +11,14 @@ SET rules = rules || '{"owner_unit":"PMO","pmo_unification":{"decision":397,"one
 WHERE register_key IN ('contractors');
 
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
-  ('contractors', 'project_ref', 'Project', 'المشروع', 'text', false, false, false, NULL, false, 'PMO unification', 901, NULL),
-  ('contractors', 'plan_item_ref', 'Plan Item', 'بند الخطة', 'text', false, false, false, NULL, false, 'PMO unification', 902, NULL),
-  ('contractors', 'pmo_request_ref', 'Unified PMO Request', 'الطلب الموحد', 'text', false, false, false, NULL, false, 'PMO unification', 903, NULL),
-  ('contractors', 'responsible_user', 'Responsible', 'المسؤول', 'user', false, false, false, NULL, false, 'PMO unification', 904, NULL),
-  ('contractors', 'due_date', 'Due Date', 'المهلة', 'date', false, false, false, NULL, false, 'PMO unification', 905, NULL),
-  ('contractors', 'evaluation_period_ref', 'Evaluation Period', 'فترة التقييم', 'text', false, false, false, NULL, false, 'PMO unification', 906, NULL),
+  ('contractors', 'project_ref', 'Project', 'المشروع', 'text', true, false, false, NULL, false, 'PMO unification', 901, NULL),
+  ('contractors', 'plan_item_ref', 'Plan Item', 'بند الخطة', 'text', true, false, false, NULL, false, 'PMO unification', 902, NULL),
+  ('contractors', 'pmo_request_ref', 'Unified PMO Request', 'الطلب الموحد', 'text', true, false, false, NULL, false, 'PMO unification', 903, NULL),
+  ('contractors', 'responsible_user', 'Responsible', 'المسؤول', 'user', true, false, false, NULL, false, 'PMO unification', 904, NULL),
+  ('contractors', 'due_date', 'Due Date', 'المهلة', 'date', true, false, false, NULL, false, 'PMO unification', 905, NULL),
+  ('contractors', 'evaluation_period_ref', 'Evaluation Period', 'فترة التقييم', 'text', false, false, false, NULL, false, 'PMO unification', 908, NULL),
   ('contractors', 'qualification_ref', 'Qualification', 'التأهيل', 'text', false, false, false, NULL, false, 'PMO unification', 907, NULL),
-  ('contractors', 'performance_ref', 'Performance', 'الأداء', 'text', false, false, false, NULL, false, 'PMO unification', 908, NULL)
+  ('contractors', 'performance_ref', 'Performance', 'الأداء', 'text', false, false, false, NULL, false, 'PMO unification', 909, NULL)
 ON CONFLICT (register_key, code) DO NOTHING;
 
 SELECT tpl_sync_all();
