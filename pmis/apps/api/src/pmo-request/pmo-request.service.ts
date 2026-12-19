@@ -6,13 +6,13 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 
-export const PMO_REQUEST_KINDS = ['vehicle', 'advance', 'assignment'] as const;
+const PMO_REQUEST_KINDS = ['vehicle', 'advance', 'assignment'] as const;
 export type PmoRequestKind = (typeof PMO_REQUEST_KINDS)[number];
-export const PMO_REQUEST_STATES = ['received_pmo', 'in_preparation', 'ready_to_issue', 'issued', 'executed', 'returned_settled', 'closed_pmo', 'returned_for_gap'] as const;
+const PMO_REQUEST_STATES = ['received_pmo', 'in_preparation', 'ready_to_issue', 'issued', 'executed', 'returned_settled', 'closed_pmo', 'returned_for_gap'] as const;
 export type PmoRequestState = (typeof PMO_REQUEST_STATES)[number];
 
 /** One cycle for every kind: PMO receives, chooses the executor, issues, closes. */
-export const PMO_REQUEST_NEXT: Record<PmoRequestState, PmoRequestState[]> = {
+const PMO_REQUEST_NEXT: Record<PmoRequestState, PmoRequestState[]> = {
   received_pmo: ['in_preparation', 'returned_for_gap'],
   in_preparation: ['ready_to_issue', 'returned_for_gap'],
   ready_to_issue: ['issued', 'returned_for_gap'],

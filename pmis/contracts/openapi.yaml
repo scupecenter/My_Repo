@@ -20490,6 +20490,7 @@ paths:
       tags: [daily-plan]
       operationId: pmoRequestsDashboard
       summary: PMO request counts by status and specialist (Dashboard feed)
+      description: 'Counts of the unified PMO requests by status and specialist for the Dashboard feed; display only, the requests themselves live in the PMO cycle register (12527).'
       x-db-path: pmo_requests_dashboard
       responses:
         '200': {description: The counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -20499,6 +20500,7 @@ paths:
       tags: [daily-plan]
       operationId: pmoAssignmentLetter
       summary: The issued assignment letter (system-generated, for printing)
+      description: 'The assignment letter generated and sealed inside the system for the issued request, returned as text for printing; the printed copy is never the record (12527).'
       x-db-path: pmo_assignment_letter
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -20531,6 +20533,7 @@ paths:
       tags: [settings, daily-plan]
       operationId: getPmoCycleSettings
       summary: Settings > PMO cycle routing
+      description: 'The PMO cycle routing settings: enabled switch, specialist routing, named assignees and the PMO approver position, with the settings version and ETag (12527).'
       x-db-path: pmo_cycle_settings_json
       responses:
         '200': {description: The routing settings., headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
