@@ -16069,7 +16069,22 @@
     "channels": "القناة",
     "channels_in_app": "داخل التطبيق",
     "channels_mail": "البريد",
-    "channels_both": "كلاهما"
+    "channels_both": "كلاهما",
+    "deviation_title": "نطاق الانحراف وتقرير الاستثناء",
+    "deviation_note": "مشروع صريح واحد ورابط تقرير الاستثناء ونوع مصفوفة الإشعارات المركزية. القنوات وبياناتها المختومة في المصفوفة المركزية فقط.",
+    "deviation_project": "المشروع (المعرف)",
+    "deviation_project_hint": "معرف المشروع",
+    "deviation_report": "مفتاح تقرير الاستثناء",
+    "deviation_type": "نوع الإشعار",
+    "deviation_reason": "السبب",
+    "deviation_open_report": "فتح تقرير الاستثناء",
+    "deviation_last_test": "آخر اختبار: {{status}}",
+    "deviation_save": "حفظ النطاق",
+    "deviation_test": "اختبار التنبيه",
+    "deviation_test_done": "اختبار التنبيه: {{status}}",
+    "deviation_delete": "حذف القاعدة",
+    "deviation_delete_confirm": "حذف قاعدة التنبيه هذه؟ لن تنطلق بعدها أبدًا.",
+    "deviation_deleted": "حُذفت القاعدة"
   },
   "rel": {
     "today": "اليوم",

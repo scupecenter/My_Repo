@@ -1,4 +1,4 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
 import { AlertRulesService } from './alert-rules.service';
 import { RulesController } from './rules.controller';
 
@@ -18,6 +18,18 @@ export class AlertRulesController extends RulesController<AlertRulesService> {
   linkOrphans() {
     return this.svc.linkOrphans();
   }
+
+  @Get(':id/deviation-scope')
+  deviationScope(@Param('id') id: string) { return this.svc.deviationScope(id); }
+
+  @Put(':id/deviation-scope')
+  saveDeviationScope(@Param('id') id: string, @Body() body: unknown) { return this.svc.saveDeviationScope(id, body); }
+
+  @Post(':id/test-alert')
+  testAlert(@Param('id') id: string, @Body() body: unknown) { return this.svc.testAlert(id, body); }
+
+  @Delete(':id')
+  deleteRule(@Param('id') id: string, @Body() body: unknown) { return this.svc.deleteRule(id, body); }
 
   @Get(':id/dry-run')
   dryRun(@Param('id') id: string) {

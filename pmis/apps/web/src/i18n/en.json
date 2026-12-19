@@ -15945,7 +15945,22 @@
     "channels": "Channel",
     "channels_in_app": "In-app",
     "channels_mail": "Mail",
-    "channels_both": "Both"
+    "channels_both": "Both",
+    "deviation_title": "Deviation scope and exception report",
+    "deviation_note": "One explicit project, the exception report link, and the central notification-matrix type. Channels and their sealed credentials live only in the central matrix.",
+    "deviation_project": "Project (id)",
+    "deviation_project_hint": "Project UUID",
+    "deviation_report": "Exception report key",
+    "deviation_type": "Notification type",
+    "deviation_reason": "Reason",
+    "deviation_open_report": "Open the exception report",
+    "deviation_last_test": "Last test: {{status}}",
+    "deviation_save": "Save scope",
+    "deviation_test": "Test alert",
+    "deviation_test_done": "Test alert: {{status}}",
+    "deviation_delete": "Delete rule",
+    "deviation_delete_confirm": "Delete this alert rule? It will never fire again.",
+    "deviation_deleted": "Rule deleted"
   },
   "rel": {
     "today": "today",

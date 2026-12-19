@@ -110,4 +110,26 @@ describe('alert-rules routes (0342)', () => {
     const rows = (await db.query(`SELECT conflict_rows, rows_with_value FROM register_link_conflicts()`)).rows as { conflict_rows: string; rows_with_value: string }[];
     for (const r of rows) expect(Number(r.conflict_rows)).toBeLessThanOrEqual(Number(r.rows_with_value));
   });
+
+  it('DIRECT-ACT-49 (9995): deviation scope needs an explicit project, test alert records, delete is audited, non-admin refused', async () => {
+    const created = await admin.api.call('post', PATH, { ...RULE, code: 'deviation-scope-49', reason: 'Deviation scope rule' });
+    expect(created.status).toBe(201);
+    const id = created.body.id as string;
+    expect((await plain.api.call('put', `${PATH}/${id}/deviation-scope`, { project_id: null, reason: 'nope nope' })).status).toBe(403);
+    const saved = await admin.api.call('put', `${PATH}/${id}/deviation-scope`, { project_id: null, exception_report_key: 'exception', notification_type: 'alert_rule', reason: 'Set deviation scope' });
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({ exception_report_key: 'exception', notification_type: 'alert_rule' });
+    expect(String(saved.body.link)).toContain('report=exception');
+    const scope = await admin.api.call('get', `${PATH}/${id}/deviation-scope`);
+    expect(scope.status).toBe(200);
+    expect(JSON.stringify(scope.body)).not.toMatch(/secret|password|token/i);
+    const tested = await admin.api.call('post', `${PATH}/${id}/test-alert`, { reason: 'Test deviation alert' });
+    expect(tested.status).toBe(200);
+    expect(['ok', 'blocked', 'failed']).toContain(tested.body.test_status);
+    const deleted = await admin.api.call('delete', `${PATH}/${id}`, { reason: 'Delete deviation rule' });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body).toMatchObject({ deleted: true });
+    const rows = await q<{ action: string }>(db, `SELECT action FROM audit_log WHERE entity_id = $1 AND action LIKE 'deviation_alert%' ORDER BY id`, [id]);
+    expect(rows.map((r) => r.action)).toEqual(['deviation_alert_settings_save', 'deviation_alert_tested', 'deviation_alert_delete']);
+  });
 });

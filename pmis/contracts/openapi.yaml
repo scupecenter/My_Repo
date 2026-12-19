@@ -19574,6 +19574,65 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/alert-rules/{id}/deviation-scope:
+    get:
+      tags: [settings]
+      operationId: getDeviationAlertScope
+      summary: Deviation scope, exception link and matrix type of one rule (9995)
+      description: |
+        DIRECT-ACT-49 (migration 9995): System Admin. Explicit project scope, exception-report key/link, central notification-matrix type and last test outcome. No channel secret is ever returned.
+      x-db-path: deviation_alert_scope_json
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The scope., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [settings]
+      operationId: saveDeviationAlertScope
+      summary: Save the explicit project scope of a deviation rule (9995)
+      description: |
+        DIRECT-ACT-49 (migration 9995): System Admin, reason, audited. A deviation kind needs one explicit existing project; the link becomes the exception report for that project.
+      x-db-path: deviation_alert_settings_save
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [project_id, reason]
+              properties:
+                project_id: { type: string, format: uuid, nullable: true }
+                exception_report_key: { type: string }
+                notification_type: { type: string }
+                reason: { type: string }
+      responses:
+        '200': { description: The saved scope., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/alert-rules/{id}/test-alert:
+    post:
+      tags: [settings]
+      operationId: testDeviationAlert
+      summary: Send one test deviation alert through the central matrix (9995)
+      description: |
+        DIRECT-ACT-49 (migration 9995): System Admin, reason. Routes only through the central notification matrix to the requesting admin and records ok/blocked/failed without any secret.
+      x-db-path: deviation_alert_test_record
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+      responses:
+        '200': { description: The recorded test outcome., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /settings/alert-rules/{id}/dry-run:
     get:
       tags: [settings]
@@ -19706,6 +19765,24 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/alert-rules/{id}:
+    delete:
+      tags: [settings]
+      operationId: deleteAlertRule
+      summary: Delete an alert rule, audited (9995)
+      description: |
+        DIRECT-ACT-49 (migration 9995): System Admin, reason, audited. A deleted rule never fires.
+      x-db-path: deviation_alert_delete
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+      responses:
+        '200': { description: Deleted., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [settings]
       operationId: updateAlertRule
