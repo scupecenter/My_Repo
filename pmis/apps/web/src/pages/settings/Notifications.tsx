@@ -27,7 +27,6 @@ import { NotificationChannelFailureCard } from '@/components/NotificationChannel
 import { NotificationAlertDedupeCard } from '@/components/NotificationAlertDedupeCard';
 import { NotificationIntelligenceCard } from '@/components/NotificationIntelligenceCard';
 import { PmiCommunicationsCard } from '@/components/PmiCommunicationsCard';
-
 type Draft = { enabled: boolean; timezone: string; digest_hour: number | ''; follow: boolean; work_days: number[]; thresholds: Record<keyof NotificationThresholds, number | ''>; matrix: NotificationPolicyRow[] };
 /** The eight channels of the matrix (migration 9623): in-app and email as before, plus sms, whatsapp, telegram, web push, webhook and chat. All six new ones are off by default. */
 const MATRIX_CHANNELS = ['in_app', 'email', 'sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat'] as const;

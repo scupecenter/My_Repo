@@ -28,7 +28,6 @@ import { LoadingSkeleton } from '@/components/States';
 import { mobileSkeleton } from '@/lib/mobilePerf';
 import { insertMention, mentionQuery, splitMentions as splitTokenMentions } from '@/lib/x';
 import { applyMention, dedupeTargets, matchMentions, mentionQuery as mentionQueryAt, splitMentions as splitNameMentions, type MentionTarget } from '@/lib/mentions';
-
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
 function IdChip({ id }: { id?: string | null }) {

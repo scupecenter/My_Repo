@@ -143,6 +143,7 @@ export function InterfaceSettings() {
           {(['settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation', 'pages'] as const).map((k) => (
             <SwitchRow key={k} label={t(`ui.guard_${k}`)} hint={t(`ui.guard_${k}_hint`)} checked={v.unsaved_guard[k]} disabled={!can || !v.unsaved_guard.enabled} testid={`ui-guard-${k}`} def={UI_FEATURES_SEED.unsaved_guard[k]} onChange={(on) => set('unsaved_guard', { [k]: on })} />
             <Switch label={<>{t(`ui.guard_${k}`)}</>} disabled={!can || !v.unsaved_guard.enabled} data-testid={`ui-guard-${k}`} checked={v.unsaved_guard[k]} onChange={(e) => set('unsaved_guard', { [k]: e.target.checked })} />
+            <Switch key={k} label={<>{t(`ui.guard_${k}`)}</>} disabled={!can || !v.unsaved_guard.enabled} data-testid={`ui-guard-${k}`} checked={v.unsaved_guard[k]} onChange={(e) => set('unsaved_guard', { [k]: e.target.checked })} />
           ))}
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />

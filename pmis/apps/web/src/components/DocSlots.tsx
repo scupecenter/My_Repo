@@ -18,7 +18,6 @@ import { Select } from '@/components/Select';
 import { LoadingSkeleton } from '@/components/States';
 import { useAdvancedOps } from '@/api/advancedOps';
 import { DocumentReview } from './DocumentReview';
-
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
 const MB = 1024 * 1024;

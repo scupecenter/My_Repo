@@ -24,7 +24,6 @@ import { Select } from '@/components/Select';
 import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { Switch } from '@/components/ui';
 import { LoadingSkeleton } from '@/components/States';
-
 const split = (s: string) =>
   s
     .split(",")

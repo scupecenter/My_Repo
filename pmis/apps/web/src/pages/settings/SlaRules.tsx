@@ -33,7 +33,6 @@ import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
 import { LoadingSkeleton } from '@/components/States';
 import { RuleVersionsTable } from "./RuleVersionsTable";
-
 const SCENARIOS: DeliveryScenario[] = [
   "new_build",
   "expansion",

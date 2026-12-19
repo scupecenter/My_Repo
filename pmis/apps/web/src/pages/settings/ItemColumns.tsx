@@ -6,7 +6,6 @@ import { type ItemColumn, useItemColumns, useSaveItemColumn } from '@/api/wareho
 import { useAsk } from './studio/studioCtx';
 import { Select } from '@/components/Select';
 import { LoadingSkeleton } from '@/components/States';
-
 const TYPES = ['text', 'number', 'date', 'bool'] as const;
 const EMPTY = { code: '', label_en: '', label_ar: '', data_type: 'text' as (typeof TYPES)[number] };
 

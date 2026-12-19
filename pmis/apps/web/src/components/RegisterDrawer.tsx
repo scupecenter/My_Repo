@@ -48,7 +48,6 @@ import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
 import { Select } from '@/components/Select';
 import { LoadingSkeleton } from './States';
-
 export const STATE_TONE: Record<string, string> = { entry: 'bg-lockBg text-lockInk', in_review: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', voided: 'bg-lateBg text-lateInk' };
 /** 0.15.240: the intake-triage states of a record of a triage-enabled register (Issue Log, Change Control). */
 export const TRIAGE_TONE: Record<string, string> = { pending: 'bg-waitBg text-waitInk', deferred: 'bg-waitBg text-waitInk', accepted: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk', merged: 'bg-lockBg text-lockInk' };

@@ -23,7 +23,6 @@ import { MfaBadge, STATUS_TONE } from './Users';
 import { DateInput } from '@/components/DateInput';
 import { Select } from '@/components/Select';
 import { LoadingSkeleton } from '@/components/States';
-
 function EditDialog({ userId, rows, onClose }: { userId: string; rows: Assignment[]; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const regions = useRegions();

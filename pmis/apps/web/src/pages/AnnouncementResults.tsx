@@ -9,7 +9,6 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { Select } from '@/components/Select';
 import { LoadingSkeleton } from '@/components/States';
-
 const TONE: Record<string, string> = { agree: 'bg-doneBg text-doneInk', disagree: 'bg-lateBg text-lateInk', pending: 'bg-waitBg text-waitInk' };
 
 export function AnnouncementResults() {

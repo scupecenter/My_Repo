@@ -9,7 +9,6 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { Switch } from '@/components/ui';
 import { LoadingSkeleton } from '@/components/States';
-
 type Dlg = { k: 'create' } | { k: 'rename'; r: CustomRegister } | { k: 'enable'; r: CustomRegister } | { k: 'hide'; r: CustomRegister };
 
 /**

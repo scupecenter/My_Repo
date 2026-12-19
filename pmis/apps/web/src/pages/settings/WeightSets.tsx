@@ -27,7 +27,6 @@ import { diffWeightSets } from "@/lib/weightDiff";
 import { Select } from '@/components/Select';
 import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { LoadingSkeleton } from '@/components/States';
-
 const CODES: WeightSetCode[] = [
   "project_status",
   "health_index",

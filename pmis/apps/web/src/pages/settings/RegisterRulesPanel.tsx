@@ -5,7 +5,6 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { Switch } from '@/components/ui';
 import { LoadingSkeleton } from '@/components/States';
-
 type Change = { r: RegisterRules; spec: RuleSpec; value: boolean | string };
 
 /** Settings > Register rules: the rules the database enforces for a register (an invoice must name its order, the supplier company, the currency). A reason is asked and the change is audited (0430). */

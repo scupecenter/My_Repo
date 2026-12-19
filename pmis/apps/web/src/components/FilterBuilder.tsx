@@ -7,7 +7,6 @@ import { type FilterCondition, type FilterField, type FilterOperator, type Filte
 import { DateInput } from '@/components/DateInput';
 import { Select } from '@/components/Select';
 import { formatQuery, parseQuery, type QueryErrorCode } from '@/lib/filterQuery';
-
 /**
  * F3 (contract 0.15.31): the AND/OR filter builder of a list screen. Groups are combined with AND or OR, two levels at most (the root group
  * and its groups). The fields, their operators and the limits come from the server (GET /saved-views/filter-fields), which leaves out the
