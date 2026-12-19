@@ -45,6 +45,8 @@ describe('register link catalogue (0713)', () => {
     await userEvent.clear(din);
     await userEvent.type(din, 'not a filter line!');
     expect(screen.getByTestId('link-edit-invalid')).toBeInTheDocument();
+  });
+
   it('shows what the existing records would do under Enforce, before the switch', async () => {
     await signIn('pm');
     page();
