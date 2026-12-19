@@ -6,6 +6,7 @@ import { useRegisterDefs } from '@/api/registers';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { Switch } from '@/components/ui';
+import { Combobox } from '@/components/Combobox';
 
 type Flag = 'enabled' | 'enforce' | 'same_site';
 type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'add' } | null;
@@ -72,15 +73,12 @@ export function RegisterLinksPanel() {
         }} />
       <FormDialog inline open={dlg?.k === 'add'} onClose={close} testid="link-add-dialog" title={t('links.add_title')} error={err} busy={save.isPending} disabled={!add.from || !add.field || !add.to}
         onSubmit={(reason) => void run([...links, { from_register: add.from, field: add.field, to_register: add.to, enforce: false, same_site: false, enabled: true }], reason)}>
-        <select className="input" data-testid="link-add-from" aria-label={t('links.from')} value={add.from} onChange={(e) => setAdd({ ...add, from: e.target.value, field: '' })}>
-          <option value="">{t('links.choose')}</option>{regs.map((d) => <option key={d.register_key} value={d.register_key}>{nameOf(d.register_key)}</option>)}
-        </select>
-        <select className="input" data-testid="link-add-field" aria-label={t('links.field')} value={add.field} onChange={(e) => setAdd({ ...add, field: e.target.value })}>
-          <option value="">{t('links.choose')}</option>{textFields.filter((f) => !links.some((l) => l.from_register === add.from && l.field === f.code)).map((f) => <option key={f.code} value={f.code}>{f.label_en} ({f.code})</option>)}
-        </select>
-        <select className="input" data-testid="link-add-to" aria-label={t('links.to')} value={add.to} onChange={(e) => setAdd({ ...add, to: e.target.value })}>
-          <option value="">{t('links.choose')}</option>{regs.map((d) => <option key={d.register_key} value={d.register_key}>{nameOf(d.register_key)}</option>)}
-        </select>
+        <Combobox testid="link-add-from" label={t('links.from')} placeholder={t('links.choose')} emptyText={t('picker.none')} value={add.from}
+            options={[{ id: '', label: t('links.choose') }, ...regs.map((d) => ({ id: d.register_key, label: nameOf(d.register_key) }))]} onChange={(id) => setAdd({ ...add, from: id, field: '' })} />
+        <Combobox testid="link-add-field" label={t('links.field')} placeholder={t('links.choose')} emptyText={t('picker.none')} value={add.field}
+            options={[{ id: '', label: t('links.choose') }, ...textFields.filter((f) => !links.some((l) => l.from_register === add.from && l.field === f.code)).map((f) => ({ id: f.code, label: `${f.label_en} (${f.code})` }))]} onChange={(id) => setAdd({ ...add, field: id })} />
+        <Combobox testid="link-add-to" label={t('links.to')} placeholder={t('links.choose')} emptyText={t('picker.none')} value={add.to}
+            options={[{ id: '', label: t('links.choose') }, ...regs.map((d) => ({ id: d.register_key, label: nameOf(d.register_key) }))]} onChange={(id) => setAdd({ ...add, to: id })} />
       </FormDialog>
     </div>
   );

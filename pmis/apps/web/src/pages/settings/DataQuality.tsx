@@ -8,6 +8,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Switch } from '@/components/ui';
+import { Combobox } from '@/components/Combobox';
 
 type Draft = Omit<DataQualityInput, 'reason'>;
 const cell = (v: unknown): string => (Array.isArray(v) ? v.join(', ') : v === null || v === undefined ? '' : String(v));
@@ -67,8 +68,8 @@ export function DataQualityScreen() {
             <select className="input mt-1 block" data-testid="dq-check" value={check} onChange={(e) => setCheck(e.target.value)}>
               <option value="">{t('dq.all_checks')}</option>{DQ_CHECKS.map((k) => <option key={k} value={k}>{t(`dq.check_${k}`)}</option>)}</select></label>
           <label className="text-xs font-semibold text-mute">{t('dq.pick_region')}
-            <select className="input mt-1 block" data-testid="dq-region" value={region} onChange={(e) => setRegion(e.target.value)}>
-              <option value="">{t('dq.all_regions')}</option>{regs.map((r) => <option key={r.id} value={String(r.id)}>{i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en}</option>)}</select></label>
+            <Combobox testid="dq-region" label={t('dq.all_regions')} placeholder={t('dq.all_regions')} emptyText={t('picker.none')} value={region}
+                options={[{ id: '', label: t('dq.all_regions') }, ...regs.map((r) => ({ id: String(r.id), label: i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en }))]} onChange={(id) => setRegion(id)} /></label>
         </div>
         {!cur.enabled ? <p className="text-sm text-mute" data-testid="dq-off">{t('dq.off')}</p>
           : !rep.data ? <QueryFallback queries={[rep]} testid="dq-report-loading" />

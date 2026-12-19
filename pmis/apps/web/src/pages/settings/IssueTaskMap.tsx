@@ -7,6 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useErr } from './wf/useErr';
 import { Switch } from '@/components/ui';
+import { Combobox } from '@/components/Combobox';
 
 /**
  * Settings > Registers > Issue category by task (contract 0.15.87). Where a site is stopped decides the category and the reason of its derived issue row:
@@ -74,10 +75,8 @@ export function IssueTaskMap() {
               </select>
             </label>
             <label className="block text-sm">{t('issueMap.col_reason')}
-              <select className="input mt-1 w-full" data-testid="issue-map-rsn" value={rsn} onChange={(e) => setRsn(e.target.value)}>
-                <option value="">{t('issueMap.not_classified')}</option>
-                {values('BlockerReason').map((v) => <option key={v.code} value={v.code}>{label('BlockerReason', v.code)}</option>)}
-              </select>
+              <Combobox testid="issue-map-rsn" label={t('issueMap.not_classified')} placeholder={t('issueMap.not_classified')} emptyText={t('picker.none')} value={rsn}
+                  options={[{ id: '', label: t('issueMap.not_classified') }, ...values('BlockerReason').map((v) => ({ id: v.code, label: label('BlockerReason', v.code) }))]} onChange={(id) => setRsn(id)} />
             </label>
             <Switch label={t('issueMap.active')} checked={active} onChange={(e) => setActive(e.target.checked)} />
             <label className="block text-sm">{t('issueMap.why')}<input className="input mt-1 w-full" data-testid="issue-map-why" value={why} onChange={(e) => setWhy(e.target.value)} /></label>

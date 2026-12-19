@@ -28,9 +28,9 @@ describe('assignment templates (N-046)', () => {
       await u.selectOptions(within(dlg).getByTestId('assign-level'), 'review');
       await u.type(within(dlg).getByTestId('assign-tpl-name'), 'Reviewer');
       await u.click(within(dlg).getByTestId('assign-tpl-save'));
-      await waitFor(() => expect(within(dlg).getByTestId('assign-tpl-select').querySelectorAll('option').length).toBeGreaterThan(1));
       await u.selectOptions(within(dlg).getByTestId('assign-level'), 'view');
-      await u.selectOptions(within(dlg).getByTestId('assign-tpl-select'), (within(dlg).getByTestId('assign-tpl-select').querySelectorAll('option')[1] as HTMLOptionElement).value);
+      await u.click(within(dlg).getByTestId('assign-tpl-select'));
+      await u.click(await screen.findByRole('option', { name: 'Reviewer' }));
       await u.click(within(dlg).getByTestId('assign-tpl-apply'));
       expect(within(dlg).getByTestId('assign-level')).toHaveValue('review');
     });

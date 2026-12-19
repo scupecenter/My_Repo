@@ -38,7 +38,8 @@ describe('company onboarding and bulk (0746)', () => {
     renderApp(<CompaniesOnboarding />);
     await userEvent.click(await screen.findByTestId(`company-pick-${A}`));
     await userEvent.click(screen.getByTestId(`company-pick-${B2}`));
-    await userEvent.selectOptions(screen.getByTestId('companies-bulk-item'), 'safety_induction');
+    await userEvent.click(screen.getByTestId('companies-bulk-item'));
+    await userEvent.click(await screen.findByTestId('companies-bulk-item-opt-safety_induction'));
     await userEvent.selectOptions(screen.getByTestId('companies-bulk-status'), 'approved');
     await userEvent.click(screen.getByTestId('companies-bulk-apply'));
     await waitFor(() => expect(screen.getByTestId(`company-onb-progress-${A}`).textContent).toMatch(/1/));

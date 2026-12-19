@@ -13,6 +13,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
+import { Combobox } from '@/components/Combobox';
 
 const HEALTH = ['on_track', 'at_risk', 'off_track'] as const;
 const TONE: Record<StatusHealth, string> = { on_track: 'bg-openBg text-openInk', at_risk: 'bg-waitBg text-waitInk', off_track: 'bg-lateBg text-lateInk' };
@@ -84,10 +85,8 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
               <label key={s} className="flex items-center gap-2"><input type="radio" name="status-scope" data-testid={`status-scope-${s}`} checked={scope === s} onChange={() => setScope(s)} />{t(`weekly.scope_${s}`)}</label>))}</div>
           </fieldset>
           <label className="block text-sm font-semibold">{t(scope === 'region' ? 'weekly.region' : 'weekly.region_optional')}
-            <select className="input mt-1 font-normal" data-testid="status-region" value={region} onChange={(e) => setRegion(e.target.value)}>
-              <option value="">{scope === 'region' ? t('weekly.choose') : t('sites.all_regions')}</option>
-              {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(i18n.language === 'ar' && r.name_ar) || r.name_en}</option>)}
-            </select>
+            <Combobox testid="status-region" label={scope === 'region' ? t('weekly.choose') : t('sites.all_regions')} placeholder={scope === 'region' ? t('weekly.choose') : t('sites.all_regions')} emptyText={t('picker.none')} value={region}
+                options={[{ id: '', label: scope === 'region' ? t('weekly.choose') : t('sites.all_regions') }, ...(regions.data ?? []).map((r) => ({ id: String(r.id), label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))]} onChange={(id) => setRegion(id)} />
           </label>
           {scope === 'team' && (
             <label className="block text-sm font-semibold">{t('weekly.team')}
@@ -133,9 +132,8 @@ export function StatusUpdates() {
           <select className="input w-auto" aria-label={t('weekly.scope')} data-testid="status-filter-scope" value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value, team: e.target.value === 'region' ? '' : f.team })}>
             <option value="">{t('weekly.all_scopes')}</option><option value="region">{t('weekly.scope_region')}</option><option value="team">{t('weekly.scope_team')}</option>
           </select>
-          <select className="input w-auto" aria-label={t('sites.all_regions')} data-testid="status-filter-region" value={f.region_id} onChange={(e) => setF({ ...f, region_id: e.target.value })}>
-            <option value="">{t('sites.all_regions')}</option>{(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(i18n.language === 'ar' && r.name_ar) || r.name_en}</option>)}
-          </select>
+          <Combobox testid="status-filter-region" label={t('sites.all_regions')} placeholder={t('sites.all_regions')} emptyText={t('picker.none')} value={f.region_id}
+              options={[{ id: '', label: t('sites.all_regions') }, ...(regions.data ?? []).map((r) => ({ id: String(r.id), label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))]} onChange={(id) => setF({ ...f, region_id: id })} />
         </>}
         primary={lead ? <button className="btn btn-primary" data-testid="status-new" onClick={() => setDialog({ edit: null })}><Plus size={16} aria-hidden />{t('weekly.new')}</button> : undefined}
       />

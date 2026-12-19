@@ -39,9 +39,11 @@ describe('Workflow Studio lists', () => {
     expect(screen.queryByTestId('studio-trow-A1')).toBeNull();
     expect(screen.getByTestId('studio-trow-B2')).toBeInTheDocument();
     await u.clear(screen.getByTestId('studio-search'));
-    await u.selectOptions(screen.getByTestId('studio-filter-ms'), 'MS2');
+    await u.click(screen.getByTestId('studio-filter-ms'));
+    await u.click(await screen.findByTestId('studio-filter-ms-opt-MS2'));
     expect(screen.queryByTestId('studio-trow-A1')).toBeNull();
-    await u.selectOptions(screen.getByTestId('studio-filter-ms'), '');
+    await u.click(screen.getByTestId('studio-filter-ms'));
+    await u.click(await screen.findByTestId('studio-filter-ms-opt-'));
     await u.click(screen.getByTestId('studio-sort-code'));
     await u.click(screen.getByTestId('studio-sort-code'));
     expect(screen.getByTestId('studio-sort-code').closest('th')).toHaveAttribute('aria-sort', 'descending');
