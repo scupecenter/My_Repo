@@ -374,4 +374,7 @@ historical exceptions so the gate can run on any tree.
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
+| 9984 | marketplace_release_compatible_reasons | #3345 (renumbered from 9941, ai_config_union on main is keeper; sorts after 9401/9402 so marketplace_releases exists, before 9998 definer doors) |
+| 12423 | marketplace_packages | #3345 (install from file; setting marketplace.packages, no table) |
+| 7225 | external_suspended | #3345 (renumbered from 7221, photo_stamp on main is keeper; sorts after 7224, before 7226) |
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |

@@ -259,6 +259,8 @@ import { KanbanService } from './kanban/kanban.service';
 import { ImportsSettingsService } from './settings/imports-settings.service';
 import { NavLayoutController } from './settings/nav-layout.controller';
 import { NavLayoutService } from './settings/nav-layout.service';
+import { MarketplaceController } from './settings/marketplace.controller';
+import { MarketplaceService } from './settings/marketplace.service';
 import { DeriveRulesController } from './settings/derive-rules.controller';
 import { DeriveRulesService } from './settings/derive-rules.service';
 import { ReadyNotifyController } from './settings/ready-notify.controller';
@@ -575,6 +577,7 @@ GuestAccessController,
       ErpFeedController, // 0.15.9569 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
+      MarketplaceController,
       ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
       TeamsSettingsController, TeamsWebhookController, // teams (own line)
       ForecastMethodController, // 0.15.474 (own line)
@@ -702,6 +705,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       InboundService, // 0.15.4084 (own line)
       ErpIntegrationService, // 0.15.9569 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
+      MarketplaceService,
       ExternalIntegrationsService, // 4296 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)

@@ -78,7 +78,28 @@ const formsOk = (b: Partial<DocumentType>): { path: string; code: string }[] => 
 
 const jobs = new Map<string, { polls: number; scope: unknown; name: string }>();
 
+// 0.15.892: the OCR switch documents.ocr_enabled (default off), its If-Match version and the search counts. Synthetic: the System Admin flips it with a reason.
+let ocrState = { enabled: false, version: 0 };
+/** FT-32: the marketplace catalogue reads the same switch the PUT writes (one truth, no drift). */
+export const ocrEnabledNow = () => ocrState.enabled;
+export const ocrVersionNow = () => ocrState.version;
+const searchIndexView = () => ({ indexed: 12, empty: 1, unsupported: 0, too_large: 0, failed: 0, pending: 0, last_extracted_at: '2026-11-28T08:00:00Z', ocr_enabled: ocrState.enabled, ocr_version: ocrState.version });
+
 export const documentHandlers = [
+  http.get(`${B}/admin/document-search-index`, () => { const g = guard(); if (g) return g; if (!isAdmin()) return problem(403, 'action_forbidden', 'You are not allowed to do this.'); return HttpResponse.json(searchIndexView()); }),
+  http.put(`${B}/admin/document-search-index/ocr-enabled`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'You are not allowed to do this.');
+    const h = request.headers.get('If-Match');
+    if (!h) return problem(428, 'precondition_required', 'If-Match is required');
+    if (Number(h.replace(/"/g, '')) !== ocrState.version) return problem(412, 'precondition_failed', 'Changed by someone else; reload');
+    const b = (await request.json()) as { enabled?: boolean; reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'invalid' });
+    ocrState = { enabled: b.enabled, version: ocrState.version + 1 };
+    return HttpResponse.json({ enabled: ocrState.enabled, version: ocrState.version });
+  }),
+
   http.get(`${B}/tasks/:id/slots`, ({ params }) => {
     const g = guard(); if (g) return g;
     const t = find(params.id as string);

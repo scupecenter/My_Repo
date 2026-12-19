@@ -4,6 +4,7 @@ info:
   version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12423 (2026-12-19): FT-32 App Marketplace install from file (migration 12423, mirror `db/sql/12423_marketplace_packages.sql`; spec `docs/specs/ft32-app-marketplace.md`). Additive. A System Admin tests and installs a `sham-package/1` JSON package file (SHA-256 checksum over every field except checksum and signature plus an Ed25519 vendor signature over every field except the signature itself (checksum included), verified offline against the one vendor public key entered and enabled in Settings (license.vendor_key, read through activation_setting_json; no server-environment or server-file fallback, fail closed while it is absent, disabled, wiped or a placeholder, installed packages keep working); no code from the file is ever executed): `POST /settings/marketplace/packages/test`, `POST /settings/marketplace/packages/install` (reason required, audited `marketplace_packages_update`; a custom-register package creates its register through the existing register door, a language pack serves its translations while enabled), `GET /settings/marketplace/packages`, `PUT /settings/marketplace/packages/{key}/enabled`, `DELETE /settings/marketplace/packages/{key}` (wipe keeps register data, hidden) and `GET /settings/marketplace/packages/{key}/translations`. Installed packages appear in the catalogue as `package` cards. The release-compatibility reasons fix is migration 9984 (renumbered from 9941, claimed on main by ai_config_union).
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
@@ -208,6 +209,9 @@ info:
     - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
     - 0.15.8903 (2026-12-07): GAP2-03 critical path method (migration 8903, mirror `db/sql/8903_cpm_settings.sql`). Additive. `ui.features` gains the section `cpm` {enabled, show_float, near_days, deadline, deadline_offset_days, min_duration_days}. The site timeline computes float per open stage in the web app from dates it already has; no endpoint, no table, no grant, no permission key.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
+    - 0.15.7225 (2026-12-06): FT-32 App Marketplace (سوق الإضافات) extras (migration 7225, no table, no permission key; spec `docs/specs/ft32-app-marketplace.md`). Additive. `MarketplaceCard` gains permissions disclosure, `external` (external/automatic OFF by default), `suspended`, uninstall data policy (disable/hide keeps all data), informational `depends_on`, approval/role separation, security-review/vulnerability-scan posture, rollback and release/changelog notes; `MarketplaceCatalogue` gains `external_suspended`. New System-Admin-only `GET`/`PUT /settings/marketplace/external-suspended` (`getExternalSuspended`/`setExternalSuspended`, If-Match, reason, audited) for the global kill switch `integrations.external_suspended` (default false), which gates `outbound_enabled_now()` and the weather due/forecast doors (the OCR pass is local and is not gated). Schema `ExternalSuspended`.
+    - 0.15.5071 (2026-12-06): FT-32 app marketplace (App Marketplace / سوق الإضافات), the review completion (no migration, no table, no permission key; spec `docs/specs/ft32-app-marketplace.md`). Additive. `MarketplaceCard` gains the restricted state (on but grants limit who may use it), Arabic names and summaries, the audience (who may use it), the last change through the owning route (from the audit log), the owning setting's live version, a compatibility note, and the card's own edit right checked against the card owner's permission (`owner_right`: `admin.settings:edit`, `fields:edit` or `system_admin`); `MarketplaceCatalogue.counts` gains `restricted`.
+    - 0.15.5070 (2026-12-06): FT-32 app marketplace, slice 1 (no migration, no table, no permission key; spec `docs/specs/ft32-app-marketplace.md`). Additive. New `GET /settings/marketplace` (`getMarketplace`; View on `admin.settings`): the read-only catalogue of every optional part of the system - built-in modules, custom registers, interface features and module switches - merged live from the sources that already exist, each card with kind, names, a one-line purpose, state, the owning Settings screen and the caller's edit right. The marketplace stores no state; a switch acts through its own existing route. Schemas `MarketplaceCatalogue`, `MarketplaceCard`.
     - 0.15.8614 (2026-12-06): the users list `q` filter matches the phone with the same normalisation as the other columns (migration 8614, mirror `db/sql/8614_users_phone_trgm.sql`). Additive, no route or schema change: `GET /users` and the deleted-users list normalise `q` with `search_norm` and match the indexed search text (`search_user_text`, index `users_search_trgm` of 0098) plus `search_norm(phone)` (new GIN trigram index `users_phone_search_trgm`); a `q` that normalises to nothing matches nothing. No table, role, grant or permission-key change.
     - 0.15.8615 (2026-12-06): `auth_local_lookup` rewritten as three UNION ALL branches, one indexed equality each (migration 8615, mirror `db/sql/8615_auth_local_lookup_fast.sql`). No route or schema change and no behaviour change: the function keeps its signature, `SECURITY DEFINER`, `search_path`, enabled/not-break-glass/not-deleted/active-or-pending guards and `LIMIT 1`, and returns the identical row for a 4-digit employee code, an e-mail (trimmed, lower-cased) or a `+`-phone identifier as the OR form of 0013; the branches are mutually exclusive by identifier shape. Local sign-in and the users list lateral call are unchanged apart from speed. No table, role, grant or permission-key change.
     - 0.15.5073 (2026-12-06): FT-32 PART 2, App Marketplace approval workflow and release records (migrations 9401 and 9402, mirrors `db/sql/9401_marketplace_releases.sql` and `db/sql/9402_marketplace_requests.sql`; spec `docs/specs/ft32-app-marketplace.md`). Additive. New tables `marketplace_releases` (version, fingerprint, compatibility window, changelog, scan record, settings snapshot) and `marketplace_requests` (requester, approver, installer, expiry), both with row-level security and no policy (only SECURITY DEFINER doors), classified KEEP in the data reset. No new permission key. New paths under `/settings/marketplace`: `GET`/`PUT approvals` (`getMarketplaceApprovals`/`putMarketplaceApprovals`; request lifetime, alerts, retention; System Admin writes, reason, If-Match, audited), `GET`/`POST requests` (`listMarketplaceRequests`/`createMarketplaceRequest`), `POST requests/{id}/withdraw`, `PUT requests/{id}/decision`, `POST requests/{id}/apply`, `GET`/`POST releases` and `PUT releases/{id}/enabled`. Role separation is enforced in the database: the requester cannot decide or apply an own request, the approver cannot apply an own decision, and deciding and applying are System Admin only; a request names only a part of the catalogue (module, custom register, interface feature or switch); an open request expires after `request_ttl_days` (default 30) and the requester may withdraw it. A release records the fingerprint, the scan result (`scan_pending`, `scan_pass`, `scan_fail`) and its date; enabling a release runs the compatibility check (the system contract range, dependencies with an enabled scanned release, conflicts) and a failed scan can never be enabled. A rollback request names a target release and restores its settings snapshot by update only (nothing is deleted).
@@ -24238,6 +24242,82 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/marketplace:
+    get:
+      tags: [settings]
+      operationId: getMarketplace
+      summary: The app marketplace catalogue (FT-32)
+      description: |
+        0.15.5070 (2026-12-06, FT-32 slice 1; no migration, no table; spec `docs/specs/ft32-app-marketplace.md`). View on `admin.settings` (403
+        `action_forbidden` otherwise), like the System values screen. One read-only catalogue of every optional part of the system, merged live from the
+        four sources that already exist: the built-in modules of the permission catalogue (`kind` `module`, always on, `gated` - the grants decide who may
+        use them, so they have no switch), the custom registers (`kind` `custom_register`, `enabled` is the live switch and a hidden one, `is_active` false, reads off), the interface features of `ui.features`
+        (`kind` `ui_feature`, one card per section; a section with an `enabled` flag reads it, every other section is on) and the module switches of the
+        settings table (`kind` `module_switch`: the weather overlay `weather.config`, scanned-document text `documents.ocr_enabled` and outbound
+        integrations `integrations.outbound_enabled`, all off by default). The marketplace stores no state of its own. Each card names the Settings screen
+        that owns the part (`settings_link`) and whether the caller may change it (`can_edit`: a System Admin or a delegate of `admin.settings` edit for all
+        regions); a card the caller may not change is shown read only, never hidden. `counts` totals the cards by state.
+      responses:
+        '200':
+          description: The catalogue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplaceCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/marketplace/external-suspended:
+    get:
+      tags: [settings]
+      operationId: getExternalSuspended
+      summary: The global external kill switch (FT-32)
+      description: |
+        0.15.5072 (2026-12-06, FT-32 extras; migration 7225; spec `docs/specs/ft32-app-marketplace.md`). System Admin only (403 otherwise).
+        Reads `integrations.external_suspended` (default false): while true, outbound deliveries and weather fetching/forecast are suspended (the OCR pass is local and is not gated).
+      responses:
+        '200':
+          description: The kill-switch state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalSuspended'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setExternalSuspended
+      summary: Set the global external kill switch (FT-32)
+      description: |
+        0.15.5072. System Admin only, If-Match required, a reason is required and the change is audited
+        (`external_suspended_update`). All-at-once: one switch suspends outbound and weather together (the OCR pass is local and is not gated).
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [suspended, reason]
+              properties:
+                suspended: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The new kill-switch state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalSuspended'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/nav-layout:
     get:
       tags: [settings]
@@ -33655,6 +33735,169 @@ paths:
               schema: {$ref: '#/components/schemas/OutboundOverview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/marketplace/packages:
+    get:
+      tags: [settings]
+      operationId: listMarketplacePackages
+      summary: Packages installed from file (FT-32)
+      description: |
+        0.15.12423 (2026-12-19, FT-32 install from file; migration 12423). System Admin only (403 otherwise).
+        Lists the installed packages without their payloads, with the registry version.
+      responses:
+        '200':
+          description: The installed packages.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplacePackages'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/marketplace/packages/test:
+    post:
+      tags: [settings]
+      operationId: testMarketplacePackage
+      summary: Test a package file without installing it (FT-32)
+      description: |
+        0.15.12423. System Admin only. Multipart `file`: a `sham-package/1` JSON package
+        (a custom register or a language pack, at most 5 MB). The SHA-256 checksum over
+        every field except checksum and signature and the Ed25519 vendor signature over every
+        field except the signature itself (checksum included) are verified offline against the
+        one vendor public key entered and enabled in Settings (license.vendor_key, read through
+        activation_setting_json; no server-environment or server-file fallback, refused while it
+        is absent, disabled, wiped or a placeholder, installed packages keep working); nothing
+        is installed and no code from the file is ever executed.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: The package is valid.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplacePackageTest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/marketplace/packages/install:
+    post:
+      tags: [settings]
+      operationId: installMarketplacePackage
+      summary: Install a package from file (FT-32)
+      description: |
+        0.15.12423. System Admin only, a reason is required and the change is audited
+        (`marketplace_packages_update`). Multipart `file` plus `reason`. The package checksum
+        and Ed25519 vendor signature are verified exactly as in the test route before anything
+        is created. Installing actually
+        creates its part: a custom-register package creates its register through the existing
+        register door; a language pack serves its translations while enabled. Reinstalling the
+        same key replaces the package and keeps its register.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, reason]
+              properties:
+                file: { type: string, format: binary }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The installed package and the new registry version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplacePackageInstall'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/marketplace/packages/{key}/enabled:
+    put:
+      tags: [settings]
+      operationId: setMarketplacePackageEnabled
+      summary: Enable or disable an installed package (FT-32)
+      description: |
+        0.15.12423. System Admin only, a reason is required, audited. Disabling a
+        custom-register package hides its register; all data is kept.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The new state and registry version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplacePackageState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/marketplace/packages/{key}:
+    delete:
+      tags: [settings]
+      operationId: wipeMarketplacePackage
+      summary: Wipe an installed package (FT-32)
+      description: |
+        0.15.12423. System Admin only, a reason is required, audited. The package record is
+        removed; a custom-register package keeps its register data, hidden.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The package was wiped.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplacePackageState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/marketplace/packages/{key}/translations:
+    get:
+      tags: [settings]
+      operationId: getMarketplacePackageTranslations
+      summary: The live translations of an enabled language pack (FT-32)
+      description: |
+        0.15.12423. Any signed-in user. 404 while the pack is not installed or is off.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The language pack translations.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplacePackageTranslations'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/marketplace/approvals:
     get:
       tags: [settings]
@@ -77385,6 +77628,77 @@ components:
           minItems: 1
           maxItems: 30
           items: { $ref: '#/components/schemas/NavHeading' }
+    MarketplaceCatalogue:
+      type: object
+      description: '0.15.5070 (FT-32 slice 1; counts.restricted from 0.15.5071). The marketplace catalogue: every optional part of the system as a card, read live from the owning mechanisms.'
+      required: [cards, counts, external_suspended]
+      properties:
+        cards: { type: array, items: { $ref: '#/components/schemas/MarketplaceCard' } }
+        counts:
+          type: object
+          required: [total, on, off, restricted]
+          properties:
+            total: { type: integer }
+            on: { type: integer, description: 'Live for everyone.' }
+            off: { type: integer }
+            restricted: { type: integer, description: 'Live, but grants limit who may use it (0.15.5071).' }
+        external_suspended: { $ref: '#/components/schemas/ExternalSuspended' }
+    MarketplaceCard:
+      type: object
+      description: '0.15.5070 (FT-32 slice 1; the review-completion fields from 0.15.5071). One optional part of the system. The marketplace stores no state: `state` is read from the owner, and a switch acts through the owning route, not through the marketplace.'
+      required: [key, kind, name_en, name_ar, summary_en, summary_ar, state, gated, switchable, settings_link, can_edit, owner_right, audience_en, audience_ar, version, compat_en, compat_ar, last_change, actions, external, suspended, permissions_en, permissions_ar, data_policy_en, data_policy_ar, depends_on, approval_en, approval_ar, security_en, security_ar, rollback_en, rollback_ar, release_en, release_ar]
+      properties:
+        key: { type: string, description: 'Stable identity: `module:<key>`, `register:<module_key>`, `ui:<section>` or `switch:<key>` or `package:<key>`.' }
+        kind: { type: string, enum: [module, custom_register, ui_feature, module_switch, package] }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'], description: 'The Arabic name; null only for an interface-feature section the code has not named yet.' }
+        summary_en: { type: [string, 'null'], description: 'A one-line purpose.' }
+        summary_ar: { type: [string, 'null'], description: '0.15.5071. The one-line purpose in Arabic.' }
+        state: { type: string, enum: [on, off, restricted], description: 'restricted (0.15.5071): live, but grants limit who may use the part (built-in modules and live custom registers).' }
+        gated: { type: boolean, description: 'true: grants, not a switch, decide who may use the part (built-in modules, custom registers).' }
+        switchable: { type: boolean, description: 'true: the part has an owning switch; turning it stays with the owning screen and its existing route.' }
+        settings_link: { type: [string, 'null'], description: 'The web route of the Settings screen that owns and configures the part.' }
+        can_edit: { type: boolean, description: '0.15.5071: the caller holds the right the owning route itself checks (see `owner_right`). A card with false is shown read only, never hidden.' }
+        owner_right: { type: [string, 'null'], enum: ['admin.settings:edit', 'fields:edit', 'system_admin', null], description: '0.15.5071. The right the owning route checks; null where there is nothing to change (built-in modules).' }
+        audience_en: { type: [string, 'null'], description: '0.15.5071. Who may use the part, read from how the owner gates it.' }
+        audience_ar: { type: [string, 'null'], description: '0.15.5071. The audience in Arabic.' }
+        version: { type: [integer, 'null'], description: "0.15.5071. The owning setting's live version (its If-Match counter); null where the owner keeps none (built-in modules)." }
+        compat_en: { type: [string, 'null'], description: '0.15.5071. What the part works with; every part here is built into this system.' }
+        compat_ar: { type: [string, 'null'], description: '0.15.5071. The compatibility note in Arabic.' }
+        last_change:
+          description: '0.15.5071. The last change through the owning route, from the audit log; null for built-in modules and parts never changed.'
+          oneOf:
+            - type: object
+              required: [at, by, action]
+              properties:
+                at: { type: string, format: date-time }
+                by: { type: string, description: 'The display name of who changed it (empty when the actor row is gone).' }
+                action: { type: string, description: 'The audit action, for example `weather_config_update` or `register_enable`.' }
+            - type: 'null'
+        actions: { oneOf: [{ type: array, items: { type: string } }, { type: 'null' }], description: 'The grants a built-in module offers in the permission grid; null for the other kinds.' }
+        external: { type: boolean, description: '0.15.5072. Talks to an outside system; external and automatic options are OFF by default.' }
+        suspended: { type: boolean, description: '0.15.5072. The global external kill switch currently suspends this card owner gate.' }
+        permissions_en: { type: string, description: '0.15.5072. Permissions disclosure for this card.' }
+        permissions_ar: { type: string, description: '0.15.5072. Permissions disclosure in Arabic.' }
+        data_policy_en: { type: string, description: '0.15.5072. Uninstall is disable/hide through the owner; all data is kept.' }
+        data_policy_ar: { type: string, description: '0.15.5072. The data policy in Arabic.' }
+        depends_on: { type: array, items: { type: string }, description: '0.15.5072. Informational dependencies as card keys; enforcement stays with the owners.' }
+        approval_en: { type: string, description: '0.15.5072. Admin approval and role separation for changing this card.' }
+        approval_ar: { type: string, description: '0.15.5072. Approval in Arabic.' }
+        security_en: { type: string, description: '0.15.5072. Security review and vulnerability-scan posture.' }
+        security_ar: { type: string, description: '0.15.5072. Security posture in Arabic.' }
+        rollback_en: { type: string, description: '0.15.5072. How a change is rolled back.' }
+        rollback_ar: { type: string, description: '0.15.5072. Rollback in Arabic.' }
+        release_en: { type: string, description: '0.15.5072. Release, compatibility and changelog note.' }
+        release_ar: { type: string, description: '0.15.5072. Release note in Arabic.' }
+    ExternalSuspended:
+      type: object
+      description: '0.15.5072 (FT-32 extras). The global external kill switch integrations.external_suspended (default false, System Admin only).'
+      required: [suspended, version, can_edit]
+      properties:
+        suspended: { type: boolean }
+        version: { type: integer, description: 'The If-Match counter.' }
+        can_edit: { type: boolean, description: 'The caller is a System Admin.' }
     NavLayoutSetting:
       type: object
       description: '0.15.1. The layout of the side menu with who changed it and when.'
@@ -78914,6 +79228,64 @@ components:
           minimum: 1
           maximum: 30
           description: '0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value.'
+    MarketplacePackage:
+      type: object
+      description: '0.15.12423 (FT-32 install from file). One package installed from a sham-package/1 file; the payload is never returned in lists.'
+      required: [key, kind, name_en, name_ar, version, enabled, register_key, installed_at]
+      properties:
+        key: { type: string }
+        kind: { type: string, enum: [custom_register, language_pack] }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        version: { type: string }
+        enabled: { type: boolean }
+        register_key: { type: [string, 'null'], description: 'The custom register this package created; null for a language pack.' }
+        installed_at: { type: string, format: date-time }
+    MarketplacePackages:
+      type: object
+      description: '0.15.12423 (FT-32 install from file).'
+      required: [items, version]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MarketplacePackage' } }
+        version: { type: integer, description: 'The registry version counter.' }
+    MarketplacePackageTest:
+      type: object
+      description: '0.15.12423 (FT-32 install from file). The verdict of testing a package file; nothing was installed.'
+      required: [ok, key, kind, name_en, name_ar, version, already_installed, detail]
+      properties:
+        ok: { type: boolean }
+        key: { type: string }
+        kind: { type: string, enum: [custom_register, language_pack] }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        version: { type: string }
+        already_installed: { type: boolean }
+        detail: { type: string }
+    MarketplacePackageInstall:
+      type: object
+      description: '0.15.12423 (FT-32 install from file).'
+      required: [installed, version]
+      properties:
+        installed: { $ref: '#/components/schemas/MarketplacePackage' }
+        version: { type: integer }
+    MarketplacePackageState:
+      type: object
+      description: '0.15.12423 (FT-32 install from file).'
+      required: [key, version]
+      properties:
+        key: { type: string }
+        enabled: { type: boolean }
+        wiped: { type: boolean }
+        version: { type: integer }
+    MarketplacePackageTranslations:
+      type: object
+      description: '0.15.12423 (FT-32 install from file). An enabled language pack, live.'
+      required: [code, name, dir, translations]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        dir: { type: string, enum: [ltr, rtl] }
+        translations: { type: object, additionalProperties: { type: string } }
     MarketplaceApprovals:
       type: object
       required: [request_ttl_days, alerts, retention_days, version]
