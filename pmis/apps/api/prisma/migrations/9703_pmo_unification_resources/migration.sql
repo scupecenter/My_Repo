@@ -9,7 +9,11 @@
 -- isolation is on; an unlinked row stays visible to its requester only, and a bogus project_ref fails
 -- closed for a non-admin. PMO/admin and job contexts keep full allowed read. Restrictive only: it can
 -- narrow the existing policies, never widen them (pmo_demands stays door-only: no permissive policy).
--- Mirror: pmis/db/sql/12615_pmo_unification_resources.sql (byte-identical).
+-- Mirror: pmis/db/sql/9703_pmo_unification_resources.sql (byte-identical).
+-- Renumbered 2026-12-19 from 12615 to 9703: migration order is lexical, so 12615 ran
+-- BEFORE its dependencies pmo_demands (9612) and pmo_allocations (9669) and silently
+-- skipped the linkage/isolation on a fresh database; 9703 sorts after 9669 (the last
+-- dependency) and before the 9979 blanket FORCE, so every block below applies.
 SELECT set_config('app.region_ids', '*', true);
 
 DO $$
@@ -72,12 +76,11 @@ BEGIN
   END IF;
 END $$;
 
--- Migration order is lexical (the fresh-database probe applies `ls | LC_ALL=C sort`), so this
--- 12615 runs BEFORE 9432_project_isolation, which is where app_project_isolation_on(),
--- app_project_job_context() and app_project_visible(uuid) are defined. The linkage-visibility
--- function below calls all three, so define them here with the exact 9432 definitions to make
--- this migration self-sufficient on a fresh database; when 9432 later applies it replaces
--- them with the identical definitions. No behaviour change.
+-- The linkage-visibility function below calls app_project_isolation_on(),
+-- app_project_job_context() and app_project_visible(uuid), defined in 9432_project_isolation
+-- (lexically before 9703). They are restated here with the exact 9432 definitions so this
+-- migration stays self-sufficient; re-applying the identical definitions is a no-op.
+-- No behaviour change.
 CREATE OR REPLACE FUNCTION public.app_project_isolation_on() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   -- Fails closed on the isolation key: absent means off (the default), a boolean means what it says, and any other value present

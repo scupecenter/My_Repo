@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 
-/** Migration 12615 (Master decision 397): resource demand, capacity and allocation is one central PMO register, two perspectives,
+/** Migration 9703 (renumbered from 12615) (Master decision 397): resource demand, capacity and allocation is one central PMO register, two perspectives,
  * mandatory project/plan/request/responsible/due linkage enforced all-or-none, restrictive project isolation, no second register. */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -22,7 +22,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('PMO unification resource demand, capacity and allocation (12615)', () => {
+describe('PMO unification resource demand, capacity and allocation (9703)', () => {
   it('carries the mandatory linkage columns, all-or-none constraint and isolation policy on both central tables', async () => {
     const present = await db.query(
       `SELECT table_name FROM information_schema.tables
@@ -58,18 +58,18 @@ describe('PMO unification resource demand, capacity and allocation (12615)', () 
     await expect(
       db.query(
         `INSERT INTO public.pmo_demands (code, title, site_id, requested_by, requested_amount, project_ref)
-         VALUES ('PMO12615-PARTIAL', 'partial linkage probe', $1, $2, 1, 'PRJ-X')`,
+         VALUES ('PMO9703-PARTIAL', 'partial linkage probe', $1, $2, 1, 'PRJ-X')`,
         [site.rows[0].id, user.rows[0].id],
       ),
     ).rejects.toMatchObject({ code: '23514' });
     const ok = await db.query(
       `INSERT INTO public.pmo_demands (code, title, site_id, requested_by, requested_amount,
          project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date)
-       VALUES ('PMO12615-FULL', 'complete linkage probe', $1, $2, 1, 'PRJ-X', 'PLAN-1', 'REQ-1', 'RESP-1', CURRENT_DATE)
+       VALUES ('PMO9703-FULL', 'complete linkage probe', $1, $2, 1, 'PRJ-X', 'PLAN-1', 'REQ-1', 'RESP-1', CURRENT_DATE)
        RETURNING id`,
       [site.rows[0].id, user.rows[0].id],
     );
     expect(ok.rows).toHaveLength(1);
-    await db.query(`DELETE FROM public.pmo_demands WHERE code IN ('PMO12615-PARTIAL', 'PMO12615-FULL')`);
+    await db.query(`DELETE FROM public.pmo_demands WHERE code IN ('PMO9703-PARTIAL', 'PMO9703-FULL')`);
   });
 });
