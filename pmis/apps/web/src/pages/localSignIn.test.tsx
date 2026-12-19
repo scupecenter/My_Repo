@@ -790,7 +790,7 @@ describe('hybrid mode list', () => {
       'POST /settings/integrations/inbound/files/:id/attach', 'POST /settings/integrations/inbound/files/:id/discard', 'POST /inbound/:code/files',
       'POST /inbound/:code', 'GET /settings/integrations/external', 'PUT /settings/integrations/external/:kind',
       'POST /settings/integrations/external/:kind/sync/links', 'GET /settings/integrations/external/:kind/sync/links', 'POST /settings/integrations/external/:kind/sync/links/:id/push',
-      'POST /settings/integrations/external/teams/notify', 'GET /settings/integrations/external/teams/messages', 'POST /integrations/teams/webhook',
+      'POST /settings/integrations/external/teams/notify', 'GET /settings/integrations/external/teams/messages', 'POST /settings/integrations/external/zoom/test', 'POST /settings/integrations/external/zoom/oauth/start', 'GET /settings/integrations/external/zoom/meetings', 'POST /settings/integrations/external/zoom/meetings', 'POST /settings/integrations/external/zoom/meetings/:id/invites', 'POST /settings/integrations/external/zoom/meetings/:id/cancel', 'POST /settings/integrations/external/zoom/meetings/:id/sync-artifacts', 'POST /settings/integrations/external/zoom/queue/process', 'POST /integrations/zoom/webhook', 'GET /integrations/zoom/oauth/callback', 'POST /integrations/teams/webhook',
       'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id',
       'GET /scim/v2/Users/:id', 'GET /scim/v2/Users', 'DELETE /scim/v2/Users/:id',
       'GET /scim/v2/Groups', 'POST /integrations/esign/envelopes', 'GET /integrations/esign/envelopes',
