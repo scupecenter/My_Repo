@@ -10,7 +10,25 @@ import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { MasterExportService } from './master-export.service';
+import { MasterExportService, type ExportNotify } from './master-export.service';
+
+const recipientSchema = z.union([
+  z.object({ kind: z.literal('email'), address: z.string().trim().toLowerCase().max(254) }).strict(),
+  z.object({ kind: z.literal('push'), user_id: z.string().uuid() }).strict(),
+]);
+const deliverySchema = z.object({
+  emails: z.array(z.string().trim().toLowerCase().max(254)).max(100).optional(),
+  user_ids: z.array(z.string().uuid()).max(100).optional(),
+  push: z.boolean().optional(),
+  // DIRECT-ACT-46 (9994): one unified recipient list, enable switch and format.
+  recipients: z.array(recipientSchema).max(500).optional(),
+  enabled: z.boolean().optional(),
+  format: z.enum(['xlsx', 'pdf', 'csv']).optional(),
+}).strict();
+
+interface Delivery { emails: string[]; user_ids: string[]; push: boolean; enabled?: boolean; format?: string }
+type DeliveryRecipient = z.infer<typeof recipientSchema>;
+type Deliveries = Record<string, Delivery>;
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import {
@@ -27,7 +45,7 @@ const itemSchema = z.object({
     view: z.object({ source: z.string().max(60), filters: z.record(z.string(), z.unknown()), columns: z.array(z.string().max(80)).min(1).max(400), sort: z.string().max(100).optional() }).strict().optional(),
     // dashboard item 7: the executive weekly pack (xlsx or pdf); the schedule sends the same body as POST /exports/master
     pack: z.literal('weekly').optional(),
-    format: z.enum(['xlsx', 'pdf']).optional(),
+    format: z.enum(['xlsx', 'pdf', 'csv']).optional(),
   }).strict().default({}),
   enabled: z.boolean().optional(),
   mail: z.boolean().optional(),
@@ -49,11 +67,19 @@ const itemSchema = z.object({
   }).strict().optional(),
 }).strict();
 
-interface ScheduleSpec { parts?: string[]; regions?: number[]; view?: unknown; pack?: 'weekly'; format?: 'xlsx' | 'pdf' }
+interface ScheduleSpec { parts?: string[]; regions?: number[]; view?: unknown; pack?: 'weekly'; format?: 'xlsx' | 'pdf' | 'csv' }
+type ExportFormat = 'xlsx' | 'pdf' | 'csv';
+/** The saved delivery format (DIRECT-ACT-46) when delivery is on; it drives generation, not only storage. */
+const deliveryFormatOf = (d: Delivery | undefined): ExportFormat | undefined =>
+  d && d.enabled !== false && (d.format === 'xlsx' || d.format === 'pdf' || d.format === 'csv') ? d.format : undefined;
 interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; mail?: boolean; kind?: string; recipients?: string[]; deleted?: boolean; send_time?: number; retries?: number; last_error?: string | null }
 interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; mail: boolean; next_due_at: string; kind?: string; recipients?: string[]; retries?: number }
 const UNATTENDED_EVERY_MS = 60 * 60 * 1000;
-const bodyOf = (spec: ScheduleSpec): Record<string, unknown> => ({ ...(spec.parts?.length ? { parts: spec.parts } : {}), ...(spec.regions ? { regions: spec.regions } : {}), ...(spec.pack ? { pack: spec.pack, ...(spec.format ? { format: spec.format } : {}) } : {}), ...(spec.view ? { view: spec.view } : {}) });
+/** The start body of a schedule: the delivery format, when set, overrides the spec format for pack and Master alike. */
+const bodyOf = (spec: ScheduleSpec, deliveryFormat?: ExportFormat): Record<string, unknown> => {
+  const format = deliveryFormat ?? spec.format;
+  return { ...(spec.parts?.length ? { parts: spec.parts } : {}), ...(spec.regions ? { regions: spec.regions } : {}), ...(spec.pack ? { pack: spec.pack } : {}), ...(format ? { format } : {}), ...(spec.view ? { view: spec.view } : {}) };
+};
 
 /**
  * Scheduled recurring Master export (contract 0.15.99, migration 0251). No job runs as a person: when the owner opens Exports, each due schedule of the
@@ -101,6 +127,116 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT export_unattended_set`;
       throw p;
     }
+  }
+
+  /** PUT /exports/schedules/:id/delivery: unified recipients + enable/format (DIRECT-ACT-46, 9994); legacy emails/user_ids still accepted and unified. Own schedules only. */
+  async saveDelivery(auth: AuthContext, scheduleId: string, raw: unknown): Promise<Record<string, unknown>> {
+    void auth;
+    const u = parse(z.string().uuid(), scheduleId);
+    const b = parse(deliverySchema, raw);
+    const recipients: DeliveryRecipient[] = b.recipients ?? [
+      ...(b.emails ?? []).map((address) => ({ kind: 'email' as const, address })),
+      ...(b.user_ids ?? []).map((user_id) => ({ kind: 'push' as const, user_id })),
+    ];
+    const push = b.push ?? recipients.some((r) => r.kind === 'push');
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT export_schedule_delivery_save2(${u}::uuid, ${JSON.stringify(recipients)}::jsonb, ${b.enabled ?? true}::boolean, ${b.format ?? 'xlsx'}::text, ${push}::boolean) AS j`);
+    return r[0]!.j;
+  }
+
+  /** GET /exports/schedules/:id/delivery (9994 unified shape, legacy fields kept). */
+  async getDelivery(auth: AuthContext, scheduleId: string): Promise<Record<string, unknown>> {
+    void auth;
+    const u = parse(z.string().uuid(), scheduleId);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT export_schedule_delivery_json2(${u}::uuid) AS j`);
+    return r[0]!.j;
+  }
+
+  /** DELETE /exports/schedules/:id/delivery (9994): clear delivery settings only; schedule and log stay. Idempotent. */
+  async deleteDelivery(scheduleId: string): Promise<Record<string, unknown>> {
+    const u = parse(z.string().uuid(), scheduleId);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT export_schedule_delivery_delete(${u}::uuid) AS j`);
+    return r[0]!.j;
+  }
+
+  /** GET /exports/schedules/:id/delivery/log (9994): per-recipient results, masked, newest first. */
+  async deliveryLog(scheduleId: string, q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const u = parse(z.string().uuid(), scheduleId);
+    const status = typeof q.status === 'string' && ['queued', 'sent', 'failed', 'skipped'].includes(q.status) ? q.status : null;
+    const channel = typeof q.channel === 'string' && ['email', 'push'].includes(q.channel) ? q.channel : null;
+    const limit = Math.min(100, Math.max(1, Number(q.limit) || 50));
+    const offset = Math.max(0, Number(q.offset) || 0);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT export_schedule_delivery_log_json(${u}::uuid, ${status}::text, ${channel}::text, ${limit}::int, ${offset}::int) AS j`);
+    return r[0]!.j;
+  }
+
+  /** GET /exports/schedules/:id/delivery/candidates?q= (9994): scoped push-user search, id + name only. */
+  async deliveryCandidates(scheduleId: string, q: string | undefined): Promise<Record<string, unknown>> {
+    const u = parse(z.string().uuid(), scheduleId);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT export_schedule_delivery_candidates(${u}::uuid, ${q ?? ''}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  private async recordDeliveryLog(scheduleId: string, runId: string | null, trigger: 'scheduled' | 'test',
+    channel: 'email' | 'push', kind: 'email' | 'push', value: string,
+    status: 'queued' | 'sent' | 'failed' | 'skipped', reason: string | null, detail: string | null): Promise<Record<string, unknown> | null> {
+    try {
+      const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+        SELECT export_schedule_delivery_log_record(${scheduleId}::uuid, ${runId}::uuid, ${trigger}::text, ${channel}::text,
+          ${kind}::text, ${value}::text, ${status}::text, ${reason}::text, ${detail}::text) AS j`);
+      return r[0]!.j;
+    } catch { return null; }
+  }
+
+  /** POST /exports/schedules/:id/delivery/test-send (9994): the real delivery path now, trigger=test, per-recipient results + log rows; the schedule itself is not moved. */
+  async testDelivery(auth: AuthContext, scheduleId: string, raw: unknown, onStarted: (go: () => void) => void): Promise<Record<string, unknown>> {
+    const u = parse(z.string().uuid(), scheduleId);
+    const b = parse(z.object({ idempotency_key: z.string().trim().min(1).max(120).optional() }).strict(), raw ?? {});
+    const items = (await this.list()).items as ScheduleRow[];
+    const s = items.find((i) => i.id === u);
+    if (!s) throw new ProblemException(404, 'not_found', { detail: 'Schedule not found.' });
+    const d = await this.getDelivery(auth, u) as unknown as Delivery & { recipients: DeliveryRecipient[] };
+    const recipients = d.recipients ?? [];
+    if (d.enabled === false || recipients.length === 0) {
+      const results = [];
+      for (const r of recipients) {
+        const row = await this.recordDeliveryLog(u, null, 'test', r.kind === 'push' ? 'push' : 'email', r.kind,
+          r.kind === 'email' ? r.address : r.user_id, 'skipped', 'delivery_not_enabled', 'Delivery is off or has no recipients.');
+        if (row) results.push(row);
+      }
+      return { job_id: null, trigger: 'test', results, status: 'skipped', reason_code: 'delivery_not_enabled' };
+    }
+    const notify: ExportNotify = { name: `Test: ${s.name}`, scheduleId: s.id, trigger: 'test', mail: false,
+      emails: d.emails ?? [], user_ids: d.user_ids ?? [], push: d.push === true };
+    const key = b.idempotency_key ?? `test-delivery-${u}-${randomUUID()}`;
+    const started = await this.exports.start(auth, bodyOf(s.spec, deliveryFormatOf(d)), key, onStarted, notify);
+    const jobId = started?.id ? String(started.id) : null;
+    const results = [];
+    for (const r of recipients) {
+      const row = await this.recordDeliveryLog(u, jobId, 'test', r.kind === 'push' && d.push ? 'push' : 'email', r.kind,
+        r.kind === 'email' ? r.address : r.user_id, 'queued', null, null);
+      if (row) results.push(row);
+    }
+    return { job_id: jobId, trigger: 'test', results };
+  }
+
+  /** The delivery lists of the caller, keyed by schedule id. Empty when the caller has none; never throws. */
+  private async deliveries(): Promise<Deliveries> {
+    try {
+      const r = await this.db.tx.$queryRaw<{ j: Deliveries }[]>(Prisma.sql`SELECT export_schedule_deliveries_json() AS j`);
+      return r[0]?.j ?? {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** The notify of a due schedule: the owner mail when `mail` is on, plus the delivery list when one is set. */
+  private notifyFor(s: { id: string; name: string; mail?: boolean }, all: Deliveries): ExportNotify | undefined {
+    const d = all[s.id]?.enabled === false ? undefined : all[s.id];
+    if (!s.mail && !d) return { name: s.name, scheduleId: s.id, mail: false };
+    return { name: s.name, scheduleId: s.id, trigger: 'scheduled', mail: s.mail === true, emails: d?.emails ?? [], user_ids: d?.user_ids ?? [], push: d?.push ?? false };
   }
 
   async list(): Promise<{ items: unknown[] }> {
@@ -167,17 +303,18 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       const lock = await this.db.tx.$queryRaw<{ on: boolean }[]>(Prisma.sql`SELECT security_lock_active('disable_export') AS "on"`);
       if (lock[0]?.on) return;
     } catch { return; }
+    const all = await this.deliveries();
     for (const s of items) {
       // A PMO pack whose backing content has not landed stays due and is retried; nothing half-built starts.
       if (!(await this.packReady(s.kind))) continue;
       // m-15: the recipients are re-checked at every run; whoever lost the grant is dropped and the drop is logged.
       await this.pruneRecipients(s.id);
-      const body = bodyOf(s.spec);
+      const body = bodyOf(s.spec, deliveryFormatOf(all[s.id]));
       // A retry is a new attempt, not the same start: its own idempotency key, so a failed first attempt never stands in for it.
       const key = `sched-${s.id}-${new Date(s.next_due_at).toISOString()}${s.retries ? '-retry' : ''}`;
       await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
       try {
-        const r = await this.exports.start(auth, body, key, onStarted, { name: s.name, scheduleId: s.id, mail: s.mail === true });
+        const r = await this.exports.start(auth, body, key, onStarted, this.notifyFor(s, all));
         await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
         await this.markAttempt(s.id, String(r.id), null, false);
       } catch (e) {
@@ -261,6 +398,9 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
             if (lock[0]?.on) return false;
             // no session: the worker and the start path read only the user id of the actor
             const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
+            // FT-16: the delivery list is read inside the owner's transaction (app_actor = the owner);
+            // outside it there is no actor and the read would silently return no deliveries.
+            const all = await this.deliveries();
             await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
             try {
               // A PMO pack whose backing content has not landed stays due and is retried; nothing half-built starts.
@@ -268,7 +408,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
               await this.pruneRecipients(s.id);
               // A retry is a new attempt, not the same start: its own idempotency key, so a failed first attempt never stands in for it.
               const key = `sched-${s.id}-${new Date(s.next_due_at).toISOString()}${s.retries ? '-retry' : ''}`;
-              const r = await this.exports.start(auth, bodyOf(s.spec), key, (go) => { gos.push(go); }, { name: s.name, scheduleId: s.id, mail: s.mail === true });
+              const r = await this.exports.start(auth, bodyOf(s.spec, deliveryFormatOf(all[s.id])), key, (go) => { gos.push(go); }, this.notifyFor(s, all));
               await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
               await this.markAttempt(s.id, String(r.id), null, false);
             } catch (e) {

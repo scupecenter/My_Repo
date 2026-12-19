@@ -99,3 +99,14 @@ export const useDeleteDeliverySubscription = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['deliverySubscriptions'] }); void qc.invalidateQueries({ queryKey: ['scheduleCalendar'] }); },
   });
 };
+
+/** DIRECT-ACT-46 (9994): unified delivery recipients, enable/format, test delivery, results log, delete. */
+export type DeliveryRecipient = { kind: 'email'; address: string } | { kind: 'push'; user_id: string };
+interface ScheduleDelivery { schedule_id: string; enabled: boolean; format: string; push: boolean; emails: string[]; user_ids: string[]; recipients: DeliveryRecipient[]; recipient_limit: number }
+interface DeliveryLogRow { id: string; run_id: string | null; trigger: string; channel: string; recipient_masked: string; status: string; attempts: number; reason_code: string | null; detail: string | null; started_at: string; finished_at: string | null }
+export const useScheduleDelivery = (id: string | null) => useQuery({ queryKey: ['scheduleDelivery', id], enabled: Boolean(id), retry: false, queryFn: () => api.get<ScheduleDelivery>(`/exports/schedules/${id}/delivery`) });
+export const useSaveScheduleDelivery = () => { const qc = useQueryClient(); return useMutation<ScheduleDelivery, ApiError, { id: string; recipients: DeliveryRecipient[]; enabled: boolean; format: string; push: boolean }>({ mutationFn: ({ id, ...body }) => api.put(`/exports/schedules/${id}/delivery`, { body }), onSettled: (_d, _e, v) => void qc.invalidateQueries({ queryKey: ['scheduleDelivery', v.id] }) }); };
+export const useDeleteScheduleDelivery = () => { const qc = useQueryClient(); return useMutation<{ deleted: boolean }, ApiError, string>({ mutationFn: (id) => api.del(`/exports/schedules/${id}/delivery`), onSettled: (_d, _e, id) => { void qc.invalidateQueries({ queryKey: ['scheduleDelivery', id] }); void qc.invalidateQueries({ queryKey: ['scheduleDeliveryLog', id] }); } }); };
+export const useTestScheduleDelivery = () => { const qc = useQueryClient(); return useMutation<{ job_id: string | null; trigger: string; results: DeliveryLogRow[] }, ApiError, string>({ mutationFn: (id) => api.post(`/exports/schedules/${id}/delivery/test-send`, { body: {} }), onSettled: (_d, _e, id) => void qc.invalidateQueries({ queryKey: ['scheduleDeliveryLog', id] }) }); };
+export const useScheduleDeliveryLog = (id: string | null) => useQuery({ queryKey: ['scheduleDeliveryLog', id], enabled: Boolean(id), retry: false, queryFn: () => api.get<{ items: DeliveryLogRow[] }>(`/exports/schedules/${id}/delivery/log`).then((r) => r.items) });
+export const searchDeliveryCandidates = (id: string, q: string) => api.get<{ items: { user_id: string; display_name: string }[] }>(`/exports/schedules/${id}/delivery/candidates?q=${encodeURIComponent(q)}`).then((r) => r.items);

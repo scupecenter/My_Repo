@@ -859,7 +859,7 @@ describe('hybrid mode list', () => {
       'POST /reports/custom/:id/rollback', 'PUT /reports/custom/:id/schedule', 'POST /reports/custom/:id/snapshot',
       'POST /reports/custom/export', 'DELETE /reports/custom/:id', 'GET /reports/data-changes',
       'POST /reports/data-changes', 'POST /reports/data-changes/:id/decide', 'GET /exports/schedules',
-      'PUT /exports/schedules', 'DELETE /exports/schedules/:id', 'POST /exports/schedules/test-send',
+      'PUT /exports/schedules', 'DELETE /exports/schedules/:id', 'GET /exports/schedules/:id/delivery', 'PUT /exports/schedules/:id/delivery', 'POST /exports/schedules/test-send',
       'POST /exports/schedules/:id/transfer', 'GET /exports/schedules/calendar', 'GET /exports/calendar/settings',
       'PUT /exports/calendar/settings', 'GET /exports/subscriptions', 'PUT /exports/subscriptions',
       'DELETE /exports/subscriptions/:id', 'GET /exports/unattended', 'PUT /exports/unattended',

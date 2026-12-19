@@ -17199,6 +17199,112 @@ paths:
               schema: {$ref: '#/components/schemas/ExportScheduleList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /exports/schedules/{id}/delivery:
+    parameters:
+    - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [exports]
+      operationId: getExportScheduleDelivery
+      summary: Who else a finished schedule is delivered to (FT-16, 0.15.4251)
+      description: '0.15.4251. One of the caller''s own schedules. The delivery list: extra e-mail recipients, extra users and the push switch. Empty lists and `push: false` when no delivery is set.'
+      responses:
+        '200':
+          description: The delivery list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [schedule_id, emails, user_ids, push]
+                properties:
+                  schedule_id: { type: string, format: uuid }
+                  emails: { type: array, maxItems: 20, items: { type: string, maxLength: 254 } }
+                  user_ids: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+                  push: { type: boolean }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [exports]
+      operationId: saveExportScheduleDelivery
+      summary: Set the delivery list of a schedule (FT-16, 0.15.4251)
+      description: '0.15.4251. One of the caller''s own schedules. `emails` and `user_ids` replace the whole list (at most 20 each); an e-mail must pass the address check and a user must be an active user. A delivery that fails to send never fails the export.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                emails: { type: array, maxItems: 100, items: { type: string, maxLength: 254 } }
+                user_ids: { type: array, maxItems: 100, items: { type: string, format: uuid } }
+                push: { type: boolean }
+                recipients: { type: array, maxItems: 500, items: { type: object } }
+                enabled: { type: boolean }
+                format: { type: string, enum: [xlsx, pdf, csv] }
+      responses:
+        '200':
+          description: The saved delivery list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [schedule_id, emails, user_ids, push]
+                properties:
+                  schedule_id: { type: string, format: uuid }
+                  emails: { type: array, maxItems: 20, items: { type: string, maxLength: 254 } }
+                  user_ids: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+                  push: { type: boolean }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [exports]
+      operationId: deleteExportScheduleDelivery
+      summary: Delete the delivery settings only (9994)
+      description: 'DIRECT-ACT-46 (migration 9994). Clears recipients/enable/format; schedule and results log stay. Idempotent, audited.'
+      x-db-path: export_schedule_delivery_delete
+      responses:
+        '200': { description: Deleted., content: { application/json: { schema: { type: object } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /exports/schedules/{id}/delivery/log:
+    parameters:
+    - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [exports]
+      operationId: getExportScheduleDeliveryLog
+      summary: Per-recipient delivery results log, masked (9994)
+      description: 'DIRECT-ACT-46 (migration 9994). Own schedule only; newest first; filter by status/channel; recipient masked, no secret or report body.'
+      x-db-path: export_schedule_delivery_log_json
+      responses:
+        '200': { description: The log rows., content: { application/json: { schema: { type: object } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /exports/schedules/{id}/delivery/candidates:
+    parameters:
+    - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [exports]
+      operationId: getExportScheduleDeliveryCandidates
+      summary: Scoped push-user candidates (9994)
+      description: 'DIRECT-ACT-46 (migration 9994). Active users holding reports view, name search, id and display name only.'
+      x-db-path: export_schedule_delivery_candidates
+      responses:
+        '200': { description: Candidates., content: { application/json: { schema: { type: object } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /exports/schedules/{id}/delivery/test-send:
+    parameters:
+    - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [exports]
+      operationId: testExportScheduleDelivery
+      summary: Test the real delivery path now (9994)
+      description: 'DIRECT-ACT-46 (migration 9994). Starts the export with the saved delivery list, trigger=test, per-recipient results and log rows; the schedule is not moved.'
+      x-db-path: export_schedule_delivery_log_record
+      responses:
+        '202': { description: Test delivery started., content: { application/json: { schema: { type: object } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /reports/designer/settings:
     get:
       tags: [reports]
