@@ -105,6 +105,11 @@ CREATE TABLE IF NOT EXISTS public.slack_messages (
 CREATE INDEX IF NOT EXISTS slack_messages_channel_idx ON public.slack_messages (channel, created_at DESC);
 CREATE INDEX IF NOT EXISTS slack_messages_entity_idx ON public.slack_messages (entity_type, local_id);
 
+-- Explicit (static) RLS enable+force: 9986 sorts after the 9979 blanket force, so this
+-- table cannot rely on it; the dynamic loop below repeats it idempotently.
+ALTER TABLE public.slack_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.slack_messages FORCE ROW LEVEL SECURITY;
+
 DO $$
 DECLARE t text;
 BEGIN

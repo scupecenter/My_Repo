@@ -132,6 +132,13 @@ CREATE TABLE IF NOT EXISTS public.calendar_events (
 CREATE INDEX IF NOT EXISTS calendar_events_provider_idx ON public.calendar_events (provider, calendar_id, received_at DESC);
 CREATE INDEX IF NOT EXISTS calendar_events_link_idx ON public.calendar_events (link_id);
 
+-- Explicit (static) RLS enable+force: 9993 sorts after the 9979 blanket force, so these
+-- tables cannot rely on it; the dynamic loop below repeats it idempotently.
+ALTER TABLE public.calendar_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.calendar_links FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.calendar_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.calendar_events FORCE ROW LEVEL SECURITY;
+
 DO $$
 DECLARE t text;
 BEGIN
