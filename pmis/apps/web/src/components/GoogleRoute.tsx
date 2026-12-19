@@ -17,8 +17,10 @@ export function GoogleRoute({ stops, onLine }: { stops: Stop[]; onLine: (l: LatL
   const [res, setRes] = useState<{ km: number; min: number | null } | { none: true } | null>(null);
   const [err, setErr] = useState(false);
   const [busy, setBusy] = useState(false);
-  // a changed set of stops makes the earlier answer stale
-  useEffect(() => { setRes(null); setErr(false); onLine([]); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a changed set of stops makes the earlier answer stale: reset it during render (the setState-during-render pattern), clear the drawn line in an effect
+  const [prevKey, setPrevKey] = useState(key);
+  if (prevKey !== key) { setPrevKey(key); setRes(null); setErr(false); }
+  useEffect(() => { onLine([]); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!g.features.routing || pts.length < 2 || pts.length > 27) return null;
   const run = async () => {
     setBusy(true); setErr(false);

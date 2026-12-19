@@ -19,8 +19,10 @@ export function PlaceSearch({ onFound, near, testid = 'place-search' }: { onFoun
   const session = useRef<string>(newSessionToken());
   const seq = useRef(0);
   const places = g.features.places, geocoding = g.features.geocoding;
+  // suggestions apply only while a search can run; derived below so nothing has to be reset in the effect
+  const shown = places && q.trim().length >= 3 ? sugg : [];
   useEffect(() => {
-    if (!places || q.trim().length < 3) { setSugg([]); return; }
+    if (!places || q.trim().length < 3) return;
     const n = ++seq.current;
     const h = setTimeout(() => {
       googleSuggest(q.trim(), session.current, near).then((r) => { if (n === seq.current) setSugg(r.results); }, () => { if (n === seq.current) { setSugg([]); setMsg(t('googleMaps.error')); } });
@@ -54,9 +56,9 @@ export function PlaceSearch({ onFound, near, testid = 'place-search' }: { onFoun
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (geocoding && q.trim().length >= 3) void search(); } }} aria-label={t('googleMaps.find_label')} placeholder={t('googleMaps.find_placeholder')} />
         {geocoding && <button type="button" className="btn" data-testid={`${testid}-go`} disabled={q.trim().length < 3} onClick={() => void search()}><Search size={14} />{t('googleMaps.find_go')}</button>}
       </div>
-      {sugg.length > 0 && (
+      {shown.length > 0 && (
         <ul className="absolute start-0 top-full z-20 mt-1 max-h-56 w-full overflow-auto rounded border border-line bg-white text-ink shadow" role="listbox" data-testid={`${testid}-list`}>
-          {sugg.map((s) => <li key={s.place_id} role="option" aria-selected={false}><button type="button" className="block w-full px-2 py-1 text-start hover:bg-lockBg" data-testid={`${testid}-opt`} onClick={() => void choose(s)}>{s.label}</button></li>)}
+          {shown.map((s) => <li key={s.place_id} role="option" aria-selected={false}><button type="button" className="block w-full px-2 py-1 text-start hover:bg-lockBg" data-testid={`${testid}-opt`} onClick={() => void choose(s)}>{s.label}</button></li>)}
         </ul>
       )}
       {msg && <span role="alert" className="text-xs text-lateInk" data-testid={`${testid}-msg`}>{msg}</span>}

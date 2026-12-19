@@ -15,7 +15,7 @@ let plain: Actor;
 const calls: { url: string; init: RequestInit | undefined }[] = [];
 
 const SEED = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '' };
-const GOOG = { enabled: true, default_provider: 'osm', geocoding: true, places: true, routing: true, road_tiles: true, satellite: true, street_view: true, click_pin: true, tier: 'free', cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: 'LY', persist_usage: false };
+const GOOG = { enabled: true, default_provider: 'osm', geocoding: true, places: true, routing: true, road_tiles: true, satellite: true, street_view: true, click_pin: true, tier: 'free', cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: 'LY' };
 const save = (google: unknown, reason = 'Maps test') => putUiFeatures(admin, { sections: { map: { ...SEED, google } }, reason });
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
 
@@ -30,7 +30,7 @@ beforeAll(async () => {
     if (!/googleapis\.com/.test(url)) return real(u, init);
     calls.push({ url, init });
     const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
-    if (url.includes('/geocode/json')) return json({ results: [{ formatted_address: 'Tripoli', place_id: 'ChIJabcdefghij', geometry: { location: { lat: 32.88, lng: 13.19 } }, secret: 'x' }] });
+    if (url.includes('/geocode/json')) return json({ results: [{ formatted_address: 'Tripoli, Libya', place_id: 'ChIJabcdefghij', geometry: { location: { lat: 32.88, lng: 13.19 } }, secret: 'x' }] });
     if (url.includes('places:autocomplete')) return json({ suggestions: [{ placePrediction: { placeId: 'ChIJabcdefghij', text: { text: 'Tripoli Tower' } } }] });
     if (url.includes('/v1/places/')) return json({ id: 'ChIJabcdefghij', displayName: { text: 'Tripoli Tower' }, formattedAddress: 'Tripoli', location: { latitude: 32.9, longitude: 13.2 } });
     if (url.includes('computeRoutes')) return json({ routes: [{ distanceMeters: 12000, duration: '900s', polyline: { encodedPolyline: '_p~iF~ps|U_ulLnnqC' } }] });
@@ -75,7 +75,7 @@ describe('Google Maps provider', () => {
     calls.length = 0;
     const g = await plain.api.call('get', `/maps/google/geocode?q=Tripoli tower`);
     expect(g.status).toBe(200);
-    expect(g.body.results).toEqual([{ lat: 32.88, lon: 13.19, label: 'Tripoli', place_id: 'ChIJabcdefghij' }]);
+    expect(g.body.results).toEqual([{ lat: 32.88, lon: 13.19, label: 'Tripoli, Libya', place_id: 'ChIJabcdefghij' }]);
     expect(calls[0]!.url).toContain('https://maps.googleapis.com/maps/api/geocode/json');
     expect(calls[0]!.url).toContain('region=ly');
     const r = await plain.api.call('get', `/maps/google/reverse?lat=32.88&lon=13.19`);
@@ -115,6 +115,7 @@ describe('Google Maps provider', () => {
     expect((await save({ ...GOOG, routing: false, satellite: false })).status).toBe(200);
     expect((await plain.api.call('get', `/maps/google/route?points=32.9,13.2;32.8,13.1`)).status).toBe(404);
     expect((await plain.api.call('get', '/maps/google/tiles/satellite/3/1/2')).status).toBe(404);
+    await db.query('DELETE FROM maps_google_usage');
     expect((await save({ ...GOOG, cap_geocoding: 1 })).status).toBe(200);
     const first = await plain.api.call('get', `/maps/google/geocode?q=a`);
     const used = (await admin.api.call('get', '/maps/google/usage')).body.usage.geocoding.used;
@@ -122,7 +123,7 @@ describe('Google Maps provider', () => {
     expect([first.status, second.status]).toContain(429);
     const u = await admin.api.call('get', '/maps/google/usage');
     expect(u.status).toBe(200);
-    expect(u.body).toMatchObject({ key_configured: true, since: 'server_start' });
+    expect(u.body).toMatchObject({ key_configured: true, since: 'month_start' });
     expect(u.body.usage.geocoding.cap).toBe(1);
     expect(used).toBeGreaterThan(0);
     expect((await plain.api.call('get', '/maps/google/usage')).status).toBe(403);
@@ -130,27 +131,33 @@ describe('Google Maps provider', () => {
     expect((await plain.api.call('get', `/maps/google/geocode?q=c`)).status).toBe(200);
   });
 
-  it('persistent usage (8901): with persist_usage on the counts live in the definer-only table and a restart cannot reset them', async () => {
-    expect((await save({ ...GOOG, persist_usage: true, cap_geocoding: 0, hard_stop: false })).status).toBe(200);
-    expect((await plain.api.call('get', `/maps/google/geocode?q=persist-a`)).status).toBe(200);
-    expect((await plain.api.call('get', `/maps/google/geocode?q=persist-b`)).status).toBe(200);
-    const month = new Date().toISOString().slice(0, 7);
-    const u = await admin.api.call('get', '/maps/google/usage');
-    expect(u.body).toMatchObject({ since: 'month_start', persist: true });
-    const before = u.body.usage.geocoding.used as number;
-    expect(before).toBeGreaterThanOrEqual(2);
-    const rows = await db.query(`SELECT feature, used FROM maps_google_usage WHERE usage_month = $1`, [month]);
-    expect(rows.rows).toContainEqual({ feature: 'geocoding', used: before });
-    // deny by default: RLS on, the only policy is pmis_definer, and pmis_app holds no direct grant on the table
-    const rel = await db.query(`SELECT c.relrowsecurity FROM pg_class c WHERE c.oid = 'maps_google_usage'::regclass`);
-    expect(rel.rows[0]?.relrowsecurity).toBe(true);
-    const pol = await db.query(`SELECT p.polname FROM pg_policy p WHERE p.polrelid = 'maps_google_usage'::regclass`);
-    expect(pol.rows.map((r: { polname: string }) => r.polname)).toEqual(['maps_google_usage_definer']);
-    const grants = await db.query(`SELECT grantee FROM information_schema.role_table_grants WHERE table_name = 'maps_google_usage' AND grantee = 'pmis_app'`);
-    expect(grants.rows).toEqual([]);
-    // one more call adds to the same row (no reset, monotonic)
-    expect((await plain.api.call('get', `/maps/google/geocode?q=persist-c`)).status).toBe(200);
-    const after = (await admin.api.call('get', '/maps/google/usage')).body.usage.geocoding.used as number;
-    expect(after).toBe(before + 1);
+  it('the monthly count is kept in the database (9446): a refused call is not counted, the table is closed to the app role, and the door needs a signed-in actor', async () => {
+    await db.query('DELETE FROM maps_google_usage');
+    expect((await save({ ...GOOG, cap_geocoding: 2 })).status).toBe(200);
+    const st: number[] = [];
+    for (const q of ['p', 'q', 'r']) st.push((await plain.api.call('get', `/maps/google/geocode?q=${q}`)).status);
+    expect(st.filter((x) => x === 429)).toHaveLength(1);
+    const row = (await db.query(`SELECT used::int AS used, alerted FROM maps_google_usage WHERE feature = 'geocoding'`)).rows[0] as { used: number; alerted: boolean };
+    expect(row).toEqual({ used: 2, alerted: true });
+    expect((await admin.api.call('get', '/maps/google/usage')).body.usage.geocoding).toMatchObject({ used: 2, cap: 2, reached: true });
+    const rls = (await db.query(`SELECT relrowsecurity AS r, relforcerowsecurity AS f, has_table_privilege('pmis_app', 'maps_google_usage', 'SELECT') AS s, has_table_privilege('pmis_app', 'maps_google_usage', 'INSERT') AS i, has_table_privilege('pmis_app', 'maps_google_usage', 'UPDATE') AS u, has_table_privilege('pmis_app', 'maps_google_usage', 'DELETE') AS d, has_table_privilege('pmis_reset_owner', 'public.maps_google_usage', 'SELECT') AS ro FROM pg_class WHERE relname = 'maps_google_usage'`)).rows[0];
+    expect(rls).toEqual({ r: true, f: true, s: false, i: false, u: false, d: false, ro: true });
+    await expect(db.query(`SELECT maps_google_usage_add('2026-12', 'geocoding', 1, 0, false, 80)`)).rejects.toThrow(/no signed-in actor/);
+    expect((await db.query(`SELECT position('maps_google_usage' IN pg_get_functiondef('public.data_reset_plan()'::regprocedure)) > 0 AS p`)).rows[0]).toEqual({ p: true });
+  });
+
+  it('one person is limited per minute and feature (30 geocoding calls), and another person is not affected', async () => {
+    expect((await save({ ...GOOG, cap_geocoding: 0, hard_stop: false })).status).toBe(200);
+    const statuses: number[] = [];
+    let retry = '';
+    for (let i = 0; i < 40; i++) {
+      const r = await plain.api.call('get', `/maps/google/geocode?q=limit${i}`);
+      statuses.push(r.status);
+      if (r.status === 429) retry = String(r.headers['retry-after'] ?? '');
+    }
+    expect(statuses.filter((x) => x === 200).length).toBeLessThanOrEqual(30);
+    expect(statuses.at(-1)).toBe(429);
+    expect(Number(retry)).toBeGreaterThan(0);
+    expect((await admin.api.call('get', `/maps/google/geocode?q=other`)).status).toBe(200);
   });
 });
