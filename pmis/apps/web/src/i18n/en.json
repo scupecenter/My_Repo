@@ -17700,7 +17700,8 @@
     "tab": {
       "draft": "Draft text",
       "summarize": "Summary",
-      "search": "Search"
+      "search": "Search",
+      "quality": "Data quality"
     },
     "empty_sites": "No sites match.",
     "site_search": "Search a site by code or name",
@@ -17714,7 +17715,8 @@
     },
     "search": {
       "question": "Ask about sites in plain words",
-      "run": "Search"
+      "run": "Search",
+    "quality": { "note": "Checks the sites you can see for duplicate names and missing fields, then suggests what to fix.", "run": "Check data quality" }
     }
   },
   "qal": {
