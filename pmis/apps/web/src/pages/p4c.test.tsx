@@ -135,7 +135,7 @@ describe('Q139: the legacy HLC requests into Procurement drafts', () => {
 describe('Q151: the GECOL order warnings (Settings)', () => {
   it('is off by default, saves with a reason, and then warns the reviewer of an out-of-order GECOL record', async () => {
     await signIn('pm');
-    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/gecol' });
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/grid_power' });
     const u = userEvent.setup();
     const on = await screen.findByTestId('gow-enabled') as HTMLInputElement;
     expect(screen.getByTestId('settings-section-registers-grid_power')).toHaveTextContent('Grid power order warnings');
