@@ -205,6 +205,38 @@ const DIGEST_BY_OID: Record<string, string> = {
   [OID.sha256]: 'sha256', [OID.sha384]: 'sha384', [OID.sha512]: 'sha512', [OID.sha1]: 'sha1',
 };
 
+interface SignedDataParts { certs: DerNode[]; signers: DerNode[] }
+interface SignedDataMessages { notDer: string; notSignedData: string; malformed: string; malformedBody: string }
+
+/**
+ * The one CMS SignedData walker shared by PAdES and CAdES: unwraps the
+ * ContentInfo, then returns the embedded certificates and SignerInfos.
+ * Structural failures come back as the caller's own reason strings so each
+ * surface keeps its fail-closed detail; nothing here assumes trust.
+ */
+function parseSignedData(cms: Buffer, messages: SignedDataMessages): SignedDataParts | { error: string } {
+  const root = derNode(cms, 0);
+  if (!root || root.tag !== 0x30) return { error: messages.notDer };
+  const rootKids = derChildren(cms, root);
+  if (!rootKids || rootKids.length !== 2 || oidText(cms, rootKids[0]!) !== OID.signedData) {
+    return { error: messages.notSignedData };
+  }
+  const explicit = derChildren(cms, rootKids[1]!);
+  const signedData = explicit?.[0];
+  if (!signedData || signedData.tag !== 0x30) return { error: messages.malformed };
+  const sd = derChildren(cms, signedData);
+  if (!sd || sd.length < 4) return { error: messages.malformedBody };
+  // SignedData: version, digestAlgorithms SET, encapContentInfo, [0] certs?, [1] crls?, signerInfos SET
+  const signerInfos = sd[sd.length - 1]!;
+  if (signerInfos.tag !== 0x31) return { error: 'no signerInfos' };
+  const certSet = sd.find((n) => n.tag === 0xa0);
+  const certs = certSet ? derChildren(cms, certSet) : null;
+  if (!certs || certs.length === 0) return { error: 'no embedded certificate' };
+  const signers = derChildren(cms, signerInfos);
+  if (!signers || signers.length === 0) return { error: 'no signer' };
+  return { certs, signers };
+}
+
 /**
  * Cryptographic PAdES check of a landed signed PDF (assurance 3): the /ByteRange gap
  * holds a CMS SignedData whose messageDigest equals the digest of the signed ranges,
@@ -232,26 +264,12 @@ export function verifyPadesSignature(pdf: Buffer): { verified: boolean; detail: 
   const hexEnd = hexStart + contents[1]!.length;
   if (hexStart < a + b || hexEnd > c) return fail('signature Contents outside ByteRange gap');
   const cms = Buffer.from(contents[1]!.replace(/\s+/g, ''), 'hex');
-  const root = derNode(cms, 0);
-  if (!root || root.tag !== 0x30) return fail('CMS is not a DER sequence');
-  const rootKids = derChildren(cms, root);
-  if (!rootKids || rootKids.length !== 2 || oidText(cms, rootKids[0]!) !== OID.signedData) {
-    return fail('CMS is not SignedData');
-  }
-  const explicit = derChildren(cms, rootKids[1]!);
-  const signedData = explicit?.[0];
-  if (!signedData || signedData.tag !== 0x30) return fail('malformed SignedData');
-  const sd = derChildren(cms, signedData);
-  if (!sd || sd.length < 4) return fail('malformed SignedData body');
-  // SignedData: version, digestAlgorithms SET, encapContentInfo, [0] certs?, [1] crls?, signerInfos SET
-  const signerInfos = sd[sd.length - 1]!;
-  if (signerInfos.tag !== 0x31) return fail('no signerInfos');
-  const certSet = sd.find((n) => n.tag === 0xa0);
-  if (!certSet) return fail('no embedded certificate');
-  const certs = derChildren(cms, certSet);
-  if (!certs || certs.length === 0) return fail('no embedded certificate');
-  const signers = derChildren(cms, signerInfos);
-  if (!signers || signers.length === 0) return fail('no signer');
+  const parsed = parseSignedData(cms, {
+    notDer: 'CMS is not a DER sequence', notSignedData: 'CMS is not SignedData',
+    malformed: 'malformed SignedData', malformedBody: 'malformed SignedData body',
+  });
+  if ('error' in parsed) return fail(parsed.error);
+  const { certs, signers } = parsed;
   let signerPem: string | undefined;
   const signedRanges = Buffer.concat([pdf.subarray(a, a + b), pdf.subarray(c, c + d)]);
   for (const signer of signers) {
@@ -451,19 +469,12 @@ export function verifyCadesSignature(
   data: Buffer, cms: Buffer, opts: { requireTimestamp?: boolean } = {},
 ): { verified: boolean; detail: string; signer_certificate_pem?: string; has_timestamp?: boolean } {
   const fail = (detail: string) => ({ verified: false, detail });
-  const root = derNode(cms, 0);
-  if (!root || root.tag !== 0x30) return fail('CAdES signature is not DER');
-  const rootKids = derChildren(cms, root);
-  if (!rootKids || rootKids.length !== 2 || oidText(cms, rootKids[0]!) !== OID.signedData) return fail('CAdES signature is not SignedData');
-  const explicit = derChildren(cms, rootKids[1]!);
-  const sd = explicit?.[0] ? derChildren(cms, explicit[0]) : null;
-  if (!sd || sd.length < 4) return fail('malformed CAdES SignedData');
-  const signerInfos = sd[sd.length - 1]!;
-  const certSet = sd.find((n) => n.tag === 0xa0);
-  const certs = certSet ? derChildren(cms, certSet) ?? [] : [];
-  if (certs.length === 0) return fail('no embedded certificate');
-  const signers = derChildren(cms, signerInfos) ?? [];
-  if (signers.length === 0) return fail('no signer');
+  const parsed = parseSignedData(cms, {
+    notDer: 'CAdES signature is not DER', notSignedData: 'CAdES signature is not SignedData',
+    malformed: 'malformed CAdES SignedData', malformedBody: 'malformed CAdES SignedData',
+  });
+  if ('error' in parsed) return fail(parsed.error);
+  const { certs, signers } = parsed;
   for (const signer of signers) {
     const parts = derChildren(cms, signer);
     if (!parts || parts.length < 5) return fail('malformed SignerInfo');
