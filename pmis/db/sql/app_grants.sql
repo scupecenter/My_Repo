@@ -188,3 +188,7 @@ REVOKE ALL ON what_if_scenarios, what_if_adjustments FROM sham_app, pmis_app;  -
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
+
+-- branch narrowing (kept from the branch on top of main, P-M1 dual form)
+-- branch narrowing (kept from the branch on top of main, P-M1 dual form)
+REVOKE ALL ON what_if_scenarios, what_if_adjustments FROM sham_app, pmis_app;  -- 2681 (N-134): what-if scenarios and their adjustments only through what_if_scenario_save and what_if_scenario_hide (write, audited), read through what_if_scenarios_json and what_if_scenario_get (owner pmis_definer); a run writes nothing. The blanket grant above re-runs on every deploy and would undo the migration's REVOKE, so the revocation is repeated here (G15 pattern)

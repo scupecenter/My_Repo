@@ -263,6 +263,17 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
   AND c.relname NOT IN ('notifications', 'sites', 'user_sessions', 'users');
 -- @end
 
+-- @case RL-INV-10
+-- @title The what-if tables (N-134) have no grant at all for pmis_app (table or column level, every privilege): scenarios and adjustments move only through the definer doors
+-- @category grants-rls
+-- @expect output none
+SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) AS pr(p)
+WHERE n.nspname = 'public' AND c.relname IN ('what_if_scenarios', 'what_if_adjustments')
+  AND (has_table_privilege('pmis_app', c.oid, p) OR (p IN ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES') AND has_any_column_privilege('pmis_app', c.oid, p)));
+-- @end
+
 -- @case RL-INV-08
 -- @title The inbound integration tables (no RLS: sources, keys and the request log) hold no grant at all for pmis_app, table or column level, every privilege: the absence of the grant is the protection, writes and reads only through the inbound_* / admin_inbound_* doors
 -- @category grants-rls

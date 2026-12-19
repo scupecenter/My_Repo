@@ -273,6 +273,9 @@ BEGIN
   RETURN jsonb_build_object('id', sid, 'version', ver, 'summary', summ);
 END $$;
 
+-- grant-gate: signed-in actor plus lead/System-Admin scope. The first statement is what_if_scope(true), which raises
+-- on app_actor() IS NULL and returns the caller's overrides.reassign/administer regions; the region check below refuses
+-- scenarios outside them. pmis_app may call this door, but only as a signed-in lead or System Admin.
 CREATE OR REPLACE FUNCTION public.what_if_scenario_hide(p_id uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE wr int[]; s public.what_if_scenarios%ROWTYPE;
@@ -328,7 +331,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.what_if_run(uuid, jsonb, integer), public.what_if_scenarios_json(), public.what_if_scenario_get(uuid),
       public.what_if_scenario_save(uuid, text, text, uuid, integer, jsonb, integer), public.what_if_scenario_hide(uuid) TO pmis_app;
-    REVOKE ALL ON FUNCTION public.what_if_enabled(), public.what_if_scope(boolean), public.what_if_adjust_errors(jsonb) FROM pmis_app;
-    REVOKE ALL ON public.what_if_scenarios, public.what_if_adjustments FROM pmis_app;
+    REVOKE ALL ON FUNCTION public.what_if_enabled(), public.what_if_scope(boolean), public.what_if_adjust_errors(jsonb) FROM sham_app, pmis_app;
+    REVOKE ALL ON public.what_if_scenarios, public.what_if_adjustments FROM sham_app, pmis_app;
   END IF;
 END $$;
