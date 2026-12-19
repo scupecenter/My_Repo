@@ -198,6 +198,8 @@ import { ExternalIntegrationsService } from './integrations/external-integration
 import { GithubAdminController, GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
 import { GithubService } from './integrations/github.service'; // FT-14 (4263: GitHub inbound)
+import { CalendarSyncAdminController, CalendarSyncController } from './calendar/calendar-sync.controller';
+import { CalendarSyncService } from './calendar/calendar-sync.service';
 import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
 import { ErpAdminController, ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
@@ -569,11 +571,13 @@ GuestAccessController,
       OutboundController, // 0.15.475 (own line)
       GithubController, // FT-14 (4263: GitHub inbound, own line)
       GithubAdminController, // FT-14 (4263: GitHub inbound, own line)
+      CalendarSyncController, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       InboundAdminController, // 0.15.4084 (own line)
       ErpAdminController, // 0.15.9569 (own line)
       ErpOpsController, // 0.15.9569 (own line)
       ErpFeedController, // 0.15.9569 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
+      CalendarSyncAdminController, // 0.15.9993 (own line: FT-17 admin settings and events)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
       TeamsSettingsController, TeamsWebhookController, // teams (own line)
@@ -699,6 +703,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       GithubService, // FT-14 (4263: GitHub inbound, own line)
+      CalendarSyncService, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       InboundService, // 0.15.4084 (own line)
       ErpIntegrationService, // 0.15.9569 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
