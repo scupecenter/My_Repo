@@ -1,4 +1,5 @@
-import { createHmac, generateKeyPairSync, sign } from 'node:crypto';
+import { createHmac, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
+import { Client as PgClient } from 'pg';
 import { describe, expect, it } from 'vitest';
 import { ActivationService, amountMinor, languageCompleteness, paymentHostProblem, paypalAmount, settlementStateOf, storedSecretReusable, verifyPaymentWebhook } from '../src/settings/activation.service';
 import { LANGUAGE_REFERENCE_KEYS, LANGUAGE_REFERENCE_PLACEHOLDERS, LANGUAGE_REFERENCE_TOTAL } from '../src/settings/language-reference';
@@ -13,6 +14,50 @@ function svc() {
     { totpEncKey: '' } as never,
     { require: async () => undefined } as never,
   );
+}
+const REFUND_INVOICE_ID = '00000000-0000-4000-8000-000000000033';
+type AppliedCall = { invoiceId: unknown; ref: unknown; state: unknown; minor: unknown;
+  currency: unknown; source: unknown; eventId: unknown };
+
+/** A paid invoice plus a door that records every payment_settlement_apply call, so the
+ * refund paths are exercised end to end (provider answer -> applied settlement) without
+ * a database or a network call. The SQL transition itself is proven separately below. */
+function refundHarness(provider: string, gatewayRef: string, setting: Record<string, unknown> = {}) {
+  const applied: AppliedCall[] = [];
+  const calls: string[] = [];
+  const invoice = { id: REFUND_INVOICE_ID, record_state: 'approved',
+    data: { invoice_state: 'Paid', settlement_state: 'paid', gateway_ref: gatewayRef,
+      gateway_amount_minor: 150000, gateway_currency: 'LYD',
+      gateway_idempotency_key: 'invoice-test-33' } };
+  const door = {
+    rawDoorJ: async () => ({ value: { provider, ...setting }, version: 1 }),
+    doorJ: async (sql: { strings: string[]; values: unknown[] }) => {
+      const text = sql.strings.join('?');
+      if (text.includes('payment_settlement_apply')) {
+        const [invoiceId, ref, state, minor, currency, source, eventId] = sql.values;
+        applied.push({ invoiceId, ref, state, minor, currency, source, eventId });
+        return { duplicate: false, settlement_state: state };
+      }
+      if (text.includes('payment_invoice')) return invoice;
+      throw new Error(`unexpected door call: ${text}`);
+    },
+  };
+  const service = new ActivationService(door as never,
+    { requireAdmin: async () => undefined } as never,
+    { totpEncKey: 'a'.repeat(64) } as never,
+    { require: async () => undefined } as never);
+  const priv = service as unknown as Record<string, unknown>;
+  priv.gatewaySettings = async () => ({ cur: {}, c: { provider,
+    base_url: provider === 'paypal' ? 'https://api-m.paypal.com' : 'https://api.stripe.com',
+    secret: 'test-secret', currency: 'LYD', status_path: '/status',
+    settlement_timeout_minutes: 1440 } });
+  priv.paypalToken = async () => 'paypal-token';
+  priv.gatewayCall = async (_base: string, path: string) => {
+    calls.push(path);
+    const reply = (priv.gatewayReply as (p: string) => unknown)(path);
+    return { status: 200, ok: true, text: JSON.stringify(reply) };
+  };
+  return { service, priv, applied, calls };
 }
 
 describe('activation settings', () => {
@@ -256,4 +301,137 @@ describe('activation settings', () => {
       .rejects.toThrow();
     await expect(service.wipeLanguage('fr', { reason: 'acceptance test' })).rejects.toThrow();
   });
+
+  it('status query: a REFUNDED PayPal capture settles refunded, a partial one stays paid (activation 33)', async () => {
+    const full = refundHarness('paypal', 'ORDER-33');
+    full.priv.gatewayReply = () => ({ id: 'ORDER-33', status: 'COMPLETED',
+      purchase_units: [{ amount: { value: '1500.00', currency_code: 'LYD' },
+        payments: { captures: [{ id: 'CAP-1', status: 'REFUNDED',
+          amount: { value: '1500.00', currency_code: 'LYD' } }] } }] });
+    const refunded = await full.service.settlementStatus(
+      { invoice_id: REFUND_INVOICE_ID, reason: 'check refund' });
+    expect(full.calls).toEqual(['/v2/checkout/orders/ORDER-33']);
+    expect(refunded).toMatchObject({ settlement_state: 'refunded', gateway_ref: 'ORDER-33' });
+    expect(full.applied).toEqual([{ invoiceId: REFUND_INVOICE_ID, ref: 'ORDER-33',
+      state: 'refunded', minor: 150000, currency: 'LYD', source: 'status_query', eventId: null }]);
+    // A partial refund leaves the capture PARTIALLY_REFUNDED and the order COMPLETED:
+    // the applied state is paid again, never refunded, so the invoice stays Paid.
+    const partial = refundHarness('paypal', 'ORDER-33');
+    partial.priv.gatewayReply = () => ({ id: 'ORDER-33', status: 'COMPLETED',
+      purchase_units: [{ amount: { value: '1500.00', currency_code: 'LYD' },
+        payments: { captures: [{ id: 'CAP-1', status: 'PARTIALLY_REFUNDED',
+          amount: { value: '1500.00', currency_code: 'LYD' } }] } }] });
+    const kept = await partial.service.settlementStatus(
+      { invoice_id: REFUND_INVOICE_ID, reason: 'check refund' });
+    expect(kept).toMatchObject({ settlement_state: 'paid' });
+    expect(partial.applied[0]).toMatchObject({ state: 'paid', minor: 150000, currency: 'LYD' });
+  });
+
+  it('status query: a refunded Stripe latest_charge settles refunded, a partial one stays paid (activation 33)', async () => {
+    const session = { id: 'cs_test_33', status: 'complete', payment_status: 'paid',
+      amount_total: 150000, currency: 'lyd', payment_intent: 'pi_test_33' };
+    const full = refundHarness('stripe', 'cs_test_33');
+    full.priv.gatewayReply = (path: string) => path.startsWith('/v1/payment_intents/')
+      ? { id: 'pi_test_33', latest_charge: { id: 'ch_test_33', refunded: true, amount_refunded: 150000 } }
+      : session;
+    const refunded = await full.service.settlementStatus(
+      { invoice_id: REFUND_INVOICE_ID, reason: 'check refund' });
+    expect(full.calls).toEqual(['/v1/checkout/sessions/cs_test_33',
+      '/v1/payment_intents/pi_test_33?expand[]=latest_charge']);
+    expect(refunded).toMatchObject({ settlement_state: 'refunded', gateway_ref: 'cs_test_33' });
+    expect(full.applied).toEqual([{ invoiceId: REFUND_INVOICE_ID, ref: 'cs_test_33',
+      state: 'refunded', minor: 150000, currency: 'LYD', source: 'status_query', eventId: null }]);
+    // Partial: the charge is not fully refunded, so the paid session stands as paid.
+    const partial = refundHarness('stripe', 'cs_test_33');
+    partial.priv.gatewayReply = (path: string) => path.startsWith('/v1/payment_intents/')
+      ? { id: 'pi_test_33', latest_charge: { id: 'ch_test_33', refunded: false, amount_refunded: 50000 } }
+      : session;
+    const kept = await partial.service.settlementStatus(
+      { invoice_id: REFUND_INVOICE_ID, reason: 'check refund' });
+    expect(kept).toMatchObject({ settlement_state: 'paid' });
+    expect(partial.applied[0]).toMatchObject({ state: 'paid', minor: 150000, currency: 'LYD' });
+  });
+
+  it('webhook: signed pi_/ch_ events settle against the stored cs_ reference (activation 33)', async () => {
+    const key = parseEncKey('a'.repeat(64))!;
+    const setting = { webhook_secret_enc: encryptSecret(key, 'payment:webhook', Buffer.from('whsec-test')) };
+    const send = async (event: Record<string, unknown>) => {
+      const h = refundHarness('stripe', 'cs_test_33', setting);
+      const raw = JSON.stringify(event);
+      const t = String(Math.floor(Date.now() / 1000));
+      const sig = createHmac('sha256', 'whsec-test').update(`${t}.${raw}`).digest('hex');
+      const out = await h.service.paymentWebhook(Buffer.from(raw, 'utf8'),
+        { 'stripe-signature': `t=${t},v1=${sig}` });
+      return { h, out };
+    };
+    // Full charge refund: the event names ch_, the invoice stores cs_; the signed
+    // invoice metadata is the identity and settlement lands on the stored reference.
+    const charge = await send({ id: 'evt_refund_33', type: 'charge.refunded',
+      data: { object: { id: 'ch_test_33', status: 'succeeded', refunded: true,
+        amount_refunded: 150000, currency: 'lyd', metadata: { invoice_id: REFUND_INVOICE_ID } } } });
+    expect(charge.out).toMatchObject({ received: true, settlement_state: 'refunded' });
+    expect(charge.h.applied).toEqual([{ invoiceId: REFUND_INVOICE_ID, ref: 'cs_test_33',
+      state: 'refunded', minor: 150000, currency: 'LYD', source: 'webhook', eventId: 'evt_refund_33' }]);
+    // A PaymentIntent event likewise settles on the stored session reference.
+    const intent = await send({ id: 'evt_pi_33', type: 'payment_intent.succeeded',
+      data: { object: { id: 'pi_test_33', status: 'succeeded', amount_received: 150000,
+        currency: 'lyd', metadata: { invoice_id: REFUND_INVOICE_ID } } } });
+    expect(intent.h.applied).toEqual([{ invoiceId: REFUND_INVOICE_ID, ref: 'cs_test_33',
+      state: 'paid', minor: 150000, currency: 'LYD', source: 'webhook', eventId: 'evt_pi_33' }]);
+    // Partial charge refund maps to pending, which the SQL door never lets regress a
+    // paid invoice (proven in the SQL test below).
+    const partial = await send({ id: 'evt_partial_33', type: 'charge.refunded',
+      data: { object: { id: 'ch_test_33', status: 'succeeded', refunded: false,
+        amount_refunded: 50000, currency: 'lyd', metadata: { invoice_id: REFUND_INVOICE_ID } } } });
+    expect(partial.h.applied[0]).toMatchObject({ ref: 'cs_test_33', state: 'pending' });
+  });
+
+  it.skipIf(!process.env.TEST_SUPER_URL)(
+    'SQL: paid -> refunded returns invoice_state to Approved only on amount/currency match; partial stays paid (activation 33)',
+    async () => {
+      const db = new PgClient({ connectionString: process.env.TEST_SUPER_URL });
+      await db.connect();
+      const id = randomUUID();
+      const paidData = { invoice_state: 'Paid', settlement_state: 'paid', gateway_ref: 'cs_sql_33',
+        gateway_amount_minor: 150000, gateway_currency: 'LYD', gateway_event_ids: [] };
+      const apply = async (state: string, minor: number, currency: string, eventId: string) => {
+        const r = await db.query(
+          'SELECT payment_settlement_apply($1::uuid, $2::text, $3::text, $4::bigint, $5::text, $6::text, $7::text) AS j',
+          [id, 'cs_sql_33', state, minor, currency, 'webhook', eventId]);
+        const row = await db.query('SELECT data FROM register_records WHERE id = $1', [id]);
+        return { applied: r.rows[0].j as Record<string, unknown>,
+          data: row.rows[0].data as Record<string, unknown> };
+      };
+      const resetPaid = () => db.query(
+        'UPDATE register_records SET data = $2::jsonb WHERE id = $1', [id, JSON.stringify(paidData)]);
+      try {
+        await db.query('BEGIN');
+        await db.query(
+          `INSERT INTO register_records (id, entity_id, is_current, register_key, state, data)
+           VALUES ($1, $2, true, 'invoices', 'approved', $3::jsonb)`,
+          [id, randomUUID(), JSON.stringify(paidData)]);
+        // Full refund, amount and currency matching the checkout: refunded + Approved.
+        const full = await apply('refunded', 150000, 'LYD', 'evt_sql_full');
+        expect(full.applied).toMatchObject({ duplicate: false, settlement_state: 'refunded' });
+        expect(full.data).toMatchObject({ settlement_state: 'refunded', invoice_state: 'Approved' });
+        // Partial refund amount: mismatch becomes an exception the paid guard absorbs.
+        await resetPaid();
+        const partial = await apply('refunded', 50000, 'LYD', 'evt_sql_partial');
+        expect(partial.applied).toMatchObject({ settlement_state: 'paid' });
+        expect(partial.data).toMatchObject({ settlement_state: 'paid', invoice_state: 'Paid' });
+        // Currency mismatch: likewise never refunds the invoice.
+        await resetPaid();
+        const wrongCurrency = await apply('refunded', 150000, 'EUR', 'evt_sql_currency');
+        expect(wrongCurrency.applied).toMatchObject({ settlement_state: 'paid' });
+        expect(wrongCurrency.data).toMatchObject({ settlement_state: 'paid', invoice_state: 'Paid' });
+        // The pending a partial charge.refunded maps to never regresses a paid invoice.
+        await resetPaid();
+        const pending = await apply('pending', 150000, 'LYD', 'evt_sql_pending');
+        expect(pending.applied).toMatchObject({ settlement_state: 'paid' });
+        expect(pending.data).toMatchObject({ settlement_state: 'paid', invoice_state: 'Paid' });
+      } finally {
+        await db.query('ROLLBACK').catch(() => undefined);
+        await db.end();
+      }
+    });
 });
