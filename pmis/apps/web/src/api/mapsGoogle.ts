@@ -3,7 +3,7 @@ import { api } from './client';
 import type { LatLon } from '@/lib/googleMaps';
 
 /** Audit gap #11 (contract 0.15.9635): everything goes through this server; the key never reaches the browser. */
-export interface GoogleFeatures {
+interface GoogleFeatures {
   geocoding: boolean; places: boolean; routing: boolean; road_tiles: boolean; satellite: boolean; street_view: boolean; click_pin: boolean;
 }
 export export export interface GoogleStatus {

@@ -11,7 +11,6 @@ import { DrawerFrame } from './DrawerFrame';
 import { EChart } from './EChart';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
 import { TileMap } from './TileMap';
-import { MapPinInfo } from './MapPinInfo';
 import type { LatLon } from '@/lib/googleMaps';
 import { MapPinInfo } from './MapPinInfo';
 import type { LatLon } from '@/lib/googleMaps';
