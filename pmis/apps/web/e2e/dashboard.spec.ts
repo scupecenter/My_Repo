@@ -87,16 +87,7 @@ test('main dashboard on a phone: no horizontal page scroll, filters and cards st
   await expect(page.getByTestId('dash-progress-value')).toBeVisible();
   await expect(page.getByTestId('dash-filters')).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  // When the page is wider than the phone, name the widest elements that are not inside a scroll area, so the failure says what overflows.
-  const wide = overflow > 1
-    ? await page.evaluate(() => {
-        const vw = document.documentElement.clientWidth;
-        const clipped = (el: Element) => { for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden' || o === 'clip') return true; } return false; };
-        return [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > vw + 1 && !clipped(e)).slice(0, 8)
-          .map((e) => `${e.tagName} testid=${e.getAttribute('data-testid') ?? ''} right=${Math.round(e.getBoundingClientRect().right)} text=${(e.textContent ?? '').trim().slice(0, 30)}`).join(' | ');
-      })
-    : '';
-  expect(overflow, `elements wider than the phone: ${wide}`).toBeLessThanOrEqual(1);
+  expect(overflow).toBeLessThanOrEqual(1);
   const k = await page.getByTestId('dash-kpi-rfi').boundingBox();
   expect(k!.width).toBeGreaterThan(300);
 });

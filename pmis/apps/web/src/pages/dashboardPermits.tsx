@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Bar, Card } from "./dashboardBits";
-import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 type Permits = NonNullable<NonNullable<Ops>["permits_hse"]>;
@@ -29,7 +28,9 @@ export function OpsPermitsCard({ ops }: { ops: Ops }) {
         testid="dash-ops-permits"
         className="print:break-inside-avoid"
       >
-        <NoAccess testid="dash-permits-unavailable" reason={t("dash.ops.unavailable_permits")} />
+        <p className="text-mute" data-testid="dash-permits-unavailable">
+          {t("dash.ops.unavailable_permits")}
+        </p>
       </Card>
     );
   }

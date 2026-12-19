@@ -6,6 +6,7 @@ import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Field, Switch, OptionRow} from '@/components/ui';
+import { Field, Switch } from '@/components/ui';
 
 const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false };
 
@@ -64,7 +65,7 @@ export function ExportSchedulesScreen() {
               <tr key={s.id} data-testid={`es-row-${s.id}`}>
                 <td>{s.name}{!s.enabled && <span className="ms-1 text-mute">({t('exportSchedules.paused')})</span>}</td>
                 <td>{when(s)}</td>
-                <td>{s.spec.pack === 'weekly' ? t(s.spec.format === 'pdf' ? 'exportSchedules.pack_pdf' : 'exportSchedules.pack_xlsx') : s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole')}{s.unattended && <span className="ms-1 text-mute" data-testid={`es-unattended-${s.id}`}>({t('exportSchedules.unattended_tag')})</span>}{s.mail && <span className="ms-1 text-mute">({t('exportSchedules.mail_tag')})</span>}</td>
+                <td>{s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole')}{s.unattended && <span className="ms-1 text-mute" data-testid={`es-unattended-${s.id}`}>({t('exportSchedules.unattended_tag')})</span>}{s.mail && <span className="ms-1 text-mute">({t('exportSchedules.mail_tag')})</span>}</td>
                 <td>{s.due ? <span className="text-warn" data-testid={`es-due-${s.id}`}>{t('exportSchedules.due')}</span> : new Date(s.next_due_at).toLocaleDateString()}</td>
                 <td>{s.last_error ? <span className="text-bad" data-testid={`es-error-${s.id}`}>{s.last_error}</span> : s.last_started_at ? new Date(s.last_started_at).toLocaleDateString() : '-'}</td>
                 <td className="text-end">

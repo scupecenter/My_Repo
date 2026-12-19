@@ -3,7 +3,7 @@ import { ArrowRight, Check, Send, ShieldCheck, Trash2, Undo2 } from 'lucide-reac
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
-import { downloadErrorReport, useBatch, useBatches, useBatchRows, useDecideBatch, useParseJob, useRegisterDefs, useUndoBatch, useSubmitBatch } from '@/api/registers';
+import { downloadErrorReport, useBatch, useBatches, useBatchRows, useDecideBatch, useParseJob, useRegisterDefs, useSubmitBatch } from '@/api/registers';
 import { batchPath, type ImportBatch, type ImportBatchOutcome, type ImportRow, type RegisterDefinition } from '@/api/types';
 import { batchTotals, BatchProgress } from '@/components/BatchProgress';
 import { BatchEmpty, BatchKpiCards, BatchSkeleton, BatchStepper, BatchToolbar, filterRows, searchRows, SelectionBar, sortRows, type BatchShow, type BatchSort } from '@/components/BatchReview';
@@ -102,9 +102,7 @@ export function RegisterBatch() {
   const stream = b?.stream ?? null;
   const siteBatch = b?.entity === 'site'; // a New sites batch (contract 0.14.0): its rows are site drafts, and a site is created when L2 approves a row
   const rows = useBatchRows(batchId, !!b && !upload);
-  const submit = useSubmitBatch(), decide = useDecideBatch(), undo = useUndoBatch();
-  const [undoReason, setUndoReason] = useState('');
-  const [undoOutcome, setUndoOutcome] = useState<{ voided?: number; corrected?: number; held?: { row_no: number; reason: string }[] } | null>(null);
+  const submit = useSubmitBatch(), decide = useDecideBatch();
   const [show, setShow] = useState<BatchShow>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<BatchSort>('row');
@@ -147,7 +145,6 @@ export function RegisterBatch() {
   const pickable = shown.filter(selectable);
   const picks = [...picked].filter((id) => all.some((r) => r.id === id && selectable(r)));
   const toggle = (id: string) => setPicked((p0) => { const n = new Set(p0); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const validOpen = all.filter(selectable);
   const allPicked = pickable.length > 0 && pickable.every((r) => picked.has(r.id));
   const report = () => { setReportBusy(true); downloadErrorReport(batchId).catch(fail).finally(() => setReportBusy(false)); };
   const clearFilters = () => { setShow('all'); setQuery(''); };
@@ -226,41 +223,10 @@ export function RegisterBatch() {
           {outcome && !!outcome.held.length && b.status !== 'validated' && (
             <p className="mb-3 rounded-md bg-lockBg p-3 text-sm text-lockInk" data-testid="batch-outcome-held">{t('batch.outcome_held', { count: outcome.held.length })}</p>
           )}
-          {/* FR-9 (migration 1098): the loop closes — an applied register batch can be undone (uploader or System Admin, a reason and a step-up; the database undoes row by row) */}
-          {b.status === 'applied' && !stream && !siteBatch && (
-            <div className="mb-3 space-y-2 rounded-md bg-card2 p-3 text-sm" data-testid="batch-undo-panel">
-              <p className="font-semibold">{t('batch.undo_title')}</p>
-              <p className="text-mute">{t('batch.undo_body')}</p>
-              {undoOutcome ? (
-                <p className="rounded-md bg-doneBg p-2 text-doneInk" data-testid="batch-undone">{t('batch.undone', { voided: undoOutcome.voided ?? 0, corrected: undoOutcome.corrected ?? 0 })}</p>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <input className="input flex-1" data-testid="batch-undo-reason" placeholder={t('batch.undo_reason')} value={undoReason} onChange={(e) => setUndoReason(e.target.value)} />
-                  <button className="btn btn-danger" data-testid="batch-undo" disabled={undoReason.trim().length < 3 || undo.isPending}
-                    onClick={() => undo.mutate({ batch: b, reason: undoReason.trim() }, { onSuccess: (r) => setUndoOutcome((r.outcome ?? {}) as unknown as { voided?: number; corrected?: number; held?: { row_no: number; reason: string }[] }), onError: fail })}>
-                    <Undo2 size={16} />{t('batch.undo_button')}
-                  </button>
-                </div>
-              )}
-              {!!undoOutcome?.held?.length && (
-                <ul className="list-disc ps-5 text-lockInk" data-testid="batch-undo-held">
-                  <li className="font-semibold">{t('batch.undo_held', { count: undoOutcome.held.length })}</li>
-                  {undoOutcome.held.map((h) => <li key={h.row_no}>{t('batch.row_no', { n: h.row_no })} · {h.reason}</li>)}
-                </ul>
-              )}
-            </div>
-          )}
           {b.status === 'approved' && <p className="mb-3 rounded-md bg-doneBg p-3 text-doneInk" data-testid="batch-done">{t('batch.done')}</p>}
           {b.status === 'rejected' && <p className="mb-3 rounded-md bg-lateBg p-3 text-lateInk" data-testid="batch-rejected">{t('batch.rejected')}{b.note ? ` ${b.note}` : ''}</p>}
           {b.status === 'discarded' && <p className="mb-3 rounded-md bg-card2 p-3 text-mute" data-testid="batch-discarded">{t('batch.discarded')}</p>}
           <BatchToolbar show={show} onShow={setShow} counts={tabCounts} query={query} onQuery={setQuery} sort={sort} onSort={setSort} onReport={report} reportBusy={reportBusy} reportable={invalidN > 0} />
-          {!picks.length && invalidN > 0 && validOpen.length > 0 && (
-            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-card2 p-2 text-sm" data-testid="batch-partial">
-              <span className="flex-1">{t('batchReview.partial_note', { valid: validOpen.length, invalid: invalidN })}</span>
-              <button type="button" className="btn btn-primary" data-testid="batch-accept-valid" disabled={decide.isPending}
-                onClick={() => act(b, { action: 'approve', scope: 'rows', rows: validOpen.map((r) => ({ row_id: r.id, decision: 'approved' as const })) }, t('approvals.done'))}><Check size={14} aria-hidden />{t('batchReview.accept_valid', { count: validOpen.length })}</button>
-            </div>
-          )}
           <SelectionBar count={picks.length} busy={decide.isPending}
             onClear={() => setPicked(new Set())}
             onApprove={() => { const ids = picks; setPicked(new Set()); act(b, { action: 'approve', scope: 'rows', rows: ids.map((row_id) => ({ row_id, decision: 'approved' as const })) }, t('approvals.done')); }}

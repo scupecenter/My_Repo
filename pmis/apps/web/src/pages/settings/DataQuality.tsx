@@ -8,6 +8,7 @@ import { QueryFallback, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Field, Switch, OptionChip} from '@/components/ui';
+import { Field, Switch } from '@/components/ui';
 
 type Draft = Omit<DataQualityInput, 'reason'>;
 const cell = (v: unknown): string => (Array.isArray(v) ? v.join(', ') : v === null || v === undefined ? '' : String(v));

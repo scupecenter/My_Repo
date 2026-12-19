@@ -11,24 +11,9 @@ export class AlertRulesController {
     return this.svc.get();
   }
 
-  @Get('runs')
-  runs() {
-    return this.svc.runs();
-  }
-
   @Get('link-orphans')
   linkOrphans() {
     return this.svc.linkOrphans();
-  }
-
-  @Get(':id/dry-run')
-  dryRun(@Param('id') id: string) {
-    return this.svc.dryRun(id);
-  }
-
-  @Get(':id/log')
-  log(@Param('id') id: string) {
-    return this.svc.log(id);
   }
 
   @Post()

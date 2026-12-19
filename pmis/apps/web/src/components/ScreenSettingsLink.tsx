@@ -23,7 +23,7 @@ export function ScreenSettingsLink({ screen, narrowHidden = false }: { screen: S
   const Icon = ICONS.settings;
   return (
     <Tip text={s.hint}>
-      <Link to={s.to} className={`btn ${narrowHidden ? 'hidden sm:inline-flex' : ''}`} data-testid="screen-settings-link" data-screen={screen} aria-label={s.hint.replace(/\n/g, ': ')}>
+      <Link to={s.to} className={`btn ${narrowHidden ? 'hidden sm:inline-flex' : ''}`} data-testid="screen-settings-link" data-screen={screen} aria-label={s.hint.replace('\n', ': ')}>
         <Icon size={16} aria-hidden />
       </Link>
     </Tip>

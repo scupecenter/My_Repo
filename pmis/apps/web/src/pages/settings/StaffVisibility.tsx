@@ -10,6 +10,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
 import { Field, Switch, OptionRow} from '@/components/ui';
+import { Field, Switch } from '@/components/ui';
 
 type F = 'email' | 'phone';
 

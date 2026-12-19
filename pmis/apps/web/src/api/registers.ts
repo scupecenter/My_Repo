@@ -247,10 +247,6 @@ const settleBatch = (qc: QueryClient, id: string) => {
   void qc.invalidateQueries({ queryKey: ['register-records'] });
 };
 
-/** `GET /import-batches/limits` (N-038): the file size and row limits an upload is checked against. */
-export const useImportLimits = (enabled = true) =>
-  useQuery({ queryKey: ['import-limits'], enabled, staleTime: 300_000, queryFn: () => api.get<{ max_bytes: number; max_rows: number }>('/import-batches/limits') });
-
 export function useUploadBatch() {
   const qc = useQueryClient();
   return useMutation<UploadedBatch, ApiError, { file: File; template_id: string; task_id?: string; mode?: 'submit' | 'draft'; historical_load_reason?: string }>({
@@ -279,16 +275,6 @@ export function useDecideBatch() {
   const qc = useQueryClient();
   return useMutation<ImportBatchResult, ApiError, { batch: ImportBatch; req: ImportDecisionRequest }>({
     mutationFn: ({ batch, req }) => api.post(`/import-batches/${batch.id}/decisions`, { version: batch.version, idempotencyKey: crypto.randomUUID(), body: req }),
-    onSuccess: (b) => qc.setQueryData(['import-batch', b.id], b),
-    onSettled: (_d, _e, v) => settleBatch(qc, v.batch.id),
-  });
-}
-
-/** FR-9 (migration 1098): undo an applied register batch (uploader or System Admin, a reason, a step-up, If-Match; the database undoes row by row through the existing record doors). */
-export function useUndoBatch() {
-  const qc = useQueryClient();
-  return useMutation<ImportBatchResult, ApiError, { batch: ImportBatch; reason: string }>({
-    mutationFn: ({ batch, reason }) => api.post(`/import-batches/${batch.id}/undo`, { version: batch.version, idempotencyKey: crypto.randomUUID(), body: { reason } }),
     onSuccess: (b) => qc.setQueryData(['import-batch', b.id], b),
     onSettled: (_d, _e, v) => settleBatch(qc, v.batch.id),
   });

@@ -13,16 +13,6 @@ export const treemapLabelText = (name: string, value: number, total: number): st
 
 /** Treemap (sites by region and status) and funnel (sites per milestone): two views of the numbers the dashboard already returns (no new request). */
 export function SitesTreemapCard({ d }: { d: Dash }) {
-  const { t } = useTranslation();
-  return (
-    <Card title={t("dash.charts.treemap_title")} testid="dash-treemap" aside={<span className="text-xs text-mute" title={t("dash.charts.treemap_hint")}>ⓘ</span>}>
-      <SitesTreemapBody d={d} />
-    </Card>
-  );
-}
-
-/** The treemap without its card, so it can sit inside Region health as one of its styles (DB-M). */
-export function SitesTreemapBody({ d }: { d: Dash }) {
   const { t, i18n } = useTranslation();
   const ar = i18n.language.startsWith("ar");
   const regions = d.regions.items.filter((r) => r.sites_total > 0);
@@ -47,7 +37,7 @@ export function SitesTreemapBody({ d }: { d: Dash }) {
     [regions, ar, t, total],
   );
   return (
-    <>
+    <Card title={t("dash.charts.treemap_title")} testid="dash-treemap" aside={<span className="text-xs text-mute" title={t("dash.charts.treemap_hint")}>ⓘ</span>}>
       {regions.length === 0 ? (
         <p className="text-sm text-mute" data-testid="dash-treemap-empty">{t("dash.charts.empty")}</p>
       ) : (
@@ -62,21 +52,11 @@ export function SitesTreemapBody({ d }: { d: Dash }) {
           </ul>
         </>
       )}
-    </>
-  );
-}
-
-export function PipelineFunnelCard({ d }: { d: Dash }) {
-  const { t } = useTranslation();
-  return (
-    <Card title={t("dash.charts.funnel_title")} testid="dash-funnel" aside={<span className="text-xs text-mute" title={t("dash.charts.funnel_hint")}>ⓘ</span>}>
-      <PipelineFunnelBody d={d} />
     </Card>
   );
 }
 
-/** The funnel without its card, so it can sit inside the Pipeline card as one of its styles (DB-M). */
-export function PipelineFunnelBody({ d }: { d: Dash }) {
+export function PipelineFunnelCard({ d }: { d: Dash }) {
   const { t, i18n } = useTranslation();
   const ar = i18n.language.startsWith("ar");
   const ms = [...d.headline.milestones].sort((a, b) => a.order - b.order);
@@ -93,7 +73,7 @@ export function PipelineFunnelBody({ d }: { d: Dash }) {
     [ms, ar, t],
   );
   return (
-    <>
+    <Card title={t("dash.charts.funnel_title")} testid="dash-funnel" aside={<span className="text-xs text-mute" title={t("dash.charts.funnel_hint")}>ⓘ</span>}>
       {ms.length === 0 ? (
         <p className="text-sm text-mute" data-testid="dash-funnel-empty">{t("dash.charts.empty")}</p>
       ) : (
@@ -108,6 +88,6 @@ export function PipelineFunnelBody({ d }: { d: Dash }) {
           </ul>
         </>
       )}
-    </>
+    </Card>
   );
 }

@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
-import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 type Changes = NonNullable<Ops>["changes_meetings"];
@@ -46,7 +45,9 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
         <section aria-label={t("dash.ops.changes_part")} data-testid="dash-changes-part">
           <h4 className="mb-2 text-sm font-semibold">{t("dash.ops.changes_part")}</h4>
           {!c.changes.available ? (
-            <NoAccess testid="dash-changes-unavailable" reason={t("dash.ops.unavailable_changes")} />
+            <p className="text-mute" data-testid="dash-changes-unavailable">
+              {t("dash.ops.unavailable_changes")}
+            </p>
           ) : (
             <div>
               <div className="mb-3 flex flex-wrap gap-2 text-sm">
@@ -76,7 +77,9 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
         <section aria-label={t("dash.ops.actions_part")} data-testid="dash-actions-part">
           <h4 className="mb-2 text-sm font-semibold">{t("dash.ops.actions_part")}</h4>
           {!c.actions.available ? (
-            <NoAccess testid="dash-actions-unavailable" reason={t("dash.ops.unavailable_actions")} />
+            <p className="text-mute" data-testid="dash-actions-unavailable">
+              {t("dash.ops.unavailable_actions")}
+            </p>
           ) : (
             <div>
               <div className="mb-3 flex flex-wrap gap-2 text-sm">

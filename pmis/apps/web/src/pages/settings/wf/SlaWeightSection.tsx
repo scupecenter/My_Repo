@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useRemoveSlaRule, useSaveSlaRule, useSetEstimate, useSetWeight, type SlaRuleInput, type WeightTotal } from '../../../api/workflowEditor';
 import { groupWarnings, type WeightState } from './slaWeightModel';
 import { Field, OptionRow} from '@/components/ui';
+import { Field } from '@/components/ui';
 
 type Props = {
   version: number; etag: number; code: string; canEdit: boolean; why?: string | null;

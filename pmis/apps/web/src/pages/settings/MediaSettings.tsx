@@ -7,6 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useToast } from '@/components/Toast';
 import { Field, Switch, OptionChip} from '@/components/ui';
+import { Field, Switch } from '@/components/ui';
 
 const KINDS = ['photo', 'scanned_document', 'email', 'report', 'excel_template'] as const;
 type Draft = Pick<MediaSettings, 'enabled' | 'snag_photos' | 'document_kinds' | 'register_keys' | 'include_site_documents' | 'exclude_doc_codes' | 'image_only' | 'show_withdrawn' | 'page_size' | 'export_max_mb' | 'notify_new_photo' | 'notify_min_photos' | 'notify_export_ready' | 'min_photos_after_hours' | 'min_photos_repeat_days' | 'thumbnails'>;

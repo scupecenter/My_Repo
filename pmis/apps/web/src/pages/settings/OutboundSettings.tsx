@@ -12,6 +12,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { Switch, Field, OptionRow} from '@/components/ui';
+import { Switch, Field } from '@/components/ui';
 
 type Dlg =
   | { t: "enabled"; value: boolean }

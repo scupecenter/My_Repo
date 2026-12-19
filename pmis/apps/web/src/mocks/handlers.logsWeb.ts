@@ -9,12 +9,12 @@ import { guard, problem, stepUp } from './handlers';
 import { buildAlerts, buildAudit, buildDeployments, buildFieldChanges, buildJobRuns, buildReport, buildSessions } from './logsWebData';
 
 const B = API_BASE;
-type State = { audit: AuditRow[]; fc: FieldChange[]; sessions: AdminSession[]; alerts: SecurityAlert[]; jobs: JobRun[]; deps: Deployment[]; reads: number; registryVersion: number };
+type State = { audit: AuditRow[]; fc: FieldChange[]; sessions: AdminSession[]; alerts: SecurityAlert[]; jobs: JobRun[]; deps: Deployment[]; reads: number };
 const states = new WeakMap<Db, State>();
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { audit: buildAudit(), fc: buildFieldChanges(), sessions: buildSessions(), alerts: buildAlerts(), jobs: buildJobRuns(), deps: buildDeployments(), reads: 0, registryVersion: 0 }; states.set(d, s); }
+  if (!s) { s = { audit: buildAudit(), fc: buildFieldChanges(), sessions: buildSessions(), alerts: buildAlerts(), jobs: buildJobRuns(), deps: buildDeployments(), reads: 0 }; states.set(d, s); }
   return s;
 };
 const isAdmin = () => viewer()?.key === 'pm';
@@ -22,13 +22,6 @@ const canRead = () => isAdmin() || viewer()?.key === 'auditor';
 const needRead = () => guard() ?? (canRead() ? null : problem(403, 'action_forbidden', 'Needs view_audit'));
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (path: string, code: string) => problem(422, 'validation_failed', 'Validation failed', { errors: [{ path, code }] });
-const JOB_CODES = ['notification_policy', 'daily_digest', 'weekly_digest', 'sla_escalation', 'module_no_grants', 'expiry_radar', 'template_change_notice', 'approval_digest', 'contractor_alerts'];
-type JobRegistryRow = { code: string; label_en: string; label_ar: string; cadence: string; is_active: boolean; updated_at: string | null; updated_by_name: string | null };
-const jobRegistry = (): JobRegistryRow[] => {
-  const d = db() as Db & { jobRegistry?: JobRegistryRow[] };
-  if (!d.jobRegistry) d.jobRegistry = JOB_CODES.map((code) => ({ code, label_en: code.replaceAll('_', ' '), label_ar: code.replaceAll('_', ' '), cadence: 'daily', is_active: true, updated_at: null, updated_by_name: null }));
-  return d.jobRegistry;
-};
 const PAGE = 25;
 
 /** Offset cursor over an already filtered, newest-first list. */
@@ -107,24 +100,6 @@ export const logsWebHandlers = [
     return HttpResponse.json(a);
   }),
   http.get(`${B}/admin/job-runs`, ({ request }) => { const g = needAdmin(); if (g) return g; return paged(S().jobs, new URL(request.url).searchParams); }),
-  // FR-8 (migration 1097): the scheduler registry and the settings registry.
-  http.get(`${B}/settings/job-registry`, () => {
-    const g = guard(); if (g) return g;
-    return HttpResponse.json({ version: S().registryVersion, can_edit: isAdmin(), items: jobRegistry().map((r) => ({ ...r })) });
-  }),
-  http.put(`${B}/settings/job-registry`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { jobs?: { code: string; is_active: boolean }[]; reason?: string };
-    if (!Array.isArray(b.jobs) || typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
-    const s = S(); s.registryVersion += 1;
-    const map = new Map(jobRegistry().map((r) => [r.code, r]));
-    for (const j of b.jobs) { const r = map.get(j.code); if (!r) return fields('/jobs', 'unknown'); r.is_active = j.is_active; r.updated_at = '2026-11-30T08:00:00Z'; r.updated_by_name = 'Ahmed Omran'; }
-    return HttpResponse.json({ version: s.registryVersion, can_edit: true, items: jobRegistry().map((r) => ({ ...r })) });
-  }),
-  http.get(`${B}/settings/registry`, () => {
-    const g = needAdmin(); if (g) return g;
-    return HttpResponse.json({ items: [{ key: 'calc.timezone', value: '"Africa/Tripoli"', description: 'The site timezone of the calculations.', updated_at: '2026-11-04T08:00:00Z', updated_by_name: 'Ahmed Omran' }] });
-  }),
   http.get(`${B}/admin/deployments`, ({ request }) => { const g = needAdmin(); if (g) return g; return paged(S().deps, new URL(request.url).searchParams); }),
 
   http.get(`${B}/reports/activity`, ({ request }) => {

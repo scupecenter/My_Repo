@@ -12,6 +12,7 @@ import type { StudioSel } from './studioModel';
 import { nextMilestone } from './studioModel';
 import { AddColumn } from './StudioAddColumn';
 import { Field, OptionRow} from '@/components/ui';
+import { Field } from '@/components/ui';
 
 export type AddTab = 'task' | 'milestone' | 'gate' | 'column';
 const lbl = 'block text-sm font-semibold';

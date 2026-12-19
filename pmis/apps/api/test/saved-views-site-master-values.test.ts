@@ -588,7 +588,7 @@ describe('GET /saved-views/filter-fields/{field}/values', () => {
     expect(res.status).toBe(200);
     expect(valueList(res.body)).toEqual([`SVA-${TAG}`]);
     // the regions are a fixed list: searched by label, in English
-    const regions = await values(tripoli, 'sites', 'region_id', 'q=region%201');
+    const regions = await values(tripoli, 'sites', 'region_id', 'q=tripoli');
     expect(regions.status).toBe(200);
     expect(valueList(regions.body)).toContain('1');
     expect(regions.body.truncated).toBe(false);
