@@ -72080,6 +72080,7 @@ export interface components {
              * @enum {string|null}
              */
             health: "green" | "amber" | "red" | "null" | null;
+        };
         SiteHealthList: {
             /** @description Sites after every filter, before paging. */
             total: number;
