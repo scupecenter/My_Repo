@@ -1,28 +1,36 @@
+import { registrySaveTail } from '../platform/rules-setting.service';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
-import { ProblemException } from '../common/problem';
+import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../platform/db-door';
 
 type Json = Record<string, unknown>;
 const key = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
-// 9441: the picker labels and filters of 0410, editable in Settings. A missing key keeps the value, a null clears it.
+// 4102: the picker labels and filters of 0410, editable in Settings. A missing key keeps the value, a null clears it.
 const labelFields = z.array(z.string().regex(/^(@party|[a-z][a-z0-9_]{0,63}([>|][a-z][a-z0-9_]{0,63})*)$/)).max(8).nullable().optional();
 const linkFilter = z.record(key, z.array(z.string().min(1).max(200)).min(1).max(50)).nullable().optional();
 const linkBody = z.object({
   from_register: key, field: key, to_register: key,
   enforce: z.boolean().optional(), same_site: z.boolean().optional(), enabled: z.boolean().optional(),
   label_fields: labelFields, data_in: linkFilter, data_not_like: linkFilter,
+  // 0.15.9580: the ERP columns of the catalogue (optional; a 0713 body stays valid).
+  link_type: z.enum(['one_many', 'many_one', 'parent_child']).nullable().optional(),
+  erp_entity: z.string().trim().min(1).max(120).nullable().optional(),
+  erp_relation: z.string().trim().min(1).max(120).nullable().optional(),
+  direction: z.enum(['in', 'out', 'both']).optional(),
+  integrity_mode: z.enum(['report', 'refuse']).optional(),
+  resolve_external: z.boolean().optional(),
 }).strip();
 // N-030: PUT accepts what GET returns. `version` and `can_edit` of the GET answer may stay in the body: `can_edit` is ignored, `version` is the
 // precondition when no If-Match header is sent (the header wins). Any other unknown key is still refused.
 const saveBody = z.object({
-  links: z.array(linkBody).max(300), reason: z.string().trim().min(3).max(1000),
-  version: z.number().int().min(0).optional(), can_edit: z.boolean().optional(),
+  links: z.array(linkBody).max(300),
+  ...registrySaveTail,
 }).strict();
 
 /**
@@ -30,26 +38,27 @@ const saveBody = z.object({
  * the pickers); only the System Admin or an all-regions delegate of `settings` edits it, with a reason, the ETag and the audit (the database decides).
  */
 @Injectable()
-export class RegisterLinksService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+export class RegisterLinksService extends DoorService {
+  constructor(db: DbService, private readonly access: AccessService) {
+    super(db);
+  }
 
-  private async door(sql: Prisma.Sql): Promise<Json> {
-    await this.db.tx.$executeRaw`SAVEPOINT reg_links`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT reg_links`;
-      return rows[0]?.r ?? {};
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT reg_links`;
-      throw p;
-    }
+  private door(sql: Prisma.Sql): Promise<Json> {
+    return this.savepointDoor('reg_links', sql);
   }
 
   list(): Promise<Json> {
     return this.door(Prisma.sql`SELECT register_link_catalogue() AS r`);
+  }
+
+  /** Links review gap 5: what the existing records would do under Enforce (read only; a settings viewer). Counts only, never a value. */
+  async check(register: string | undefined, field: string | undefined): Promise<Json> {
+    await this.access.requireAdmin('settings', 'view');
+    const r = key.safeParse(register), f = key.safeParse(field);
+    if (!r.success || !f.success) throw problems.validation([{ path: '/register', code: 'invalid', message: 'register and field are a register key and a field code.' }]);
+    const out = await this.door(Prisma.sql`SELECT register_link_enforce_check(${r.data}::text, ${f.data}::text) AS r`);
+    if (!out || Object.keys(out).length === 0) throw problems.notFound();
+    return out;
   }
 
   async save(ifMatch: string | undefined, raw: unknown): Promise<Json> {

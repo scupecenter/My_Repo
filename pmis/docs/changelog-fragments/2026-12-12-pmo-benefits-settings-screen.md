@@ -1,0 +1,1 @@
+- Benefits gets its complete bilingual settings screen in its own carrier (Settings > Screens > Benefits), off by default.

@@ -7,12 +7,16 @@ import type { components } from './schema';
  * (The links of one register for the record form come from `useRegisterLinks` in p4c.ts; this is the settings view.)
  */
 type RegisterLinkEntryBase = components['schemas']['RegisterLinkEntry'];
-/** 9441: picker labels and filters (the generated schema lags the contract; kept as a manual extension like LinkRuleBody). */
+/** 4102: picker labels and filters (the generated schema lags the contract; kept as a manual extension like LinkRuleBody). */
 export type RegisterLinkEntry = RegisterLinkEntryBase & { label_fields?: string[] | null; data_in?: Record<string, string[]> | null; data_not_like?: Record<string, string[]> | null };
 export type RegisterLinkCatalogue = components['schemas']['RegisterLinkCatalogue'];
 const K = ['register-link-catalogue'] as const;
 
 export const useRegisterLinkCatalogue = () => useQuery({ queryKey: K, staleTime: 60_000, queryFn: () => api.get<RegisterLinkCatalogue>('/settings/register-links') });
+
+/** GET /settings/register-links/check (0.15.4081): the existing records under Enforce, counts only. Run on demand. */
+export type RegisterLinkCheck = { register: string; field: string; target_register: string; rows_with_value: number; orphan_rows: number; other_site_rows: number };
+export const checkRegisterLink = (register: string, field: string) => api.get<RegisterLinkCheck>('/settings/register-links/check', { query: { register, field } });
 
 export function useSaveRegisterLinkCatalogue() {
   const qc = useQueryClient();
@@ -25,3 +29,19 @@ export function useSaveRegisterLinkCatalogue() {
     },
   });
 }
+
+/** Contract 0.15.8020 (L1): the auto-fill rules of the register links (setting registers.link_derive). Read by every signed-in user, written by the settings admin. */
+export type LinkDeriveRule = { register_key: string; field: string; from_field: string; to_field: string; enabled?: boolean };
+type LinkDeriveRules = { version: number; rules: LinkDeriveRule[]; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null };
+const KD = ['link-derive-rules'] as const;
+export const useLinkDeriveRules = () => useQuery({ queryKey: KD, staleTime: 60_000, queryFn: () => api.get<LinkDeriveRules>('/settings/register-link-derive') });
+export function useSaveLinkDeriveRules() {
+  const qc = useQueryClient();
+  return useMutation<LinkDeriveRules, ApiError, { version: number; body: { rules: LinkDeriveRule[]; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/register-link-derive', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KD }),
+  });
+}
+/** GET /registers/{key}/link-derive/{field}?entity_id=: the values the form may copy from the picked record into empty fields. */
+export const fetchLinkDerive = (key: string, field: string, entityId: string) =>
+  api.get<{ fills: { to_field: string; value: string }[] }>(`/registers/${key}/link-derive/${field}`, { query: { entity_id: entityId } }).then((r) => r.fills);

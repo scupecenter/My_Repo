@@ -24,9 +24,6 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db.end(); });
 
-// link_triggers_run runs only inside the signed link_triggers job context (4922); the test switches to it for the call and back to the admin.
-const asJob = async <T>(fn: () => Promise<T>): Promise<T> => { await beginAs(db, null, { via: 'job', jobName: 'link_triggers' }); try { return await fn(); } finally { await beginAs(db, adminId); } };
-
 describe('link triggers', () => {
   it('is off by default, previews without writing, proposes once per source version and closes a proposal once', async () => {
     expect(pair, 'a declared link with two date or list fields').toBeTruthy();
@@ -48,7 +45,7 @@ describe('link triggers', () => {
     expect(mine.enabled).toBe(false);
     const proposals = async () => ((await db.query(`SELECT link_trigger_proposals_json('all') AS j`)).rows[0].j as J[]).filter((x) => x.target_record === target.id);
 
-    await asJob(() => db.query('SELECT link_triggers_run() AS n'));
+    await db.query('SELECT link_triggers_run() AS n');
     expect(await proposals()).toHaveLength(0);                       // a disabled trigger proposes nothing
 
     const dry = (await db.query('SELECT link_trigger_preview($1::uuid) AS j', [mine.id])).rows[0].j as J;
@@ -58,11 +55,11 @@ describe('link triggers', () => {
     expect(await proposals()).toHaveLength(0);                       // the dry run wrote nothing
 
     await db.query('SELECT link_trigger_save($1::uuid, $2, $3, $4, $5, true, $6) AS j', [mine.id, p.register_key, p.field_code, p.source_field, p.target_field, 'Switch the test trigger on']);
-    await asJob(() => db.query('SELECT link_triggers_run() AS n'));
+    await db.query('SELECT link_triggers_run() AS n');
     const open = await proposals();
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({ status: 'open', before: 'old', after: 'new', target_field: p.target_field });
-    await asJob(() => db.query('SELECT link_triggers_run() AS n'));
+    await db.query('SELECT link_triggers_run() AS n');
     expect(await proposals()).toHaveLength(1);                       // a second run adds none
     expect(source.id).toBeTruthy();
 
@@ -200,7 +197,7 @@ describe('link rule that opens a draft (migration 4922, Q7)', () => {
   });
 });
 
-describe('link rule on the event "linked record moves to a state" (migration 9439, Q6)', () => {
+describe('link rule on the event "linked record moves to a state" (migration 3906, Q6)', () => {
   it('opens one entry draft when the linked record moves to the chosen state, and only then', async () => {
     const pick = (await db.query(`SELECT k.register_key, k.field_code, k.target_register FROM register_links k
         JOIN register_definitions d ON d.register_key = k.register_key JOIN register_definitions s ON s.register_key = k.target_register
@@ -252,7 +249,7 @@ describe('link rule on the event "linked record moves to a state" (migration 943
     await db.query(`UPDATE register_records SET state = 'entry' WHERE id = $1`, [c.id]);
     await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [c.id]);
     expect((await db.query(`SELECT count(*)::int AS n FROM link_trigger_proposals WHERE trigger_id = $1 AND source_record = $2`, [id, c.id])).rows[0].n).toBe(1);   // once per rule and record
-    // require_upload (9440): off by default; only the code of a published, mandatory document type placed on the register is accepted
+    // require_upload (4100): off by default; only the code of a published, mandatory document type placed on the register is accepted
     await fails(() => db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"event_kind":"target_state_changed","to_state":"in_review","require_upload":"NO_SUCH_DOCUMENT"}'::jsonb, true, 'Unknown document') AS j`, [id]), /./);
     await fails(() => db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"event_kind":"target_state_changed","to_state":"in_review","require_upload":true}'::jsonb, true, 'Not a code') AS j`, [id]), /./);
     expect((await db.query(`SELECT params ? 'require_upload' AS has FROM link_triggers WHERE id = $1`, [id])).rows[0].has).toBe(false);   // off unless set
