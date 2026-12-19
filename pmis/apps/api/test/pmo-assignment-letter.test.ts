@@ -150,4 +150,106 @@ describe('PMO assignment in the system (12431)', () => {
     const dots = await pmo.api.call('get', `/field-trips/status?site_id=${site.id}`);
     expect(dots.body.letter).toMatchObject({ state: 'green', assignment_state: 'closed', returned_to_plan: true });
   });
+
+  it('12528: the unified assignment request links to the one hub record; the hub act closes it', async () => {
+    const fields = await db.query(
+      `SELECT code FROM register_fields WHERE register_key = 'permits_hse'
+        AND code IN ('pmo_request_id', 'project_id', 'pmo_request_state')`);
+    expect(fields.rows).toHaveLength(3);
+    const idx = await db.query(
+      `SELECT indexname FROM pg_indexes WHERE indexname = 'register_records_assignment_pmo_request_uidx'`);
+    expect(idx.rows).toHaveLength(1);
+    const hasRequests = await db.query(`SELECT to_regclass('public.pmo_requests') AS t`);
+    const pmo: Actor = await plainAdmin(app, db);
+    await givePosition(pmo.user.id, 'PMO_MANAGER');
+    if (!hasRequests.rows[0].t) {
+      // This carrier alone (before #1399 in the sequence): guarded no-op.
+      const link = await pmo.api.call('post',
+        '/field-trips/assignment/link/00000000-0000-4000-8000-000000000001', {});
+      expect(link.status).toBe(200);
+      expect(link.body).toMatchObject({ linked: false, available: false });
+      return;
+    }
+    const executor: Actor = await actor(app, db, { regions: [R], modules: null });
+    const support: Actor = await actor(app, db, { regions: [R], modules: null });
+    const engineer: Actor = await actor(app, db, { regions: [R], modules: null });
+    const outsider: Actor = await actor(app, db, { regions: [R], modules: null });
+    await givePosition(executor.user.id, 'PMO_COORDINATOR');
+    await givePosition(support.user.id, 'PROJ_SUPPORT');
+    const site = await newSite(db, R);
+    const mkProject = async () => {
+      const code = `LNK${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+      const r = await db.query(
+        `INSERT INTO projects (code, name_en) VALUES ($1, $2) RETURNING id`,
+        [code, `Project ${code} (synthetic)`]);
+      return r.rows[0].id as string;
+    };
+    const projectA = await mkProject();
+    const projectB = await mkProject();
+    await db.query(`UPDATE sites SET project_id = $1 WHERE id = $2`, [projectA, site.id]);
+    const mkRequest = async (projectId: string) => {
+      const r = await db.query(
+        `INSERT INTO pmo_requests (kind, state, site_id, project_id, region_id, requester_id,
+           executor_position, engineer_user_id, reason, source_key, visit_reason, from_date, to_date)
+         VALUES ('assignment', 'in_preparation', $1, $2, $3, $4, 'PROJ_SUPPORT', $5,
+           'Plan need: assignment', $6, 'inspection', $7, $8) RETURNING id, register_record_id`,
+        [site.id, projectId, R, engineer.user.id, engineer.user.id,
+         `link-test:${Math.random().toString(36).slice(2)}`, inDays(3), inDays(5)]);
+      return r.rows[0] as { id: string; register_record_id: string | null };
+    };
+    // Generation links exactly one assignment_letter record, idempotently.
+    const req = await mkRequest(projectA);
+    expect(req.register_record_id).toBeTruthy();
+    const rec = await db.query(`SELECT data FROM register_records WHERE id = $1`, [req.register_record_id]);
+    expect(rec.rows[0].data).toMatchObject({
+      request_kind: 'assignment_letter', pmo_request_id: req.id, project_id: projectA,
+      assignment_state: 'requested', engineer_user_id: engineer.user.id,
+    });
+    expect((await outsider.api.call('post', `/field-trips/assignment/link/${req.id}`, {})).status).toBe(403);
+    const relink = await pmo.api.call('post', `/field-trips/assignment/link/${req.id}`, {});
+    expect(relink.status).toBe(200);
+    expect(relink.body).toMatchObject({ linked: true, created: false, record_id: req.register_record_id });
+    const count = await db.query(
+      `SELECT count(*)::int n FROM register_records WHERE register_key = 'permits_hse'
+        AND data ->> 'request_kind' = 'assignment_letter' AND data ->> 'pmo_request_id' = $1`, [req.id]);
+    expect(count.rows[0].n).toBe(1);
+    // A cross-project link is refused, never leaked.
+    await expect(mkRequest(projectB)).rejects.toThrow();
+    // The hub act alone completes and closes the unified request.
+    const base = `/field-trips/assignment/${req.register_record_id}`;
+    expect((await pmo.api.call('post', `${base}/choose-executor`,
+      { executor_user_id: executor.user.id, position_code: 'PMO_COORDINATOR' })).status).toBe(200);
+    expect((await executor.api.call('post', `${base}/draft`,
+      { draft_text: 'Assignment: inspect the site and report to PMO.' })).status).toBe(200);
+    const issued = await pmo.api.call('post', `${base}/issue`, {});
+    expect(issued.status).toBe(200);
+    expect(issued.body.state).toBe('closed');
+    const after = await db.query(
+      `SELECT state, locked, closed_by FROM pmo_requests WHERE id = $1`, [req.id]);
+    expect(after.rows[0]).toMatchObject({ state: 'closed_pmo', locked: true, closed_by: pmo.user.id });
+    const draftRow = await db.query(
+      `SELECT status, letter_text FROM pmo_assignment_drafts WHERE request_id = $1`, [req.id]);
+    expect(draftRow.rows[0].status).toBe('issued');
+    expect(draftRow.rows[0].letter_text).toContain('inspect the site');
+    const events = await db.query(
+      `SELECT count(*)::int n FROM pmo_request_events WHERE request_id = $1 AND to_state = 'closed_pmo'`, [req.id]);
+    expect(events.rows[0].n).toBe(1);
+    const got = await pmo.api.call('get', base);
+    expect(got.body.unified_request).toMatchObject({ id: req.id, state: 'closed_pmo', locked: true });
+    // Reverse doors (12527) mirror onto the same one record.
+    const req2 = await mkRequest(projectA);
+    expect(req2.register_record_id).toBeTruthy();
+    expect((await support.api.call('post', `/pmo-requests/${req2.id}/transition`,
+      { action: 'submit_draft', body: 'Engineer assignment (synthetic).' })).body.status).toBe('ready_to_issue');
+    expect((await pmo.api.call('post', `/pmo-requests/${req2.id}/transition`, { action: 'approve' })).status).toBe(200);
+    expect((await pmo.api.call('post', `/pmo-requests/${req2.id}/transition`, { action: 'issue' })).body.status).toBe('issued');
+    expect((await pmo.api.call('post', `/pmo-requests/${req2.id}/transition`, { action: 'close' })).body.status).toBe('closed_pmo');
+    const rec2 = await db.query(`SELECT data FROM register_records WHERE id = $1`, [req2.register_record_id]);
+    expect(rec2.rows[0].data).toMatchObject({
+      assignment_state: 'closed', pmo_request_id: req2.id, project_id: projectA,
+      assignment_draft_text: 'Engineer assignment (synthetic).',
+    });
+    expect(rec2.rows[0].data.assignment_stamp.fingerprint).toBeTruthy();
+    expect(rec2.rows[0].data.assignment_returned_to_plan_at).toBeTruthy();
+  });
 });

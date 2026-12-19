@@ -20341,6 +20341,9 @@
     "overdue": "Overdue",
     "escalated": "Escalated",
     "next_owner": "Next: {{action}}",
+    "unified_request": "Unified PMO request: {{state}} — one request, one Assignment Hub record; closing here closes the request and returns it to the plan",
+    "link_unified_request": "Link the unified PMO request",
+    "linked_unified_request": "The unified PMO request is linked to this assignment",
     "fleet_report": "PMO fleet report: {{vehicles}} vehicles, {{utilisation}}% utilisation, {{overdue}} overdue returns"
   }
 }

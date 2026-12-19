@@ -21937,6 +21937,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/field-trips/assignment/link/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PMO links the unified assignment request to the one Assignment Hub record (12528)
+         * @description Issuer positions only, step-up, idempotent: one unified assignment request, one assignment_letter record carrying pmo_request_id and project_id; the hub act closes the request, reflects on the plan and notifies the plan engineer. `x-db-path`: `pmo_assignment_link_door(uuid)`.
+         */
+        post: operations["linkPmoAssignmentRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/procurement/records/{record_id}/readiness": {
         parameters: {
             query?: never;
@@ -109995,6 +110015,30 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    linkPmoAssignmentRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link, with the assignment when linked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getAssignmentReadiness: {

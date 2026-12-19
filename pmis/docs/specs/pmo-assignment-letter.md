@@ -50,3 +50,20 @@ Ahmed, 2026-12-19 (PMO cycle, 22 items / 5 carriers; this is the assignment item
   vehicle (Car Hub), advance (Financial Hub), project, site and engineer relations,
   with live fleet inventory counters and ledger expenses in the same answer.
   Automation is complete with no separate manual step and nothing dangling.
+
+- Unified-request link (12528): plan approval generates the unified assignment
+  request in `pmo_requests` (12526/12527); it generates/links exactly one
+  `assignment_letter` record here, carrying `pmo_request_id` and `project_id`
+  like vehicle/advance (unique per request, idempotent, cross-project refused).
+  PMO works the one record in the Assignment Hub; choosing/drafting/issuing/
+  uploading/closing move the unified request, and the close alone completes and
+  locks it (`closed_pmo`), reflects on the plan (`pmo_cycle_reflect`) and
+  notifies the plan engineer/requester. The 12527 doors
+  (`submit_draft`/`approve`/`issue`/`close`) mirror onto the same record, so
+  there is one assignment, no second register and no second engine. Settings:
+  `pmo.assignment.settings.link_unified_request` (default on). Door:
+  `POST /field-trips/assignment/link/{request_id}` (issuer, step-up,
+  idempotent); the assignment answer carries `pmo_request_id`, `project_id`
+  and `unified_request`. Guarded no-op on a tree without `pmo_requests` yet;
+  fully live in the merge sequence (#1399 before #3039) and on fresh install
+  (12528 sorts after 12527).

@@ -118,6 +118,9 @@ type PmoAssignment = {
   stamp: { text_en: string; text_ar: string; issuer_user_id: string; issuer_position: string;
     issued_at: string; fingerprint: string } | null;
   returned_to_plan_at: string | null;
+  pmo_request_id: string | null; project_id: string | null;
+  unified_request: { id: string; state: string; project_id: string | null;
+    register_record_id: string | null; locked: boolean } | null;
   work_type: { en: string; ar: string } | null; reason: string | null;
   origin_task_code: string | null; draft_template: string;
   plan: { field_trip_ref: string | null; site_id: string | null;
@@ -126,7 +129,7 @@ type PmoAssignment = {
     assignment: { exists: boolean; state: PmoAssignmentState; complete: boolean; returned_to_plan: boolean };
     all_complete: boolean };
   settings: { enabled: boolean; executor_position_codes: string[]; issuer_position_codes: string[];
-    require_uploaded_copy: boolean; print_only_letter: boolean };
+    require_uploaded_copy: boolean; print_only_letter: boolean; link_unified_request?: boolean };
   eligible_executors: { user_id: string; display_name: string; position_code: string }[];
 };
 type PmoAssignmentHubItem = {
@@ -182,3 +185,11 @@ export const usePmoAssignmentIssue = (recordId: string) =>
   usePmoAssignmentAction<undefined>(recordId, 'issue');
 export const usePmoAssignmentClose = (recordId: string) =>
   usePmoAssignmentAction<undefined>(recordId, 'close');
+/** Link/repair the unified assignment request to this one hub record (12528, idempotent). */
+export const usePmoAssignmentLink = () => {
+  const qc = useQueryClient();
+  return useMutation<{ linked: boolean; created?: boolean; record_id?: string }, ApiError, string>({
+    mutationFn: (requestId) => api.post(`/field-trips/assignment/link/${requestId}`, { body: {} }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['pmo-assignment-hub'] }); },
+  });
+};

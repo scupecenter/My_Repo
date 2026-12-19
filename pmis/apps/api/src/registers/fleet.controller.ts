@@ -90,6 +90,13 @@ export class FleetController {
     return this.fleet.pmoAssignmentClose(auth, id);
   }
 
+  /** Unified assignment request -> the one Assignment Hub record (12528): issuer only, idempotent. */
+  @Post('field-trips/assignment/link/:requestId')
+  @HttpCode(200)
+  pmoAssignmentLink(@Auth() auth: AuthContext, @Param('requestId') requestId: string) {
+    return this.fleet.pmoAssignmentLink(auth, requestId);
+  }
+
   @Get('registers/procurement/records/:id/readiness')
   readiness(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.fleet.readiness(auth, id);

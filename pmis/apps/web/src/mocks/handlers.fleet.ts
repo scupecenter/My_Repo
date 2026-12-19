@@ -72,7 +72,11 @@ export const fleetHandlers = [
   }),
   http.get(`${B}/field-trips/assignment/:id`, ({ params }) => {
     const g = guard(); if (g) return g;
-    return HttpResponse.json({ record_id: params.id, entity_id: params.id, state: 'requested', executor_user_id: null, executor_position: null, draft_text: null, issued_by_user_id: null, issued_at: null, uploaded_at: null, closed_by_user_id: null, closed_at: null, settings: { enabled: true, executor_position_codes: ['PMO_COORDINATOR', 'PMO_ANALYST', 'PROJ_SUPPORT'], issuer_position_codes: ['PMO_MANAGER'], require_uploaded_copy: true, print_only_letter: true }, eligible_executors: [] });
+    return HttpResponse.json({ record_id: params.id, entity_id: params.id, state: 'requested', executor_user_id: null, executor_position: null, draft_text: null, issued_by_user_id: null, issued_at: null, uploaded_at: null, closed_by_user_id: null, closed_at: null, pmo_request_id: null, project_id: null, unified_request: null, settings: { enabled: true, link_unified_request: true, executor_position_codes: ['PMO_COORDINATOR', 'PMO_ANALYST', 'PROJ_SUPPORT'], issuer_position_codes: ['PMO_MANAGER'], require_uploaded_copy: true, print_only_letter: true }, eligible_executors: [] });
+  }),
+  http.post(`${B}/field-trips/assignment/link/:requestId`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ linked: true, available: true, created: false, request_id: params.requestId, record_id: params.requestId, entity_id: params.requestId, project_id: null, request_state: 'in_preparation', assignment_state: 'requested' });
   }),
   http.post(`${B}/field-trips/assignment/:id/choose-executor`, async ({ params, request }) => {
     const g = guard(); if (g) return g;

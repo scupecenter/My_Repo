@@ -39,6 +39,11 @@ export function PmoAssignmentPanel({ recordId, onPrint }: { recordId: string; on
           {a.origin_task_code ? ` · ${a.origin_task_code}` : ''}
         </p>
       )}
+      {a.unified_request && (
+        <p className="text-xs" data-testid="pmo-assignment-unified-request">
+          {t('pmoAssignment.unified_request', { state: a.unified_request.state })}
+        </p>
+      )}
       <p className="text-xs text-mute" data-testid="pmo-assignment-state">
         {t(`pmoAssignment.state_${a.state}`)}
         {a.executor_position ? ` · ${a.executor_position}` : ''}

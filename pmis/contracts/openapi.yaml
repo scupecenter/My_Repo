@@ -30205,6 +30205,20 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
+  /field-trips/assignment/link/{request_id}:
+    post:
+      tags: [Fleet]
+      operationId: linkPmoAssignmentRequest
+      summary: PMO links the unified assignment request to the one Assignment Hub record (12528)
+      description: 'Issuer positions only, step-up, idempotent: one unified assignment request, one assignment_letter record carrying pmo_request_id and project_id; the hub act closes the request, reflects on the plan and notifies the plan engineer. `x-db-path`: `pmo_assignment_link_door(uuid)`.'
+      parameters:
+      - {name: request_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The link, with the assignment when linked.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/procurement/records/{record_id}/readiness:
     get:
       tags: [registers]
