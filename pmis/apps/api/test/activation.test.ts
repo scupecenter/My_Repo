@@ -84,6 +84,35 @@ describe('activation settings', () => {
     expect(storedSecretReusable('generic', 'https://pay.example.com', 'generic', 'https://pay.example.com')).toBe(true);
   });
 
+  it('wipes every entered gateway value, not only the secret, when cleared while disabled', async () => {
+    const cur = { enabled: true, provider: 'generic', base_url: 'https://gw.example.com',
+      client_id: 'cid', secret_enc: 'sealed', currency: 'EUR', test_path: '/probe', checkout_path: '/pay' };
+    let saved: Record<string, unknown> = {};
+    const door = {
+      rawDoorJ: async () => ({ value: cur, version: 7 }),
+      doorJ: async (sql: { values: unknown[] }) => {
+        saved = JSON.parse(String(sql.values[1])) as Record<string, unknown>;
+        return { value: saved, version: 8 };
+      },
+    };
+    const service = new ActivationService(
+      door as never,
+      { requireAdmin: async () => undefined } as never,
+      { totpEncKey: '' } as never,
+      { require: async () => undefined } as never,
+    );
+    const dto = await service.putPayment('"7"', { enabled: false, provider: 'generic',
+      base_url: 'https://gw.example.com', client_id: 'cid', secret: 'typed-not-saved',
+      clear_secret: true, currency: 'EUR', test_path: '/probe', checkout_path: '/pay',
+      reason: 'wipe the gateway' });
+    expect(saved).toEqual({ enabled: false, provider: 'stripe', base_url: 'https://api.stripe.com',
+      client_id: '', currency: 'USD', test_path: '/health', checkout_path: '/checkout', secret_enc: '' });
+    expect(dto).toMatchObject({ enabled: false, provider: 'stripe', client_id: '', has_secret: false,
+      currency: 'USD', test_path: '/health', checkout_path: '/checkout', version: 8 });
+    expect(JSON.stringify(saved)).not.toContain('gw.example.com');
+    expect(JSON.stringify(saved)).not.toContain('typed-not-saved');
+  });
+
   it('refuses to store a garbage vendor key while disabled and to wipe a missing language', async () => {
     const emptyDb = { rawDoorJ: async () => ({ value: { items: [] }, version: 0 }),
       doorJ: async () => ({ value: { items: [] }, version: 0 }) };

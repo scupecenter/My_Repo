@@ -214,12 +214,19 @@ export class ActivationService {
     // Saving a provider/host switch without a fresh secret wipes the old sealed
     // secret instead of carrying it to the new host (see storedSecretReusable).
     const reusable = storedSecretReusable(cur.provider ?? 'stripe', cur.base_url ?? '', b.provider, baseUrl);
-    const value = {
-      enabled: b.enabled, provider: b.provider, base_url: baseUrl,
-      client_id: b.client_id, currency: b.currency.toUpperCase(), test_path: b.test_path, checkout_path: b.checkout_path,
-      secret_enc: b.clear_secret ? '' : b.secret ? this.seal('payment:gateway', b.secret)
-        : reusable ? cur.secret_enc ?? '' : '',
-    };
+    // Wipe is clear_secret while disabled (the Settings wipe button): every entered value goes,
+    // not only the secret, so no base URL, client id, currency or path survives to be re-enabled
+    // by accident. Disabling without clear_secret keeps the configuration.
+    const wiped = b.clear_secret === true && !b.enabled;
+    const value = wiped
+      ? { enabled: false, provider: 'stripe', base_url: DEFAULT_BASE.stripe, client_id: '',
+          currency: 'USD', test_path: '/health', checkout_path: '/checkout', secret_enc: '' }
+      : {
+          enabled: b.enabled, provider: b.provider, base_url: baseUrl,
+          client_id: b.client_id, currency: b.currency.toUpperCase(), test_path: b.test_path, checkout_path: b.checkout_path,
+          secret_enc: b.clear_secret ? '' : b.secret ? this.seal('payment:gateway', b.secret)
+            : reusable ? cur.secret_enc ?? '' : '',
+        };
     const saved = await this.save('payment.gateway', value, b.reason, version);
     return this.paymentDto(saved.value, saved.version);
   }

@@ -75,8 +75,9 @@ function PaymentSection() {
             { onSuccess: () => { setForm(null); setEnabled(null); setReason(''); toast(t('activation.saved')); }, onError: err })}>
           {t('activation.save')}</button>
         <button type="button" className="btn" data-testid="pay-wipe" disabled={save.isPending || reason.trim().length < 3}
-          onClick={() => save.mutate({ ...body, client_id: '', clear_secret: true, enabled: false, reason, version: cur.version },
-            { onSuccess: () => { setForm(null); setEnabled(null); setReason(''); toast(t('activation.wiped')); }, onError: err })}>
+          onClick={() => save.mutate({ provider: 'stripe', client_id: '', clear_secret: true, enabled: false,
+              currency: 'USD', test_path: '/health', checkout_path: '/checkout', reason, version: cur.version },
+            { onSuccess: () => { setForm(null); setEnabled(null); setReason(''); setResult(null); toast(t('activation.wiped')); }, onError: err })}>
           {t('activation.wipe')}</button>
         <button type="button" className="btn" data-testid="pay-checkout" disabled={checkout.isPending || reason.trim().length < 3}
           onClick={() => checkout.mutate({ amount_minor: 100, description: 'Activation test payment',
