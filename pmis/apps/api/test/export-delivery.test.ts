@@ -96,6 +96,11 @@ describe('export schedule delivery', () => {
     const log = await owner.api.call('get', `/exports/schedules/${id}/delivery/log`);
     expect(log.status).toBe(200);
     expect(log.body.items.some((r: { trigger: string }) => r.trigger === 'test')).toBe(true);
+    // The queued test row is finished in place with the real outcome: one row, sent, none left queued.
+    expect(log.body.items).toHaveLength(1);
+    expect(log.body.items[0].status).toBe('sent');
+    expect(log.body.items[0].channel).toBe('email');
+    expect(log.body.items[0].finished_at).toBeTruthy();
     expect(JSON.stringify(log.body)).not.toContain('ops@example.com');
     const stranger = await actor(app, db, { level: 'entry', regions: [5] });
     const foreignLog = await stranger.api.call('get', `/exports/schedules/${id}/delivery/log`);

@@ -208,7 +208,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       }
       return { job_id: null, trigger: 'test', results, status: 'skipped', reason_code: 'delivery_not_enabled' };
     }
-    const notify: ExportNotify = { name: `Test: ${s.name}`, scheduleId: s.id, mail: false,
+    const notify: ExportNotify = { name: `Test: ${s.name}`, scheduleId: s.id, trigger: 'test', mail: false,
       emails: d.emails ?? [], user_ids: d.user_ids ?? [], push: d.push === true };
     const key = b.idempotency_key ?? `test-delivery-${u}-${randomUUID()}`;
     const started = await this.exports.start(auth, bodyOf(s.spec, deliveryFormatOf(d)), key, onStarted, notify);
@@ -236,7 +236,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
   private notifyFor(s: { id: string; name: string; mail?: boolean }, all: Deliveries): ExportNotify | undefined {
     const d = all[s.id]?.enabled === false ? undefined : all[s.id];
     if (!s.mail && !d) return { name: s.name, scheduleId: s.id, mail: false };
-    return { name: s.name, scheduleId: s.id, mail: s.mail === true, emails: d?.emails ?? [], user_ids: d?.user_ids ?? [], push: d?.push ?? false };
+    return { name: s.name, scheduleId: s.id, trigger: 'scheduled', mail: s.mail === true, emails: d?.emails ?? [], user_ids: d?.user_ids ?? [], push: d?.push ?? false };
   }
 
   async list(): Promise<{ items: unknown[] }> {

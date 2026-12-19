@@ -205,6 +205,65 @@ BEGIN
       ORDER BY display_name LIMIT 20) u), '[]'::jsonb));
 END $$;
 
+-- Finish one delivery attempt: a test row recorded as queued at start is closed
+-- in place with its final state; a scheduled attempt (no queued row) is inserted
+-- with its final state. One row per recipient and channel, masked, no secret.
+CREATE OR REPLACE FUNCTION public.export_schedule_delivery_log_finish(p_schedule_id uuid, p_run_id uuid,
+  p_trigger text, p_channel text, p_kind text, p_value text, p_status text, p_reason text, p_detail text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE me uuid := public.app_actor(); v_id uuid; v_masked text := public.export_delivery_mask(p_kind, p_value);
+BEGIN
+  IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.settings s, jsonb_array_elements(s.value -> 'items') x
+                 WHERE s.key = 'master_export.schedules' AND x ->> 'id' = p_schedule_id::text AND x ->> 'owner_id' = me::text) THEN
+    PERFORM public.wf_err('not_found');
+  END IF;
+  UPDATE public.export_schedule_delivery_log l
+     SET status = p_status, reason_code = p_reason, detail = left(p_detail, 500),
+         finished_at = clock_timestamp()
+   WHERE l.id = (SELECT id FROM public.export_schedule_delivery_log
+                  WHERE schedule_id = p_schedule_id AND owner_id = me AND run_id = p_run_id
+                    AND channel = p_channel AND recipient_masked = v_masked AND status = 'queued'
+                  ORDER BY started_at DESC LIMIT 1)
+  RETURNING l.id INTO v_id;
+  IF v_id IS NULL THEN
+    INSERT INTO public.export_schedule_delivery_log
+      (schedule_id, owner_id, run_id, trigger_kind, channel, recipient_masked, status, reason_code, detail, finished_at)
+    VALUES (p_schedule_id, me, p_run_id, p_trigger, p_channel, v_masked,
+      p_status, p_reason, left(p_detail, 500), clock_timestamp())
+    RETURNING id INTO v_id;
+  END IF;
+  RETURN jsonb_build_object('id', v_id, 'recipient_masked', v_masked,
+    'channel', p_channel, 'status', p_status, 'reason_code', p_reason);
+END $$;
+
+-- The push leg reports its real state instead of failing silently (4251 wrote
+-- the in-app notice and returned nothing): 'sent' when the recipient holds a
+-- push subscription the central worker can reach, 'no_subscription' when the
+-- in-app notice stands but no browser is subscribed, 'inactive' when no notice
+-- is written. The push secret stays sealed in the central settings; nothing
+-- here reads it or any server environment.
+DROP FUNCTION IF EXISTS public.export_delivery_notify(uuid, text, text, text);
+CREATE FUNCTION public.export_delivery_notify(p_user_id uuid, p_title text, p_body text, p_link text) RETURNS text
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE me uuid := public.app_actor();
+BEGIN
+  IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.export_schedule_deliveries d WHERE d.owner_id = me AND d.push AND p_user_id = ANY(d.user_ids)) THEN
+    RAISE EXCEPTION 'not on your delivery list' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = p_user_id AND status = 'active' AND deleted_at IS NULL AND NOT is_break_glass) THEN
+    RETURN 'inactive';
+  END IF;
+  INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
+  VALUES (p_user_id, 'in_app', 'export_ready', left(p_title, 200), left(p_body, 2000), left(p_link, 500), 'exports');
+  IF EXISTS (SELECT 1 FROM public.push_subscriptions WHERE user_id = p_user_id) THEN
+    RETURN 'sent';
+  END IF;
+  RETURN 'no_subscription';
+END $$;
+
 -- The due-run list now carries enabled/format so a switched-off delivery never sends.
 CREATE OR REPLACE FUNCTION public.export_schedule_deliveries_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -226,7 +285,9 @@ BEGIN
       'export_schedule_delivery_delete(uuid)',
       'export_schedule_delivery_log_record(uuid,uuid,text,text,text,text,text,text,text)',
       'export_schedule_delivery_log_json(uuid,text,text,int,int)',
-      'export_schedule_delivery_candidates(uuid,text)', 'export_schedule_deliveries_json()'] LOOP
+      'export_schedule_delivery_candidates(uuid,text)', 'export_schedule_deliveries_json()',
+      'export_schedule_delivery_log_finish(uuid,uuid,text,text,text,text,text,text,text)',
+      'export_delivery_notify(uuid,text,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -238,7 +299,9 @@ BEGIN
       export_schedule_delivery_delete(uuid),
       export_schedule_delivery_log_record(uuid, uuid, text, text, text, text, text, text, text),
       export_schedule_delivery_log_json(uuid, text, text, int, int),
-      export_schedule_delivery_candidates(uuid, text), export_schedule_deliveries_json() TO pmis_app;
+      export_schedule_delivery_candidates(uuid, text), export_schedule_deliveries_json(),
+      export_schedule_delivery_log_finish(uuid, uuid, text, text, text, text, text, text, text),
+      export_delivery_notify(uuid, text, text, text) TO pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT EXECUTE ON FUNCTION
@@ -247,7 +310,9 @@ BEGIN
       export_schedule_delivery_delete(uuid),
       export_schedule_delivery_log_record(uuid, uuid, text, text, text, text, text, text, text),
       export_schedule_delivery_log_json(uuid, text, text, int, int),
-      export_schedule_delivery_candidates(uuid, text), export_schedule_deliveries_json() TO sham_app;
+      export_schedule_delivery_candidates(uuid, text), export_schedule_deliveries_json(),
+      export_schedule_delivery_log_finish(uuid, uuid, text, text, text, text, text, text, text),
+      export_delivery_notify(uuid, text, text, text) TO sham_app;
   END IF;
 END $$;
 

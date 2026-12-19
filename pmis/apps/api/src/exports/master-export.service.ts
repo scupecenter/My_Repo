@@ -126,6 +126,8 @@ const letterCode = (letter: string) => `m_${letter.toLowerCase()}`;
 export interface ExportNotify {
   name: string;
   scheduleId?: string;
+  /** DIRECT-ACT-46 (9994): which run delivers, for the per-recipient results log. */
+  trigger?: 'scheduled' | 'test';
   mail?: boolean;
   /** Extra e-mail recipients (the same outcome mail as the owner, no file attached). */
   emails?: string[];
@@ -572,6 +574,8 @@ export class MasterExportService extends ExportJobService {
    * Exports (the file stays behind the owner's sign-in). Queued in the worker transaction, so a failed export does not claim success. Never throws.
    */
   private async notifyOwner(auth: AuthContext, id: string, notify: ExportNotify, ok: boolean, rows: number, error: string | null): Promise<void> {
+    type Outcome = { channel: 'email' | 'push'; kind: 'email' | 'push'; value: string; status: 'sent' | 'failed' | 'skipped'; reason: string | null };
+    const outcomes: Outcome[] = [];
     await this.db.tx.$executeRaw`SAVEPOINT sham_export_mail`;
     try {
       const nm = notify.name.replace(/[\r\n]+/g, ' ').slice(0, 80);
@@ -582,21 +586,56 @@ export class MasterExportService extends ExportJobService {
       if (notify.mail !== false) await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}` });
       for (const email of notify.emails ?? []) {
         const tag = createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 12);
-        await this.mail.sendToAddress(email, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}:${tag}` }).catch(() => null);
+        try {
+          const queued = await this.mail.sendToAddress(email, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}:${tag}` });
+          outcomes.push({ channel: 'email', kind: 'email', value: email, status: queued ? 'sent' : 'skipped', reason: queued ? null : 'mail_not_queued' });
+        } catch {
+          outcomes.push({ channel: 'email', kind: 'email', value: email, status: 'failed', reason: 'mail_failed' });
+        }
       }
       for (const userId of notify.user_ids ?? []) {
         const tag = createHash('sha256').update(userId).digest('hex').slice(0, 12);
-        await this.mail.sendToUser(userId, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}:${tag}` }).catch(() => null);
+        try {
+          const queued = await this.mail.sendToUser(userId, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}:${tag}` });
+          outcomes.push({ channel: 'email', kind: 'push', value: userId, status: queued ? 'sent' : 'skipped', reason: queued ? null : 'mail_not_queued' });
+        } catch {
+          outcomes.push({ channel: 'email', kind: 'push', value: userId, status: 'failed', reason: 'mail_failed' });
+        }
         if (notify.push) {
-          await this.db.tx.$queryRaw(Prisma.sql`SELECT export_delivery_notify(${userId}::uuid,
-            ${ok ? `Scheduled export ready: ${nm}` : `Scheduled export failed: ${nm}`}::text,
-            ${ok ? `The scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it.` : `The scheduled export "${nm}" failed.`}::text,
-            '/templates?tab=exports'::text)`).catch(() => undefined);
+          try {
+            const r = await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT export_delivery_notify(${userId}::uuid,
+              ${ok ? `Scheduled export ready: ${nm}` : `Scheduled export failed: ${nm}`}::text,
+              ${ok ? `The scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it.` : `The scheduled export "${nm}" failed.`}::text,
+              '/templates?tab=exports'::text) AS s`);
+            const state = r[0]?.s;
+            outcomes.push(state === 'sent'
+              ? { channel: 'push', kind: 'push', value: userId, status: 'sent', reason: null }
+              : { channel: 'push', kind: 'push', value: userId, status: 'failed', reason: state === 'no_subscription' ? 'no_subscription' : 'push_not_activated' });
+          } catch {
+            outcomes.push({ channel: 'push', kind: 'push', value: userId, status: 'failed', reason: 'push_failed' });
+          }
         }
       }
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_export_mail`;
     } catch {
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_export_mail`;
+      return;
+    }
+    // DIRECT-ACT-46 (9994): one results-log row per recipient and channel, for the
+    // scheduled run and the test alike. A test row recorded as queued at start is
+    // finished in place; a scheduled row is inserted with its final state. The
+    // recipient is masked in the database and a log failure never fails delivery.
+    if (!notify.scheduleId || outcomes.length === 0) return;
+    for (const o of outcomes) {
+      await this.db.tx.$executeRaw`SAVEPOINT sham_delivery_log`;
+      try {
+        await this.db.tx.$queryRaw(Prisma.sql`SELECT export_schedule_delivery_log_finish(${notify.scheduleId}::uuid, ${id}::uuid,
+          ${notify.trigger ?? 'scheduled'}::text, ${o.channel}::text, ${o.kind}::text, ${o.value}::text,
+          ${o.status}::text, ${o.reason}::text, ${ok ? null : (error ?? 'export_failed').slice(0, 300)}::text) AS j`);
+        await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_delivery_log`;
+      } catch {
+        await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_delivery_log`;
+      }
     }
   }
 
