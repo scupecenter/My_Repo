@@ -318,7 +318,7 @@ export class MapsGoogleService {
     const parts: string[] = [];
     let ok = true;
     for (const check of checks) {
-      let passed = false;
+      let passed: boolean;
       try {
         await this.spend(auth, check.kind, c, check.feature);
         passed = await check.run();
@@ -473,7 +473,6 @@ export class MapsGoogleService {
     const q = parse(autocompleteQuerySchema, raw);
     const { c, key } = await this.gate(auth, "places");
     await this.spend(auth, "geocode", c, "places");
-    const g = this.block(c);
     const body: Record<string, unknown> = { input: q.q, sessionToken: q.session };
     const region = this.region(c); if (region) body.includedRegionCodes = [region.toLowerCase()];
     if (q.lat !== undefined && q.lon !== undefined) body.locationBias = { circle: { center: { latitude: q.lat, longitude: q.lon }, radius: 50000 } };
