@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, CalendarClock, Download, Plus, Save } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -11,6 +12,8 @@ import { exportError } from '@/components/ExportDialog';
 import { FilterTreeEditor } from '@/components/FilterBuilder';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
+import { ReportLibrary } from '@/components/ReportLibrary';
+import { ReportTemplates } from '@/components/ReportTemplates';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
@@ -78,7 +81,8 @@ export function ReportBuilderPage() {
   const schedule = () => sched.mutate({ name: name.trim() || part?.label_en || source, cadence: cad, ...(cad === 'weekly' ? { weekday: 1 } : {}), ...(cad === 'monthly' ? { day_of_month: 1 } : {}), spec: { view: view() } as never, enabled: true, mail },
     { onSuccess: () => toast(t('reports.scheduled')), onError: (e) => toast(errText(e, t), 'err') });
 
-  if (!parts.data) return <div data-testid="page-reports"><PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} /><QueryFallback queries={[parts]} testid="reports-loading" /></div>;
+  if (!parts.data) return <div data-testid="page-reports">
+      <p><Link className="underline" to="/ai/design48/report-qal">AI report clarification and quick access</Link></p><PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} /><QueryFallback queries={[parts]} testid="reports-loading" /></div>;
   if (!registers.length) return <div data-testid="page-reports"><PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} /><EmptyState title={t('reports.none_exportable')} /></div>;
   return (
     <div data-testid="page-reports" className="space-y-4">
@@ -100,6 +104,12 @@ export function ReportBuilderPage() {
             </ul>
           ) : <p className="text-sm text-mute" data-testid="reports-empty">{t('reports.no_saved')}</p>}
           <p className="text-xs text-mute">{t('reports.sharing_note')}</p>
+          <ReportLibrary reportId={open?.id} onSelectReport={(id) => { const v = saved.data?.items.find((x) => x.id === id); if (v) load(v); }} />
+          <ReportTemplates
+            definition={screen ? { screen_key: screen, filters: { advanced: tree }, columns: { order: cols, hidden: [] as string[] }, sort: [] } : null}
+            reportId={open?.id}
+            onInstantiated={(r) => { void saved.refetch().then((res) => { const v = res.data?.items.find((x) => x.id === r.id); if (v) load(v); }); }}
+          />
         </aside>
         <section className="card space-y-4 p-4" aria-label={t('reports.builder')}>
           <label className="block text-sm font-semibold">{t('reports.name')}
@@ -137,7 +147,7 @@ export function ReportBuilderPage() {
               <select className="input" value={cad} onChange={(e) => setCad(e.target.value as ExportScheduleInput['cadence'])} aria-label={t('reports.cadence')} data-testid="reports-cadence">
                 <option value="daily">{t('exportSchedules.cad_daily')}</option><option value="weekly">{t('exportSchedules.cad_weekly')}</option><option value="monthly">{t('exportSchedules.cad_monthly')}</option>
               </select>
-              <label className="flex items-center gap-1"><input type="checkbox" checked={mail} onChange={(e) => setMail(e.target.checked)} data-testid="reports-mail" />{t('reports.mail_me')}</label>
+              <div className="flex items-center gap-1"><Switch checked={mail} onChange={(e) => setMail(e.target.checked)} data-testid="reports-mail" label={t('reports.mail_me')} /></div>
               <button type="button" className="btn" disabled={!ready || sched.isPending} onClick={schedule} data-testid="reports-schedule"><CalendarClock size={16} aria-hidden /> {t('reports.schedule')}</button>
             </span>
           </div>

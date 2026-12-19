@@ -3,7 +3,7 @@ import { CheckCircle2, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DataResetPart, DataResetRequest } from '@/api/dataReset';
-import { Button } from '@/components/ui';
+import { Switch } from '@/components/ui/Switch';
 
 /**
  * The reset categories (owner request relayed 2026-11-28): a friendly layer over the EXISTING reset parts (no new part, no migration, the server still
@@ -11,15 +11,15 @@ import { Button } from '@/components/ui';
  * The Audit log is never a choice: it and the security log are a tamper-evident hash chain that the reset keeps by design (it fails if they change).
  * Users, roles, positions, permissions and settings are never part of these categories.
  */
-export type CategoryId = 'daily_status' | 'media_documents' | 'invoices_payments' | 'alerts_notifications';
-export const CATEGORIES: { id: CategoryId; parts: string[] }[] = [
+type CategoryId = 'daily_status' | 'media_documents' | 'invoices_payments' | 'alerts_notifications';
+const CATEGORIES: { id: CategoryId; parts: string[] }[] = [
   { id: 'daily_status', parts: ['daily_plan', 'kpi'] },
   { id: 'media_documents', parts: ['documents'] },
   { id: 'invoices_payments', parts: ['invoices'] },
   { id: 'alerts_notifications', parts: ['notifications'] },
 ];
 /** The registers dropdown offers every part of the registers group, and Site Master (the `sites` part). */
-export const registerParts = (catalogue: readonly DataResetPart[]) => catalogue.filter((p) => (p.group === 'registers' && p.code !== 'invoices') || p.code === 'sites');
+const registerParts = (catalogue: readonly DataResetPart[]) => catalogue.filter((p) => (p.group === 'registers' && p.code !== 'invoices') || p.code === 'sites');
 const REGISTER_CODES_NOT = new Set(['invoices']);
 const inCategory = (c: { parts: string[] }, catalogue: readonly DataResetPart[]) => c.parts.filter((x) => catalogue.some((p) => p.code === x));
 const partLabel = (p: Pick<DataResetPart, 'label_en' | 'label_ar'> | undefined, code: string, lang: string) => (p ? (lang === 'ar' ? p.label_ar : p.label_en) : code);
@@ -59,10 +59,7 @@ export function CategoryPicker({ catalogue, chosen, setChosen }: { catalogue: Da
         if (codes.length === 0) return null;
         const on = codes.every((x) => chosen.includes(x));
         return (
-          <label key={c.id} className="flex items-start gap-2 text-sm" data-testid={`dr-cat-row-${c.id}`}>
-            <input type="checkbox" className="mt-1" data-testid={`dr-cat-${c.id}`} checked={on} onChange={(e) => toggleMany(codes, e.target.checked)} />
-            <span><span className="font-semibold">{t(`dr.cat_${c.id}`)}</span><span className="block text-xs text-mute">{t(`dr.cat_${c.id}_hint`)}</span></span>
-          </label>
+          <div key={c.id} className="flex items-start gap-2 text-sm" data-testid={`dr-cat-row-${c.id}`}><Switch data-testid={`dr-cat-${c.id}`} checked={on} onChange={(e) => toggleMany(codes, e.target.checked)} label={<><span><span className="font-semibold">{t(`dr.cat_${c.id}`)}</span><span className="block text-xs text-mute">{t(`dr.cat_${c.id}_hint`)}</span></span></>} /></div>
         );
       })}
       <div className="flex items-start gap-2 rounded-md border border-lateInk/40 bg-lateBg p-2 text-sm text-lateInk" data-testid="dr-cat-audit" role="note">
@@ -127,8 +124,8 @@ export function ConfirmDialog({ rows, catalogue, everything, onClose, onConfirm,
           <p className="text-sm text-mute" data-testid="dr-confirm-kept">{t('dr.confirm_kept')}</p>
           {error && <p role="alert" className="text-sm text-lateInk" data-testid="dr-confirm-error">{error}</p>}
           <div className="flex justify-end gap-2">
-            <Button  data-testid="dr-confirm-back" disabled={busy} onClick={onClose}>{t('common.cancel')}</Button>
-            <Button priority="danger"  data-testid="dr-confirm-go" disabled={busy} onClick={onConfirm}>{t('dr.confirm_go')}</Button>
+            <button className="btn" data-testid="dr-confirm-back" disabled={busy} onClick={onClose}>{t('common.cancel')}</button>
+            <button className="btn btn-danger" data-testid="dr-confirm-go" disabled={busy} onClick={onConfirm}>{t('dr.confirm_go')}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -161,7 +158,7 @@ export function ResultDialog({ r, catalogue, onClose }: { r: DataResetRequest; c
           <Dialog.Description className="text-sm text-mute" data-testid="dr-result-total">{t('dr.result_done_total', { count: total })}</Dialog.Description>
           <div className="text-start"><CatList rows={rows} catalogue={catalogue} /></div>
           <p className="text-sm text-mute">{t('dr.result_done_kept')}</p>
-          <Button className="btn-accent" data-testid="dr-result-close" onClick={close}>{t('common.close')}</Button>
+          <button className="btn btn-accent" data-testid="dr-result-close" onClick={close}>{t('common.close')}</button>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

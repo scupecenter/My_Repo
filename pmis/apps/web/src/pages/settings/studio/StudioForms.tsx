@@ -1,4 +1,5 @@
 import { Copy, Diamond, Link2, MoveRight, Power, PowerOff } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -10,22 +11,18 @@ import { TaskPicker } from '../wf/Dialogs';
 import { DuplicateDialog, PredecessorDialog } from '../wf/Forms';
 import { findCycle, parallelGroups, successorsOf, type P } from '../wf/model';
 import { SlaWeightSection } from '../wf/SlaWeightSection';
+import { MilestoneWeightSection } from '../wf/MilestoneWeightSection';
 import { Chev, Code, ltr, Name, useArrow } from '../wf/rtl';
 import { useErr } from '../wf/useErr';
 import { masterCol, nextMilestone } from './studioModel';
 import { ClosingToggle } from './StudioClosing';
 import type { Ctx } from './studioCtx';
 import { TaskColumnsCard } from './StudioColumns';
+import { StudioCard } from './StudioCard';
+
+export { StudioCard } from './StudioCard';
 
 /** A calm card: white, 12px radius, 1px border, 16 to 18px padding. */
-export function StudioCard({ title, children, testid, aside }: { title: string; children: ReactNode; testid: string; aside?: ReactNode }) {
-  return (
-    <section className="card space-y-3 rounded-xl p-4 sm:p-[18px]" data-testid={testid} aria-label={title}>
-      <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">{title}</h3>{aside}</div>
-      {children}
-    </section>
-  );
-}
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
 
@@ -47,7 +44,7 @@ function SuccessorDialog({ task, all, onClose, onSubmit, busy, error }: { task: 
   );
 }
 
-export function slaProps(it: SlaWeightItem | undefined) {
+function slaProps(it: SlaWeightItem | undefined) {
   return {
     sla: it?.sla ? { min: it.sla.min_working_days, max: it.sla.max_working_days, rule_id: it.sla.id, unit: it.sla.unit, start_event: it.sla.start_event, calendar_code: it.sla.calendar_code, warning_pct: it.sla.warning_pct,
       breach_owner_role: it.sla.breach_owner_role, escalation_role: it.sla.escalation_role, pause_on_client_wait: it.sla.pause_on_client_wait } : undefined,
@@ -55,7 +52,7 @@ export function slaProps(it: SlaWeightItem | undefined) {
     estimate: { man_days: it?.est_man_days != null ? Number(it.est_man_days) : null, duration: it?.planned_duration_days ?? null, suggested: it?.suggested_weight != null ? Number(it.suggested_weight) : null },
   };
 }
-export function baseOf(it: SlaWeightItem | undefined) {
+function baseOf(it: SlaWeightItem | undefined) {
   return it ? { min: it.sla?.min_working_days, max: it.sla?.max_working_days, start_event: it.sla?.start_event, weight: it.counts_in_weight ? Number(it.weight_value) : undefined } : null;
 }
 
@@ -112,8 +109,8 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
           <label className={lbl}>{t('studio.milestone')}
             <select ref={stageRef} className={field} data-testid="studio-stage" disabled={!c.can.struct} title={!c.can.struct ? why ?? undefined : undefined} value={stage} onChange={(e) => setStage(e.target.value)}>
               {c.milestones.filter((m) => m.is_active !== false || m.code === task.stage_code).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
-          <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-counts" disabled={dis} checked={counts} onChange={(e) => setCounts(e.target.checked)} />{t('studio.counts_toward')}</label>
-          <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-claim-pool" disabled={dis} checked={pool} onChange={(e) => setPool(e.target.checked)} />{t('studio.claim_pool')}</label>
+          <Switch label={t('studio.counts_toward')} data-testid="studio-counts" disabled={dis} checked={counts} onChange={(e) => setCounts(e.target.checked)} />
+          <Switch label={t('studio.claim_pool')} data-testid="studio-claim-pool" disabled={dis} checked={pool} onChange={(e) => setPool(e.target.checked)} />
           <ClosingToggle c={c} task={task} />
         </div>
         <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-general-save" disabled={dis || !dirty || !en.trim()} title={dis ? why ?? undefined : undefined}
@@ -260,9 +257,14 @@ export function MilestoneForm({ c, code }: { c: Ctx; code: string }) {
       <StudioCard title={t('studio.general')} testid="studio-card-ms">
         <Names en={en} ar={ar} setEn={setEn} setAr={setAr} dis={dis} prefix="studio-ms" />
         <MasterLine col={masterCol(m)} testid="studio-ms-master" />
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-ms-cps" disabled={dis} checked={cps} onChange={(e) => setCps(e.target.checked)} />{t('studio.counts_in_status')}</label>
+        <div className="flex min-h-11 items-center gap-2 text-sm"><Switch data-testid="studio-ms-cps" disabled={dis} checked={cps} onChange={(e) => setCps(e.target.checked)} label={t('studio.counts_in_status')} /></div>
         <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-ms-save" disabled={dis || !en.trim()} title={dis ? c.can.why ?? undefined : undefined}
           onClick={() => c.askReason({ title: `${t('wfe.rename')}: ${code}`, run: (reason, cb) => c.W.msLight.mutate({ code, name_en: en.trim(), name_ar: ar.trim(), counts_in_project_status: cps, reason }, cb) })}>{t('common.save')}</button></div>
+      </StudioCard>
+      <StudioCard title={t('wfe.ms_weight.title')} testid="studio-card-ms-weight">
+        <MilestoneWeightSection version={c.v.version} etag={c.etag} code={code} canEdit={c.can.edit} why={c.can.why}
+          weight={{ counts: m.counts_in_weight ?? false, value: Number(m.weight_value ?? 0), group: m.weight_group ?? null }}
+          taskWeightSum={Number(m.task_weight_sum ?? 0)} taskWeightTasks={Number(m.task_weight_tasks ?? 0)} />
       </StudioCard>
       <StudioCard title={t('studio.ms_tasks')} testid="studio-card-ms-tasks">
         <ol className="space-y-1" data-testid="studio-ms-tasks">

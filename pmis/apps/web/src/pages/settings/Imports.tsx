@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +8,6 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
-import { Switch } from '@/components/ui';
 
 const MIN = 10;
 const MAX = 500;
@@ -47,7 +48,7 @@ function UploadPolicy() {
       <p className="text-sm text-mute">{t('importsSettings.policy_note')}</p>
       <fieldset className="space-y-2" disabled={!cur.can_edit}>
         {cur.policies.map((p) => (
-          <label key={p} className="flex items-start gap-2 text-sm">
+          <label key={p} aria-label={t(`importsSettings.policy_${p}`)} className="flex items-start gap-2 text-sm">
             <input type="radio" name="upload-policy" className="mt-1" data-testid={`upload-policy-${p}`} checked={pick === p} onChange={() => setDraft(p)} />
             <span><span className="font-semibold">{t(`importsSettings.policy_${p}`)}</span><br /><span className="text-mute">{t(`importsSettings.policy_${p}_hint`)}</span></span>
           </label>
@@ -83,7 +84,7 @@ function MatchSettings() {
   if (!q.data) return <QueryFallback queries={[q]} testid="match-loading" />;
   const cur = q.data;
   const v = draft ?? { auto: String(cur.auto), review: String(cur.review), gap: String(cur.gap) };
-  const num = (s: string) => (/^[0-9]+$/.test(s.trim()) ? Number(s) : NaN);
+  const num = (s: string) => (/^[0-9]+$/.test(s.trim()) ? Number(s) : Number.NaN);
   const a = num(v.auto), r = num(v.review), g = num(v.gap);
   const invalid = !(a >= 50 && a <= 100) || !(r >= 10 && r <= a) || !(g >= 0 && g <= 50);
   const dirty = draft !== null && !invalid && (a !== cur.auto || r !== cur.review || g !== cur.gap);
@@ -173,7 +174,7 @@ function ImportsThreshold() {
         {cur.updated_by && when ? t('importsSettings.updated', { name: cur.updated_by.display_name, id: cur.updated_by.employee_id ?? '', when }) : t('importsSettings.never')}
       </p>
       {cur.can_edit
-        ? <button className="btn btn-accent" data-testid="imports-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        ? <button className="btn btn-accent" data-testid="imports-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid="imports-readonly">{t('importsSettings.readonly')}</p>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, async_rows: n, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
@@ -204,8 +205,9 @@ export function TemplateNoticeCard() {
   return (
     <section className="card mt-4 space-y-3 p-4" data-testid="page-tplnotice-settings">
       <h2 className="font-bold">{t('tplNoticeSettings.title')}</h2>
+      <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('tplNoticeSettings.note')}</p>
-      <Switch label={t('tplNoticeSettings.enabled')} data-testid="tplnotice-enabled" checked={enabled} disabled={!cur.can_edit} onChange={(e) => setOn(e.target.checked)} />
+      <SwitchRow label={t('tplNoticeSettings.enabled')} checked={enabled} disabled={!cur.can_edit} testid="tplnotice-enabled" onChange={(on) => setOn(on)} />
       <div>
         <label htmlFor="tplnotice-days" className="text-sm font-semibold">{t('tplNoticeSettings.days')}</label>
         <div className="mt-1 flex items-center gap-2">
