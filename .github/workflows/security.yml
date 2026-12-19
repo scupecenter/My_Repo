@@ -10,12 +10,15 @@ on:
     branches: [main]
   push:
     branches: [main]
+  # A weekly scan of the whole git history, the same as the push to main (the pull request scan covers only its own commits).
+  schedule:
+    - cron: '17 3 * * 1'
 
 permissions:
   contents: read
 
 concurrency:
-  group: security-${{ github.ref }}
+  group: security-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -24,25 +27,44 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      # A pull request scans its own commits only: the merge commit, the pull request commits and one more level of
+      # history, so the range below ends at main. A push to main and the weekly run fetch the whole history (depth 0).
+      - name: Fetch depth
+        id: depth
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_COMMITS: ${{ github.event.pull_request.commits }}
+        run: |
+          if [ "$EVENT" = pull_request ] && [ "${PR_COMMITS:-0}" -gt 0 ] 2>/dev/null; then n=$((PR_COMMITS + 2)); else n=0; fi
+          echo "n=$n" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
         with:
-          fetch-depth: 0   # the whole history, for the history scan below
+          persist-credentials: false
+          fetch-depth: ${{ steps.depth.outputs.n }}
       - name: Install gitleaks
         run: |
           curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz \
             | tar -xz -C /usr/local/bin gitleaks
       - name: Scan the working tree
         run: gitleaks detect --source . --no-git --config .gitleaks.toml --redact --exit-code 1
+      # HEAD is the merge of the pull request into main, so HEAD^1..HEAD is the merge commit and every commit the pull request adds.
+      - name: Scan the pull request commits
+        if: github.event_name == 'pull_request'
+        run: gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1 --log-opts="HEAD^1..HEAD"
       - name: Scan the full git history
+        if: github.event_name != 'pull_request'
         run: gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1
 
   sast:
     name: SAST (semgrep)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     container: semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549 # digest-pinned (S-5)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
       - name: Scan (fails on ERROR severity)
         run: |
           semgrep scan --config p/default --disable-version-check --metrics off \
@@ -52,10 +74,13 @@ jobs:
 
   dependencies:
     name: Dependencies (grype)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
       - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v6, pinned by commit (S-5)
         with:
           path: pmis
@@ -65,6 +90,10 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
         with:
           node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            pmis/apps/api/package-lock.json
+            pmis/apps/web/package-lock.json
       # S-5: audit the production dependency trees (high and above fails, same bar as grype).
       - name: npm audit (production dependencies)
         working-directory: pmis
@@ -110,13 +139,18 @@ jobs:
 
   iac:
     name: IaC (checkov, report only)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7, pinned by commit (S-5)
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: .github/workflows/security.yml   # the checkov version pin lives in this file
       - name: Install checkov
         run: pip install checkov==3.2.300
       - name: Scan Dockerfiles and workflows

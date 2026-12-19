@@ -92,7 +92,7 @@ describe('collaboration lane (8060)', () => {
 
   it('FT-44: timestamped frame-pinned video comment resolves', async () => {
     const { api, admin } = await adminApi(app, db);
-    const mediaRef = await makeVideoFile(db, admin.user.id);
+    const mediaRef = await makeVideoFile(db, admin.id);
     const c = await api.call('post', '/collaboration/video-comments', {
       media_ref: mediaRef, timestamp_ms: 12500, pin_x: 0.25, pin_y: 0.75, body: 'Check this frame',
     });

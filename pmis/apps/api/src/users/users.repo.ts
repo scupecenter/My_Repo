@@ -20,9 +20,9 @@ export interface UserDto extends UserRef {
   locale: string;
   theme: string;
   /** 0130: the stored personal UI design; null = the organization default. */
-  ui_brand: 'current' | 'aljeel' | 'executive' | 'field' | 'obsidian' | 'sahara' | null;
+  ui_brand: 'current' | 'sham' | 'executive' | 'field' | 'obsidian' | 'sahara' | null;
   /** 0130: the design the user sees (ui_effective_brand). */
-  brand: 'current' | 'aljeel' | 'executive' | 'field' | 'obsidian' | 'sahara';
+  brand: 'current' | 'sham' | 'executive' | 'field' | 'obsidian' | 'sahara';
   /** 0241: the stored personal appearance choices; {} = the organization defaults. 0197: may carry the key `sidebar` (the personal side menu). */
   ui_prefs: ProfileUiPrefs;
   /** 0241: the appearance the user sees (ui_effective_prefs: own choices, else the organization defaults). */
@@ -103,7 +103,7 @@ interface UserDbRow {
 }
 
 /**
- * Columns of the contract's User. local_sign_in and must_change_password come from auth_local_lookup (pmis_app cannot read
+ * Columns of the contract's User. local_sign_in and must_change_password come from auth_local_lookup (sham_app cannot read
  * local_credentials). `version` is the microsecond epoch of users.updated_at: an integer that changes with every write to the row.
  */
 const USER_SELECT = Prisma.sql`u.id::text AS id, u.email, u.display_name, trim(u.employee_id) AS employee_id, u.phone, u.status::text AS status,
