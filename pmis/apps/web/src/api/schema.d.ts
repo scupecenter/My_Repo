@@ -12452,6 +12452,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exports/schedules/{id}/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Who else a finished schedule is delivered to (FT-16, 0.15.4251)
+         * @description 0.15.4251. One of the caller's own schedules. The delivery list: extra e-mail recipients, extra users and the push switch. Empty lists and `push: false` when no delivery is set.
+         */
+        get: operations["getExportScheduleDelivery"];
+        /**
+         * Set the delivery list of a schedule (FT-16, 0.15.4251)
+         * @description 0.15.4251. One of the caller's own schedules. `emails` and `user_ids` replace the whole list (at most 20 each); an e-mail must pass the address check and a user must be an active user. A delivery that fails to send never fails the export.
+         */
+        put: operations["saveExportScheduleDelivery"];
+        post?: never;
+        /**
+         * Delete the delivery settings only (9994)
+         * @description DIRECT-ACT-46 (migration 9994). Clears recipients/enable/format; schedule and results log stay. Idempotent, audited.
+         */
+        delete: operations["deleteExportScheduleDelivery"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/schedules/{id}/delivery/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Per-recipient delivery results log, masked (9994)
+         * @description DIRECT-ACT-46 (migration 9994). Own schedule only; newest first; filter by status/channel; recipient masked, no secret or report body.
+         */
+        get: operations["getExportScheduleDeliveryLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/schedules/{id}/delivery/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Scoped push-user candidates (9994)
+         * @description DIRECT-ACT-46 (migration 9994). Active users holding reports view, name search, id and display name only.
+         */
+        get: operations["getExportScheduleDeliveryCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/schedules/{id}/delivery/test-send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the real delivery path now (9994)
+         * @description DIRECT-ACT-46 (migration 9994). Starts the export with the saved delivery list, trigger=test, per-recipient results and log rows; the schedule is not moved.
+         */
+        post: operations["testExportScheduleDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports/master": {
         parameters: {
             query?: never;
@@ -145254,6 +145350,170 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getExportScheduleDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delivery list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        schedule_id: string;
+                        emails: string[];
+                        user_ids: string[];
+                        push: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveExportScheduleDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    emails?: string[];
+                    user_ids?: string[];
+                    push?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved delivery list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        schedule_id: string;
+                        emails: string[];
+                        user_ids: string[];
+                        push: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteExportScheduleDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getExportScheduleDeliveryLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getExportScheduleDeliveryCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Candidates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    testExportScheduleDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Test delivery started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     listSiteHealth: {

@@ -105,13 +105,16 @@ describe('scheduled Master export', () => {
     expect(await svc.runUnattended()).toBe(0);
   });
 
-  it('an unattended schedule runs without its owner, as the owner, only while the switch is ON, mails the owner, and runs once', async () => {
+  it('an unattended schedule runs without its owner, as the owner, only while the switch is ON, mails the owner and its delivery list, and runs once', async () => {
     const a = await plainAdmin(app, db);
+    const b = await plainAdmin(app, db);
     const svc = app.get(ExportSchedulesService);
     const made = await a.api.call('put', '/exports/schedules', { name: 'Nightly sites', cadence: 'daily', spec: { parts: ['sites'] }, mail: true, unattended: true });
     expect(made.status).toBe(200);
     const id = (made.body.items as (Item & { mail?: boolean; unattended?: boolean })[]).find((i) => i.name === 'Nightly sites')?.id as string;
     expect(((made.body.items as { id: string; mail?: boolean; unattended?: boolean }[]).find((i) => i.id === id))?.unattended).toBe(true);
+    // FT-16 (4251): a delivery recipient with push on is mailed and notified by the unattended run too
+    expect((await a.api.call('put', `/exports/schedules/${id}/delivery`, { emails: [], user_ids: [b.user.id], push: true })).status).toBe(200);
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('created_at', (now() - interval '3 days')::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'master_export.schedules'`, [id]);
     await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb WHERE key = 'export.unattended'`);
     await svc.runUnattended();
@@ -130,6 +133,19 @@ describe('scheduled Master export', () => {
     const mail = await db.query(`SELECT subject, body_text FROM mail_outbox WHERE to_user_id = $1 AND kind = 'export_ready'`, [a.user.id]);
     expect(mail.rows[0].subject).toContain('export ready');
     expect(mail.rows[0].body_text).toContain('/templates?tab=exports');
+    // Sealed transport (9994): the delivery-list mail is queued only when the sealed SMTP
+    // channel is switched on and complete; otherwise the run records failed/mail_not_activated
+    // and queues nothing for the recipient. The in-app notice stands either way, and the push
+    // outcome is failed/push_not_activated while sealed VAPID is off.
+    const smtpOn = ((await db.query(`SELECT enabled FROM notification_transport_settings WHERE channel = 'smtp'`)).rows[0] as { enabled: boolean } | undefined)?.enabled === true;
+    const vapidOn = ((await db.query(`SELECT enabled FROM notification_transport_settings WHERE channel = 'vapid'`)).rows[0] as { enabled: boolean } | undefined)?.enabled === true;
+    expect((await db.query(`SELECT count(*)::int AS n FROM mail_outbox WHERE to_user_id = $1 AND kind = 'export_ready'`, [b.user.id])).rows[0].n).toBe(smtpOn ? 1 : 0);
+    expect((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'export_ready'`, [b.user.id])).rows[0].n).toBe(1);
+    const dlog = await db.query(`SELECT channel, status, reason_code FROM export_schedule_delivery_log WHERE schedule_id = $1 ORDER BY channel`, [id]);
+    expect(dlog.rows).toHaveLength(2);
+    expect(dlog.rows.find((r: { channel: string }) => r.channel === 'email')).toMatchObject(
+      smtpOn ? { status: 'sent', reason_code: null } : { status: 'failed', reason_code: 'mail_not_activated' });
+    if (!vapidOn) expect(dlog.rows.find((r: { channel: string }) => r.channel === 'push')).toMatchObject({ status: 'failed', reason_code: 'push_not_activated' });
     await svc.runUnattended();                                                                    // not due any more: nothing more starts
     expect((await db.query(`SELECT count(*)::int AS n FROM document_export_jobs WHERE requested_by = $1`, [a.user.id])).rows[0].n).toBe(1);
     await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb WHERE key = 'export.unattended'`);

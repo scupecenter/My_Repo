@@ -1,5 +1,6 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
+import { createHash } from 'node:crypto';
 import { createReadStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,12 +15,15 @@ import { limit } from '../common/ops-limits';
 import { excelSecuritySettings } from '../imports/excel-security';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
+import { csvCell } from '../dashboard/dashboard.service';
 import { ProjectStatusService } from '../dashboard/project-status.service';
 import { storeExcelSurfaceWorkbookStream } from '../excel/excel-gateway';
 import { MailService } from '../mail/mail.service';
+import { PushService } from '../push/push.service';
 import type { RegisterMap } from '../master-import/register-sheets';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
+import { escapeHtml, PdfService } from '../pdf/pdf.service';
 import { WeeklyPackService, type PackFormat } from './weekly-pack.service';
 import {
   BLANK_MASTER_OWNER, MASTER_FIRST_DATA_ROW, MASTER_SHEET, MASTER_SHEET_PARTS, NON_REGISTER, PART_KEYS, PART_LABELS, columnPart, masterHeaderRows, padMasterColumns, partSheet,
@@ -40,9 +44,10 @@ const bodySchema = z.object({
   as_of: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   /** D5 (0.15.461): the site pack of one site: one workbook per part in a zip, only what the caller may export and read. */
   site_pack: z.object({ site_id: uuidSchema, parts: z.array(z.enum(PART_KEYS)).min(1).max(PART_KEYS.length).optional() }).strict().optional(),
-  // dashboard item 7 (0.15.861): the executive weekly pack, one file (xlsx or pdf); exclusive with parts and view
+  // dashboard item 7 (0.15.861): the executive weekly pack, one file; exclusive with parts and view.
+  // DIRECT-ACT-46: format also applies to a Master/view export (the saved delivery format drives generation).
   pack: z.literal('weekly').optional(),
-  format: z.enum(['xlsx', 'pdf']).optional(),
+  format: z.enum(['xlsx', 'pdf', 'csv']).optional(),
 }).strict();
 type Body = z.infer<typeof bodySchema>;
 type View = z.infer<typeof viewSchema>;
@@ -78,6 +83,8 @@ interface Scope {
   site_code?: string;
   /** export_kind pack: the file form. */
   pack_format?: PackFormat;
+  /** Master/view export: the file form when not xlsx (DIRECT-ACT-46 delivery format). */
+  format?: PackFormat;
 }
 
 interface PartInfo { key: PartKey; label_en: string; label_ar: string; module: string; register: string | null; site_scoped: boolean; map: RegisterMap | undefined }
@@ -116,6 +123,87 @@ const letterCode = (letter: string) => `m_${letter.toLowerCase()}`;
  * temporary file with the Excel gateway streaming writer (master-layout, item 9) and stores it in object storage, encrypted. The caller downloads it for 7 days. Start, completion and
  * every download are audited with the parts, the filters and the row counts.
  */
+/** Who a finished scheduled export is delivered to (FT-16, migration 4251): the owner mail when `mail` is on, plus the schedule's delivery list. */
+export interface ExportNotify {
+  name: string;
+  scheduleId?: string;
+  /** DIRECT-ACT-46 (9994): which run delivers, for the per-recipient results log. */
+  trigger?: 'scheduled' | 'test';
+  mail?: boolean;
+  /** Extra e-mail recipients (the same outcome mail as the owner, no file attached). */
+  emails?: string[];
+  /** Extra user recipients (the same outcome mail, to their registered address). */
+  user_ids?: string[];
+  /** When true, each user recipient also gets the in-app notice, which the web-push worker sends to their browsers. */
+  push?: boolean;
+}
+
+/** One captured sheet of a Master/view export rendered as CSV or PDF instead of a workbook. */
+export interface CapturedSheet { name: string; rows: Map<number, unknown[]> }
+
+/**
+ * A workbook-shaped sink for writeBook: SheetWriter only needs addWorksheet/getRow/getCell/commit, so the exact
+ * same sheet-building code (grants, regions, personal-column blanking) feeds xlsx, csv and pdf alike.
+ */
+function captureWorkbook(): { wb: ReturnType<typeof workbookWriter>; sheets: CapturedSheet[] } {
+  const sheets: CapturedSheet[] = [];
+  const wb = {
+    addWorksheet(name: string) {
+      const sheet: CapturedSheet = { name, rows: new Map() };
+      sheets.push(sheet);
+      return {
+        getRow(n: number) {
+          const values: unknown[] = [];
+          sheet.rows.set(n, values);
+          return {
+            font: undefined as unknown,
+            getCell(i: number) {
+              return {
+                numFmt: undefined as string | undefined,
+                set value(v: unknown) { values[i - 1] = v; },
+                get value(): unknown { return values[i - 1]; },
+              };
+            },
+            commit(): void { /* captured in memory */ },
+          };
+        },
+        commit: async (): Promise<void> => { /* captured in memory */ },
+      };
+    },
+    commit: async (): Promise<void> => { /* captured in memory */ },
+  };
+  return { wb: wb as unknown as ReturnType<typeof workbookWriter>, sheets };
+}
+
+const sheetRows = (sheet: CapturedSheet): unknown[][] => {
+  const max = sheet.rows.size ? Math.max(...sheet.rows.keys()) : 0;
+  return Array.from({ length: max }, (_, i) => {
+    const row = [...(sheet.rows.get(i + 1) ?? [])];
+    while (row.length && (row[row.length - 1] === null || row[row.length - 1] === undefined)) row.pop();
+    return row;
+  });
+};
+const csvValue = (v: unknown): unknown => (v instanceof Date ? v.toISOString().slice(0, 10) : v);
+
+/** Captured sheets as one CSV file: a lone data sheet stands alone; several sheets stand under their names, Export Info last. */
+export function sheetsToCsv(sheets: CapturedSheet[]): string {
+  const data = sheets.filter((x) => x.name !== 'Export Info');
+  const info = sheets.filter((x) => x.name === 'Export Info');
+  const sections: unknown[][][] = data.map((x) => (data.length === 1 ? sheetRows(x) : [[x.name], ...sheetRows(x)]));
+  for (const x of info) sections.push([[x.name], ...sheetRows(x)]);
+  const text = sections.map((rows) => rows.map((r) => r.map((c) => csvCell(csvValue(c))).join(',')).join('\r\n')).join('\r\n\r\n');
+  return `\uFEFF${text}\r\n`;
+}
+
+/** Captured sheets as one HTML page for the PDF engine: one table per sheet, every value escaped. */
+function sheetsToHtml(sheets: CapturedSheet[]): string {
+  const sections = sheets.map((x) => {
+    const rows = sheetRows(x).map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(csvValue(c))}</td>`).join('')}</tr>`).join('');
+    return `<h2>${escapeHtml(x.name)}</h2><table><tbody>${rows}</tbody></table>`;
+  });
+  return `<style>body{font-family:sans-serif;font-size:8pt}h2{font-size:11pt;margin:12px 0 4px}table{border-collapse:collapse}td{border:1px solid #bbb;padding:2px 4px;vertical-align:top}</style>${sections.join('')}`;
+}
+
 @Injectable()
 export class MasterExportService extends ExportJobService {
   constructor(
@@ -129,7 +217,9 @@ export class MasterExportService extends ExportJobService {
     private readonly registers: RegistersService,
     private readonly projectStatus: ProjectStatusService,
     private readonly mail: MailService,
+    private readonly push: PushService,
     private readonly pack: WeeklyPackService,
+    private readonly pdf: PdfService,
   ) {
     super(db, access, storage, idem, syslog, limiter, 'master_export', 'MasterExport');
   }
@@ -252,7 +342,7 @@ export class MasterExportService extends ExportJobService {
 
   // ------------------------------------------------------------------ start
   /** `notify` (0659): the owner gets a mail (kind export_ready) when this export is done or failed; set only by a scheduled export whose `mail` flag is on. */
-  async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: { name: string; scheduleId?: string; mail?: boolean }): Promise<Record<string, unknown>> {
+  async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: ExportNotify): Promise<Record<string, unknown>> {
     const body: Body = parse(bodySchema, raw ?? {});
     // EXCEL-07 (decision 335): an xlsx export is an Excel download, so its per-person rate comes
     // from the Excel settings (`download_rate_limit_per_minute`, Settings > Data > Imports >
@@ -274,7 +364,8 @@ export class MasterExportService extends ExportJobService {
       throw problems.validation([{ path: '/site_pack', code: 'site_pack_exclusive', message: 'Send the site pack alone: not with parts, view or regions.' }]);
     }
     if (body.site_pack?.parts && new Set(body.site_pack.parts).size !== body.site_pack.parts.length) throw problems.validation([{ path: '/site_pack/parts', code: 'duplicate', message: 'A part is listed twice.' }]);
-    if (body.format && !body.pack) throw problems.validation([{ path: '/format', code: 'pack_required', message: 'format belongs to the weekly pack: send pack too.' }]);
+    if (body.format && body.site_pack) throw problems.validation([{ path: '/format', code: 'site_pack_format', message: 'A site pack is a zip of workbooks: format does not apply to it.' }]);
+    if (body.format === 'pdf' && !body.pack && !this.pdf.available()) throw problems.validation([{ path: '/format', code: 'pdf_unavailable', message: 'The PDF engine is not installed on the server. Use xlsx or csv.' }]);
     if (body.pack && (body.parts?.length || body.view || body.regions)) {
       throw problems.validation([{ path: '/pack', code: 'pack_exclusive', message: 'The weekly pack is sent alone: no parts, view or regions.' }]);
     }
@@ -357,12 +448,12 @@ export class MasterExportService extends ExportJobService {
       }
       view = body.view;
     }
-    const scope: Scope = { kind: 'master_export', export_kind: exportKind, parts: exportKind === 'view' ? [] : parts, view, regions: body.regions ?? null, as_of: body.as_of ?? today, ...(pack ? { site_id: pack.id, site_code: pack.site_code } : {}) };
+    const scope: Scope = { kind: 'master_export', export_kind: exportKind, parts: exportKind === 'view' ? [] : parts, view, regions: body.regions ?? null, as_of: body.as_of ?? today, ...(body.format ? { format: body.format } : {}), ...(pack ? { site_id: pack.id, site_code: pack.site_code } : {}) };
     return this.idem.run(auth.user.id, 'startMasterExport', idemKey, body, async () => {
       const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_job_create(${JSON.stringify(scope)}::jsonb)::text AS id`);
       const id = (r[0] as { id: string }).id;
       await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.start', 'master_export', ${id}::text, NULL,
-        ${JSON.stringify({ kind: exportKind, parts, view, regions: scope.regions, as_of: scope.as_of, site_id: scope.site_id ?? null })}::jsonb, NULL)`);
+        ${JSON.stringify({ kind: exportKind, parts, view, regions: scope.regions, as_of: scope.as_of, format: scope.format ?? 'xlsx', site_id: scope.site_id ?? null })}::jsonb, NULL)`);
       onStarted(() => this.schedule(id, auth, scope, notify));
       return { id, kind: 'master_export', status: 'queued', progress: 0, result_file_id: null, created_at: new Date(), finished_at: null };
     });
@@ -381,6 +472,7 @@ export class MasterExportService extends ExportJobService {
       status: expired ? 'expired' : j.status,
       regions: j.scope.regions ?? [],
       as_of: j.scope.as_of,
+      format: j.scope.pack_format ?? j.scope.format ?? 'xlsx',
       ...(j.scope.site_id ? { site_id: j.scope.site_id } : {}),
       ...this.jobDtoTail(j),
     };
@@ -389,11 +481,12 @@ export class MasterExportService extends ExportJobService {
   /** The file name: the full Master, one part, or several parts. */
   private fileName(s: Scope, at: Date): string {
     if (s.export_kind === 'site_pack') return `PMIS_SitePack_${(s.site_code ?? 'site').replace(/[^A-Za-z0-9_-]/g, '_')}_${ymd(at)}.zip`;
-    if (s.export_kind === 'pack') return `PMIS_Weekly_Pack_${ymd(at)}.${s.pack_format === 'pdf' ? 'pdf' : 'xlsx'}`;
-    if (s.export_kind === 'full') return `PMIS_Site_Master_${ymd(at)}.xlsx`;
+    const ext = s.pack_format ?? s.format ?? 'xlsx';
+    if (s.export_kind === 'pack') return `PMIS_Weekly_Pack_${ymd(at)}.${ext}`;
+    if (s.export_kind === 'full') return `PMIS_Site_Master_${ymd(at)}.${ext}`;
     const parts = s.export_kind === 'view' && s.view ? [s.view.source] : s.parts;
     const tag = parts.length === 1 ? (parts[0] as string).split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('') : 'Parts';
-    return `PMIS_${tag}_${ymd(at)}.xlsx`;
+    return `PMIS_${tag}_${ymd(at)}.${ext}`;
   }
 
   /** GET /exports/master/{id}/download: the requester's own finished file only (anyone else: 404), audited before the first byte. */
@@ -403,19 +496,23 @@ export class MasterExportService extends ExportJobService {
     await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.download', 'master_export', ${j.id}::text, NULL,
       ${JSON.stringify({ export_id: j.id, download_name: name, site_id: j.scope.site_id ?? null, kind: j.scope.export_kind, parts: j.scope.parts, view: j.scope.view, regions: j.scope.regions,
         row_count: j.file_count, size_bytes: j.size_bytes === null ? null : Number(j.size_bytes) })}::jsonb, NULL)`);
+    const format = j.scope.pack_format ?? j.scope.format ?? 'xlsx';
     return this.downloadFile(j, name,
-      j.scope.export_kind === 'site_pack' ? 'application/zip' : j.scope.export_kind === 'pack' && j.scope.pack_format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      j.scope.export_kind === 'site_pack' ? 'application/zip' : format === 'pdf' ? 'application/pdf' : format === 'csv' ? 'text/csv; charset=utf-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   }
 
   // ------------------------------------------------------------------ the worker
-  private schedule(id: string, auth: AuthContext, scope: Scope, notify?: { name: string; scheduleId?: string; mail?: boolean }): void {
+  private schedule(id: string, auth: AuthContext, scope: Scope, notify?: ExportNotify): void {
     this.scheduleWork(id, 'master export', () => this.work(id, auth, scope, notify));
   }
 
-  private async work(id: string, auth: AuthContext, scope: Scope, notify?: { name: string; scheduleId?: string; mail?: boolean }): Promise<void> {
+  private async work(id: string, auth: AuthContext, scope: Scope, notify?: ExportNotify): Promise<void> {
     await new Promise((r) => setTimeout(r, 25)); // the request transaction that created the job commits first
     const pack = scope.export_kind === 'site_pack';
-    const tmp = join(tmpdir(), `sham-master-${id}.${pack ? 'zip' : 'xlsx'}`);
+    const fmt = scope.pack_format ?? scope.format;
+    const ext = pack ? 'zip' : fmt === 'pdf' ? 'pdf' : fmt === 'csv' ? 'csv' : 'xlsx';
+    const tmpDir = await fs.mkdtemp(join(tmpdir(), 'sham-master-'));
+    const tmp = join(tmpDir, `export.${ext}`);
     let key: string | null = null;
     try {
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`));
@@ -424,10 +521,18 @@ export class MasterExportService extends ExportJobService {
         if (scope.export_kind === 'pack') {
           // dashboard item 7: the weekly pack is built in memory by WeeklyPackService (the dashboard figures with the caller's own rights) and stored like any export
           const pk = await this.pack.build(auth, scope.pack_format ?? 'xlsx');
-          await fs.writeFile(tmp, pk.buffer);
+          await fs.writeFile(tmp, pk.buffer, { mode: 0o600, flag: 'wx' });
           counts = [{ sheet: pk.sheets.join(', '), part: 'weekly_pack', rows: pk.rows }];
         } else if (pack) {
           counts = await this.writePack(tmp, id, auth, scope);
+        } else if (scope.format === 'csv' || scope.format === 'pdf') {
+          // DIRECT-ACT-46: the same sheets writeBook builds, captured row by row and rendered as one CSV or PDF file.
+          const capture = captureWorkbook();
+          counts = await this.writeBook(capture.wb, id, auth, scope);
+          const buffer = scope.format === 'csv'
+            ? Buffer.from(sheetsToCsv(capture.sheets), 'utf8')
+            : await this.pdf.renderHtml(sheetsToHtml(capture.sheets), { orientation: 'landscape', title: `PMIS export ${scope.as_of}` });
+          await fs.writeFile(tmp, buffer, { mode: 0o600, flag: 'wx' });
         } else {
           const wb = workbookWriter(tmp);
           counts = await this.writeBook(wb, id, auth, scope);
@@ -444,7 +549,7 @@ export class MasterExportService extends ExportJobService {
         await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'done', 1, ${rowCount}::int, ${size}::bigint, ${key}::text, NULL)`);
         await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.done', 'master_export', ${id}::text, NULL,
           ${JSON.stringify({ kind: scope.export_kind, parts: scope.parts, view: scope.view, regions: scope.regions, site_id: scope.site_id ?? null, row_count: rowCount, sheets: counts, size_bytes: size })}::jsonb, NULL)`);
-        if (notify && notify.mail !== false) await this.notifyOwner(auth, id, notify.name, true, rowCount, null);
+        if (notify) await this.notifyOwner(auth, id, notify, true, rowCount, null);
         // R1-3 (0900): the schedule alert slot is evaluated with the row count this run produced; a failing
         // evaluation never fails the export that already finished.
         if (notify?.scheduleId) {
@@ -459,10 +564,10 @@ export class MasterExportService extends ExportJobService {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       if (key) await this.storage.store.remove(key).catch(() => undefined);
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(() => undefined);
-      if (notify && notify.mail !== false) await this.inContext(auth, () => this.notifyOwner(auth, id, notify.name, false, 0, msg)).catch(() => undefined);
+      if (notify) await this.inContext(auth, () => this.notifyOwner(auth, id, notify, false, 0, msg)).catch(() => undefined);
       await this.syslog.write('error', 'master export failed', { job_id: id, error: msg });
     } finally {
-      await fs.rm(tmp, { force: true }).catch(() => undefined);
+      await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
     }
   }
 
@@ -470,16 +575,97 @@ export class MasterExportService extends ExportJobService {
    * The mail of a scheduled export (0659): plain text, English and Arabic, no file attached and no data in it, only the schedule name, the outcome and the link to
    * Exports (the file stays behind the owner's sign-in). Queued in the worker transaction, so a failed export does not claim success. Never throws.
    */
-  private async notifyOwner(auth: AuthContext, id: string, name: string, ok: boolean, rows: number, error: string | null): Promise<void> {
+  private async notifyOwner(auth: AuthContext, id: string, notify: ExportNotify, ok: boolean, rows: number, error: string | null): Promise<void> {
+    type Outcome = { channel: 'email' | 'push'; kind: 'email' | 'push'; value: string; status: 'sent' | 'failed' | 'skipped'; reason: string | null };
+    const outcomes: Outcome[] = [];
     await this.db.tx.$executeRaw`SAVEPOINT sham_export_mail`;
     try {
-      const nm = name.replace(/[\r\n]+/g, ' ').slice(0, 80);
+      const nm = notify.name.replace(/[\r\n]+/g, ' ').slice(0, 80);
       const en = ok ? `Your scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it: {{app_url}}/templates?tab=exports` : `Your scheduled export "${nm}" failed: ${error ?? 'unknown error'}. Open Exports to see it: {{app_url}}/templates?tab=exports`;
       const ar = ok ? `التصدير المجدول "${nm}" جاهز (${rows} صفًا). افتح التصدير لتنزيله: {{app_url}}/templates?tab=exports` : `فشل التصدير المجدول "${nm}": ${error ?? 'خطأ غير معروف'}. افتح التصدير للاطلاع عليه: {{app_url}}/templates?tab=exports`;
-      await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject: ok ? `Sham EPM: export ready, ${nm}` : `Sham EPM: export failed, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `export_ready:${id}` });
+      const subject = ok ? `Sham EPM: export ready, ${nm}` : `Sham EPM: export failed, ${nm}`;
+      const text = `${en}\n\n${ar}`;
+      // Sealed transport only (12225 store, central runtime activation): a delivery-list
+      // recipient is sent to only when the channel is switched on and complete in the
+      // sealed Settings AND the central runtime itself is effective (an unseal failure
+      // or a cleared secret makes it disabled). Server-environment values alone never
+      // suffice: with the sealed row off or incomplete the sealed check is false, and
+      // queue acceptance or a push subscription alone is never reported as sent.
+      const sealedReady = async (channel: 'smtp' | 'vapid'): Promise<boolean> => {
+        try {
+          const r = await this.db.tx.$queryRaw<{ ready: boolean }[]>(
+            Prisma.sql`SELECT export_delivery_transport_ready(${channel}::text) AS ready`);
+          return r[0]?.ready === true;
+        } catch { return false; }
+      };
+      const mailReady = ((notify.emails?.length ?? 0) + (notify.user_ids?.length ?? 0)) === 0
+        || (await sealedReady('smtp') && (await this.mail.healthWord().catch(() => 'disabled' as const)) !== 'disabled');
+      const pushReady = notify.push !== true
+        || (await sealedReady('vapid')
+          && (await Promise.resolve().then(() => this.push.config_()).catch(() => ({ enabled: false }))).enabled === true);
+      if (notify.mail !== false) await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}` });
+      for (const email of notify.emails ?? []) {
+        const tag = createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 12);
+        if (!mailReady) {
+          outcomes.push({ channel: 'email', kind: 'email', value: email, status: 'failed', reason: 'mail_not_activated' });
+          continue;
+        }
+        try {
+          const queued = await this.mail.sendToAddress(email, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}:${tag}` });
+          outcomes.push({ channel: 'email', kind: 'email', value: email, status: queued ? 'sent' : 'skipped', reason: queued ? null : 'mail_not_queued' });
+        } catch {
+          outcomes.push({ channel: 'email', kind: 'email', value: email, status: 'failed', reason: 'mail_failed' });
+        }
+      }
+      for (const userId of notify.user_ids ?? []) {
+        const tag = createHash('sha256').update(userId).digest('hex').slice(0, 12);
+        if (!mailReady) {
+          outcomes.push({ channel: 'email', kind: 'push', value: userId, status: 'failed', reason: 'mail_not_activated' });
+        } else try {
+          const queued = await this.mail.sendToUser(userId, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}:${tag}` });
+          outcomes.push({ channel: 'email', kind: 'push', value: userId, status: queued ? 'sent' : 'skipped', reason: queued ? null : 'mail_not_queued' });
+        } catch {
+          outcomes.push({ channel: 'email', kind: 'push', value: userId, status: 'failed', reason: 'mail_failed' });
+        }
+        if (notify.push) {
+          try {
+            const r = await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT export_delivery_notify(${userId}::uuid,
+              ${ok ? `Scheduled export ready: ${nm}` : `Scheduled export failed: ${nm}`}::text,
+              ${ok ? `The scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it.` : `The scheduled export "${nm}" failed.`}::text,
+              '/templates?tab=exports'::text) AS s`);
+            const state = r[0]?.s;
+            // The in-app notice stands either way; the push outcome is sent only when the
+            // sealed VAPID channel is effective and the recipient holds a subscription.
+            outcomes.push(!pushReady
+              ? { channel: 'push', kind: 'push', value: userId, status: 'failed', reason: 'push_not_activated' }
+              : state === 'sent'
+                ? { channel: 'push', kind: 'push', value: userId, status: 'sent', reason: null }
+                : { channel: 'push', kind: 'push', value: userId, status: 'failed', reason: state === 'no_subscription' ? 'no_subscription' : 'push_not_activated' });
+          } catch {
+            outcomes.push({ channel: 'push', kind: 'push', value: userId, status: 'failed', reason: 'push_failed' });
+          }
+        }
+      }
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_export_mail`;
     } catch {
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_export_mail`;
+      return;
+    }
+    // DIRECT-ACT-46 (9994): one results-log row per recipient and channel, for the
+    // scheduled run and the test alike. A test row recorded as queued at start is
+    // finished in place; a scheduled row is inserted with its final state. The
+    // recipient is masked in the database and a log failure never fails delivery.
+    if (!notify.scheduleId || outcomes.length === 0) return;
+    for (const o of outcomes) {
+      await this.db.tx.$executeRaw`SAVEPOINT sham_delivery_log`;
+      try {
+        await this.db.tx.$queryRaw(Prisma.sql`SELECT export_schedule_delivery_log_finish(${notify.scheduleId}::uuid, ${id}::uuid,
+          ${notify.trigger ?? 'scheduled'}::text, ${o.channel}::text, ${o.kind}::text, ${o.value}::text,
+          ${o.status}::text, ${o.reason}::text, ${ok ? null : (error ?? 'export_failed').slice(0, 300)}::text) AS j`);
+        await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_delivery_log`;
+      } catch {
+        await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_delivery_log`;
+      }
     }
   }
 
@@ -503,7 +689,8 @@ export class MasterExportService extends ExportJobService {
       const p = info.get(k) as PartInfo;
       const regs = regionsOf.get(k) ?? null;
       const columns = (await this.columnsOf(auth, p)).map((c) => c.code);
-      const tmp = join(tmpdir(), `sham-pack-${id}-${k}.xlsx`);
+      const tmpDir = await fs.mkdtemp(join(tmpdir(), 'sham-pack-'));
+      const tmp = join(tmpDir, 'part.xlsx');
       try {
         const wb = workbookWriter(tmp);
         const view: View = { source: k, filters: { site_id: siteId }, columns };
@@ -515,7 +702,7 @@ export class MasterExportService extends ExportJobService {
         files[`${k}.xlsx`] = new Uint8Array(await fs.readFile(tmp));
         counts.push(c);
       } finally {
-        await fs.rm(tmp, { force: true }).catch(() => undefined);
+        await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
       }
       done++;
       await this.progress(id, auth, done / Math.max(1, parts.length));
@@ -531,7 +718,7 @@ export class MasterExportService extends ExportJobService {
       ...counts.map((c) => `Rows in ${c.part}.xlsx (${c.sheet}): ${c.rows}`),
     ].join('\r\n') + '\r\n';
     files['README.txt'] = new TextEncoder().encode(readme);
-    await fs.writeFile(file, zipSync(files, { level: 6 }));
+    await fs.writeFile(file, zipSync(files, { level: 6 }), { mode: 0o600, flag: 'wx' });
     return counts;
   }
 

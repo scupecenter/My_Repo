@@ -975,3 +975,5 @@ The records of the custom registers (keys `custom_...`) are one part, `custom_re
   project records: DELETE with project data, children before parents;
   initiation settings in `plc22.creation` are KEEP.
 - pmo_board_packs (11722) are records: DELETE with project data; reports.board_pack setting KEEP.
+| export_schedule_deliveries | KEEP | The delivery list of a scheduled export (extra e-mails and users, FT-16, migration 4251): configuration. |
+| export_schedule_delivery_log | KEEP | The per-recipient results log of scheduled export delivery (masked recipients, channel, status and reason; no secret and no report body, DIRECT-ACT-46, migration 9994): audit history, kept in the keep list of data_reset_plan() by migration 9994. |

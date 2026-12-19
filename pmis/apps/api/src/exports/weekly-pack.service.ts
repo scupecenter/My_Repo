@@ -5,14 +5,14 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
-import { DashboardService, exportRows, exportWorkbook } from '../dashboard/dashboard.service';
+import { csvCell, DashboardService, exportRows, exportWorkbook } from '../dashboard/dashboard.service';
 import { ProjectStatusService } from '../dashboard/project-status.service';
 import { DbService } from '../db/db.service';
 import { PdfService, escapeHtml } from '../pdf/pdf.service';
 
 type Json = Record<string, unknown>;
 type Cell = string | number | null;
-export type PackFormat = 'xlsx' | 'pdf';
+export type PackFormat = 'xlsx' | 'pdf' | 'csv';
 export interface PackResult { buffer: Buffer; rows: number; sheets: string[]; contentType: string }
 
 const PACK_XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -94,6 +94,18 @@ export class WeeklyPackService {
     const p = await this.gather(auth);
     const tables = this.tables(p);
     const rows = tables.reduce((n, x) => n + x.rows.length, 0) + exportRows(p.d).length - 1;
+    if (format === 'csv') {
+      // The same figures as the workbook and the PDF, one CSV file: KPI rows, delay attribution, then each table under its name.
+      const delay = (((p.d.delay ?? {}) as Json).items ?? []) as Json[];
+      const sections: unknown[][][] = [
+        exportRows(p.d) as unknown[][],
+        [['Delay attribution'], ['party', 'late tasks', 'late working days', 'share %'],
+          ...delay.map((i) => [i.party, i.late_tasks, i.late_working_days, i.share_pct ?? null])],
+        ...tables.map((x) => [[x.name], x.head, ...x.rows, ...(x.note ? [[x.note]] : [])] as unknown[][]),
+      ];
+      const text = sections.map((rows) => rows.map((r) => r.map(csvCell).join(',')).join('\r\n')).join('\r\n\r\n');
+      return { buffer: Buffer.from(`\uFEFF${text}\r\n`, 'utf8'), rows, sheets: ['KPIs', ...tables.map((x) => x.name)], contentType: 'text/csv; charset=utf-8' };
+    }
     if (format === 'pdf') {
       const buffer = await this.pdf.renderHtml(this.html(p, tables), { orientation: 'portrait', title: `PMIS weekly pack ${p.asOf}` });
       return { buffer, rows, sheets: ['KPIs', ...tables.map((x) => x.name)], contentType: 'application/pdf' };
