@@ -40,7 +40,7 @@ BEGIN
     pos := position(E'\nBEGIN\n' IN def);
     IF pos = 0 THEN RAISE EXCEPTION 'email_in_receive: the BEGIN anchor was not found'; END IF;
     def := left(def, pos + 6)
-        || E'\n  -- grant-gate (9487): the inbound-mail webhook authenticates by the sha256 token match inside this function; there is no signed-in person or job context to check.'
+        || E'\n  -- grant-gate (9487): the inbound-mail webhook authenticates by the sha256 token match inside this function; there is no signed-in person or job context to check.\n'
         || substr(def, pos + 7);
     EXECUTE def;
   END IF;
