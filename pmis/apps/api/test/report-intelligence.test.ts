@@ -40,7 +40,7 @@ beforeAll(async () => {
   if (regionId !== null && workflowVersionId !== null) {
     const mk = async (code: string, status: string): Promise<string> =>
       (await db.query(
-        `INSERT INTO sites (site_code, name, region_id, workflow_version_id, overall_status, is_active) VALUES ($1, $2, $3, $4, $5::"OverallStatus", true) RETURNING id`,
+        `INSERT INTO sites (site_code, name, region_id, workflow_version_id, overall_status, is_active, updated_at) VALUES ($1, $2, $3, $4, $5::"OverallStatus", true, now()) RETURNING id`,
         [code, code, regionId, workflowVersionId, status])).rows[0].id as string;
     doneSiteId = await mk(`${PREFIX}-done`, 'completed');
     openSiteId = await mk(`${PREFIX}-open`, 'in_progress');
