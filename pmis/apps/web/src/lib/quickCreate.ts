@@ -3,7 +3,7 @@ import type { Me, RegisterRecord } from '@/api/types';
 import { isAdmin } from '@/lib/perm';
 import type { RecRef } from '@/lib/recordMemory';
 
-interface QuickCreateItem { key: string; to: string; label: string }
+export interface QuickCreateItem { key: string; to: string; label: string }
 
 /**
  * UX-1: the record the person is looking at, read from the address (a site page) and the record memory the sidebar already keeps. Null when the page is

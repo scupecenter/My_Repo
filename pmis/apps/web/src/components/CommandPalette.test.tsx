@@ -2,11 +2,11 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '@/test/utils';
-import { CommandPalette, siteIdTokens } from './CommandPalette';
+import { CommandPalette, PAGES_KEY, PAGES_MAX, pushPage, siteIdTokens } from './CommandPalette';
 import { recordClaimOps } from '@/lib/quickCreate';
 import type { RegisterRecord } from '@/api/types';
 
-const NAV = [{ key: 'sites', to: '/sites' }, { key: 'messages', to: '/messages' }];
+const NAV = [{ key: 'sites', to: '/sites', group: 'site_register' }, { key: 'messages', to: '/messages', group: 'home' }];
 
 function renderPalette() {
   return renderApp(<CommandPalette open onOpenChange={() => {}} items={NAV} />);
@@ -124,5 +124,27 @@ describe('recordClaimOps (UX-1)', () => {
     const held = rec({ ball_in_court: { level: 2, holders: [{}, {}], claimed_by: { id: 'u1' } } });
     expect(recordClaimOps(held, 'u1')).toEqual(['release']);
     expect(recordClaimOps(held, 'u2')).toEqual([]);
+  });
+});
+
+describe('CommandPalette DS-7 (groups and last pages)', () => {
+  it('keeps the last pages once each and no more than the limit', () => {
+    expect(pushPage(['a', 'b'], 'b')).toEqual(['b', 'a']);
+    const many = ['1', '2', '3', '4', '5'];
+    expect(pushPage(many, '6')).toHaveLength(PAGES_MAX);
+    expect(pushPage(many, '6')[0]).toBe('6');
+  });
+
+  it('lists the pages under their menu group and the last pages first, with a clear link', async () => {
+    localStorage.setItem(PAGES_KEY, JSON.stringify(['messages']));
+    renderPalette();
+    expect(screen.getByTestId('palette-section-recent-pages')).toBeInTheDocument();
+    expect(screen.getByTestId('palette-lastpage-messages')).toBeInTheDocument();
+    expect(screen.getByTestId('palette-section-nav-site_register')).toBeInTheDocument();
+    expect(screen.getByTestId('palette-section-nav-home')).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('palette-clear-pages'));
+    expect(screen.queryByTestId('palette-section-recent-pages')).toBeNull();
+    expect(localStorage.getItem(PAGES_KEY)).toBe('[]');
+    localStorage.clear();
   });
 });
