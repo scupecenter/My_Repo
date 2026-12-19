@@ -918,6 +918,16 @@ export const useSetImportsMerge = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/imports/merge', { version, body }), onSettled: () => refresh(qc, 'imports-merge'),
   });
 };
+/** 0.15.1636 (DI-7): the rules of the file inbox (imports.inbox). */
+export type ImportsInbox = import('./schema').components['schemas']['ImportsInbox'];
+export type ImportsInboxRule = import('./schema').components['schemas']['ImportsInboxRule'];
+export const useImportsInbox = () => useQuery({ queryKey: ['imports-inbox'], queryFn: () => api.get<ImportsInbox>('/settings/imports/inbox') });
+export const useSetImportsInbox = () => {
+  const qc = useQueryClient();
+  return useMutation<ImportsInbox, ApiError, { version: number; enabled: boolean; min_score: number; rules: ImportsInboxRule[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/imports/inbox', { version, body }), onSettled: () => refresh(qc, 'imports-inbox'),
+  });
+};
 export const useSiteMergeLog = (enabled: boolean) => useQuery({ queryKey: ['site-merge-log'], retry: false, enabled, queryFn: () => api.get<SiteMergeLog>('/settings/site-merge/log') });
 /** 0.15.849 (B-025): the days before a tentative holiday that the daily job reminds the System Admins. */
 export const useCalendarReminderDays = () => useQuery({ queryKey: ['calendar-reminder-days'], queryFn: () => api.get<{ reminder_days: number }>('/settings/calendar/reminder-days') });
