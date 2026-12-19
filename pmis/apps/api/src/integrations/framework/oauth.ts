@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../outbound.service';
 
 /**
  * Generic OAuth 2.0 authorization-code + PKCE engine (migration 9991), shared
@@ -65,17 +66,29 @@ type FetchFn = (url: string, init: { method: string; headers: Record<string, str
   Promise<{ status: number; text(): Promise<string> }>;
 
 async function tokenCall(
-  cfg: OAuthProviderConfig, clientSecret: string, form: Record<string, string>, fetchFn: FetchFn, timeoutMs: number,
+  cfg: OAuthProviderConfig, clientSecret: string, form: Record<string, string>, fetchFn: FetchFn | undefined, timeoutMs: number,
 ): Promise<OAuthTokens> {
   let res: { status: number; text(): Promise<string> };
+  const bodyText = new URLSearchParams({ ...form, client_id: cfg.clientId, client_secret: clientSecret }).toString();
+  const headers = { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' };
   try {
-    res = await fetchFn(cfg.tokenUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-      body: new URLSearchParams({ ...form, client_id: cfg.clientId, client_secret: clientSecret }).toString(),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch {
+    if (fetchFn) {
+      res = await fetchFn(cfg.tokenUrl, {
+        method: 'POST', headers, body: bodyText, signal: AbortSignal.timeout(timeoutMs),
+      });
+    } else {
+      // Pinned: resolve once, validate every address, connect only there;
+      // redirects are never followed, so the client secret / code / refresh
+      // token cannot be steered to a private/internal host (SSRF/rebinding).
+      const resolved = await resolveWebhookUrl(cfg.tokenUrl);
+      if ('error' in resolved) throw new OAuthError('unreachable', 'The provider token endpoint is not a public https address.');
+      const pinned = await requestPinnedHttpsBody(resolved.target, {
+        method: 'POST', headers, body: bodyText, timeoutMs, maxResponseBytes: 65_536,
+      });
+      res = { status: pinned.status, text: async () => pinned.body.toString('utf8') };
+    }
+  } catch (e) {
+    if (e instanceof OAuthError) throw e;
     throw new OAuthError('unreachable', 'The provider token endpoint could not be reached.');
   }
   let body: Record<string, unknown> = {};
@@ -97,7 +110,7 @@ async function tokenCall(
 
 export function exchangeCode(
   cfg: OAuthProviderConfig, clientSecret: string, code: string, verifier: string,
-  fetchFn: FetchFn = fetch as unknown as FetchFn, timeoutMs = 10_000,
+  fetchFn?: FetchFn, timeoutMs = 10_000,
 ): Promise<OAuthTokens> {
   return tokenCall(cfg, clientSecret, {
     grant_type: 'authorization_code', code, redirect_uri: cfg.redirectUri, code_verifier: verifier,
@@ -106,7 +119,7 @@ export function exchangeCode(
 
 export function refreshTokens(
   cfg: OAuthProviderConfig, clientSecret: string, refreshToken: string,
-  fetchFn: FetchFn = fetch as unknown as FetchFn, timeoutMs = 10_000,
+  fetchFn?: FetchFn, timeoutMs = 10_000,
 ): Promise<OAuthTokens> {
   return tokenCall(cfg, clientSecret, { grant_type: 'refresh_token', refresh_token: refreshToken }, fetchFn, timeoutMs);
 }

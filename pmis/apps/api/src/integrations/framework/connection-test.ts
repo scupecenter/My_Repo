@@ -7,6 +7,8 @@
  * locally expired OAuth token) / unreachable / provider_error. The result
  * never contains the secret, the token or the provider body.
  */
+import { requestPinnedHttps, resolveWebhookUrl } from '../outbound.service';
+
 export type ConnectionTestStatus = 'ok' | 'auth_failed' | 'expired' | 'unreachable' | 'provider_error' | 'not_configured';
 
 export interface ConnectionTestResult {
@@ -58,6 +60,14 @@ export async function runConnectionTest(
     const bad = await opts.urlCheck(url.toString());
     if (bad) return result('unreachable', null, started, bad);
   }
+  // Default path is pinned: resolve once, validate every address, connect
+  // only to those addresses (no DNS-rebinding window, no redirects), so the
+  // stored credential can never be steered to a private/internal host.
+  let pinned: Awaited<ReturnType<typeof resolveWebhookUrl>> | null = null;
+  if (!opts.fetchFn) {
+    pinned = await resolveWebhookUrl(url.toString());
+    if ('error' in pinned) return result('unreachable', null, started, 'The provider address is not a public https address.');
+  }
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (input.credential) {
     if (input.authType === 'api_key' && input.authHeader && input.authHeader.toLowerCase() !== 'authorization') {
@@ -66,12 +76,15 @@ export async function runConnectionTest(
       headers.Authorization = `Bearer ${input.credential}`;
     }
   }
-  const fetchFn = opts.fetchFn ?? (fetch as unknown as FetchFn);
   let status: number;
   try {
-    status = (await fetchFn(url.toString(), {
-      method: 'GET', headers, signal: AbortSignal.timeout(opts.timeoutMs ?? 10_000), redirect: 'manual',
-    })).status;
+    status = opts.fetchFn
+      ? (await opts.fetchFn(url.toString(), {
+        method: 'GET', headers, signal: AbortSignal.timeout(opts.timeoutMs ?? 10_000), redirect: 'manual',
+      })).status
+      : await requestPinnedHttps((pinned as { target: never }).target, {
+        method: 'GET', headers, timeoutMs: opts.timeoutMs ?? 10_000,
+      });
   } catch {
     return result('unreachable', null, started, 'The provider could not be reached (DNS, TLS or timeout).');
   }

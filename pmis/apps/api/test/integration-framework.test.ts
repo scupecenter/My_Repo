@@ -105,6 +105,16 @@ describe('generic connection test (9991)', () => {
     expect((await runConnectionTest({ ...base, baseUrl: 'http://provider.example' })).status).toBe('not_configured');
     expect((await runConnectionTest(base, { fetchFn: fetchStatus(500) as never })).status).toBe('provider_error');
   });
+
+  it('pinned by default: a private provider address is refused before any credential is sent', async () => {
+    const r = await runConnectionTest({ ...base, baseUrl: 'https://127.0.0.1' });
+    expect(r.status).toBe('unreachable');
+    expect(JSON.stringify(r)).not.toContain('secret-1');
+    await expect(exchangeCode({ authorizeUrl: 'https://provider.example/a', tokenUrl: 'https://127.0.0.1/token', clientId: 'c1', scopes: [], redirectUri: 'https://app.example/cb' }, 'client-secret', 'c', 'v'))
+      .rejects.toMatchObject({ failure: 'unreachable' });
+    await expect(refreshTokens({ authorizeUrl: 'https://provider.example/a', tokenUrl: 'https://169.254.169.254/token', clientId: 'c1', scopes: [], redirectUri: 'https://app.example/cb' }, 'client-secret', 'rt'))
+      .rejects.toMatchObject({ failure: 'unreachable' });
+  });
 });
 
 describe('release publishing on released (activation card 11)', () => {

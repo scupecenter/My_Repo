@@ -7,7 +7,6 @@ import { parse } from '../../common/zod';
 import { APP_CONFIG, AppConfig } from '../../config/config';
 import { DbDoorService } from '../../platform/db-door';
 import { applyContext, jobContext } from '../../common/context';
-import { checkWebhookUrl } from '../outbound.service';
 import { makeVault, Vault } from './secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired, OAuthProviderConfig } from './oauth';
 import { runConnectionTest } from './connection-test';
@@ -410,7 +409,7 @@ export class IntegrationFrameworkService {
       credential,
       authHeader: typeof cfg.auth_header === 'string' ? cfg.auth_header : undefined,
       credentialExpiresAt: authType === 'oauth2' && tokenExpired(expiresAt, new Date(), 0) ? expiresAt : null,
-    }, { urlCheck: checkWebhookUrl });
+    });
     const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, ${result.status}::text,
       ${result.detail}::text, ${b.reason}::text) AS j`);
     return { ...result, connection: saved };
