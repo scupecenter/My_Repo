@@ -10987,6 +10987,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/inbound/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk retro import of receipts (0.15.3380)
+         * @description Needs the warehouse module view; every receipt is created through the same database call as `POST /warehouse/movements`, so its create right, region and rules apply. At most 5000 rows. `dry_run` creates nothing.
+         */
+        post: operations["importWhReceipts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    "/warehouse/inbound/landed-cost-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The landed cost setting (0.15.3580) */
+        get: operations["getWhLandedSettings"];
+        /** Set the landed cost setting (reason, step-up, If-Match, audited) (0.15.3580) */
+        put: operations["setWhLandedSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    "/warehouse/inbound/shipments/{entity_id}/landed-cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cost lines, receipt lines with allocation and landed unit cost, invoice candidates (0.15.3580) */
+        get: operations["getWhLandedCost"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    "/warehouse/inbound/shipments/{entity_id}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the cost lines of a shipment and recompute (0.15.3580) */
+        put: operations["saveWhShipmentCosts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    "/warehouse/inbound/shipments/{entity_id}/costs/recompute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recompute the landed cost of a shipment (0.15.3580) */
+        post: operations["recomputeWhLanded"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    "/warehouse/inbound/lines/{line_id}/landed-override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or clear the manual landed unit cost of a line (0.15.3580) */
+        put: operations["setWhLandedOverride"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    "/warehouse/items/{id}/weight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the unit weight of an item (weight basis) (0.15.3580) */
+        put: operations["setWhItemWeight"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    "/warehouse/inbound/stock-valuation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock value of the central store (landed cost when posting is on) (0.15.3580) */
+        get: operations["getWhStockValuation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    "/warehouse/inbound/landed-finance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** BOQ and finance view of landed cost, one order or the orders with shipment costs (0.15.3580) */
+        get: operations["getWhLandedFinance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     "/warehouse/inbound/settings": {
         parameters: {
             query?: never;
@@ -44593,6 +44741,93 @@ export interface components {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
         };
+        WhLandedInput: {
+            enabled: boolean;
+            post_valuation: boolean;
+            /** @enum {string} */
+            method: "value" | "qty" | "weight";
+            kinds: string[];
+            currency: string;
+            reason: string;
+        WhLandedState: {
+            enabled: boolean;
+            post_valuation: boolean;
+            /** @enum {string} */
+            method: "value" | "qty" | "weight";
+            kinds: string[];
+            currency: string;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        WhLandedView: {
+            enabled: boolean;
+            method: string;
+            currency: string;
+            kinds: string[];
+            /** Format: uuid */
+            shipment_id: string;
+            total_costs: number;
+            costs: {
+                [key: string]: unknown;
+            }[];
+            lines: {
+                [key: string]: unknown;
+            }[];
+            invoice_candidates: {
+                [key: string]: unknown;
+            }[];
+        WhLandedOverrideResult: {
+            /** Format: uuid */
+            line_id: string;
+            landed_override: number | null;
+            landed_unit_cost?: number | null;
+        WhItemWeightResult: {
+            /** Format: uuid */
+            item_id: string;
+            unit_weight_kg?: number | null;
+        WhImportRow: {
+            doc_no?: string;
+            /** Format: date */
+            doc_date?: string;
+            shipment_no?: string;
+            invoice_no?: string;
+            bol_awb_no?: string;
+            /** Format: date */
+            ship_date?: string;
+            /** @description The Shipment No. of the parent receipt (a part of a split shipment): in the same file or an existing receipt. */
+            parent_shipment_no?: string;
+            /** @description The primary item code or a variant code. */
+            item_code: string;
+            qty: number;
+            serials?: string[];
+            pack_no?: string;
+            pallet_no?: string;
+            pallet_type?: string;
+        WhImportInput: {
+            dry_run?: boolean;
+            rows: components["schemas"]["WhImportRow"][];
+        WhImportResult: {
+            dry_run: boolean;
+            created: number;
+            failed: number;
+            /** @description Receipts that passed a dry run. */
+            ok: number;
+            groups: {
+                key: string;
+                doc_no?: string | null;
+                rows: number;
+                /** @enum {string} */
+                status: "created" | "ok" | "error";
+                /** Format: uuid */
+                movement_id?: string;
+                errors: {
+                    row?: number;
+                    code: string;
+                    message: string;
+                }[];
+            }[];
         WhInboundInput: {
             enabled: boolean;
             required: ("shipment_no" | "invoice_no" | "bol_awb_no" | "ship_date")[];
@@ -72442,6 +72677,251 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    importWhReceipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhImportInput"];
+            };
+        };
+        responses: {
+            /** @description One result per receipt of the file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhImportResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    getWhLandedSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhLandedState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    setWhLandedSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhLandedInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhLandedState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    getWhLandedCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The landed cost of the shipment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhLandedView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    recomputeWhLanded: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhLandedView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    setWhLandedOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhLandedOverrideResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    setWhItemWeight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhItemWeightResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    getWhStockValuation: {
+        parameters: {
+            query?: {
+                item_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    getWhLandedFinance: {
+        parameters: {
+            query?: {
+                order_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
     listPmoConnectors: {
         parameters: {
             query?: never;

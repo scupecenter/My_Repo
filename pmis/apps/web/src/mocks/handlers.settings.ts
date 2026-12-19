@@ -1498,6 +1498,11 @@ const srStatus = () => {
 
 export const settingsHandlers = [
   // ------------------------------------------------------------------ warehouse packs and pallets (contract 0.15.3250)
+  http.post(`${B}/warehouse/inbound/import`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { dry_run?: boolean; rows: { doc_no?: string }[] };
+    const key = b.rows[0]?.doc_no ?? 'ship:|';
+  http.get(`${B}/warehouse/items/:id/variants`, () => { const g = guard(); if (g) return g; return HttpResponse.json([]); }),
   http.get(`${B}/warehouse/inbound/packing-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whpView(), tag(whpState.version)); }),
   http.put(`${B}/warehouse/inbound/packing-settings`, async ({ request }) => {
   // ------------------------------------------------------------------ warehouse inbound shipment data (contract 0.15.3240)

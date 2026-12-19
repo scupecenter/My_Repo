@@ -327,6 +327,9 @@ import { WhInboundController } from './warehouse-inbound/wh-inbound.controller';
 import { WhInboundService } from './warehouse-inbound/wh-inbound.service';
 import { WhPackingController } from './warehouse-inbound/wh-packing.controller';
 import { WhPackingService } from './warehouse-inbound/wh-packing.service';
+import { WhLandedController } from './warehouse-inbound/wh-landed.controller';
+import { WhLandedService } from './warehouse-inbound/wh-landed.service';
+import { WhImportService } from './warehouse-inbound/wh-import.service';
 import { MediaService } from './media/media.service';
 import { MediaAnnotationsController } from './media/media-annotations.controller';
 import { MediaAnnotationsService } from './media/media-annotations.service';
@@ -551,6 +554,7 @@ GuestAccessController,
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       WhInboundController, // 0.15.3240 (own line)
       WhPackingController, // 0.15.3250 (own line)
+      WhLandedController, // 0.15.3580 (own line)
       VoiceController, // 0.15.2520 (own line)
       MediaAnnotationsController, // 0.15.4266 (FT-13 proofing)
       MediaGeoController, // 0.15.539 (own line)
@@ -684,6 +688,8 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       MediaService, // 0.15.292
       WhInboundService, // 0.15.3240 (own line)
       WhPackingService, // 0.15.3250 (own line)
+      WhLandedService, // 0.15.3580 (own line)
+      WhImportService, // 0.15.3380 (own line)
       MediaAnnotationsService, // 0.15.4266
       GeoService, // 0.15.539 (own line)
       DataQualityService, HubService, // 0.15.538 + engines-hub completion

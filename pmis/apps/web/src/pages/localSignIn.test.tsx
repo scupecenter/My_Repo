@@ -338,6 +338,7 @@ describe('hybrid mode list', () => {
       'GET /notifications', 'POST /notifications/read-all', 'POST /notifications/:id/read',
       'GET /warehouse/inbound/settings', 'PUT /warehouse/inbound/settings', 'GET /warehouse/inbound/report',
       'GET /warehouse/inbound/packing-settings', 'PUT /warehouse/inbound/packing-settings', 'GET /warehouse/inbound/shipments', 'GET /warehouse/inbound/shipments/:entity_id', 'GET /warehouse/inbound/packing-problems', 'GET /warehouse/items/:id/variants', 'PUT /warehouse/items/:id/variants', 'GET /warehouse/item-lookup',
+      'GET /warehouse/inbound/landed-cost-settings', 'GET /warehouse/inbound/landed-finance', 'GET /warehouse/inbound/shipments/:entity_id/landed-cost', 'GET /warehouse/inbound/stock-valuation', 'POST /warehouse/inbound/import', 'POST /warehouse/inbound/shipments/:entity_id/costs/recompute', 'PUT /warehouse/inbound/landed-cost-settings', 'PUT /warehouse/inbound/lines/:line_id/landed-override', 'PUT /warehouse/inbound/shipments/:entity_id/costs', 'PUT /warehouse/items/:id/weight',
       'POST /notifications/:id/unread', 'POST /notifications/:id/snooze', 'GET /me/follows',
       'PUT /sites/:id/follow', 'DELETE /sites/:id/follow', 'PUT /registers/:key/records/:id/follow',
       'DELETE /registers/:key/records/:id/follow', 'GET /registers/:key/records/:id/comments', 'POST /registers/:key/records/:id/comments',
