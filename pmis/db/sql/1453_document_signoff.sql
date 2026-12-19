@@ -297,6 +297,26 @@ BEGIN
       'state', state, 'achieved_assurance', s.assurance, 'policy', pol, 'scope', scope, 'signoff_id', s.id,
       'frozen_sha256', coalesce(s.frozen_sha256, s.source_sha256), 'current_sha256', cur_hash);
   END IF;
+  -- Provider evidence bridge (#3901): a completed e-sign envelope lands its
+  -- signed copy and writes a 'signed' evidence row at assurance 2/3 bound to
+  -- the landed file hash. That row satisfies the gate for that exact document
+  -- and hash, unless a later terminal evidence row ends it. Only definer
+  -- doors write evidence, so this cannot be forged by the app role.
+  IF cur_hash IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.trust_evidence_log e
+    WHERE e.event_type = 'signed' AND e.doc_kind = p_doc_kind AND e.doc_ref = p_doc_ref
+      AND e.signoff_id IS NULL
+      AND coalesce((e.payload ->> 'assurance')::int, 0) >= coalesce((pol ->> 'assurance')::int, 1)
+      AND coalesce((e.payload ->> 'assurance')::int, 0) >= 2
+      AND e.source_sha256 = cur_hash
+      AND NOT EXISTS (SELECT 1 FROM public.trust_evidence_log t
+                      WHERE t.seq > e.seq AND t.event_type IN ('revoked', 'voided', 'superseded', 'expired')
+                        AND t.payload ->> 'envelope_id' = e.payload ->> 'envelope_id')
+  ) THEN
+    RETURN jsonb_build_object('satisfied', true, 'reason', 'provider_evidence_active', 'via', 'evidence',
+      'state', 'active', 'policy', pol, 'scope', scope, 'signoff_id', s.id,
+      'frozen_sha256', cur_hash, 'current_sha256', cur_hash);
+  END IF;
   SELECT * INTO exc FROM public.trust_exceptions e
    WHERE e.status = 'active'
      AND ((e.doc_kind = p_doc_kind AND e.doc_ref = p_doc_ref)
