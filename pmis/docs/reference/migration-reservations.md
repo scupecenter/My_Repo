@@ -368,4 +368,4 @@ historical exceptions so the gate can run on any tree.
 | 9982 | ui_brand_carbon | #3879 (Carbon foundation/profile; stored primer values move to carbon; lexical order after 9731/9980) |
 | 9983 | pmo_pack_versions_registry_guard | #3939 (registry declarations for the five 10300 pack settings keys and data-reset classification of pmo_pack_versions; 10300 replays before 9639 in lexical order) |
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
-| 12314 | filter_only_display | #3737 (Filter Only activation switch `filteronly` in the audited table.display setting, seed on; Ahmed 2026-12-19) |
+| 12318 | filter_only_display | #3737 (Filter Only activation switch `filteronly` in the audited table.display setting, seed on; Ahmed 2026-12-19; renumbered 2026-12-19 from 12314, which stays esign_envelope_lifecycle in #3901) |

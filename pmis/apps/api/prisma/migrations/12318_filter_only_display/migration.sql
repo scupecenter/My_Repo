@@ -26,4 +26,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('filter_only_display_applied', 'workflow', NULL,
         jsonb_build_object('table_display_key', 'filteronly', 'default', true),
-        'Filter Only one-click value isolation, a Display option (migration 12314).');
+        'Filter Only one-click value isolation, a Display option (migration 12318).');
