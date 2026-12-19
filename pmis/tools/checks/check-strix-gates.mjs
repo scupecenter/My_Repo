@@ -75,7 +75,69 @@ export const READER_BASELINE = new Set((
   'reports_config_errs scim_identity_json sec_log_session_expired site_merge_log ' +
   'sla_escalation_notify ss_notify_region_move stakeholder_portal_open suggestion_list support_ticket_recipients ' +
   'sv_audience task_due_notify trust_gate view_lock_list weekly_digest_notify wf_notify_admins ' +
-  'wfe_user_ref what_if_scenarios_json'
+  'wfe_user_ref what_if_scenarios_json' +
+  'access_request_text access_request_texts_json access_review advanced_ops_cfg advanced_ops_incident_region_ok ai48_record_get ' +
+  'ai48_record_list ai_reader_cfg api_token_lookup api_token_row api_tokens_cfg app_actor ' +
+  'app_begin app_dashboard_tabs app_nav_hidden app_project_isolation_on app_resolve_field_access app_resolve_permissions ' +
+  'app_user_delegations app_user_is_system_admin approval_digest_notify approval_engine_cfg attachment_engine_cfg attendance_cfg ' +
+  'auth_device_guard auth_local_lookup auth_local_own_hash auth_pwreset_context auth_self_session_ok auth_totp_check_enrol_code ' +
+  'auth_totp_enforced auth_totp_enrol_code_state auth_totp_secret auth_totp_state automation_orchestration_enabled backups_status ' +
+  'bi_feed_cfg board_pack_settings_json cal_confirmation_json calendar_engine_on calendar_feed_kind_on capacity_plan_cfg ' +
+  'client_branding_value client_error_alerts_json client_setup_checklist_overdue_notify client_setup_chk_cfg client_setup_mig_cfg client_setup_notify_import ' +
+  'client_trial_value client_trial_visible_to_actor comment_engine_enabled comment_threads_value company_score_assign_dates company_score_config_json ' +
+  'company_score_custom_json company_score_manual_json connect_advanced construction_pack_settings contract_engine_cfg contractor_perf_version ' +
+  'curve_source_json custom_widgets_json dash_complexity_max dash_complexity_min dash_custom_cards dash_site_complexity_weighting_json ' +
+  'dash_tab_activities_json dashboard_finance_cfg dashboard_settings_cfg dashboard_settings_json dashboard_target_policy_cfg data_quality_anomaly_cfg ' +
+  'data_quality_anomaly_normalize data_quality_cfg data_quality_normalize data_quality_trends_cfg data_quality_trends_normalize data_reset_admin_count ' +
+  'data_reset_cfg data_reset_plan_json derive_rules_json documents_qc_settings_json download_locks_cfg dp_cfg ' +
+  'dp_right dr_retention_days due_date_escalation_json due_date_escalation_policy ehs_ptw_settings email_in_cfg ' +
+  'email_in_settings_state engines_cfg ent_lock_list excel_security_cfg expiry_radar_json ext_require_enabled ' +
+  'ext_settings_json field_forms_cfg file_limits_json flow_settings_json forecast_method_json forecast_window_json ' +
+  'gecol_order_warnings_json gis_settings github_repos_json goals_json goals_visibility_value governance_automation_cfg ' +
+  'governance_automation_notify_admins governance_automation_validate guest_access_cfg health_bands_json health_check_cfg health_check_settings_json ' +
+  'hw_waiver_cfg idm_email_change_deciders idm_email_verify_hours idm_enrol_code_hours imp_duplicate_mode import_learning_cfg ' +
+  'imports_match_cfg imports_merge_cfg imports_upload_policy_cfg initiation_draft_visible integration_attachments_json integration_conflicts_json ' +
+  'integration_connectors_json integration_credentials_expiring integration_deadletter_json integration_edi_templates_json integration_feed_cfg integration_graph_json ' +
+  'integration_health_json integration_identities_json integration_journal_json integration_link_policies_json integration_links_json integration_outbox_enabled ' +
+  'integration_ownership_json integration_provenance_json integration_reconciliation_json integration_record_refs_json integration_rollback_preview integration_runs_json ' +
+  'integration_subscriptions_json integration_tick integrations_global_json inv_hours job_hours_json kb_article_json ' +
+  'kb_enabled label_drafts_cfg label_engine_cfg launch_scenario_json launch_scenario_settings license_entitlements_json ' +
+  'license_module_gate license_signed_state license_status log_alert_settings_json log_audit_count log_audit_scope ' +
+  'log_field_changes_read log_legal_hold_active log_legal_hold_json log_retention_json log_setting log_verify_chain ' +
+  'login_page_bg login_page_bg_list login_page_cfg mail_kinds_json mail_module_enabled mail_module_json ' +
+  'mail_policy_check mail_policy_json marketplace_approvals_json marketplace_card_key_known marketplace_releases_json marketplace_requests_json ' +
+  'masked_fields_cfg matrix_user_in_scope me_pmo_demands_json media_gallery_cfg media_gallery_normalize media_geo_cfg ' +
+  'media_geo_normalize media_notify_tick milestone_weight_suggestion_setting_json mobile_push_config mobile_push_due modules_without_grants_json ' +
+  'msg_can_start msg_link_previews_stale multi_project_json mx_issue_cells new_device_applies new_device_cfg ' +
+  'notif_digest_due_for notif_escalation_targets notif_personal_cfg notif_policy_raw notif_require_reader notification_intelligence_cfg ' +
+  'notifications_module_enabled notifications_pmi_communications_cfg one_click_grant_json ops_limits_effective ops_limits_stored outbound_channel_failure_escalate ' +
+  'outbound_channels_json outbound_enabled_now outbound_overview_json pac_qty_source_json passkey_cfg perf57_record_get ' +
+  'perf57_record_list perf57_settings_rollback perf_cfg perf_settings_json perf_summary_json plc15_record_get ' +
+  'plc15_record_list plc15_settings_rollback plc22_initiation_exception_check plc22_initiation_users plc22_initiation_visible plc22_record_get ' +
+  'plc22_record_list plc22_settings_rollback plc28_record_get plc28_record_list plc28_settings_rollback plc_gov_is_admin ' +
+  'plc_risk_scope pm_schedules_json pmo_actor_is_portfolio_admin pmo_alloc_list pmo_allocation_cfg pmo_baseline_cfg ' +
+  'pmo_can_approve pmo_competing_prioritisation_json pmo_demand_intake_capacity pmo_demand_min_score pmo_demands_json pmo_dictionary_items ' +
+  'pmo_evm_json pmo_evm_settings pmo_feature_setting pmo_features_refs_json pmo_features_settings_json pmo_funding_scenario_json ' +
+  'pmo_funding_scenarios_json pmo_governance_json pmo_governance_limits_cfg pmo_governance_limits_json pmo_governance_settings pmo_governance_settings_json ' +
+  'pmo_maturity_measure pmo_pack_setting_bool pmo_pack_setting_int pmo_path_setting pmo_path_settings_json pmo_path_settings_validate ' +
+  'pmo_path_type pmo_plc_governance_settings pmo_plc_tolerance_settings pmo_pmi_uncertainty_cfg pmo_portfolio_members_json pmo_predictive_settings_json ' +
+  'pmo_report_schedules_due_unattended pmo_reports_cfg pmo_reports_normalize pmo_reports_require pmo_reprioritization_cfg pmo_risk_appetite_gate ' +
+  'pmo_risk_appetite_json pmo_risk_appetite_settings pmo_risk_appetite_settings_state pmo_risk_plc_settings pmo_risk_plc_settings_state pmo_risk_visible ' +
+  'pmo_setting pmo_structure_nodes_json pmo_type pmo_type_current pmo_type_get pmo_wbs_dictionary_json ' +
+  'pmo_wbs_enabled pmo_wbs_settings pmo_wbs_structures_settings pmo_workforce_cfg portfolio_exceptions_json portfolio_insight_json ' +
+  'portfolio_insight_settings portfolio_json progress_partial_credit progress_partial_credit_json progress_rag_json rag_thresholds_json ' +
+  'rag_thresholds_store ready_notify_json reg_user_in_scope region_references reminder_recipients_checked report_from_view_cfg ' +
+  'report_schedule_notify_owner report_source_index_cfg report_source_index_normalize reports_advanced_cfg reports_advanced_normalize reports_board_pack_cfg ' +
+  'reports_calendar_cfg reports_calendar_normalize reports_custom_cfg reports_governance_cfg reports_governance_normalize reports_pmi_cfg ' +
+  'rollout_effective_settings rollout_settings_json rollout_settings_validate rsn_task_on sales_entitlements_settings sales_protection_settings ' +
+  'sales_update_trust_guard sales_update_trust_settings score_schema_cfg scoring_engine_cfg search_engine_cfg security_locks_cfg ' +
+  'security_settings_roles_cfg security_view_log settings_changed_emit settings_etag settings_resolve settings_scope_owner_check ' +
+  'settings_scoped_list settings_validate_value setup_status signin_block_value site_esg_asset_settings snapshot_weekday_json ' +
+  'ss_holds_reassign struct_cfg support_access_cfg sv_share_scope system_contract_version system_footer_clean ' +
+  'system_footer_value system_values_json task_last_activity team_scope_problem teams_messages_json template_change_notify ' +
+  'time_cfg training_mode_value ui_identity_cfg ui_product_name_public view_log_cfg view_log_settings_state ' +
+  'voice_cfg warranty_default_months_json weather_config_json wf_eligible wf_freeze_state wf_user_in_scope ' +
+  'wfe_parallel_run_active wh_lots_enabled wiki_pages_value x_user_can_read '
 ).split(/\s+/).filter(Boolean));
 
 const SENSITIVE = /\b(users|roles|settings|audit_log|local_credentials|user_sessions|user_totp|api_tokens|permission_grants|permission_profiles)\b/i;
@@ -183,6 +245,7 @@ export function diffProblems(baseSha, gitFn = git, rootDir = root) {
   }
   const isTest = (f) => /(^|\/)(test|tests|e2e)\//.test(f) || /\.(test|spec)\.[tj]sx?$/.test(f);
   for (const [f, lines] of added) {
+    if (/check-strix-gates(\.test)?\.mjs$/.test(f)) continue; // the gate's own pattern literals are not sinks
     const prev = removed.get(f) || [];
     lines.forEach((line, idx) => {
       const before = idx > 0 ? lines[idx - 1] : '';

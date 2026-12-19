@@ -333,8 +333,7 @@ export class ExternalIntegrationsService {
     const res = await requestPinnedHttpsBody(resolved.target, {
       method: 'POST', headers, body, timeoutMs: 10_000, maxResponseBytes: 1_000_000,
     });
-    let json: Json = {};
-    try { json = JSON.parse(res.body.toString('utf8')) as Json; } catch { json = {}; }
+    const json = ((): Json => { try { return JSON.parse(res.body.toString('utf8')) as Json; } catch { return {}; } })();
     return { status: res.status, ok: res.status >= 200 && res.status < 300, json };
   }
 

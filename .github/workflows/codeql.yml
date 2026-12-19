@@ -19,6 +19,7 @@ jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
+    # warn-first until CodeQL findings are triaged to zero on main
     continue-on-error: true
     strategy:
       fail-fast: false
