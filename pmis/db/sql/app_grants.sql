@@ -15,6 +15,7 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO sham_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM sham_app, pmis_app;      -- 001: append-only
 SELECT idm_revoke_app_writes('sham_app');                         -- 008: identity tables only through idm_*
 SELECT idm_revoke_app_writes('pmis_app');
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_role_assignment_projects FROM sham_app, pmis_app;  -- 12312: assignment project scope only through idm_assign/idm_update_assignment (owner pmis_identity_owner)
 REVOKE ALL ON local_credentials FROM sham_app, pmis_app;                    -- 009: password hashes only through auth_local_*
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_sessions FROM sham_app, pmis_app;  -- 013: created only by auth_session_create, never deleted
 GRANT UPDATE (last_activity_at, stepup_at, current_screen, revoked_at, revoked_by, revoke_reason) ON user_sessions TO sham_app;
