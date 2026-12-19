@@ -194,6 +194,7 @@ import { RagThresholdsService } from './settings/rag-thresholds.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
+import { SlackSettingsController, SlackEventsController } from './integrations/external-integrations.controller';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
 import { GithubAdminController, GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
@@ -574,6 +575,7 @@ GuestAccessController,
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
+      SlackSettingsController, SlackEventsController, // slack (own line)
       TeamsSettingsController, TeamsWebhookController, // teams (own line)
       ZoomSettingsController, ZoomWebhookController, // zoom (own line)
       ForecastMethodController, // 0.15.474 (own line)

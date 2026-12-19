@@ -1892,9 +1892,21 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/:kind/sync/links'],
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
+  // Channel chat (migration 12402).
+  ['post', '/settings/integrations/external/slack/notify'],
+  ['post', '/settings/integrations/external/slack/test-connection'],
+  ['get', '/settings/integrations/external/slack/messages'],
+  ['post', '/integrations/slack/events'],
   // Team chat (migration 9619).
   ['post', '/settings/integrations/external/teams/notify'],
   ['get', '/settings/integrations/external/teams/messages'],
+  ['post', '/settings/integrations/external/teams/test-connection'],
+  ['post', '/settings/integrations/external/teams/dispatch'],
+  ['get', '/settings/integrations/external/teams/meetings/:id'],
+  ['post', '/settings/integrations/external/teams/meetings/:id/create'],
+  ['post', '/settings/integrations/external/teams/meetings/:id/update'],
+  ['post', '/settings/integrations/external/teams/meetings/:id/cancel'],
+  ['post', '/settings/integrations/external/teams/meetings/:id/sync'],
   // Zoom connector (migration 12403).
   ['post', '/settings/integrations/external/zoom/test'],
   ['post', '/settings/integrations/external/zoom/oauth/start'],

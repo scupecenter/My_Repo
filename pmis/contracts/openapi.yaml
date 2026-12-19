@@ -4136,6 +4136,32 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/test-connection:
+    post:
+      tags: [settings]
+      operationId: slackTestConnection
+      summary: Test the Slack connection now (reason, audited)
+      description: |
+        System Admin (403 `action_forbidden` otherwise). The integration must be enabled with a stored secret. With a bot token the server calls Slack `auth.test`; with only an incoming webhook it posts a real test message. The attempt is recorded in the channel-chat log (`connection_test`) and marked sent or failed; the secret is never returned. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test result (ok, mode, checks); a provider failure is ok=false, recorded failed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external/slack/messages:
     get:
       tags: [settings]

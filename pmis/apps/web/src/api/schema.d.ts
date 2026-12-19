@@ -2791,6 +2791,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/slack/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["slackTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external/slack/messages": {
         parameters: {
             query?: never;
@@ -77062,6 +77078,37 @@ export interface operations {
         };
         responses: {
             /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    slackTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test result (ok, mode, checks); a provider failure is ok=false, recorded failed. */
             200: {
                 headers: {
                     [name: string]: unknown;

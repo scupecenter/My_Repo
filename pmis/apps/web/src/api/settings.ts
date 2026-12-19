@@ -985,6 +985,31 @@ export const useSaveExternalIntegration = () => {
   });
 };
 
+/** Teams Graph (12401): connection test, dispatch, meeting link create/update/cancel/sync. */
+type TeamsMeetingLink = { exists?: boolean; id?: string; meeting_id: string; status?: string; join_url?: string | null; recording_url?: string | null; transcript_url?: string | null; transcript_text?: string | null; attendance?: { email: string | null; role: string | null; total_seconds: number | null }[]; error?: string | null; synced_at?: string | null };
+type TeamsConnectionTest = { ok: boolean; checks: { name: string; ok: boolean; detail: string }[]; missing: string[] };
+export const useTeamsTestConnection = () => useMutation<TeamsConnectionTest, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/teams/test-connection', { body }),
+});
+export const useTeamsDispatch = () => {
+  const qc = useQueryClient();
+  return useMutation<{ messages_sent: number; messages_failed: number; meetings_created: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/teams/dispatch', { body }),
+    onSettled: () => refresh(qc, 'teams-messages'),
+  });
+};
+export const useTeamsMeetingLink = (meetingId: string, enabled = true) => useQuery({
+  queryKey: ['teams-meeting-link', meetingId], enabled, retry: false,
+  queryFn: () => api.get<TeamsMeetingLink>(`/settings/integrations/external/teams/meetings/${meetingId}`),
+});
+export const useTeamsMeetingAction = (meetingId: string) => {
+  const qc = useQueryClient();
+  return useMutation<TeamsMeetingLink, ApiError, { action: 'create' | 'update' | 'cancel' | 'sync'; reason: string }>({
+    mutationFn: ({ action, reason }) => api.post(`/settings/integrations/external/teams/meetings/${meetingId}/${action}`, { body: { reason } }),
+    onSettled: () => { void refresh(qc, 'teams-meeting-link'); void refresh(qc, 'meeting'); void refresh(qc, 'meetings'); },
+  });
+};
+
 /** Team chat (migration 9619): message log + post a notification now. */
 export const useTeamsMessages = () => useQuery({ queryKey: ['teams-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/teams/messages') });
 export const useTeamsNotify = () => {
@@ -1023,6 +1048,24 @@ export const useZoomProcessQueue = () => {
   return useMutation<{ ok: boolean; processed: number; failed: number; total: number }, ApiError, { reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/zoom/queue/process', { body }),
     onSettled: () => refresh(qc, 'zoom-meetings'),
+  });
+};
+
+/** Channel chat (migration 12402): message log + post a notification now. */
+export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
+export interface SlackConnectionTest { ok: boolean; mode: string; message_id: string; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
+export const useSlackTestConnection = () => {
+  const qc = useQueryClient();
+  return useMutation<SlackConnectionTest, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/test-connection', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['slack-messages'] }); },
+  });
+};
+export const useSlackNotify = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/notify', { body }),
+    onSettled: () => refresh(qc, 'slack-messages'),
   });
 };
 

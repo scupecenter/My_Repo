@@ -172,6 +172,88 @@ export class TeamsSettingsController {
   messages() {
     return this.svc.teamsMessages();
   }
+
+  @Post('test-connection')
+  @HttpCode(200)
+  testConnection(@Body() body: unknown) {
+    return this.svc.teamsTestConnection(body);
+  }
+
+  @Post('dispatch')
+  @HttpCode(200)
+  dispatch(@Body() body: unknown) {
+    return this.svc.teamsDispatch(body);
+  }
+
+  @Get('meetings/:id')
+  @Header('Cache-Control', 'no-store')
+  meetingLink(@Param('id') id: string) {
+    return this.svc.teamsMeetingGet(id);
+  }
+
+  @Post('meetings/:id/create')
+  @HttpCode(200)
+  meetingCreate(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.teamsMeetingCreate(id, body);
+  }
+
+  @Post('meetings/:id/update')
+  @HttpCode(200)
+  meetingUpdate(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.teamsMeetingUpdate(id, body);
+  }
+
+  @Post('meetings/:id/cancel')
+  @HttpCode(200)
+  meetingCancel(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.teamsMeetingCancel(id, body);
+  }
+
+  @Post('meetings/:id/sync')
+  @HttpCode(200)
+  meetingSync(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.teamsMeetingSync(id, body);
+  }
+}
+
+/** Channel chat (migration 12402): channel messages out, channel events in (public, Slack-signed). */
+@Controller('integrations/slack')
+export class SlackEventsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post('events')
+  @HttpCode(200)
+  events(@Req() req: RawRequest,
+    @Headers('x-slack-signature') signature: string | undefined,
+    @Headers('x-slack-request-timestamp') timestamp: string | undefined) {
+    return this.svc.slackEvents(req.rawBody, signature, timestamp,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+}
+
+/** Channel chat settings (System Admin): post a notification now, read the message log. */
+@Controller('settings/integrations/external/slack')
+export class SlackSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('notify')
+  @HttpCode(200)
+  notify(@Body() body: unknown) {
+    return this.svc.slackNotify(body);
+  }
+
+  @Get('messages')
+  @Header('Cache-Control', 'no-store')
+  messages() {
+    return this.svc.slackMessages();
+  }
+
+  @Post('test-connection')
+  @HttpCode(200)
+  testConnection(@Body() body: unknown) {
+    return this.svc.slackTestConnection(body);
+  }
 }
 
 

@@ -1,14 +1,14 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting } from '@/api/settings';
+import { useExternalIntegrations, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
-type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi' | 'boolean'; options?: { value: string; label: string }[] };
-const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
+type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi' | 'bool' | 'boolean'; options?: { value: string; label: string }[] };
+const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'] as const;
 const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document'] as const;
 
 const KIND_FIELDS: Record<string, FieldDef[]> = {
@@ -17,6 +17,30 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'team_name', label: 'extint.team_name', type: 'text' },
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
     { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
+    { key: 'graph_enabled', label: 'extint.graph_enabled', type: 'bool' },
+    { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
+    { key: 'client_id', label: 'extint.client_id', type: 'text' },
+    { key: 'organizer_upn', label: 'extint.organizer_upn', type: 'text' },
+    { key: 'team_id', label: 'extint.team_id', type: 'text' },
+    { key: 'channel_id', label: 'extint.channel_id', type: 'text' },
+    { key: 'cloud', label: 'extint.cloud', type: 'select', options: [{ value: 'global', label: 'extint.cloud_global' }, { value: 'us_gov', label: 'extint.cloud_us_gov' }, { value: 'china', label: 'extint.cloud_china' }] },
+    { key: 'timezone', label: 'extint.timezone', type: 'text' },
+    { key: 'auto_create_meetings', label: 'extint.auto_create_meetings', type: 'bool' },
+    { key: 'sync_recording', label: 'extint.sync_recording', type: 'bool' },
+    { key: 'sync_transcript', label: 'extint.sync_transcript', type: 'bool' },
+    { key: 'apply_transcript_as_minutes', label: 'extint.apply_transcript_as_minutes', type: 'bool' },
+    { key: 'post_decisions', label: 'extint.post_decisions', type: 'bool' },
+    { key: 'post_minutes', label: 'extint.post_minutes', type: 'bool' },
+    { key: 'record_automatically', label: 'extint.record_automatically', type: 'bool' },
+    { key: 'allow_transcription', label: 'extint.allow_transcription', type: 'bool' },
+    { key: 'lobby_bypass', label: 'extint.lobby_bypass', type: 'select', options: ['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited'].map((v) => ({ value: v, label: `extint.lobby_${v}` })) },
+  ],
+  slack: [
+    { key: 'channel', label: 'extint.channel', type: 'text' },
+    { key: 'workspace_name', label: 'extint.workspace_name', type: 'text' },
+    { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
+    { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
+    { key: 'base_url', label: 'extint.base_url', type: 'text' },
   ],
   zoom: [
     { key: 'auth_mode', label: 'extint.zoom_auth_mode', type: 'select', options: [{ value: 'server_to_server', label: 'extint.zoom_s2s' }, { value: 'oauth', label: 'extint.zoom_oauth' }] },
@@ -45,10 +69,16 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const [enabled, setEnabled] = useState(item.enabled);
   const [config, setConfig] = useState<Record<string, unknown>>(item.config);
   const [secret, setSecret] = useState('');
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [securityToken, setSecurityToken] = useState('');
+  const [clientSecret, setClientSecret] = useState('');
   const [clearSecret, setClearSecret] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
   const fields = KIND_FIELDS[item.kind] ?? [];
-  const dirty = enabled !== item.enabled || JSON.stringify(config) !== JSON.stringify(item.config) || secret !== '' || clearSecret;
+  const teamsSecret = item.kind === 'teams' && (webhookUrl || securityToken || clientSecret)
+    ? JSON.stringify({ ...(webhookUrl ? { webhook_url: webhookUrl } : {}), ...(securityToken ? { security_token: securityToken } : {}), ...(clientSecret ? { client_secret: clientSecret } : {}) })
+    : secret;
+  const dirty = enabled !== item.enabled || JSON.stringify(config) !== JSON.stringify(item.config) || teamsSecret !== '' || clearSecret;
   const setField = (key: string, value: unknown) => setConfig((c) => ({ ...c, [key]: value }));
   return (
     <div className="rounded border border-border p-3" data-testid={`extint-card-${item.kind}`}>
@@ -76,6 +106,9 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
                 {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
               </select>
             )}
+            {f.type === 'bool' && (
+              <input type="checkbox" checked={config[f.key] === true} onChange={(e) => setField(f.key, e.target.checked)} aria-label={t(f.label)} />
+            )}
             {f.type === 'multi' && (
               <div className="flex flex-wrap gap-x-4 gap-y-1">
                 {(f.options ?? []).map((o) => {
@@ -97,9 +130,24 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             <span>{t(f.label)}</span>
           </label>
         ))}
+        {item.kind === 'teams' ? (
+          <>
+            {([['webhook_url', webhookUrl, setWebhookUrl], ['security_token', securityToken, setSecurityToken], ['client_secret', clientSecret, setClientSecret]] as const).map(([key, value, set]) => (
+              <label key={key} className="block text-sm">
+                <span className="mb-1 block font-medium">{t(`extint.${key}`)}</span>
+                <input className="input w-full" type="password" autoComplete="new-password" value={value}
+                  placeholder={item.has_secret ? t('extint.secret_kept') : t('extint.secret_placeholder')} onChange={(e) => set(e.target.value)} />
+              </label>
+            ))}
+          </>
+        ) : (
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.secret')}</span>
           <input className="input w-full" type="password" autoComplete="new-password" value={secret} placeholder={item.has_secret ? t('extint.secret_kept') : t('extint.secret_placeholder')} onChange={(e) => setSecret(e.target.value)} />
+        </label>
+        )}
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.secret')}</span>
           {item.has_secret && (
             <label className="mt-1 flex items-center gap-1 text-xs text-mute">
               <input type="checkbox" checked={clearSecret} onChange={(e) => setClearSecret(e.target.checked)} />
@@ -113,9 +161,9 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
       </div>
       {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} testid={`extint-save-${item.kind}`} onSubmit={async (reason) => {
-        await save.mutateAsync({ kind: item.kind, enabled, config, secret: secret || undefined, clear_secret: clearSecret || undefined, reason });
+        await save.mutateAsync({ kind: item.kind, enabled, config, secret: teamsSecret || undefined, clear_secret: clearSecret || undefined, reason });
         toast(t('settings.audited'));
-        setSecret('');
+        setSecret(''); setWebhookUrl(''); setSecurityToken(''); setClientSecret('');
         setClearSecret(false);
         setReasonOpen(false);
       }} />
@@ -128,6 +176,9 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   const toast = useToast();
   const list = useTeamsMessages();
   const notify = useTeamsNotify();
+  const testConnection = useTeamsTestConnection();
+  const dispatch = useTeamsDispatch();
+  const [testResult, setTestResult] = useState<string>('');
   const [event, setEvent] = useState<string>('task_created');
   const [entity, setEntity] = useState<string>('task');
   const [localId, setLocalId] = useState('');
@@ -173,6 +224,97 @@ function TeamsActivity({ ar }: { ar: boolean }) {
         toast(t('settings.audited'));
         setReasonOpen(false);
       }} />
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" className="btn text-sm" data-testid="extint-teams-test" disabled={testConnection.isPending}
+          onClick={() => testConnection.mutate({ reason: 'Teams connection test from settings.' }, {
+            onSuccess: (r) => setTestResult(`${r.ok ? t('extint.test_ok') : t('extint.test_failed')}: ${r.checks.map((c) => `${c.name}=${c.ok ? 'ok' : c.detail}`).join(' · ')}`),
+            onError: (e) => setTestResult(errText(e, t)),
+          })}>{t('extint.test_connection')}</button>
+        <button type="button" className="btn text-sm" data-testid="extint-teams-dispatch" disabled={dispatch.isPending}
+          onClick={() => dispatch.mutate({ reason: 'Dispatch queued Teams events from settings.' }, {
+            onSuccess: (r) => toast(`${t('extint.dispatch')}: ${r.messages_sent}/${r.messages_sent + r.messages_failed} · ${r.meetings_created}`),
+            onError: (e) => toast(errText(e, t)),
+          })}>{t('extint.dispatch')}</button>
+        {testResult && <span className="text-sm text-mute" data-testid="extint-teams-test-result">{testResult}</span>}
+      </div>
+      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
+      {list.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {list.data.items.map((m) => (
+            <li key={m.id} className="py-2 text-sm">
+              <span className="font-medium">{m.title}</span>
+              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+
+function SlackActivity({ ar }: { ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const list = useSlackMessages();
+  const notify = useSlackNotify();
+  const testConnection = useSlackTestConnection();
+  const [testResult, setTestResult] = useState('');
+  const [event, setEvent] = useState<string>('task_created');
+  const [entity, setEntity] = useState<string>('task');
+  const [localId, setLocalId] = useState('');
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  const [reasonOpen, setReasonOpen] = useState(false);
+  if (!list.data) return <QueryFallback queries={[list]} testid="slack-messages-loading" />;
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-slack">
+      <h3 className="font-semibold">{t('extint.kind_slack')}</h3>
+      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.event')}</span>
+          <select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
+            {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
+          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
+            {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
+          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
+          <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} required />
+        </label>
+        <label className="block text-sm sm:col-span-2">
+          <span className="mb-1 block font-medium">{t('extint.message_format')}</span>
+          <input className="input w-full" value={text} onChange={(e) => setText(e.target.value)} />
+        </label>
+        <div className="sm:col-span-2 flex justify-end">
+          <button className="btn btn-primary" type="submit" disabled={!title || notify.isPending}>{t('extint.send')}</button>
+        </div>
+      </form>
+      {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid="extint-slack-notify" onSubmit={async (reason) => {
+        await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, title, text: text || undefined, reason });
+        toast(t('settings.audited'));
+        setReasonOpen(false);
+      }} />
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" className="btn text-sm" data-testid="extint-slack-test" disabled={testConnection.isPending}
+          onClick={() => testConnection.mutate({ reason: 'Slack connection test from settings.' }, {
+            onSuccess: (r) => setTestResult(`${r.ok ? t('extint.test_ok') : t('extint.test_failed')}: ${r.checks.map((c) => `${c.name}=${c.ok ? 'ok' : c.detail}`).join(' · ')}`),
+            onError: (e) => setTestResult(errText(e, t)),
+          })}>{t('extint.test_connection')}</button>
+        {testResult && <span className="text-sm text-mute" data-testid="extint-slack-test-result">{testResult}</span>}
+      </div>
       <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
       {list.data.items.length === 0 ? (
         <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
@@ -277,6 +419,7 @@ function ZoomActivity({ ar }: { ar: boolean }) {
 function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
   if (kind === 'zoom') return <ZoomActivity ar={ar} />;
+  if (kind === 'slack') return <SlackActivity ar={ar} />;
   // __MORE_ACTIVITIES__
   return null;
 }

@@ -1248,6 +1248,86 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'posted'}::text, ${externalId}::text) AS r`);
   }
 
+  /**
+   * Connection test (activation criterion): a System Admin presses Test in Settings and the
+   * server proves the stored data against Slack itself - auth.test with the bot token, or a
+   * real test post through the incoming webhook. The attempt is a slack_messages row
+   * (event_type connection_test) marked sent/failed, so the result is audited and visible in
+   * the activity log; the secret and token are never returned.
+   */
+  async slackTestConnection(raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    const s = await this.setting('slack');
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off. A System Admin enables it in Settings first.' });
+    }
+    const env = this.secretEnvelope(s.secret);
+    const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
+    const botToken = typeof env.bot_token === 'string' ? env.bot_token : '';
+    if (!/^https:\/\/[^/\s]+/.test(webhookUrl) && !botToken) {
+      throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required.' }]);
+    }
+    const mode = botToken ? 'bot' : 'webhook';
+    const created = await this.door(Prisma.sql`SELECT slack_message_create(${JSON.stringify({
+      channel: s.config.channel, workspace_name: s.config.workspace_name,
+      event_type: 'connection_test', title: 'Connection test',
+      text: 'Connection test from Settings.', dedup_key: randomUUID(), payload: { mode },
+    })}::jsonb, ${b.reason}::text) AS r`);
+    let error: string | null = null;
+    let externalId: string | null = null;
+    let team: string | null = null;
+    if (botToken) {
+      const apiBase = (typeof s.config.base_url === 'string' ? s.config.base_url : 'https://slack.com/api').replace(/\/$/, '');
+      const url = `${apiBase}/auth.test`;
+      const bad = await checkWebhookUrl(url);
+      if (bad) error = `provider URL refused: ${bad}`;
+      else {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
+            body: '{}',
+            signal: AbortSignal.timeout(10_000),
+            redirect: 'error',
+          });
+          const data = (await res.json().catch(() => ({}))) as Json;
+          if (!res.ok || data.ok !== true) error = `provider answered ${res.status}`;
+          else {
+            externalId = typeof data.team_id === 'string' ? data.team_id : null;
+            team = typeof data.team === 'string' ? data.team : null;
+          }
+        } catch {
+          error = 'provider request failed';
+        }
+      }
+    } else {
+      const bad = await checkWebhookUrl(webhookUrl);
+      if (bad) error = `provider URL refused: ${bad}`;
+      else {
+        try {
+          const res = await fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(this.slackBlocks(s.config, {
+              event_type: 'connection_test', title: 'Connection test', text: 'Connection test from Settings.',
+            })),
+            signal: AbortSignal.timeout(10_000),
+            redirect: 'error',
+          });
+          if (!res.ok) error = `provider answered ${res.status}`;
+        } catch {
+          error = 'provider request failed';
+        }
+      }
+    }
+    await this.door(Prisma.sql`SELECT slack_message_mark(${created.id as string}::uuid,
+      ${error ? 'failed' : 'sent'}::text, ${error ?? 'connection test ok'}::text, ${externalId}::text) AS r`);
+    return {
+      ok: error === null, mode, message_id: created.id, team,
+      checks: [{ name: mode === 'bot' ? 'auth.test' : 'webhook_post', ok: error === null, detail: error ?? 'ok' }],
+    };
+  }
+
   async slackMessages(): Promise<Json> {
     return this.door(Prisma.sql`SELECT slack_messages_json() AS r`);
   }
