@@ -82196,7 +82196,7 @@ components:
       type: object
       required: [enabled, state, settings, verified_at, counts, last_sent_at, last_error]
       properties:
-        enabled: { type: boolean, description: 'SMTP_HOST is set.' }
+        enabled: { type: boolean, description: 'SMTP is entered and switched on in Settings (migration 12412); no server-environment fallback.' }
         state: { type: string, enum: [disabled, unverified, verified, failing], description: '`verified` only after a test mail went out with the current settings; `failing` when a mail was given up in the last 24 hours.' }
         settings:
           oneOf:

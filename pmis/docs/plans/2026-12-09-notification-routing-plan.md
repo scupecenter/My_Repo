@@ -7,8 +7,8 @@ Owner decision needed (Ahmed). This is the "user plan" the master-list row asks 
 | Channel | What it carries | Who gets it | Switch |
 | --- | --- | --- | --- |
 | In-app bell | Full title + body + link | Everyone, per module and region visibility | Always on |
-| Mail (SMTP) | Full text, per kind in `mail.notification_kinds` | People with a valid address; System Admin kinds for security | Off until `SMTP_HOST` + `SMTP_FROM`; per-kind list |
-| Web push | A wake-up only: "you have something new", no text | Own browsers, per person opt-in (Profile) | Off until the VAPID keys; Firebase + Supabase registrations (9496) |
+| Mail (SMTP) | Full text, per kind in `mail.notification_kinds` | People with a valid address; System Admin kinds for security | Off until SMTP is entered and switched on in Settings (12412, no server environment); per-kind list |
+| Web push | A wake-up only: "you have something new", no text | Own browsers, per person opt-in (Profile) | Off until the VAPID keys are entered and switched on in Settings (12412); Firebase + Supabase are registration status only (9496) |
 
 ## The questions for Ahmed
 
@@ -20,4 +20,4 @@ Owner decision needed (Ahmed). This is the "user plan" the master-list row asks 
 
 ## When answered
 
-Each answer lands as a settings option (off by default, audited, EN+AR), the routing table moves from this plan into `docs/spec/`, and the server-side credentials step (out of scope for 9496) is scheduled.
+Each answer lands as a settings option (off by default, audited, EN+AR), the routing table moves from this plan into `docs/spec/`, and no server-side credentials step is needed: SMTP/VAPID are entered in Settings only.

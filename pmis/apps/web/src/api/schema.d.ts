@@ -64454,7 +64454,7 @@ export interface components {
             version?: number;
         };
         MailStatus: {
-            /** @description SMTP_HOST is set. */
+            /** @description SMTP is entered and switched on in Settings (migration 12412); no server-environment fallback. */
             enabled: boolean;
             /**
              * @description `verified` only after a test mail went out with the current settings; `failing` when a mail was given up in the last 24 hours.
