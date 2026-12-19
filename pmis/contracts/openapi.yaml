@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12308
+  version: 0.15.9984
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.9983 (2026-12-18, migration 9983, mirror `db/sql/9983_m365_files_sharepoint_onedrive.sql`; renumbered from 12317 so it sorts after the external-integrations, Connect, job-registry and data-reset objects it binds in lexicographic migration order): SharePoint and OneDrive files through Microsoft Graph. Additive, off by default, admin-activated. Under `/settings/integrations/external/{kind}/files` (`kind` sharepoint or onedrive; System Admin, reason on writes, audited): connection `test` and `status`, `items` list/get/rename-move/delete, `folders`, `upload`, `download`, `copy`, `permissions` and `invite` and `share-link`, record `links`, the decision-document link and its queue, delegated `oauth/start|callback`, and the `events` log. Forced-RLS event and link tables, definer doors only.
+    - 0.15.9984 (2026-12-18, migration 9984, mirror `db/sql/9984_m365_files_sharepoint_onedrive.sql`; renumbered from 12317, then from 9983 (pmo_pack_versions_registry_guard on main), so it sorts after the external-integrations, Connect, job-registry and data-reset objects it binds in lexicographic migration order): SharePoint and OneDrive files through Microsoft Graph. Additive, off by default, admin-activated. Under `/settings/integrations/external/{kind}/files` (`kind` sharepoint or onedrive; System Admin, reason on writes, audited): connection `test` and `status`, `items` list/get/rename-move/delete, `folders`, `upload`, `download`, `copy`, `permissions` and `invite` and `share-link`, record `links`, the decision-document link and its queue, delegated `oauth/start|callback`, and the `events` log. Forced-RLS event and link tables, definer doors only.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
@@ -3526,7 +3526,7 @@ paths:
       operationId: testM365FilesConnection
       summary: Test the SharePoint/OneDrive connection now (reason, audited)
       description: |
-        0.15.9983. System Admin. `kind` is `sharepoint` or `onedrive`, off until an admin enables and configures it; the outcome is recorded. `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. `kind` is `sharepoint` or `onedrive`, off until an admin enables and configures it; the outcome is recorded. `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       requestBody:
@@ -3559,7 +3559,7 @@ paths:
       operationId: getM365FilesStatus
       summary: The SharePoint/OneDrive connection status
       description: |
-        0.15.9983. System Admin. `Cache-Control: no-store`.
+        0.15.9984. System Admin. `Cache-Control: no-store`.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       responses:
@@ -3577,7 +3577,7 @@ paths:
       operationId: listM365FilesItems
       summary: List files and folders of the configured drive or site
       description: |
-        0.15.9983. System Admin. Optional `path` or `parent_item_id`; `Cache-Control: no-store`.
+        0.15.9984. System Admin. Optional `path` or `parent_item_id`; `Cache-Control: no-store`.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       - {name: path, in: query, required: false, schema: {type: string, maxLength: 500}}
@@ -3598,7 +3598,7 @@ paths:
       operationId: getM365FilesItem
       summary: One file or folder item
       description: |
-        0.15.9983. System Admin. 404 `not_found` for an unknown item. `Cache-Control: no-store`.
+        0.15.9984. System Admin. 404 `not_found` for an unknown item. `Cache-Control: no-store`.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
@@ -3617,7 +3617,7 @@ paths:
       operationId: patchM365FilesItem
       summary: Rename or move one item (reason, audited)
       description: |
-        0.15.9983. System Admin. A new `name` or a target `parent_item_id` is required; `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. A new `name` or a target `parent_item_id` is required; `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
@@ -3658,7 +3658,7 @@ paths:
       operationId: deleteM365FilesItem
       summary: Delete one item (reason, audited)
       description: |
-        0.15.9983. System Admin. `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
@@ -3692,7 +3692,7 @@ paths:
       operationId: createM365FilesFolder
       summary: Create a folder (reason, audited)
       description: |
-        0.15.9983. System Admin. `name` without path characters, optional `parent_path` or `parent_item_id`; `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. `name` without path characters, optional `parent_path` or `parent_item_id`; `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       requestBody:
@@ -3737,7 +3737,7 @@ paths:
       operationId: uploadM365FilesItem
       summary: Upload a file (reason, audited)
       description: |
-        0.15.9983. System Admin. `name` and base64 `content_base64`, optional folder, content type, conflict behaviour and entity link; `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. `name` and base64 `content_base64`, optional folder, content type, conflict behaviour and entity link; `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       requestBody:
@@ -3811,7 +3811,7 @@ paths:
       operationId: downloadM365FilesItem
       summary: The download URL of one item
       description: |
-        0.15.9983. System Admin. 404 `not_found` for an unknown item. `Cache-Control: no-store`.
+        0.15.9984. System Admin. 404 `not_found` for an unknown item. `Cache-Control: no-store`.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
@@ -3831,7 +3831,7 @@ paths:
       operationId: copyM365FilesItem
       summary: Copy one item to a folder (reason, audited)
       description: |
-        0.15.9983. System Admin. Optional target folder and `new_name`; the Graph copy is polled to completion. `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. Optional target folder and `new_name`; the Graph copy is polled to completion. `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
@@ -3876,7 +3876,7 @@ paths:
       operationId: listM365FilesPermissions
       summary: The permissions of one item
       description: |
-        0.15.9983. System Admin. `Cache-Control: no-store`.
+        0.15.9984. System Admin. `Cache-Control: no-store`.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
@@ -3896,7 +3896,7 @@ paths:
       operationId: inviteM365FilesItem
       summary: Invite people to one item (reason, audited)
       description: |
-        0.15.9983. System Admin. `recipients` (1 to 50 emails), `roles` read/write, sign-in and invitation switches, optional message; `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. `recipients` (1 to 50 emails), `roles` read/write, sign-in and invitation switches, optional message; `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
@@ -3957,7 +3957,7 @@ paths:
       operationId: shareLinkM365FilesItem
       summary: Create a sharing link for one item (reason, audited)
       description: |
-        0.15.9983. System Admin. Optional `type` (view, edit or embed), `scope` (anonymous, organization or users), `password` and `expiration`; `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. Optional `type` (view, edit or embed), `scope` (anonymous, organization or users), `password` and `expiration`; `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
@@ -4010,7 +4010,7 @@ paths:
       operationId: deleteM365FilesPermission
       summary: Remove one permission from an item (reason, audited)
       description: |
-        0.15.9983. System Admin. `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
@@ -4045,7 +4045,7 @@ paths:
       operationId: listM365FilesLinks
       summary: The record links of this file integration
       description: |
-        0.15.9983. System Admin. `Cache-Control: no-store`.
+        0.15.9984. System Admin. `Cache-Control: no-store`.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       responses:
@@ -4062,7 +4062,7 @@ paths:
       operationId: linkM365FilesItem
       summary: Link a file item to a local record (reason, audited)
       description: |
-        0.15.9983. System Admin. `entity_type`, `local_id` and `item_id`, optional `relation`; `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. `entity_type`, `local_id` and `item_id`, optional `relation`; `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       requestBody:
@@ -4121,7 +4121,7 @@ paths:
       operationId: unlinkM365FilesItem
       summary: Remove one record link (reason, audited)
       description: |
-        0.15.9983. System Admin. `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       - {name: linkId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -4155,7 +4155,7 @@ paths:
       operationId: linkM365DecisionDocument
       summary: Upload and link the decision document (reason, audited)
       description: |
-        0.15.9983. System Admin. Optional `file_name`; `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. Optional `file_name`; `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       - {name: decisionId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -4193,7 +4193,7 @@ paths:
       operationId: processM365DecisionQueue
       summary: Process the decision-document queue now (reason, audited)
       description: |
-        0.15.9983. System Admin. The automatic m365_files worker is the normal path; this is the manual override. `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. The automatic m365_files worker is the normal path; this is the manual override. `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       requestBody:
@@ -4226,7 +4226,7 @@ paths:
       operationId: startM365FilesOauth
       summary: Start delegated Microsoft Graph OAuth (reason, audited)
       description: |
-        0.15.9983. System Admin. Answers the authorize URL; `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. Answers the authorize URL; `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       requestBody:
@@ -4259,7 +4259,7 @@ paths:
       operationId: callbackM365FilesOauth
       summary: Complete delegated Microsoft Graph OAuth (reason, audited)
       description: |
-        0.15.9983. System Admin. The `code` and single-use `state` from the provider redirect; tokens are stored encrypted, never returned. `reason` 3 to 1000 characters.
+        0.15.9984. System Admin. The `code` and single-use `state` from the provider redirect; tokens are stored encrypted, never returned. `reason` 3 to 1000 characters.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       requestBody:
@@ -4302,7 +4302,7 @@ paths:
       operationId: listM365FilesEvents
       summary: The file event log of this integration
       description: |
-        0.15.9983. System Admin. `Cache-Control: no-store`.
+        0.15.9984. System Admin. `Cache-Control: no-store`.
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
       responses:

@@ -1,6 +1,6 @@
 # Workspace: Handover to the implementation developer
 
-> **SharePoint / OneDrive files (2026-12-18, migration 9983, contract 0.15.9983):** Microsoft Graph files on the external-integrations framework, activation-only (off by default): connection test/status, items, folders, upload, download, copy/move/rename/delete, permissions, invites, sharing links, record links, decision-document link with its automatic queue, delegated OAuth, event log; forced-RLS tables, definer doors. Tests `m365-files.test.ts`. Operational acceptance needs the customer's tenant/app consent at activation.
+> **SharePoint / OneDrive files (2026-12-18, migration 9984, contract 0.15.9984):** Microsoft Graph files on the external-integrations framework, activation-only (off by default): connection test/status, items, folders, upload, download, copy/move/rename/delete, permissions, invites, sharing links, record links, decision-document link with its automatic queue, delegated OAuth, event log; forced-RLS tables, definer doors. Tests `m365-files.test.ts`. Operational acceptance needs the customer's tenant/app consent at activation.
 >
 > **Engine F (2026-12-12, migration 9920, contract 0.15.9920):** one approval decision record/inbox over the quorum tables (9120), quorum hook in wf_complete_hw/wf_reject, consumer ticks registered once in job_registry/job-gate, cal_* wrappers, entity_lock_state/guard, one ETag convention. OFF by default (approvals.engine). Spec: `docs/specs/engine-f-state-time-locks.md`.
 
