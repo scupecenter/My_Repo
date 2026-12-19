@@ -169,5 +169,11 @@ describe('PMO unification attendance and timesheets (9490)', () => {
     const cleared = await api.call('post', '/admin/attendance/linkage', { kind: 'attendance', id: f.entryA });
     expect(cleared.status).toBe(200);
     expect(cleared.body.linkage.project_ref).toBeNull();
+    // Direct partial writes bypassing the door are refused by CHECK on both tables (23514):
+    // a due date alone, and a project + due date alone, are partial linkage, not all-or-none.
+    await expect(db.query('UPDATE attendance_entries SET due_date = $2 WHERE id = $1', [f.entryA, DAY]))
+      .rejects.toMatchObject({ code: '23514' });
+    await expect(db.query('UPDATE timesheet_weeks SET project_ref = $2, due_date = $3 WHERE id = $1', [f.weekA, f.projectA, DAY]))
+      .rejects.toMatchObject({ code: '23514' });
   });
 });

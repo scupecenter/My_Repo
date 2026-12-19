@@ -59,17 +59,19 @@ CREATE INDEX IF NOT EXISTS timesheet_weeks_pmo_project_ref_idx ON public.timeshe
 ALTER TABLE public.attendance_entries DROP CONSTRAINT IF EXISTS attendance_entries_pmo_linkage_complete;
 ALTER TABLE public.attendance_entries ADD CONSTRAINT attendance_entries_pmo_linkage_complete CHECK (
   (project_ref IS NULL AND plan_item_ref IS NULL AND pmo_request_ref IS NULL AND responsible_ref IS NULL AND due_date IS NULL)
-  OR (project_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-      AND plan_item_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-      AND responsible_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+  OR (project_ref IS NOT NULL AND project_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      AND plan_item_ref IS NOT NULL AND plan_item_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      AND responsible_ref IS NOT NULL AND responsible_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      AND pmo_request_ref IS NOT NULL
       AND char_length(btrim(pmo_request_ref)) BETWEEN 3 AND 200
       AND due_date IS NOT NULL));
 ALTER TABLE public.timesheet_weeks DROP CONSTRAINT IF EXISTS timesheet_weeks_pmo_linkage_complete;
 ALTER TABLE public.timesheet_weeks ADD CONSTRAINT timesheet_weeks_pmo_linkage_complete CHECK (
   (project_ref IS NULL AND plan_item_ref IS NULL AND pmo_request_ref IS NULL AND responsible_ref IS NULL AND due_date IS NULL)
-  OR (project_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-      AND plan_item_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-      AND responsible_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+  OR (project_ref IS NOT NULL AND project_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      AND plan_item_ref IS NOT NULL AND plan_item_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      AND responsible_ref IS NOT NULL AND responsible_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      AND pmo_request_ref IS NOT NULL
       AND char_length(btrim(pmo_request_ref)) BETWEEN 3 AND 200
       AND due_date IS NOT NULL));
 
