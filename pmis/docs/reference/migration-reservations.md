@@ -55,6 +55,7 @@ migrations are documented exceptions below, not renames.
 
 | Number | Migration | Owner |
 | --- | --- | --- |
+| 12612 | pmo_unification_procurement | #3028 (PMO register unification, Master decision 397, procurement register) |
 | 9610 | ai_stack_force_rls | main |
 | 9611 | no_site_caps | main |
 | 9612 | pmo_demand_intake_scoring | #3863 |
