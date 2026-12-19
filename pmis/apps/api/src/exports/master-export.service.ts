@@ -117,7 +117,6 @@ const letterCode = (letter: string) => `m_${letter.toLowerCase()}`;
  * temporary file with the Excel gateway streaming writer (master-layout, item 9) and stores it in object storage, encrypted. The caller downloads it for 7 days. Start, completion and
  * every download are audited with the parts, the filters and the row counts.
  */
-@Injectable()
 /** Who a finished scheduled export is delivered to (FT-16, migration 4251): the owner mail when `mail` is on, plus the schedule's delivery list. */
 export interface ExportNotify {
   name: string;
@@ -131,6 +130,7 @@ export interface ExportNotify {
   push?: boolean;
 }
 
+@Injectable()
 export class MasterExportService extends ExportJobService {
   constructor(
     db: DbService,

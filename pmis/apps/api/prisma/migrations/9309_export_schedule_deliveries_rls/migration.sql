@@ -14,11 +14,12 @@ BEGIN
   END IF;
 END $$;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.export_schedule_deliveries FROM sham_app, pmis_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.export_schedule_deliveries FROM sham_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.export_schedule_deliveries FROM pmis_app;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      REVOKE ALL ON public.export_schedule_deliveries FROM sham_app;
-    END IF;
   END IF;
 END $$;
 
