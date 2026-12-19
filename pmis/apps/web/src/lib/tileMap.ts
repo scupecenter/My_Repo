@@ -2,8 +2,8 @@
  * Web Mercator maths for the tile map (field mode phase 2, 0412). No dependency: the map draws square 256 px tiles from a same-origin URL template and
  * puts the sites on top as pins. Everything here is pure so it can be tested without a browser.
  */
-export const TILE = 256;
-export const MAX_LAT = 85.0511287798;
+const TILE = 256;
+const MAX_LAT = 85.0511287798;
 
 export interface View { lat: number; lon: number; zoom: number }
 export interface Size { width: number; height: number }

@@ -24,8 +24,7 @@ export function googleBad(g: G): boolean {
 
 /**
  * Settings > Screens > Map > Google Maps (MAPS-GOOGLE-PROVIDER, migration 8900): Google Maps as a second provider beside the local OpenStreetMap tiles. Both can be on at the same
- * time; the map screen lets the person pick the base. Off by default. The API key is NOT entered here: the owner puts it in the server environment (GOOGLE_MAPS_API_KEY) through a
- * private link, so it is never in the app, the database or a browser. Part of the same guarded setting as the rest of the map section (one reason, one audit row).
+ * time; the map screen lets the person pick the base. Off by default. The API key is entered in the map settings above and stored sealed in the database (write-only, never returned); no server-environment key is used. Part of the same guarded setting as the rest of the map section (one reason, one audit row).
  */
 export function GoogleMapsSettings({ v, setV, can, errs }: { v: UiMap; setV: (m: UiMap) => void; can: boolean; errs: Record<string, string> }) {
   const { t } = useTranslation();
