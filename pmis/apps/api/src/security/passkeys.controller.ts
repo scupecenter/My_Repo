@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { PasskeyItem, PasskeyService, PasskeySettingDto } from './passkeys.service';
+import { PasskeyItem, PasskeyService, PasskeySettingDto } from '../auth/passkeys.service';
 
 /** Contract `settings` and `me` (0.15.194, migration 0294): the passkey setting (System Admin writes), the account holder's own passkeys, and the admin recovery. */
 @Controller('settings/passkeys')

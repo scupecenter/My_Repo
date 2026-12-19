@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authenticationOptions, registrationOptions, userHandleOf } from '../src/security/webauthn';
+import { authenticationOptions, registrationOptions, userHandleOf } from '../src/auth/webauthn';
 
 const rp = { rpId: 'example.test', rpName: 'Test', origins: ['https://example.test'] };
 const uid = '11111111-2222-3333-4444-555555555555';

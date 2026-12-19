@@ -4,32 +4,15 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../platform/db-door';
+import type { VerificationState, WikiHistoryRow, WikiPageDto, WikiSiteRef } from './wiki.types';
 
-export type VerificationState = 'verified' | 'due_soon' | 'overdue' | 'unverified';
-
-export interface WikiSiteRef { id: string; site_code: string; name: string }
-export interface WikiHistoryRow {
-  version: number; title: string;
-  changed_by: { id: string; display_name: string; employee_id: string | null } | null;
-  changed_at: string;
-}
-
-export interface WikiPageDto {
-  id: string; parent_id: string | null; team: string; title: string; slug: string;
-  body: unknown; body_text: string;
-  owner: { id: string; display_name: string } | null;
-  last_verified_at: string | null; verified_by: string | null; reverify_days: number;
-  verification_state: VerificationState; due_at: string;
-  version: number; created_by: string | null; created_at: string; updated_at: string;
-  sites: WikiSiteRef[];
-  history?: WikiHistoryRow[];
-}
+export type { WikiHistoryRow, WikiPageDto, WikiSiteRef };
 
 export interface WikiSettingsDto {
   enabled: boolean;
@@ -93,19 +76,11 @@ const COLS = Prisma.sql`w.id::text AS id, w.parent_id::text AS parent_id, w.team
  * section and sets the page size in Settings > Documents > Pages (reason, step-up, If-Match, audited).
  */
 @Injectable()
-export class WikiService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class WikiService extends DoorService {
+  constructor(db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {
+    super(db);
   }
+
 
   /** The sites among ids the caller can see: region security of the Sites view applies (null regions = all). */
   private async visibleSites(ids: string[]): Promise<WikiSiteRef[]> {
