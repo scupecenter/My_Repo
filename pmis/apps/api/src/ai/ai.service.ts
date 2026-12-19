@@ -404,6 +404,18 @@ export class AiService {
     return estimate;
   }
 
+  /** PLAN14-10 pre-flight: once the durable daily cost cap is already spent, an AI-door question is
+   * refused before any record is read or any model call starts; the exact estimate still binds at
+   * call time in hardCostGateAll. No cap configured (0) never blocks here. */
+  async assertCostHeadroom(): Promise<void> {
+    const platform = await this.platformSettings();
+    const limit = platform.limits.max_cost_per_day;
+    if (limit <= 0) return;
+    const { spent } = await aiCostSpentToday(this.db);
+    if (spent >= limit)
+      throw new ProblemException(429, "rate_limited", { detail: "AI daily cost hard cap is reached; the question was not read or run." });
+  }
+
   /** Stamps the settled estimated cost on the call's audit row (the durable ledger, 99987). */
   private async recordCallCost(callId: string, cost: number): Promise<void> {
     if (cost > 0) await this.db.tx.$executeRaw(Prisma.sql`SELECT public.ai_call_cost_set(${callId}::uuid, ${cost}::numeric)`);

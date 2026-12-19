@@ -279,6 +279,8 @@ export class AiAskService {
     const askFeatures = await this.askGate();
     assertQuestionWithinCap(askFeatures, b.question);
     await this.checkDailyCap(askFeatures);
+    // PLAN14-10: over the daily cost cap, nothing is read and nothing runs on the AI door.
+    await this.ai.assertCostHeadroom();
     const tuning = await this.ai.askSettings();
     const mem = await this.memoryCfg();
     let session: AskSession | null = null;
