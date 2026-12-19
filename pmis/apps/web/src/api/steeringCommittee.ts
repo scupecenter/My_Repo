@@ -93,8 +93,40 @@ export interface SteeringSubmission {
   votes: SteeringVote[]; decisions: SteeringDecision[];
   events: Array<{ event: string; actor_id: string | null; detail: Record<string, unknown>; created_at: string }>;
 }
+export interface SteeringReport {
+  submissions_total: number; by_stage: Record<string, number>;
+  by_kind: Record<string, number>; decisions_total: number;
+  by_outcome: Record<string, number>; actions_open: number;
+  actions_overdue: number; actions_escalated: number; actions_closed: number;
+  ack_overdue: number;
+  risk_escalations: Array<{ submission_id: string; title: string; kind: string;
+    project_code: string | null; stage: string; escalated_level: number;
+    risks_summary: string; due_at: string | null; link: string }>;
+  decision_follow_up: Array<{ action_id: string; kind: string; title: string;
+    owner_id: string; due_at: string; status: string; overdue: boolean;
+    escalation_level: number; decision_id: string; outcome: string;
+    submission_id: string; submission_title: string;
+    project_code: string | null; link: string }>;
+}
+export interface SteeringReport {
+  submissions_total: number; by_stage: Record<string, number>;
+  by_kind: Record<string, number>; decisions_total: number;
+  by_outcome: Record<string, number>; actions_open: number;
+  actions_overdue: number; actions_escalated: number; actions_closed: number;
+  ack_overdue: number;
+  risk_escalations: Array<{ submission_id: string; title: string; kind: string;
+    project_code: string | null; stage: string; escalated_level: number;
+    risks_summary: string; due_at: string | null; link: string }>;
+  decision_follow_up: Array<{ action_id: string; kind: string; title: string;
+    owner_id: string; due_at: string; status: string; overdue: boolean;
+    escalation_level: number; decision_id: string; outcome: string;
+    submission_id: string; submission_title: string;
+    project_code: string | null; link: string }>;
+}
 interface SteeringScreen {
   generated_at: string; settings: Record<string, unknown>;
+  report?: SteeringReport;
+  report?: SteeringReport;
   settings_sources?: Record<string, { layer: string }>;
   selected_submission_id?: string | null;
   committees: SteeringCommitteeRow[]; submissions: SteeringSubmission[];

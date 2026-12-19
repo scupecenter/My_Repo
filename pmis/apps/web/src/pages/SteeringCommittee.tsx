@@ -91,6 +91,88 @@ export function SteeringCommittee() {
         </button>
       </div>
 
+      {d.report && (
+        <section className="card p-4" data-testid="steering-report">
+          <h2 className="font-semibold">{L('Committee report, risk escalations and decision follow-up', 'تقرير اللجنة وتصعيد المخاطر ومتابعة القرارات')}</h2>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <span className="chip">{L('Submissions', 'الملفات')}: {d.report.submissions_total}</span>
+            <span className="chip">{L('At committee', 'لدى اللجنة')}: {d.report.by_stage.committee ?? 0}</span>
+            <span className="chip">{L('Decisions', 'القرارات')}: {d.report.decisions_total}</span>
+            <span className="chip">{L('Approved', 'معتمد')}: {(d.report.by_outcome.approved ?? 0) + (d.report.by_outcome.approved_with_conditions ?? 0)}</span>
+            <span className="chip">{L('Open follow-up', 'متابعة مفتوحة')}: {d.report.actions_open}</span>
+            <span className="chip">{L('Overdue', 'متأخر')}: {d.report.actions_overdue}</span>
+            <span className="chip">{L('Escalated', 'مصعّد')}: {d.report.actions_escalated}</span>
+            <span className="chip">{L('Closed', 'مغلق')}: {d.report.actions_closed}</span>
+            <span className="chip">{L('Acknowledgement overdue', 'إقرار متأخر')}: {d.report.ack_overdue}</span>
+          </div>
+          <h3 className="mt-3 font-semibold">{L('Risk escalations', 'تصعيد المخاطر')} ({d.report.risk_escalations.length})</h3>
+          {!d.report.risk_escalations.length && <p className="text-sm">{L('No escalated risks.', 'لا مخاطر مصعّدة.')}</p>}
+          <ul className="mt-1 space-y-1 text-sm">
+            {d.report.risk_escalations.map((r) => (
+              <li key={r.submission_id}>
+                <button type="button" className="btn" onClick={() => setSelId(r.submission_id)}>{r.title}</button>
+                {' · '}{r.kind}{' · '}{r.stage}
+                {r.project_code ? ` · ${r.project_code}` : ''}
+                {r.escalated_level > 0 && <span className="chip">{L('escalated', 'مصعّد')} {r.escalated_level}</span>}
+                {r.risks_summary ? ` — ${r.risks_summary}` : ''}
+              </li>))}
+          </ul>
+          <h3 className="mt-3 font-semibold">{L('Decision follow-up', 'متابعة القرارات')} ({d.report.decision_follow_up.length})</h3>
+          {!d.report.decision_follow_up.length && <p className="text-sm">{L('No open decision follow-up.', 'لا متابعة قرارات مفتوحة.')}</p>}
+          <ul className="mt-1 space-y-1 text-sm">
+            {d.report.decision_follow_up.map((a) => (
+              <li key={a.action_id}>
+                <button type="button" className="btn" onClick={() => setSelId(a.submission_id)}>{a.title}</button>
+                {' · '}{a.submission_title}{' · '}{a.outcome}{' · '}{a.status}
+                {' · '}{L('due', 'الاستحقاق')} {a.due_at.slice(0, 10)}
+                {a.overdue && <span className="chip">{L('overdue', 'متأخر')}</span>}
+                {a.escalation_level > 0 && <span className="chip">{L('escalated', 'مصعّد')} {a.escalation_level}</span>}
+              </li>))}
+          </ul>
+        </section>
+      )}
+
+      {d.report && (
+        <section className="card p-4" data-testid="steering-report">
+          <h2 className="font-semibold">{L('Committee report, risk escalations and decision follow-up', 'تقرير اللجنة وتصعيد المخاطر ومتابعة القرارات')}</h2>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <span className="chip">{L('Submissions', 'الملفات')}: {d.report.submissions_total}</span>
+            <span className="chip">{L('At committee', 'لدى اللجنة')}: {d.report.by_stage.committee ?? 0}</span>
+            <span className="chip">{L('Decisions', 'القرارات')}: {d.report.decisions_total}</span>
+            <span className="chip">{L('Approved', 'معتمد')}: {(d.report.by_outcome.approved ?? 0) + (d.report.by_outcome.approved_with_conditions ?? 0)}</span>
+            <span className="chip">{L('Open follow-up', 'متابعة مفتوحة')}: {d.report.actions_open}</span>
+            <span className="chip">{L('Overdue', 'متأخر')}: {d.report.actions_overdue}</span>
+            <span className="chip">{L('Escalated', 'مصعّد')}: {d.report.actions_escalated}</span>
+            <span className="chip">{L('Closed', 'مغلق')}: {d.report.actions_closed}</span>
+            <span className="chip">{L('Acknowledgement overdue', 'إقرار متأخر')}: {d.report.ack_overdue}</span>
+          </div>
+          <h3 className="mt-3 font-semibold">{L('Risk escalations', 'تصعيد المخاطر')} ({d.report.risk_escalations.length})</h3>
+          {!d.report.risk_escalations.length && <p className="text-sm">{L('No escalated risks.', 'لا مخاطر مصعّدة.')}</p>}
+          <ul className="mt-1 space-y-1 text-sm">
+            {d.report.risk_escalations.map((r) => (
+              <li key={r.submission_id}>
+                <button type="button" className="btn" onClick={() => setSelId(r.submission_id)}>{r.title}</button>
+                {' · '}{r.kind}{' · '}{r.stage}
+                {r.project_code ? ` · ${r.project_code}` : ''}
+                {r.escalated_level > 0 && <span className="chip">{L('escalated', 'مصعّد')} {r.escalated_level}</span>}
+                {r.risks_summary ? ` — ${r.risks_summary}` : ''}
+              </li>))}
+          </ul>
+          <h3 className="mt-3 font-semibold">{L('Decision follow-up', 'متابعة القرارات')} ({d.report.decision_follow_up.length})</h3>
+          {!d.report.decision_follow_up.length && <p className="text-sm">{L('No open decision follow-up.', 'لا متابعة قرارات مفتوحة.')}</p>}
+          <ul className="mt-1 space-y-1 text-sm">
+            {d.report.decision_follow_up.map((a) => (
+              <li key={a.action_id}>
+                <button type="button" className="btn" onClick={() => setSelId(a.submission_id)}>{a.title}</button>
+                {' · '}{a.submission_title}{' · '}{a.outcome}{' · '}{a.status}
+                {' · '}{L('due', 'الاستحقاق')} {a.due_at.slice(0, 10)}
+                {a.overdue && <span className="chip">{L('overdue', 'متأخر')}</span>}
+                {a.escalation_level > 0 && <span className="chip">{L('escalated', 'مصعّد')} {a.escalation_level}</span>}
+              </li>))}
+          </ul>
+        </section>
+      )}
+
       <section className="card p-4" data-testid="steering-members">
         <h2 className="font-semibold">{committee ? (ar && committee.name_ar ? committee.name_ar : committee.name_en) : L('No committee yet', 'لا لجنة بعد')}</h2>
         {!committee && <EmptyState title={L('No committee yet — create and activate it in the setup form below (chair, members, sponsor, PMO secretary, presenter, observers).',

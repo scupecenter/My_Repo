@@ -696,6 +696,150 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN jsonb_build_object(
     'generated_at', now(), 'selected_submission_id', p_submission,
+    -- DIRECT-ACT-27: live steering report, risk-escalation queue and decision
+    -- follow-up register, computed from the same submissions/decisions/actions
+    -- the actor may see (steering_can_see); no parallel register, no stored
+    -- counters, and a selected submission never narrows the report.
+    'report', jsonb_build_object(
+      'submissions_total', (SELECT count(*) FROM public.steering_submissions s
+        WHERE public.steering_can_see(s, a)),
+      'by_stage', coalesce((SELECT jsonb_object_agg(stage, n) FROM (
+          SELECT s.stage, count(*) AS n FROM public.steering_submissions s
+           WHERE public.steering_can_see(s, a) GROUP BY s.stage) x), '{}'::jsonb),
+      'by_kind', coalesce((SELECT jsonb_object_agg(kind, n) FROM (
+          SELECT s.kind, count(*) AS n FROM public.steering_submissions s
+           WHERE public.steering_can_see(s, a) GROUP BY s.kind) x), '{}'::jsonb),
+      'decisions_total', (SELECT count(*) FROM public.steering_decisions d
+        JOIN public.steering_submissions s ON s.id = d.submission_id
+        WHERE public.steering_can_see(s, a)),
+      'by_outcome', coalesce((SELECT jsonb_object_agg(outcome, n) FROM (
+          SELECT d.outcome, count(*) AS n FROM public.steering_decisions d
+          JOIN public.steering_submissions s ON s.id = d.submission_id
+           WHERE public.steering_can_see(s, a) GROUP BY d.outcome) x), '{}'::jsonb),
+      'actions_open', (SELECT count(*) FROM public.steering_actions ac
+        JOIN public.steering_decisions d ON d.id = ac.decision_id
+        JOIN public.steering_submissions s ON s.id = d.submission_id
+        WHERE public.steering_can_see(s, a) AND ac.status = 'open'),
+      'actions_overdue', (SELECT count(*) FROM public.steering_actions ac
+        JOIN public.steering_decisions d ON d.id = ac.decision_id
+        JOIN public.steering_submissions s ON s.id = d.submission_id
+        WHERE public.steering_can_see(s, a)
+          AND (ac.status = 'overdue' OR (ac.status = 'open' AND ac.due_at < now()))),
+      'actions_escalated', (SELECT count(*) FROM public.steering_actions ac
+        JOIN public.steering_decisions d ON d.id = ac.decision_id
+        JOIN public.steering_submissions s ON s.id = d.submission_id
+        WHERE public.steering_can_see(s, a)
+          AND (ac.status = 'escalated' OR ac.escalation_level > 0)
+          AND ac.status NOT IN ('done','closed')),
+      'actions_closed', (SELECT count(*) FROM public.steering_actions ac
+        JOIN public.steering_decisions d ON d.id = ac.decision_id
+        JOIN public.steering_submissions s ON s.id = d.submission_id
+        WHERE public.steering_can_see(s, a) AND ac.status IN ('done','closed')),
+      'ack_overdue', (SELECT count(*) FROM public.steering_submissions s
+        WHERE public.steering_can_see(s, a) AND s.ack_deadline IS NOT NULL
+          AND s.ack_deadline < now() AND s.stage = 'decided'
+          AND NOT EXISTS (SELECT 1 FROM public.steering_acknowledgements ak
+                           WHERE ak.submission_id = s.id)),
+      'risk_escalations', coalesce((SELECT jsonb_agg(jsonb_build_object(
+            'submission_id', s.id, 'title', s.title, 'kind', s.kind,
+            'project_code', s.project_code, 'stage', s.stage,
+            'escalated_level', s.escalated_level, 'escalated_at', s.escalated_at,
+            'exceeds_pmo_delegation', s.exceeds_pmo_delegation,
+            'risks_summary', s.risks_summary, 'due_at', s.due_at,
+            'link', '/pmo/steering-committee?submission=' || s.id::text)
+          ORDER BY s.escalated_level DESC, s.due_at NULLS LAST, s.created_at DESC)
+        FROM public.steering_submissions s
+        WHERE public.steering_can_see(s, a)
+          AND s.stage NOT IN ('decided','withdrawn')
+          AND (s.kind = 'risk' OR s.escalated_level > 0
+               OR (s.exceeds_pmo_delegation AND btrim(s.risks_summary) <> ''))), '[]'::jsonb),
+      'decision_follow_up', coalesce((SELECT jsonb_agg(jsonb_build_object(
+            'action_id', ac.id, 'kind', ac.kind, 'title', ac.title,
+            'owner_id', ac.owner_id, 'due_at', ac.due_at, 'status', ac.status,
+            'overdue', (ac.status = 'overdue' OR (ac.status = 'open' AND ac.due_at < now())),
+            'escalation_level', ac.escalation_level,
+            'decision_id', d.id, 'outcome', d.outcome, 'decision_status', d.status,
+            'submission_id', s.id, 'submission_title', s.title,
+            'project_code', s.project_code,
+            'link', '/pmo/steering-committee?submission=' || s.id::text)
+          ORDER BY ac.due_at, ac.created_at)
+        FROM public.steering_actions ac
+        JOIN public.steering_decisions d ON d.id = ac.decision_id
+        JOIN public.steering_submissions s ON s.id = d.submission_id
+        WHERE public.steering_can_see(s, a)
+          AND ac.status IN ('open','overdue','escalated')), '[]'::jsonb)),
+    -- DIRECT-ACT-27: live steering report, risk-escalation queue and decision
+    -- follow-up register, computed from the same submissions/decisions/actions
+    -- the actor may see (steering_can_see); no parallel register, no stored
+    -- counters, and a selected submission never narrows the report.
+    'report', jsonb_build_object(
+      'submissions_total', (SELECT count(*) FROM public.steering_submissions s
+        WHERE public.steering_can_see(s, a)),
+      'by_stage', coalesce((SELECT jsonb_object_agg(stage, n) FROM (
+          SELECT s.stage, count(*) AS n FROM public.steering_submissions s
+           WHERE public.steering_can_see(s, a) GROUP BY s.stage) x), '{}'::jsonb),
+      'by_kind', coalesce((SELECT jsonb_object_agg(kind, n) FROM (
+          SELECT s.kind, count(*) AS n FROM public.steering_submissions s
+           WHERE public.steering_can_see(s, a) GROUP BY s.kind) x), '{}'::jsonb),
+      'decisions_total', (SELECT count(*) FROM public.steering_decisions d
+        JOIN public.steering_submissions s ON s.id = d.submission_id
+        WHERE public.steering_can_see(s, a)),
+      'by_outcome', coalesce((SELECT jsonb_object_agg(outcome, n) FROM (
+          SELECT d.outcome, count(*) AS n FROM public.steering_decisions d
+          JOIN public.steering_submissions s ON s.id = d.submission_id
+           WHERE public.steering_can_see(s, a) GROUP BY d.outcome) x), '{}'::jsonb),
+      'actions_open', (SELECT count(*) FROM public.steering_actions ac
+        JOIN public.steering_decisions d ON d.id = ac.decision_id
+        JOIN public.steering_submissions s ON s.id = d.submission_id
+        WHERE public.steering_can_see(s, a) AND ac.status = 'open'),
+      'actions_overdue', (SELECT count(*) FROM public.steering_actions ac
+        JOIN public.steering_decisions d ON d.id = ac.decision_id
+        JOIN public.steering_submissions s ON s.id = d.submission_id
+        WHERE public.steering_can_see(s, a)
+          AND (ac.status = 'overdue' OR (ac.status = 'open' AND ac.due_at < now()))),
+      'actions_escalated', (SELECT count(*) FROM public.steering_actions ac
+        JOIN public.steering_decisions d ON d.id = ac.decision_id
+        JOIN public.steering_submissions s ON s.id = d.submission_id
+        WHERE public.steering_can_see(s, a)
+          AND (ac.status = 'escalated' OR ac.escalation_level > 0)
+          AND ac.status NOT IN ('done','closed')),
+      'actions_closed', (SELECT count(*) FROM public.steering_actions ac
+        JOIN public.steering_decisions d ON d.id = ac.decision_id
+        JOIN public.steering_submissions s ON s.id = d.submission_id
+        WHERE public.steering_can_see(s, a) AND ac.status IN ('done','closed')),
+      'ack_overdue', (SELECT count(*) FROM public.steering_submissions s
+        WHERE public.steering_can_see(s, a) AND s.ack_deadline IS NOT NULL
+          AND s.ack_deadline < now() AND s.stage = 'decided'
+          AND NOT EXISTS (SELECT 1 FROM public.steering_acknowledgements ak
+                           WHERE ak.submission_id = s.id)),
+      'risk_escalations', coalesce((SELECT jsonb_agg(jsonb_build_object(
+            'submission_id', s.id, 'title', s.title, 'kind', s.kind,
+            'project_code', s.project_code, 'stage', s.stage,
+            'escalated_level', s.escalated_level, 'escalated_at', s.escalated_at,
+            'exceeds_pmo_delegation', s.exceeds_pmo_delegation,
+            'risks_summary', s.risks_summary, 'due_at', s.due_at,
+            'link', '/pmo/steering-committee?submission=' || s.id::text)
+          ORDER BY s.escalated_level DESC, s.due_at NULLS LAST, s.created_at DESC)
+        FROM public.steering_submissions s
+        WHERE public.steering_can_see(s, a)
+          AND s.stage NOT IN ('decided','withdrawn')
+          AND (s.kind = 'risk' OR s.escalated_level > 0
+               OR (s.exceeds_pmo_delegation AND btrim(s.risks_summary) <> ''))), '[]'::jsonb),
+      'decision_follow_up', coalesce((SELECT jsonb_agg(jsonb_build_object(
+            'action_id', ac.id, 'kind', ac.kind, 'title', ac.title,
+            'owner_id', ac.owner_id, 'due_at', ac.due_at, 'status', ac.status,
+            'overdue', (ac.status = 'overdue' OR (ac.status = 'open' AND ac.due_at < now())),
+            'escalation_level', ac.escalation_level,
+            'decision_id', d.id, 'outcome', d.outcome, 'decision_status', d.status,
+            'submission_id', s.id, 'submission_title', s.title,
+            'project_code', s.project_code,
+            'link', '/pmo/steering-committee?submission=' || s.id::text)
+          ORDER BY ac.due_at, ac.created_at)
+        FROM public.steering_actions ac
+        JOIN public.steering_decisions d ON d.id = ac.decision_id
+        JOIN public.steering_submissions s ON s.id = d.submission_id
+        WHERE public.steering_can_see(s, a)
+          AND ac.status IN ('open','overdue','escalated')), '[]'::jsonb)),
     'settings', (public.steering_settings_resolve_full(NULL, NULL, NULL, NULL, NULL, NULL) -> 'values'),
     'settings_sources', (public.steering_settings_resolve_full(NULL, NULL, NULL, NULL, NULL, NULL) -> 'sources'),
     'committees', coalesce((SELECT jsonb_agg(jsonb_build_object(
@@ -3006,6 +3150,18 @@ BEGIN
     'ok', enabled_committees > 0 AND chairs >= enabled_committees,
     'committees', committees, 'enabled_committees', enabled_committees,
     'active_chairs', chairs, 'pending_at_committee', pending,
+    'report_ready', true,
+    'open_follow_up_actions', (SELECT count(*) FROM public.steering_actions
+      WHERE status IN ('open','overdue','escalated')),
+    'risk_escalations', (SELECT count(*) FROM public.steering_submissions
+      WHERE stage NOT IN ('decided','withdrawn')
+        AND (kind = 'risk' OR escalated_level > 0)),
+    'report_ready', true,
+    'open_follow_up_actions', (SELECT count(*) FROM public.steering_actions
+      WHERE status IN ('open','overdue','escalated')),
+    'risk_escalations', (SELECT count(*) FROM public.steering_submissions
+      WHERE stage NOT IN ('decided','withdrawn')
+        AND (kind = 'risk' OR escalated_level > 0)),
     'settings', (public.steering_settings_resolve_full(NULL, NULL, NULL, NULL, NULL, NULL) -> 'values'),
     'tested_at', now());
 END $$;

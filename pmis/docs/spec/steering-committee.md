@@ -372,3 +372,23 @@ while the remaining channels deliver.
   code `steering_committee`); every deadline comes from the frozen
   snapshot and every automation flag gates its own behaviour. The manual
   tick endpoint is run-now only.
+
+
+## Committee report, risk escalation and decision follow-up (DIRECT-ACT-27)
+
+The unified screen payload carries a live `report` computed in the database
+from the same submissions, decisions and actions the actor may see
+(`steering_can_see`): totals by stage and kind, decisions by outcome, open /
+overdue / escalated / closed follow-up actions and overdue acknowledgements.
+No counter is stored and no parallel register exists; selecting one submission
+never narrows the report, and nothing outside the actor's scope is counted or
+listed. The risk-escalation queue lists undecided risk submissions, escalated
+submissions and out-of-delegation submissions carrying a risks summary, each
+with its link back to the one decision place. The decision follow-up register
+lists every open, overdue or escalated condition/task/direction with owner,
+due date, decision outcome and submission link, ordered by due date; the
+existing follow-up tick (reminders, overdue marking, escalation, closure with
+evidence) remains the only engine that moves them. The screen renders the
+report, both queues and live counts in Arabic and English; the activation
+test also reports follow-up and risk-escalation readiness. Reports stay
+one-way: reading the report never votes, decides or closes anything.

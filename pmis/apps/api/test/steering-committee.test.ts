@@ -391,4 +391,20 @@ describe("steering connect bridge (batch E, grafted)", () => {
     const mirror = readFileSync(new URL("../../../db/sql/12340_steering_committee.sql", import.meta.url), "utf8");
     expect(mirror).toBe(sql);
   });
+
+  it("report, risk escalation and decision follow-up are live and scope-filtered (DIRECT-ACT-27)", () => {
+    const sql = readFileSync(new URL(
+      "../prisma/migrations/12340_steering_committee/migration.sql", import.meta.url), "utf8");
+    for (const k of ["'report'", "'by_stage'", "'by_kind'", "'by_outcome'",
+      "'actions_overdue'", "'actions_escalated'", "'ack_overdue'",
+      "'risk_escalations'", "'decision_follow_up'", "'report_ready'"]) {
+      expect(sql).toContain(k);
+    }
+    const report = sql.slice(sql.indexOf("'report', jsonb_build_object("),
+      sql.indexOf("'settings', (public.steering_settings_resolve_full"));
+    expect(report.split("steering_can_see(s, a)").length).toBeGreaterThan(8);
+    expect(report).toContain("FROM public.steering_actions ac");
+    expect(report).toContain("s.kind = 'risk'");
+    expect(report).not.toContain("CREATE TABLE");
+  });
 });

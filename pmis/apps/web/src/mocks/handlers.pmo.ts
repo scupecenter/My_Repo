@@ -105,9 +105,48 @@ const steeringCommittees: SteeringRow[] = [];
 const steeringSubmissions: SteeringRow[] = [];
 let steeringSettings: SteeringRow = {};
 const steeringNow = () => new Date().toISOString();
+const steeringReport = () => {
+  const countBy = (rows: SteeringRow[], key: string) => rows.reduce<Record<string, number>>(
+    (acc, r) => ({ ...acc, [String(r[key])]: (acc[String(r[key])] ?? 0) + 1 }), {});
+  const decisions = steeringSubmissions.flatMap((s) =>
+    ((s.decisions as SteeringRow[] | undefined) ?? []).map((d) => ({ ...d, submission: s })));
+  const actions = decisions.flatMap((d) =>
+    ((d.actions as SteeringRow[] | undefined) ?? []).map((a) => ({ ...a, decision: d })));
+  const open = actions.filter((a) => ['open', 'overdue', 'escalated'].includes(String(a.status)));
+  const overdue = (a: SteeringRow) => a.status === 'overdue'
+    || (a.status === 'open' && String(a.due_at) < steeringNow());
+  return {
+    submissions_total: steeringSubmissions.length,
+    by_stage: countBy(steeringSubmissions, 'stage'),
+    by_kind: countBy(steeringSubmissions, 'kind'),
+    decisions_total: decisions.length,
+    by_outcome: countBy(decisions, 'outcome'),
+    actions_open: actions.filter((a) => a.status === 'open').length,
+    actions_overdue: actions.filter(overdue).length,
+    actions_escalated: actions.filter((a) => a.status === 'escalated'
+      || Number(a.escalation_level ?? 0) > 0).length,
+    actions_closed: actions.filter((a) => ['done', 'closed'].includes(String(a.status))).length,
+    ack_overdue: 0,
+    risk_escalations: steeringSubmissions
+      .filter((s) => !['decided', 'withdrawn'].includes(String(s.stage))
+        && (s.kind === 'risk' || Number(s.escalated_level ?? 0) > 0
+          || (s.exceeds_pmo_delegation && String(s.risks_summary ?? '').trim() !== '')))
+      .map((s) => ({ submission_id: s.id, title: s.title, kind: s.kind,
+        project_code: s.project_code ?? null, stage: s.stage,
+        escalated_level: s.escalated_level ?? 0, risks_summary: s.risks_summary ?? '',
+        due_at: s.due_at ?? null, link: `/pmo/steering-committee?submission=${s.id}` })),
+    decision_follow_up: open.map((a) => ({ action_id: a.id, kind: a.kind, title: a.title,
+      owner_id: a.owner_id, due_at: a.due_at, status: a.status, overdue: overdue(a),
+      escalation_level: a.escalation_level ?? 0, decision_id: a.decision.id,
+      outcome: a.decision.outcome, submission_id: a.decision.submission.id,
+      submission_title: a.decision.submission.title,
+      project_code: a.decision.submission.project_code ?? null,
+      link: `/pmo/steering-committee?submission=${a.decision.submission.id}` })),
+  };
+};
 const steeringScreen = (selected?: string | null) => ({
   generated_at: steeringNow(), settings: steeringSettings,
-  selected_submission_id: selected ?? null,
+  selected_submission_id: selected ?? null, report: steeringReport(),
   committees: steeringCommittees, submissions: steeringSubmissions,
 });
 const steeringFind = (id: string) => steeringSubmissions.find((s) => s.id === id);
