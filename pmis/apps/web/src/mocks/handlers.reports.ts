@@ -51,6 +51,21 @@ export const reportsHandlers = [
     if (!ITEMS.some((i) => i.key === params.key)) return problem(404, 'not_found', 'Not found');
     return new HttpResponse('%PDF-1.4\n%%EOF\n', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${String(params.key)}.pdf"` } });
   }),
+  http.post(`${B}/reports/:key/xlsx`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!ITEMS.some((i) => i.key === params.key)) return problem(404, 'not_found', 'Not found');
+    return new HttpResponse('PK', { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${String(params.key)}.xlsx"` } });
+  }),
+  http.post(`${B}/reports/:key/docx`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!ITEMS.some((i) => i.key === params.key)) return problem(404, 'not_found', 'Not found');
+    return new HttpResponse('<html></html>', { headers: { 'Content-Type': 'application/msword', 'Content-Disposition': `attachment; filename="${String(params.key)}.docx"` } });
+  }),
+  http.post(`${B}/reports/:key/png`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!ITEMS.some((i) => i.key === params.key)) return problem(404, 'not_found', 'Not found');
+    return new HttpResponse('PNG', { headers: { 'Content-Type': 'image/png', 'Content-Disposition': `attachment; filename="${String(params.key)}.png"` } });
+  }),
   http.get(`${B}/reports/deliveries`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: DELIVERIES } satisfies ReportDeliveries); }),
   http.post(`${B}/reports/:key/send`, async ({ params, request }) => {
     const g = guard(); if (g) return g;

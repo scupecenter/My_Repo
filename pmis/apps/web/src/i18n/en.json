@@ -20036,7 +20036,13 @@
     "truncated": "first 5000 rows only",
     "none": "No ready report is available to you.",
     "failed": "The report could not be run.",
-    "open_record": "Open the record behind this row"
+    "open_record": "Open the record behind this row",
+    "xlsx": "Excel",
+    "xlsx_hint": "Downloads the report as an Excel workbook with a rows sheet and a groups sheet. Follows the download setting.",
+    "docx": "Word",
+    "docx_hint": "Downloads the report as a Word document with the same content as the PDF.",
+    "png": "Picture",
+    "png_hint": "Downloads the report as a PNG picture. Needs the PDF engine to be installed."
   },
   "reportAdvanced": {
     "title": "Advanced: calculated fields, layout, comparison, packs",

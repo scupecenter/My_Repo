@@ -1,4 +1,10 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
+import type { Response } from 'express';
+import { PdfService } from '../pdf/pdf.service';
+import { ExportAction } from '../security/export-lock';
+import { reportHtml, reportWordDoc } from './report-html';
+import { reportXlsx } from './report-xlsx';
+import { downloadHeaders } from '../documents/naming';
 import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { ReportAdvancedService } from './report-advanced.service';
@@ -14,7 +20,7 @@ import { ReportCustomService } from './report-custom.service';
  */
 @Controller()
 export class ReportsController {
-  constructor(private readonly svc: ReportsService, private readonly designs: ReportDesignsService, private readonly advanced: ReportAdvancedService, private readonly custom: ReportCustomService) {}
+  constructor(private readonly svc: ReportsService, private readonly designs: ReportDesignsService, private readonly advanced: ReportAdvancedService, private readonly custom: ReportCustomService, private readonly pdf: PdfService) {}
 
   @Get('reports/ready')
   library() {
@@ -186,4 +192,43 @@ export class ReportsController {
   proposeDataChange(@Auth() auth: AuthContext, @Body() body: unknown) { return this.custom.proposeDataChange(auth, body); }
   @Post('reports/data-changes/:id/decide') @HttpCode(200)
   decideDataChange(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.custom.decideDataChange(auth, id, body); }
+
+  /** Formats (R7, contract 0.15.606): the report as PDF, Excel, Word or PNG. Files out of the system, so the admin export lock applies. */
+  @ExportAction()
+  @Post('reports/:key/pdf')
+  @HttpCode(200)
+  async pdfOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    const run = await this.svc.run(auth, key, body);
+    const buf = await this.pdf.renderHtml(reportHtml(run, null), { orientation: 'landscape', title: run.title_en });
+    downloadHeaders(res, { name: `${run.key}-${run.as_of.slice(0, 10)}.pdf`, contentType: 'application/pdf' });
+    return new StreamableFile(buf);
+  }
+
+  @ExportAction()
+  @Post('reports/:key/xlsx')
+  @HttpCode(200)
+  async xlsxOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    const run = await this.svc.run(auth, key, body);
+    downloadHeaders(res, { name: `${run.key}-${run.as_of.slice(0, 10)}.xlsx`, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    return new StreamableFile(await reportXlsx(run));
+  }
+
+  @ExportAction()
+  @Post('reports/:key/docx')
+  @HttpCode(200)
+  async docOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    const run = await this.svc.run(auth, key, body);
+    downloadHeaders(res, { name: `${run.key}-${run.as_of.slice(0, 10)}.doc`, contentType: 'application/msword' });
+    return new StreamableFile(Buffer.from(reportWordDoc(run, null), 'utf8'));
+  }
+
+  @ExportAction()
+  @Post('reports/:key/png')
+  @HttpCode(200)
+  async pngOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    const run = await this.svc.run(auth, key, body);
+    const buf = await this.pdf.renderPng(reportHtml(run, null), { title: run.title_en, height: 600 + run.rows.length * 22 });
+    downloadHeaders(res, { name: `${run.key}-${run.as_of.slice(0, 10)}.png`, contentType: 'image/png' });
+    return new StreamableFile(buf);
+  }
 }

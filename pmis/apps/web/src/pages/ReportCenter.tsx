@@ -12,6 +12,7 @@ import { PmiReportingPanel } from '@/components/PmiReportingPanel';
 import { Tip } from '@/components/Tip';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { DESIGN48_REPORT22_ROUTE } from '@/api/aiDesign48Report22';
+import { postDownload } from '@/api/client';
 
 type View = 'table' | 'cards' | 'grouped' | 'chart';
 const VIEWS: View[] = ['table', 'cards', 'grouped', 'chart'];
@@ -68,6 +69,7 @@ export function ReportCenter() {
   const title = result ? (ar ? result.title_ar : result.title_en) : '';
   const filters = useMemo(() => [from && `${t('reportCenter.from')} ${from}`, to && `${t('reportCenter.to')} ${to}`, by && `${t('reportCenter.group_by')} ${t(`reportCenter.by.${by}`)}`].filter(Boolean) as string[], [from, to, by, t]);
   const doRun = () => run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...(join ? { join } : {}), ...(calculated.length ? { calculated_fields: calculated } : {}), layout: { ...layout, view } } });
+  const downloadFormat = async (fmt: 'pdf' | 'xlsx' | 'docx' | 'png') => { try { await postDownload(`/reports/${key}/${fmt}`, { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}) }); } catch { /* export lock note is shown by the gate */ } };
   const download = () => {
     if (!result) return;
     const a = document.createElement('a');
@@ -143,6 +145,11 @@ export function ReportCenter() {
             <span className="ms-auto flex gap-2">
               <Tip text={gate.exportLocked ? gate.note(true) : t('reportCenter.download_hint')}>
                 <button type="button" className="btn" data-testid="rc-download" aria-label={t('reportCenter.download')} disabled={gate.exportLocked} onClick={download}><Download size={16} />{t('reportCenter.download')}</button>
+              {(['pdf', 'xlsx', 'docx', 'png'] as const).map((f) => (
+                <Tip key={f} text={gate.exportLocked ? gate.note(true) : t(`reportCenter.${f}_hint`)}>
+                  <button type="button" className="btn" data-testid={`rc-${f}`} aria-label={t(`reportCenter.${f}`)} disabled={gate.exportLocked} onClick={() => void downloadFormat(f)}>{t(`reportCenter.${f}`)}</button>
+                </Tip>
+              ))}
               </Tip>
               <PrintButton testId="rc-print" />
             </span>
