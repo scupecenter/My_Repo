@@ -1,3 +1,4 @@
+import { afterFinish } from '../common/after-finish';
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
@@ -48,7 +49,7 @@ export class MediaController {
   @Post('exports')
   @HttpCode(202)
   startExport(@Auth() auth: AuthContext, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response) {
-    return this.exports.start(auth, body, key, (go) => { res.once('finish', go); });
+    return this.exports.start(auth, body, key, afterFinish(res));
   }
 
   @Get('exports/:id')
