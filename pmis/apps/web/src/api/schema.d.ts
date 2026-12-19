@@ -106705,7 +106705,7 @@ export interface operations {
     };
     connectMobileBuildInventory: {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": { token: string; platform: "android" | "ios" } } };
+        requestBody: { content: { "application/json": { token: string; platform: "android" | "ios"; oidc_token: string } } };
         responses: {
             200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, never> } };
             403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"];
