@@ -54,3 +54,10 @@ Upload, download, delete, replace, move, versioning, any new source, and any cha
 - The Files panel shows one Download button per file (hidden for an infected file, disabled by the same download lock the Archive uses). The path comes from `recordFilePath`: slot files and snag photos use `GET /files/{id}/download`; a company document uses `GET /companies/{party}/documents/{id}/file`.
 - The API is unchanged, so the old download routes stay as aliases (Q3) and nothing is removed.
 - Not done, needs a decision: serving company documents from `GET /files/{id}/download` as well would need a lookup of a company document by its id alone (the existing function takes party and document). That is a new SQL function plus the contractors-module check, so it is listed as an owner question, not built.
+
+## Step 4b: the server serves company documents on the one route (draft, migration 1702)
+
+- `company_document_file_by_id(uuid)` (db/sql/1702 and the prisma migration, byte-identical): reads a company document by its own id, writes the same `company_document_download` audit row, returns the same four facts, or NULL when the id is not a company document with a stored file. Read function, no table. Owner is pmis_definer, `REVOKE ALL FROM PUBLIC`, EXECUTE to pmis_definer and pmis_app (the convention of 744).
+- `GET /files/{id}/download` now tries: slot file, snag photo, company document, blank form. The company step needs the contractors or procurement module (view), the same check as the party route; a caller without it is not told, and the lookup goes on to the blank form.
+- `GET /files/{id}/download` still begins with the Documents download grant, so a user with only a contractors grant keeps using the party route. This was left as is on purpose: widening who can download is not part of this change.
+- `GET /companies/{id}/documents/{doc_id}/file` is unchanged and stays as the alias for one release (Q3). The panel keeps using it for company documents until the grant question above is decided.

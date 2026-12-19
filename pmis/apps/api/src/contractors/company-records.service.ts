@@ -109,7 +109,8 @@ export class CompanyRecordsService {
     const save = (): Promise<Json> => this.door(Prisma.sql`SELECT company_document_save(${this.id(party)}::uuid, ${docId === null ? null : this.id(docId)}::uuid, ${JSON.stringify(payload)}::jsonb, ${this.ver(ifMatch, docId !== null)}::int) AS r`) as Promise<Json>;
     if (!file) return save();
     const maxMb = fileLimit('company_file_max_mb');
-    return storeOwnedFile(this.storage, file, { maxBytes: Math.min(COMPANY_FILE_MAX_BYTES, maxMb * 1024 * 1024), maxMessage: `The file is larger than ${maxMb} MB.` }, async (meta) => {
+    const maxBytes = Math.min(COMPANY_FILE_MAX_BYTES, maxMb * 1024 * 1024);
+    return storeOwnedFile(this.storage, file, { maxBytes, maxMessage: `The file is larger than ${maxMb} MB.` }, async (meta) => {
       payload.file = { storage_key: meta.storage_key, original_name: cleanOriginalName(file.originalname) || 'file', mime_type: meta.mime_type, size_bytes: meta.size_bytes, sha256: meta.sha256 };
       return save();
     });
@@ -118,6 +119,19 @@ export class CompanyRecordsService {
   async download(auth: AuthContext, party: string, docId: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
     await this.canRead(auth);
     const f = (await this.door(Prisma.sql`SELECT company_document_file(${this.id(party)}::uuid, ${this.id(docId)}::uuid) AS r`)) as { storage_key: string; original_name: string; mime_type: string; size_bytes: number };
+    const stream = await this.storage.store.get(f.storage_key);
+    return {
+      file: new StreamableFile(stream, { type: f.mime_type, disposition: attachmentHeader(f.original_name), length: Number(f.size_bytes) }),
+      headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
+    };
+  }
+
+  /** The same file by the document's own id (1702), for GET /files/{id}/download. Null when the id is not a company document with a stored file. */
+  async downloadById(auth: AuthContext, docId: string): Promise<{ file: StreamableFile; headers: Record<string, string> } | null> {
+    // a caller without the module is not told whether the id is a company document: the caller goes on to the next kind of file
+    try { await this.canRead(auth); } catch (e) { if (e instanceof ProblemException && e.getStatus() === 403) return null; throw e; }
+    const f = (await this.door(Prisma.sql`SELECT company_document_file_by_id(${this.id(docId)}::uuid) AS r`)) as { storage_key: string; original_name: string; mime_type: string; size_bytes: number } | null;
+    if (!f) return null;
     const stream = await this.storage.store.get(f.storage_key);
     return {
       file: new StreamableFile(stream, { type: f.mime_type, disposition: attachmentHeader(f.original_name), length: Number(f.size_bytes) }),
