@@ -13,7 +13,7 @@ import { MasterExportService } from './master-export.service';
 /** Master-format export (contract 0.2.2, 0.2.3, 0.15.34): parts, start (202 job), the caller's exports, download. */
 @Controller('exports')
 export class ExportsController {
-  constructor(private readonly exports: MasterExportService, private readonly schedules: ExportSchedulesService, private readonly drill: DrillDownService, private readonly layouts: ReportLayoutService) {}
+  constructor(private readonly exports: MasterExportService, private readonly schedules: ExportSchedulesService, private readonly drillSvc: DrillDownService, private readonly layouts: ReportLayoutService) {}
 
   @Get('parts')
   parts(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
@@ -48,7 +48,7 @@ export class ExportsController {
   /** R1-4: drill down from a report row to its record (m-27, P1-8) — the caller's grants are re-checked on open. */
   @Get('drill/:kind/:id')
   drill(@Auth() auth: AuthContext, @Param('kind') kind: string, @Param('id') id: string) {
-    return this.drill.drill(auth, kind, id);
+    return this.drillSvc.drill(auth, kind, id);
   }
 
   /** R1-4: the caller's saved layout for a report (m-33..m-36). The key travels URL-encoded. */

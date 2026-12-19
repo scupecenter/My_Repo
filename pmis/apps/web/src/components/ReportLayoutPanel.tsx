@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-export interface PanelColumn { code: string; label: string }
+interface PanelColumn { code: string; label: string }
 
 interface Props {
   columns: PanelColumn[];

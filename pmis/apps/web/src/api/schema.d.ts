@@ -1136,6 +1136,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exports/drill/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drill down from a report row to its record (0.15.9908)
+         * @description 0.15.9908. Resolves the target and re-checks the caller's grants on open (the module view grant and the region). A target the caller may no longer read is 403; a kind whose backing content has not landed is 404 with the dependency named. The trail is the live ancestry; each step is a drill-down of its own.
+         */
+        get: operations["drillDown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/layouts/by-key/{report_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's saved layout for a report (0.15.9908)
+         * @description 0.15.9908. The layout, or null when none is saved. The key travels URL-encoded.
+         */
+        get: operations["getReportLayout"];
+        /**
+         * Save the caller's layout for a report (0.15.9908)
+         * @description 0.15.9908. Columns in order with a width each (40 to 600); print_columns is the separate print layout, or null for print-like-screen.
+         */
+        put: operations["saveReportLayout"];
+        post?: never;
+        /**
+         * Delete the caller's layout for a report (0.15.9908)
+         * @description 0.15.9908. Back to the screen default.
+         */
+        delete: operations["deleteReportLayout"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports/calendar/settings": {
         parameters: {
             query?: never;
@@ -43168,6 +43216,31 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        DrillTrailStep: {
+            label: string;
+            path: string;
+        };
+        DrillDownResult: {
+            kind: string;
+            id: string;
+            /** @description The record page, or the drill-down itself for a PMO target with no record page. */
+            path: string;
+            title: string;
+            summary: string;
+            trail: components["schemas"]["DrillTrailStep"][];
+        };
+        ReportLayoutColumn: {
+            code: string;
+            width: number;
+        };
+        ReportLayoutInput: {
+            columns: components["schemas"]["ReportLayoutColumn"][];
+            /** @description The separate print layout, or null for print-like-screen. */
+            print_columns?: components["schemas"]["ReportLayoutColumn"][] | null;
+        };
+        ReportLayoutResult: {
+            layout: components["schemas"]["ReportLayoutInput"] | null;
+        };
         ReportLayoutDesign: {
             /** Format: uuid */
             id: string;
@@ -75314,6 +75387,108 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    drillDown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resolved target. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillDownResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getReportLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The layout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLayoutResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveReportLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportLayoutInput"];
+            };
+        };
+        responses: {
+            /** @description The saved layout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLayoutResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteReportLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The layout after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLayoutResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
         };
     };

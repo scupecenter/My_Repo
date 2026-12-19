@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-export interface DrillTrailStep { label: string; path: string }
-export interface DrillDownResult { kind: string; id: string; path: string; title: string; summary: string; trail: DrillTrailStep[] }
+interface DrillTrailStep { label: string; path: string }
+interface DrillDownResult { kind: string; id: string; path: string; title: string; summary: string; trail: DrillTrailStep[] }
 
-export interface ReportLayoutColumn { code: string; width: number }
+interface ReportLayoutColumn { code: string; width: number }
 export interface ReportLayout { columns: ReportLayoutColumn[]; print_columns: ReportLayoutColumn[] | null }
 
 /** GET /exports/drill/:kind/:id (migration 10101): a report row target, grants re-checked on open. */

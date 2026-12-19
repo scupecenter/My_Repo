@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, CalendarClock, Download, Plus, Save } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useStartExport } from '@/api/admin';
@@ -81,18 +81,19 @@ export function ReportBuilderPage() {
   };
   // R1-4: when the saved layout for this report arrives, it refines what the view opened (order and widths, plus the
   // print layout). It applies once per report key, so editing afterwards is never clobbered by a refetch.
-  useEffect(() => {
-    if (!screen || appliedKey.current === reportKey || layoutQ.isPending) return;
+  if (screen && appliedKey.current !== reportKey && !layoutQ.isPending) {
     appliedKey.current = reportKey;
     const l = layoutQ.data;
-    if (!l) { setWidths({}); setPrintSeparate(false); setPrintCols([]); setPrintWidths({}); return; }
-    const ordered = l.columns.map((c) => c.code).filter((c) => byCode.has(c));
-    if (ordered.length) setCols(ordered);
-    setWidths(Object.fromEntries(l.columns.map((c) => [c.code, c.width])));
-    setPrintSeparate(l.print_columns !== null);
-    setPrintCols((l.print_columns ?? []).map((c) => c.code).filter((c) => byCode.has(c)));
-    setPrintWidths(Object.fromEntries((l.print_columns ?? []).map((c) => [c.code, c.width])));
-  }, [layoutQ.data, layoutQ.isPending, reportKey, screen]);
+    if (!l) { setWidths({}); setPrintSeparate(false); setPrintCols([]); setPrintWidths({}); }
+    else {
+      const ordered = l.columns.map((c) => c.code).filter((c) => byCode.has(c));
+      if (ordered.length) setCols(ordered);
+      setWidths(Object.fromEntries(l.columns.map((c) => [c.code, c.width])));
+      setPrintSeparate(l.print_columns !== null);
+      setPrintCols((l.print_columns ?? []).map((c) => c.code).filter((c) => byCode.has(c)));
+      setPrintWidths(Object.fromEntries((l.print_columns ?? []).map((c) => [c.code, c.width])));
+    }
+  }
   const movePrint = (i: number, d: -1 | 1) => setPrintCols((c) => { const n = [...c]; const j = i + d; if (j < 0 || j >= n.length) return c; [n[i], n[j]] = [n[j]!, n[i]!]; return n; });
   const saveLayoutNow = () => {
     setLayoutErr(null);
