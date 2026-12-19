@@ -64,7 +64,7 @@ export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, lege
   return (
     <div ref={box} className="relative select-none overflow-hidden bg-lockBg" style={{ height, touchAction: 'none' }} data-testid={testid} role="region" aria-label={label} tabIndex={0}
       onKeyDown={key}
-      onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
+      onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, moved: false }; try { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); } catch { /* synthetic pointer (tests): drag still works without capture */ } }}
       onPointerMove={(e) => {
         const d = drag.current; if (!d) return;
         const dx = e.clientX - d.x, dy = e.clientY - d.y;
@@ -88,7 +88,7 @@ export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, lege
         </svg>
       )}
       {picked && (() => { const s = toScreen(picked.lat, picked.lon, view, size); return (
-        <span data-testid="tile-picked" className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-full rounded-full rounded-bl-none border-2 border-white bg-[#ea4335] shadow" style={{ left: s.x, top: s.y, transform: 'translate(-50%, -100%) rotate(-45deg)' }} />
+        <span data-testid="tile-picked" className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-full rounded-full border-2 border-white bg-[#ea4335] shadow" style={{ left: s.x, top: s.y, borderBottomLeftRadius: 0, transform: 'translate(-50%, -100%) rotate(-45deg)' }} />
       ); })()}
       {placed.map((p) => p.kind === 'cluster' ? (
         <button key={`c${p.cluster.key}`} type="button" data-testid="tile-cluster" title={t('tileMap.cluster_tip', { n: p.cluster.marks.length })} aria-label={t('tileMap.cluster_tip', { n: p.cluster.marks.length })}

@@ -11,13 +11,12 @@ import { DrawerFrame } from './DrawerFrame';
 import { EChart } from './EChart';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
 import { TileMap } from './TileMap';
-import type { LatLon } from '@/lib/googleMaps';
-import { MapPinInfo } from './MapPinInfo';
-import type { LatLon } from '@/lib/googleMaps';
-import { tilesOn, googleTilesOn, useMapSettings } from '@/api/mapSettings';
+import { tilesOn, useMapSettings } from '@/api/mapSettings';
 import { useGoogleStatus } from '@/api/mapsGoogle';
 import { Holders } from './HolderChip';
 import { RoutePlanner } from './RoutePlanner';
+import { MapPinInfo } from './MapPinInfo';
+import type { LatLon } from '@/lib/googleMaps';
 import { WeatherBadge, WeatherPanel, WeatherStrip } from './WeatherBadge';
 import { useWeatherForecast } from '@/api/weather';
 import type { Stop } from '@/lib/routePlan';
@@ -109,21 +108,24 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
   const googleStatus = useGoogleStatus();
   const wx = useWeatherForecast();
   const [wxOn, setWxOn] = useState(false);
-  // the bases this person may pick: the local tiles when they are on, the Google road and satellite layers when their features are on (8900)
+  // MAPS-GOOGLE-PROVIDER: the bases the person may pick beside the outline: the local (OSM) tiles when they are on,
+  // and the Google road/satellite layers when the server offers them. The default provider of the settings decides
+  // the first base when both are on; a pick that stops being offered falls back to that default.
   type Base = 'outline' | 'osm' | 'g_road' | 'g_sat';
   const bases: Base[] = [
-    ...(tilesOn(mapCfg) || (googleTilesOn(mapCfg, googleStatus) && mapCfg.tile_url !== '') ? ['osm' as Base] : []),
-    ...(googleStatus.features.road_tiles ? ['g_road' as Base] : []),
-    ...(googleStatus.features.satellite ? ['g_sat' as Base] : []),
+    ...(tilesOn(mapCfg) ? ['osm' as Base] : []),
+    ...(googleStatus.available && googleStatus.features.road_tiles ? ['g_road' as Base] : []),
+    ...(googleStatus.available && googleStatus.features.satellite ? ['g_sat' as Base] : []),
   ];
+  const defaultBase: Base = mapCfg.google?.default_provider === 'google'
+    ? (bases.find((b) => b.startsWith('g_')) ?? bases[0] ?? 'outline')
+    : (bases[0] ?? 'outline');
   const [pickBase, setPickBase] = useState<Base | null>(null);
-  const defaultBase: Base = mapCfg.google?.default_provider === 'google' && bases.includes('g_road') ? 'g_road' : (bases[0] ?? 'outline');
-  const base: Base = pickBase !== null && (pickBase === 'outline' || bases.includes(pickBase)) ? pickBase : defaultBase;
+  const base: Base = pickBase && (pickBase === 'outline' || bases.includes(pickBase)) ? pickBase : defaultBase;
   const onTiles = base !== 'outline';
-  const tileCfg = base === 'g_road' ? { ...mapCfg, tile_source: 'google' as const, google_layer: 'roadmap' as const }
-    : base === 'g_sat' ? { ...mapCfg, tile_source: 'google' as const, google_layer: 'satellite' as const }
+  const tileCfg = base.startsWith('g_')
+    ? { ...mapCfg, tile_source: 'google' as const, google_layer: base === 'g_sat' ? 'satellite' as const : 'roadmap' as const, attribution: mapCfg.attribution || '© Google' }
     : { ...mapCfg, tile_source: 'self_hosted' as const };
-  // click-to-pin (8900) and the Google road line of the route planner
   const pinOn = googleStatus.features.click_pin;
   const [pin, setPin] = useState<LatLon | null>(null);
   const [line, setLine] = useState<LatLon[]>([]);

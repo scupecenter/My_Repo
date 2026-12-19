@@ -27,6 +27,8 @@ BEGIN
     REVOKE ALL ON maps_google_usage FROM sham_app, pmis_app;
   ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     REVOKE ALL ON maps_google_usage FROM sham_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON maps_google_usage FROM pmis_app;
   END IF;
 END $$;
 
