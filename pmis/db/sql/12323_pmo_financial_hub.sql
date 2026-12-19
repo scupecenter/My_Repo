@@ -494,7 +494,6 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.pmo_hub_allocations, public.pmo_hub_disbursements FROM pmis_app;
     FOREACH f IN ARRAY ARRAY[
       'pmo_hub_is_advisor()',
       'pmo_hub_require_advisor_or_admin()',
@@ -508,6 +507,10 @@ BEGIN
     ] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.pmo_hub_allocations, public.pmo_hub_disbursements FROM sham_app, pmis_app;
   END IF;
   -- The assign door calls the existing identity door as pmis_definer; grant exactly
   -- that one function (resolved by name, whatever its exact signature is).
