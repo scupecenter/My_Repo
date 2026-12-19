@@ -2350,7 +2350,7 @@ export interface paths {
         get?: never;
         /**
          * Enable and configure one external integration (reason, audited)
-         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
+         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack` or `zoom` (404 `not_found`
          *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
          *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
          */
@@ -2448,6 +2448,329 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/teams/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: never;
+        put: never;
+        /** Test the Teams Graph connection (recorded) */
+        post: operations["teamsTestConnection"];
+        delete: never;
+        options: never;
+        head: never;
+        patch: never;
+        trace: never;
+    };
+    "/settings/integrations/external/teams/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: never;
+        put: never;
+        /** Dispatch queued Teams events and automatic meetings */
+        post: operations["teamsDispatch"];
+        delete: never;
+        options: never;
+        head: never;
+        patch: never;
+        trace: never;
+    };
+    "/settings/integrations/external/teams/meetings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Teams link of a Connect meeting */
+        get: operations["teamsMeetingLink"];
+        put: never;
+        post: never;
+        delete: never;
+        options: never;
+        head: never;
+        patch: never;
+        trace: never;
+    };
+    "/settings/integrations/external/teams/meetings/{id}/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: never;
+        put: never;
+        /** Create the Teams meeting for a Connect meeting (idempotent) */
+        post: operations["teamsMeetingCreate"];
+        delete: never;
+        options: never;
+        head: never;
+        patch: never;
+        trace: never;
+    };
+    "/settings/integrations/external/teams/meetings/{id}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: never;
+        put: never;
+        /** Push meeting changes to the Teams event */
+        post: operations["teamsMeetingUpdate"];
+        delete: never;
+        options: never;
+        head: never;
+        patch: never;
+        trace: never;
+    };
+    "/settings/integrations/external/teams/meetings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: never;
+        put: never;
+        /** Cancel the Teams event */
+        post: operations["teamsMeetingCancel"];
+        delete: never;
+        options: never;
+        head: never;
+        patch: never;
+        trace: never;
+    };
+    "/settings/integrations/external/teams/meetings/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: never;
+        put: never;
+        /** Sync recording, transcript and attendance from Graph */
+        post: operations["teamsMeetingSync"];
+        delete: never;
+        options: never;
+        head: never;
+        patch: never;
+        trace: never;
+    };
+    "/settings/integrations/external/zoom/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the Zoom connection now (reason, audited)
+         * @description 0.15.9987. System Admin. Works configured-but-off before activation (no 403 while off; a missing credential is a 422 naming what to save first) and after activation; the result carries `enabled`. `reason` 3 to 1000 characters.
+         */
+        post: operations["testZoomConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/oauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Zoom user OAuth (reason, audited)
+         * @description 0.15.9987. System Admin. Works configured-but-off before activation. Answers the Zoom authorize URL; the state is hashed, single-use and expiring. `redirect_uri` is an https URL; `reason` 3 to 1000 characters.
+         */
+        post: operations["startZoomOauth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Zoom meetings, queue and events
+         * @description 0.15.9987. System Admin. `Cache-Control: no-store`.
+         */
+        get: operations["listZoomMeetings"];
+        put?: never;
+        /**
+         * Create a Zoom meeting and register its invites (reason, audited)
+         * @description 0.15.9987. System Admin. `topic`, `starts_at`, optional agenda, duration, Connect meeting or entity link and invites; `reason` 3 to 1000 characters.
+         */
+        post: operations["createZoomMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/meetings/{id}/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add invites to a Zoom meeting (reason, audited)
+         * @description 0.15.9987. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+         */
+        post: operations["addZoomMeetingInvites"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/meetings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a Zoom meeting (reason, audited)
+         * @description 0.15.9987. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+         */
+        post: operations["cancelZoomMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/meetings/{id}/sync-artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync recordings and transcript of a Zoom meeting (reason, audited)
+         * @description 0.15.9987. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+         */
+        post: operations["syncZoomMeetingArtifacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/meetings/{id}/sync-attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync actual attendance of a Zoom meeting (reason, audited)
+         * @description 0.15.9987. System Admin. Past-meeting participants from the Zoom API land in zoom_attendance linked to the meeting; signed participant webhooks record attendance too. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+         */
+        post: operations["syncZoomMeetingAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/queue/process": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Process the Zoom trigger queue now (reason, audited)
+         * @description 0.15.9987. System Admin. The automatic zoom_sync worker is the normal path; this is the manual override. `reason` 3 to 1000 characters.
+         */
+        post: operations["processZoomQueue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/zoom/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound Zoom webhook (public, HMAC-signed)
+         * @description 0.15.9987. Public. `x-zm-signature` is the HMAC of the raw body with the configured webhook secret token and `x-zm-request-timestamp` must be fresh (401 otherwise, or while Zoom is off); the endpoint URL validation event answers the plain and encrypted tokens.
+         */
+        post: operations["zoomWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/zoom/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zoom OAuth callback (public, single-use state)
+         * @description 0.15.9987. Public. `code`, `state` and `redirect_uri` are required; the state is consumed once, the code exchanged and the token stored encrypted, never returned.
+         */
+        get: operations["zoomOauthCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/integrations/teams/webhook": {
         parameters: {
             query?: never;
@@ -2462,6 +2785,82 @@ export interface paths {
          * @description 0.15.9619. Public. The channel signs the raw body with the configured security token (`Authorization: HMAC <base64>`; 401 on a bad signature or when inbound is not configured).
          */
         post: operations["teamsWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a notification to the channel now (reason, audited)
+         * @description 0.15.9986. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue. `reason` 3 to 1000 characters.
+         */
+        post: operations["slackNotify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["slackTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The channel chat message log
+         * @description 0.15.9986. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listSlackMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/slack/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound channel events (public, Slack-signed)
+         * @description 0.15.9986. Public. Slack signs the request (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`, timestamp at most 300 seconds old; 401 on a bad signature or when inbound is not configured). A `url_verification` challenge is answered with `{"challenge": ...}`.
+         */
+        post: operations["slackEvents"];
         delete?: never;
         options?: never;
         head?: never;
@@ -57463,7 +57862,7 @@ export interface components {
             children: (string | components["schemas"]["NavSubHeading"])[];
         };
         /**
-         * @description 0.15.9731 (9731): `sapphire` (navy sidebar, orange marker) is the design name in the list; visual only, independent of the code identifier and the display name. 0.15.9982 (9982): `carbon` (IBM Carbon foundation and profile) replaces `primer` as the seventh design; stored primer values move to carbon and read as carbon. Visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sapphire` a navy sidebar with an orange marker; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
+         * @description 0.15.9731 (9731): `sapphire` (navy sidebar, orange marker) is the design name in the list; visual only, independent of the code identifier and the display name. 0.15.9987 (9987): `carbon` (IBM Carbon foundation and profile) replaces `primer` as the seventh design; stored primer values move to carbon and read as carbon. Visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sapphire` a navy sidebar with an orange marker; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
          * @enum {string}
          */
         UiBrand: "current" | "sapphire" | "executive" | "field" | "obsidian" | "sahara" | "carbon";
@@ -76308,7 +76707,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams";
+                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams" | "slack" | "zoom";
             };
             cookie?: never;
         };
@@ -76465,6 +76864,44 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
+                    event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published" | "meeting_created" | "meeting_cancelled" | "meeting_decision" | "minutes_ready" | "recording_ready" | "transcript_ready";
+                    /** @enum {string} */
+                    entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document";
+                    local_id?: string;
+                    title: string;
+                    text?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Posted (or recorded failed). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    slackNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
                     event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published";
                     /** @enum {string} */
                     entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document";
@@ -76516,11 +76953,689 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    teamsTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsDispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsMeetingLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: { id: string };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsMeetingCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: { id: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsMeetingUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: { id: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsMeetingCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: { id: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsMeetingSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: { id: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done (status and error are in the body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    slackTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test result (ok, mode, checks); a provider failure is ok=false, recorded failed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSlackMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel chat messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    testZoomConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The Zoom user and account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    startZoomOauth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    redirect_uri: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The authorize URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listZoomMeetings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meetings, queue and events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createZoomMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    connect_meeting_id?: string;
+                    /** @enum {string} */
+                    entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document" | "decision" | "meeting";
+                    local_id?: string;
+                    topic: string;
+                    agenda?: string;
+                    /** Format: date-time */
+                    starts_at: string;
+                    /** @default 60 */
+                    duration_minutes?: number;
+                    timezone?: string;
+                    host_email?: string;
+                    dedup_key?: string;
+                    invites?: {
+                        /** Format: email */
+                        email: string;
+                        name?: string;
+                        /**
+                         * @default required
+                         * @enum {string}
+                         */
+                        role?: "organizer" | "required" | "optional";
+                    }[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The meeting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    addZoomMeetingInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    invites: {
+                        /** Format: email */
+                        email: string;
+                        name?: string;
+                        /**
+                         * @default required
+                         * @enum {string}
+                         */
+                        role?: "organizer" | "required" | "optional";
+                    }[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The meeting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    cancelZoomMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Cancelled or recorded failed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    syncZoomMeetingArtifacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The synced count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    syncZoomMeetingAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The synced count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    processZoomQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed, failed and total counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    zoomWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-zm-signature"?: string;
+                "x-zm-request-timestamp"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    zoomOauthCallback: {
+        parameters: {
+            query: {
+                code: string;
+                state: string;
+                redirect_uri: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connected. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     teamsWebhook: {
         parameters: {
             query?: never;
             header?: {
                 Authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    slackEvents: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Slack-Signature"?: string;
+                "X-Slack-Request-Timestamp"?: string;
             };
             path?: never;
             cookie?: never;
