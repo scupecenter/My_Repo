@@ -1808,58 +1808,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/designer/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The report layout designer switch, roles and templates (10280)
-         * @description C1-5 (migration 10280). Any signed-in user may read it. OFF by default; the templates carry the ready-made layouts (executive-cover).
-         */
-        get: operations["getReportDesignerSettings"];
-        /**
-         * Switch the report layout designer on or off (reason, If-Match, audited)
-         * @description C1-5 (migration 10280). A System Admin (403 `action_forbidden`). A reason is required; If-Match is checked when sent. Audited as `reports_designer_update`.
-         */
-        put: operations["setReportDesignerSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/designer/{reportKey}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The layout of one report - shared default and the caller's own design (10280)
-         * @description C1-5 (migration 10280). A design never widens what anyone gets - running the report still re-checks the reader's export grant, regions and field rules.
-         */
-        get: operations["getReportLayoutDesign"];
-        /**
-         * Save the layout of one report (10280)
-         * @description C1-5 (migration 10280). Saves the caller's own layout; shared true saves the shared default and is a System Admin only (403 `action_forbidden`). Elements are placed by numbered grid rows and columns (no drag-and-drop); at most 200 elements.
-         */
-        put: operations["saveReportLayoutDesign"];
-        post?: never;
-        /**
-         * Delete the layout of one report (10280)
-         * @description C1-5 (migration 10280). Deletes the caller's own layout, or the shared default (`shared=true`, System Admin only).
-         */
-        delete: operations["deleteReportLayoutDesign"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/designs": {
         parameters: {
             query?: never;
@@ -12452,6 +12400,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/designer/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report layout designer switch, roles and templates (10280)
+         * @description C1-5 (migration 10280). Any signed-in user may read it. OFF by default; the templates carry the ready-made layouts (executive-cover).
+         */
+        get: operations["getReportDesignerSettings"];
+        /**
+         * Switch the report layout designer on or off (reason, If-Match, audited)
+         * @description C1-5 (migration 10280). A System Admin (403 `action_forbidden`). A reason is required; If-Match is checked when sent. Audited as `reports_designer_update`.
+         */
+        put: operations["setReportDesignerSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/designer/{reportKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The layout of one report - shared default and the caller's own design (10280)
+         * @description C1-5 (migration 10280). A design never widens what anyone gets - running the report still re-checks the reader's export grant, regions and field rules.
+         */
+        get: operations["getReportLayoutDesign"];
+        /**
+         * Save the layout of one report (10280)
+         * @description C1-5 (migration 10280). Saves the caller's own layout; shared true saves the shared default and is a System Admin only (403 `action_forbidden`). Elements are placed by numbered grid rows and columns (no drag-and-drop); at most 200 elements.
+         */
+        put: operations["saveReportLayoutDesign"];
+        post?: never;
+        /**
+         * Delete the layout of one report (10280)
+         * @description C1-5 (migration 10280). Deletes the caller's own layout, or the shared default (`shared=true`, System Admin only).
+         */
+        delete: operations["deleteReportLayoutDesign"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports/master": {
         parameters: {
             query?: never;
@@ -17225,6 +17225,60 @@ export interface paths {
          *     force is 409 `invalid_transition`. Audited as `kanban_wip_limits_update` with the map, who and when before and after.
          */
         put: operations["setKanbanWip"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The app marketplace catalogue (FT-32)
+         * @description 0.15.5070 (2026-12-06, FT-32 slice 1; no migration, no table; spec `docs/specs/ft32-app-marketplace.md`). View on `admin.settings` (403
+         *     `action_forbidden` otherwise), like the System values screen. One read-only catalogue of every optional part of the system, merged live from the
+         *     four sources that already exist: the built-in modules of the permission catalogue (`kind` `module`, always on, `gated` - the grants decide who may
+         *     use them, so they have no switch), the custom registers (`kind` `custom_register`, `enabled` is the live switch and a hidden one, `is_active` false, reads off), the interface features of `ui.features`
+         *     (`kind` `ui_feature`, one card per section; a section with an `enabled` flag reads it, every other section is on) and the module switches of the
+         *     settings table (`kind` `module_switch`: the weather overlay `weather.config`, scanned-document text `documents.ocr_enabled` and outbound
+         *     integrations `integrations.outbound_enabled`, all off by default). The marketplace stores no state of its own. Each card names the Settings screen
+         *     that owns the part (`settings_link`) and whether the caller may change it (`can_edit`: a System Admin or a delegate of `admin.settings` edit for all
+         *     regions); a card the caller may not change is shown read only, never hidden. `counts` totals the cards by state.
+         */
+        get: operations["getMarketplace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/external-suspended": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The global external kill switch (FT-32)
+         * @description 0.15.5072 (2026-12-06, FT-32 extras; migration 7221; spec `docs/specs/ft32-app-marketplace.md`). System Admin only (403 otherwise).
+         *     Reads `integrations.external_suspended` (default false): while true, outbound deliveries and weather fetching/forecast are suspended (the OCR pass is local and is not gated).
+         */
+        get: operations["getExternalSuspended"];
+        /**
+         * Set the global external kill switch (FT-32)
+         * @description 0.15.5072. System Admin only, If-Match required, a reason is required and the change is audited
+         *     (`external_suspended_update`). All-at-once: one switch suspends outbound and weather together (the OCR pass is local and is not gated).
+         */
+        put: operations["setExternalSuspended"];
         post?: never;
         delete?: never;
         options?: never;
@@ -24561,7 +24615,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/marketplace": {
+    "/settings/marketplace/packages": {
         parameters: {
             query?: never;
             header?: never;
@@ -24569,18 +24623,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The app marketplace catalogue (FT-32)
-         * @description 0.15.5070 (2026-12-06, FT-32 slice 1; no migration, no table; spec `docs/specs/ft32-app-marketplace.md`). View on `admin.settings` (403
-         *     `action_forbidden` otherwise), like the System values screen. One read-only catalogue of every optional part of the system, merged live from the
-         *     four sources that already exist: the built-in modules of the permission catalogue (`kind` `module`, always on, `gated` - the grants decide who may
-         *     use them, so they have no switch), the custom registers (`kind` `custom_register`, `enabled` is the live switch and a hidden one, `is_active` false, reads off), the interface features of `ui.features`
-         *     (`kind` `ui_feature`, one card per section; a section with an `enabled` flag reads it, every other section is on) and the module switches of the
-         *     settings table (`kind` `module_switch`: the weather overlay `weather.config`, scanned-document text `documents.ocr_enabled` and outbound
-         *     integrations `integrations.outbound_enabled`, all off by default). The marketplace stores no state of its own. Each card names the Settings screen
-         *     that owns the part (`settings_link`) and whether the caller may change it (`can_edit`: a System Admin or a delegate of `admin.settings` edit for all
-         *     regions); a card the caller may not change is shown read only, never hidden. `counts` totals the cards by state.
+         * Packages installed from file (FT-32)
+         * @description 0.15.12423 (2026-12-19, FT-32 install from file; migration 12423). System Admin only (403 otherwise).
+         *     Lists the installed packages without their payloads, with the registry version.
          */
-        get: operations["getMarketplace"];
+        get: operations["listMarketplacePackages"];
         put?: never;
         post?: never;
         delete?: never;
@@ -24588,7 +24635,96 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
-    "/settings/marketplace/external-suspended": {
+    };
+    "/settings/marketplace/packages/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a package file without installing it (FT-32)
+         * @description 0.15.12423. System Admin only. Multipart `file`: a `sham-package/1` JSON package
+         *     (a custom register or a language pack, at most 5 MB). The checksum over the canonical
+         *     payload is verified; nothing is installed and no code from the file is ever executed.
+         */
+        post: operations["testMarketplacePackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install a package from file (FT-32)
+         * @description 0.15.12423. System Admin only, a reason is required and the change is audited
+         *     (`marketplace_packages_update`). Multipart `file` plus `reason`. Installing actually
+         *     creates its part: a custom-register package creates its register through the existing
+         *     register door; a language pack serves its translations while enabled. Reinstalling the
+         *     same key replaces the package and keeps its register.
+         */
+        post: operations["installMarketplacePackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages/{key}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable or disable an installed package (FT-32)
+         * @description 0.15.12423. System Admin only, a reason is required, audited. Disabling a
+         *     custom-register package hides its register; all data is kept.
+         */
+        put: operations["setMarketplacePackageEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Wipe an installed package (FT-32)
+         * @description 0.15.12423. System Admin only, a reason is required, audited. The package record is
+         *     removed; a custom-register package keeps its register data, hidden.
+         */
+        delete: operations["wipeMarketplacePackage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages/{key}/translations": {
         parameters: {
             query?: never;
             header?: never;
@@ -24596,23 +24732,18 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The global external kill switch (FT-32)
-         * @description 0.15.5072 (2026-12-06, FT-32 extras; migration 7221; spec `docs/specs/ft32-app-marketplace.md`). System Admin only (403 otherwise).
-         *     Reads `integrations.external_suspended` (default false): while true, outbound deliveries and weather fetching/forecast are suspended (the OCR pass is local and is not gated).
+         * The live translations of an enabled language pack (FT-32)
+         * @description 0.15.12423. Any signed-in user. 404 while the pack is not installed or is off.
          */
-        get: operations["getExternalSuspended"];
-        /**
-         * Set the global external kill switch (FT-32)
-         * @description 0.15.5072. System Admin only, If-Match required, a reason is required and the change is audited
-         *     (`external_suspended_update`). All-at-once: one switch suspends outbound and weather together (the OCR pass is local and is not gated).
-         */
-        put: operations["setExternalSuspended"];
+        get: operations["getMarketplacePackageTranslations"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/settings/marketplace/approvals": {
         parameters: {
             query?: never;
@@ -43220,6 +43351,18 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        ReportDesign: {
+            /** Format: uuid */
+            id: string;
+            report_key: string;
+            name: string;
+            options: components["schemas"]["ReportDesignOptions"];
+            shared: boolean;
+            mine: boolean;
+            owner_name: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
         ReportLayoutDesign: {
             /** Format: uuid */
             id: string;
@@ -43250,11 +43393,34 @@ export interface components {
             orientation?: "portrait" | "landscape";
             margins_mm?: number;
         };
+        ReportDesignInput: {
+            /**
+             * Format: uuid
+             * @description Absent creates a design.
+             */
+            id?: string;
+            report_key: string;
+            name: string;
+            options?: components["schemas"]["ReportDesignOptions"];
+            shared?: boolean;
+        };
         ReportLayoutDesignInput: {
             elements: components["schemas"]["ReportDesignElement"][];
             print_layout?: components["schemas"]["ReportPrintLayout"];
             /** @description Save the shared default (System Admin only). */
             shared?: boolean;
+        };
+        ReportDesignOptions: {
+            /** @enum {string} */
+            view?: "table" | "cards" | "grouped" | "chart";
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+            join?: components["schemas"]["ReportJoin"];
         };
         ReportsDesignerTemplate: {
             key: string;
@@ -43262,6 +43428,7 @@ export interface components {
             name_ar: string;
             elements: components["schemas"]["ReportDesignElement"][];
         };
+        /** @description C1-5 (10280). The report layout designer switch. */
         ReportsDesignerSettings: {
             /** @description The ETag value. */
             version: number;
@@ -43280,49 +43447,14 @@ export interface components {
             default_template?: string;
             reason: string;
         };
+        ReportDesigns: {
+            items: components["schemas"]["ReportDesign"][];
+        };
         ReportLayoutDesigns: {
             report_key: string;
             designer: components["schemas"]["ReportsDesignerSettings"];
-            shared: components["schemas"]["ReportLayoutDesign"] | null;
-            mine: components["schemas"]["ReportLayoutDesign"] | null;
-        };
-        ReportDesign: {
-            /** Format: uuid */
-            id: string;
-            report_key: string;
-            name: string;
-            options: components["schemas"]["ReportDesignOptions"];
-            shared: boolean;
-            mine: boolean;
-            owner_name: string | null;
-            /** Format: date-time */
-            updated_at: string;
-        };
-        ReportDesignInput: {
-            /**
-             * Format: uuid
-             * @description Absent creates a design.
-             */
-            id?: string;
-            report_key: string;
-            name: string;
-            options?: components["schemas"]["ReportDesignOptions"];
-            shared?: boolean;
-        };
-        ReportDesignOptions: {
-            /** @enum {string} */
-            view?: "table" | "cards" | "grouped" | "chart";
-            region_id?: number;
-            /** Format: date */
-            from?: string;
-            /** Format: date */
-            to?: string;
-            /** @enum {string} */
-            group_by?: "state" | "region" | "record_type" | "site_code";
-            join?: components["schemas"]["ReportJoin"];
-        };
-        ReportDesigns: {
-            items: components["schemas"]["ReportDesign"][];
+            shared: (components["schemas"]["ReportLayoutDesign"] | null) & components["schemas"]["ReportLayoutDesign"];
+            mine: (components["schemas"]["ReportLayoutDesign"] | null) & components["schemas"]["ReportLayoutDesign"];
         };
         ReportJoin: {
             /** @description Another ready report that reads a register; not the ranking, not this report. */
@@ -55919,7 +56051,10 @@ export interface components {
                 groups?: string[];
                 /** @description 0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only. */
                 colour?: string | null;
-                /** @description 0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only. */
+                /**
+                 * @description 0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only.
+                 * @enum {string}
+                 */
                 kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             }[];
         };
@@ -55996,10 +56131,13 @@ export interface components {
             label_ar?: string | null;
             aliases: string[];
             groups: string[];
-            /** @description 0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral. */
-            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             sort_order: number;
             is_active: boolean;
+            /**
+             * @description 0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.
+             * @enum {string}
+             */
+            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             colour?: string | null;
             is_default?: boolean;
             parent_code?: string | null;
@@ -56074,6 +56212,11 @@ export interface components {
             colour?: string | null;
             is_default?: boolean;
             parent_code?: string | null;
+            /**
+             * @description 0.15.1382 (FR-4). Absent = neutral.
+             * @enum {string}
+             */
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         ListValuePatch: {
@@ -56086,6 +56229,11 @@ export interface components {
             colour?: string | null;
             is_default?: boolean;
             parent_code?: string | null;
+            /**
+             * @description 0.15.1382 (FR-4). Absent = unchanged.
+             * @enum {string}
+             */
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         LegacyConversionProposal: {
@@ -59868,6 +60016,110 @@ export interface components {
         NavLayout: {
             headings: components["schemas"]["NavHeading"][];
         };
+        /** @description 0.15.5070 (FT-32 slice 1; counts.restricted from 0.15.5071). The marketplace catalogue: every optional part of the system as a card, read live from the owning mechanisms. */
+        MarketplaceCatalogue: {
+            cards: components["schemas"]["MarketplaceCard"][];
+            counts: {
+                total: number;
+                /** @description Live for everyone. */
+                on: number;
+                off: number;
+                /** @description Live, but grants limit who may use it (0.15.5071). */
+                restricted: number;
+            };
+            external_suspended: components["schemas"]["ExternalSuspended"];
+        };
+        /** @description 0.15.5070 (FT-32 slice 1; the review-completion fields from 0.15.5071). One optional part of the system. The marketplace stores no state: `state` is read from the owner, and a switch acts through the owning route, not through the marketplace. */
+        MarketplaceCard: {
+            /** @description Stable identity: `module:<key>`, `register:<module_key>`, `ui:<section>` or `switch:<key>` or `package:<key>`. */
+            key: string;
+            /** @enum {string} */
+            kind: "module" | "custom_register" | "ui_feature" | "module_switch" | "package";
+            name_en: string;
+            /** @description The Arabic name; null only for an interface-feature section the code has not named yet. */
+            name_ar: string | null;
+            /** @description A one-line purpose. */
+            summary_en: string | null;
+            /** @description 0.15.5071. The one-line purpose in Arabic. */
+            summary_ar: string | null;
+            /**
+             * @description restricted (0.15.5071): live, but grants limit who may use the part (built-in modules and live custom registers).
+             * @enum {string}
+             */
+            state: "on" | "off" | "restricted";
+            /** @description true: grants, not a switch, decide who may use the part (built-in modules, custom registers). */
+            gated: boolean;
+            /** @description true: the part has an owning switch; turning it stays with the owning screen and its existing route. */
+            switchable: boolean;
+            /** @description The web route of the Settings screen that owns and configures the part. */
+            settings_link: string | null;
+            /** @description 0.15.5071: the caller holds the right the owning route itself checks (see `owner_right`). A card with false is shown read only, never hidden. */
+            can_edit: boolean;
+            /**
+             * @description 0.15.5071. The right the owning route checks; null where there is nothing to change (built-in modules).
+             * @enum {string|null}
+             */
+            owner_right: "admin.settings:edit" | "fields:edit" | "system_admin" | null;
+            /** @description 0.15.5071. Who may use the part, read from how the owner gates it. */
+            audience_en: string | null;
+            /** @description 0.15.5071. The audience in Arabic. */
+            audience_ar: string | null;
+            /** @description 0.15.5071. The owning setting's live version (its If-Match counter); null where the owner keeps none (built-in modules). */
+            version: number | null;
+            /** @description 0.15.5071. What the part works with; every part here is built into this system. */
+            compat_en: string | null;
+            /** @description 0.15.5071. The compatibility note in Arabic. */
+            compat_ar: string | null;
+            /** @description 0.15.5071. The last change through the owning route, from the audit log; null for built-in modules and parts never changed. */
+            last_change: {
+                /** Format: date-time */
+                at: string;
+                /** @description The display name of who changed it (empty when the actor row is gone). */
+                by: string;
+                /** @description The audit action, for example `weather_config_update` or `register_enable`. */
+                action: string;
+            } | null;
+            /** @description The grants a built-in module offers in the permission grid; null for the other kinds. */
+            actions: string[] | null;
+            /** @description 0.15.5072. Talks to an outside system; external and automatic options are OFF by default. */
+            external: boolean;
+            /** @description 0.15.5072. The global external kill switch currently suspends this card owner gate. */
+            suspended: boolean;
+            /** @description 0.15.5072. Permissions disclosure for this card. */
+            permissions_en: string;
+            /** @description 0.15.5072. Permissions disclosure in Arabic. */
+            permissions_ar: string;
+            /** @description 0.15.5072. Uninstall is disable/hide through the owner; all data is kept. */
+            data_policy_en: string;
+            /** @description 0.15.5072. The data policy in Arabic. */
+            data_policy_ar: string;
+            /** @description 0.15.5072. Informational dependencies as card keys; enforcement stays with the owners. */
+            depends_on: string[];
+            /** @description 0.15.5072. Admin approval and role separation for changing this card. */
+            approval_en: string;
+            /** @description 0.15.5072. Approval in Arabic. */
+            approval_ar: string;
+            /** @description 0.15.5072. Security review and vulnerability-scan posture. */
+            security_en: string;
+            /** @description 0.15.5072. Security posture in Arabic. */
+            security_ar: string;
+            /** @description 0.15.5072. How a change is rolled back. */
+            rollback_en: string;
+            /** @description 0.15.5072. Rollback in Arabic. */
+            rollback_ar: string;
+            /** @description 0.15.5072. Release, compatibility and changelog note. */
+            release_en: string;
+            /** @description 0.15.5072. Release note in Arabic. */
+            release_ar: string;
+        };
+        /** @description 0.15.5072 (FT-32 extras). The global external kill switch integrations.external_suspended (default false, System Admin only). */
+        ExternalSuspended: {
+            suspended: boolean;
+            /** @description The If-Match counter. */
+            version: number;
+            /** @description The caller is a System Admin. */
+            can_edit: boolean;
+        };
         /** @description 0.15.1. The layout of the side menu with who changed it and when. */
         NavLayoutSetting: {
             /** @description null: the default of the code applies. */
@@ -61174,6 +61426,60 @@ export interface components {
             };
             /** @description 0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value. */
             stale_idle_days?: number;
+        };
+        /** @description 0.15.12423 (FT-32 install from file). One package installed from a sham-package/1 file; the payload is never returned in lists. */
+        MarketplacePackage: {
+            key: string;
+            /** @enum {string} */
+            kind: "custom_register" | "language_pack";
+            name_en: string;
+            name_ar: string | null;
+            version: string;
+            enabled: boolean;
+            /** @description The custom register this package created; null for a language pack. */
+            register_key: string | null;
+            /** Format: date-time */
+            installed_at: string;
+        };
+        /** @description 0.15.12423 (FT-32 install from file). */
+        MarketplacePackages: {
+            items: components["schemas"]["MarketplacePackage"][];
+            /** @description The registry version counter. */
+            version: number;
+        };
+        /** @description 0.15.12423 (FT-32 install from file). The verdict of testing a package file; nothing was installed. */
+        MarketplacePackageTest: {
+            ok: boolean;
+            key: string;
+            /** @enum {string} */
+            kind: "custom_register" | "language_pack";
+            name_en: string;
+            name_ar: string | null;
+            version: string;
+            already_installed: boolean;
+            detail: string;
+        };
+        /** @description 0.15.12423 (FT-32 install from file). */
+        MarketplacePackageInstall: {
+            installed: components["schemas"]["MarketplacePackage"];
+            version: number;
+        };
+        /** @description 0.15.12423 (FT-32 install from file). */
+        MarketplacePackageState: {
+            key: string;
+            enabled?: boolean;
+            wiped?: boolean;
+            version: number;
+        };
+        /** @description 0.15.12423 (FT-32 install from file). An enabled language pack, live. */
+        MarketplacePackageTranslations: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            dir: "ltr" | "rtl";
+            translations: {
+                [key: string]: string;
+            };
         };
         MarketplaceApprovals: {
             /** @description 0.15.5073. Days an open request stays open before it expires. */
@@ -72097,107 +72403,6 @@ export interface components {
             /** @description States that a person reviews and approves and the draft never approves. */
             note: string;
         };
-        /** @description 0.15.5070 (FT-32 slice 1; counts.restricted from 0.15.5071). The marketplace catalogue: every optional part of the system as a card, read live from the owning mechanisms. */
-        MarketplaceCatalogue: {
-            cards: components["schemas"]["MarketplaceCard"][];
-            counts: {
-                total: number;
-                /** @description Live for everyone. */
-                on: number;
-                off: number;
-                /** @description Live, but grants limit who may use it (0.15.5071). */
-                restricted: number;
-            };
-            external_suspended: components["schemas"]["ExternalSuspended"];
-        /** @description 0.15.5070 (FT-32 slice 1; the review-completion fields from 0.15.5071). One optional part of the system. The marketplace stores no state: `state` is read from the owner, and a switch acts through the owning route, not through the marketplace. */
-        MarketplaceCard: {
-            /** @description Stable identity: `module:<key>`, `register:<module_key>`, `ui:<section>` or `switch:<key>`. */
-            key: string;
-            /** @enum {string} */
-            kind: "module" | "custom_register" | "ui_feature" | "module_switch";
-            name_en: string;
-            /** @description The Arabic name; null only for an interface-feature section the code has not named yet. */
-            name_ar: string | null;
-            /** @description A one-line purpose. */
-            summary_en: string | null;
-            /** @description 0.15.5071. The one-line purpose in Arabic. */
-            summary_ar: string | null;
-            /**
-             * @description restricted (0.15.5071): live, but grants limit who may use the part (built-in modules and live custom registers).
-             * @enum {string}
-             */
-            state: "on" | "off" | "restricted";
-            /** @description true: grants, not a switch, decide who may use the part (built-in modules, custom registers). */
-            gated: boolean;
-            /** @description true: the part has an owning switch; turning it stays with the owning screen and its existing route. */
-            switchable: boolean;
-            /** @description The web route of the Settings screen that owns and configures the part. */
-            settings_link: string | null;
-            /** @description 0.15.5071: the caller holds the right the owning route itself checks (see `owner_right`). A card with false is shown read only, never hidden. */
-            can_edit: boolean;
-            /**
-             * @description 0.15.5071. The right the owning route checks; null where there is nothing to change (built-in modules).
-             * @enum {string|null}
-             */
-            owner_right: "admin.settings:edit" | "fields:edit" | "system_admin" | null;
-            /** @description 0.15.5071. Who may use the part, read from how the owner gates it. */
-            audience_en: string | null;
-            /** @description 0.15.5071. The audience in Arabic. */
-            audience_ar: string | null;
-            /** @description 0.15.5071. The owning setting's live version (its If-Match counter); null where the owner keeps none (built-in modules). */
-            version: number | null;
-            /** @description 0.15.5071. What the part works with; every part here is built into this system. */
-            compat_en: string | null;
-            /** @description 0.15.5071. The compatibility note in Arabic. */
-            compat_ar: string | null;
-            /** @description 0.15.5071. The last change through the owning route, from the audit log; null for built-in modules and parts never changed. */
-            last_change: {
-                /** Format: date-time */
-                at: string;
-                /** @description The display name of who changed it (empty when the actor row is gone). */
-                by: string;
-                /** @description The audit action, for example `weather_config_update` or `register_enable`. */
-                action: string;
-            } | null;
-            /** @description The grants a built-in module offers in the permission grid; null for the other kinds. */
-            actions: string[] | null;
-            /** @description 0.15.5072. Talks to an outside system; external and automatic options are OFF by default. */
-            external: boolean;
-            /** @description 0.15.5072. The global external kill switch currently suspends this card owner gate. */
-            suspended: boolean;
-            /** @description 0.15.5072. Permissions disclosure for this card. */
-            permissions_en: string;
-            /** @description 0.15.5072. Permissions disclosure in Arabic. */
-            permissions_ar: string;
-            /** @description 0.15.5072. Uninstall is disable/hide through the owner; all data is kept. */
-            data_policy_en: string;
-            /** @description 0.15.5072. The data policy in Arabic. */
-            data_policy_ar: string;
-            /** @description 0.15.5072. Informational dependencies as card keys; enforcement stays with the owners. */
-            depends_on: string[];
-            /** @description 0.15.5072. Admin approval and role separation for changing this card. */
-            approval_en: string;
-            /** @description 0.15.5072. Approval in Arabic. */
-            approval_ar: string;
-            /** @description 0.15.5072. Security review and vulnerability-scan posture. */
-            security_en: string;
-            /** @description 0.15.5072. Security posture in Arabic. */
-            security_ar: string;
-            /** @description 0.15.5072. How a change is rolled back. */
-            rollback_en: string;
-            /** @description 0.15.5072. Rollback in Arabic. */
-            rollback_ar: string;
-            /** @description 0.15.5072. Release, compatibility and changelog note. */
-            release_en: string;
-            /** @description 0.15.5072. Release note in Arabic. */
-            release_ar: string;
-        /** @description 0.15.5072 (FT-32 extras). The global external kill switch integrations.external_suspended (default false, System Admin only). */
-        ExternalSuspended: {
-            suspended: boolean;
-            /** @description The If-Match counter. */
-            version: number;
-            /** @description The caller is a System Admin. */
-            can_edit: boolean;
     };
     responses: {
         /** @description Malformed request. */
@@ -75416,137 +75621,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getReportDesignerSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The designer settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportsDesignerSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setReportDesignerSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReportsDesignerSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportsDesignerSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getReportLayoutDesign: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                reportKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The designs and the designer settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportLayoutDesigns"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    saveReportLayoutDesign: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                reportKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReportLayoutDesignInput"];
-            };
-        };
-        responses: {
-            /** @description The saved layout. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportLayoutDesign"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    deleteReportLayoutDesign: {
-        parameters: {
-            query?: {
-                shared?: boolean;
-            };
-            header?: never;
-            path: {
-                reportKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The designs after the change. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportLayoutDesigns"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -93175,6 +93249,139 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getReportDesignerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The designer settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsDesignerSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setReportDesignerSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportsDesignerSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsDesignerSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportLayoutDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The designs and the designer settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLayoutDesigns"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveReportLayoutDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportLayoutDesignInput"];
+            };
+        };
+        responses: {
+            /** @description The saved layout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDesign"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteReportLayoutDesign: {
+        parameters: {
+            query?: {
+                shared?: boolean;
+            };
+            header?: never;
+            path: {
+                reportKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The designs after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLayoutDesigns"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listMasterExports: {
         parameters: {
             query?: {
@@ -101906,6 +102113,86 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMarketplace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceCatalogue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getExternalSuspended: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kill-switch state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSuspended"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setExternalSuspended: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    suspended: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new kill-switch state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSuspended"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
@@ -114663,6 +114950,176 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listMarketplacePackages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installed packages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackages"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    testMarketplacePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The package is valid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageTest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    installMarketplacePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The installed package and the new registry version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageInstall"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setMarketplacePackageEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new state and registry version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    wipeMarketplacePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The package was wiped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMarketplacePackageTranslations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The language pack translations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageTranslations"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getMarketplaceApprovals: {

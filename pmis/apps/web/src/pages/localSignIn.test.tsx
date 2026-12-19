@@ -634,6 +634,8 @@ describe('hybrid mode list', () => {
       'POST /settings/marketplace/requests/:id/withdraw', 'PUT /settings/marketplace/requests/:id/decision',
       'POST /settings/marketplace/requests/:id/apply', 'GET /settings/marketplace/releases', 'POST /settings/marketplace/releases',
       'PUT /settings/marketplace/releases/:id/enabled',
+      'POST /settings/marketplace/packages/test', 'POST /settings/marketplace/packages/install', 'GET /settings/marketplace/packages',
+      'PUT /settings/marketplace/packages/:key/enabled', 'DELETE /settings/marketplace/packages/:key', 'GET /settings/marketplace/packages/:key/translations',
       'GET /settings/client-setup', 'PUT /settings/client-setup/branding', 'PUT /settings/client-setup/trial', 'GET /settings/client-setup/trial/status', 'GET /ui/public/client-branding', 'GET /settings/client-setup/footer', 'PUT /settings/client-setup/footer', 'GET /ui/public/system-footer',
       'GET /settings/identity', 'PUT /settings/identity', 'GET /settings/field-forms',
       'PUT /settings/field-forms', 'POST /sites/:id/field-forms', 'GET /sites/:id/field-forms', 'GET /field-forms/:id/signature', 'GET /field-forms/:id/photos/:key', 'GET /field-forms/:id/qc', 'POST /field-forms/:id/qc-decision', 'GET /sites/:id/field-forms/qc-report', 'POST /field-forms/:id/qc-ai-draft',

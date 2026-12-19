@@ -4651,6 +4651,10 @@ export const settingsHandlers = [
   http.delete(`${B}/settings/marketplace/packages/:key`, ({ params }) => { const g = needAdmin(); if (g) return g;
     mpPackages = mpPackages.filter((x) => x.key !== params.key); mpPackagesVersion += 1;
     return HttpResponse.json({ key: String(params.key), wiped: true, version: mpPackagesVersion }); }),
+  http.get(`${B}/settings/marketplace/packages/:key/translations`, ({ params }) => { const g = guard(); if (g) return g;
+    const pkg = mpPackages.find((x) => x.key === params.key && x.kind === 'language_pack' && x.enabled);
+    if (!pkg) return problem(404, 'not_found', 'This language pack is not installed or is off.');
+    return HttpResponse.json({ code: 'fr', name: pkg.name_en, dir: 'ltr', translations: { 'nav.home': 'Accueil' } }); }),
   http.get(`${B}/settings/marketplace/approvals`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mpaSettings, tag(mpaSettings.version)); }),
   http.put(`${B}/settings/marketplace/approvals`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -4789,6 +4793,7 @@ export const settingsHandlers = [
     ];
     for (const [key, name, nameAr, sumEn, sumAr, audEn, audAr, link, onState, ver, right, action] of switches) cards.push({ key: `switch:${key}`, kind: 'module_switch', name_en: name, name_ar: nameAr, summary_en: sumEn, summary_ar: sumAr, state: onState ? 'on' : 'off', gated: false, switchable: true, settings_link: link, can_edit: !mpReadOnly, owner_right: right, audience_en: audEn, audience_ar: audAr, version: ver, ...BUILTIN, last_change: ver > 0 ? { at: '2026-12-06T06:00:00.000Z', by: 'System Admin', action } : null, actions: null, ...mpExtras(key !== 'ocr', key === 'weather' ? ['module:sites'] : key === 'ocr' ? ['module:library'] : [], mpExternalSuspended.suspended) });
     cards.push({ key: 'switch:external', kind: 'module_switch', name_en: 'External access', name_ar: 'الوصول الخارجي', summary_en: 'Suspends every external-facing part at once (the weather overlay and the outbound integrations).', summary_ar: 'يعلّق كل الأجزاء الخارجية دفعة واحدة (تراكب الطقس والتكاملات الصادرة).', state: mpExternalSuspended.suspended ? 'off' : 'on', gated: false, switchable: false, settings_link: null, can_edit: !mpReadOnly, owner_right: 'system_admin', audience_en: 'System Admin only.', audience_ar: 'مشرف النظام فقط.', version: mpExternalSuspended.version, ...BUILTIN, last_change: null, actions: null, ...mpExtras(false, [], false) });
+    for (const pkg of mpPackages) cards.push({ key: `package:${pkg.key}`, kind: 'package', name_en: pkg.name_en, name_ar: pkg.name_ar, summary_en: `Installed from file, version ${pkg.version} (${pkg.kind}).`, summary_ar: `مثبت من ملف، الإصدار ${pkg.version} (${pkg.kind}).`, state: pkg.enabled ? 'on' : 'off', gated: false, switchable: true, settings_link: '/admin/settings/screens/marketplace', can_edit: !mpReadOnly, owner_right: 'system_admin', audience_en: 'Everyone signed in.', audience_ar: 'كل من سجّل دخوله.', version: null, compat_en: 'Installed package; no code runs from the file.', compat_ar: 'حزمة مثبتة؛ لا كود يعمل من الملف.', last_change: null, actions: null, ...mpExtras(false, []) } as MpCard);
     const onCount = cards.filter((c) => c.state === 'on').length;
     const restrictedCount = cards.filter((c) => c.state === 'restricted').length;
     return HttpResponse.json({ cards, counts: { total: cards.length, on: onCount, off: cards.length - onCount - restrictedCount, restricted: restrictedCount }, external_suspended: { ...mpExternalSuspended, can_edit: !mpReadOnly } });
