@@ -46,6 +46,8 @@ function st(): State {
       summary: { rows: 3, sites_matched: 2, sites_unknown: 1, cells_compared: 220, matches: 214, diffs: 3, missing_in_pmis: 1, missing_in_master: 0, exceptions: 2, applicable: 2, staff_mapped: 0, staff_rows: 2 },
       created_by: { id: uid('1001'), display_name: 'Project Manager', employee_id: '1001' }, created_at: '2026-11-04T07:30:00Z', applied_by: null, applied_at: null,
       apply_reason: null, apply_mode: null, group_id: null, outcome: null, has_file: true, version: 1,
+      // 9704: the seeded run predates the mandatory PMO linkage, so it reads as unlinked until the linkage form sets it
+      project_ref: null, plan_item_ref: null, pmo_request_ref: null, responsible_ref: null, due_date: null,
       // 0.15.73: the mock's System Admin may create the sites of the file that are not in Sham EPM
       create_sites_offer: { allowed: true, admin: true, regions: [1, 2, 3, 4, 5, 6, 7], reason: null },
     };
@@ -105,6 +107,10 @@ export const masterImportHandlers = [
       applied_before: prior ? { run_id: prior.id, applied_at: prior.applied_at ?? null } : null,
       summary: big ? { ...base.summary, rows: Number(big[1]), sites_matched: Number(big[1]) } : base.summary,
       applied_by: null, applied_at: null, apply_reason: null, apply_mode: null, group_id: null, outcome: null, version: 1,
+      // 9704: the upload carries the mandatory PMO linkage fields; the mock run keeps them
+      project_ref: String(fd.get('project_ref') ?? '') || null, plan_item_ref: String(fd.get('plan_item_ref') ?? '') || null,
+      pmo_request_ref: String(fd.get('pmo_request_ref') ?? '') || null, responsible_ref: String(fd.get('responsible_ref') ?? '') || null,
+      due_date: String(fd.get('due_date') ?? '') || null,
       staging: big ? { upload_id: uid('upload'), state: 'running', rows_total: Number(big[1]), rows_done: 0, percent: 0, started_at: t0, updated_at: t0, finished_at: null, error: null } : null };
     st().runs = [run, ...st().runs];
     st().diffs[run.id] = (st().diffs[base.id] ?? []).map((x) => ({ ...x, id: `${x.id}-${run.id}`, resolution: 'open' as const, resolution_note: null }));
@@ -131,6 +137,16 @@ export const masterImportHandlers = [
       if (done >= s.rows_total) { Object.assign(s, { state: 'done', percent: 100, finished_at: t }); r.status = 'previewed'; }
     }
     return r ? HttpResponse.json(r, { headers: { ETag: `"${r.version}"` } }) : problem(404, 'not_found', 'Not found');
+  }),
+  // 9704: set or correct the mandatory PMO linkage of a run
+  http.patch(`${B}/master-import/runs/:id/linkage`, async ({ params, request }) => {
+    const g = adminOnly(); if (g) return g;
+    const r = st().runs.find((x) => x.id === params.id);
+    if (!r) return problem(404, 'not_found', 'Not found');
+    const body = await request.json() as { project_ref?: string; plan_item_ref?: string; pmo_request_ref?: string; responsible_ref?: string; due_date?: string };
+    Object.assign(r, { project_ref: body.project_ref ?? null, plan_item_ref: body.plan_item_ref ?? null, pmo_request_ref: body.pmo_request_ref ?? null,
+      responsible_ref: body.responsible_ref ?? null, due_date: body.due_date ?? null, version: r.version + 1 });
+    return HttpResponse.json(r, { headers: { ETag: `"${r.version}"` } });
   }),
   http.get(`${B}/master-import/runs/:id/diffs`, ({ params, request }) => {
     const g = adminOnly(); if (g) return g;
