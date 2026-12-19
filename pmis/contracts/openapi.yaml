@@ -27927,6 +27927,89 @@ paths:
               schema: {type: object}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/connect-mobile-signing-key/delete:
+    post:
+      tags: [settings]
+      operationId: deleteConnectMobileSigningKey
+      summary: Delete the persisted Android signing key (reason, step-up, audited)
+      description: |
+        Prev51 closure (9985). System Admin settings door: the sealed keystore and its
+        metadata mirror are removed together, so the android_signing test and every later
+        build fail closed with no key and no CI secret fallback can sign instead.
+        Audited connect_mobile_signing_key_deleted.
+      x-db-path: mobile_signing_key_delete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                additionalProperties: false
+      responses:
+        '200':
+          description: The signing-key state after deletion (persisted false).
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /connect-mobile/build-release:
+    post:
+      tags: [settings]
+      operationId: connectMobileBuildRelease
+      summary: The finished build registers its file in the App Marketplace (raw bytes)
+      description: |
+        Prev51 closure (9985). No session: the runner's GitHub OIDC identity (header
+        x-build-oidc-token) plus a run id that already redeemed a one-time build token
+        for the platform are the proof, matched in the database against the entered
+        build configuration. Headers x-build-platform, x-build-file-name, x-build-signed
+        and x-build-version describe the raw package file (APK/AAB/IPA). The file is
+        stored in the system object storage, its SHA-256 computed server-side, and the
+        marketplace release recorded; a signed build is scan-passed and enabled
+        automatically, an unsigned test build is recorded scan-pending and never enabled.
+        Audited connect_mobile_build_release_registered.
+      x-db-path: mobile_build_release_register
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '200':
+          description: The registered marketplace release.
+          content:
+            application/json:
+              schema: {type: object}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /connect-mobile/app-releases/{platform}/download:
+    parameters:
+    - name: platform
+      in: path
+      required: true
+      schema: {type: string, enum: [android, ios]}
+    get:
+      tags: [settings]
+      operationId: downloadConnectMobileAppRelease
+      summary: Download the enabled marketplace build file of one platform
+      description: |
+        Prev51 closure (9985). Signed-in users download the stored file behind the
+        enabled, scan-passed App Marketplace release of the platform, under the same
+        gates as the app-releases read (module open or admin preview; direct download
+        switch for Android). The file SHA-256 rides in X-File-Sha256.
+      x-db-path: mobile_build_file_for_download
+      responses:
+        '200':
+          description: The package file.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/meeting-carry-over:
     get:
       tags: [settings]

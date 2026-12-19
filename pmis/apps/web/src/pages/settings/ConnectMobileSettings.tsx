@@ -6,6 +6,7 @@ import { NavLink } from 'react-router-dom';
 import { downloadUrl, useMobileAppReleases, type MobileAppFile } from '@/api/mobileApp';
 import {
   connectMobileValue,
+  deleteConnectMobileSigningKey,
   exportConnectMobileSigningKey,
   generateConnectMobileSigningKey,
   importConnectMobileSigningKey,
@@ -913,7 +914,7 @@ function SigningKeyGeneratePanel({ settings }: { settings: ConnectMobileSettings
   const [fileInputKey, setFileInputKey] = useState(0);
   const [reason, setReason] = useState('');
   const [confirmChange, setConfirmChange] = useState(false);
-  const [busy, setBusy] = useState<'generate' | 'import' | 'export' | null>(null);
+  const [busy, setBusy] = useState<'generate' | 'import' | 'export' | 'delete' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fingerprint, setFingerprint] = useState('');
   const refresh = () => qc.invalidateQueries({ queryKey: ['connect-mobile-features'] });
@@ -964,6 +965,21 @@ function SigningKeyGeneratePanel({ settings }: { settings: ConnectMobileSettings
       setFileInputKey((k) => k + 1);
       setConfirmChange(false);
       toast(t('cmset.keygen.import_success'));
+      await refresh();
+    } catch (e) {
+      setError(errText(e, t));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const deleteKey = async () => {
+    if (!guard(true)) return;
+    setBusy('delete');
+    try {
+      await deleteConnectMobileSigningKey(reason.trim());
+      setFingerprint('');
+      setConfirmChange(false);
+      toast(t('cmset.keygen.delete_success'));
       await refresh();
     } catch (e) {
       setError(errText(e, t));
@@ -1065,6 +1081,11 @@ function SigningKeyGeneratePanel({ settings }: { settings: ConnectMobileSettings
           disabled={busy !== null || !kg.persisted} onClick={() => void exportKey()}>
           {busy === 'export' ? t('cmset.keygen.exporting') : t('cmset.keygen.export_button')}
         </button>
+        <button type="button" className="btn ms-2" data-testid="cmset-keygen-delete"
+          disabled={busy !== null || !kg.persisted} onClick={() => void deleteKey()}>
+          {busy === 'delete' ? t('cmset.keygen.deleting') : t('cmset.keygen.delete_button')}
+        </button>
+        <p className="text-sm text-mute" data-testid="cmset-keygen-delete-warning">{t('cmset.keygen.delete_warning')}</p>
       </div>
       {error && <p className="text-sm" role="alert" data-testid="cmset-keygen-error">{error}</p>}
       {fingerprint && (

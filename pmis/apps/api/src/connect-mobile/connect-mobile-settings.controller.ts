@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
@@ -63,11 +63,18 @@ export class ConnectMobileSettingsController {
   }
 
   /**
-   * Re-download the persisted keystore exactly as entered, for export to the build secrets. Never cached;
+   * Re-download the persisted keystore exactly as entered, as a backup copy. Never cached;
    * fingerprint, serial and alias ride in headers. The keystore password is never returned — not in a
-   * header, not in the body: the admin seals the build secrets with the password entered when the key
+   * header, not in the body: the admin keeps it with the password entered when the key
    * was generated or imported.
    */
+  /** Delete the persisted signing key: sealed store and metadata removed together (step-up, reason, audited). */
+  @Post('settings/connect-mobile-signing-key/delete')
+  @HttpCode(200)
+  async deleteSigningKey(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.mobile.deleteSigningKey(auth, body);
+  }
+
   @Post('settings/connect-mobile-signing-key/export')
   async exportSigningKey(@Auth() auth: AuthContext, @Body() body: unknown, @Res() res: Response) {
     const r = await this.mobile.exportSigningKey(auth, body);

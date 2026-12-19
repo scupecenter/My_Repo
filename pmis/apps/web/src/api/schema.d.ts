@@ -20006,6 +20006,26 @@ export interface paths {
         post: operations["connectMobileBuildInventory"];
         put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
     };
+    "/settings/connect-mobile-signing-key/delete": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** Delete the persisted Android signing key (reason, step-up, audited) */
+        post: operations["deleteConnectMobileSigningKey"];
+        put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/connect-mobile/build-release": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** The finished build registers its file in the App Marketplace (raw bytes) */
+        post: operations["connectMobileBuildRelease"];
+        put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/connect-mobile/app-releases/{platform}/download": {
+        parameters: { query?: never; header?: never; path: { platform: "android" | "ios" }; cookie?: never };
+        /** Download the enabled marketplace build file of one platform */
+        get: operations["downloadConnectMobileAppRelease"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/settings/meeting-carry-over": {
         parameters: {
             query?: never;
@@ -106729,6 +106749,32 @@ export interface operations {
         responses: {
             200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, never> } };
             403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteConnectMobileSigningKey: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["WithReason"] } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, never> } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    connectMobileBuildRelease: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/octet-stream": string } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, never> } };
+            403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadConnectMobileAppRelease: {
+        parameters: { query?: never; header?: never; path: { platform: "android" | "ios" }; cookie?: never };
+        requestBody?: never;
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/octet-stream": string } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getMeetingCarryOver: {

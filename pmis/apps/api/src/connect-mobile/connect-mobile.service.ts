@@ -17,6 +17,7 @@ import {
   generateAndroidKeystore, inspectKeystore, openSigningKeystore, sealSigningKeystore,
 } from './signing-key';
 import { MobilePushService } from './mobile-push.service';
+import { StorageService } from '../documents/storage.service';
 
 // Connect Mobile (migration 9732, contract 0.15.9732): the full settings contract of the Connect Mobile module,
 // behind mobile.features (off by default), edited from the one Settings > Connect > Mobile screen. Capacitor is
@@ -365,6 +366,7 @@ export class ConnectMobileService {
     private readonly stepUp: StepUpService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly push: MobilePushService,
+    private readonly storage: StorageService,
   ) {}
 
   async featuresState(): Promise<Record<string, unknown>> {
@@ -708,9 +710,9 @@ export class ConnectMobileService {
   }
 
   /**
-   * Re-download the persisted keystore exactly as entered, for export to the build secrets. Step-up plus a
+   * Re-download the persisted keystore exactly as entered, as a backup copy. Step-up plus a
    * reason. The keystore password is never returned with the file (no header, no body field): the admin
-   * seals the build secrets with the password entered when the key was generated or imported.
+   * keeps it with the password entered when the key was generated or imported.
    */
   async exportSigningKey(auth: AuthContext, raw: unknown): Promise<{
     fileName: string; contentType: string; buffer: Buffer; fingerprint: string; serialNumber: string;
@@ -735,6 +737,18 @@ export class ConnectMobileService {
       serialNumber: typeof r.serial === 'string' ? r.serial : '',
       alias: env.alias,
     };
+  }
+
+  /**
+   * Delete the persisted Android signing key (step-up plus a reason, audited): the sealed
+   * store and its metadata mirror are removed together, so the android_signing test and
+   * every later build fail closed with no key — no CI secret fallback can sign instead.
+   */
+  async deleteSigningKey(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(signingKeyExportBody, raw);
+    await this.stepUp.require(auth);
+    return this.call<Record<string, unknown>>(
+      Prisma.sql`SELECT mobile_signing_key_delete(${b.reason}::text) AS r`);
   }
 
   // ---- Activation test + release build from the sealed inventory (9985) ----
@@ -940,20 +954,29 @@ export class ConnectMobileService {
       } catch { return out(false, 'The stored Android signing key cannot be opened. Re-enter it.'); }
     }
     // build: the build-service repository and token, checked against the real service.
+    // Both platform workflows are checked, and the answer names the missing one, so a
+    // wrong iOS workflow name cannot pass the test and fail only at dispatch.
     const cfg = await this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_build_config_for_server() AS r`);
-    const token = this.unseal('github_token', typeof cfg.sealed_token === 'string' ? cfg.sealed_token : undefined);
+    const token = this.unseal('github_token', typeof cfg.sealed_token === 'string' ? cfg.sealed_token : null);
     if (cfg.enabled !== true) return out(false, 'The release build is switched off. Turn it on first.');
     if (!cfg.owner || !cfg.repo) return out(false, 'Enter the build repository owner and name first.');
     if (!token) return out(false, 'No build token is entered yet. Enter it first; it is stored sealed.');
-    try {
-      const res = await this.fetchImpl(
-        `https://api.github.com/repos/${encodeURIComponent(String(cfg.owner))}/${encodeURIComponent(String(cfg.repo))}/actions/workflows/${encodeURIComponent(String(cfg.android_workflow))}`,
-        { headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15_000) });
-      if (res.status === 401 || res.status === 403) return out(false, 'The build service refused the token. Check the token and its workflow permission.');
-      if (res.status === 404) return out(false, 'The build repository or Android workflow was not found. Check the owner, repository and workflow names.');
-      if (!res.ok) return out(false, `The build service did not answer the test (${res.status}).`);
-      return out(true, `The build service accepted the token for ${String(cfg.owner)}/${String(cfg.repo)}; Build dispatches from the sealed inventory.`);
-    } catch { return out(false, 'The build service could not be reached from the server. Check the server network and try again.'); }
+    const workflows = [
+      { platform: 'Android', name: String(cfg.android_workflow ?? '') },
+      { platform: 'iOS', name: String(cfg.ios_workflow ?? '') },
+    ];
+    for (const wf of workflows) {
+      if (!wf.name) return out(false, `Enter the ${wf.platform} workflow file name first.`);
+      try {
+        const res = await this.fetchImpl(
+          `https://api.github.com/repos/${encodeURIComponent(String(cfg.owner))}/${encodeURIComponent(String(cfg.repo))}/actions/workflows/${encodeURIComponent(wf.name)}`,
+          { headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15_000) });
+        if (res.status === 401 || res.status === 403) return out(false, 'The build service refused the token. Check the token and its workflow permission.');
+        if (res.status === 404) return out(false, `The build repository or ${wf.platform} workflow (${wf.name}) was not found. Check the owner, repository and workflow names.`);
+        if (!res.ok) return out(false, `The build service did not answer the ${wf.platform} workflow test (${res.status}).`);
+      } catch { return out(false, 'The build service could not be reached from the server. Check the server network and try again.'); }
+    }
+    return out(true, `The build service accepted the token for ${String(cfg.owner)}/${String(cfg.repo)} and both workflows (${workflows[0]!.name}, ${workflows[1]!.name}) exist; Build dispatches from the sealed inventory.`);
   }
 
   async buildConfigState(): Promise<Record<string, unknown>> {
@@ -1072,6 +1095,7 @@ export class ConnectMobileService {
       ios_signing_style: ios.signingStyle === 'automatic' ? 'automatic' : 'manual',
       ios_team_id: String(ios.teamId ?? ''),
       fcm_project_id: String(notifications.fcmProjectId ?? ''),
+      version_name: String(((release.version ?? {}) as Record<string, unknown>).versionName ?? ''),
     };
     if (b.platform === 'android' && android.signingEnabled === true && inv.signing_sealed) {
       const env = openSigningKeystore(this.config.totpEncKey, inv.signing_sealed);
@@ -1089,5 +1113,73 @@ export class ConnectMobileService {
       out.ios_profile_base64 = this.unseal('ios_profile', inv.secrets.ios_profile);
     }
     return out;
+  }
+
+  /**
+   * The runner registers its finished build (public door, raw file bytes): the runner's
+   * verified OIDC identity plus a run id that already redeemed a one-time build token
+   * for this platform are the proof (checked in mobile_build_release_register). The file
+   * itself is stored in the system object storage (scanned and encrypted like every
+   * stored file), its SHA-256 is computed here, and the marketplace release is recorded
+   * and — for a signed build — enabled automatically. No manual hosting, no manual
+   * release record, and no CI secret or variable is involved after the build.
+   */
+  async buildRelease(headers: Record<string, string | string[] | undefined>, body: Buffer): Promise<Record<string, unknown>> {
+    const h = (name: string) => {
+      const v = headers[name];
+      return (Array.isArray(v) ? v[0] ?? '' : v ?? '').trim();
+    };
+    const platform = h('x-build-platform');
+    const oidcToken = h('x-build-oidc-token');
+    const fileName = h('x-build-file-name');
+    const signed = h('x-build-signed') === 'true';
+    const versionName = h('x-build-version') || '0.0.0';
+    const refused = () => new ProblemException(403, 'action_forbidden', { detail: 'The build registration is not valid.' });
+    if ((platform !== 'android' && platform !== 'ios') || !oidcToken || !Buffer.isBuffer(body) || body.length === 0) {
+      throw refused();
+    }
+    const ext = platform === 'android' ? /\.(apk|aab)$/i : /\.ipa$/i;
+    if (!ext.test(fileName) || fileName.length > 200 || /[/\\]/.test(fileName)) throw refused();
+    const claims = await this.oidcVerifyImpl(oidcToken).catch(() => null);
+    if (!claims || claims.event_name !== 'workflow_dispatch') throw refused();
+    const sha256 = createHash('sha256').update(body).digest('hex');
+    const storageKey = `mobile-releases/${platform}/${claims.run_id.replace(/[^A-Za-z0-9-]/g, '-')}-${sha256.slice(0, 16)}`;
+    await this.storage.store.put(storageKey, body);
+    const version = `${versionName}+${claims.run_id}`.slice(0, 40);
+    try {
+      return await this.call<Record<string, unknown>>(Prisma.sql`
+        SELECT mobile_build_release_register(${platform}::text, ${claims.repository}::text,
+          ${claims.workflow_ref}::text, ${claims.ref}::text, ${claims.run_id}::text,
+          ${version}::text, ${fileName}::text,
+          ${platform === 'android' ? 'application/vnd.android.package-archive' : 'application/octet-stream'}::text,
+          ${body.length}::bigint, ${sha256}::text, ${storageKey}::text, ${signed}::boolean,
+          ${''}::text) AS r`);
+    } catch (e) {
+      await this.storage.store.remove(storageKey).catch(() => undefined);
+      throw e;
+    }
+  }
+
+  /** The enabled marketplace build file of one platform, streamed to a signed-in user. */
+  async appReleaseDownload(platform: string): Promise<{
+    fileName: string; contentType: string; sizeBytes: number; sha256: string;
+    stream: NodeJS.ReadableStream;
+  }> {
+    if (platform !== 'android' && platform !== 'ios') {
+      throw new ProblemException(404, 'not_found', { detail: 'The app file does not exist.' });
+    }
+    const r = await this.call<Record<string, unknown>>(
+      Prisma.sql`SELECT mobile_build_file_for_download(${platform}::text) AS r`);
+    if (r.found !== true || typeof r.storage_key !== 'string') {
+      throw new ProblemException(404, 'not_found', { detail: 'The app file does not exist.' });
+    }
+    const stream = await this.storage.store.get(r.storage_key);
+    return {
+      fileName: String(r.file_name ?? `connect-mobile-${platform}`),
+      contentType: String(r.content_type ?? 'application/octet-stream'),
+      sizeBytes: Number(r.size_bytes ?? 0),
+      sha256: String(r.sha256 ?? ''),
+      stream,
+    };
   }
 }

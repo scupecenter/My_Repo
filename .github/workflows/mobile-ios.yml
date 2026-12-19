@@ -5,17 +5,21 @@
 # from the system's own App Marketplace.
 # Signing is activation-only: the admin enters the distribution certificate
 # and provisioning profile once in Settings > Connect > Mobile (sealed on
-# the server) and seals them as the CONNECT_IOS_* build secrets below.
-# With them present the build is signed; without them it is the unsigned
-# test build file, which proves the iOS build only and does not install
-# on a stock iPhone.
+# the server) and the dispatched build exchanges its one-time token for the
+# sealed inventory. The sealed inventory is the only source: no CI secret or
+# variable is read as a fallback, so clearing or switching off signing in the
+# settings screen removes it from every later build. With the certificate and
+# profile present the build is signed; without them it is the unsigned test
+# build file, which proves the iOS build only and does not install on a stock
+# iPhone. A dispatched build registers its file automatically in the system's
+# own App Marketplace.
 name: Connect Mobile iOS
 
 on:
   workflow_dispatch:
     inputs:
       server_url:
-        description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
+        description: 'Production server origin, e.g. https://pmis.example.com (blank = no production server, test build)'
         required: false
         type: string
       build_token:
@@ -59,9 +63,8 @@ jobs:
       - name: Resolve production server address (admin setting, never coded)
         env:
           INPUT_SERVER_URL: ${{ inputs.server_url }}
-          VAR_SERVER_URL: ${{ vars.CONNECT_SERVER_URL }}
         run: |
-          SERVER_URL="${INPUT_SERVER_URL:-$VAR_SERVER_URL}"
+          SERVER_URL="$INPUT_SERVER_URL"
           if [ -n "$SERVER_URL" ]; then
             case "$SERVER_URL" in https://*) ;; *) echo "server_url must be https"; exit 1;; esac
             echo "VITE_API_BASE_URL=${SERVER_URL%/}/api/v1" >> "$GITHUB_ENV"
@@ -113,6 +116,8 @@ jobs:
           if not inv.get("ios_signing_enabled"):
               inv = {}
           env.write("CONNECT_IOS_SIGNING_STYLE=" + (inv.get("ios_signing_style") or "manual") + "\n")
+          if inv.get("version_name"):
+              env.write("CONNECT_RELEASE_VERSION=" + str(inv["version_name"]) + "\n")
           for k, src in [("CONNECT_IOS_CERT_BASE64", "ios_certificate_base64"),
                          ("CONNECT_IOS_CERT_PASSWORD", "ios_certificate_password"),
                          ("CONNECT_IOS_PROFILE_BASE64", "ios_profile_base64"),
@@ -125,13 +130,8 @@ jobs:
           PYEOF
           rm -f "$RUNNER_TEMP/inventory.json"
 
-      - name: Build iOS app (signed when the admin signing secrets are sealed, unsigned test build otherwise)
+      - name: Build iOS app (signed from the sealed inventory, unsigned test build otherwise)
         working-directory: pmis/apps/web/ios/App
-        env:
-          CONNECT_IOS_CERT_BASE64: ${{ secrets.CONNECT_IOS_CERT_BASE64 || env.CONNECT_IOS_CERT_BASE64 }}
-          CONNECT_IOS_CERT_PASSWORD: ${{ secrets.CONNECT_IOS_CERT_PASSWORD || env.CONNECT_IOS_CERT_PASSWORD }}
-          CONNECT_IOS_PROFILE_BASE64: ${{ secrets.CONNECT_IOS_PROFILE_BASE64 || env.CONNECT_IOS_PROFILE_BASE64 }}
-          CONNECT_IOS_TEAM_ID: ${{ secrets.CONNECT_IOS_TEAM_ID || env.CONNECT_IOS_TEAM_ID }}
         run: |
           if [ -n "$CONNECT_IOS_CERT_BASE64" ] && [ -n "$CONNECT_IOS_PROFILE_BASE64" ]; then
             echo "iOS release signing: admin certificate and profile present, building signed"
@@ -198,3 +198,28 @@ jobs:
           path: ${{ runner.temp }}/connect-mobile-ios*.ipa
           if-no-files-found: error
           retention-days: 30
+
+      - name: Register the build file in the system App Marketplace
+        if: ${{ inputs.build_token != '' }}
+        env:
+          INPUT_SERVER_URL: ${{ inputs.server_url }}
+        run: |
+          test -n "$INPUT_SERVER_URL" || { echo "marketplace registration: server_url is required"; exit 1; }
+          IPA="$(ls "$RUNNER_TEMP"/connect-mobile-ios*.ipa | head -n 1)"
+          test -n "$IPA" || { echo "marketplace registration: no IPA output found"; exit 1; }
+          SIGNED=false
+          [ "$CONNECT_IOS_SIGNED" = "1" ] && SIGNED=true
+          OIDC_TOKEN="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sham-connect-mobile-build" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')"
+          echo "::add-mask::$OIDC_TOKEN"
+          curl -fsS -X POST "$INPUT_SERVER_URL/api/v1/connect-mobile/build-release" \
+            -H 'content-type: application/octet-stream' \
+            -H "x-build-platform: ios" \
+            -H "x-build-oidc-token: $OIDC_TOKEN" \
+            -H "x-build-file-name: $(basename "$IPA")" \
+            -H "x-build-signed: $SIGNED" \
+            -H "x-build-version: ${CONNECT_RELEASE_VERSION:-0.0.0}" \
+            --data-binary "@$IPA"
+          echo
+          echo "marketplace registration: build file registered in the system App Marketplace (signed=$SIGNED)"

@@ -895,6 +895,10 @@ export const importConnectMobileSigningKey = (body: {
   keystoreBase64: string; password: string; alias: string; reason: string; confirmChange: boolean;
 }) => api.post<ConnectMobileSigningKeyImport>('/settings/connect-mobile-signing-key/import', { body });
 
+/** Delete the stored signing key (sealed store and metadata removed together), audited with the reason. */
+export const deleteConnectMobileSigningKey = (reason: string) =>
+  api.post<{ persisted?: boolean }>('/settings/connect-mobile-signing-key/delete', { body: { reason } });
+
 /** Export the stored signing keystore as a .p12 download (backup copy), audited with the reason. */
 export async function exportConnectMobileSigningKey(reason: string): Promise<ConnectMobileSigningKey> {
   const { filename, headers } = await postBlobDownload('/settings/connect-mobile-signing-key/export', {
