@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useExportParts } from '@/api/admin';
-import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSaveExportSchedule, useSetExportUnattended, type ExportScheduleInput } from '@/api/exportSchedules';
+import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSaveExportSchedule, useSetExportSkipNotify, useSetExportUnattended, type ExportScheduleInput } from '@/api/exportSchedules';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -22,6 +22,7 @@ export function ExportSchedulesScreen() {
   const del = useDeleteExportSchedule();
   const sw = useExportUnattended();
   const setSw = useSetExportUnattended();
+  const setSkip = useSetExportSkipNotify();
   const [f, setF] = useState<ExportScheduleInput | null>(null);
   const [reason, setReason] = useState('');
   const ar = i18n.language.startsWith('ar');
@@ -54,6 +55,19 @@ export function ExportSchedulesScreen() {
             {setSw.error && <span className="text-bad" data-testid="es-switch-error">{errText(setSw.error, t)}</span>}
           </div>
         )}
+        <div className="border-t border-line pt-2" data-testid="es-skip-notify">
+          <div className="font-semibold">{t('exportSchedules.skip_notify_title')}: <span data-testid="es-skip-notify-state">{sw.data?.notify ? t('exportSchedules.switch_on') : t('exportSchedules.switch_off')}</span></div>
+          <p className="text-mute">{t('exportSchedules.skip_notify_note')}</p>
+          {sw.data?.can_edit && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className="btn" disabled={reason.trim().length < 3 || setSkip.isPending} title={sw.data.notify ? t('exportSchedules.switch_turn_off') : t('exportSchedules.switch_turn_on')}
+                onClick={() => setSkip.mutate({ version: sw.data.notify_version ?? 0, enabled: !sw.data.notify, reason: reason.trim() }, { onSuccess: () => { setReason(''); toast(t('exportSchedules.switch_saved')); } })} data-testid="es-skip-notify-toggle">
+                {sw.data.notify ? t('exportSchedules.switch_turn_off') : t('exportSchedules.switch_turn_on')}
+              </button>
+              {setSkip.error && <span className="text-bad" data-testid="es-skip-notify-error">{errText(setSkip.error, t)}</span>}
+            </div>
+          )}
+        </div>
       </div>
       {q.data.length === 0 ? <p className="text-sm text-mute" data-testid="es-none">{t('exportSchedules.none')}</p> : (
         <table className="w-full text-sm" data-testid="es-table">

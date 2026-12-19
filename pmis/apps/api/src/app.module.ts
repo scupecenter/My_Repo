@@ -132,6 +132,10 @@ import { DashboardUserWidgetsController } from './dashboard/dashboard-user-widge
 import { DashboardUserWidgetsService } from './dashboard/dashboard-user-widgets.service';
 import { SnapshotWeekdayController } from './dashboard/snapshot-weekday.controller';
 import { SnapshotWeekdayService } from './dashboard/snapshot-weekday.service';
+import { AutomationOverviewController } from './settings/automation-overview.controller';
+import { AutomationOverviewService } from './settings/automation-overview.service';
+import { RecentlyRemovedController } from './settings/recently-removed.controller';
+import { RecentlyRemovedService } from './settings/recently-removed.service';
 import { DashboardTabActivitiesController } from './dashboard/dashboard-tab-activities.controller';
 import { DashboardSiteComplexityController } from './dashboard/dashboard-site-complexity.controller';
 import { DashboardSiteComplexityService } from './dashboard/dashboard-site-complexity.service';
@@ -416,6 +420,8 @@ GuestAccessController,
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
+      AutomationOverviewController, // 0.15.1514 (own line)
+      RecentlyRemovedController, // 0.15.1515 (own line)
       DashboardTabActivitiesController, // 0.15.1220 (own line)
       DashboardSiteComplexityController, // 0.15.4682 (own line)
       StageTimesController, // 0.15.482 (own line)
@@ -502,6 +508,8 @@ GuestAccessService,
       GeoService, // 0.15.539 (own line)
       DataQualityService, // 0.15.538
       SnapshotWeekdayService, // 0.15.430 (own line)
+      AutomationOverviewService, // 0.15.1514 (own line)
+      RecentlyRemovedService, // 0.15.1515 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
       DashboardSiteComplexityService, // 0.15.4682 (own line)
       StageTimesService, // 0.15.482 (own line)

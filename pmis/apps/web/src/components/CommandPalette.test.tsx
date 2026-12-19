@@ -46,3 +46,15 @@ describe('CommandPalette (global search)', () => {
     expect(input.getAttribute('aria-activedescendant')).not.toBe(first);
   });
 });
+
+describe('WH-29 comment-search widening (0.15.1516)', () => {
+  it('finds a status update by its summary and a meeting decision with a deep link', async () => {
+    renderPalette();
+    await userEvent.type(await screen.findByTestId('palette-input'), 'civil works');
+    expect(await screen.findByText('Status updates')).toBeInTheDocument();
+    expect((await screen.findAllByText((_, el) => el?.textContent === 'Civil works on track, two crews on site')).length).toBeGreaterThan(0);
+    await userEvent.clear(screen.getByTestId('palette-input'));
+    await userEvent.type(screen.getByTestId('palette-input'), 'meeting decisions');
+    expect((await screen.findAllByText((_, el) => el?.textContent === 'Coordination meeting decisions')).length).toBeGreaterThan(0);
+  });
+});
