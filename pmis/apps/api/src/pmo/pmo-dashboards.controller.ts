@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Headers, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { etagHeader } from '../common/etag';
+import type { AuthContext } from '../auth/auth.types';
+import { Auth } from '../auth/decorators';
 import { PmoDashboardsService } from './pmo-dashboards.service';
 
 /**
@@ -12,92 +14,92 @@ export class PmoDashboardsController {
   constructor(private readonly boards: PmoDashboardsService) {}
 
   @Get('hubs')
-  hubs() {
-    return this.boards.hubs();
+  hubs(@Auth() auth: AuthContext) {
+    return this.boards.hubs(auth);
   }
 
   @Get('hubs/settings')
-  hubSettings() {
-    return this.boards.hubSettings();
+  hubSettings(@Auth() auth: AuthContext) {
+    return this.boards.hubSettings(auth);
   }
 
   @Put('hubs/settings')
-  async setHubSettings(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.boards.setHubSettings(ifMatch, body);
+  async setHubSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.boards.setHubSettings(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version as number));
     return r;
   }
 
   @Get('templates')
-  templates() {
-    return this.boards.templates();
+  templates(@Auth() auth: AuthContext) {
+    return this.boards.templates(auth);
   }
 
   @Put('templates')
-  async setTemplates(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.boards.setTemplates(ifMatch, body);
+  async setTemplates(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.boards.setTemplates(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version as number));
     return r;
   }
 
   @Get('templates/:key/preview')
-  preview(@Param('key') key: string) {
-    return this.boards.preview(key);
+  preview(@Auth() auth: AuthContext, @Param('key') key: string) {
+    return this.boards.preview(auth, key);
   }
 
   @Get()
-  list() {
-    return this.boards.list();
+  list(@Auth() auth: AuthContext) {
+    return this.boards.list(auth);
   }
 
   @Post('from-template')
-  createFromTemplate(@Body() body: unknown) {
-    return this.boards.createFromTemplate(body);
+  createFromTemplate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.boards.createFromTemplate(auth, body);
   }
 
   @Get('mine')
-  mine() {
-    return this.boards.mine();
+  mine(@Auth() auth: AuthContext) {
+    return this.boards.mine(auth);
   }
 
   @Get('defaults')
-  defaults() {
-    return this.boards.defaults();
+  defaults(@Auth() auth: AuthContext) {
+    return this.boards.defaults(auth);
   }
 
   @Put('defaults')
-  async setDefaults(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.boards.setDefaults(ifMatch, body);
+  async setDefaults(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.boards.setDefaults(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version as number));
     return r;
   }
 
   @Get('cross-filter')
-  crossFilter() {
-    return this.boards.crossFilter();
+  crossFilter(@Auth() auth: AuthContext) {
+    return this.boards.crossFilter(auth);
   }
 
   @Put('cross-filter')
-  async setCrossFilter(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.boards.setCrossFilter(ifMatch, body);
+  async setCrossFilter(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.boards.setCrossFilter(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version as number));
     return r;
   }
 
   @Get('prefs')
-  prefs() {
-    return this.boards.prefs();
+  prefs(@Auth() auth: AuthContext) {
+    return this.boards.prefs(auth);
   }
 
   @Put('prefs')
-  savePrefs(@Body() body: unknown) {
-    return this.boards.savePrefs(body);
+  savePrefs(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.boards.savePrefs(auth, body);
   }
 
   @Get(':key')
-  read(@Param('key') key: string, @Query() q: Record<string, unknown>) {
+  read(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
     const filter: Record<string, unknown> = {};
     for (const k of ['project', 'program', 'portfolio', 'from', 'to']) if (typeof q[k] === 'string') filter[k] = q[k];
-    return this.boards.read(key, filter);
+    return this.boards.read(auth, key, filter);
   }
 }

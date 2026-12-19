@@ -60716,7 +60716,6 @@ components:
         photo_name: { type: [string, 'null'] }
         checklist: { type: array, items: { $ref: '#/components/schemas/AiVisualChecklistItem' } }
         summary: { type: [string, 'null'] }
-        description: '{ type: [string, 'null'] } (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
         findings: { type: array, items: { $ref: '#/components/schemas/AiVisualFinding' } }
         diff: { type: array, items: { $ref: '#/components/schemas/AiVisualDiff' } }
         sources: { type: array, items: { $ref: '#/components/schemas/AiVisualSource' } }
@@ -62755,7 +62754,6 @@ components:
               blocked: {type: [string, 'null'], enum: [invalid_code, new_column_incomplete, system_column, conversion_blocked, unknown_section, unknown_list, null]}
               impact: {type: [object, 'null'], additionalProperties: true}
         summary: {type: object, additionalProperties: {type: integer}}
-        description: '{type: object, additionalProperties: {type: integer}} (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
         blocked_count: {type: integer}
         needs_two_people: {type: boolean}
         reverts_id: {type: [string, 'null'], format: uuid}
@@ -69063,7 +69061,6 @@ components:
         week_start: { type: string, format: date, description: 'The Sunday that opens the working week.' }
         health: { type: string, enum: [on_track, at_risk, off_track] }
         summary: { type: string }
-        description: '{ type: string } (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
         author: { $ref: '#/components/schemas/UserRef' }
         created_at: { type: string, format: date-time }
     PortfolioSiteRow:
@@ -69140,7 +69137,6 @@ components:
       properties:
         health: { type: string, enum: [on_track, at_risk, off_track] }
         summary: { type: string, minLength: 1, maxLength: 4000 }
-        description: '{ type: string, minLength: 1, maxLength: 4000 } (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
     MessageThread:
       type: object
       required: [id, subject, participants, original, replies]
@@ -82656,7 +82652,6 @@ components:
               reason: { type: [string, 'null'] }
               is_admin_override: { type: boolean }
               summary: { type: string }
-              description: '{ type: string } (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
     SessionRevokeResult:
       type: object
       required: [revoked_count]
@@ -83666,7 +83661,6 @@ components:
         team: {type: string, maxLength: 50, description: 'Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists).'}
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string, minLength: 1, maxLength: 4000}
-        description: '{type: string, minLength: 1, maxLength: 4000} (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
     StatusUpdatePatch:
       type: object
       additionalProperties: false
@@ -83674,7 +83668,6 @@ components:
       properties:
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string, minLength: 1, maxLength: 4000}
-        description: '{type: string, minLength: 1, maxLength: 4000} (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
     StatusUpdate:
       type: object
       required: [id, scope, region_id, team, week_start, week_end, health, summary, author, version, created_at, updated_at, editable]
@@ -83687,7 +83680,6 @@ components:
         week_end: {type: string, format: date}
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string}
-        description: '{type: string} (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
         author: {$ref: '#/components/schemas/UserRef'}
         version: {type: integer}
         created_at: {type: string, format: date-time}
@@ -83700,7 +83692,6 @@ components:
         region_id: {type: integer, minimum: 1, maximum: 99}
         health: {type: [string, 'null'], enum: [on_track, at_risk, off_track, null]}
         summary: {type: [string, 'null']}
-        description: '{type: [string, 'null']} (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
         author: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
         updated_at: {type: [string, 'null'], format: date-time}
         missing_update: {type: boolean, description: 'true when the region has not posted its Weekly status update of the current working week.'}

@@ -141,8 +141,8 @@
   "prismaMigrations": 982,
   "dbSqlFiles": 982,
   "duplicateMigrationNumberGroups": 3,
-  "openapiPaths": 1940,
-  "openapiOperations": 2445,
+  "openapiPaths": 1941,
+  "openapiOperations": 2447,
   "settingsControllersOutsideSettings": [
     "pmis/apps/api/src/bi/bi-settings.controller.ts",
     "pmis/apps/api/src/connect-mobile/connect-mobile-settings.controller.ts",
