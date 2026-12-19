@@ -562,4 +562,4 @@ export function parsePackage(
     throw new ProblemException(422, 'validation_failed', { detail: `Unbalanced {{placeholders}} in: ${badPlaceholder}` });
   }
   return { ...pkg, name_ar: pkg.name_ar ?? null, payload: p as Record<string, any> };
-
+}
