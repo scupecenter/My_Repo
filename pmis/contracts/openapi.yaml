@@ -33707,6 +33707,46 @@ paths:
           content: { application/json: { schema: {$ref: '#/components/schemas/ActivationTestResult'} } }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/payment/rotate-secret:
+    post:
+      tags: [settings]
+      operationId: rotatePaymentSecret
+      summary: Rotate the sealed payment secret (activation)
+      description: '0.15.12424. Admin settings edit, step-up, If-Match and a reason required, audited. The new secret must differ from the sealed one and pass the real connection test against the stored provider and host before anything is saved; on success the old sealed text is discarded and the secret generation advances. The secret is never returned.'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/PaymentSecretRotateInput'} } }
+      responses:
+        '200':
+          description: The payment gateway settings after rotation.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/PaymentSettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/payment/revoke-secret:
+    post:
+      tags: [settings]
+      operationId: revokePaymentSecret
+      summary: Revoke the sealed payment secret (activation)
+      description: '0.15.12424. Admin settings edit, step-up, explicit confirm, If-Match and a reason required, audited. The sealed text is deleted and the gateway is disabled; checkout fails closed until a new secret is entered and tested.'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/PaymentSecretRevokeInput'} } }
+      responses:
+        '200':
+          description: The payment gateway settings after revocation.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/PaymentSettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/payment/checkout:
     post:
       tags: [settings]
@@ -79138,7 +79178,7 @@ components:
     PaymentSettings:
       type: object
       description: '0.15.12424 (activation). The payment gateway as stored; the secret is sealed and never returned.'
-      required: [enabled, provider, base_url, client_id, has_secret, currency, test_path, checkout_path, version]
+      required: [enabled, provider, base_url, client_id, has_secret, currency, test_path, checkout_path, secret_generation, secret_rotated_at, secret_revoked_at, version]
       properties:
         enabled: { type: boolean }
         provider: { type: string, enum: [stripe, paypal, generic] }
@@ -79148,6 +79188,9 @@ components:
         currency: { type: string }
         test_path: { type: string }
         checkout_path: { type: string }
+        secret_generation: { type: integer, description: 'Advances on every secret entry, rotation, revocation or wipe; the secret itself is never returned.' }
+        secret_rotated_at: { type: [string, 'null'], format: date-time }
+        secret_revoked_at: { type: [string, 'null'], format: date-time }
         version: { type: integer }
     PaymentSettingsInput:
       type: object
@@ -79176,6 +79219,20 @@ components:
         currency: { type: string, pattern: '^[A-Za-z]{3}$' }
         test_path: { type: string, maxLength: 201 }
         checkout_path: { type: string, maxLength: 201 }
+    PaymentSecretRotateInput:
+      type: object
+      description: '0.15.12424 (activation). Rotate the sealed payment secret: the new secret must differ and pass the real connection test before saving.'
+      required: [secret, reason]
+      properties:
+        secret: { type: string, minLength: 1, maxLength: 2000 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    PaymentSecretRevokeInput:
+      type: object
+      description: '0.15.12424 (activation). Revoke the sealed payment secret fail-closed: sealed text deleted, gateway disabled.'
+      required: [confirm, reason]
+      properties:
+        confirm: { type: boolean, enum: [true] }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     LicenseKeySettings:
       type: object
       description: '0.15.12424 (activation). The signed-license vendor key as stored; only its fingerprint is returned.'

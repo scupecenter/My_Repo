@@ -24608,6 +24608,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/payment/rotate-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate the sealed payment secret (activation)
+         * @description 0.15.12424. Admin settings edit, step-up, If-Match and a reason required, audited. The new secret must differ from the sealed one and pass the real connection test against the stored provider and host before anything is saved; on success the old sealed text is discarded and the secret generation advances. The secret is never returned.
+         */
+        post: operations["rotatePaymentSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment/revoke-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke the sealed payment secret (activation)
+         * @description 0.15.12424. Admin settings edit, step-up, explicit confirm, If-Match and a reason required, audited. The sealed text is deleted and the gateway is disabled; checkout fails closed until a new secret is entered and tested.
+         */
+        post: operations["revokePaymentSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/payment/checkout": {
         parameters: {
             query?: never;
@@ -61352,6 +61392,12 @@ export interface components {
             currency: string;
             test_path: string;
             checkout_path: string;
+            /** @description Advances on every secret entry, rotation, revocation or wipe; the secret itself is never returned. */
+            secret_generation: number;
+            /** Format: date-time */
+            secret_rotated_at: string | null;
+            /** Format: date-time */
+            secret_revoked_at: string | null;
             version: number;
         };
         /** @description 0.15.12424 (activation). */
@@ -61381,6 +61427,17 @@ export interface components {
             currency?: string;
             test_path?: string;
             checkout_path?: string;
+        };
+        /** @description 0.15.12424 (activation). Rotate the sealed payment secret: the new secret must differ and pass the real connection test before saving. */
+        PaymentSecretRotateInput: {
+            secret: string;
+            reason: string;
+        };
+        /** @description 0.15.12424 (activation). Revoke the sealed payment secret fail-closed: sealed text deleted, gateway disabled. */
+        PaymentSecretRevokeInput: {
+            /** @enum {boolean} */
+            confirm: true;
+            reason: string;
         };
         /** @description 0.15.12424 (activation). The signed-license vendor key as stored; only its fingerprint is returned. */
         LicenseKeySettings: {
@@ -114891,6 +114948,68 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    rotatePaymentSecret: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentSecretRotateInput"];
+            };
+        };
+        responses: {
+            /** @description The payment gateway settings after rotation. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokePaymentSecret: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentSecretRevokeInput"];
+            };
+        };
+        responses: {
+            /** @description The payment gateway settings after revocation. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     createPaymentCheckout: {
