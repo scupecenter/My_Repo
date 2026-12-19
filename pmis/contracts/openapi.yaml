@@ -21609,7 +21609,7 @@ paths:
       operationId: disbursePmoHubAllocation
       summary: Give expense money out of an allocation (reason, audited)
       description: |
-        Migration 12323. Only a user holding an active FINANCIAL_ADVISOR assignment may give money out, at the `pmo_hub_disburse` door — admins without the assignment are refused too. Money is given in the allocation currency (`currency_mismatch`), never past the allocation cap (`exceeds_allocation`) nor past the money received against the funding source (`exceeds_source_balance`); a closed allocation or source gives no more (`closed`, `source_closed`), and a missing FX rate refuses the giving (`missing_rate`). `advance_ref` and `invoice_ref` optionally tie the giving to an advance and an invoice register entity. Audited as `pmo_hub_disbursement_given`.
+        Migration 12323. Only a user holding an active FIN_ADVISOR assignment may give money out, at the `pmo_hub_disburse` door — admins without the assignment are refused too. Money is given in the allocation currency (`currency_mismatch`), never past the allocation cap (`exceeds_allocation`) nor past the money received against the funding source (`exceeds_source_balance`); a closed allocation or source gives no more (`closed`, `source_closed`), and a missing FX rate refuses the giving (`missing_rate`). `advance_ref` and `invoice_ref` optionally tie the giving to an advance and an invoice register entity. Audited as `pmo_hub_disbursement_given`.
       x-db-path: pmo_hub_disburse
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -21633,7 +21633,7 @@ paths:
       tags: [templates]
       operationId: getPmoHubAdvisor
       summary: The Financial Advisor position and who holds it (12323)
-      description: Migration 12323. Every signed-in user may read it. The FINANCIAL_ADVISOR role (null when absent), whether the caller is the advisor, whether the caller may assign it (`can_assign`), and the current and future assignments.
+      description: Migration 12323. Every signed-in user may read it. The FIN_ADVISOR role (null when absent), whether the caller is the advisor, whether the caller may assign it (`can_assign`), and the current and future assignments.
       responses:
         '200':
           description: The advisor position.
@@ -70954,7 +70954,7 @@ components:
       type: object
       required: [is_advisor, can_disburse, can_edit, projects, totals, sources, allocations]
       properties:
-        is_advisor: { type: boolean, description: 'Migration 12323. The caller holds an active FINANCIAL_ADVISOR assignment.' }
+        is_advisor: { type: boolean, description: 'Migration 12323. The caller holds an active FIN_ADVISOR assignment.' }
         can_disburse: { type: boolean, description: 'Migration 12323. Only the Financial Advisor gives money out.' }
         can_edit: { type: boolean, description: 'Migration 12323. The advisor, or a System Admin / all-regions settings delegate, sets allocations.' }
         projects: { type: array, items: {$ref: '#/components/schemas/PmoHubProjectReport'} }
@@ -70980,7 +70980,7 @@ components:
             required: [id, code, name_en, name_ar, is_active]
             properties:
               id: { type: string, format: uuid }
-              code: { type: string, enum: [FINANCIAL_ADVISOR] }
+              code: { type: string, enum: [FIN_ADVISOR] }
               name_en: { type: string }
               name_ar: { type: string }
               is_active: { type: boolean }
@@ -71005,7 +71005,7 @@ components:
         assignment_id: { type: string, format: uuid }
         user_id: { type: string, format: uuid }
         role_id: { type: string, format: uuid }
-        role_code: { type: string, enum: [FINANCIAL_ADVISOR] }
+        role_code: { type: string, enum: [FIN_ADVISOR] }
         advisors: {$ref: '#/components/schemas/PmoHubAdvisor'}
     ContractorPerformanceThresholds:
       type: object
