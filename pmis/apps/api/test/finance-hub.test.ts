@@ -79,6 +79,8 @@ describe('Finance hub', () => {
     expect(svc).toContain("this.projectReach('contract_boq')");
     expect(svc).toContain("this.projectReach('invoices')");
     expect(svc).toContain('ps.project_id <> ALL('); // an excluded project contributes no total
+    expect(svc).toContain('if (projs === null) return Prisma.empty;'); // null (System Admin) stays unrestricted, never an empty filter
+    expect(svc).not.toContain('rows[0]?.p ?? []');
   });
 
   it('advances and outstanding totals pass the project door (12312) in 12323, guarded before it lands', () => {

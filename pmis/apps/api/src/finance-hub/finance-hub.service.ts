@@ -123,9 +123,9 @@ export class FinanceHubService {
     if (!door[0]?.ok) return Prisma.empty;
     const rows = await this.db.tx.$queryRaw<{ p: string[] | null }[]>(Prisma.sql`
       SELECT app_actor_project_filter(${module}, 'view'::"PermissionAction")::text[] AS p`);
-    const projs = rows[0]?.p ?? [];
-    if (projs === null) return Prisma.empty;
-    return Prisma.sql`AND (r.site_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.sites ps WHERE ps.id = r.site_id AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
+    const projs = rows[0]?.p;
+    if (projs === null) return Prisma.empty; // null = System Admin, unrestricted
+    return Prisma.sql`AND (r.site_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.sites ps WHERE ps.id = r.site_id AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs ?? []}::uuid[])))`;
   }
 
   private async invoices(aging: number[]): Promise<FinanceHubInvoices | null> {
