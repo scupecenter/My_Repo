@@ -22,6 +22,7 @@ const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
 const configSchema = z.object({
   base_url: httpsUrl.optional(),
+  test_path: z.string().trim().regex(/^\/[A-Za-z0-9/_?=&.-]{0,300}$/).optional(),
   provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
   project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
   system_name: z.string().trim().min(1).max(120).optional(),
@@ -566,6 +567,66 @@ export class ExternalIntegrationsService {
   }
 
   // ---- Release management (FT-43) ----
+  /**
+   * Release publishing (activation card 11): when the release integration is
+   * enabled, marking a release released actually publishes it to the
+   * admin-configured endpoint (base_url + push_path, default /releases) with
+   * the sealed secret as bearer, after the same public-address check the
+   * outbound webhooks use. Fail-closed: a provider refusal or failure keeps
+   * the release unreleased (nothing is saved), and neither the secret nor the
+   * provider body is echoed. Disabled means internal release management
+   * only, with no external call. When notify_on is set it must include
+   * release_published for the external publish to fire. Like e-signature and
+   * team chat in this service, the external publish is admin-operated: the
+   * setting read enforces the integration right in the database.
+   */
+  private async publishRelease(
+    b: { name: string; version_label: string; status: string; target_date?: string; notes: string },
+    id?: string,
+  ): Promise<void> {
+    if (b.status !== 'released') return;
+    const s = await this.setting('release');
+    if (!s.enabled) return;
+    const notifyOn = s.config.notify_on as string[] | undefined;
+    if (notifyOn && notifyOn.length > 0 && !notifyOn.includes('release_published')) return;
+    if (!s.secret || typeof s.config.base_url !== 'string') {
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: 'Release publishing is on but not fully configured. A System Admin completes it in Settings first.',
+      });
+    }
+    const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/releases'}`;
+    const bad = await checkWebhookUrl(url);
+    if (bad) {
+      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: `Release provider URL refused: ${bad}` }]);
+    }
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
+        body: JSON.stringify({
+          event_type: 'release_published', id: id ?? null, name: b.name,
+          version_label: b.version_label, status: b.status,
+          target_date: b.target_date ?? null, notes: b.notes,
+          system_name: (s.config.system_name as string) ?? null,
+        }),
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
+      });
+    } catch {
+      throw problems.validation([{
+        path: '/status', code: 'invalid',
+        message: 'Release provider could not be reached; the release was not marked released.',
+      }]);
+    }
+    if (!res.ok) {
+      throw problems.validation([{
+        path: '/status', code: 'invalid',
+        message: `Release provider answered ${res.status}; the release was not marked released.`,
+      }]);
+    }
+  }
+
   async listReleases(): Promise<Json> {
     return this.door(Prisma.sql`SELECT releases_json() AS r`);
   }
@@ -576,12 +637,14 @@ export class ExternalIntegrationsService {
 
   async createRelease(raw: unknown): Promise<Json> {
     const b = parse(releaseBody, raw);
+    await this.publishRelease(b);
     return this.door(Prisma.sql`SELECT release_save(${JSON.stringify(b)}::jsonb, ${b.reason}::text) AS r`);
   }
 
   async updateRelease(id: string, raw: unknown): Promise<Json> {
     parse(z.string().uuid(), id);
     const b = parse(releaseBody, raw);
+    await this.publishRelease(b, id);
     return this.door(Prisma.sql`SELECT release_save(${JSON.stringify({ ...b, id })}::jsonb, ${b.reason}::text) AS r`);
   }
 

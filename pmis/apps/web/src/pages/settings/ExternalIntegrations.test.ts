@@ -27,6 +27,9 @@ describe('External integrations settings fields', () => {
     expect(field('erp', 'company_code')).toBeDefined();
     expect(field('scim', 'issuer')).toBeDefined();
     expect(field('release', 'system_name')).toBeDefined();
+    // Release activation: the admin sets the connection-test path and the
+    // publish path on the card; nothing else is needed to go live.
+    expect(keys('release')).toEqual(expect.arrayContaining(['base_url', 'test_path', 'push_path', 'notify_on']));
   });
 
   it('omits empty fields so the server schema never sees an empty URL or enum', () => {

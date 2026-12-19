@@ -60,6 +60,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
   release: [
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
+    { key: 'test_path', label: 'intfw.test_path', type: 'text' },
+    { key: 'push_path', label: 'extint.push_path', type: 'text' },
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
   ],
   teams: [
