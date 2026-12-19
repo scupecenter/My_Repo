@@ -5,7 +5,7 @@ import { SHOW_IF_OPS, SHOW_IF_STATES, type ShowIfCondition, type ShowIfRule } fr
 type Col = { code: string; label_en: string; label_ar?: string | null };
 
 /** The editor of a show-if rule (UX-4): conditions on other columns, the record states and the roles. An empty rule means "always shown". Display only. */
-export function ShowIfEditor({ rule, onChange, columns, roles, self }: { rule: ShowIfRule; onChange: (r: ShowIfRule) => void; columns: Col[]; roles: { code: string; name_en: string }[]; self: string }) {
+export function ShowIfEditor({ rule, onChange, columns, roles, self, noStates }: { noStates?: boolean; rule: ShowIfRule; onChange: (r: ShowIfRule) => void; columns: Col[]; roles: { code: string; name_en: string }[]; self: string }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const when = rule.when ?? [];
@@ -44,14 +44,16 @@ export function ShowIfEditor({ rule, onChange, columns, roles, self }: { rule: S
           <button type="button" className="btn text-xs" data-testid="showif-add" onClick={() => setWhen([...when, { field: others[0]!.code, op: 'filled' }])}><Plus size={12} aria-hidden />{t('showIf.add')}</button>
         )}
       </fieldset>
-      <fieldset>
-        <legend className="font-semibold">{t('showIf.states')}</legend>
-        <div className="flex flex-wrap gap-3">
-          {SHOW_IF_STATES.map((s) => (
-            <label key={s} className="flex items-center gap-1"><input type="checkbox" data-testid={`showif-state-${s}`} checked={rule.states?.includes(s) ?? false} onChange={() => toggle('states', s)} />{s === 'new' ? t('showIf.state_new') : t(`regState.${s}`)}</label>
-          ))}
-        </div>
-      </fieldset>
+      {!noStates && (
+        <fieldset>
+          <legend className="font-semibold">{t('showIf.states')}</legend>
+          <div className="flex flex-wrap gap-3">
+            {SHOW_IF_STATES.map((s) => (
+              <label key={s} className="flex items-center gap-1"><input type="checkbox" data-testid={`showif-state-${s}`} checked={rule.states?.includes(s) ?? false} onChange={() => toggle('states', s)} />{s === 'new' ? t('showIf.state_new') : t(`regState.${s}`)}</label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <fieldset>
         <legend className="font-semibold">{t('showIf.roles')}</legend>
         <div className="flex flex-wrap gap-3">

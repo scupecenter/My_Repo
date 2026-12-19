@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/custom-fields/{id}/show-if": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear the show-if rule of a site custom field (display only)
+         * @description 0.15.4842. System Admin or a delegate of the custom fields for all regions (403 otherwise). Site custom fields only (422 for another entity). The rule has up to two parts that must all hold for the site form to show the field: `when` (up to 10 conditions on other active site custom fields) and `roles` (role codes of the viewer). A required field cannot have a rule. Display only: the server never reads the rule for validation, rights, saving or export; a hidden field is not protected and no value is cleared. Audited (`custom_field_show_if`) with a reason.
+         */
+        put: operations["setCustomFieldShowIf"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo-integration/connectors": {
         parameters: {
             query?: never;
@@ -72170,6 +72190,49 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    setCustomFieldShowIf: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rule: components["schemas"]["ShowIfRule"] | null;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        version: number;
+                        show_if?: components["schemas"]["ShowIfRule"] | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listPmoConnectors: {
         parameters: {
             query?: never;
