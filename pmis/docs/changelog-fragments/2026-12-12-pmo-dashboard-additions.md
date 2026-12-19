@@ -5,3 +5,5 @@
 - A default dashboard per role (executive: portfolio, PMO: intelligence, delivery: project), with the caller's favourite overriding the map.
 
 قوالب لوحات PMO إضافية (برنامج وعقود ومالية)، ومرشح واحد مشترك عبر اللوحات، ولوحة افتراضية لكل دور.
+
+- Menu hierarchy: Dashboard > Steering Committee > PMO (Car Dispatcher, Financial Hub, Assignment Hub; Custody and Invoices independent) > Projects (Plan, Tasks, Site Hub with Dismantle) > Connect > Notifications > AI/Ask > Settings; keys and routes unchanged, legacy saved layouts migrated in order.

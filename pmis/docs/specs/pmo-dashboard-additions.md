@@ -87,3 +87,20 @@ counted. When the sister carriers merge their doors — the finance ledger
 (#987) `pmo_finance_hub_dashboard(uuid)`, the fleet report (#3039)
 `fleet_pmo_report(date, date)`, the unified requests (#1399)
 `pmo_requests_dashboard(uuid)` — those readings are merged in and win.
+
+
+## Menu hierarchy (PMO register unification, cross-cutting item 41)
+
+The side menu follows one hierarchy: Dashboard (display only, live readings, every card opens the owning unit) >
+Steering Committee (above PMO) > PMO (central registers and operational hubs: Car Dispatcher, Financial Hub,
+Assignment Hub; Custody and Invoices remain independent registers that the Financial Hub reads, never a third
+register) > Projects (Plan, Tasks, Site Hub; Dismantle is a Site Hub sub-menu inside the project, never PMO) >
+Connect > Notifications (one central unit, not part of Connect) > AI/Ask > Work/Data/Library/Logs > Settings.
+Group ids `home`, `registers`, `site_register` and `admin` are kept so saved layouts stay valid; their labels
+read Dashboard, PMO, Projects and Settings. Keys and routes are unchanged, so no link breaks. Screens are pinned
+to their hierarchy heading in `navLayout` whatever group their own carrier declared (`steering_committee` to
+Steering, `assignment_hub` to PMO, `dismantle` to Projects), so the hierarchy holds in any merge order. A legacy
+saved layout gains the new headings in order with their screens moved into them; a custom layout is left as its
+owner arranged it, pinned screens excepted. The PMO dashboards screen joins the Dashboard heading; like the PMO
+entry it is web-only (opened by dashboard view) with no catalogue row in this PR. The assignment hub card on the
+requests board opens `/assignment-hub`, the owning unit, not the daily plan.

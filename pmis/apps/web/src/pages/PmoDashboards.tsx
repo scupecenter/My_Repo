@@ -173,7 +173,7 @@ export function PmoDashboardsPage() {
           </section>
         ) : tab === 'requests' && hubs.data.requests ? (
           <section className="space-y-3" data-testid="pmo-hub-requests">
-            <p className="text-sm text-mute">{t('pmoDashboards.hub_display_only')} <Link className="btn" to="/my-work/daily-plan" data-testid="pmo-hub-open-assignment">{t('pmoDashboards.hub_open_assignment')}</Link> <Link className="btn" to="/finance-hub" data-testid="pmo-hub-open-finance-2">{t('pmoDashboards.hub_open_finance')}</Link> <Link className="btn" to="/registers/car_dispatcher" data-testid="pmo-hub-open-cars-2">{t('pmoDashboards.hub_open_cars')}</Link></p>
+            <p className="text-sm text-mute">{t('pmoDashboards.hub_display_only')} <Link className="btn" to="/assignment-hub" data-testid="pmo-hub-open-assignment">{t('pmoDashboards.hub_open_assignment')}</Link> <Link className="btn" to="/finance-hub" data-testid="pmo-hub-open-finance-2">{t('pmoDashboards.hub_open_finance')}</Link> <Link className="btn" to="/registers/car_dispatcher" data-testid="pmo-hub-open-cars-2">{t('pmoDashboards.hub_open_cars')}</Link></p>
             <dl className="grid max-w-4xl grid-cols-2 gap-2 sm:grid-cols-3">
               <HubCard label={t('pmoDashboards.hub_at_advisor')} value={hubs.data.requests.at_financial_advisor} to={hubCardHref('financial_advances', 'advance', 'advance_state', ['requested', 'approved_for_disbursement'])} testid="pmo-hub-at-advisor" />
               <HubCard label={t('pmoDashboards.hub_at_dispatcher')} value={hubs.data.requests.at_car_dispatcher} to={hubCardHref('car_dispatcher', 'booking', 'booking_state', ['requested', 'waiting_vehicle'])} testid="pmo-hub-at-dispatcher" />
