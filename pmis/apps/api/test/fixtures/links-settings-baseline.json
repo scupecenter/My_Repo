@@ -1,0 +1,49 @@
+{
+  "no_links": [],
+  "inline_options": [
+    "change_control.approval"
+  ],
+  "untyped_ref": [
+    "acquisition.contract_no",
+    "acquisition.owner_contact_id",
+    "car_dispatcher.plate_no",
+    "car_dispatcher.site_id",
+    "change_control.change_id",
+    "change_control.change_ticket_id",
+    "contract_boq.boq_no",
+    "contract_boq.warehouse_item_id",
+    "deliverables.acceptance_record_id",
+    "deliverables.deliverable_no",
+    "gecol.meter_no",
+    "gecol.pr_no",
+    "invoices.invoice_no",
+    "invoices.supplier_party_id",
+    "meetings.minutes_doc_id",
+    "procurement.po_wo_no",
+    "procurement.pr_no",
+    "rf_design.cluster_id",
+    "rf_design.cluster_link_id",
+    "rf_design.frequency_license_doc_id",
+    "rf_design.hld_doc_id",
+    "rf_design.site_owner_contact_id",
+    "rf_design.site_owner_id",
+    "risks.risk_id",
+    "tools_equipment.certificate_no",
+    "tools_equipment.equipment_no",
+    "tools_equipment.serial_no",
+    "warehouse.doc_no",
+    "warranty_dlp.serial_no"
+  ],
+  "orphan_list": [
+    "AbsenceKind",
+    "ActionStatus",
+    "CompletionStatus",
+    "DeliveryScenario",
+    "MemberRole",
+    "PlanItemType",
+    "Regions",
+    "SiteStatus",
+    "StaffStatus",
+    "StatusUpdateTeam"
+  ]
+}
