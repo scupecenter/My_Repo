@@ -102,9 +102,11 @@ export class PmoRequestService {
       VALUES (${b.kind}, ${b.plan_ref ?? null}, ${b.discipline ?? null}, ${auth.user.id}::uuid,
               ${cfg.positions[b.kind]}, ${b.amount ?? null}, ${b.vehicle_type ?? null}, ${b.reason}, ${b.source_key})
       ON CONFLICT (source_key) DO UPDATE SET updated_at = now() RETURNING id`);
+    const created = rows[0];
+    if (!created) throw problems.validation([{ path: '/source_key', code: 'invalid', message: 'The PMO request could not be created.' }]);
     await this.db.execute(Prisma.sql`
       INSERT INTO pmo_request_events (request_id, to_state, actor_id, note)
-      VALUES (${rows[0].id}::uuid, 'received_pmo', ${auth.user.id}::uuid, ${b.reason})`);
+      VALUES (${created.id}::uuid, 'received_pmo', ${auth.user.id}::uuid, ${b.reason})`);
     return this.status();
   }
 

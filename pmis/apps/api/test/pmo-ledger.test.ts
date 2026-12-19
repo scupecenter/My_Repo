@@ -18,7 +18,7 @@ describe('PMO central hub ledger', () => {
   });
   it('migration keeps stock PMO-owned, allocation per project, entries append-only with request gate, reports derived', () => {
     const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '12525_pmo_ledger', 'migration.sql'), 'utf8');
-    for (const needle of ['pmo_ledger_accounts', 'pmo_project_allocations', 'pmo_ledger_entries',
+    for (const needle of ['pmo_ledger_accounts', 'pmo_project_allocations', 'pmo_stock_entries',
       'pmo_ledger_balances', 'pmo_ledger_project_report', 'request_ref IS NOT NULL', 'FORCE ROW LEVEL SECURITY']) {
       expect(sql, needle).toContain(needle);
     }

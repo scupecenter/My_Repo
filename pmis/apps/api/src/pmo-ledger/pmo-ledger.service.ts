@@ -120,7 +120,7 @@ export class PmoLedgerService {
       if (refusal) throw problems.badRequest(`PMO ledger refusal: ${refusal}.`);
     }
     const rows = await this.db.queryRows<Record<string, unknown>[]>(Prisma.sql`
-      INSERT INTO pmo_ledger_entries (account_id, allocation_id, project_id, request_ref, entry_kind, amount, reason, actor_id)
+      INSERT INTO pmo_stock_entries (account_id, allocation_id, project_id, request_ref, entry_kind, amount, reason, actor_id)
       VALUES (${b.account_id}::uuid, ${b.allocation_id ?? null}::uuid, ${b.project_id ?? null}::uuid,
               ${b.request_ref ?? null}, ${b.entry_kind}, ${b.amount}, ${b.reason}, ${auth.user.id}::uuid)
       RETURNING id, account_id, allocation_id, project_id, request_ref, entry_kind, amount, created_at`);

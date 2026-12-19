@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS pmo_project_allocations (
 );
 COMMENT ON TABLE pmo_project_allocations IS 'Per-project ceiling on a PMO stock account; disbursement beyond it is refused in the database door.';
 
-CREATE TABLE IF NOT EXISTS pmo_ledger_entries (
+CREATE TABLE IF NOT EXISTS pmo_stock_entries (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   account_id uuid NOT NULL REFERENCES pmo_ledger_accounts (id),
   allocation_id uuid REFERENCES pmo_project_allocations (id),
@@ -42,9 +42,9 @@ CREATE TABLE IF NOT EXISTS pmo_ledger_entries (
   created_at timestamptz NOT NULL DEFAULT now(),
   CHECK (entry_kind NOT IN ('disburse', 'vehicle_out') OR (project_id IS NOT NULL AND request_ref IS NOT NULL))
 );
-COMMENT ON TABLE pmo_ledger_entries IS 'Append-only PMO hub ledger: inflow to stock, disburse/vehicle_out to a project only through a request, return/settle/vehicle_in back.';
-CREATE INDEX IF NOT EXISTS pmo_ledger_entries_account_idx ON pmo_ledger_entries (account_id, created_at);
-CREATE INDEX IF NOT EXISTS pmo_ledger_entries_project_idx ON pmo_ledger_entries (project_id, created_at);
+COMMENT ON TABLE pmo_stock_entries IS 'Append-only PMO hub ledger: inflow to stock, disburse/vehicle_out to a project only through a request, return/settle/vehicle_in back.';
+CREATE INDEX IF NOT EXISTS pmo_stock_entries_account_idx ON pmo_stock_entries (account_id, created_at);
+CREATE INDEX IF NOT EXISTS pmo_stock_entries_project_idx ON pmo_stock_entries (project_id, created_at);
 
 -- Balance and per-project report are derived live, never hand-written numbers.
 CREATE OR REPLACE VIEW pmo_ledger_balances AS
@@ -52,7 +52,7 @@ SELECT a.id AS account_id, a.kind, a.code, a.name, a.currency, a.active,
   COALESCE(SUM(CASE e.entry_kind WHEN 'inflow' THEN e.amount WHEN 'return' THEN e.amount
     WHEN 'settle' THEN e.amount WHEN 'vehicle_in' THEN e.amount
     WHEN 'disburse' THEN -e.amount WHEN 'vehicle_out' THEN -e.amount ELSE 0 END), 0) AS balance
-FROM pmo_ledger_accounts a LEFT JOIN pmo_ledger_entries e ON e.account_id = a.id
+FROM pmo_ledger_accounts a LEFT JOIN pmo_stock_entries e ON e.account_id = a.id
 GROUP BY a.id, a.kind, a.code, a.name, a.currency, a.active;
 
 CREATE OR REPLACE VIEW pmo_ledger_project_report AS
@@ -63,13 +63,13 @@ SELECT al.project_id, a.kind, a.code, a.currency, al.limit_amount,
     WHEN e.entry_kind IN ('return', 'settle', 'vehicle_in') THEN -e.amount ELSE 0 END), 0) AS remaining
 FROM pmo_project_allocations al
 JOIN pmo_ledger_accounts a ON a.id = al.account_id
-LEFT JOIN pmo_ledger_entries e ON e.allocation_id = al.id
+LEFT JOIN pmo_stock_entries e ON e.allocation_id = al.id
 GROUP BY al.project_id, a.kind, a.code, a.currency, al.limit_amount;
 
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['pmo_ledger_accounts','pmo_project_allocations','pmo_ledger_entries'] LOOP
+  FOREACH t IN ARRAY ARRAY['pmo_ledger_accounts','pmo_project_allocations','pmo_stock_entries'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_select ON %I', t);

@@ -443,6 +443,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
 | sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
 | pmo_fx_rates | KEEP | The FX rates of PMO finance (migration 9613): the rate of a currency pair on a day, shared reference data, never deleted by a reset. |
+| pmo_ledger_accounts | KEEP | PMO central stock accounts, money and vehicle pools (migration 12525): configuration, kept with the settings. |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
 | automation_event_outbox | LOG | Transactional event outbox (4297, P4): one row per canonical occurrence across layers, with attempts/backoff/dead state; drained by the automation job. |
 | automation_flow_fires | LOG | Automation-rule firing journal: one fire per rule, period key and target (4297), as alert_rule_fires. |
@@ -905,6 +906,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_budget_cost_class | The CapEx/OpEx class of a budget line (migration 9613), deleted with the sites part. |
 | pmo_ledger_entries | Ledger entries of PMO finance (migration 9613), deleted with the sites part. |
 | pmo_ledger_matches | The match of a ledger entry to an invoice (migration 9613), deleted with the sites part; it follows its entry (ON DELETE CASCADE). |
+| pmo_project_allocations | Per-project ceiling on a PMO stock account (migration 12525), deleted with the sites part. |
+| pmo_stock_entries | PMO hub stock entries: inflow, disburse, return, settle, vehicle out/in (migration 12525), deleted with the sites part. |
+| pmo_requests | Unified requests to the PMO (migration 12526), deleted with the sites part. |
+| pmo_request_events | The state history of a unified PMO request (migration 12526), deleted with the sites part. |
+| daily_plan_row_needs | What a Daily Plan row needs from the PMO cycle (migration 12527), deleted with the sites part. |
+| pmo_assignment_drafts | Assignment letter drafts of the PMO cycle (migration 12527), deleted with the sites part. |
 
 Outside the `public` schema nothing is touched (`sham_admin.migrations`, the installer's record of applied migrations, stays).
 

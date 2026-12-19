@@ -9,6 +9,7 @@ import { DateInput } from './DateInput';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
 import { TripLetterSheet } from './TripLetterSheet';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 const REASONS: TripReason[] = ['installation', 'handover', 'inspection', 'warranty', 'surprise', 'theft', 'other'];
 
@@ -69,6 +70,7 @@ export function FieldTripSection({ siteId, siteCode, planDate, regionId, taskId,
   const pmo = usePmoCycleOps();
   const pmoRequests = usePmoRequests();
   const [draftBody, setDraftBody] = useState('');
+  useUnsavedGuard({ scope: 'composers', dirty: draftBody.trim().length > 0, label: t('trip.pmo_draft') });
   const [letterText, setLetterText] = useState('');
 
   const send = () => {
