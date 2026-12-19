@@ -13585,6 +13585,49 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /sites/{site_id}/date-proposals:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    post:
+      tags: [sites]
+      operationId: proposeMilestoneDate
+      summary: Move the planned date of a milestone (a Change Control proposal)
+      description: |
+        0.15.839. Drag or resize in the Gantt chart. One Change Control draft (`Baseline Re-plan`, `field_item` `task.planned_date.<stage code>`, the planned date now as Old
+        Value, the new one as New Value, the reason, today as Request Date), entered by the caller as L1 like `POST /sites/{site_id}/change-proposals`; the same rights and
+        approval levels apply and nothing is widened. The date of the milestone task of the stage (the active task that is marked as the milestone task, not N/A, not skipped,
+        not approved) changes only at the final approval: the task and the site are recalculated and the change is audited (`milestone_date_applied`). A withdrawn change
+        changes nothing. Field codes: `/stage_code` `unknown_milestone`, `/new_date` `invalid_date` or `unchanged`, `/reason` `required`.
+      x-db-path: site_propose_date
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stage_code, new_date, reason]
+              properties:
+                stage_code: { type: string, description: 'The stage (milestone) code, for example MS6.' }
+                new_date: { type: string, format: date }
+                reason: { type: string, maxLength: 2000 }
+      responses:
+        '201':
+          description: The draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [record_id, change_id, stage_code, new_date]
+                properties:
+                  record_id: { type: string, format: uuid, description: 'The Change Control draft (register `change_control`), in entry.' }
+                  change_id: { type: string }
+                  stage_code: { type: string }
+                  old_date: { type: string, format: date, nullable: true }
+                  new_date: { type: string, format: date }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /sites/{site_id}/change-proposals:
     parameters:
       - $ref: '#/components/parameters/SiteId'

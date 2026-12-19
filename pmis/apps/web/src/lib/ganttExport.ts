@@ -3,7 +3,7 @@ import { pos } from './gantt';
 
 export type GanttZoom = 'fit' | 'quarter' | 'month' | 'week' | 'day';
 /** Pixels per day of the ruler at each zoom level; `fit` fills the card instead. */
-const ZOOM_PX: Record<Exclude<GanttZoom, 'fit'>, number> = { quarter: 2, month: 6, week: 20, day: 48 };
+export const ZOOM_PX: Record<Exclude<GanttZoom, 'fit'>, number> = { quarter: 2, month: 6, week: 20, day: 48 };
 export const ZOOMS: GanttZoom[] = ['fit', 'quarter', 'month', 'week', 'day'];
 
 /** The width in pixels of the ruler for a zoom level, or null when it should fit the card. */

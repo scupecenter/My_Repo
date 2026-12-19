@@ -14276,7 +14276,16 @@
     "view": "Layout",
     "view_timeline": "Timeline",
     "view_network": "Network",
-    "network_legend": "Each box waits for the one before it. An arrow is red when the later stage is dated before the stage it waits for."
+    "network_legend": "Each box waits for the one before it. An arrow is red when the later stage is dated before the stage it waits for.",
+    "move": "Move a milestone date",
+    "move_tip": "Drag the outlined planned marker of a milestone, or pick it here. This opens a Change Control proposal; the planned date changes only when the proposal is approved.",
+    "move_stage": "Milestone",
+    "move_date": "New planned date",
+    "move_reason": "Reason",
+    "move_send": "Propose",
+    "move_sent": "Proposal {{id}} sent for approval. The date moves when it is approved.",
+    "move_drag": "Drag to propose a new planned date",
+    "move_error": "The proposal was not accepted."
   },
   "siteActivity": {
     "c_entity": "Entity",
