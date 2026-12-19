@@ -353,7 +353,7 @@ export const useSetPasskeys = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/passkeys', { version, body }), onSettled: () => refresh(qc, 'passkey-setting', 'my-passkeys'),
   });
 };
-/** Trust item 22 (migration 12522): the passkey policy (setting security.passkeys_policy), edited and deleted on the Passkeys page. */
+/** Trust item 22 (migration 12522): the passkey policy (setting security.passkey_policy), edited and deleted on the Passkeys page. */
 export const usePasskeyPolicy = () => useQuery({ queryKey: ['passkey-policy'], queryFn: () => api.get<PasskeyPolicy>('/settings/passkeys/policy') });
 export const useSetPasskeyPolicy = () => {
   const qc = useQueryClient();

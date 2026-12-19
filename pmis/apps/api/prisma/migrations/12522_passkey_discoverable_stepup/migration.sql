@@ -209,7 +209,7 @@ END $$;
 -- of their own, a purpose and a context hash, and the policy window (clamped 30 to 900 seconds).
 CREATE OR REPLACE FUNCTION passkey_stepup_grant_create(p_purpose text, p_context_hash text, p_credential_id text, p_seconds integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); g record;
+DECLARE a uuid := public.app_actor(); g record; pol int;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT coalesce((public.passkey_cfg() ->> 'enabled')::boolean, false) THEN
@@ -223,9 +223,14 @@ BEGIN
                   WHERE k.user_id = a AND k.credential_id = p_credential_id AND k.revoked_at IS NULL) THEN
     RAISE EXCEPTION 'that passkey is not active on this account' USING ERRCODE = 'insufficient_privilege';
   END IF;
+  -- The door itself holds the policy window: asking for longer than the stored
+  -- security.passkey_policy stepup_signing_seconds (safe default 120 when deleted) gets the policy.
+  SELECT CASE WHEN jsonb_typeof(value -> 'stepup_signing_seconds') = 'number'
+    THEN least(900, greatest(30, floor((value ->> 'stepup_signing_seconds')::numeric)::int)) ELSE 120 END
+    INTO pol FROM public.settings WHERE key = 'security.passkey_policy';
   INSERT INTO public.passkey_stepup_grants (user_id, purpose, context_hash, credential_id, expires_at)
   VALUES (a, btrim(p_purpose), p_context_hash, p_credential_id,
-          now() + (least(900, greatest(30, coalesce(p_seconds, 120))) * interval '1 second'))
+          now() + (least(coalesce(pol, 120), least(900, greatest(30, coalesce(p_seconds, 120)))) * interval '1 second'))
   RETURNING id, expires_at INTO g;
   RETURN jsonb_build_object('grant_id', g.id, 'expires_at', g.expires_at);
 END $$;
@@ -262,7 +267,10 @@ DO $$ BEGIN
   GRANT SELECT, INSERT, UPDATE ON public.passkey_stepup_grants TO pmis_definer;
   REVOKE ALL ON public.passkey_stepup_grants FROM PUBLIC;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE ALL ON public.passkey_stepup_grants FROM sham_app, pmis_app;
+    REVOKE ALL ON public.passkey_stepup_grants FROM sham_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.passkey_stepup_grants FROM pmis_app;
   END IF;
 END $$;
 

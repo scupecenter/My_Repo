@@ -171,6 +171,10 @@ describe('passkey policy, grant doors and narrowed RLS (12522 gap repair)', () =
       const grant2 = (await c.query(`SELECT passkey_stepup_grant_create('signing', $1, $2, 120) AS r`, [hash, CRED])).rows[0].r;
       expect((await c.query(`SELECT passkey_stepup_grants_revoke($1::uuid) AS n`, [u.id])).rows[0].n).toBe(1);
       expect((await c.query(`SELECT passkey_stepup_grant_consume($1::uuid, 'signing', $2) AS ok`, [grant2.grant_id, hash])).rows[0].ok).toBe(false);
+      // asking for 900 seconds still gets the stored policy window (the safe default is 120)
+      const capped = (await c.query(`SELECT passkey_stepup_grant_create('signing', $1, $2, 900) AS r`, [hash, CRED])).rows[0].r;
+      expect(new Date(capped.expires_at).getTime() - Date.now()).toBeLessThanOrEqual(121_000);
+      expect(new Date(capped.expires_at).getTime() - Date.now()).toBeGreaterThan(0);
       // another holder cannot mint for a credential that is not theirs
       const v = await makeUser(db, { assigned: true });
       await beginAs(c, v.id);

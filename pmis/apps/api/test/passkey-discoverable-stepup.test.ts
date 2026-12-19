@@ -52,6 +52,9 @@ describe('passkey policy screen doors (12522 gap repair)', () => {
     expect(mig).not.toContain('CREATE POLICY rls_select');
     expect(mig).toContain('CREATE POLICY rls_definer ON passkey_stepup_grants TO pmis_definer, pmis_identity_owner, pmis_reset_owner');
     expect(mig).toContain('REVOKE ALL ON public.passkey_stepup_grants FROM pmis_app');
+    expect(mig).toContain('REVOKE ALL ON public.passkey_stepup_grants FROM sham_app');
+    // the door caps the grant window by the stored policy, not by what the caller asks for
+    expect(mig).toContain('least(coalesce(pol, 120), least(900, greatest(30, coalesce(p_seconds, 120))))');
     expect(mig).not.toContain('GRANT SELECT, INSERT, UPDATE ON public.passkey_stepup_grants TO pmis_app');
     expect(svc).toContain('passkey_stepup_grant_create(');
     expect(svc).toContain('passkey_stepup_grant_consume(');
