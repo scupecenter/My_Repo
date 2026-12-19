@@ -123,7 +123,8 @@ for (const dir of dirs) {
 // Strix 2026-12-18 (migration 9997): a CREATE POLICY without a TO clause applies to PUBLIC.
 // Historical migrations are covered by the 9997 sweep (and its app_grants.sql re-run at every
 // deploy); a new one must name its roles. New means sorting at or after 9997 in lexicographic
-// migration order, or numbered from 12312 (the first free number when the guard landed).
+// migration order, or numbered from 12312 (the guard threshold when it landed; 12312 itself
+// is trust_core in #1536 and identity_rls moved to 12315 in #4065, still above the threshold).
 const publicPolicyOffenders = [];
 for (const dir of dirs) {
   const num = Number.parseInt(dir, 10);

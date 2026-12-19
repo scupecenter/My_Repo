@@ -190,8 +190,10 @@ migrations are documented exceptions below, not renames.
 | 10210 | data_quality_dq8 | main |
 | 10260 | report_folders_tags | main |
 | 10261 | report_templates | main |
+| 10280 | report_designer_settings_panel | #3940 |
 | 10281 | report_instant_alerts | #3942 (after #3989, the one report_alert_hits definition) |
 | 10300 | pmo_pack_versions | #3939 |
+| 10301 | report_settings_insights | #3941 |
 | 10320 | report_alert_conditions | #3927 (after #3989) |
 | 10321 | report_source_governance | main |
 | 10521 | data_quality_trends | main |
@@ -367,7 +369,11 @@ historical exceptions so the gate can run on any tree.
 | 9974 | one_click_grant_registry_guard | #3926 (lexical order after the settings registry 9639: declares access_request.one_click_grant on a fresh install) |
 | 9982 | ui_brand_carbon | #3879 (Carbon foundation/profile; stored primer values move to carbon; lexical order after 9731/9980) |
 | 9983 | pmo_pack_versions_registry_guard | #3939 (registry declarations for the five 10300 pack settings keys and data-reset classification of pmo_pack_versions; 10300 replays before 9639 in lexical order) |
+| 9988 | report_designer_registry_guard | #3940 (registry declaration for reports.designer seeded by 10280; 10280 replays before 9639 in lexical order) |
+| 9989 | report_settings_registry_guard | #3941 (registry declarations for the thirteen reports.* keys seeded by 10301; 10301 replays before 9639 in lexical order) |
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
+| 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
+| 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 | 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
-| 12313 | daily_plan_photo_read_doors | #4065 (Strix: Daily Plan photo read doors doc_dp_photo_owner/doc_dp_photo_row_ids owned by sham_definer; renumbered from 12311 on the TEST2 item 10 restack because 12311 is positions_catalogue on main; TEST2-20261218-53 reservation row, the missing row failed the RLS-coverage job's migration-reservations step) |
-| 12312 | identity_rls | #4065 (TEST2-20261218-55: the ten identity/assignment tables enable and force RLS with named-role policies; sorts after 12311, before the 8853 role rename whose OID-preserving rename carries the policies to the sham_* spellings) |
+| 12313 | daily_plan_photo_read_doors | #4065 (Strix: Daily Plan photo read doors doc_dp_photo_owner/doc_dp_photo_row_ids owned by sham_definer; renumbered from 12311 on the TEST2 item 10 restack because 12311 is positions_catalogue on main) |
+| 12315 | identity_rls | #4065 (TEST2-20261218-55: the ten identity/assignment tables enable and force RLS with named-role policies; renumbered 2026-12-19 from 12312, trust_core keeper in #1536, after 12313 daily_plan_photo_read_doors here and 12314 esign_envelope_lifecycle in #3901; still sorts before the 8853 role rename whose OID-preserving rename carries the policies to the sham_* spellings) |

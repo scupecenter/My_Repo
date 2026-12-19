@@ -12,7 +12,7 @@ import {
 } from '@/api/reportSignedEmbed';
 import { useToast } from '@/components/Toast';
 
-type Translate = (key: string, opts?: Record<string, unknown>) => string;
+type Translate = (key: string, opts?: Record<string, string | number>) => string;
 const english: Translate = (key, opts) => {
   const text: Record<string, string> = {
     'signedEmbed.opens': '{{count}} of {{max}} opens',

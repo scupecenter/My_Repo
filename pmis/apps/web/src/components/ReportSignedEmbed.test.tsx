@@ -6,12 +6,12 @@ const revokeMock = vi.fn();
 const setPasswordMock = vi.fn();
 const setLimitMock = vi.fn();
 const createMock = vi.fn();
-let queryState: { data?: typeof embeds; isLoading: boolean; isError: boolean } = { data: embeds, isLoading: false, isError: false };
-const refetchMock = vi.fn();
 const embeds = [
   { id: 'e1', report_view_id: 'v1', report_name: 'Monthly', label: 'Monthly progress', expires_at: null, revoked_at: null, max_views: 5, view_count: 3, last_opened_at: null, has_password: true, created_at: '2026-12-12T00:00:00Z' },
   { id: 'e2', report_view_id: 'v2', label: '', expires_at: null, revoked_at: null, max_views: null, view_count: 7, last_opened_at: null, has_password: false, created_at: '2026-12-12T00:00:00Z' },
 ];
+let queryState: { data?: typeof embeds; isLoading: boolean; isError: boolean } = { data: embeds, isLoading: false, isError: false };
+const refetchMock = vi.fn();
 vi.mock('@/api/reportSignedEmbed', () => ({
   embedUrl: (token: string) => `/embed/reports/${token}`,
   useSignedEmbeds: () => ({ ...queryState, refetch: refetchMock }),

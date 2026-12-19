@@ -1,4 +1,5 @@
--- 12312_identity_rls (TEST2-20261218-55): the ten identity/assignment tables get real RLS.
+-- 12315_identity_rls (TEST2-20261218-55; renumbered from 12312 on 2026-12-19 because
+-- 12312_trust_core is the keeper in #1536, after 12313 daily-plan doors here and 12314 esign in #3901): the ten identity/assignment tables get real RLS.
 --
 -- WHY. Operational testing on main 4403cd9 measured pg_class live: RLS enabled and forced on
 -- 584/668 tables, 74 allow-listed, and 10 neither: users, groups, group_members, delegations,
@@ -17,7 +18,7 @@
 -- role list is built from pg_roles because at this point of lexicographic migration order the
 -- sham_* spellings may not exist yet on a fresh database (8853 renames keep the OID, so a
 -- policy naming pmis_* follows the rename). Idempotent. Mirror:
--- db/sql/12312_identity_rls.sql (kept byte-identical to the prisma migration).
+-- db/sql/12315_identity_rls.sql (kept byte-identical to the prisma migration).
 
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.users FORCE ROW LEVEL SECURITY;
@@ -51,7 +52,7 @@ BEGIN
                       'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
    WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
   IF roles IS NULL THEN
-    RAISE EXCEPTION '12312: no application/owner role exists; refusing to create identity policies';
+    RAISE EXCEPTION '12315: no application/owner role exists; refusing to create identity policies';
   END IF;
   FOREACH t IN ARRAY ARRAY['users', 'groups', 'group_members', 'delegations', 'delegation_grants',
                            'delegation_regions', 'user_role_assignments', 'user_role_assignment_modules',
@@ -81,6 +82,6 @@ BEGIN
                        'user_role_assignment_profiles', 'user_role_assignment_regions')
      AND NOT (c.relrowsecurity AND c.relforcerowsecurity);
   IF missing IS NOT NULL THEN
-    RAISE EXCEPTION '12312: identity tables without enabled and forced RLS: %', missing;
+    RAISE EXCEPTION '12315: identity tables without enabled and forced RLS: %', missing;
   END IF;
 END $$;

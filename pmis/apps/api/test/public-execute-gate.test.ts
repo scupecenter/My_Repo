@@ -74,7 +74,7 @@ describe("PUBLIC EXECUTE gate (has_function_privilege)", () => {
     ).rows.map((r) => r.name as string);
     // No exception list: the ten identity/assignment tables were the last unclassified
     // no-RLS tables (measured live 584/668 while the static gate said 600 + 74 + 0);
-    // migration 12312_identity_rls enables and forces RLS on them (TEST2-20261218-55),
+    // migration 12315_identity_rls enables and forces RLS on them (TEST2-20261218-55),
     // so every table without RLS must now be allow-listed with a reason.
     const unclassified = rows.filter((name) => !allow.has(name));
     expect(unclassified, `tables without RLS and not in tools/rls-allowlist.txt: ${unclassified.join(", ")}`).toEqual([]);
