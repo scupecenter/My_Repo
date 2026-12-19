@@ -38,6 +38,9 @@ describe('document sign-off setting (off by default)', () => {
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/documents/signoff' });
     expect(await screen.findByTestId('page-signoff')).toBeInTheDocument();
     expect(screen.getByTestId('signoff-save')).toBeDisabled();
+    expect(await screen.findByTestId('trust-channel-in-app')).toBeInTheDocument();
+    expect(screen.getByTestId('trust-channel-email')).toBeInTheDocument();
+    expect(screen.getByTestId('trust-activation-test')).toBeInTheDocument();
   });
 });
 

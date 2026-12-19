@@ -35,6 +35,8 @@ export function SignoffSettings() {
   const [verifyPublic, setVerifyPublic] = useState<boolean | null>(null);
   const [retentionDays, setRetentionDays] = useState<string | null>(null);
   const [anchorDays, setAnchorDays] = useState<string | null>(null);
+  const [channelInApp, setChannelInApp] = useState<boolean | null>(null);
+  const [channelEmail, setChannelEmail] = useState<boolean | null>(null);
   const [assurance, setAssurance] = useState(1);
   const [requirement, setRequirement] = useState('mandatory');
   const [policyReason, setPolicyReason] = useState('');
@@ -54,6 +56,9 @@ export function SignoffSettings() {
   const actVerifyPublic = verifyPublic ?? act.verify_public === true;
   const actRetention = retentionDays ?? String(act.evidence_retention_days ?? 3650);
   const actAnchor = anchorDays ?? String(act.anchor_period_days ?? 1);
+  const actChannels = (act.channels ?? {}) as Record<string, unknown>;
+  const actChannelInApp = channelInApp ?? actChannels.in_app !== false;
+  const actChannelEmail = channelEmail ?? actChannels.email === true;
   return (
     <section className="card space-y-3 p-4" data-testid="page-signoff">
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
@@ -146,16 +151,18 @@ export function SignoffSettings() {
           )}
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="trust-activation-enabled" checked={actEnabled} onChange={(e) => setActivationEnabled(e.target.checked)} />{t('signoff.trust_activation_enabled')}</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="trust-verify-public" checked={actVerifyPublic} onChange={(e) => setVerifyPublic(e.target.checked)} />{t('signoff.trust_verify_public')}</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="trust-channel-in-app" checked={actChannelInApp} onChange={(e) => setChannelInApp(e.target.checked)} />{t('signoff.trust_channel_in_app')}</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="trust-channel-email" checked={actChannelEmail} onChange={(e) => setChannelEmail(e.target.checked)} />{t('signoff.trust_channel_email')}</label>
           <label className="block text-sm font-semibold">{t('signoff.trust_retention_days')}
             <input className="input mt-1 w-full font-normal" data-testid="trust-retention-days" value={actRetention} onChange={(e) => setRetentionDays(e.target.value)} /></label>
           <label className="block text-sm font-semibold">{t('signoff.trust_anchor_days')}
             <input className="input mt-1 w-full font-normal" data-testid="trust-anchor-days" value={actAnchor} onChange={(e) => setAnchorDays(e.target.value)} /></label>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-accent" data-testid="trust-activation-save" disabled={saveActivation.isPending || policyReason.trim().length < 3}
-              onClick={() => saveActivation.mutate({ reason: policyReason.trim(), enabled: actEnabled, verify_public: actVerifyPublic, evidence_retention_days: Number(actRetention || 3650), anchor_period_days: Number(actAnchor || 1), exception_max_days: Number(exceptionDays || 30), channels: { in_app: true, email: false } }, { onSuccess: () => toast(t('settings.audited')) })}>
+              onClick={() => saveActivation.mutate({ reason: policyReason.trim(), ...(typeof act.version === 'number' ? { version: act.version } : {}), enabled: actEnabled, verify_public: actVerifyPublic, evidence_retention_days: Number(actRetention || 3650), anchor_period_days: Number(actAnchor || 1), exception_max_days: Number(exceptionDays || 30), channels: { in_app: actChannelInApp, email: actChannelEmail } }, { onSuccess: () => toast(t('settings.audited')) })}>
               {t('signoff.trust_activation_save')}</button>
             <button type="button" className="btn" data-testid="trust-activation-test" disabled={testActivation.isPending}
-              onClick={() => testActivation.mutate(undefined, { onSuccess: () => toast(t('signoff.trust_activation_test_ok')) })}>
+              onClick={() => testActivation.mutate(undefined, { onSuccess: (data) => toast(t((data as { ok?: unknown } | null)?.ok === true ? 'signoff.trust_activation_test_ok' : 'signoff.trust_activation_test_failed')) })}>
               {t('signoff.trust_activation_test')}</button>
             <button type="button" className="btn" data-testid="trust-activation-anchor" disabled={anchorActivation.isPending || policyReason.trim().length < 3}
               onClick={() => anchorActivation.mutate({ reason: policyReason.trim() }, { onSuccess: () => toast(t('signoff.trust_activation_anchor_ok')) })}>
