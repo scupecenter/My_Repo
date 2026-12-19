@@ -636,7 +636,7 @@ describe('hybrid mode list', () => {
       'POST /ai/design48/plc-external9/settings/rollback', 'POST /ai/design48/plc-external9/tick', 'PUT /ai/design48/plc-external9/settings',
       'GET /ai/design48/automation/records', 'GET /ai/design48/automation/settings', 'GET /ai/design48/automation/settings/export', 'GET /ai/design48/automation/surface', 'POST /ai/design48/automation/records', 'POST /ai/design48/automation/records/:id/transition', 'POST /ai/design48/automation/run', 'POST /ai/design48/automation/settings/rollback', 'POST /ai/design48/automation/tick', 'PUT /ai/design48/automation/settings',
       'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot',
-      'PATCH /settings/login-page/background/:slot', 'GET /settings/signin-block', 'PUT /settings/signin-block', 'GET /settings/signin-block/public',
+      'PATCH /settings/login-page/background/:slot', 'GET /settings/signin-block', 'PUT /settings/signin-block', 'GET /settings/signin-block/public', 'GET /settings/security-mfa', 'PUT /settings/security-mfa',
       'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan', 'GET /settings/pmo-workforce',
       'PUT /settings/pmo-workforce', 'GET /pmo/workforce', 'POST /pmo/workforce/plan', 'POST /pmo/workforce/plan/:id/delete',
       'GET /settings/pmo-reprioritization', 'PUT /settings/pmo-reprioritization', 'GET /pmo/allocations/reprioritization',
