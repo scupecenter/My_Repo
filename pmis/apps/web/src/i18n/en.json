@@ -1,5 +1,7 @@
 {
   "aiset": {
+    "retention": "Keep the audit for (days)",
+    "retention_tip": "The daily sweep deletes audit rows older than this (7 to 3650 days).",
     "title": "AI",
     "note": "One connection to a model, off by default: no read and no write until the admin chooses a mode. The model answers with drafts a person reads first; it never changes or approves anything by itself.",
     "blocked": "The AI settings are for a System Admin or a delegate with the AI edit right for all regions.",
@@ -34,8 +36,6 @@
     "per_user_daily": "Calls per person per day",
     "global_daily": "Calls per day (everyone)",
     "keep_text": "Keep prompt and answer text in the audit",
-    "retention": "Keep the audit for (days)",
-    "retention_tip": "The daily sweep deletes audit rows older than this (7 to 3650 days).",
     "keep_text_tip": "Off: the audit keeps only who, when, the feature and the byte counts.",
     "redact": "Never send these texts (one per line)",
     "usage": "{{today}} of {{limit}} calls today.",
@@ -54,6 +54,7 @@
     "c_provider": "Provider",
     "c_status": "Status",
     "c_bytes": "Bytes out/in"
+  },
   "bundle": {
     "title": "Settings bundle",
     "note": "Download the settings listed below as one JSON file, and load such a file back here. Before anything is written you see exactly what would change; every change then goes through the normal save of that setting, with your reason and its audit entry.",
