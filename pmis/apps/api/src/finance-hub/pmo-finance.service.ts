@@ -155,7 +155,7 @@ export interface PmoHubDisbursement {
   source_balance: number;
 }
 
-export interface PmoHubProjectReport {
+interface PmoHubProjectReport {
   project_id: string;
   currency: string;
   allocated: number;
@@ -165,7 +165,7 @@ export interface PmoHubProjectReport {
   disbursements: number;
 }
 
-export interface PmoHubCurrencyTotal {
+interface PmoHubCurrencyTotal {
   currency: string;
   allocated: number;
   given: number;
@@ -175,7 +175,7 @@ export interface PmoHubCurrencyTotal {
   disbursements: number;
 }
 
-export interface PmoHubSourceReport {
+interface PmoHubSourceReport {
   id: string;
   name: string;
   currency: string;
@@ -199,7 +199,7 @@ export interface PmoHubReport {
   allocations: PmoHubAllocation[];
 }
 
-export interface PmoHubAdvisorAssignment {
+interface PmoHubAdvisorAssignment {
   assignment_id: string;
   user_id: string;
   valid_from: string;

@@ -17,7 +17,7 @@ export interface FinanceHubInvoices {
   aging: { upto: number | null; count: number }[];
   overdue_count: number;
 }
-export interface FinanceHubCostPackage { package: string; budget: number | null; baseline: number; committed: number; invoiced: number; forecast: number }
+interface FinanceHubCostPackage { package: string; budget: number | null; baseline: number; committed: number; invoiced: number; forecast: number }
 export interface FinanceHubCost {
   currency: string;
   packages: FinanceHubCostPackage[];

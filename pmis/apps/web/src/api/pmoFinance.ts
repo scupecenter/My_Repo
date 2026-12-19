@@ -126,126 +126,15 @@ export const usePmoReconciliation = (asOf?: string) =>
  * giving are entered on the Finance hub page, and every write needs a reason and is audited.
  * Every ceiling and the advisor rule are enforced by the server, never by this client.
  */
-export interface PmoHubAllocation {
-  id: string;
-  funding_source_id: string;
-  funding_source_name: string;
-  project_id: string;
-  currency: string;
-  allocated_amount: number;
-  given: number;
-  remaining: number;
-  disbursements: number;
-  status: "active" | "closed";
-  reason: string;
-  created_by: string | null;
-  created_at: string;
-  updated_by: string | null;
-  updated_at: string;
-}
-export interface PmoHubDisbursement {
-  id: string;
-  allocation_id: string;
-  funding_source_id: string;
-  project_id: string;
-  amount: number;
-  currency: string;
-  advance_ref: string | null;
-  invoice_ref: string | null;
-  given_by: string;
-  allocation: PmoHubAllocation;
-  source_received: number;
-  source_given: number;
-  source_balance: number;
-}
-export interface PmoHubProjectReport {
-  project_id: string;
-  currency: string;
-  allocated: number;
-  given: number;
-  remaining: number;
-  allocations: number;
-  disbursements: number;
-}
-export interface PmoHubCurrencyTotal {
-  currency: string;
-  allocated: number;
-  given: number;
-  remaining: number;
-  projects: number;
-  allocations: number;
-  disbursements: number;
-}
-export interface PmoHubSourceReport {
-  id: string;
-  name: string;
-  currency: string;
-  status: string;
-  committed_amount: number;
-  /** Null when a received amount has no rate into the source currency (rates_missing). */
-  received: number | null;
-  allocated: number;
-  given: number;
-  balance: number | null;
-  rates_missing: boolean;
-}
-export interface PmoHubReport {
-  is_advisor: boolean;
-  can_disburse: boolean;
-  can_edit: boolean;
-  projects: PmoHubProjectReport[];
-  totals: PmoHubCurrencyTotal[];
-  sources: PmoHubSourceReport[];
-  allocations: PmoHubAllocation[];
-}
-export interface PmoHubAdvisorAssignment {
-  assignment_id: string;
-  user_id: string;
-  valid_from: string;
-  valid_to: string | null;
-  active: boolean;
-}
-export interface PmoHubAdvisor {
-  role: { id: string; code: string; name_en: string; name_ar: string; is_active: boolean } | null;
-  is_advisor: boolean;
-  can_assign: boolean;
-  advisors: PmoHubAdvisorAssignment[];
-}
-export interface PmoHubAdvisorAssignResult {
-  assignment_id: string;
-  user_id: string;
-  role_id: string;
-  role_code: string;
-  advisors: PmoHubAdvisor;
-}
-export interface PmoHubAllocationInput {
-  reason: string;
-  funding_source_id: string;
-  project_id: string;
-  currency: string;
-  allocated_amount: number;
-}
-/** A null `allocated_amount` or `status` keeps the current value. */
-export interface PmoHubAllocationUpdateInput {
-  reason: string;
-  allocated_amount?: number | null;
-  status?: "active" | "closed" | null;
-}
-export interface PmoHubDisburseInput {
-  reason: string;
-  amount: number;
-  currency: string;
-  advance_ref?: string | null;
-  invoice_ref?: string | null;
-}
-export interface PmoHubAdvisorAssignInput {
-  reason: string;
-  user_id: string;
-  all_regions: boolean;
-  region_ids: number[];
-  all_modules: boolean;
-  module_keys: string[];
-}
+export type PmoHubAllocation = S["PmoHubAllocation"];
+export type PmoHubDisbursement = S["PmoHubDisbursement"];
+export type PmoHubReport = S["PmoHubReport"];
+export type PmoHubAdvisor = S["PmoHubAdvisor"];
+export type PmoHubAdvisorAssignResult = S["PmoHubAdvisorAssignResult"];
+export type PmoHubAllocationInput = S["PmoHubAllocationInput"];
+export type PmoHubAllocationUpdateInput = S["PmoHubAllocationUpdateInput"];
+export type PmoHubDisburseInput = S["PmoHubDisburseInput"];
+export type PmoHubAdvisorAssignInput = S["PmoHubAdvisorAssignInput"];
 
 export const usePmoHubReport = () =>
   useQuery({ queryKey: ["pmoHubReport"], queryFn: () => api.get<PmoHubReport>("/pmo-finance/hub/report") });
