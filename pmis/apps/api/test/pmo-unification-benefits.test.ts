@@ -394,6 +394,60 @@ it("conditional source: direct with a formal request and fake plan item are refu
     }
   });
 
+  it("pmo_request source: the unified request of that plan item is accepted, another item's or project's request refused", async () => {
+    // Positive path needs the #1399 tables (pmo_requests/daily_plan_row_needs). In this
+    // carrier's own tree they are absent and the guard is fail-closed (fake refs refused
+    // above); where both carriers meet (integration candidate / merged tree) this test
+    // exercises the real positive path and the belonging negatives.
+    const present = (await db.query(
+      `SELECT to_regclass('public.pmo_requests') IS NOT NULL
+          AND to_regclass('public.daily_plan_row_needs') IS NOT NULL AS ok`)).rows[0].ok as boolean;
+    if (!present) return;
+    const mkPlan = async (date: string) => (await db.query(
+      `INSERT INTO daily_plans (region_id, plan_date) VALUES (1, $1::date)
+       ON CONFLICT (region_id, plan_date) DO UPDATE SET updated_at = now() RETURNING id`, [date])).rows[0].id as string;
+    const plan1 = await mkPlan("2099-02-01");
+    const plan2 = await mkPlan("2099-02-02");
+    const mkLeg = async (plan: string, site: string, project: string, key: string) => {
+      const row = (await db.query(
+        `INSERT INTO daily_plan_rows (plan_id, region_id, site_id, origin, project_id) VALUES ($1, 1, $2, 'added', $3)
+         ON CONFLICT (plan_id, site_id) DO UPDATE SET removed = false, project_id = EXCLUDED.project_id RETURNING id`,
+        [plan, site, project])).rows[0].id as string;
+      const need = (await db.query(
+        `INSERT INTO daily_plan_row_needs (plan_id, plan_row_id, region_id, site_id, project_id, need_vehicle, status)
+         VALUES ($1, $2, 1, $3, $4, true, 'generated')
+         ON CONFLICT (plan_id, site_id) DO UPDATE SET plan_row_id = EXCLUDED.plan_row_id, project_id = EXCLUDED.project_id RETURNING id`,
+        [plan, row, site, project])).rows[0].id as string;
+      const req = (await db.query(
+        `INSERT INTO pmo_requests (need_id, plan_id, region_id, site_id, project_id, kind, state, reason, source_key)
+         VALUES ($1, $2, 1, $3, $4, 'vehicle', 'in_preparation', 'Plan need: vehicle', $5)
+         ON CONFLICT (source_key) DO UPDATE SET need_id = EXCLUDED.need_id, project_id = EXCLUDED.project_id RETURNING id`,
+        [need, plan, site, project, `benefits-test:${TAG}:${key}`])).rows[0].id as string;
+      return { row, need, req };
+    };
+    const legA = await mkLeg(plan1, siteA, projectA, "a");
+    const legA2 = await mkLeg(plan2, siteA, projectA, "a2"); // same project, different plan item
+    const legB = await mkLeg(plan1, siteB, projectB, "b"); // other project
+    const mk = (row: string, req: string, code: string) => db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
+       VALUES (gen_random_uuid(), 'benefits_realization', $1, 1, false, false, 'in_review', $2::jsonb) RETURNING id`,
+      [siteA, JSON.stringify({ benefit_code: code, title: "Request benefit",
+        ...linkage(projectA, memberA), linkage_source: "pmo_request",
+        plan_item_ref: row, pmo_request_ref: req })]);
+    try {
+      const okId = (await mk(legA.row, legA.req, `BEN-REQ-${TAG}`)).rows[0].id as string;
+      await expect(mk(legA.row, legA2.req, `BEN-REQX1-${TAG}`)).rejects.toThrow(); // same project, wrong item
+      await expect(mk(legA.row, legB.req, `BEN-REQX2-${TAG}`)).rejects.toThrow(); // other project's request
+      await expect(mk(legB.row, legA.req, `BEN-REQX3-${TAG}`)).rejects.toThrow(); // other project's plan item
+      await db.query(`DELETE FROM register_records WHERE id = $1`, [okId]);
+    } finally {
+      await db.query(`DELETE FROM pmo_requests WHERE source_key LIKE $1`, [`benefits-test:${TAG}:%`]);
+      await db.query(`DELETE FROM daily_plan_row_needs WHERE plan_id = ANY($1::uuid[])`, [[plan1, plan2]]);
+      await db.query(`DELETE FROM daily_plan_rows WHERE plan_id = ANY($1::uuid[])`, [[plan1, plan2]]);
+      await db.query(`DELETE FROM daily_plans WHERE id = ANY($1::uuid[])`, [[plan1, plan2]]);
+    }
+  });
+
   it("server guard: the PMO request must belong to that plan item, not just the same project", () => {
     const sql = readFileSync(new URL(
       "../prisma/migrations/12636_pmo_unification_benefits/migration.sql", import.meta.url), "utf8");
