@@ -446,11 +446,30 @@ describe("steering connect bridge (batch E, grafted)", () => {
     await svc.activationTest(auth);
     expect(calls.join(" ")).toContain("steering_committee_clear");
     expect(calls.join(" ")).toContain("steering_activation_test");
+    const screen = readFileSync(new URL(
+      "../../web/src/pages/SteeringCommittee.tsx", import.meta.url), "utf8");
+    for (const k of ["assurance_level", "assurance_floor", "vice_chair_can_decide",
+      "baseline_effect_required", "effect_max_attempts", "effect_retry_minutes",
+      "condition_task_def_id", "condition_task_def_code"]) {
+      // bool/num fields render data-testid steering-cfg-<key>; the two
+      // condition-task text fields carry it literally.
+      expect(screen).toContain(k);
+    }
+    for (const k of ["steering-completeness-form", "steering-automation-form",
+      "steering-activation-result", "steering-activation-ok", "steering-committee-clear"]) {
+      expect(screen).toContain(k);
+    }
     await svc.saveSettings(auth, {
       reason: "completeness keys", committee_id: "00000000-0000-4000-8000-0000000000aa",
       config: { completeness: { risks: false }, automation: { auto_triage: false },
         chair_weight: 2, tie_break: "chair", on_undecided: "escalate", max_voting_rounds: 2,
-        ack_deadline_days: 5, membership_warn_days: 10 },
+        ack_deadline_days: 5, membership_warn_days: 10,
+        // The eight server settings the screen now edits (act25): assurance,
+        // vice-chair decision, baseline effect, effect retry, condition task.
+        assurance_level: 2, assurance_floor: 1, vice_chair_can_decide: false,
+        baseline_effect_required: false, effect_max_attempts: 3, effect_retry_minutes: 30,
+        condition_task_def_id: "00000000-0000-4000-8000-0000000000bb",
+        condition_task_def_code: "condition-task" },
     });
   });
 });

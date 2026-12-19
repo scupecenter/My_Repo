@@ -422,8 +422,12 @@ every automation switch (`auto_triage`, `auto_notify`, `auto_close_round`,
 `chair_weight`, `tie_break`, `max_voting_rounds`, `on_undecided`,
 `prevent_self_approval`, `coi_structural_block`,
 `nonbinding_requires_quorum` with `nonbinding_min_represented`,
-`require_evidence_acceptance`, and the `ack_deadline_days` and
-`membership_warn_days` deadlines. The global seed carries the `veto_*` and
+`require_evidence_acceptance`, the `ack_deadline_days` and
+`membership_warn_days` deadlines, and the eight server settings
+`assurance_level`, `assurance_floor`, `vice_chair_can_decide`,
+`baseline_effect_required`, `effect_max_attempts`, `effect_retry_minutes`,
+`condition_task_def_id` and `condition_task_def_code` (empty task definition
+means none). The global seed carries the `veto_*` and
 completeness keys, and a missing-only backfill merges them into databases
 seeded earlier without overwriting any existing value. The activation test
 returns and the screen shows the real result, including `ok=false` with

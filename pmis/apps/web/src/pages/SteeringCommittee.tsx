@@ -444,6 +444,22 @@ export function SteeringCommittee() {
                   'قبول الدليل إلزامي للإغلاق')}
                 {numField('ack_deadline_days', 'Acknowledgement deadline days', 'أيام مهلة الإقرار')}
                 {numField('membership_warn_days', 'Membership expiry warning days', 'أيام التنبيه قبل انتهاء العضوية')}
+                {numField('assurance_level', 'Assurance level (0-3)', 'مستوى الضمان (0-3)')}
+                {numField('assurance_floor', 'Assurance floor (0-3)', 'حد الضمان الأدنى (0-3)')}
+                {boolField('vice_chair_can_decide', 'Vice chair can decide', 'نائب الرئيس يستطيع الحسم', true)}
+                {boolField('baseline_effect_required', 'Baseline effect required', 'أثر خط الأساس إلزامي', true)}
+                {numField('effect_max_attempts', 'Effect max attempts', 'أقصى محاولات إيصال الأثر')}
+                {numField('effect_retry_minutes', 'Effect retry minutes', 'دقائق إعادة إيصال الأثر')}
+                <label className="text-xs">{L('Condition task definition id (empty = none)', 'معرف تعريف مهمة الشرط (فارغ = بلا)')}
+                  <input type="text" className="input ms-1 w-64" data-testid="steering-cfg-condition_task_def_id"
+                    value={String(cfgd.condition_task_def_id ?? '')}
+                    onChange={(e) => setCfg('condition_task_def_id', e.target.value.trim() || null)} />
+                </label>
+                <label className="text-xs">{L('Condition task definition code (empty = none)', 'رمز تعريف مهمة الشرط (فارغ = بلا)')}
+                  <input type="text" maxLength={80} className="input ms-1 w-40" data-testid="steering-cfg-condition_task_def_code"
+                    value={String(cfgd.condition_task_def_code ?? '')}
+                    onChange={(e) => setCfg('condition_task_def_code', e.target.value.trim() || null)} />
+                </label>
               </div>
               <div className="space-y-2 border-t border-line pt-2" data-testid="steering-completeness-form">
                 <h4 className="text-sm font-semibold">
