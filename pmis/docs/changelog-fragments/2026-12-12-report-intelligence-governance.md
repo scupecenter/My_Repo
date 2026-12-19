@@ -13,3 +13,4 @@ intelligence snapshot carries the governed risks and benefits scores instead of 
 The #3869 risk, #3864 benefits, #3871 gate and #3868 allocation adapters activate when those PRs land; until then
 each block reports itself unavailable and says what is missing instead of a misleading zero. The gate decision log
 is read-only here — gate decisions are made only through the PMO gate workflow, never from a report snapshot.
+- Exact-head CI repair (2026-12-19): registry guard 9990 declares `reports.intelligence_governance`; OpenAPI governance paths added; migration reservations for 10122/12633/9990; architecture and Structurizr counts re-measured on this carrier.
