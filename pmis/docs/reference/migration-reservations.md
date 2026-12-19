@@ -373,6 +373,7 @@ historical exceptions so the gate can run on any tree.
 | 9989 | report_settings_registry_guard | #3941 (registry declarations for the thirteen reports.* keys seeded by 10301; 10301 replays before 9639 in lexical order) |
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
+| 9491 | pmo_unification_field_registers | #1577 (PMO register unification, Master decision 397, field registers and forms register; renumbered from 12620 on 2026-12-19 because lexicographic order replayed 12620 before 1496_field_forms and the guard silently skipped the linkage columns on a fresh database; 9491 sorts after 1496/9432/9487/9490, before 9496/9506; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 | 10285 | pmo_dashboard_templates | #3977 (PMO dashboard templates) |
 | 10286 | pmo_cross_filter_defaults | #3977 (cross-filter and defaults per role) |
