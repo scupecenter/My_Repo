@@ -5,7 +5,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb } from './helpers';
 
-/** Migration 12638 (Master decision 397, item 23): attendance and timesheets is one central PMO
+/** Migration 9490 (Master decision 397, item 23): attendance and timesheets is one central PMO
  * register, two perspectives, all-or-none mandatory project/plan/request/responsible/due linkage,
  * restrictive project-isolation RLS, no second register and no per-project copy. */
 let app: NestExpressApplication;
@@ -33,14 +33,14 @@ async function fixture() {
   const taskDef = await db.query('SELECT id FROM task_definitions LIMIT 1');
   const mkProject = async (suffix: string) => (await db.query(
     'INSERT INTO projects (code, name_en, status, updated_at) VALUES ($1, $2, $3, now()) RETURNING id',
-    [`ATT12638-${tag}-${suffix}`, `Attendance register ${suffix} ${tag}`, 'active'],
+    [`ATT9490-${tag}-${suffix}`, `Attendance register ${suffix} ${tag}`, 'active'],
   )).rows[0].id as string;
   const projectA = await mkProject('A');
   const projectB = await mkProject('B');
   const mkSiteTask = async (project: string, suffix: string) => {
     const site = (await db.query(
       'INSERT INTO sites (site_code, name, region_id, project_id, workflow_version_id, updated_at) VALUES ($1, $2, $3, $4, $5, now()) RETURNING id',
-      [`ATT12638-${tag}-${suffix}`, `Attendance site ${suffix} ${tag}`, seed.rows[0].region_id, project, seed.rows[0].workflow_version_id],
+      [`ATT9490-${tag}-${suffix}`, `Attendance site ${suffix} ${tag}`, seed.rows[0].region_id, project, seed.rows[0].workflow_version_id],
     )).rows[0].id as string;
     const task = (await db.query(
       'INSERT INTO task_instances (site_id, region_id, task_def_id, planned_start, planned_date, updated_at) VALUES ($1, $2, $3, $4, $4, now()) RETURNING id',
@@ -72,10 +72,10 @@ async function fixture() {
   return { tag, projectA, projectB, a, b, personA, personB, entryA, entryB, weekA };
 }
 
-describe('PMO unification attendance and timesheets (12638)', () => {
+describe('PMO unification attendance and timesheets (9490)', () => {
   it('migration and mirror are byte-identical; linkage columns, CHECK and restrictive RLS exist on both tables', async () => {
-    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db/sql/12638_pmo_unification_attendance.sql'), 'utf8');
-    const mirror = readFileSync(join(__dirname, '..', 'prisma/migrations/12638_pmo_unification_attendance/migration.sql'), 'utf8');
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db/sql/9490_pmo_unification_attendance.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname, '..', 'prisma/migrations/9490_pmo_unification_attendance/migration.sql'), 'utf8');
     expect(mirror).toBe(sql);
     expect(sql).not.toContain("to_regclass('public.attendance_entries') IS NOT NULL");
     for (const table of ['attendance_entries', 'timesheet_weeks']) {

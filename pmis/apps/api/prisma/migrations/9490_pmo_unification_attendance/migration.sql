@@ -1,7 +1,10 @@
 -- PMO register unification (Master decision 397, item 23): attendance and timesheets stay ONE central
 -- register, owned by PMO, read from two perspectives (PMO sees all it is allowed; a project sees only
 -- its own records, filtered server- and database-side by project scope). No second register, no
--- per-project copy. Mirror: pmis/db/sql/12638_pmo_unification_attendance.sql (byte-identical).
+-- per-project copy. Mirror: pmis/db/sql/9490_pmo_unification_attendance.sql (byte-identical). Renumbered from 12638:
+-- migration order is lexicographic, so 12638 replayed before its dependencies 1452 (timesheet_weeks),
+-- 9416 (attendance_entries) and 9432 (project isolation) and failed a fresh database; 9490 sorts
+-- after all of them and before 9957/9979/9998.
 --
 -- Linkage, adapted to the actual model without breaking legitimate rows: a punch may be off-site with
 -- no site and no task (9416, settings-gated) and a timesheet week may span projects (1452), so the
@@ -29,10 +32,10 @@ SELECT set_config('app.region_ids', '*', true);
 DO $$
 BEGIN
   IF to_regclass('public.attendance_entries') IS NULL THEN
-    RAISE EXCEPTION '12638: attendance_entries (9416) is missing; refusing to no-op' USING ERRCODE = 'undefined_table';
+    RAISE EXCEPTION '9490: attendance_entries (9416) is missing; refusing to no-op' USING ERRCODE = 'undefined_table';
   END IF;
   IF to_regclass('public.timesheet_weeks') IS NULL THEN
-    RAISE EXCEPTION '12638: timesheet_weeks (1452) is missing; refusing to no-op' USING ERRCODE = 'undefined_table';
+    RAISE EXCEPTION '9490: timesheet_weeks (1452) is missing; refusing to no-op' USING ERRCODE = 'undefined_table';
   END IF;
 END $$;
 
@@ -163,7 +166,7 @@ BEGIN
            due_date = nullif(aft ->> 'due_date', '')::date
      WHERE id = p_id;
   END IF;
-  PERFORM public.log_audit_write('attendance_pmo_linkage', p_kind, p_id::text, bef, aft, 'PMO register linkage (12638)');
+  PERFORM public.log_audit_write('attendance_pmo_linkage', p_kind, p_id::text, bef, aft, 'PMO register linkage (9490)');
   RETURN jsonb_build_object('kind', p_kind, 'id', p_id, 'linkage', aft);
 END $$;
 

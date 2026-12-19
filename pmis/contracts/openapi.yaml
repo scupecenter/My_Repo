@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12638
+  version: 0.15.9490
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.12638 (2026-12-19, migration 12638, mirror `db/sql/12638_pmo_unification_attendance.sql`): PMO register unification for attendance and timesheets (decision 397, item 23). One central PMO-owned register, two perspectives: new `GET /admin/attendance/register` (`perspective=pmo` all the caller is allowed, or `perspective=project&project_id=` only that project's records; rows, search, totals and timesheets from the same filtered set) and `POST /admin/attendance/linkage` (admin.settings; all-or-none project/plan/request/responsible/due linkage, fake or mismatched references refused, audited). Restrictive project-isolation RLS on both tables; no second register, no per-project copy, no new permission key.
+    - 0.15.9490 (2026-12-19, migration 9490, mirror `db/sql/9490_pmo_unification_attendance.sql`): PMO register unification for attendance and timesheets (decision 397, item 23). One central PMO-owned register, two perspectives: new `GET /admin/attendance/register` (`perspective=pmo` all the caller is allowed, or `perspective=project&project_id=` only that project's records; rows, search, totals and timesheets from the same filtered set) and `POST /admin/attendance/linkage` (admin.settings; all-or-none project/plan/request/responsible/due linkage, fake or mismatched references refused, audited). Restrictive project-isolation RLS on both tables; no second register, no per-project copy, no new permission key.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
@@ -4848,7 +4848,7 @@ paths:
       tags: [attendance]
       operationId: getAttendanceRegister
       summary: The one attendance register, PMO or project perspective
-      description: 0.15.12638. admin.settings, or attendance.read for the regions of the grant. perspective=pmo reads all the caller is allowed; perspective=project with project_id reads only that project's records and needs project membership or System Admin (an unknown or unjoined project answers 404). Rows, search, totals and timesheets come from the same filtered set.
+      description: 0.15.9490. admin.settings, or attendance.read for the regions of the grant. perspective=pmo reads all the caller is allowed; perspective=project with project_id reads only that project's records and needs project membership or System Admin (an unknown or unjoined project answers 404). Rows, search, totals and timesheets come from the same filtered set.
       parameters:
         - { name: perspective, in: query, required: false, schema: { type: string, enum: [pmo, project], default: pmo } }
         - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
@@ -4869,7 +4869,7 @@ paths:
       tags: [attendance]
       operationId: setAttendanceLinkage
       summary: Set or clear the PMO linkage of one attendance or timesheet row
-      description: 0.15.12638. admin.settings. All-or-none project, plan item, unified request, responsible and due date; a partial set, a fake reference or a project that is not the row site/task project is refused. All five null clears the linkage. Audited.
+      description: 0.15.9490. admin.settings. All-or-none project, plan item, unified request, responsible and due date; a partial set, a fake reference or a project that is not the row site/task project is refused. All five null clears the linkage. Audited.
       requestBody:
         required: true
         content:

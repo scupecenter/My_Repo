@@ -71,7 +71,7 @@ const adjustSchema = z
 const decideManySchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(50), approve: z.boolean(), note: z.string().min(3).max(500) }).strict();
 const statusSchema = z.enum(['pending', 'decided', 'all']);
 const perspectiveSchema = z.enum(['pmo', 'project']);
-// PMO register linkage (12638): all-or-none is enforced again in the database door and by CHECK;
+// PMO register linkage (9490): all-or-none is enforced again in the database door and by CHECK;
 // a partial set is refused here before any door is called.
 const linkageSchema = z.object({
   kind: z.enum(['attendance', 'timesheet']),
@@ -161,7 +161,7 @@ export class AttendanceService extends DoorService {
     return this.run<Json>(Prisma.sql`SELECT attendance_payroll(${parse(monthSchema, month)}::text) AS r`);
   }
 
-  /** One central register, two perspectives (12638): PMO sees all it is allowed, a project only its own. */
+  /** One central register, two perspectives (9490): PMO sees all it is allowed, a project only its own. */
   register(perspective: unknown, projectId: unknown, from: unknown, to: unknown, search: unknown): Promise<Json> {
     const p = perspective === undefined || perspective === '' ? 'pmo' : parse(perspectiveSchema, perspective);
     const pid = projectId === undefined || projectId === '' ? null : parse(z.string().uuid(), projectId);

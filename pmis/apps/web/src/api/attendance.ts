@@ -46,7 +46,7 @@ export interface AttendanceRegister {
   timesheets: { totals: { weeks: number; submitted: number; approved: number; returned: number; linked: number };
     items: { id: string; person_id: string; display_name: string; week_start: string; state: string; linkage: AttendancePmoLinkage }[] };
 }
-/** One central register, two perspectives (12638): PMO all allowed, a project only its own. */
+/** One central register, two perspectives (9490): PMO all allowed, a project only its own. */
 export const useAttendanceRegister = (perspective: 'pmo' | 'project', projectId?: string, from?: string, to?: string) =>
   useQuery({ queryKey: ['attendance', 'register', perspective, projectId ?? '', from ?? '', to ?? ''],
     queryFn: () => api.get<AttendanceRegister>('/admin/attendance/register', { query: { perspective, ...(projectId ? { project_id: projectId } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}) } }) });
