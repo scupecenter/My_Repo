@@ -23,6 +23,12 @@ export function Notifications() {
   return <NotificationsForm p={pol.data} cat={cat.data} />;
 }
 
+export function Notifications() {
+  const pol = usePolicy(), cat = useCatalogue();
+  if (!pol.data || !cat.data) return <QueryFallback queries={[pol, cat]} testid="np-loading" />;
+  return <NotificationsForm p={pol.data} cat={cat.data} />;
+}
+
 function NotificationsForm({ p, cat }: { p: NonNullable<ReturnType<typeof usePolicy>['data']>; cat: NonNullable<ReturnType<typeof useCatalogue>['data']> }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
