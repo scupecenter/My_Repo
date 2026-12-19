@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DUPLICATE_WARNED_FIELDS, normaliseNumber } from '../src/registers/duplicate-numbers';
+import { superDb } from './helpers';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { normaliseNumber } from '../src/registers/duplicate-numbers';
 
 describe('B2 duplicate PR / PO number warning', () => {
   it('compares the trimmed number without case, and never an empty or non-text value', () => {
@@ -9,7 +12,23 @@ describe('B2 duplicate PR / PO number warning', () => {
     expect(normaliseNumber(15)).toBe('');
     expect(normaliseNumber(null)).toBe('');
   });
-  it('checks the PR and PO / WO numbers of Procurement and the PR number of GECOL only', () => {
-    expect(DUPLICATE_WARNED_FIELDS).toEqual({ procurement: ['pr_no', 'po_wo_no'], gecol: ['pr_no'] });
+  it('which columns warn is the warn_duplicates flag of the column (8005), seeded on for the three of B2 and the numbers that identify one thing', () => {
+    const sql = readFileSync(join(__dirname, '../../../db/sql/8005_register_warn_duplicates.sql'), 'utf8');
+    expect(sql).toContain('ADD COLUMN warn_duplicates boolean NOT NULL DEFAULT false');
+    expect(sql).toContain('admin_reg_field_warn_duplicates_set');
+    for (const pair of ["'procurement', 'pr_no'", "'procurement', 'po_wo_no'", "'gecol', 'pr_no'", "'gecol', 'meter_no'", "'car_dispatcher', 'plate_no'", "'tools_equipment', 'equipment_no'", "'tools_equipment', 'serial_no'", "'invoices', 'invoice_no'"]) expect(sql).toContain(`(${pair})`);
+    expect(readFileSync(join(__dirname, '../prisma/migrations/8005_register_warn_duplicates/migration.sql'), 'utf8')).toBe(sql);
+  });
+  it('8005 patches rcol_json in place: the keys of 0776, 0955 and 0956 stay next to warn_duplicates', async () => {
+    const sql = readFileSync(join(__dirname, '../../../db/sql/8005_register_warn_duplicates.sql'), 'utf8');
+    expect(sql).not.toContain('CREATE OR REPLACE FUNCTION rcol_json');
+    const db = await superDb();
+    try {
+      const def = (await db.query(`SELECT pg_get_functiondef('public.rcol_json(public.register_fields)'::regprocedure) AS d`)).rows[0].d as string;
+      for (const key of ['prefill_from_last', 'auto_number', 'currency', 'warn_duplicates']) expect(def).toContain(`'${key}'`);
+      expect(def.match(/'warn_duplicates'/g)).toHaveLength(1);
+    } finally {
+      await db.end();
+    }
   });
 });

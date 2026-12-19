@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useStock, useWhItems } from '@/api/warehouse';
@@ -15,6 +16,7 @@ export function ReorderLimits() {
   const toast = useToast();
   const me = useMe(true).data;
   const admin = isAdmin(me);
+  const canDraft = !!me && (admin || hasGrant(me, 'create'));
   const [below, setBelow] = useState(false);
   const lim = useReorderLimits();
   const items = useWhItems({ q: '', include_inactive: false }, admin);
@@ -58,7 +60,13 @@ export function ReorderLimits() {
                 <td className="px-3 py-2">{r.reorder_level.toLocaleString(i18n.language)}</td>
                 <td className="px-3 py-2">{r.reorder_qty?.toLocaleString(i18n.language) ?? '-'}</td>
                 <td className={`px-3 py-2 ${r.below_reorder ? 'text-lateInk' : ''}`}>{r.available.toLocaleString(i18n.language)}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}</td>
-                <td className="px-3 py-2 text-end">{admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
+                <td className="px-3 py-2 text-end">{canDraft && r.below_reorder && (
+                  <Link className="btn me-2 text-xs" data-testid={`wh-rl-draft-${r.item_code}`} aria-label={t('wh.rl_draft_pr_for', { item: r.item_code })} title={t('wh.rl_draft_tip')}
+                    to={`/registers/procurement?${new URLSearchParams({ record: 'new', from: 'reorder', remark: t('wh.rl_draft_remark', { item: `${r.item_code} ${r.item_name}`, available: r.available, level: r.reorder_level, qty: r.reorder_qty ?? '-' }) }).toString()}`}>
+                    {t('wh.rl_draft_pr')}
+                  </Link>
+                )}
+                {admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
               </tr>
             ))}
           </tbody>
@@ -139,10 +147,10 @@ export function SupplierReturns() {
             <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rma-qty" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></label>
           {suppliers.length > 0 && (
             <label className="block text-sm font-semibold">{t('wh.rma_supplier_party')}
-              <select className="input mt-1 font-normal" title={t('wh.rma_supplier_party_hint')} data-testid="wh-rma-party" value={f.party}
+              <Select className="input mt-1 font-normal" title={t('wh.rma_supplier_party_hint')} data-testid="wh-rma-party" value={f.party}
                 onChange={(e) => { const p = suppliers.find((x) => x.id === e.target.value); setF({ ...f, party: e.target.value, supplier: f.supplier.trim() === '' && p ? p.name : f.supplier }); }}>
                 <option value="" />{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-              </select></label>
+              </Select></label>
           )}
           <label className="block text-sm font-semibold">{t('wh.rma_supplier')}
             <input className="input mt-1 font-normal" maxLength={200} data-testid="wh-rma-supplier" value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })} /></label>

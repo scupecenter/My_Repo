@@ -1,10 +1,11 @@
-import { Bookmark, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
+import { Bookmark, ChevronLeft, ChevronRight, Link2, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
 import { UNDO_MS } from '@/lib/optimistic';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useGroups, useRoles } from '@/api/admin';
 import { useRegions } from '@/api/sites';
+import { useUiFeatures } from '@/api/uiFeatures';
 import type { UserPickerItem } from '@/api/types';
 import { importLocalViews, useDefaultViewOps, useDefaultViews, useHomePinOps, useHomePins, useSavedViewOps, useSavedViews, type LocalView, type SavedView, type SavedViewAudience, type SavedViewColumns, type SavedViewSort } from '@/api/views';
 import { loadPref, savePref } from '@/lib/localPref';
@@ -36,6 +37,8 @@ export const columnsApply = (v: { filters?: Record<string, unknown>; columns?: u
 const withoutStamp = (f: Record<string, unknown> | undefined) => { const { [COLUMNS_FOR]: _drop, [FOLDER_KEY]: _folder, ...rest } = f ?? {}; void _drop; void _folder; return rest; };
 
 /** The browser key of the old local views (before P10); they are imported to the server on first use and then removed. */
+// legacyKey uses the 'pmis.logviews.*' prefix: it imports views a user saved in this browser before P10.
+// The key stays as it is.
 export const legacyKey = (screen: string) => `pmis.logviews.${screen}`;
 
 /**
@@ -63,9 +66,14 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const [name, setName] = useState('');
   // N-089: view folders (a text kept in the view's filters), the folder shown in the tabs, and the filters used lately on this screen (this browser only)
   const foldersOn = useExtra('filter_folders');
+  // R3-39: views the person pinned as one-tap chips of this screen (this browser only, off until switched on in Settings)
+  const chipsOn = useExtra('view_chips');
+  const chipKey = `pmis.viewchips.${screen}`;
+  const [chipIds, setChipIds] = useState<string[]>(() => loadPref<string[]>(chipKey, []));
+  const toggleChip = (id: string) => setChipIds((c) => { const next = c.includes(id) ? c.filter((x) => x !== id) : [...c, id]; savePref(chipKey, next); return next; });
   const [newFolder, setNewFolder] = useState('');
   const [folder, setFolder] = useState('');
-  const recentKey = `pmis.recentfilters.${screen}`;
+  const recentKey = `sham.recentfilters.${screen}`;
   const [recent, setRecent] = useState<F[]>(() => loadPref<F[]>(recentKey, []));
   const [sharing, setSharing] = useState<SavedView | null>(null);
   const [handing, setHanding] = useState<SavedView | null>(null);
@@ -133,8 +141,17 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   };
   const update = (v: SavedView) => ops.update.mutate({ view: v, patch: content() }, { onSuccess: () => toast(t('savedViews.updated')), onError: fail });
 
+  const chips = chipsOn ? items.filter((v) => chipIds.includes(v.id)) : [];
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="saved-views" data-screen={screen}>
+      {chips.length > 0 && (
+        <div className="flex w-full flex-wrap items-center gap-1" role="group" aria-label={t('savedViews.chips')} data-testid="views-chips">
+          {chips.map((v) => (
+            <button key={v.id} type="button" className={`chip ${cur === v.id ? 'bg-accentBg text-accentText' : ''}`} aria-pressed={cur === v.id} data-testid={`views-chip-${v.id}`}
+              onClick={() => { const next = cur === v.id ? '' : v.id; setCur(next); apply(next ? v : undefined); }}>{v.name}</button>
+          ))}
+        </div>
+      )}
       <Bookmark size={14} aria-hidden className="text-mute" />
       {foldersOn && foldersOf(items).length > 0 && (
         <Select className="input w-auto" aria-label={t('savedViews.folder')} title={t('savedViews.folder_hint')} data-testid="views-folder" value={folder} onChange={(e) => { setFolder(e.target.value); if (cur && e.target.value && folderOf(view) !== e.target.value) { setCur(''); apply(undefined); } }}>
@@ -161,10 +178,15 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
       {view && <button type="button" className="btn px-2" data-testid="views-pin-home" aria-label={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} title={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} aria-pressed={(pinsQ.data ?? []).some((p) => p.view_id === view.id)} disabled={pinOps.pin.isPending || pinOps.unpin.isPending}
         onClick={() => { const pinned = (pinsQ.data ?? []).some((p) => p.view_id === view.id); (pinned ? pinOps.unpin : pinOps.pin).mutate(view.id, { onSuccess: () => toast(t(pinned ? 'savedViews.unpinned_home' : 'savedViews.pinned_home'), 'ok', { ms: UNDO_MS, action: { label: t('common.undo'), onClick: () => (pinned ? pinOps.pin : pinOps.unpin).mutate(view.id, { onError: fail }) } }), onError: fail }); }}>
         {(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}</button>}
+      {chipsOn && view && <button type="button" className="btn px-2" data-testid="views-chip-toggle" aria-pressed={chipIds.includes(view.id)} aria-label={t(chipIds.includes(view.id) ? 'savedViews.chip_unpin' : 'savedViews.chip_pin')} title={t(chipIds.includes(view.id) ? 'savedViews.chip_unpin' : 'savedViews.chip_pin')} onClick={() => toggleChip(view.id)}><Bookmark size={14} aria-hidden fill={chipIds.includes(view.id) ? 'currentColor' : 'none'} /></button>}
       {view && (() => { const isDef = myDefault?.view_id === view.id; const label = t(isDef ? 'savedViews.clear_default' : 'savedViews.set_default');
         return <button type="button" className="btn px-2" data-testid="views-default" aria-pressed={isDef} aria-label={label} title={label} disabled={defOps.set.isPending || defOps.clear.isPending}
           onClick={() => (isDef ? defOps.clear : defOps.set).mutate(view.id, { onSuccess: () => toast(t(isDef ? 'savedViews.default_cleared' : 'savedViews.default_set')), onError: fail })}>
           <Star size={14} aria-hidden fill={isDef ? 'currentColor' : 'none'} /></button>; })()}
+      {/* LNK-4: a view is shareable through its link (?view_id=, applied on open since 0.15.245); copy the address of this view. `view=` is not used: Site pages already use it for phases. */}
+      {view && <button type="button" className="btn px-2" data-testid="views-copy-link" aria-label={t('savedViews.copy_link')} title={t('savedViews.copy_link_hint')}
+        onClick={() => { const u = new URL(window.location.href); u.searchParams.set('view_id', view.id); void navigator.clipboard?.writeText(u.toString()).then(() => toast(t('savedViews.link_copied')), fail); }}>
+        <Link2 size={14} aria-hidden /></button>}
       {view?.can_share && <button type="button" className="btn px-2" data-testid="views-share" aria-label={t('savedViews.share')} title={t('savedViews.share')} onClick={() => setSharing(view)}><Share2 size={14} aria-hidden /></button>}
       {view?.can_edit && view.shared && <button type="button" className="btn px-2" data-testid="views-transfer" aria-label={t('savedViews.transfer')} title={t('savedViews.transfer')} onClick={() => setHanding(view)}><UserCheck size={14} aria-hidden /></button>}
       {view?.can_edit && <button type="button" className="btn px-2" data-testid="views-delete" aria-label={t('savedViews.deactivate')} title={t('savedViews.deactivate')}
@@ -190,7 +212,38 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
  */
 function ViewTabs({ screen, cur, items, onPick }: { screen: string; cur: string; items: SavedView[]; onPick: (id: string) => void }) {
   const { t } = useTranslation();
-  const tabs = [{ id: '', label: t('savedViews.default'), title: '' }, ...items.filter((v) => v.is_owner).map((v) => ({ id: v.id, label: v.name, title: v.shared ? t('savedViews.shared_mark') : '' })), ...items.filter((v) => !v.is_owner).map((v) => ({ id: v.id, label: v.name, title: v.owner.display_name }))];
+  const pills = useUiFeatures().view_pills.enabled;
+  const orderKey = `pmis.viewpills.${screen}`;
+  const [order, setOrder] = useState<string[]>(() => loadPref<string[]>(orderKey, []));
+  const rawTabs = [{ id: '', label: t('savedViews.default'), title: '' }, ...items.filter((v) => v.is_owner).map((v) => ({ id: v.id, label: v.name, title: v.shared ? t('savedViews.shared_mark') : '' })), ...items.filter((v) => !v.is_owner).map((v) => ({ id: v.id, label: v.name, title: v.owner.display_name }))];
+  // N-079: with pills on, each person orders the tabs; the default tab stays first and a view not yet ordered keeps its place at the end
+  const tabs = pills
+    ? [rawTabs[0]!, ...[...rawTabs.slice(1)].sort((a, b) => { const ia = order.indexOf(a.id), ib = order.indexOf(b.id); return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib); })]
+    : rawTabs;
+  const shift = (dir: -1 | 1) => {
+    const ids = tabs.slice(1).map((x) => x.id);
+    const at = ids.indexOf(cur);
+    const to = at + dir;
+    if (at < 0 || to < 0 || to >= ids.length) return;
+    [ids[at], ids[to]] = [ids[to]!, ids[at]!];
+    // The tabs may be folder-filtered, so merge the swap into the saved order instead of replacing it:
+    // ids not shown keep their exact places, shown ids take the shown places in their new sequence,
+    // and a shown id with no saved place yet is appended in sequence.
+    const shown = new Set(ids);
+    const queue = [...ids];
+    const seen = new Set<string>();
+    const merged: string[] = [];
+    for (const id of order) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      merged.push(shown.has(id) ? queue.shift()! : id);
+    }
+    merged.push(...queue);
+    setOrder(merged);
+    savePref(orderKey, merged);
+  };
+  const selIdx = tabs.findIndex((x) => x.id === cur);
+  const rtlNow = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
   const move = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const rtl = document.documentElement.dir === 'rtl';
     const at = tabs.findIndex((x) => x.id === cur);
@@ -202,14 +255,20 @@ function ViewTabs({ screen, cur, items, onPick }: { screen: string; cur: string;
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="views-tab-${screen}-${id || 'default'}"]`)?.focus());
   };
   return (
-    <div role="tablist" aria-label={t('savedViews.label')} data-testid="views-tabs" className="hidden max-w-full items-center gap-1 overflow-x-auto md:flex" onKeyDown={move}>
+    <div role="tablist" tabIndex={-1} aria-label={t('savedViews.label')} data-testid="views-tabs" className="hidden max-w-full items-center gap-1 overflow-x-auto md:flex" onKeyDown={move}>
       {tabs.map((x) => (
         <button key={x.id || 'default'} type="button" role="tab" aria-selected={cur === x.id} tabIndex={cur === x.id ? 0 : -1} title={x.title || undefined}
           data-testid={`views-tab-${screen}-${x.id || 'default'}`} onClick={() => onPick(x.id)}
-          className={`transition-colors motion-reduce:transition-none whitespace-nowrap rounded-md border px-3 py-1 text-sm ${cur === x.id ? 'border-accent bg-accentSoft font-semibold text-accentText' : 'border-line text-mute hover:border-mute hover:text-ink'}`}>
+          className={`transition-colors motion-reduce:transition-none whitespace-nowrap ${pills ? 'rounded-full' : 'rounded-md'} border px-3 py-1 text-sm ${cur === x.id ? 'border-accent bg-accentSoft font-semibold text-accentText' : 'border-line text-mute hover:border-mute hover:text-ink'}`}>
           {x.label}
         </button>
       ))}
+      {pills && selIdx > 0 && (
+        <>
+          <button type="button" className="btn px-1" data-testid="views-pill-earlier" aria-label={t('savedViews.pill_earlier')} title={t('savedViews.pill_earlier')} disabled={selIdx <= 1} onClick={() => shift(-1)}><ChevronLeft size={14} aria-hidden className={rtlNow ? 'rotate-180' : ''} /></button>
+          <button type="button" className="btn px-1" data-testid="views-pill-later" aria-label={t('savedViews.pill_later')} title={t('savedViews.pill_later')} disabled={selIdx >= tabs.length - 1} onClick={() => shift(1)}><ChevronRight size={14} aria-hidden className={rtlNow ? 'rotate-180' : ''} /></button>
+        </>
+      )}
     </div>
   );
 }

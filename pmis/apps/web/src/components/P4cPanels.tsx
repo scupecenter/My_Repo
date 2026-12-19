@@ -1,7 +1,8 @@
 import { CheckCircle2, Clock, Eye } from 'lucide-react';
 import { useState } from 'react';
+import { LabelPicker } from './LabelPicker';
 import { useTranslation } from 'react-i18next';
-import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
+import { useIssueRisks, useRiskIssues, useRiskCreateIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
 import type { RegisterRecord } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { errText, FormDialog } from './FormDialog';
@@ -83,7 +84,7 @@ export function DismantleOrderSelect({ siteId, part, value, onChange, editable, 
       {editable
         ? (
           <Select id="reg-field-procurement_order_id" data-testid="reg-field-procurement_order_id" className="input" aria-invalid={invalid || undefined} value={cur}
-            onChange={(e) => onChange(e.target.value || null)} disabled={!siteId || !part}>
+            onChange={(e) => { onChange(e.target.value || null); if (e.target.value) onPicked?.(e.target.value); }} disabled={!siteId || !part}>
             <option value="">{!siteId || !part ? t('p4c.order_site_first') : items.length ? t('registers.choose') : t('p4c.no_orders')}</option>
             {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
@@ -124,9 +125,10 @@ export function DismantleRnSelect({ siteId, part, value, onChange, editable, inv
 }
 
 /** 0181: the Procurement order of a warehouse receipt (optional); PR No., PO / WO No. and the contractor shown below it come from the order. */
-export function WarehouseOrderSelect({ siteId, value, onChange, editable, invalid, registerKey = 'warehouse', field = 'procurement_order_id' }: {
+// C3-03 fill-on-pick: onPicked fires when an order is chosen so the record form can auto-fill from the linked order (same contract as RecordLinkSelect.onPicked in #2987). The RegisterDrawer wiring lands after #2982 + #2987 merge.
+export function WarehouseOrderSelect({ siteId, value, onChange, onPicked, editable, invalid, registerKey = 'warehouse', field = 'procurement_order_id' }: {
   registerKey?: 'warehouse' | 'car_dispatcher' | 'financial_advances' | 'issues' | 'quality' | 'change_control' | 'invoices'; field?: string;
-  siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; editable: boolean; invalid?: boolean;
+  siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; onPicked?: (entityId: string) => void; editable: boolean; invalid?: boolean;
 }) {
   const { t } = useTranslation();
   const q = useWarehouseOrders(siteId, editable, registerKey);
@@ -139,7 +141,7 @@ export function WarehouseOrderSelect({ siteId, value, onChange, editable, invali
       {editable
         ? (
           <Select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur}
-            onChange={(e) => onChange(e.target.value || null)}>
+            onChange={(e) => { onChange(e.target.value || null); if (e.target.value) onPicked?.(e.target.value); }}>
             <option value="">{t('p4c.receipt_no_order')}</option>
             {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
@@ -152,7 +154,8 @@ export function WarehouseOrderSelect({ siteId, value, onChange, editable, invali
 }
 
 /** D58: the advance an expense or settlement belongs to (`advance_id`), picked from the approved advances of the site. */
-export function AdvanceSelect({ siteId, value, onChange, editable, invalid }: { siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; editable: boolean; invalid?: boolean }) {
+// C3-03 fill-on-pick: onPicked fires when an advance is chosen so the record form can auto-fill from the linked advance (same contract as RecordLinkSelect.onPicked in #2987). The RegisterDrawer wiring lands after #2982 + #2987 merge.
+export function AdvanceSelect({ siteId, value, onChange, onPicked, editable, invalid }: { siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; onPicked?: (entityId: string) => void; editable: boolean; invalid?: boolean }) {
   const { t } = useTranslation();
   const q = useAdvanceOptions(siteId, editable);
   const items = q.data ?? [];
@@ -249,14 +252,24 @@ export function IssueRiskSelect({ value, onChange, editable, invalid }: { value:
 }
 
 /** 0322: the issues that came from a risk, on the risk page. */
-export function RiskIssues({ entityId }: { entityId: string }) {
+export function RiskIssues({ entityId, materialized = false }: { entityId: string; materialized?: boolean }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const q = useRiskIssues(entityId);
+  const create = useRiskCreateIssues(entityId);
   const items = q.data ?? [];
   if (q.isError) return null;
   return (
     <section aria-labelledby="rs-risk-issues" data-testid="reg-section-risk-issues" className="space-y-2">
       <h3 id="rs-risk-issues" className="font-semibold">{t('p4c.risk_issues_title')}</h3>
+      {materialized && (
+        <div className="space-y-1">
+          <button type="button" className="btn" data-testid="reg-risk-create-issue" disabled={create.isPending}
+            onClick={() => create.mutate(undefined, { onSuccess: (r) => toast(t('p4c.risk_create_issue_done', { created: r.created.length, existing: r.existing.length })) })}>{t('p4c.risk_create_issue')}</button>
+          <p className="text-xs text-mute">{t('p4c.risk_create_issue_hint')}</p>
+          {create.isError && <p role="alert" className="text-sm text-late" data-testid="reg-risk-create-issue-error">{errText(create.error, t)}</p>}
+        </div>
+      )}
       {items.length === 0
         ? <p className="text-sm text-mute" data-testid="reg-risk-issues-empty">{t('p4c.risk_issues_none')}</p>
         : (
@@ -266,6 +279,7 @@ export function RiskIssues({ entityId }: { entityId: string }) {
                 <span className="font-semibold">{r.pending_issue ?? r.record_id.slice(0, 8)}</span>
                 <span>{r.raised_date ?? ''}</span>
                 <span className="text-mute">{r.issue_status ?? r.state}</span>
+                <LabelPicker kind="issue" refId={r.record_id} />
               </li>
             ))}
           </ul>
