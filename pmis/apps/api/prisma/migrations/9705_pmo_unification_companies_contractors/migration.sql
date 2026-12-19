@@ -91,4 +91,25 @@ CREATE POLICY pmo_contractors_project_isolation ON public.register_records AS RE
     )
   );
 
+-- The linkage fields belong to every contractors record type (company/team/contract): the
+-- 0025/0061 own-field lists predate them, so without this wrapper reg_validate would demand
+-- the five mandatory fields (required=true above) and refuse them as not_applicable in the
+-- same submit. Same filtering pattern 0061 uses for the team fields it added.
+ALTER FUNCTION public.reg_validate_catalog(uuid) RENAME TO reg_validate_catalog_pre9705;
+
+CREATE OR REPLACE FUNCTION public.reg_validate_catalog(p_record uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE r public.register_records%ROWTYPE; errs jsonb;
+BEGIN
+  SELECT * INTO r FROM public.register_records WHERE id = p_record;
+  errs := public.reg_validate_catalog_pre9705(p_record);
+  IF r.register_key = 'contractors' THEN
+    SELECT coalesce(jsonb_agg(e), '[]'::jsonb) INTO errs FROM jsonb_array_elements(errs) e
+    WHERE NOT (e ->> 'code' = 'not_applicable' AND e ->> 'path' IN (
+      '/data/project_ref', '/data/plan_item_ref', '/data/pmo_request_ref',
+      '/data/responsible_user', '/data/due_date', '/data/qualification_ref', '/data/company_ref'));
+  END IF;
+  RETURN errs;
+END $$;
+
 SELECT public.tpl_sync_all();

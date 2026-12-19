@@ -160,6 +160,11 @@ describe('PMO unification companies-contractors (9705)', () => {
     const ok = await db.query(`SELECT reg_validate($1) AS errs`, [full.rows[0].id]);
     const required = (ok.rows[0].errs as { path: string; code: string }[]).filter((e) => e.code === 'required');
     expect(required).toEqual([]);
+    // The linkage fields are applicable to a company, not refused as foreign fields:
+    // required and not_applicable must never fire on the same field in one submit.
+    const notApplicable = (ok.rows[0].errs as { path: string; code: string }[])
+      .filter((e) => e.code === 'not_applicable');
+    expect(notApplicable).toEqual([]);
     await db.query(`DELETE FROM register_records WHERE id = $1`, [missing]);
   });
 
