@@ -88,7 +88,7 @@ export function NumberSequences() {
             <label className="text-sm font-semibold">{t('seq.region_code')}
               <input className="input mono mt-1" dir="ltr" data-testid="seq-region" value={f.region_code} onChange={(e) => setF({ ...f, region_code: e.target.value })} />
             </label>
-            <Switch label={t('seq.col_active')} data-testid="seq-active" checked={f.is_active} onChange={(e) => setF({ ...f, is_active: e.target.checked })} />
+            <SwitchRow label={t('seq.col_active')} checked={f.is_active} testid="seq-active" onChange={(on) => setF({ ...f, is_active: on })} />
           </div>
         </InlinePanel>
       )}

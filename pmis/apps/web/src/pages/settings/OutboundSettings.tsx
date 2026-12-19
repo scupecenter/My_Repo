@@ -19,8 +19,11 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { SmsChannelCard } from "./SmsChannelCard";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
-import { Switch } from '@/components/ui';
 import { OutboundChannelsCard } from "./OutboundChannelsCard";
+
+const CHANNEL_KINDS = ["whatsapp", "sms", "telegram", "mock"] as const;
+const KINDS: readonly OutboundKind[] = ["webhook", "email", "chat", ...CHANNEL_KINDS];
+const isChannelKind = (k: OutboundKind): boolean => (CHANNEL_KINDS as readonly string[]).includes(k) || k.startsWith("custom_");
 
 type Dlg =
   | { t: "enabled"; value: boolean }
@@ -296,7 +299,7 @@ export function OutboundSettings() {
                 </div>
               </div>
             )}
-            <Switch label={t("outbound.active")} data-testid="outbound-active" checked={active} onChange={(e) => setActive(e.target.checked)} />
+            <SwitchRow label={t("outbound.active")} checked={active} testid="outbound-active" onChange={setActive} />
           </div>
         </FormDialog>
       )}

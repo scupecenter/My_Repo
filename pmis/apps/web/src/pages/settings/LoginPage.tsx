@@ -109,7 +109,7 @@ export function LoginPageSettings() {
         <legend className="mb-1 text-sm font-semibold">{t('loginPage.card')}</legend>
         <p className="text-xs text-mute">{t('loginPage.card_note')}</p>
         {([['show_remember', 'card_remember'], ['show_language_switch', 'card_lang'], ['show_theme_switch', 'card_theme'], ['show_help', 'card_help']] as const).map(([k, label]) => (
-          <Switch label={<>{t(`loginPage.${label}`)}</>} data-testid={`lp-${k}`} checked={v[k]} disabled={ro} onChange={(e) => patch({ [k]: e.target.checked })} />
+          <SwitchRow key={k} label={t(`loginPage.${label}`)} testid={`lp-${k}`} checked={v[k]} disabled={ro} onChange={(on) => patch({ [k]: on })} />
         ))}
         <div className="grid gap-2 sm:grid-cols-2">
           <div><label className="block text-sm font-semibold" htmlFor="lp-title-en">{t('loginPage.title_en')}</label><input id="lp-title-en" dir="ltr" maxLength={80} className="input mt-1 w-full" data-testid="lp-welcome-title-en" value={v.welcome_title_en} disabled={ro} placeholder={t('login.title')} onChange={(e) => patch({ welcome_title_en: e.target.value })} /></div>
@@ -122,7 +122,7 @@ export function LoginPageSettings() {
 
       <LoginScreenFields v={v} patch={patch} ro={ro} cur={cur} />
 
-      <Switch label={t('loginPage.animation')} description={t('loginPage.animation_note')} data-testid="lp-animation" checked={v.animation} disabled={ro} onChange={(e) => patch({ animation: e.target.checked })} />
+      <SwitchRow label={t('loginPage.animation')} hint={t('loginPage.animation_note')} testid="lp-animation" checked={v.animation} disabled={ro} onChange={(on) => patch({ animation: on })} />
 
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">{t('loginPage.locale')}</legend>

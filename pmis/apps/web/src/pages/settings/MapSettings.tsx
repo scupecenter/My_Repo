@@ -65,7 +65,8 @@ export function MapSettings() {
       <CoordsCheck />
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('maps.title')}</h2><p className="text-sm text-mute">{t('maps.note')}</p></div>
-        <Switch label={t('maps.enabled')} disabled={!can} data-testid="maps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
+        <SaveModelNote model="button" />
+        <SwitchRow label={t('maps.enabled')} checked={v.enabled} disabled={!can} testid="maps-enabled" def={MAP_SEED.enabled} onChange={(on) => setF({ ...v, enabled: on })} />
         <label className="block text-sm">
           <span className="font-semibold">{t('maps.tile_source')}</span>
           <select className="input mt-1" disabled={!can} data-testid="maps-tile-source" value={v.tile_source} onChange={(e) => setF({ ...v, tile_source: e.target.value as UiMap['tile_source'] })}>

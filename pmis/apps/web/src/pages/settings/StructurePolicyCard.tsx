@@ -47,8 +47,8 @@ export function StructurePolicyCard() {
           <input id="structp-max" className="input w-24" type="number" min={1} max={500} dir="ltr" data-testid="structp-max" value={String(v.max_items)} disabled={!cur.can_edit} aria-invalid={invalid}
             onChange={(e) => setD({ ...d, max_items: Number(e.target.value) })} />
         </label>
-        <Switch label={t('structp.notify_approvers')} data-testid="structp-notify_approvers" checked={v.notify_approvers} disabled={!cur.can_edit} onChange={(e) => setD({ ...d, notify_approvers: e.target.checked })} />
-        <Switch label={t('structp.notify_proposer')} data-testid="structp-notify_proposer" checked={v.notify_proposer} disabled={!cur.can_edit} onChange={(e) => setD({ ...d, notify_proposer: e.target.checked })} />
+        <SwitchRow label={t('structp.notify_approvers')} checked={v.notify_approvers} disabled={!cur.can_edit} testid="structp-notify_approvers" onChange={(on) => setD({ ...d, notify_approvers: on })} />
+        <SwitchRow label={t('structp.notify_proposer')} checked={v.notify_proposer} disabled={!cur.can_edit} testid="structp-notify_proposer" onChange={(on) => setD({ ...d, notify_proposer: on })} />
       </div>
       <p className="text-xs text-mute">{t('structp.always_note')}</p>
       {invalid && <p role="alert" className="text-sm text-lateInk">{t('importsSettings.range', { min: 1, max: 500 })}</p>}

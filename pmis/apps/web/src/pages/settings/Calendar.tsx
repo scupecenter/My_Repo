@@ -62,7 +62,7 @@ function HolidayDialog({ h, onClose }: { h: Holiday | null; onClose: () => void 
       <label className="block text-sm font-semibold">{t('cal.kind')}
         <select className="input mt-1 font-normal" data-testid="holiday-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Holiday['kind'] })}>
           <option value="national">{t('cal.kind_national')}</option><option value="religious">{t('cal.kind_religious')}</option></select></label>
-      {!h && <Switch label={t('cal.tentative')} data-testid="holiday-tentative" checked={f.tentative} onChange={(e) => setF({ ...f, tentative: e.target.checked })} />}
+      {!h && <SwitchRow label={t('cal.tentative')} checked={f.tentative} testid="holiday-tentative" onChange={(on) => setF({ ...f, tentative: on })} />}
       <p className="text-xs text-mute">{t('cal.recalc_note')}</p>
     </InlinePanel>
   );

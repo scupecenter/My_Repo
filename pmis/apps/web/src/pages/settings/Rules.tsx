@@ -10,8 +10,6 @@ import { FieldErr } from './Calendar';
 import { DateInput } from '@/components/DateInput';
 import { Switch } from '@/components/ui';
 
-export { FREEZE_CONFIRM } from '@/components/FreezePanel';
-
 export function Freeze() {
   return <FreezeCard />;
 }

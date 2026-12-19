@@ -43,7 +43,7 @@ export function MailPolicy() {
       <p className="text-sm text-mute">{t('mailPolicy.note')}</p>
       <p className="mono text-xs text-mute" data-testid="mail-policy-version">{t('scopeMatch.version', { version: cur.version })}{dirty && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       {cur.block_public_sharing && <div role="alert" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="mail-policy-lock"><ShieldAlert size={16} />{t('mailPolicy.lock')}</div>}
-      <Switch label={t('mailPolicy.enabled')} data-testid="mail-policy-enabled" checked={d.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
+      <SwitchRow label={t('mailPolicy.enabled')} checked={d.enabled} testid="mail-policy-enabled" onChange={(on) => patch({ enabled: on })} />
       <label className="block text-sm">{t('mailPolicy.mode')}
         <select className="input ms-2" data-testid="mail-policy-mode" value={d.mode} onChange={(e) => patch({ mode: e.target.value })}>
           <option value="internal_only">{t('mailPolicy.internal_only')}</option>

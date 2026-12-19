@@ -5,7 +5,6 @@ import { fieldErrors } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import { useAcceptInvitation, useInvitationPreview } from '@/api/invitations';
 import { ruleKey } from '@/lib/passwordRules';
-import { Button } from '@/components/ui';
 import { LoadingSkeleton } from '@/components/States';
 
 const Shell = ({ children, testid }: { children: React.ReactNode; testid: string }) => (
