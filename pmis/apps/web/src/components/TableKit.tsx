@@ -468,9 +468,16 @@ export function ColumnMenu({
               const shown = d.pinned || !api.prefs.hidden.includes(d.id),
                 px = api.prefs.width[d.id] ?? d.w;
               return (
-                <li key={d.id} className="flex items-center gap-1">
+                <li
+                  key={d.id}
+                  className="flex items-center gap-1"
+                  draggable={!d.pinned}
+                  data-testid={`col-row-${d.id}`}
+                  onDragStart={() => setDrag(d.id)}
+                  onDragOver={(e) => { if (drag && !d.pinned) e.preventDefault(); }}
+                  onDrop={(e) => { e.preventDefault(); if (drag && drag !== d.id && !d.pinned) api.drop(drag, d.id); setDrag(null); }}
+                >
                   <div className="flex flex-1 items-center gap-2 truncate"><Switch
-                     
                       checked={shown}
                       disabled={d.pinned}
                       data-testid={`col-toggle-${d.id}`}

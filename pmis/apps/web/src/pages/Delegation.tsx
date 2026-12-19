@@ -1,6 +1,7 @@
 import { Plus, Undo2 } from 'lucide-react';
 import { Switch } from '@/components/ui/Switch';
 import { useState } from 'react';
+import { Tabs } from '@/components/ui';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useCatalogue, useCreateDelegation, useDelegations, useGroups, useRevokeDelegation, useRoles } from '@/api/admin';
@@ -61,6 +62,15 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
       <ScopePicker id="deleg-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <p className="text-xs text-mute" data-testid="deleg-modules-note">{t('deleg.modules_unsupported')}</p>
       <div className="flex items-center gap-2 text-sm"><Switch data-testid="deleg-redelegate" checked={redeleg} onChange={(e) => setRedeleg(e.target.checked)} label={t('deleg.allow_redelegate')} /></div>
+      {scope === 'full' && (
+        <fieldset data-testid="deleg-modules"><legend className="text-sm font-semibold">{t('deleg.modules_limit')}</legend>
+          <p className="text-xs text-mute">{t('deleg.modules_hint')}</p>
+          <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">{(catalogue.data?.modules ?? []).map((m) => (
+            <label key={m.key} className="flex items-center gap-1"><input type="checkbox" data-testid={`deleg-module-${m.key}`} checked={mods.includes(m.key)} onChange={(e) => setMods(e.target.checked ? [...mods, m.key] : mods.filter((x) => x !== m.key))} />{(ar && m.name_ar) || m.name_en}</label>
+          ))}</div>
+        </fieldset>
+      )}
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="deleg-redelegate" checked={redeleg} onChange={(e) => setRedeleg(e.target.checked)} />{t('deleg.allow_redelegate')}</label>
       <div className="grid grid-cols-2 gap-3">
         <label className="text-sm font-semibold">{t('deleg.from')}<DateInput className="input mt-1 font-normal" data-testid="deleg-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-sm font-semibold">{t('deleg.until')}<DateInput className="input mt-1 font-normal" data-testid="deleg-until" value={until} onChange={(e) => setUntil(e.target.value)} /><span className="text-xs font-normal text-mute">{t('deleg.until_hint')}</span></label>
@@ -85,9 +95,7 @@ export function Delegation() {
         <div className="me-auto"><h2 className="text-lg font-bold">{t('deleg.title')}</h2><p className="text-mute">{t('deleg.subtitle')}</p></div>
         <button className="btn btn-accent" data-testid="deleg-new" onClick={() => setDlg('grant')}><Plus size={16} />{t('deleg.grant')}</button>
       </div>
-      <div role="tablist" className="mb-3 flex flex-wrap gap-1">
-        {STATES.map((s) => <button key={s} role="tab" aria-selected={state === s} data-testid={`deleg-tab-${s}`} className={`btn ${state === s ? 'btn-accent' : ''}`} onClick={() => setState(s)}>{t(`deleg.state_${s}`)}</button>)}
-      </div>
+      <Tabs variant="pill" label={t('deleg.title')} className="mb-3" value={state} onChange={setState} tabs={STATES.map((s) => ({ key: s, label: t(`deleg.state_${s}`), testid: `deleg-tab-${s}` }))} />
       <div className="card overflow-x-auto"><table className="w-full text-sm">
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('deleg.to')}</th><th className="p-2 text-start">{t('deleg.scope')}</th><th className="p-2 text-start">{t('deleg.validity')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2 text-start">{t('common.reason')}</th><th className="p-2" /></tr></thead>
         <tbody data-testid="deleg-list">

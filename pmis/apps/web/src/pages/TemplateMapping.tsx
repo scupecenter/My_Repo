@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { Switch } from '@/components/ui/Switch';
 import { useState } from 'react';
+import { Tabs } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -28,12 +29,8 @@ export function TemplateMappingPanel() {
   return (
     <div data-testid="page-template-mapping">
       <p className="mb-3 text-sm text-mute">{t('tmap.subtitle')}</p>
-      <div role="tablist" className="mb-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
-        {TABS.map((x) => (
-          <button key={x} role="tab" aria-selected={tab === x} data-testid={`tmap-tab-${x}`} className={`btn px-3 py-1 text-sm ${tab === x ? 'btn-primary' : ''}`}
-            onClick={() => setSp((p) => { const n = new URLSearchParams(p); n.set('tab', x); return n; }, { replace: true })}>{t(`tmap.tab_${x}`)}</button>
-        ))}
-      </div>
+      <Tabs variant="pill" className="mb-3" value={tab} onChange={(x) => setSp((p) => { const n = new URLSearchParams(p); n.set('tab', x); return n; }, { replace: true })}
+        tabs={TABS.map((x) => ({ key: x, label: t(`tmap.tab_${x}`), testid: `tmap-tab-${x}` }))} />
       {tab === 'fields' ? <FieldsTab /> : tab === 'review' ? <IntakeReview /> : <AliasesTab kind={tab} />}
     </div>
   );

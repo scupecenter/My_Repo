@@ -204,6 +204,14 @@ export function OutboundSettings() {
               </select></Field>
             <Field label={t("outbound.label")}><input className="input mt-1 w-full" data-testid="outbound-label" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} /></Field>
             <Field label={kind === "webhook" ? t("outbound.url") : t("outbound.address")}><input className="input mt-1 w-full" dir="ltr" data-testid="outbound-target" value={target} maxLength={500} onChange={(e) => setTarget(e.target.value)} /></Field>
+            <label className="block text-sm">
+              {t("outbound.kind")}
+              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value === "email" ? "email" : e.target.value === "chat" ? "chat" : "webhook"; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
+                <option value="webhook">{t("outbound.kind_webhook")}</option>
+                <option value="email">{t("outbound.kind_email")}</option>
+              </select></Field>
+            <Field label={t("outbound.label")}><input className="input mt-1 w-full" data-testid="outbound-label" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} /></Field>
+            <Field label={kind === "webhook" ? t("outbound.url") : t("outbound.address")}><input className="input mt-1 w-full" dir="ltr" data-testid="outbound-target" value={target} maxLength={500} onChange={(e) => setTarget(e.target.value)} /></Field>
             {kind === "webhook" && (
               <label className="block text-sm">
                 {t("outbound.secret")}
