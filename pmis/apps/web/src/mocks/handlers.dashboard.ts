@@ -10,6 +10,14 @@ import { MAP_MILESTONES, mapItem, SITE_COUNT, STREAMS as SITE_STREAMS } from './
 
 const B = API_BASE;
 
+const SITE_HEALTH = [
+  { site_id: '00000000-0000-4000-8000-0000000000a1', site_code: 'TRP-014', site_name: 'Souq al-Juma', region_id: 1, health: 'red' },
+  { site_id: '00000000-0000-4000-8000-0000000000a2', site_code: 'BNG-007', site_name: 'Al-Fuwayhat', region_id: 5, health: 'amber' },
+  { site_id: '00000000-0000-4000-8000-0000000000a3', site_code: 'TRP-021', site_name: 'Ghout al-Shaal', region_id: 1, health: 'green' },
+  { site_id: '00000000-0000-4000-8000-0000000000a4', site_code: 'MSR-003', site_name: 'Zawiyat al-Dahmani', region_id: 3, health: 'green' },
+  { site_id: '00000000-0000-4000-8000-0000000000a5', site_code: 'SBH-002', site_name: 'Old Fort', region_id: 4, health: null },
+] as { site_id: string; site_code: string; site_name: string; region_id: number; health: string | null }[];
+
 const COUNTERS_MOCK = {
   available: true,
   kpis: [
@@ -287,6 +295,20 @@ export const dashboardHandlers = [
       valid_from: tripoliToday(), valid_to: tripoliToday(), hazards: 'Fall from height', controls: 'Harness and rescue plan', executor: null, extension_count: '0',
       checks: { jsa_tra: 'Done', toolbox_talk: 'Done', ppe_verified: 'Done', certificates_verified: 'Done', rescue_plan: 'Done', loto: 'N/A' },
       note: 'Draft summary for AI/Ask; a person reviews and approves, the draft never approves.',
+    });
+  }),
+  // 0.15.9999: site health list, a fixed demo set; the real colour comes from the shared thresholds store in the API
+  http.get(`${B}/dashboard/site-health`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const u = new URL(request.url);
+    const health = u.searchParams.get('health'), q = (u.searchParams.get('q') ?? '').toLowerCase();
+    const all = SITE_HEALTH.filter((s) => !q || s.site_code.toLowerCase().includes(q) || s.site_name.toLowerCase().includes(q));
+    const items = all.filter((s) => !health || s.health === health).slice(0, Number(u.searchParams.get('limit') ?? 50));
+    const n = (b: string | null) => all.filter((s) => s.health === b).length;
+    return HttpResponse.json({
+      total: all.filter((s) => !health || s.health === health).length,
+      counts: { green: n('green'), amber: n('amber'), red: n('red'), unscored: n(null) }, items,
     });
   }),
   // 0.15.96: the follow-up sections (procurement and materials), synthetic figures
