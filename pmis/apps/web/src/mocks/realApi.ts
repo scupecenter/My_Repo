@@ -1551,6 +1551,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.194 (migration 0294): the passkey setting, the own passkeys and the admin recovery.
   ['get', '/settings/passkeys'],
   ['put', '/settings/passkeys'],
+  ['delete', '/settings/passkeys'],
+  ['post', '/settings/passkeys/test-connection'],
   ['get', '/me/passkeys'],
   ['post', '/me/passkeys/register/options'],
   ['post', '/me/passkeys/register/verify'],

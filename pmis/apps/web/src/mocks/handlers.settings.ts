@@ -638,7 +638,16 @@ const GUEST_MODULES = ['sites', 'dashboard', 'reports', 'procurement', 'contract
 const guestView = () => ({ ...guestCfg, modules: GUEST_MODULES, can_edit: true });
 const guestDto = (g: GuestRow) => ({ ...g, created_by: null, state: g.ended_at ? 'ended' : new Date(g.expires_at) <= new Date() ? 'expired' : 'active' });
 const newDeviceView = () => ({ enabled: newDeviceState.enabled, code_minutes: newDeviceState.code_minutes, include_admins: newDeviceState.include_admins, mail_ready: true, updated_at: newDeviceState.updated_at, updated_by: newDeviceState.updated_by, version: newDeviceState.version, can_edit: true });
-const passkeyView = () => ({ enabled: passkeyState.enabled, ready: passkeyState.ready, updated_at: passkeyState.updated_at, updated_by: passkeyState.updated_by, version: passkeyState.version, can_edit: true });
+/** A usable base URL in the mock (mirrors the page and the API): https, or http for localhost only. */
+const usableBaseUrl = (v: string): boolean => {
+  try {
+    const u = new URL(v);
+    if (u.username !== '' || u.password !== '' || u.search !== '' || u.hash !== '') return false;
+    const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+    return u.protocol === 'https:' || (local && u.protocol === 'http:');
+  } catch { return false; }
+};
+const passkeyView = () => ({ enabled: passkeyState.enabled, ready: passkeyState.ready, updated_at: passkeyState.updated_at, updated_by: passkeyState.updated_by, version: passkeyState.version, can_edit: true, base_url: passkeyState.base_url, effective_base_url: passkeyState.effective_base_url, base_url_source: passkeyState.base_url_source, env_base_url: passkeyState.env_base_url });
 const supportView = () => ({ ...support, modules: ['templates', 'fields', 'lists', 'document_types', 'warehouse_items'], can_edit: true });
 const supportDto = (g: SupportGrant) => ({
   id: g.id, from_user: g.from, to_user: g.to, target_kind: 'user', target: { kind: 'user', id: g.to.id, label: g.to.display_name }, scope: 'partial', rights: g.rights, region_codes: [], module_codes: [],
@@ -3722,24 +3731,58 @@ export const settingsHandlers = [
     const j = newDeviceView();
     return HttpResponse.json(j, tag(j.version));
   }),
-  // ------------------------------------------------------------------ 0.15.194: passkeys (setting: System Admin only; own passkeys: any signed-in person with two-step on)
+  // ------------------------------------------------------------------ 0.15.194: passkeys (setting: System Admin only; own passkeys: any signed-in person with two-step on); 0.15.9634: the base URL is a setting
   http.get(`${B}/settings/passkeys`, () => { const g = needAdmin(); if (g) return g; const j = passkeyView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/passkeys`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = await body<{ enabled?: unknown; reason?: string } & Record<string, unknown>>(request);
-    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    const b = await body<{ enabled?: unknown; reason?: string; base_url?: unknown } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'reason', 'base_url'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (b.base_url !== undefined && b.base_url !== null && typeof b.base_url !== 'string') errs.push({ path: '/base_url', code: 'invalid' });
+    else if (typeof b.base_url === 'string' && b.base_url.trim() !== '' && !usableBaseUrl(b.base_url.trim())) errs.push({ path: '/base_url', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, passkeyState.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    // Omitted = keep the stored address; null (or blank) = clear it back to the server address.
+    const typed = b.base_url === undefined ? undefined : (typeof b.base_url === 'string' && b.base_url.trim() !== '' ? b.base_url.trim().replace(/\/+$/, '') : null);
+    const nextBase = typed === undefined ? passkeyState.base_url : typed;
+    const nextEffective = nextBase ?? passkeyState.env_base_url;
+    const nextReady = nextEffective !== null && usableBaseUrl(nextEffective);
+    if (b.enabled && !nextReady) return problem(409, 'invalid_transition', 'The workspace web address is not set.');
+    if (passkeyState.enabled === b.enabled && passkeyState.base_url === nextBase) return problem(409, 'invalid_transition', 'This is already the passkey setting.');
+    const v = viewer()!;
+    Object.assign(passkeyState, { enabled: b.enabled, base_url: nextBase, effective_base_url: nextEffective, base_url_source: nextBase ? 'setting' : (nextEffective ? 'env' : null), ready: nextReady, version: passkeyState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = passkeyView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.delete(`${B}/settings/passkeys`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => k !== 'reason').map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, passkeyState.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    if (b.enabled && !passkeyState.ready) return problem(409, 'invalid_transition', 'The workspace web address is not set.');
-    if (passkeyState.enabled === b.enabled) return problem(409, 'invalid_transition', 'This is already the passkey setting.');
-    const v = viewer()!;
-    Object.assign(passkeyState, { enabled: b.enabled, version: passkeyState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    if (passkeyState.updated_at === null && passkeyState.version === 0) return problem(409, 'invalid_transition', 'The passkey setting is already deleted.');
+    Object.assign(passkeyState, { enabled: false, base_url: null, effective_base_url: passkeyState.env_base_url, base_url_source: passkeyState.env_base_url ? 'env' : null, ready: passkeyState.env_base_url !== null && usableBaseUrl(passkeyState.env_base_url), version: 0, updated_at: null, updated_by: null });
     const j = passkeyView();
     return HttpResponse.json(j, tag(j.version));
+  }),
+  http.post(`${B}/settings/passkeys/test-connection`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ base_url?: unknown }>(request);
+    const typed = b.base_url === undefined ? undefined : (typeof b.base_url === 'string' && b.base_url.trim() !== '' ? b.base_url.trim().replace(/\/+$/, '') : null);
+    const target = typed === undefined ? passkeyState.effective_base_url : typed;
+    const checked_at = new Date().toISOString();
+    if (!target) return HttpResponse.json({ ok: false, base_url: null, rp_id: null, origin: null, http_status: null, webauthn_discovery: 'not_checked', reason: 'base_url_missing', detail_en: 'No workspace address is set. Enter the base URL (https) first, then test it.', detail_ar: 'لا يوجد عنوان لمساحة العمل. أدخل العنوان الأساسي (https) أولاً ثم اختبره.', checked_at });
+    if (!usableBaseUrl(target)) return HttpResponse.json({ ok: false, base_url: target, rp_id: null, origin: null, http_status: null, webauthn_discovery: 'not_checked', reason: 'base_url_not_https', detail_en: 'The workspace address must be https (http is allowed for localhost only).', detail_ar: 'يجب أن يكون عنوان مساحة العمل https (يُسمح http للمضيف المحلي فقط).', checked_at });
+    const u = new URL(target);
+    if (u.hostname.endsWith('.invalid')) return HttpResponse.json({ ok: false, base_url: target, rp_id: u.hostname, origin: u.origin, http_status: null, webauthn_discovery: 'not_checked', reason: 'unreachable', detail_en: 'The address could not be reached over HTTPS (connection or TLS failure, or it timed out).', detail_ar: 'تعذر الوصول إلى العنوان عبر HTTPS (فشل اتصال أو شهادة، أو انتهت المهلة).', checked_at });
+    return HttpResponse.json({ ok: true, base_url: target, rp_id: u.hostname, origin: u.origin, http_status: 200, webauthn_discovery: 'found', reason: 'ok', detail_en: `Reachable over HTTPS and the WebAuthn discovery document lists this origin. Relying party: ${u.hostname}.`, detail_ar: `يمكن الوصول إليه عبر HTTPS ومستند اكتشاف WebAuthn يذكر هذا الأصل. الطرف المعتمد: ${u.hostname}.`, checked_at });
   }),
   http.get(`${B}/me/passkeys`, () => {
     const g = guard(); if (g) return g;
