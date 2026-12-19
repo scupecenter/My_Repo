@@ -138,8 +138,9 @@ export class DelegationsService {
     const validFrom = new Date(b.valid_from);
     const validTo = b.valid_to ? new Date(b.valid_to) : null;
     if (validTo && validTo <= validFrom) errors.push({ path: '/valid_to', code: 'invalid', message: 'valid_to must be after valid_from.' });
+    let custom = new Set<string>();
     if (b.module_codes.length > 0) {
-      const custom = await customModuleKeys(this.db);
+      custom = await customModuleKeys(this.db);
       b.module_codes.forEach((m, i) => { if (!TOP_LEVEL_KEYS.has(m) && !custom.has(m)) errors.push({ path: `/module_codes/${i}`, code: 'unknown_module', message: `Unknown module ${m}.` }); });
       if (b.scope !== 'full') errors.push({ path: '/module_codes', code: 'invalid', message: 'A delegation limited to modules is a full delegation on those modules: a partial one lists rights.' });
     }
@@ -148,6 +149,9 @@ export class DelegationsService {
     await this.checkTarget(kind, targetId, byUser ? '/to_user_id' : '/target_id');
 
     const byModules = b.module_codes.length > 0;
+    // Ticking every module is a full delegation in effect, whatever it is stored as: the policy
+    // check below must see it as full, or allow_full=false could be walked around module by module.
+    const coversAllModules = byModules && [...TOP_LEVEL_KEYS, ...custom].every((m) => b.module_codes.includes(m));
     // Limited to modules: every action on those modules, stored as grants (not is_full), so deleg_covers and idm_delegate check it as any other grant set.
     const grants = byModules ? grantsFromModules(b.module_codes) : b.scope === 'partial' ? grantsFromRights(b.rights ?? []) : [];
     const parent = await this.parentFor(auth, b.scope === 'full' && !byModules, grants);
@@ -157,7 +161,7 @@ export class DelegationsService {
     // and the actual re-delegation (a parent delegation), not only the flag on the new row:
     // forbidding re-delegation must stop a delegate passing theirs on, whatever flag they set.
     const check = await this.db.tx.$queryRaw<{ j: { ok: boolean; reasons: string[]; notify_parties: boolean } }[]>(Prisma.sql`
-      SELECT delegation_policy_check(${b.scope === 'full' && !byModules ? 'full' : 'partial'}::text,
+      SELECT delegation_policy_check(${b.scope === 'full' && (!byModules || coversAllModules) ? 'full' : 'partial'}::text,
         ${b.allow_redelegate || parent !== null}::boolean,
         ${validFrom}::timestamptz, ${validTo}::timestamptz) AS j`);
     if (check[0]!.j.ok !== true) {
@@ -168,9 +172,10 @@ export class DelegationsService {
       ${JSON.stringify(grants)}::jsonb, ${b.region_codes.length === 0}::boolean, ${b.region_codes}::int[], ${validFrom}::timestamptz, ${validTo}::timestamptz,
       ${b.allow_redelegate}::boolean, ${parent}::uuid, ${b.reason}::text)::text AS id`);
     await this.db.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
-    if (check[0]!.j.notify_parties && kind === 'user') {
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT delegation_notify(${targetId}::uuid,
-        ${'Delegation granted'}::text, ${b.reason}::text)`);
+    if (check[0]!.j.notify_parties) {
+      // The door derives recipients and text from the delegation row (user, role holders or
+      // group members) and writes through the central notification unit.
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT delegation_notify(${rows[0]!.id}::uuid)`);
     }
     return (await this.dtos([rows[0]!.id]))[0]!;
   }

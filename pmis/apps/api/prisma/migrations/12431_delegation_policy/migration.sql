@@ -135,14 +135,34 @@ BEGIN
     || jsonb_build_object('dry_run', true);
 END $$;
 
--- Notify the delegate (user target) through the central notification unit. A writing definer
--- door, so it checks its caller like every other door: no signed-in actor, no notification.
-CREATE OR REPLACE FUNCTION delegation_notify(p_user uuid, p_title text, p_body text) RETURNS void
+-- Notify the delegate through the central notification unit (notify_emit, 4919: the one write
+-- path, so the catalogue check and the policy gate apply). The door takes the delegation id
+-- only: the caller must be the delegator of a live delegation, and the recipients, title and
+-- body are read from that row, so no signed-in actor can mint a notice with a chosen text to a
+-- chosen person. A user target is told directly; a role target tells its current holders and a
+-- group target its members (active users, never the delegator). Owner pmis_identity_owner, the
+-- identity writer that owns delegations and already holds EXECUTE on notify_emit (4919).
+CREATE OR REPLACE FUNCTION delegation_notify(p_delegation uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE a uuid := public.app_actor(); d public.delegations; rcpts uuid[];
 BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
-  VALUES (p_user, 'in_app', 'delegation', left(p_title, 180), left(p_body, 2000), '/admin/delegation');
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO d FROM public.delegations WHERE id = p_delegation AND from_user_id = a AND NOT revoked;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'only the delegator can notify about their delegation' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT array_agg(u.id) INTO rcpts FROM public.users u
+   WHERE u.status = 'active' AND NOT u.is_break_glass AND u.id <> a AND (
+        (d.target_kind = 'user' AND u.id = d.target_user_id)
+     OR (d.target_kind = 'role' AND EXISTS (SELECT 1 FROM public.user_role_assignments r
+          WHERE r.user_id = u.id AND r.role_id = d.target_role_id
+            AND r.valid_from <= now() AND (r.valid_to IS NULL OR r.valid_to > now())))
+     OR (d.target_kind = 'group' AND EXISTS (SELECT 1 FROM public.group_members gm
+          JOIN public.groups g ON g.id = gm.group_id AND g.is_active
+          WHERE gm.user_id = u.id AND gm.group_id = d.target_group_id)));
+  IF rcpts IS NOT NULL THEN
+    PERFORM public.notify_emit(rcpts, 'delegation', 'Delegation granted', left(d.reason, 2000), '/admin/delegation');
+  END IF;
 END $$;
 
 -- The mail kind catalogue gains delegation (patched in place, the migration 0363 pattern); not mailed until an admin lists it.
@@ -150,9 +170,11 @@ DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('mail_kind_catalogue()'::regprocedure);
-  IF def NOT LIKE '%''delegation''%' THEN
+  IF position('''delegation''' IN def) = 0 THEN
+    IF def !~ E'\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
     def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ''delegation''\\1]) WITH ORDINALITY');
-    IF def LIKE '%''delegation''%' THEN EXECUTE def; END IF;
+    IF position('''delegation''' IN def) = 0 THEN RAISE EXCEPTION 'mail_kind_catalogue: delegation kind was not added'; END IF;
+    EXECUTE def;
   END IF;
 END $$;
 
@@ -163,19 +185,21 @@ BEGIN
     'admin_save_delegation_policy(boolean,integer,boolean,boolean,boolean,text,integer)',
     'admin_reset_delegation_policy(text,integer)',
     'delegation_policy_check(text,boolean,timestamptz,timestamptz)',
-    'admin_delegation_policy_test(text,boolean,integer)', 'delegation_notify(uuid,text,text)'] LOOP
+    'admin_delegation_policy_test(text,boolean,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   GRANT SELECT, INSERT, UPDATE ON delegation_policy TO pmis_definer;
-  GRANT INSERT ON public.notifications TO pmis_definer;
+  EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_identity_owner', 'delegation_notify(uuid)');
+  EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', 'delegation_notify(uuid)');
+  EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_identity_owner', 'delegation_notify(uuid)');
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION admin_delegation_policy(),
       admin_save_delegation_policy(boolean, integer, boolean, boolean, boolean, text, integer),
       admin_reset_delegation_policy(text, integer),
       delegation_policy_check(text, boolean, timestamptz, timestamptz),
-      admin_delegation_policy_test(text, boolean, integer), delegation_notify(uuid, text, text) TO pmis_app;
+      admin_delegation_policy_test(text, boolean, integer), delegation_notify(uuid) TO pmis_app;
     REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
@@ -183,7 +207,7 @@ BEGIN
       admin_save_delegation_policy(boolean, integer, boolean, boolean, boolean, text, integer),
       admin_reset_delegation_policy(text, integer),
       delegation_policy_check(text, boolean, timestamptz, timestamptz),
-      admin_delegation_policy_test(text, boolean, integer), delegation_notify(uuid, text, text) TO sham_app;
+      admin_delegation_policy_test(text, boolean, integer), delegation_notify(uuid) TO sham_app;
     REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM sham_app;
   END IF;
 END $$;
@@ -194,7 +218,8 @@ DO $$
 DECLARE def text; n text := '''notification_transport_settings'', ';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('delegation_policy' IN def) = 0 AND position(n IN def) > 0 THEN
+  IF position('delegation_policy' IN def) = 0 THEN
+    IF position(n IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the configuration keep-list anchor was not found'; END IF;
     EXECUTE replace(def, n, n || '''delegation_policy'', ');
   END IF;
 END $$;

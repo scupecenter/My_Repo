@@ -40,6 +40,14 @@ describe('delegation policy (12431)', () => {
     // concurrent save cannot slip a create past a tightened policy, and each app role's table
     // revoke is guarded by that role existing.
     expect(sql).toContain('delegation_notify');
+    // The notice goes through the central unit from the delegation row: no direct insert into
+    // notifications, no caller-chosen recipient or text, and the catalogue/reset patches fail loud.
+    expect(sql).toContain('notify_emit(rcpts');
+    expect(sql).not.toContain('INSERT INTO public.notifications');
+    expect(sql).toContain('delegation_notify(p_delegation uuid)');
+    expect(sql).toContain('only the delegator can notify');
+    expect(sql).toContain("RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'");
+    expect(sql).toContain("RAISE EXCEPTION 'data_reset_plan: the configuration keep-list anchor was not found'");
     expect(sql.match(/no signed-in actor/g)?.length).toBe(2);
     expect(sql).toContain('WHERE id = 1 FOR SHARE');
     expect(sql).toContain('REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM pmis_app;');
@@ -60,7 +68,8 @@ describe('delegation policy (12431)', () => {
     // The policy check sees the effective scope and the actual re-delegation (parent), and
     // saving or resetting the policy is a step-up action like creating or revoking.
     expect(svc).toContain('b.allow_redelegate || parent !== null');
-    expect(svc).toContain("b.scope === 'full' && !byModules ? 'full' : 'partial'");
+    expect(svc).toContain("b.scope === 'full' && (!byModules || coversAllModules) ? 'full' : 'partial'");
+    expect(svc).toContain('delegation_notify(${rows[0]!.id}::uuid)');
     expect(svc.indexOf('this.parentFor')).toBeLessThan(svc.indexOf('SELECT delegation_policy_check'));
     expect(svc).toContain('savePolicy(auth: AuthContext');
     expect(svc).toContain('resetPolicy(auth: AuthContext');
