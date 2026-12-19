@@ -22,7 +22,7 @@ redirects); tokens are cached only under a credential-fingerprint key and never 
 | `config.outlook_user_id` | string (UPN/GUID) | Outlook | Mailbox owner whose calendar is synced; every Graph path is `/users/{outlook_user_id}/...` (`/me` is delegated-only and never used). |
 | `config.timezone` | string | no | Timezone for all-day and floating events. |
 | `config.direction` | `two_way` / `inbound` / `outbound` | no | Default `two_way`. Enforced: `inbound` refuses push (403), `outbound` refuses pull (403). |
-| `config.sync_interval_minutes` | 5–1440 | no | How often the scheduled sync runs. |
+| `config.sync_interval_minutes` | 5–1440 | no | How often the scheduled sync runs (default 15 when unset). Enforced by the signed `calendar_sync` job: while enabled it pulls (inbound/two_way) and pushes due links (outbound/two_way) at most once per interval. |
 | `secret.google_service_account_key` | JSON key content | Google | Entered in its own password field; validated as a service-account key on save. |
 | `secret.outlook_client_secret` | string | Outlook | Entered in its own password field. Rotating one part never drops the other; an empty part removes only that credential. |
 
@@ -54,12 +54,18 @@ scoped to the mailbox by an Application Access Policy.
 
 ## Triggers
 
+- Scheduled: the signed `calendar_sync` job (job_registry, seeded ON; switchable in
+  Settings > Logs > Scheduler) runs automatically every `sync_interval_minutes`
+  (5–1440, default 15) once the kind is enabled — pull for inbound/two_way, push of
+  due links for outbound/two_way — with no button press as part of activation.
+  Off/unconfigured Calendar is a silent no-op; a provider failure is logged and
+  retried next interval.
 - Outbound: the audited admin/automation endpoint `POST
-  /settings/integrations/external/calendar/links/:id/push` is the single firing point.
-  The door resolves the effective event from the link and the source task
-  (`planned_start` → start, `planned_date`/`due_date` → end, title from
-  `task_definitions.name_en` + `sites.site_code`). No silent auto-posting is wired
-  into task flows; no background job is added.
+  /settings/integrations/external/calendar/links/:id/push` is the manual firing point
+  (the scheduled job pushes due links through the same door). The door resolves the
+  effective event from the link and the source task (`planned_start` → start,
+  `planned_date`/`due_date` → end, title from `task_definitions.name_en` +
+  `sites.site_code`). No silent auto-posting is wired into task flows.
 - Inbound: the audited admin/automation endpoint `POST
   /settings/integrations/external/calendar/pull` (time_min/time_max) pulls provider
   events and matches them: Google via

@@ -272,6 +272,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private teamsDispatchInflight = false;
   private zoomTimer: NodeJS.Timeout | undefined;
   private zoomBusy: Promise<unknown> | null = null;
+  private calendarTimer: NodeJS.Timeout | undefined;
+  private calendarBusy: Promise<unknown> | null = null;
+  private calendarLastRunAt = 0;
 
   constructor(
     private readonly db: DbService,
@@ -296,6 +299,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // admin has activated the kind; no button press is part of activation. Off in tests.
     this.teamsTimer = setInterval(() => void this.teamsDispatchSystem(), 60_000);
     this.teamsTimer.unref();
+    // Calendar scheduled sync (job_registry code calendar_sync, seeded ON): once a System
+    // Admin enables Calendar, sync runs automatically every sync_interval_minutes
+    // (default 15) respecting the configured direction; the manual push/pull endpoints
+    // stay as admin overrides. Off/unconfigured Calendar is a silent no-op.
+    this.calendarTimer = setInterval(() => {
+      void gated(this.db, 'calendar_sync', () => this.calendarSyncTick())
+        .catch((e: unknown) => this.log.warn(`calendar_sync failed: ${e instanceof Error ? e.message : 'error'}`));
+    }, 60_000);
+    this.calendarTimer.unref();
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -303,7 +315,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     this.zoomTimer = undefined;
     if (this.teamsTimer) clearInterval(this.teamsTimer);
     this.teamsTimer = undefined;
+    if (this.calendarTimer) clearInterval(this.calendarTimer);
+    this.calendarTimer = undefined;
     if (this.zoomBusy) await this.zoomBusy.catch(() => undefined);
+    if (this.calendarBusy) await this.calendarBusy.catch(() => undefined);
   }
 
   private async zoomQueueTick(): Promise<void> {
@@ -2030,8 +2045,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * is testable (no 403), while a missing field or credential part is a validation error
    * naming exactly what to save first.
    */
-  private async calendarSetting(forTest = false): Promise<{ enabled: boolean; provider: string; calendarId: string; config: Json; parts: Json }> {
-    const s = await this.setting('calendar');
+  private async calendarSetting(forTest = false, system = false): Promise<{ enabled: boolean; provider: string; calendarId: string; config: Json; parts: Json }> {
+    const s = await this.setting('calendar', system);
     if (!s.enabled && !forTest) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'Calendar sync is off. A System Admin enables it in Settings first.' });
     }
@@ -2060,6 +2075,47 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return { enabled: s.enabled, provider, calendarId, config: s.config, parts };
   }
 
+  /** Calendar door: the signed calendar_sync job in the background, the signed-in admin otherwise. */
+  private doorCalendar(sql: Prisma.Sql, job: boolean): Promise<Json> {
+    return job ? this.doorJob(sql, 'calendar_sync') : this.door(sql);
+  }
+
+  /**
+   * Automatic Calendar sync: runs at most once per sync_interval_minutes (5-1440,
+   * default 15 when unset) while the kind is enabled. Direction is a real gate here
+   * too: inbound/two_way pulls, outbound/two_way pushes every due link. A provider
+   * failure is logged and retried next interval, never an error loop.
+   */
+  private async calendarSyncTick(): Promise<void> {
+    if (this.calendarBusy) return;
+    let s: { enabled: boolean; config: Json; secret: string | null };
+    try { s = await this.setting('calendar', true); } catch { return; }
+    if (!s.enabled || !s.secret) return;
+    const rawInterval = s.config.sync_interval_minutes;
+    const interval = typeof rawInterval === 'number' && rawInterval >= 5 && rawInterval <= 1440 ? rawInterval : 15;
+    if (Date.now() - this.calendarLastRunAt < interval * 60_000) return;
+    this.calendarLastRunAt = Date.now();
+    const reason = 'Automatic Calendar sync (calendar_sync).';
+    const run = async (): Promise<void> => {
+      const direction = typeof s.config.direction === 'string' ? s.config.direction : 'two_way';
+      if (direction !== 'outbound') {
+        await this.pullCalendarInternal(reason, undefined, undefined, true)
+          .catch((e: unknown) => this.log.warn(`calendar_sync pull failed: ${e instanceof Error ? e.message : 'error'}`));
+      }
+      if (direction !== 'inbound') {
+        const due = await this.doorJob(Prisma.sql`SELECT calendar_links_due(50) AS r`, 'calendar_sync');
+        const ids = Array.isArray(due.ids) ? due.ids : [];
+        for (const id of ids) {
+          if (typeof id !== 'string') continue;
+          await this.pushCalendarLinkInternal(id, reason, true)
+            .catch((e: unknown) => this.log.warn(`calendar_sync push failed: ${e instanceof Error ? e.message : 'error'}`));
+        }
+      }
+    };
+    this.calendarBusy = run();
+    try { await this.calendarBusy; } finally { this.calendarBusy = null; }
+  }
+
   async saveCalendarLink(raw: unknown): Promise<Json> {
     const b = parse(calendarLinkBody, raw);
     const { provider, calendarId } = await this.calendarSetting();
@@ -2073,14 +2129,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   /** Pushes one link to the provider and records the result; the event log is the audit trail. */
   async pushCalendarLink(linkId: string, raw: unknown): Promise<Json> {
-    parse(z.string().uuid(), linkId);
     const b = parse(pushBody, raw);
-    const { provider, calendarId, config, parts } = await this.calendarSetting();
+    return this.pushCalendarLinkInternal(linkId, b.reason, false);
+  }
+
+  private async pushCalendarLinkInternal(linkId: string, reason: string, job: boolean): Promise<Json> {
+    parse(z.string().uuid(), linkId);
+    const { provider, calendarId, config, parts } = await this.calendarSetting(false, job);
     // The configured direction is a real gate, not a label: inbound-only never writes out.
     if (config.direction === 'inbound') {
       throw new ProblemException(403, 'action_forbidden', { detail: 'Calendar sync direction is inbound only; push is disabled in Settings.' });
     }
-    const ev = await this.door(Prisma.sql`SELECT calendar_event_outbound(${linkId}::uuid, ${randomUUID()}::text, ${b.reason}::text) AS r`);
+    const ev = await this.doorCalendar(Prisma.sql`SELECT calendar_event_outbound(${linkId}::uuid, ${randomUUID()}::text, ${reason}::text) AS r`, job);
     const token = await this.calendarAccessToken(provider, config, parts);
     const tz = typeof config.timezone === 'string' ? config.timezone : undefined;
     const start = typeof ev.start === 'string' ? ev.start : null;
@@ -2110,22 +2170,26 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     } catch {
       error = 'provider request failed';
     }
-    const marked = await this.door(Prisma.sql`SELECT calendar_event_mark(${ev.event_id as string}::uuid,
-      ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text, ${externalId}::text) AS r`);
+    const marked = await this.doorCalendar(Prisma.sql`SELECT calendar_event_mark(${ev.event_id as string}::uuid,
+      ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text, ${externalId}::text) AS r`, job);
     return { ...ev, ...marked };
   }
 
   /** Lists the provider events in the window and applies each through calendar_event_inbound. */
   async pullCalendar(raw: unknown): Promise<Json> {
     const b = parse(calendarPullBody, raw);
-    const { provider, calendarId, config, parts } = await this.calendarSetting();
+    return this.pullCalendarInternal(b.reason, b.time_min, b.time_max, false);
+  }
+
+  private async pullCalendarInternal(reason: string, timeMinRaw: string | undefined, timeMaxRaw: string | undefined, job: boolean): Promise<Json> {
+    const { provider, calendarId, config, parts } = await this.calendarSetting(false, job);
     // Outbound-only never pulls provider changes in.
     if (config.direction === 'outbound') {
       throw new ProblemException(403, 'action_forbidden', { detail: 'Calendar sync direction is outbound only; pull is disabled in Settings.' });
     }
     const token = await this.calendarAccessToken(provider, config, parts);
-    const timeMin = b.time_min ?? new Date().toISOString();
-    const timeMax = b.time_max ?? new Date(Date.now() + 30 * 24 * 3600_000).toISOString();
+    const timeMin = timeMinRaw ?? new Date().toISOString();
+    const timeMax = timeMaxRaw ?? new Date(Date.now() + 30 * 24 * 3600_000).toISOString();
     let items: Json[] = [];
     if (provider === 'google') {
       const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&singleEvents=true&maxResults=250`;
@@ -2176,7 +2240,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     let applied = 0; let duplicates = 0; let conflicts = 0; let unlinked = 0;
     for (const item of items) {
-      const r = await this.door(Prisma.sql`SELECT calendar_event_inbound(${JSON.stringify(item)}::jsonb, ${b.reason}::text) AS r`);
+      const r = await this.doorCalendar(Prisma.sql`SELECT calendar_event_inbound(${JSON.stringify(item)}::jsonb, ${reason}::text) AS r`, job);
       if (r.duplicate === true) duplicates++;
       else if (r.status === 'conflict') conflicts++;
       else if (typeof r.note === 'string' && r.note.startsWith('unlinked')) unlinked++;

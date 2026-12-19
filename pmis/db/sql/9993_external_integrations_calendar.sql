@@ -26,7 +26,10 @@
 --     POST /settings/integrations/external/calendar/pull (admin, reason, audited, time_min/time_max) lists
 --     provider events and applies each through calendar_event_inbound. A provider event whose dates differ
 --     from the linked task is a conflict, never silently applied. There is no inbound webhook in v1:
---     provider push channels need registration; pull is the inbound path.
+--     provider push channels need registration; pull is the inbound path. Scheduled sync: the signed
+--     calendar_sync job (job_registry, seeded ON) runs pull/push automatically every
+--     sync_interval_minutes (5-1440, default 15) respecting direction, once the kind is enabled;
+--     the manual endpoints stay as admin overrides.
 --   * Input: outbound takes the link + the source task (task_instances.planned_start -> start,
 --     planned_date/due_date -> end; title from task_definitions.name_en + sites.site_code) + stored config
 --     + an acquired access token. Inbound takes the provider event list in the requested window.
@@ -188,6 +191,32 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     ELSE false END
 $$;
 
+-- Write proof for the Calendar doors: a signed-in person with the integration write right, or the
+-- signed calendar_sync background job (no person) that runs the scheduled sync automatically.
+CREATE OR REPLACE FUNCTION public.calendar_require_write_or_job() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') = 'calendar_sync' THEN RETURN; END IF;
+  PERFORM public.ext_require_write();
+END $$;
+
+-- Due links for the scheduled push (signed calendar_sync job only): outbound-capable links,
+-- oldest-updated first, bounded. The API pushes each through calendar_event_outbound.
+CREATE OR REPLACE FUNCTION public.calendar_links_due(p_limit integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed calendar_sync job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.ext_require_enabled('calendar');
+  RETURN jsonb_build_object('ids', COALESCE((
+    SELECT jsonb_agg(id ORDER BY updated_at) FROM (
+      SELECT id, updated_at FROM public.calendar_links
+       WHERE direction IN ('two_way', 'outbound')
+       ORDER BY updated_at LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 200)) due),
+    '[]'::jsonb));
+END $$;
+
 CREATE OR REPLACE FUNCTION public.calendar_link_save(p_json jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
@@ -262,7 +291,9 @@ DECLARE
   link public.calendar_links%ROWTYPE; ev public.calendar_events%ROWTYPE;
   v_title text; v_start timestamptz; v_end timestamptz;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' THEN
+    PERFORM public.calc_require_admin('admin.settings', true);
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO link FROM public.calendar_links WHERE id = p_link FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
@@ -306,7 +337,7 @@ CREATE OR REPLACE FUNCTION public.calendar_event_mark(p_event uuid, p_status tex
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE ev public.calendar_events%ROWTYPE;
 BEGIN
-  PERFORM public.ext_require_write();  -- in-DB proof: the signed-in actor may write integrations (admin check inside the database)
+  PERFORM public.calendar_require_write_or_job();  -- signed-in integration writer, or the signed calendar_sync job
   IF p_status NOT IN ('sent', 'failed') THEN PERFORM public.wf_err('validation_failed'); END IF;
   UPDATE public.calendar_events SET status = p_status, note = p_note, processed_at = now()
    WHERE id = p_event RETURNING * INTO ev;
@@ -338,7 +369,7 @@ DECLARE
   v_end timestamptz := NULLIF(p_json->>'end', '')::timestamptz;
 BEGIN
   PERFORM public.ext_require_enabled('calendar');
-  PERFORM public.ext_require_write();
+  PERFORM public.calendar_require_write_or_job();
   PERFORM public.calc_require_reason(p_reason);
   IF v_provider NOT IN ('google', 'outlook') OR v_cal = '' OR v_ext IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'provider, calendar_id and external_event_id are required.'));
@@ -432,7 +463,8 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['calendar_link_json(calendar_links)', 'calendar_local_exists(text,text)',
+  FOREACH f IN ARRAY ARRAY['calendar_require_write_or_job()', 'calendar_links_due(integer)',
+      'calendar_link_json(calendar_links)', 'calendar_local_exists(text,text)',
       'calendar_link_save(jsonb,text)', 'calendar_links_json()',
       'calendar_event_outbound(uuid,text,text)', 'calendar_event_mark(uuid,text,text,text)',
       'calendar_event_inbound(jsonb,text)', 'calendar_test_record(text,text,boolean,text,boolean,text)'] LOOP
@@ -440,19 +472,27 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
-  GRANT EXECUTE ON FUNCTION ext_enabled(text), ext_require_enabled(text), ext_audit(text, text, text, jsonb, jsonb, text),
-    wf_err(text, jsonb) TO pmis_definer;
+  GRANT EXECUTE ON FUNCTION ext_enabled(text), ext_require_enabled(text), ext_require_write(),
+    ext_audit(text, text, text, jsonb, jsonb, text), wf_err(text, jsonb) TO pmis_definer;
   GRANT EXECUTE ON FUNCTION app_has_permission(uuid, text, "PermissionAction"),
     app_actor_is_admin(text, "PermissionAction", integer[]), calc_require_admin(text, boolean),
     calc_require_reason(text), wf_err(text, jsonb) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION calendar_link_save(jsonb, text), calendar_links_json(),
+    GRANT EXECUTE ON FUNCTION calendar_links_due(integer),
+      calendar_link_save(jsonb, text), calendar_links_json(),
       calendar_event_outbound(uuid, text, text), calendar_event_mark(uuid, text, text, text),
       calendar_event_inbound(jsonb, text),
       calendar_test_record(text, text, boolean, text, boolean, text)
       TO pmis_app;
   END IF;
 END $$;
+
+-- Scheduled sync registration: seeded ON, so enabling Calendar is the only activation
+-- step; an admin can still switch the loop off in Settings > Logs > Scheduler (calendar_sync).
+INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active)
+VALUES ('calendar_sync', 'Calendar scheduled sync', 'مزامنة التقويم المجدولة', 'minutes', true)
+ON CONFLICT (code) DO UPDATE SET is_active = true, cadence = 'minutes',
+  label_en = EXCLUDED.label_en, label_ar = EXCLUDED.label_ar;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('external_integrations_calendar_applied', 'workflow', NULL,

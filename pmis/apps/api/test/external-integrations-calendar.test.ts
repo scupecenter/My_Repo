@@ -149,6 +149,19 @@ describe('calendar sync integration (9993)', () => {
     expect(twoWay.status).toBe(200);
   });
 
+  it('sync_interval_minutes is bounded 5-1440 and stored for the scheduled sync', async () => {
+    const { api } = await adminApi(app, db);
+    const base = { calendar_provider: 'google', calendar_id: 'primary', timezone: 'Africa/Tripoli', direction: 'two_way' };
+    expect((await api.call('put', '/settings/integrations/external/calendar',
+      { enabled: true, config: { ...base, sync_interval_minutes: 4 }, reason })).status).toBe(422);
+    expect((await api.call('put', '/settings/integrations/external/calendar',
+      { enabled: true, config: { ...base, sync_interval_minutes: 1441 }, reason })).status).toBe(422);
+    const ok = await api.call('put', '/settings/integrations/external/calendar',
+      { enabled: true, config: { ...base, sync_interval_minutes: 30 }, reason });
+    expect(ok.status).toBe(200);
+    expect(ok.body.config.sync_interval_minutes).toBe(30);
+  });
+
   it('delete wipes config and secret in one save and nothing revives', async () => {
     const { api } = await adminApi(app, db);
     const deleted = await api.call('put', '/settings/integrations/external/calendar',
