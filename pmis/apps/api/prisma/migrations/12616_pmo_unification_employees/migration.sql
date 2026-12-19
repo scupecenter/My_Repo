@@ -25,3 +25,20 @@ BEGIN
     COMMENT ON TABLE public.staff_registry IS 'PMO register unification (decision 397): one central PMO-owned staff register, two perspectives (PMO all allowed, project only its assigned people, filtered server- and database-side); PMO team explicit instead of none; mandatory project/plan/request/responsible/due linkage; no per-project copy.';
   END IF;
 END $$;
+-- The save door must accept the PMO team too: people_save_staff (0141) still lists only cw/te/both/none,
+-- so a PATCH with team='pmo' would pass the API and the check constraint yet be refused by the door.
+DO $$
+DECLARE def text;
+BEGIN
+  IF to_regprocedure('public.people_save_staff(text,jsonb,text,integer)') IS NOT NULL THEN
+    def := pg_get_functiondef('public.people_save_staff(text,jsonb,text,integer)'::regprocedure);
+    IF position('''pmo''' IN def) = 0 THEN
+      IF position('NOT IN (''cw'', ''te'', ''both'', ''none'')' IN def) = 0 THEN
+        RAISE EXCEPTION 'people_save_staff() has no team list to patch';
+      END IF;
+      def := replace(def, 'NOT IN (''cw'', ''te'', ''both'', ''none'')', 'NOT IN (''cw'', ''te'', ''both'', ''none'', ''pmo'')');
+      def := replace(def, 'One of cw, te, both, none.', 'One of cw, te, both, none, pmo.');
+      EXECUTE def;
+    END IF;
+  END IF;
+END $$;

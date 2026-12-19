@@ -22,6 +22,7 @@ END $$;
 ALTER FUNCTION staff_visibility_ref_check() OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION staff_visibility_ref_check() FROM PUBLIC;
 
+DROP TRIGGER IF EXISTS staff_registry_visibility_entries_ref ON staff_registry_visibility_entries;
 CREATE TRIGGER staff_registry_visibility_entries_ref BEFORE INSERT OR UPDATE OF kind, ref_id ON staff_registry_visibility_entries
   FOR EACH ROW EXECUTE FUNCTION staff_visibility_ref_check();
 

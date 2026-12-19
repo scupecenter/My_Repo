@@ -28,8 +28,7 @@ describe('PMO unification staff registry, users and roles (12616)', () => {
       `SELECT table_name FROM information_schema.tables
        WHERE table_schema = 'public' AND table_name IN ('staff_registry')`,
     );
-    // On a carrier base that predates a table the guarded migration is a no-op for it;
-    // once the carrier restacks on main the table exists and every linkage column must be there.
+    expect(present.rows).toHaveLength(1);
     for (const row of present.rows) {
       const c = await db.query(
         `SELECT column_name FROM information_schema.columns
@@ -39,13 +38,18 @@ describe('PMO unification staff registry, users and roles (12616)', () => {
       );
       expect(c.rows).toHaveLength(5);
     }
-    expect(present.rows.length).toBeGreaterThanOrEqual(0);
   });
   it('allows an explicit PMO team instead of none', async () => {
     const c = await db.query(
       `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
        WHERE conname = 'staff_registry_team_check'`,
     );
-    if (c.rows.length) expect(c.rows[0].def).toContain('pmo');
+    expect(c.rows).toHaveLength(1);
+    expect(c.rows[0].def).toContain('pmo');
+    // The save door accepts the PMO team too, not only the check constraint and the API schema.
+    const fn = await db.query(
+      `SELECT pg_get_functiondef('public.people_save_staff(text,jsonb,text,integer)'::regprocedure) AS def`,
+    );
+    expect(fn.rows[0].def).toContain("'cw', 'te', 'both', 'none', 'pmo'");
   });
 });
