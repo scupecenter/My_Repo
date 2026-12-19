@@ -6204,7 +6204,8 @@
     "ev_closed": "closed",
     "ev_date_moved": "date moved",
     "shifted": "moved by a suspension",
-    "no_events": "No gate change recorded yet."
+    "no_events": "No gate change recorded yet.",
+    "rfi_pmis": "Workspace (scenario, then flags)"
   },
   "sla_admin": {
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
@@ -13092,7 +13093,15 @@
     "hidden": "Hide a ready report",
     "hidden_note": "A hidden report leaves the library and cannot be run. It is not deleted: untick it to show it again.",
     "range": "Check the numbers: rows 100 to 5000, days 30 to 3650, header up to 120 characters.",
-    "confirm": "Save the Report Center settings?"
+    "confirm": "Save the Report Center settings?",
+    "contacts_title": "Send to company contacts",
+    "contacts_note": "Off by default. While off, nothing is sent to a company contact. When on, a report notice (text only, with no figures and no file) can go to the saved contacts of a company, by hand or from a schedule. Every change is audited.",
+    "contacts_on": "Switched ON: report notices can be sent to company contacts.",
+    "contacts_off": "Switched OFF: nothing is sent to company contacts.",
+    "contacts_turn_on": "Switch on",
+    "contacts_turn_off": "Switch off",
+    "contacts_confirm_on": "This lets the system send a text notice to people outside the system, at the email addresses saved for company contacts. Confirm only if you intend that.",
+    "contacts_confirm_off": "Nothing will be sent to company contacts after this. Schedules that name contacts keep running for the system users only."
   },
   "reportCenter": {
     "canvas_title": "Page layout (drag columns)",
@@ -13258,6 +13267,12 @@
     "truncated": "first 5000 rows only",
     "none": "No ready report is available to you.",
     "open_record": "Open the record behind this row",
-    "failed": "The report could not be run."
+    "failed": "The report could not be run.",
+    "contacts_title": "Company contacts",
+    "contacts_note": "Send a notice to the saved contacts of a company. The notice has the report name, the as-of time and your note. It has no figures and no file. Sending is switched off in Settings > Data > Reports until a System Admin turns it on.",
+    "contacts_off": "Sending to company contacts is switched off (Settings > Data > Reports).",
+    "contacts_company": "Company",
+    "contacts_none": "This company has no active contact with an email address.",
+    "sched_contacts": "and {{n}} company contacts"
   }
 }

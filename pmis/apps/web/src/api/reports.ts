@@ -65,6 +65,25 @@ export function useRemoveReportDesign() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-designs'] }),
   });
 }
+/** 0.15.1820: a text notice to saved company contacts, behind a switch that is OFF by default (Settings > Data > Reports). */
+export type ReportsCompanyContacts = S['ReportsCompanyContacts'];
+export type ReportSendContactsInput = S['ReportSendContactsInput'];
+export type ReportSendContactsResult = S['ReportSendContactsResult'];
+export const useCompanyContactsSwitch = () => useQuery({ queryKey: ['reports-company-contacts'], queryFn: () => api.get<ReportsCompanyContacts>('/settings/reports/company-contacts') });
+export function useSetCompanyContactsSwitch() {
+  const qc = useQueryClient();
+  return useMutation<ReportsCompanyContacts, ApiError, { version: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ version, enabled, reason }) => api.put<ReportsCompanyContacts>('/settings/reports/company-contacts', { version, body: { enabled, reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['reports-company-contacts'] }),
+  });
+}
+export function useSendReportToContacts() {
+  const qc = useQueryClient();
+  return useMutation<ReportSendContactsResult, ApiError, { key: string; input: ReportSendContactsInput }>({
+    mutationFn: ({ key, input }) => api.post<ReportSendContactsResult>(`/reports/${key}/send-contacts`, { body: input }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-deliveries'] }),
+  });
+}
 
 export type ReportsSettings = S['ReportsSettings'];
 export type ReportsSettingsInput = S['ReportsSettingsInput'];

@@ -8,7 +8,6 @@ import { ExportAction } from '../security/export-lock';
 import { reportHtml, reportWordDoc } from './report-html';
 import { reportXlsx } from './report-xlsx';
 import { ReportDesignsService } from './report-designs.service';
-import { downloadHeaders } from '../documents/naming';
 import { ReportSchedulesService } from './report-schedules.service';
 import { ReportsService } from './reports.service';
 
@@ -28,6 +27,21 @@ export class ReportsController {
   @Put('settings/reports')
   async putConfig(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.putConfig(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  /** The switch "send to company contacts" (1820). OFF by default; a System Admin turns it ON with a reason. Nothing external is sent while it is OFF. */
+  @Get('settings/reports/company-contacts')
+  async getCompanyContacts(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getCompanyContactsSwitch();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/reports/company-contacts')
+  async putCompanyContacts(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putCompanyContactsSwitch(ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
@@ -87,6 +101,13 @@ export class ReportsController {
     return this.svc.send(auth, key, body);
   }
 
+  /** A text notice to the saved contacts of a company (1820). Refuses while the switch in Settings > Data > Reports is OFF; a file-out action, so the export lock applies. */
+  @ExportAction()
+  @Post('reports/:key/send-contacts')
+  sendContacts(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
+    return this.svc.sendToContacts(auth, key, body);
+  }
+
   @Post('reports/:key/run')
   @HttpCode(200)
   run(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
@@ -101,7 +122,9 @@ export class ReportsController {
     await this.svc.requireFormat('pdf');
     const run = await this.svc.run(auth, key, body);
     const buf = await this.pdf.renderHtml(reportHtml(run, await this.svc.logoDataUri(run)), { orientation: 'landscape', title: run.title_en });
-    downloadHeaders(res, { name: `${run.key}-${run.as_of.slice(0, 10)}.pdf`, contentType: 'application/pdf' });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${run.key}-${run.as_of.slice(0, 10)}.pdf"`);
+    res.setHeader('Cache-Control', 'no-store');
     return new StreamableFile(buf);
   }
   /** The report as an Excel workbook (rows sheet and groups sheet). Follows the csv format setting. A file out of the system, so the export lock applies. */
