@@ -5,6 +5,7 @@ import { api } from '@/api/client';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Generic Connect framework settings (migration 9981): admin data entry +
@@ -79,6 +80,7 @@ export function IntegrationFramework() {
     },
     onSuccess: async () => { toast(t('settings.audited')); await invalidate(); },
   });
+  const dirty = form.key !== '' || form.provider !== '' || form.display_name !== '' || form.base_url !== '' || form.secret !== '' || form.reason !== '';
   if (!list.data) return <QueryFallback queries={[list]} testid="intfw-loading" />;
   const field = (label: string, k: keyof typeof form, type = 'text') => (
     <label className="block text-sm">
@@ -89,6 +91,7 @@ export function IntegrationFramework() {
   );
   return (
     <div className="rounded border border-border p-3" data-testid="intfw-card">
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={L.title} onSave={(reason) => new Promise<boolean>((res) => { set('reason', reason); save.mutate(undefined, { onSuccess: () => res(true), onError: () => res(false) }); })} />
       <h3 className="font-semibold">{L.title}</h3>
       <p className="text-sm text-mute">{L.note}</p>
       <div className="mt-3 space-y-2">
