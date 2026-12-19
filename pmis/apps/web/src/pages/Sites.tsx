@@ -1,4 +1,4 @@
-import { usePrintAction } from '@/components/PrintAction';
+import { makeSetParams } from "@/lib/searchParams";
 import type { SiteListItem, SitesExportColumnCode } from '@/api/types';
 import { errText } from '@/components/FormDialog';
 import { SiteMasterGrid, type SiteMasterGridRow } from '@/components/SiteMasterGrid';
@@ -34,6 +34,7 @@ import type { ColDef } from '@/lib/tablePrefs';
 import { EmptyState, NoResults } from '@/components/States';
 import { MiniRail } from '@/components/Pipeline';
 import { SiteMap } from '@/components/SiteMap';
+import { GisNetworkPanel } from '@/components/GisNetworkPanel';
 import { SitesWideBatch } from '@/components/SitesWideBatch';
 import { SitesBoard, SWIMLANES, type Swimlane } from '@/components/SitesBoard';
 import { SitesCalendar } from '@/components/SitesCalendar';
@@ -51,6 +52,10 @@ const LABEL: Record<string, string> = { rowno: 'tstd.rowno', code: 'sites.code',
 const F_KEYS = ['q', 'region_id', 'scenario', 'overall_status', 'stage_code'] as const;
 // P10: what a saved view of the Site Register keeps (the filters of the URL, the quick filter included).
 const VIEW_EMPTY = { q: '', region_id: '', scenario: '', overall_status: '', stage_code: '', bucket: '' };
+/** REN-1d: a saved view of the Site list also keeps how it is shown: the board, map, timeline or calendar layout, the board swimlane and the calendar date column. */
+const BOARD_LAYOUTS = ['board', 'map', 'timeline', 'calendar'];
+const SHOW_EMPTY = { layout: '', lane: '', calf: '' };
+// 0.15.49: what a saved view of a Site Master menu (screen site360-<menu>) keeps: the quick filters, the Site IDs, the layout (list or wide = ?layout=grid) and the tree.
 // 0.15.49: what a saved view of a Site Master menu (screen site-master-<menu>) keeps: the quick filters, the Site IDs, the layout (list or wide = ?layout=grid) and the tree.
 const MENU_VIEW_EMPTY = { q: '', region_id: '', scenario: '', overall_status: '', site_codes: '', layout: '' };
 // ExportColumnCode values (stable codes of the `sites` part).
@@ -65,7 +70,6 @@ const STREAM_TONE: Record<string, string> = { done: 'bg-doneBg text-doneInk', in
 export function Sites() {
   const STATUSES = useFixedListCodes('SiteStatus', STATUSES_FALLBACK);
   const { t, i18n } = useTranslation();
-  const printer = usePrintAction();
   const [sp, setSp] = useSearchParams();
   const stream = sp.get('stream') ?? '';
   const view = sp.get('view') ?? '';
@@ -152,7 +156,7 @@ export function Sites() {
   const [srcCell, setSrcCell] = useState<{ siteId: string; siteCode: string; ord: number } | null>(null);
   const sel = sp.get('sel') ?? '';
   const activeFilters = Object.values(f).filter(Boolean).length + (bucket ? 1 : 0) + (coordinates ? 1 : 0) + (locks ? 1 : 0) + (gaps ? 1 : 0) + (advTree ? 1 : 0) + (dashStatus ? 1 : 0) + (reached ? 1 : 0) + (cluster ? 1 : 0);
-  const setParams = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
+  const setParams = makeSetParams(setSp);
   const set = (k: keyof typeof f) => (v: string) => setParams({ [k]: v, sel: '' });
   // One View menu replaces the row of layout buttons (list, wide table, grid, board, map); the choice is kept per user on the server.
   const viewOptions: ViewOption[] = [
@@ -351,14 +355,18 @@ export function Sites() {
         <SavedViews screen={savedScreen} sharedScreen={savedScreen.startsWith('site-master-')}
           value={siteMenu
             ? { q: f.q, region_id: f.region_id, scenario: f.scenario, overall_status: f.overall_status, site_codes: siteCodes || sp.get('site_code') || '', layout: asWide ? 'wide' : 'list', ...(advTree ? { advanced: advTree } : {}) }
-            : { ...f, bucket, ...(advTree ? { advanced: advTree } : {}) }}
-          empty={siteMenu ? MENU_VIEW_EMPTY : VIEW_EMPTY} table={siteMenu && layout === 'grid' ? undefined : tbl}
+            : { ...f, bucket, layout: BOARD_LAYOUTS.includes(sp.get('layout') ?? '') ? (sp.get('layout') as string) : '', lane: asBoard && lane !== 'none' ? lane : '', calf: asCalendar ? (sp.get('calf') ?? '') : '', ...(advTree ? { advanced: advTree } : {}) }}
+          empty={siteMenu ? MENU_VIEW_EMPTY : { ...VIEW_EMPTY, ...SHOW_EMPTY }} table={siteMenu && layout === 'grid' ? undefined : tbl}
           onApply={(v) => {
             const r = v as Record<string, unknown>;
             const pick = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, String(r[k] ?? '')]));
             setParams(siteMenu
               ? { ...pick(['q', 'region_id', 'scenario', 'overall_status', 'site_codes']), site_code: '', layout: r.layout === 'wide' ? 'wide' : '', adv: encodeFilter(r.advanced as FilterTree | undefined), sel: '' }
-              : { ...pick(Object.keys(VIEW_EMPTY)), adv: encodeFilter(r.advanced as FilterTree | undefined), sel: '' });
+              : {
+                ...pick(Object.keys(VIEW_EMPTY)), adv: encodeFilter(r.advanced as FilterTree | undefined), sel: '',
+                // a view saved before REN-1d has no layout keys: it leaves the current layout alone
+                ...('layout' in r ? { layout: BOARD_LAYOUTS.includes(String(r.layout ?? '')) ? String(r.layout) : '', lane: (SWIMLANES as readonly string[]).includes(String(r.lane ?? '')) && r.lane !== 'none' ? String(r.lane) : '', calf: String(r.calf ?? '') } : {}),
+              });
           }} />}
         search={<SearchBox testid="sites-search" value={f.q} onChange={set('q')} />}
         filter={<UnifiedFilter screen={filterScreen} value={advTree} onChange={(tree) => setParams({ adv: encodeFilter(tree), sel: '' })} extras={extras} onClearAll={clearAll} />}
@@ -399,7 +407,6 @@ export function Sites() {
           onFilled={() => { if (!nRows) { toast(t('sites.menu_template_none'), 'err'); return; } void downloadTemplate(menuTpl.template_id, { prefill: true, filters: viewFilters }).then((n) => toast(t('grid.downloaded', { name: n })), (e) => toast(registerErrorMessage(t, e), 'err')); }}
           onUpload={() => setUpMenu(true)} onBatches={() => nav('/templates')} /> : <ExportMenu testid="sites-export-menu" view={{ testid: 'sites-export-view', source: 'sites', filters: viewFilters, columns: SITE_COLUMNS }} />}
         more={<MoreMenu settings="sites" items={[
-          printer.view(t('sites.title'), [f.q].filter(Boolean) as string[]),
           { id: 'reset', label: t('table.reset'), icon: <RotateCcw size={16} />, testid: 'sites-reset-cols', onSelect: tbl.reset },
         ]} />} />
       {dismantle ? (
@@ -416,7 +423,10 @@ export function Sites() {
         <SitesCalendar query={{ q: f.q || undefined, region_id: f.region_id || undefined, scenario: f.scenario || undefined, status: f.overall_status || undefined, site_code: siteCodes || undefined }} />
       ) : asMap ? (
         // SC-10: the same map as the dashboard; a stream sub-menu shows the sites whose current stream it is
-        <SiteMap testid="sites-map" height={560} outer={{ region_id: f.region_id, scenario: f.scenario, ...(real ? { stream } : {}), ...(adv ? { filter: adv } : {}) }} />
+        <div className="space-y-3">
+          <SiteMap testid="sites-map" height={560} outer={{ region_id: f.region_id, scenario: f.scenario, ...(real ? { stream } : {}), ...(adv ? { filter: adv } : {}) }} />
+          <GisNetworkPanel />
+        </div>
       ) : menu && layout === 'grid' ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-start gap-2">
