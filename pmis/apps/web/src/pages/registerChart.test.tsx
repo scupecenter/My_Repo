@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import { pickChooser } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -33,15 +34,15 @@ describe('V4 register chart', () => {
     expect((await screen.findAllByTestId(/register-chart-slice-/)).length).toBeGreaterThan(0);
     // the three selects live in the Layout panel options
     await u.click(screen.getByTestId('register-view'));
-    const axis = await screen.findByTestId('register-chart-axis');
-    expect(axis).toHaveValue('');
-    await u.selectOptions(axis, 'scope');
+    await screen.findByTestId('register-chart-axis');
+    await pickChooser(u, 'register-chart-axis', 'scope');
     expect(where()).toContain('chx=scope');
     expect(where()).toContain('layout=chart');
     // Procurement has no plain number field (its Received is a percentage): the measure stays a count here
     const measure = await screen.findByTestId('register-chart-measure');
-    expect(measure).toHaveValue('');
-    expect(within(measure).getAllByRole('option')).toHaveLength(1);
+    await u.click(measure);
+    expect(within(await screen.findByTestId('register-chart-measure-panel')).getAllByRole('option')).toHaveLength(1);
+    await u.keyboard('{Escape}');
     await u.selectOptions(await screen.findByTestId('register-chart-kind'), 'pie');
     expect(where()).toContain('chk=pie');
     // the slices follow the chosen axis (the Procurement scopes)
@@ -57,7 +58,8 @@ describe('V4 register chart', () => {
     await u.click(await screen.findByTestId('register-layout-chart'));
     expect(where()).toContain('layout=chart');
     await u.click(screen.getByTestId('register-view'));
-    await u.selectOptions(await screen.findByTestId('register-chart-measure'), 'requested_amount');
+    await screen.findByTestId('register-chart-measure');
+    await pickChooser(u, 'register-chart-measure', 'requested_amount');
     expect(where()).toContain('chm=requested_amount');
     expect(where()).toContain('layout=chart');
     // the chart card redraws on the new measure (empty or not, it never drops the rows silently)
