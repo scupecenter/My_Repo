@@ -78,7 +78,7 @@ const unmatchSchema = z.object({ reason }).strict();
  *   pmo_hub_advisor_json() -> { role, is_advisor, can_assign, advisors[] }
  *   pmo_hub_advisor_assign(user_id, all_regions, region_ids, all_modules, module_keys, reason)
  * The doors own every rule atomically: allocations are set by the Financial Advisor or an
- * admin, only an active FINANCIAL_ADVISOR assignment gives money out (admins included in
+ * admin, only an active FIN_ADVISOR assignment gives money out (admins included in
  * the refusal), an allocation's currency is its funding source's currency, one active
  * allocation per (funding source, project, currency), and giving never passes the
  * allocation cap or the funding source balance. No client-supplied limit or balance is
@@ -111,7 +111,7 @@ const hubDisburseSchema = z.object({
   advance_ref: z.string().uuid().nullable().optional(),
   invoice_ref: z.string().uuid().nullable().optional(),
 }).strict();
-/** Assigning the FINANCIAL_ADVISOR position; the scope is named explicitly, never defaulted. */
+/** Assigning the FIN_ADVISOR position; the scope is named explicitly, never defaulted. */
 const hubAdvisorAssignSchema = z.object({
   reason,
   user_id: z.string().uuid(),
@@ -407,7 +407,7 @@ export class PmoFinanceService {
 
   /**
    * Give expense money out of an allocation, optionally tied to an advance and/or an
-   * invoice register entity. FINANCIAL_ADVISOR only at the door, admins included in the
+   * invoice register entity. FIN_ADVISOR only at the door, admins included in the
    * refusal; the door also enforces the allocation cap and the source balance.
    */
   async disburseHubAllocation(id: string, raw: unknown): Promise<PmoHubDisbursement> {
@@ -418,13 +418,13 @@ export class PmoFinanceService {
     return r[0]!.j;
   }
 
-  /** The FINANCIAL_ADVISOR position, who holds it, and whether the caller is / may assign it. */
+  /** The FIN_ADVISOR position, who holds it, and whether the caller is / may assign it. */
   async hubAdvisor(): Promise<PmoHubAdvisor> {
     const r = await this.db.tx.$queryRaw<{ j: PmoHubAdvisor }[]>(Prisma.sql`SELECT pmo_hub_advisor_json() AS j`);
     return r[0]!.j;
   }
 
-  /** Assign the FINANCIAL_ADVISOR position with an explicitly named scope (admin only, at the door). */
+  /** Assign the FIN_ADVISOR position with an explicitly named scope (admin only, at the door). */
   async assignHubAdvisor(raw: unknown): Promise<PmoHubAdvisorAssignResult> {
     const b = parse(hubAdvisorAssignSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: PmoHubAdvisorAssignResult }[]>(Prisma.sql`
