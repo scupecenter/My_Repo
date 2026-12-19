@@ -227,7 +227,7 @@ export function DocumentLibrary() {
         <button className="btn btn-accent" data-testid="lib-new" onClick={() => setDlg({ kind: 'new', id: null })}><Plus size={14} />{t('docs.lib.new')}</button>
       </div>
       {q.isError && <p role="alert" className="text-lateInk" data-testid="lib-error">{q.error instanceof ApiError && q.error.status === 403 ? t('errors.forbidden') : t('errors.generic')}</p>}
-      <StandardTable screen="document-library" testid="lib-table" cols={[
+      <StandardTable screen="document-library" export={false} testid="lib-table" cols={[
         { id: 'code', label: t('docs.lib.code'), w: 110, pinned: true, text: (r) => r.code, cell: (r) => <span className="mono">{r.code}</span> },
         { id: 'name', label: t('docs.lib.name'), w: 210, text: (r) => ((i18n.language === 'ar' && r.name_ar) || r.name_en) ?? '', cell: (r) => (i18n.language === 'ar' && r.name_ar) || r.name_en },
         { id: 'kind', label: t('docs.lib.kind'), w: 150, text: (r) => `${t(`docs.kind.${r.kind ?? 'scanned_document'}`)}${r.form_kind ? ` (${r.form_kind.toUpperCase()})` : ''}`, cell: (r) => <>{t(`docs.kind.${r.kind ?? 'scanned_document'}`)}{r.form_kind ? ` (${r.form_kind.toUpperCase()})` : ''}</> },

@@ -74,7 +74,7 @@ describe('Dashboard follow-up of the owner answers (Q118 to Q127)', () => {
     const u = userEvent.setup();
     page('/dashboard/manual-items');
     expect(await screen.findByTestId('manual-without')).toHaveTextContent('14 weighted items have no value yet.');
-    expect(screen.getByTestId('manual-table').querySelectorAll('tbody tr')).toHaveLength(15);
+    expect(screen.getByTestId('manual-table-body').querySelectorAll('[data-testid^="manual-row-"]')).toHaveLength(15);
     expect(screen.queryByTestId('manual-add-3.10')).toBeNull(); // not weighted
     await u.click(screen.getByTestId('manual-add-8.1'));
     const form = screen.getByTestId('manual-form-8.1');

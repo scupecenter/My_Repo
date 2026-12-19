@@ -44,7 +44,7 @@ describe('Workflow Studio lists', () => {
     await u.selectOptions(screen.getByTestId('studio-filter-ms'), '');
     await u.click(screen.getByTestId('studio-sort-code'));
     await u.click(screen.getByTestId('studio-sort-code'));
-    expect(screen.getByTestId('studio-sort-code').closest('th')).toHaveAttribute('aria-sort', 'descending');
+    expect(screen.getByTestId('studio-sort-code').closest('[role="columnheader"]')).toHaveAttribute('aria-sort', 'descending');
     await u.click(screen.getByTestId('studio-view-milestones'));
     expect(await screen.findByTestId('studio-table-milestones')).toBeInTheDocument();
     expect(screen.getByTestId('studio-mrow-MS1')).toBeInTheDocument();

@@ -39,7 +39,7 @@ export function RecycleBinScreen() {
     <section className="card space-y-3 p-4" data-testid="page-recycle-bin">
       <h2 className="font-bold">{t('recycleBin.title')}</h2>
       <p className="text-sm text-mute">{t('recycleBin.note', { days: d.retention_days })}</p>
-      <StandardTable<RecycleBinItem> screen="recycle-bin" testid="rb" cols={cols} rows={items} rowId={(i) => i.id} rowTestId={(i) => `rb-row-${i.id}`}
+      <StandardTable<RecycleBinItem> screen="recycle-bin" export={false} testid="rb" cols={cols} rows={items} rowId={(i) => i.id} rowTestId={(i) => `rb-row-${i.id}`}
         empty={t('recycleBin.none')} exportName="recycle-bin" noun="items"
         extra={<>
           <label className="flex items-center gap-1 text-sm">{t('recycleBin.register')}

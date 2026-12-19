@@ -58,7 +58,7 @@ export function GecolHlcCounts() {
       </div>
       <div>
         <h3 className="mb-1 font-semibold">{t('gecolHlcCounts.procurement')} ({d.procurement.total})</h3>
-        <StandardTable screen="gecol-hlc-counts" testid="ghc-procurement" cols={[
+        <StandardTable screen="gecol-hlc-counts" export={false} testid="ghc-procurement" cols={[
           { id: 'scope', label: t('gecolHlcCounts.scope'), w: 140, pinned: true, text: (r) => r.scope ?? t('gecolHlcCounts.no_scope'), cell: (r) => r.scope ?? t('gecolHlcCounts.no_scope') },
           { id: 'state', label: t('gecolHlcCounts.state'), w: 150, text: (r) => r.state, cell: (r) => r.state },
           { id: 'count', label: t('gecolHlcCounts.count'), w: 90, text: (r) => String(r.count), cell: (r) => <span className="block text-end tabular-nums">{r.count}</span> },

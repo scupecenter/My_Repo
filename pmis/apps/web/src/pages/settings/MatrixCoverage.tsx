@@ -58,7 +58,7 @@ export function MatrixCoverageScreen() {
         </label>
         <Link className="link ms-auto" to="/admin/matrix" data-testid="mc-open-matrix">{t('matrixCoverage.open_matrix')}</Link>
       </div>
-      <StandardTable<Flat> screen="matrix-coverage" testid="mc" cols={cols} rows={flat} rowId={(x) => x.key}
+      <StandardTable<Flat> screen="matrix-coverage" export={false} testid="mc" cols={cols} rows={flat} rowId={(x) => x.key}
         rowTestId={(x) => `mc-row-${x.code}-${x.regionId}-${x.level}`}
         empty={t('matrixCoverage.none')} exportName="matrix-coverage" noun="items" />
     </section>

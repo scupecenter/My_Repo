@@ -20,7 +20,7 @@ describe('Dashboard ops: comparison card and quick site filters (0.15.207, item 
     expect(await screen.findByTestId('dash-compare-contractors')).toBeInTheDocument();
     expect(screen.getByTestId('dash-compare-party-00000000-0000-4000-8000-000000000201')).toHaveTextContent('A&T Global');
     expect(screen.getByTestId('dash-compare-party-00000000-0000-4000-8000-000000000201')).toHaveTextContent('14 / 12');
-    expect(screen.getByTestId('dash-compare-regions').querySelectorAll('tbody tr').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('dash-compare-regions').querySelectorAll('[data-testid^="dash-compare-region-"]').length).toBeGreaterThan(0);
     expect(screen.getByTestId('dash-compare-best')).toBeInTheDocument();
   }, 30_000);
 

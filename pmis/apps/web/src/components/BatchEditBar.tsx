@@ -42,7 +42,7 @@ export function BatchEditBar({ draft, results, busy, fieldLabel, valueText, onSa
         </ul>
       )}
       {review && (
-        <StandardTable screen="batch-review" testid="batch-review-list" cols={[
+        <StandardTable screen="batch-review" export={false} testid="batch-review-list" cols={[
           { id: 'record', label: t('batchedit.record'), w: 160, pinned: true, text: (r) => r.label, cell: (r) => r.label },
           { id: 'field', label: t('batchedit.field'), w: 160, text: (r) => fieldLabel(r.code), cell: (r) => fieldLabel(r.code) },
           { id: 'was', label: t('batchedit.was'), w: 160, text: (r) => valueText(r.code, r.c.from), cell: (r) => <span className="text-mute">{valueText(r.code, r.c.from) || '-'}</span> },

@@ -39,7 +39,7 @@ export function StreamColumns({ menu }: { menu: StreamMenu }) {
       {q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
       {q.isError && <p role="alert" className="text-lateInk">{forbidden ? t('studio.columns.no_access') : t('errors.generic')}</p>}
       {q.data && (
-        <StandardTable screen="stream-columns" testid="stream-columns-table" ariaLabel={t('studio.columns.menu_' + menu)} cols={[
+        <StandardTable screen="stream-columns" export={false} testid="stream-columns-table" ariaLabel={t('studio.columns.menu_' + menu)} cols={[
           { id: 'col', label: t('studio.columns.col'), w: 70, pinned: true, text: (col) => col.letter, cell: (col) => <span className="mono" dir="ltr">{col.letter}</span> },
           { id: 'name', label: t('studio.columns.name'), w: 230, text: (col) => colName(col, ar), cell: (col) => <>{colName(col, ar)}{col.is_protected && <span className="chip ms-2" title={col.protected_reason ?? undefined}>{t('studio.columns.protected')}</span>}</> },
           { id: 'type', label: t('studio.columns.type'), w: 100, text: (col) => t(`studio.columns.type_${col.value_type}`), cell: (col) => t(`studio.columns.type_${col.value_type}`) },

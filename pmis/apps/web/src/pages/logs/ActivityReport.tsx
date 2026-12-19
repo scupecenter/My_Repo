@@ -51,7 +51,7 @@ export function ActivityReport() {
       </div>
       {r.isError ? <ErrorState onRetry={() => void r.refetch()} /> : r.isLoading ? <LoadingSkeleton /> : r.data && (
         <>
-          <StandardTable<UserRow> screen="activity-report" testid="report" cols={cols} rows={r.data.users} rowId={(u) => u.user.id} rowTestId={(u) => `report-user-${u.user.employee_id}`}
+          <StandardTable<UserRow> screen="activity-report" testid="report" export={false} cols={cols} rows={r.data.users} rowId={(u) => u.user.id} rowTestId={(u) => `report-user-${u.user.employee_id}`}
             empty={t('logs.empty')} exportName={`activity-${month}`} noun="items" />
           <section aria-labelledby="rs-sens" className="card p-3">
             <h2 id="rs-sens" className="mb-2 font-bold">{t('logs.r_sensitive')}</h2>

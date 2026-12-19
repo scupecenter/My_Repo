@@ -44,7 +44,7 @@ describe('Templates page: Site Register templates', () => {
     expect(screen.getByTestId('tpl-kind-TPL-MASTER')).toHaveTextContent('Whole Master');
     expect(screen.queryByTestId('tpl-kind-TPL-GECOL')).not.toBeInTheDocument();
     expect(screen.getByTestId('tpl-version-TPL-CIVIL')).toHaveTextContent('v1');
-    const order = within(screen.getByTestId('tpl-table')).getAllByTestId(/^tpl-row-/).map((r) => r.getAttribute('data-testid'));
+    const order = within(screen.getByTestId('tpl')).getAllByTestId(/^tpl-row-/).map((r) => r.getAttribute('data-testid'));
     expect(order.indexOf('tpl-row-TPL-INSTALL')).toBeLessThan(order.indexOf('tpl-row-TPL-PROCUREMENT'));
     expect(screen.getByTestId('tpl-streams-note')).toHaveTextContent(/never read/);
     await u.click(screen.getByTestId('tpl-prefill-TPL-CIVIL'));

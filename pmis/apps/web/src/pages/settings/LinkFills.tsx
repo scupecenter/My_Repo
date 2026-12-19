@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useLinkFills, useSaveLinkFills, type LinkFill } from '@/api/linkFills';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { StandardTable } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -41,19 +42,16 @@ export function LinkFills() {
       <h2 className="font-bold">{t('linkFills.title')}</h2>
       <p className="text-sm text-mute">{t('linkFills.note')}</p>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr><th className="text-start">{t('linkFills.from')}</th><th className="text-start">{t('linkFills.link')}</th><th className="text-start">{t('linkFills.to')}</th><th className="text-start">{t('linkFills.shown')}</th></tr></thead>
-          <tbody>
-            {list.map((x) => (
-              <tr key={key(x)} data-testid={`lf-row-${key(x)}`} className={x.is_active ? '' : 'opacity-60'}>
-                <td>{x.register_key}: {label(x.register_key, x.link_field, x.source_field, 'source_fields')}</td>
-                <td className="text-mute">{x.link_field} &rarr; {lk(x.register_key, x.link_field)?.target_register ?? ''}</td>
-                <td>{label(x.register_key, x.link_field, x.target_field, 'target_fields')}</td>
-                <td><input type="checkbox" disabled={!can} data-testid={`lf-active-${key(x)}`} checked={x.is_active} onChange={(e) => set(x, { is_active: e.target.checked })} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {list.length > 0 && (
+          <StandardTable<LinkFill> screen="link-fills" testid="lf-table" ariaLabel={t('linkFills.title')} search={false} export={false} exportName="link-fills" noun="items"
+            cols={[
+              { id: 'from', label: t('linkFills.from'), w: 260, pinned: true, multi: true, text: (x) => `${x.register_key}: ${label(x.register_key, x.link_field, x.source_field, 'source_fields')}`, cell: (x) => `${x.register_key}: ${label(x.register_key, x.link_field, x.source_field, 'source_fields')}` },
+              { id: 'link', label: t('linkFills.link'), w: 260, multi: true, text: (x) => `${x.link_field} → ${lk(x.register_key, x.link_field)?.target_register ?? ''}`, cell: (x) => <span className="text-mute">{x.link_field} &rarr; {lk(x.register_key, x.link_field)?.target_register ?? ''}</span> },
+              { id: 'to', label: t('linkFills.to'), w: 220, multi: true, text: (x) => label(x.register_key, x.link_field, x.target_field, 'target_fields'), cell: (x) => label(x.register_key, x.link_field, x.target_field, 'target_fields') },
+              { id: 'shown', label: t('linkFills.shown'), w: 100, action: true, text: () => '', cell: (x) => <input type="checkbox" aria-label={t('linkFills.shown')} disabled={!can} data-testid={`lf-active-${key(x)}`} checked={x.is_active} onChange={(e) => set(x, { is_active: e.target.checked })} /> },
+            ]}
+            rows={list} rowId={(x) => key(x)} rowTestId={(x) => `lf-row-${key(x)}`} rowClass={(x) => (x.is_active ? '' : 'opacity-60')} />
+        )}
         {list.length === 0 && <p className="p-2 text-sm text-mute" data-testid="lf-empty">{t('linkFills.empty')}</p>}
       </div>
       {can && (

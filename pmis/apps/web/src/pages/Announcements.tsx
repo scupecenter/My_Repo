@@ -8,6 +8,7 @@ import { useAnnouncements, useDepartments, useSendAnnouncement } from '@/api/msg
 import type { UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
+import { StandardTable } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { errorCodes, fmtDateTime } from '@/lib/time';
 
@@ -73,6 +74,8 @@ function NewAnnouncementDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+type Ann = NonNullable<ReturnType<typeof useAnnouncements>['data']>[number];
+
 export function Announcements() {
   const { t, i18n } = useTranslation();
   const me = useMe(true);
@@ -86,28 +89,19 @@ export function Announcements() {
         <div className="me-auto"><h1 className="text-2xl font-bold">{t('nav.announcements')}</h1><p className="text-mute">{t('ann.subtitle')}</p></div>
         <button className="btn btn-accent" data-testid="ann-new-open" onClick={() => setCreating(true)}><Megaphone size={16} />{t('ann.new')}</button>
       </div>
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>
-            <th className="p-2 text-start">{t('ann.col_title')}</th><th className="p-2 text-start">{t('ann.col_sender')}</th><th className="p-2 text-start">{t('ann.col_sent')}</th>
-            <th className="p-2 text-end">{t('ann.recipients')}</th><th className="p-2 text-end">{t('ann.agree')}</th><th className="p-2 text-end">{t('ann.disagree')}</th><th className="p-2 text-end">{t('ann.pending')}</th>
-          </tr></thead>
-          <tbody data-testid="ann-list">
-            {items.map((a) => (
-              <tr key={a.id} className="border-b border-line hover:bg-hover" data-testid={`ann-row-${a.id}`}>
-                <td className="p-2 font-semibold"><Link to={`/admin/announcements/${a.id}`} data-testid={`ann-open-${a.id}`} className="hover:underline" dir="auto">{a.title}</Link></td>
-                <td className="p-2">{a.created_by.display_name}</td>
-                <td className="p-2 text-mute">{fmtDateTime(a.created_at, i18n.language)}</td>
-                <td className="p-2 text-end" data-testid={`ann-count-${a.id}-recipients`}>{a.recipient_count}</td>
-                <td className="p-2 text-end text-doneInk" data-testid={`ann-count-${a.id}-agree`}>{a.agree_count}</td>
-                <td className="p-2 text-end text-lateInk" data-testid={`ann-count-${a.id}-disagree`}>{a.disagree_count}</td>
-                <td className="p-2 text-end text-waitInk" data-testid={`ann-count-${a.id}-pending`}>{a.pending_count}</td>
-              </tr>
-            ))}
-            {q.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="ann-empty">{t('ann.empty')}</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      {q.isSuccess && !items.length ? <p className="card p-6 text-center text-mute" data-testid="ann-empty">{t('ann.empty')}</p> : (
+        <StandardTable<Ann> screen="announcements" testid="ann-list" ariaLabel={t('nav.announcements')} search={false} export={false} exportName="announcements" noun="items"
+          cols={[
+            { id: 'title', label: t('ann.col_title'), w: 300, pinned: true, multi: true, text: (a) => a.title, cell: (a) => <Link to={`/admin/announcements/${a.id}`} data-testid={`ann-open-${a.id}`} className="font-semibold hover:underline" dir="auto">{a.title}</Link> },
+            { id: 'sender', label: t('ann.col_sender'), w: 180, text: (a) => a.created_by.display_name, cell: (a) => a.created_by.display_name },
+            { id: 'sent', label: t('ann.col_sent'), w: 170, text: (a) => fmtDateTime(a.created_at, i18n.language), cell: (a) => <span className="text-mute">{fmtDateTime(a.created_at, i18n.language)}</span> },
+            { id: 'recipients', label: t('ann.recipients'), w: 110, text: (a) => String(a.recipient_count), cell: (a) => <span data-testid={`ann-count-${a.id}-recipients`}>{a.recipient_count}</span> },
+            { id: 'agree', label: t('ann.agree'), w: 90, text: (a) => String(a.agree_count), cell: (a) => <span className="text-doneInk" data-testid={`ann-count-${a.id}-agree`}>{a.agree_count}</span> },
+            { id: 'disagree', label: t('ann.disagree'), w: 100, text: (a) => String(a.disagree_count), cell: (a) => <span className="text-lateInk" data-testid={`ann-count-${a.id}-disagree`}>{a.disagree_count}</span> },
+            { id: 'pending', label: t('ann.pending'), w: 90, text: (a) => String(a.pending_count), cell: (a) => <span className="text-waitInk" data-testid={`ann-count-${a.id}-pending`}>{a.pending_count}</span> },
+          ]}
+          rows={items} rowId={(a) => a.id} rowTestId={(a) => `ann-row-${a.id}`} />
+      )}
       {creating && <NewAnnouncementDialog onClose={() => setCreating(false)} />}
     </div>
   );

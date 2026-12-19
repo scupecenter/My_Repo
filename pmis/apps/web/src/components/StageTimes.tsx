@@ -63,7 +63,7 @@ export function StageTimesRanking({ region }: { region: string }) {
     <section aria-label={t('stageTimes.rank_title')} data-testid="stage-times-ranking">
       <h2 className="mb-1 font-bold" title={t('stageTimes.tip')}>{t('stageTimes.rank_title')}</h2>
       <p className="mb-2 text-xs text-mute">{t('stageTimes.rank_note')}</p>
-      <StandardTable screen="stage-times-ranking" testid="str" cols={[
+      <StandardTable screen="stage-times-ranking" export={false} testid="str" cols={[
         { id: 'rank', label: '#', w: 50, pinned: true, text: (s) => String(s.rank ?? ''), cell: (s) => s.rank ?? '—' },
         { id: 'stage', label: t('stageTimes.col_stage'), w: 200, text: (s) => `${s.code} ${nm(s)}`, cell: (s) => <>{s.code} · {nm(s)}</> },
         { id: 'done', label: t('stageTimes.col_done'), w: 80, text: (s) => String(s.finished), cell: (s) => s.finished },

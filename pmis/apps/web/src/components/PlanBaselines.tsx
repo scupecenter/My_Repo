@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useRegions } from '@/api/sites';
 import { useCreatePlanFreeze, useHidePlanFreeze, usePlanFreezeReport, usePlanFreezes } from '@/api/x';
 import { errText } from './FormDialog';
+import { StandardTable } from './StandardTable';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
 
 const days = (n: number | null | undefined) => (n === null || n === undefined ? '-' : n > 0 ? `+${n}` : String(n));
@@ -12,6 +13,11 @@ const days = (n: number | null | undefined) => (n === null || n === undefined ? 
  * Plan baselines (0.15.480): a System Admin freezes the plan (the approved baseline dates of every site) under a name; anyone with the dashboard view reads
  * the variance of what was done against it, per stage and region, and the worst rows. The official baselines are not touched; nothing here changes a date.
  */
+type Rep = NonNullable<ReturnType<typeof usePlanFreezeReport>['data']>;
+type StageRow = Rep['stages'][number];
+type RegionRow = Rep['regions'][number];
+type ContractorRow = NonNullable<Rep['contractors']>[number];
+
 export function PlanBaselines({ region }: { region: string }) {
   const { t, i18n } = useTranslation();
   const list = usePlanFreezes();
@@ -60,26 +66,37 @@ export function PlanBaselines({ region }: { region: string }) {
         <div className="space-y-3" data-testid="planfreeze-report">
           <p className="text-sm" data-testid="planfreeze-totals">{t('planfreeze.totals', { rows: r.totals.rows ?? 0, done: r.totals.done ?? 0, late: r.totals.done_late ?? 0, overdue: r.totals.open_overdue ?? 0, avg: days(r.totals.avg_days) })}</p>
           <p className="text-xs text-mute">{t('planfreeze.unit')}</p>
-          <table className="w-full text-sm" data-testid="planfreeze-stages">
-            <thead><tr className="text-start text-mute"><th className="text-start">{t('planfreeze.stage')}</th><th>{t('planfreeze.done')}</th><th>{t('planfreeze.late')}</th><th>{t('planfreeze.overdue')}</th><th>{t('planfreeze.avg')}</th><th>{t('planfreeze.worst')}</th></tr></thead>
-            <tbody>{r.stages.map((s) => (
-              <tr key={s.code} data-testid={`planfreeze-stage-${s.code}`}><td>{(i18n.language === 'ar' && s.name_ar) || s.name_en || s.code}</td><td className="text-center">{s.done}/{s.rows}</td><td className="text-center">{s.done_late}</td><td className="text-center">{s.open_overdue}</td><td className="text-center">{days(s.avg_days)}</td><td className="text-center">{days(s.worst_days)}</td></tr>
-            ))}</tbody>
-          </table>
-          <table className="w-full text-sm" data-testid="planfreeze-regions">
-            <thead><tr><th className="text-start">{t('planfreeze.region')}</th><th>{t('planfreeze.done')}</th><th>{t('planfreeze.late')}</th><th>{t('planfreeze.overdue')}</th><th>{t('planfreeze.avg')}</th></tr></thead>
-            <tbody>{r.regions.map((x) => (
-              <tr key={x.region_id}><td>{regionName(x.region_id)}</td><td className="text-center">{x.done}/{x.rows}</td><td className="text-center">{x.done_late}</td><td className="text-center">{x.open_overdue}</td><td className="text-center">{days(x.avg_days)}</td></tr>
-            ))}</tbody>
-          </table>
+          <StandardTable<StageRow> screen="planfreeze-stages" testid="planfreeze-stages" ariaLabel={t('planfreeze.stage')} search={false} export={false} exportName="planfreeze-stages" noun="items"
+            cols={[
+              { id: 'stage', label: t('planfreeze.stage'), w: 220, pinned: true, text: (s) => (i18n.language === 'ar' && s.name_ar) || s.name_en || s.code, cell: (s) => (i18n.language === 'ar' && s.name_ar) || s.name_en || s.code },
+              { id: 'done', label: t('planfreeze.done'), w: 90, text: (s) => `${s.done}/${s.rows}`, cell: (s) => `${s.done}/${s.rows}` },
+              { id: 'late', label: t('planfreeze.late'), w: 90, text: (s) => String(s.done_late), cell: (s) => s.done_late },
+              { id: 'overdue', label: t('planfreeze.overdue'), w: 90, text: (s) => String(s.open_overdue), cell: (s) => s.open_overdue },
+              { id: 'avg', label: t('planfreeze.avg'), w: 90, text: (s) => String(days(s.avg_days)), cell: (s) => days(s.avg_days) },
+              { id: 'worst', label: t('planfreeze.worst'), w: 90, text: (s) => String(days(s.worst_days)), cell: (s) => days(s.worst_days) },
+            ]}
+            rows={r.stages} rowId={(s) => s.code} rowTestId={(s) => `planfreeze-stage-${s.code}`} />
+          <StandardTable<RegionRow> screen="planfreeze-regions" testid="planfreeze-regions" ariaLabel={t('planfreeze.region')} search={false} export={false} exportName="planfreeze-regions" noun="items"
+            cols={[
+              { id: 'region', label: t('planfreeze.region'), w: 220, pinned: true, text: (x) => regionName(x.region_id), cell: (x) => regionName(x.region_id) },
+              { id: 'done', label: t('planfreeze.done'), w: 90, text: (x) => `${x.done}/${x.rows}`, cell: (x) => `${x.done}/${x.rows}` },
+              { id: 'late', label: t('planfreeze.late'), w: 90, text: (x) => String(x.done_late), cell: (x) => x.done_late },
+              { id: 'overdue', label: t('planfreeze.overdue'), w: 90, text: (x) => String(x.open_overdue), cell: (x) => x.open_overdue },
+              { id: 'avg', label: t('planfreeze.avg'), w: 90, text: (x) => String(days(x.avg_days)), cell: (x) => days(x.avg_days) },
+            ]}
+            rows={r.regions} rowId={(x) => String(x.region_id)} />
           <div>
             <h3 className="text-sm font-semibold">{t('planfreeze.by_contractor')}</h3>
-            <table className="w-full text-sm" data-testid="planfreeze-contractors">
-              <thead><tr><th className="text-start">{t('planfreeze.contractor')}</th><th>{t('planfreeze.done')}</th><th>{t('planfreeze.late')}</th><th>{t('planfreeze.overdue')}</th><th>{t('planfreeze.avg')}</th><th>{t('planfreeze.worst')}</th></tr></thead>
-              <tbody>{(r.contractors ?? []).map((c, i) => (
-                <tr key={c.contractor ?? `none-${i}`} data-testid={`planfreeze-contractor-${c.contractor ?? 'none'}`}><td>{c.contractor ?? t('planfreeze.no_contractor')}</td><td className="text-center">{c.done}/{c.rows}</td><td className="text-center">{c.done_late}</td><td className="text-center">{c.open_overdue}</td><td className="text-center">{days(c.avg_days)}</td><td className="text-center">{days(c.worst_days)}</td></tr>
-              ))}</tbody>
-            </table>
+            <StandardTable<ContractorRow> screen="planfreeze-contractors" testid="planfreeze-contractors" ariaLabel={t('planfreeze.by_contractor')} search={false} export={false} exportName="planfreeze-contractors" noun="items"
+              cols={[
+                { id: 'contractor', label: t('planfreeze.contractor'), w: 220, pinned: true, text: (c) => c.contractor ?? t('planfreeze.no_contractor'), cell: (c) => c.contractor ?? t('planfreeze.no_contractor') },
+                { id: 'done', label: t('planfreeze.done'), w: 90, text: (c) => `${c.done}/${c.rows}`, cell: (c) => `${c.done}/${c.rows}` },
+                { id: 'late', label: t('planfreeze.late'), w: 90, text: (c) => String(c.done_late), cell: (c) => c.done_late },
+                { id: 'overdue', label: t('planfreeze.overdue'), w: 90, text: (c) => String(c.open_overdue), cell: (c) => c.open_overdue },
+                { id: 'avg', label: t('planfreeze.avg'), w: 90, text: (c) => String(days(c.avg_days)), cell: (c) => days(c.avg_days) },
+                { id: 'worst', label: t('planfreeze.worst'), w: 90, text: (c) => String(days(c.worst_days)), cell: (c) => days(c.worst_days) },
+              ]}
+              rows={r.contractors ?? []} rowId={(c) => c.contractor ?? 'none'} rowTestId={(c) => `planfreeze-contractor-${c.contractor ?? 'none'}`} />
             {r.contractor_source && <p className="text-xs text-mute" data-testid="planfreeze-contractor-source">{t('planfreeze.contractor_source', { field: r.contractor_source.field })}</p>}
           </div>
           {r.worst.length > 0 && (
