@@ -30,6 +30,9 @@ export interface RegisterPerspective {
   route: string;
 }
 
+/** Exactly two perspectives per register: PMO first, PMIS second — never more, never fewer. */
+export type RegisterPerspectives = [RegisterPerspective, RegisterPerspective];
+
 export interface RegisterPerspectiveDomain {
   domain: string;
   name_en: string;
@@ -39,7 +42,7 @@ export interface RegisterPerspectiveDomain {
   source: 'register' | 'bespoke';
   module_key: string;
   record_types: string[];
-  perspectives: RegisterPerspective[];
+  perspectives: RegisterPerspectives;
 }
 
 interface DomainSeed {
@@ -62,7 +65,7 @@ const SEEDS: DomainSeed[] = [
   { domain: 'tools', name_en: 'Tools & Equipment', name_ar: 'الأدوات', register_key: 'tools_equipment', module_key: 'tools_equipment', route: '/registers/tools_equipment' },
 ];
 
-const perspectivesOf = (route: string): RegisterPerspective[] => [
+const perspectivesOf = (route: string): RegisterPerspectives => [
   { perspective: 'pmo', scope: 'portfolio', writes: false, route: `${route}?perspective=pmo` },
   { perspective: 'pmis', scope: 'project-site', writes: true, route: `${route}?perspective=pmis` },
 ];
@@ -131,7 +134,7 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * existing door and its two perspectives.
  */
 export function isPmoDomainDoor(path: string): boolean {
-  const segments = (path ?? '').split('?')[0].split('/').filter(Boolean);
+  const segments = ((path ?? '').split('?')[0] ?? '').split('/').filter(Boolean);
   const at = segments.findIndex((s) =>
     s === 'registers' || s === 'warehouse' || s === 'companies' || s === 'dashboard' || s === 'reports' || s === 'pmo-reports');
   if (at < 0) return false;
@@ -170,7 +173,7 @@ export interface RegisterClassification {
   class_name_en: string;
   class_name_ar: string;
   /** PMO reads the authorized portfolio; PMIS writes inside its project/site. Same door, same source. */
-  perspectives: RegisterPerspective[];
+  perspectives: RegisterPerspectives;
   project_filtered: boolean;
 }
 
