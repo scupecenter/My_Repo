@@ -1,3 +1,3 @@
-## 2026-12-07: شاشة قوائم الإعدادات (P-18)
-**إضافة**
-- شاشة جديدة في الإعدادات، البيانات، «قوائم الإعدادات» (للمسؤولين فقط): خمس قوائم هي النظام والعام والمشروع والمستخدم والجهاز. قائمة النظام والمشروع والمستخدم والجهاز تُضاف فيها القيم وتُعدَّل وتُحذف بسبب إلزامي وسجل تدقيق، وقائمة العام للقراءة فقط لأن كل إعداد عام يبقى له بابه. يرى الشخص أول قيمة يجدها بالترتيب: المستخدم ثم الجهاز ثم المشروع ثم العام ثم النظام. الشاشة تستعمل واجهات الطلب 3481 (`GET/PUT/DELETE /settings/scoped`) كما هي. عربي وإنجليزي ويمين ويسار. لا ترحيل ولا جدول ولا صلاحية ولا منح جديد.
+## 2026-12-07: Settings lists screen (P-18)
+**Added**
+- A new screen in Settings, Data, "Settings lists" (admins only): five lists, namely system, global, project, user and device. In the system, project, user and device lists values are added, edited and deleted with a mandatory reason and audit log, and the global list is read-only because every global setting keeps its own door. The person sees the first value found in the order: user, then device, then project, then global, then system. The screen uses the request 3481 interfaces (`GET/PUT/DELETE /settings/scoped`) as they are. Arabic and English, right and left. No new migration, table, permission or grant.

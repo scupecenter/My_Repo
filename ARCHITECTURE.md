@@ -113,20 +113,20 @@ flowchart TB
 
 The [CI workflow](.github/workflows/ci.yml) covers API typecheck, lint, build and tests on PostgreSQL 16; web typecheck, lint, unit tests, build and Playwright end-to-end; OpenAPI lint; row-level security coverage; and installer script checks. The Changed areas job can skip API or Web on a pull request when its changes do not need those jobs. The [security workflow](.github/workflows/security.yml) scans secrets, code, dependencies and infrastructure.
 
-The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.md#ci). RLS coverage runs independently of those branch requirements. See [`pmis/infra/README.md`](pmis/infra/README.md) and [ADR 0018](pmis/docs/adr/0018-delivery-process.md) for the delivery process.
+The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.md#ci). RLS coverage is one of those required branch checks. See [`pmis/infra/README.md`](pmis/infra/README.md) and [ADR 0018](pmis/docs/adr/0018-delivery-process.md) for the delivery process.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 998, "mirrors": 997, "models": 237, "enums": 35, "paths": 1967, "operations": 2476, "apiDirs": 129, "webPages": 452, "apiTests": 816, "webTests": 693} -->
+<!-- architecture-snapshot: {"migrations": 1000, "mirrors": 999, "models": 237, "enums": 35, "paths": 1967, "operations": 2476, "apiDirs": 129, "webPages": 452, "apiTests": 818, "webTests": 693} -->
 | Fact | Value on 2026-12-20 | Recount |
 |---|---|---|
-| Prisma migrations | 998 folders, highest `99989` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 997 files, highest `99989` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1000 folders, highest `99989` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 999 files, highest `99989` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 237 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
 | API paths and operations | 1967 and 2476 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 128 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| API module folders | 129 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 452 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 816 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| API test files | 818 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
 | Web test files | 693 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate

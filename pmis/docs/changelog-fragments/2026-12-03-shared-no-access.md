@@ -1,4 +1,4 @@
-## حالة «لا وصول» موحدة في بطاقات لوحة المعلومات
+## A unified "no access" state in dashboard cards
 
-### تعديل
-- عند إخفاء بيانات بطاقة في لوحة المعلومات لعدم الصلاحية تظهر حالة «لا وصول» موحدة في كل البطاقات بدل نصوص مختلفة.
+### Changed
+- When a dashboard card's data is hidden for lack of permission, a unified "no access" state appears in all cards instead of differing texts.

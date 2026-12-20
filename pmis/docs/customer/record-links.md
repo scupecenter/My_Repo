@@ -1,4 +1,4 @@
-# Links between records (EN / AR)
+# Links between records
 
 ## English walkthrough
 
@@ -12,16 +12,3 @@ This guide covers the links between records: the link types, the guards, the fil
 6. Entity page (coming in a next chain step). Any kind of record in the entity catalogue has a page with its name and state, the linked records grouped by kind and register with the open count, and the related records. An "Open page" button beside "Related" opens it from snag, document and warehouse item rows and from the site, company, task and record views. On the page, each group shows the open items, the overdue items and the last change. The closed states of each kind are edited in Settings > Registers > Entity kinds.
 7. Link health (coming in a next chain step). A System Admin opens Settings > Registers > Link health. Every link between registers is listed with its number of records, how many are broken and how many are empty, with a total, a search, filters and a sort that starts with the worst. The list shown can be exported to CSV. A broken or unlinked record has a link that opens it in its register to fix it. The page is read only.
 8. Final check (coming in a next chain step). A System Admin can open Settings > Registers > Final check to see the live counts of broken links, link-like text fields and records with no link. The read-only script `tools/final-check.mjs` runs the same kind of check.
-
-## الشرح بالعربية
-
-يغطي هذا الدليل الروابط بين السجلات: أنواع الروابط والحمايات والفلتر والتجميعات والقيم المشتقة وصفحة الكيان وصفحات صحة الروابط. البندان 1 و2 متاحان الآن. والبنود من 3 إلى 8 هي الخطوات التالية من السلسلة نفسها وتصل تباعًا، وتُحدَّث هذه الصفحة عند وصول كل منها. كل بند يحترم صلاحيات العرض والمناطق القائمة: لا يرى الشخص إلا الروابط إلى سجلات يحق له رؤيتها.
-
-1. أنواع الروابط. الإعدادات > السجلات > أنواع الروابط تعرض أنواع الروابط بالعربية والإنجليزية. يمكنك تعديل الاسم ومفتاح التفعيل والترتيب مع ذكر السبب، ويُسجَّل التغيير في التدقيق. يُخفى النوع بمفتاحه ولا يُحذف أبدًا. ويمكن قراءة روابط السجل من الشاشة. وخانات الربط الحالية في السجلات لا تتغير.
-2. حمايات الروابط. ثلاثة مفاتيح لكل نوع رابط في الشاشة نفسها: لا يرتبط السجل بنفسه، ولا يظهر السجل نفسه في حقلي ربط، ويمكن منع الحلقات. حفظ سجل يخالف حماية يُرفض برسالة. والبيانات القديمة لا تُرفض لاحقًا.
-3. الفلتر (قادم في خطوة تالية من السلسلة). في فلتر كل قائمة سجلات حقل «سجلات مرتبطة» بالشرطين «مرتبط» و«غير مرتبط». وهو أيضًا في فلتر قوائم المواقع وقوائم المهام وأرشيف المكتبة. لا تُحسب إلا الروابط إلى سجلات يحق للشخص رؤيتها. والعروض المحفوظة تبقى تعمل وتحفظ هذا الشرط.
-4. القيم المشتقة (قادم في خطوة تالية من السلسلة). لكل قاعدة قيمة مشتقة بين السجلات وضع: «عرض فقط» (تُحسب عند القراءة كما كان) أو «تخزين» (تُحفظ القيمة وتُحدَّث عند تغيّر سجل الهدف أو المصدر). كل القواعد الحالية تبقى «عرض فقط». وما يراه القارئ وتدقيق الإفصاح لا يتغيران.
-5. التجميعات المخزنة (قادمة في خطوة تالية من السلسلة). يمكن أن يحمل السجل عددًا أو مجموعًا أو أصغر أو أكبر أو أحدث قيمة أو نسبة المعتمد من السجلات المرتبطة به. تُحدَّث عند تغيّر سجل مرتبط وتظهر في نافذة السجل مع وقت الحساب. تُضبط من الإعدادات > السجلات > التجميعات. وتظهر فقط لمن يحق له رؤية السجل المرتبط.
-6. صفحة الكيان (قادمة في خطوة تالية من السلسلة). لأي نوع من السجلات في كتالوج الكيانات صفحة فيها الاسم والحالة، والسجلات المرتبطة مجمّعة حسب النوع والسجل مع عدد المفتوح، والسجلات ذات الصلة. زر «فتح الصفحة» بجانب «المرتبطة» يفتحها من صفوف الملاحظات والمستندات والأصناف ومن عروض الموقع والشركة والمهمة والسجل. وفي الصفحة يعرض كل مجموعة المفتوح والمتأخر وآخر تغيير. وتُعدَّل الحالات المغلقة لكل نوع من الإعدادات > السجلات > أنواع الكيانات.
-7. صحة الروابط (قادمة في خطوة تالية من السلسلة). يفتح مدير النظام الإعدادات > السجلات > صحة الروابط. يُعرض كل ربط بين السجلات مع عدد سجلاته والمكسور منها والفارغ، مع ملخص بالإجمالي، وبحث وتصفية وترتيب يبدأ بالأسوأ. ويمكن تصدير القائمة المعروضة إلى CSV. ولكل سجل مكسور أو بلا ربط رابط يفتحه في سجله لإصلاحه. الصفحة للقراءة فقط.
-8. الفحص النهائي (قادم في خطوة تالية من السلسلة). يفتح مدير النظام الإعدادات > السجلات > الفحص النهائي ليرى الأعداد الحية للروابط المكسورة والحقول النصية التي تشبه الروابط والسجلات بلا ربط. والسكربت `tools/final-check.mjs` للقراءة فقط يجري فحصًا من النوع نفسه.

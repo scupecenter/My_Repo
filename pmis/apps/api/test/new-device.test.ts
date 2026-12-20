@@ -25,7 +25,10 @@ const newIp = (): string => `10.88.${(ipSeq >> 8) & 255}.${ipSeq++ & 255}`;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-  Object.defineProperty(app.get(MailService), 'enabled', { get: () => true, configurable: true });
+  // SMTP is switched on in Settings for this suite: the gate reads effectiveCfg(), not the cached switch.
+  Object.defineProperty(app.get(MailService), 'effectiveCfg', {
+    value: async () => ({ enabled: true }), configurable: true,
+  });
   admin = await plainAdmin(app, db);
 });
 beforeEach(() => app.get(RateLimiter).reset());

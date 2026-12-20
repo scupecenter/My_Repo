@@ -1,6 +1,6 @@
-## 2026-12-04: طلب شراء مسودة من بند منخفض المخزون
+## 2026-12-04: draft purchase request from a low-stock item
 
-**إضافة**
-- كل بند عند حد إعادة الطلب أو دونه في تبويب إعادة الطلب بالمستودع يعرض رابط «طلب شراء مسودة» لمن يحق له إنشاء السجلات.
-- يفتح الرابط نموذج المشتريات الجديد معبأً بالبند والكمية المتاحة والحد وكمية إعادة الطلب في الملاحظة؛ لا يُنشأ شيء حتى يرسل الشخص النموذج، ويبدأ السجل مسودة تتبع الاعتماد المعتاد.
-- لا يعمل شيء من تلقاء نفسه؛ قاعدة تنبيه المخزون المنخفض (الإعدادات > الأتمتة > القواعد) تخبرك متى ينخفض البند.
+**Addition**
+- Every item at or below the reorder level in the warehouse Reorder tab shows a "Draft purchase request" link to whoever may create records.
+- The link opens the new Procurement form prefilled with the item, available quantity, level and reorder quantity in the note; nothing is created until the person submits the form, and the record starts as a draft following the usual approval.
+- Nothing works by itself; the low-stock alert rule (Settings > Automation > Rules) tells you when an item drops.

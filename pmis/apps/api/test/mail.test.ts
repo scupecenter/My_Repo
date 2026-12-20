@@ -24,7 +24,7 @@ beforeAll(async () => {
   await fake.listen();
   mailCfg = {
     enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'sham-relay', pass: 'relay-secret-Pass-1', fromAddress: 'pmis@sham.test',
-    fromHeader: 'Sham EPM <pmis@sham.test>', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'pmis.test',
+    fromHeader: 'Sham EPM <pmis@sham.test>', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'pmis.test', allowPlainAuth: true,
   };
   // mailCfg stays in the app configuration on purpose: runtime SMTP must ignore server-environment
   // values and send only with the Settings values switched on below (no environment fallback).
@@ -71,6 +71,24 @@ async function setSmtpEnabled(api: Api, enabled: boolean): Promise<void> {
   });
   expect(saved.status).toBe(200);
   expect(saved.body).toMatchObject({ enabled, effective_enabled: enabled, activation_gate: 'settings' });
+}
+
+/** Points the Settings transport at another fake relay (no username = no AUTH), or back at the suite fake. */
+async function setSmtpRelay(port: number, withAuth: boolean): Promise<void> {
+  const { api } = await adminApi(app, db);
+  const cur = await api.call('get', '/admin/mail/transport');
+  expect(cur.status).toBe(200);
+  const saved = await api.call('put', '/admin/mail/transport', {
+    enabled: true, reason: withAuth ? 'restore smtp relay for mail suite' : 'point smtp at flaky relay for mail suite',
+    version: cur.body.version,
+    ...(withAuth ? { secret: 'relay-secret-Pass-1' } : { clear_secret: true }),
+    config: {
+      host: '127.0.0.1', port, tls: 'none', from: 'pmis@sham.test',
+      ...(withAuth ? { username: 'sham-relay' } : {}),
+      allow_plain_auth: true, timeout_ms: 5000, helo_name: 'pmis.test',
+    },
+  });
+  expect(saved.status).toBe(200);
 }
 
 const BASE_ENV = {
@@ -184,8 +202,7 @@ describe('the queue: sendToUser, the worker, retry and the dead letter', () => {
     let code = 451;
     const flaky = new FakeSmtp({ rcptCode: () => code });
     await flaky.listen();
-    const saved = { ...mailCfg };
-    Object.assign((mail() as unknown as { cfg: MailConfig }).cfg, { port: flaky.port, user: undefined, pass: undefined });
+    await setSmtpRelay(flaky.port, false);
     try {
       const id = (await mail().sendToUser(u.id, { kind: 'identity.notice', subject: 'Retry me', text: 'x' }))!;
       await mail().processQueue(200);
@@ -215,7 +232,7 @@ describe('the queue: sendToUser, the worker, retry and the dead letter', () => {
       // the notice about a failed mail is never mailed itself
       expect((await db.query(`SELECT count(*) FROM mail_outbox WHERE kind = 'notification.system'`)).rows[0].count).toBe('0');
     } finally {
-      Object.assign((mail() as unknown as { cfg: MailConfig }).cfg, saved);
+      await setSmtpRelay(fake.port, true);
       await flaky.close();
     }
   });
@@ -225,8 +242,7 @@ describe('the queue: sendToUser, the worker, retry and the dead letter', () => {
     await setSetting('mail.retry_minutes', [1]);
     const flaky = new FakeSmtp({ rcptCode: () => 451 });
     await flaky.listen();
-    const saved = { ...mailCfg };
-    Object.assign((mail() as unknown as { cfg: MailConfig }).cfg, { port: flaky.port, user: undefined, pass: undefined });
+    await setSmtpRelay(flaky.port, false);
     try {
       const id = (await mail().sendToUser(u.id, { kind: 'identity.notice', subject: 'Two tries', text: 'x' }))!;
       await mail().processQueue(200);
@@ -237,7 +253,7 @@ describe('the queue: sendToUser, the worker, retry and the dead letter', () => {
       expect(row.status).toBe('dead');
       expect(row.attempts).toBe(2);
     } finally {
-      Object.assign((mail() as unknown as { cfg: MailConfig }).cfg, saved);
+      await setSmtpRelay(fake.port, true);
       await setSetting('mail.retry_minutes', [1, 5, 15, 60, 240]);
       await flaky.close();
     }
@@ -426,6 +442,7 @@ describe('without SMTP the service records what it would have sent', () => {
     const u = await makeUser(db, { assigned: true });
     const before = fake.received.length;
     const svc = off.get(MailService);
+    await svc.effectiveCfg();
     expect(svc.enabled).toBe(false);
     const id = (await svc.sendToUser(u.id, { kind: 'identity.notice', subject: 'Would be sent', text: 'body text' }))!;
     await svc.processQueue(200);
