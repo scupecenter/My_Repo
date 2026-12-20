@@ -82,7 +82,7 @@ afterAll(async () => {
 
 describe('report AI and conversation (11721)', () => {
   it('refuses a call without a session', async () => {
-    expect((await new Api(app).raw('get', '/reports/ai/outputs')).status).toBe(401);
+    expect((await new Api(app!).raw('get', '/reports/ai/outputs')).status).toBe(401);
   });
 
   it('A1: natural-language query previews through 11720 with citations and Ask presence', async () => {
