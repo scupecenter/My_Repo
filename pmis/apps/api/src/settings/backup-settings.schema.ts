@@ -6,7 +6,7 @@ const runSchema = z.object({
   finished_at: z.string().nullable(),
   outcome: z.enum(["ok", "failed", "running", "skipped"]),
   error: z.string().nullable(),
-});
+}).strict();
 
 /**
  * GET /settings/backup response (settings-completeness audit P14, gap 12). Read-only status of the base backup and its
@@ -67,7 +67,7 @@ export const backupSettingsResponseSchema = z
       last_log_at: z.string().nullable(),
       ever_succeeded: z.boolean(),
       provisioning: z.enum(["never_run", "configured", "last_run_failed"]),
-      required: z.array(z.object({ code: z.string(), env: z.string() })),
+      required: z.array(z.object({ code: z.string(), env: z.string() }).strict()),
     }),
     alerts: z.object({
       missing_window_hours: z.number().int(),

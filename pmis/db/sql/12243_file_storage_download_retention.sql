@@ -148,7 +148,7 @@ END $$;
 -- an expired or redeemed link can never redeem again, and the file itself is
 -- quarantined with the project data. data_reset_plan() is patched in place
 -- (0361 pattern), never redefined.
-GRANT SELECT ON public.download_links TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.download_links TO pmis_reset_owner;  -- KEEP classification: reset role needs SELECT+UPDATE (0152)
 DO $$
 DECLARE def text;
 BEGIN

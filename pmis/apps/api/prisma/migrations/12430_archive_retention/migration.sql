@@ -271,7 +271,7 @@ END $$;
 
 -- Data reset: the policies are configuration (KEEP); archived records are kept with them.
 GRANT SELECT, UPDATE ON archive_retention_policies TO pmis_reset_owner;
-GRANT SELECT ON archive_records TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON archive_records TO pmis_reset_owner;  -- KEEP classification: reset role needs SELECT+UPDATE (0152)
 DO $$
 DECLARE def text; n text := '''notification_transport_settings'', ';
 BEGIN

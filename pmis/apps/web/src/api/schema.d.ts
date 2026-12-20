@@ -43251,6 +43251,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/site-health/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The factors behind one site's health score (0.15.0884)
+         * @description 0.15.0884. The four factors of one site with their weight, value and the number of items behind them. 404 for a site outside the caller's dashboard regions.
+         */
+        get: operations["getSiteHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/site-health-weights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The weights of the site health factors (0.15.0884)
+         * @description 0.15.0884. The setting `dashboard.site_health_weights`: how much tasks, documents, snags and delay count (default 40, 20, 25, 15). `version` is 0 until the first save. Needs `dashboard.view`.
+         */
+        get: operations["getSiteHealthWeights"];
+        /**
+         * Save the site health weights (reason, If-Match, audited)
+         * @description 0.15.0884. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Each weight is a whole number from 0 to 100 and at least one must be above 0
+         *     (422 `invalid`, `all_zero`). One audit row `site_health_weights_update` with before and after values and the reason. The score is computed live, so the new weights apply at once.
+         */
+        put: operations["setSiteHealthWeights"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/pending-decisions": {
         parameters: {
             query?: never;
@@ -47801,6 +47846,41 @@ export interface components {
             enforce?: boolean;
             /** @description Declared and active (register_links.is_active). */
             enabled?: boolean;
+        };
+        SiteHealthWeightsInput: {
+            tasks: number;
+            docs: number;
+            snags: number;
+            delay: number;
+        };
+        /** @description 0.15.0884. The setting dashboard.site_health_weights (default 40, 20, 25, 15). */
+        SiteHealthWeights: components["schemas"]["SiteHealthWeightsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        SiteHealthDetail: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            site_name: string;
+            region_id: number;
+            score: number | null;
+            band: components["schemas"]["SiteHealthBand"] | null;
+            bands: {
+                green: number;
+                amber: number;
+            };
+            factors: {
+                /** @enum {string} */
+                code: "tasks" | "docs" | "snags" | "delay";
+                weight: number;
+                value: number | null;
+                /** @description Items behind the value: clocks, mandatory slots, open snags, delay periods. */
+                count: number;
+                excluded: boolean;
+            }[];
         };
         /** @enum {string} */
         SiteHealthBand: "green" | "amber" | "red";
@@ -148237,6 +148317,87 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSiteHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHealthDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSiteHealthWeights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The weights. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHealthWeights"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSiteHealthWeights: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SiteHealthWeightsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHealthWeights"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getBackupSettings: {
         parameters: {
             query?: never;
@@ -148961,6 +149122,10 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+}
+type WithRequired<T, K extends keyof T> = T & {
+    [P in K]-?: T[P];
+};
 }
 type WithRequired<T, K extends keyof T> = T & {
     [P in K]-?: T[P];

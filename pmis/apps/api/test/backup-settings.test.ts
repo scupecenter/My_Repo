@@ -136,11 +136,11 @@ describe('backup settings (GET /settings/backup)', () => {
   });
 
   it('the infra-only schedule, retention and objectives match the installer and the scripts', () => {
-    expect(installer).toContain(`unit_timer sham-db-basebackup '*-*-* 02:00:00'`);
-    expect(installer).toContain(`unit_timer sham-db-basebackup-weekly 'Sun *-*-* 02:10:00'`);
-    expect(installer).toContain(`unit_timer sham-db-basebackup-monthly '*-*-01 02:20:00'`);
-    expect(installer).toContain(`unit_timer sham-db-dump '*-*-* 03:00:00'`);
-    expect(installer).toContain(`unit_timer sham-db-check '*:0/15'`);
+    expect(installer).toContain(`unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup '*-*-* 02:00:00'`);
+    expect(installer).toContain(`unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup-weekly 'Sun *-*-* 02:10:00'`);
+    expect(installer).toContain(`unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup-monthly '*-*-01 02:20:00'`);
+    expect(installer).toContain(`unit_timer $SYSTEM_DB_JOB_PREFIX-dump '*-*-* 03:00:00'`);
+    expect(installer).toContain(`unit_timer $SYSTEM_DB_JOB_PREFIX-check '*:0/15'`);
     expect(svc).toContain('Daily 02:00');
     expect(svc).toContain('Sunday 02:10');
     expect(svc).toContain('Day 1 of the month 02:20');
