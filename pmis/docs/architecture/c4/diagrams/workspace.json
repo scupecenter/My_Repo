@@ -589,7 +589,7 @@
         "tags" : "Element,Container,Database",
         "technology" : "S3 / MinIO"
       }, {
-        "description" : "pmis/contracts/openapi.yaml: 2150 paths, 2699 operations, 5.38 MB",
+        "description" : "pmis/contracts/openapi.yaml: 2152 paths, 2701 operations, 5.38 MB",
         "documentation" : { },
         "id" : "39",
         "name" : "OpenAPI Contract",
