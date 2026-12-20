@@ -9,6 +9,11 @@ info:
     - 0.15.12433 (2026-12-19): scheduled archiving outlet (migration 12433, mirror `db/sql/12433_archive_scheduled_run.sql`). Additive. `ArchivePolicy` and `ArchivePolicySave` gain `schedule_enabled` and `schedule_hour`; an enabled, scheduled policy runs once a day at or after its hour from the existing backup scheduler tick through the same archiving core, floors, legal hold and batches as the manual run, with the outcome in `last_run` and the system log. `ArchiveRunResult` gains `trigger` and `ok`. Migration reservations for 12322 and 12422 recorded.
     - 0.15.12430 (2026-12-19): archiving/retention policies (migration 12430, mirror `db/sql/12430_archive_retention.sql`). Additive. `GET /settings/backup/archiving`, `PUT /settings/backup/archiving/{domain}`, `POST /settings/backup/archiving/{domain}/test` (dry run), `POST /settings/backup/archiving/{domain}/run`, `POST /settings/backup/archiving/{domain}/reset` for domains notifications, mail and audit; admin.settings, reason, If-Match and audit on writes; a legal hold stops every run; the audit domain is archive-only here. Schemas `ArchivePolicy`, `ArchivePolicySave`, `ArchiveDryRun`, `ArchiveRunResult`.
     - 0.15.12422 (2026-12-19): backup/storage activation contract (migrations 12322 storage S3 settings and 12422 backup activation, mirrors `db/sql/12322_storage_s3_settings.sql` and `db/sql/12422_backup_activation.sql`). Additive. The ten Settings routes are now in the contract: `GET /settings/backup`, `GET`/`PUT /settings/backup/activation`, `POST /settings/backup/activation/test`, `POST /settings/backup/activation/run`, `POST /settings/backup/restore/test`, `POST /settings/backup/restore/run`, `GET`/`PUT /settings/storage`, `POST /settings/storage/test`, with schemas `BackupSettings`, `BackupActivation`, `BackupActivationSave`, `BackupActivationTest`, `BackupConnectionTest`, `ScratchDatabaseCapability`, `BackupRunResult`, `RestoreTestResult`, `RestoreRunResult`, `StorageSettings`, `StorageSettingsSave`, `StorageSettingsTest`, `ConnectionTestResult`, `ReasonInput`, `BackupJobRun` and `SettingsActor`. Secrets are sealed and write-only, never returned. `BackupSettings.base.last_success` is the one unified last-successful-backup source (`backup_last_success()`: the newest of the server scripts' backup and a successful Settings activation backup, named by `source`), shared with the sales-readiness status and the `backup_missing` alert; the data-reset precondition stays on the server-scripts row alone. The backup/restore tests report the scratch-database capability (`CREATEDB`, granted by the installer) read-only, and the restore drill restores into an isolated scratch database that is counted and dropped, never the live database.
+  version: 0.15.12417
+  summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
+  description: |
+    - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
+    - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
     - 0.15.99986 (2026-12-20): Microsoft Teams Graph completion (migration 99986, mirror db/sql/99986_teams_graph_complete.sql). Additive, off by default, admin-activated. Config gains graph_enabled, tenant_id, client_id, organizer_upn, team_id, channel_id, cloud (global/us_gov/china), timezone and the auto-create/sync/post/record/lobby switches; the secret envelope gains client_secret (sealed by the Connect framework vault 9991, never returned). OAuth client-credentials; POST /settings/integrations/external/teams/test-connection (recorded), POST .../teams/dispatch, GET .../teams/meetings/{id}, POST .../teams/meetings/{id}/create|update|cancel|sync (idempotent link, invitees from participants, recording/transcript/attendance sync). Decision and meeting triggers queue Teams events and write the general integration outbox. Tables teams_meeting_links, teams_connection_tests; guarded, RLS definer-only, data-reset KEEP.
     - 0.15.9908 (2026-12-12, R1-4): drill-down and per-user report layouts (migration 10101, mirror `db/sql/10101_report_drill_layouts.sql`). Additive. `GET /exports/drill/{kind}/{id}` resolves a report row target to {kind, id, path, title, summary, trail} and re-checks the caller's grants on open (the module view grant and the region); a target the caller may no longer read is refused, never leaked. Kinds: a register key (a current register record), `site`, `portfolio`, `programme`, `project` (the PMO hierarchy, only when their tables have landed), `risk` (the `risks` register when it exists, else `pmo_risks`) and `cost` (the `cost_items` register when it exists, else `pmo_cost_items`); a kind whose backing content has not landed answers 404 with the dependency named. The trail is the live ancestry (register -> record, site -> project -> portfolio), each step a drill-down of its own. `GET`/`PUT`/`DELETE /exports/layouts/by-key/{report_key}` keep the caller's layout for a report (`view:<screen>:<id>`, `src_<register>`, `pack:<name>`, `pmo_<family>`): {columns: [{code, width 40..600}] in order, print_columns: [...] or null for print-like-screen} — the order is the array order (no drag-and-drop; the panel orders with buttons, so every ordering has a keyboard alternative), and the print columns are the separate print/A4 layout. Layouts are per-user view state, KEEP in the data reset like saved views. No permission key, role or grant change beyond the new table and functions.
     - 0.15.99989 (2026-12-19): Google Meet connector (migration 99989, mirror `db/sql/99989_google_meet.sql`). Additive, off by default. Kind `google_meet` joins GET/PUT /settings/integrations/external (config client_id, calendar_id, organizer_email, timezone, send_updates; sealed secret envelope {client_secret, refresh_token}, never returned; enabling names every missing field). POST /settings/integrations/external/google-meet/test-connection records the test; POST .../google-meet/meetings/{id}/create|update|cancel creates a real Meet conference through Google Calendar API conferenceData (hangoutsMeet) and writes provider/join_url on the Connect meeting, or records failed with no link; GET .../google-meet/meetings/{id} reads the link. Tables google_meet_meeting_links, google_meet_connection_tests; guarded, forced RLS, data-reset KEEP.
@@ -326,6 +331,7 @@ info:
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
+    - 0.15.997 (2026-11-29): the Site Hub (migration 0997, mirror `db/sql/997_site_hub_defaults.sql`). Additive. `ui.features` gains the section `site_hub` `{pinned: 0 to 6 (default 2), scopes: [Site Master menu keys, at most 20], default_scopes: [keys, at most 20], hidden_cols: [Master column numbers, at most 400], names: [{key, en, ar}]}` (Settings > Screens > Interface); `names` holds the display names of the Hub (`hub`, never deletable) and its sub-menus (Dismantle seventh and last) in the {key, en, ar} owner format of siteMasterMenus; an admin may rename any row, delete a sub-menu row and add a custom row with a new key (at most 20 rows), en/ar 1 to 60 characters and unique in each language. The Hub reads the existing `GET /site-master/master/rows`; no new path and no permission change.
 
     - 0.15.1601 (2026-12-01): R7 add-on (migration 1601, mirror `db/sql/1601_outbound_more_kinds_2.sql`). Additive. A webhook or email destination may also list the notification kinds team_safety_cert, alert_rule, snag_raised, snag_closed, risk_raised, risk_changed. Nothing is sent until a destination lists one. No other operation changes.
     - 0.15.1575 (2026-12-01): R7 outbound event kinds (migration 1575, mirror `db/sql/1575_outbound_more_kinds.sql`). Additive. A webhook or email destination may also list the notification kinds sla_not_started, sla_missing_attachment, sla_escalation, sla_near_max, sla_exceeded, sla_record_breach, sla_record_warning, sla_record_overdue, sla_task_warning, sla_task_overdue, due_date, expiry_radar. Nothing is sent until a destination lists one. No other operation changes.
@@ -31778,6 +31784,48 @@ paths:
               schema: { $ref: '#/components/schemas/SiteMasterSections' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /site-master/structure-review:
+    get:
+      tags: [settings]
+      operationId: listSiteHubStructureReview
+      summary: The pending Site Hub structure review queue (0.15.12417, migration 9911)
+      description: |
+        0.15.12417. The Master columns that do not match the system definition (added outside the system template at any order, inactive, or carrying a section outside the Site Hub menus) and the orphan template assignments the migration kept, exactly as they are with their values. Only a user who may edit the settings (`admin.settings` edit, checked in the database) reads the queue.
+      x-db-path: site_hub_structure_review_json
+      responses:
+        '200':
+          description: The pending queue rows.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteHubStructureReviewQueue' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /site-master/structure-review/{id}/decision:
+    post:
+      tags: [settings]
+      operationId: decideSiteHubStructureReview
+      summary: Decide one Site Hub structure review row (0.15.12417, migration 9911)
+      description: |
+        0.15.12417. Only a user who may edit the settings (`admin.settings` edit, checked in the database), with a step-up and a mandatory note. `accept_system` adopts the structure as the system definition: a Master column returns to `structure_origin` `system`, every pending reason of the column decided together. `keep_review` leaves `structure_origin` `review`. The decision is documented on the queue row (`decided_by`, `decided_at`, `decide_note`) and in one audit row; no value or assignment is deleted and nothing is regenerated from a file. A row already decided answers 409 `invalid_transition`.
+      x-db-path: site_hub_structure_review_decide
+      parameters:
+        - { name: id, in: path, required: true, description: 'The queue row id.', schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteHubStructureReviewDecisionRequest' }
+      responses:
+        '200':
+          description: The decided row, with the structure origin of its Master column.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteHubStructureReviewDecision' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /site-master/{menu}/rows:
     x-deprecated-alias: /site360/{menu}/rows
     get:
@@ -31790,6 +31838,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/FilterTree'
         - { name: menu, in: path, required: true, description: 'The Site Master menu.', schema: { type: string, enum: [master, design_acq, sow, cw, te, hoto, dismantle, om] } }
+        - { name: project_id, in: query, required: false, description: 'Project perspective: one project the caller is authorized for (portfolio membership, pmo_member_project_ids; a System Admin any). Rows, total, filtered, search (pasted codes answer not found outside the scope), sort and cells are fenced to that project inside the base condition, before counting; unassigned sites (project_id IS NULL) never appear. Absent is the authorized general (PMO) perspective: every authorized project plus unassigned sites, still inside the sites view regions and each register/region permission; omitting it never means every project. A project outside membership answers 404 like a project that does not exist; a malformed value 422.', schema: { type: string, format: uuid } }
         - $ref: '#/components/parameters/SiteSearch'
         - { name: site_code, in: query, required: false, description: 'Site IDs, comma-separated (multi Site ID search, exact match).', schema: { type: string, maxLength: 4000 } }
         - { name: region_id, in: query, required: false, description: 'Region numbers 1 to 7, comma-separated.', schema: { type: string, maxLength: 40 } }
@@ -31818,6 +31867,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /site-master/sites/{site_id}/sources:
     x-deprecated-alias: /site360/sites/{site_id}/sources
@@ -31836,6 +31886,7 @@ paths:
       parameters:
         - { name: site_id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: menu, in: query, required: false, description: 'Limit the cells to the columns of one Site Master menu.', schema: { $ref: '#/components/schemas/SiteMasterMenu' } }
+        - { name: project_id, in: query, required: false, description: 'The same project perspective as the rows: the site must be inside the authorized scope (that project, or the authorized general perspective when absent), else the same 404 as a site that does not exist. Context only, never trusted.', schema: { type: string, format: uuid } }
       responses:
         '200':
           description: The cells of the site.
@@ -33879,6 +33930,41 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc/project-copy/approve:
+    post:
+      operationId: approvePlcProjectCopy
+      summary: Approve the PLC project copy and store its pinned Site Hub definition (0.15.12416, carrier #1156).
+      description: The preview body plus reason. The Site Hub definition is read server-side from the live ui.features site_hub names with its version, pinned into the frozen copy and stored (definition, version, fingerprint) through plc_site_hub_pin_approve, which re-reads the definition and refuses a stale pin and a list stage_code that is not a stage of the approved copy. Needs admin.settings edit; the creator/submitter cannot approve; approval is not activation. Publishing a newer definition afterwards changes the live lists only.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [project_id, created_by, template, customisation, material_reasons, settings, submitted_by, submitted_at, reason]
+              properties:
+                project_id: {type: string, format: uuid}
+                created_by: {type: string, format: uuid}
+                template: {type: object, additionalProperties: true}
+                copy_stages: {type: array, items: {type: object, additionalProperties: true}}
+                customisation: {type: object, additionalProperties: true}
+                material_reasons: {type: object, additionalProperties: {type: string}}
+                settings: {type: array, items: {type: object, additionalProperties: true}}
+                submitted_by: {type: string, format: uuid}
+                submitted_at: {type: string}
+                migration: {type: object, additionalProperties: true}
+                scope_units: {type: array, items: {type: object, additionalProperties: true}}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The approved copy with its stored Site Hub pin (stored_pin and site_hub_pin); activated is false.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /pmo/plc/automation:
     get:
       operationId: getPlcAutomation
@@ -33966,6 +34052,64 @@ paths:
           content: {application/json: {schema: {type: object, additionalProperties: true}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc/site-hub/automation/plan:
+    post:
+      operationId: planSiteHubAutomation
+      summary: Plan Site Hub automation generation (decision 450, item 9662, slice 3).
+      description: Compute-only generation guard over the existing engines (PLC in pmo-path, WBS/Sequence in pmo-wbs, automation-flows with automation_emit_event, launch waves register). No generation while the automation or its flow is disabled, before project activation, site/wave joined to the plan and the plan gate; no closed/cancelled package; no site moved without approval. With plan_id the blockers are read live from the database guard, including automation_disabled and flow_disabled. Opening, renaming or reordering the sub-menu list emits no event. Writes nothing.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                plan_id: {type: string, format: uuid}
+                action: {type: string, enum: [open_list, rename_list, reorder_list, source_write, generation]}
+                automationEnabled: {type: boolean}
+                flowEnabled: {type: boolean}
+                projectActivated: {type: boolean}
+                siteOrWaveJoinedToPlan: {type: boolean}
+                gatePassed: {type: boolean}
+                packageClosedOrCancelled: {type: boolean}
+                siteMoved: {type: boolean}
+                siteMoveApproved: {type: boolean}
+      responses:
+        '200':
+          description: The generation decision with its blockers.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc/site-hub/automation/source-event:
+    post:
+      operationId: emitSiteHubSourceEvent
+      summary: Emit or retry the one Site Hub source-write event (decision 450, item 9662, slice 3).
+      description: Admin only. List actions (open/rename/reorder) emit nothing. A source write is read back from register_records and emitted once through the existing automation_emit_event intake with a deterministic dedupe key that excludes the event type; no event type is accepted from the caller (sending one is a 422), so one saved write can never be issued as both created and updated. A repeat duplicates nothing, a disabled automation/flow prevents firing, and a consumer failure stays in the existing fire log/outbox for a retry that delivers once.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action]
+              properties:
+                action: {type: string, enum: [open_list, rename_list, reorder_list, source_write]}
+                record_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Whether an event was emitted, with its dedupe key and the intake result.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /pmo/plc/relations:
     get:
@@ -66312,6 +66456,7 @@ components:
         note: { type: [string, 'null'], description: 'The rule of the column (source_note).' }
         value: { type: [string, 'null'], description: 'The value shown in the grid; null when there is none or when hidden.' }
         hidden: { type: boolean, description: 'True when the caller may not see the value (register module view or a field rule): no value, no id.' }
+        broken: { type: boolean, description: 'True when the named source record, task or baseline is gone or unreadable: the value is masked, no id is sent and no other source is substituted.' }
         origin:
           type: [string, 'null']
           description: 'How the value got in: an approved register record, a register record not yet approved, the workflow (task approval path), the historical Master import, a manual or admin entry (site field, admin override, custom field), or a formula. Null without a value.'
@@ -66385,6 +66530,45 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/SiteMasterMenuItem' } }
         can_move: { type: boolean, description: 'True for a System Admin.' }
+    SiteHubStructureReviewItem:
+      type: object
+      additionalProperties: false
+      required: [id, subject_kind, subject_key, master_ord, letter, header, reason, detail, status, created_at]
+      description: 0.15.12417. One pending row of the Site Hub structure review queue (migration 9911), kept exactly as it is with its values.
+      properties:
+        id: { type: string, format: uuid }
+        subject_kind: { type: string, enum: [master_column, template_task_field, template_part] }
+        subject_key: { type: [string, 'null'], description: 'The template task field id, or template_id:register_key of a part; null for a Master column.' }
+        master_ord: { type: [integer, 'null'], minimum: 1, maximum: 1000, description: 'The Master column order; null for an orphan assignment.' }
+        letter: { type: string, description: 'The Master letter, the orphan master_col, or the missing register key.' }
+        header: { type: string, description: 'The column header, the field label, or the sheet name.' }
+        reason: { type: string, enum: [added_outside_system_template, inactive_column, unknown_section, orphan_assignment] }
+        detail: { type: object, additionalProperties: true, description: 'What was recorded when the row was queued (is_added, sections, owner, or the assignment).' }
+        status: { type: string, enum: [pending, resolved, dismissed] }
+        created_at: { type: string, format: date-time }
+    SiteHubStructureReviewQueue:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SiteHubStructureReviewItem' } }
+    SiteHubStructureReviewDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [decision, note]
+      properties:
+        decision: { type: string, enum: [accept_system, keep_review], description: 'accept_system returns structure_origin to system; keep_review leaves it review.' }
+        note: { type: string, minLength: 3, maxLength: 1000 }
+    SiteHubStructureReviewDecision:
+      allOf:
+        - { $ref: '#/components/schemas/SiteHubStructureReviewItem' }
+        - type: object
+          required: [decided_by, decided_at, decide_note, structure_origin]
+          properties:
+            decided_by: { type: [string, 'null'], format: uuid }
+            decided_at: { type: [string, 'null'], format: date-time }
+            decide_note: { type: [string, 'null'] }
+            structure_origin: { type: [string, 'null'], enum: [system, review, null], description: 'The Master column origin after the decision; null for an orphan assignment.' }
     SiteMasterColumnSectionsRequest:
       type: object
       additionalProperties: false
@@ -66585,6 +66769,29 @@ components:
         menu: { $ref: '#/components/schemas/SiteMasterMenuItem' }
         total: { type: integer, minimum: 0, description: 'Sites the caller may see.' }
         filtered: { type: integer, minimum: 0, description: 'Sites that match the filters.' }
+        assignment_status: { type: string, enum: [none], description: 'Present only in the no-assignment zero state (Site Hub slice 1): the caller holds no active assignment (an ended or not-yet-started one does not count) and is not a System Admin, so total, filtered and rows are all zero and no rows query ran.' }
+        site_hub_pin:
+          description: 'The project copy pinned Site Hub list definition (slice 1, stored at approval by 0.15.12416), when the rows are read in a pinned project perspective; null or absent reads the live definition. Publishing a newer definition never changes a pinned project.'
+          type: ['object', 'null']
+          additionalProperties: false
+          required: [definition_version, lists, fingerprint]
+          properties:
+            definition_version: { type: integer, minimum: 0, description: 'The ui.features version the lists came from; 0 is the seeded definition.' }
+            lists:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [key, en, ar]
+                properties:
+                  key: { type: string }
+                  en: { type: string }
+                  ar: { type: string }
+                  register_key: { type: string }
+                  field_codes: { type: array, items: { type: string } }
+                  stage_code: { type: string }
+                  package_code: { type: string }
+            fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' }
         search: { $ref: '#/components/schemas/PastedSearch' }
         offset: { type: integer, minimum: 0 }
         limit: { type: integer, minimum: 1, maximum: 200 }
@@ -66602,6 +66809,19 @@ components:
                 type: object
                 description: 'Master value of each column of the menu, keyed by the column order (ord) as a string; null when the column has no source yet.'
                 additionalProperties: { type: [string, 'null'] }
+              sources:
+                type: object
+                description: 'The original source of each linked value of the row, keyed by ord: the register record (/registers/{register_key}?record={record_id}), the task (on the site page), the baseline version, or the site itself. A value hidden by the register view in the site region, a hidden field rule or a broken relation has no entry and a null value; a formula has no entry.'
+                additionalProperties:
+                  type: object
+                  additionalProperties: false
+                  required: [kind]
+                  properties:
+                    kind: { $ref: '#/components/schemas/SiteMasterSourceKind' }
+                    register_key: { type: string }
+                    record_id: { type: string, format: uuid }
+                    task_id: { type: string, format: uuid }
+                    baseline_version: { type: integer }
               cells:
                 type: object
                 description: 'Task-backed columns only (0.15.21 item 3), keyed by ord. Edit a cell with PATCH /tasks/{task_id} (If-Match the version; body planned_date, actual_date or actual_start, or values with the key). A locked or N/A task, or a task that is not the only source of its column, is read-only (editable false).'
@@ -74143,6 +74363,42 @@ components:
       additionalProperties: false
       properties:
         recent_max: { type: integer, minimum: 1, maximum: 50 }
+    UiSiteHub:
+      type: object
+      description: '0.15.997 (migration 0997), list identifiers 0.15.12414 (migration 12414). The Site Hub lists, defined in Settings > Registers > Site Hub alone (one table of full site data with a scope filter): `pinned` columns (0 to 6), the `scopes` order of the scope filter, the `default_scopes` on when nobody chose (empty = all), the Master column numbers hidden in the Hub and `names`, the standard lists (Dismantle seventh and last) and admin-added additional lists of the Hub (never deletable), each a {key, en, ar} row in the owner format of siteMasterMenus, en/ar 1 to 60 characters and unique in each language, optionally bound by `register_key` and `field_codes` from the one register catalogue, a PLC `stage_code` (#3916) and a WBS `package_code` (#3873). A project copy pinned at approval keeps its definition version; a personal scope preference never edits the definition.'
+      additionalProperties: false
+      properties:
+        pinned: { type: integer, minimum: 0, maximum: 6 }
+        scopes:
+          type: array
+          maxItems: 20
+          items: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$' }
+        default_scopes:
+          type: array
+          maxItems: 20
+          items: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$' }
+        hidden_cols:
+          type: array
+          maxItems: 400
+          items: { type: integer, minimum: 0, maximum: 9999 }
+        names:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, en, ar]
+            properties:
+              key: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$' }
+              en: { type: string, minLength: 1, maxLength: 60 }
+              ar: { type: string, minLength: 1, maxLength: 60 }
+              register_key: { type: string, pattern: '^[a-z][a-z0-9_]{0,60}$' }
+              field_codes:
+                type: array
+                maxItems: 100
+                items: { type: string, pattern: '^[a-z][a-z0-9_]{0,60}$' }
+              stage_code: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$' }
+              package_code: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$' }
     UiCharts:
       type: object
       description: '0.15.849 (B-025). The colour row of the timeline bars (Settings > Screens > Interface), 4 to 12 hex colours; the row repeats when a timeline has more rows than colours.'
@@ -74559,6 +74815,7 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
+        site_hub: { $ref: '#/components/schemas/UiSiteHub' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
@@ -74598,6 +74855,7 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
+        site_hub: { $ref: '#/components/schemas/UiSiteHub' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
