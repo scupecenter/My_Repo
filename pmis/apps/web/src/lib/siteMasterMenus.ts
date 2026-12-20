@@ -102,6 +102,25 @@ export function isSiteHubBuiltin(key: string): boolean {
 }
 
 /**
+ * The columns of the chosen Hub scopes, in the order the scopes were chosen: the full authorized view (no scope
+ * chosen) is every Master column; each built-in menu is a partial perspective of the same records/tasks (its own
+ * section columns only); an admin-added custom row has no section, so it contributes NO column - fail closed,
+ * never every column. Presentation only: the server masks each value by its source permission in the site region.
+ */
+export function siteHubScopeColumns<T extends { ord: number }>(
+  menus: readonly { key: string; columns: readonly T[] }[],
+  chosen: readonly string[],
+  hidden: ReadonlySet<number>,
+): T[] {
+  const seen = new Set<number>();
+  const out: T[] = [];
+  const add = (cs: readonly T[]) => { for (const c of cs) if (!seen.has(c.ord) && !hidden.has(c.ord)) { seen.add(c.ord); out.push(c); } };
+  if (!chosen.length) add(menus.find((m) => m.key === 'master')?.columns ?? []);
+  else for (const k of chosen) if (isSiteHubBuiltin(k)) add(menus.find((m) => m.key === k)?.columns ?? []);
+  return out;
+}
+
+/**
  * PLAN14-08 settings catalogue for the Site Hub section of `ui.features` (Settings > Registers > Site Hub, the one definition place):
  * every option declares its owner, scope, its actual reader and the effect of disabling/removing it.
  * Dismantle is a sub-menu inside the project Site Hub like CW/TE — never a PMO register of its own.

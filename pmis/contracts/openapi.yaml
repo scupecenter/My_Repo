@@ -30285,6 +30285,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/FilterTree'
         - { name: menu, in: path, required: true, description: 'The Site Master menu.', schema: { type: string, enum: [master, design_acq, sow, cw, te, hoto, dismantle, om] } }
+        - { name: project_id, in: query, required: false, description: 'Project perspective: one project the caller is authorized for (portfolio membership, pmo_member_project_ids; a System Admin any). Rows, total, filtered, search (pasted codes answer not found outside the scope), sort and cells are fenced to that project inside the base condition, before counting; unassigned sites (project_id IS NULL) never appear. Absent is the authorized general (PMO) perspective: every authorized project plus unassigned sites, still inside the sites view regions and each register/region permission; omitting it never means every project. A project outside membership answers 404 like a project that does not exist; a malformed value 422.', schema: { type: string, format: uuid } }
         - $ref: '#/components/parameters/SiteSearch'
         - { name: site_code, in: query, required: false, description: 'Site IDs, comma-separated (multi Site ID search, exact match).', schema: { type: string, maxLength: 4000 } }
         - { name: region_id, in: query, required: false, description: 'Region numbers 1 to 7, comma-separated.', schema: { type: string, maxLength: 40 } }
@@ -30313,6 +30314,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /site-master/sites/{site_id}/sources:
     x-deprecated-alias: /site360/sites/{site_id}/sources
@@ -30331,6 +30333,7 @@ paths:
       parameters:
         - { name: site_id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: menu, in: query, required: false, description: 'Limit the cells to the columns of one Site Master menu.', schema: { $ref: '#/components/schemas/SiteMasterMenu' } }
+        - { name: project_id, in: query, required: false, description: 'The same project perspective as the rows: the site must be inside the authorized scope (that project, or the authorized general perspective when absent), else the same 404 as a site that does not exist. Context only, never trusted.', schema: { type: string, format: uuid } }
       responses:
         '200':
           description: The cells of the site.
@@ -64050,6 +64053,7 @@ components:
         note: { type: [string, 'null'], description: 'The rule of the column (source_note).' }
         value: { type: [string, 'null'], description: 'The value shown in the grid; null when there is none or when hidden.' }
         hidden: { type: boolean, description: 'True when the caller may not see the value (register module view or a field rule): no value, no id.' }
+        broken: { type: boolean, description: 'True when the named source record, task or baseline is gone or unreadable: the value is masked, no id is sent and no other source is substituted.' }
         origin:
           type: [string, 'null']
           description: 'How the value got in: an approved register record, a register record not yet approved, the workflow (task approval path), the historical Master import, a manual or admin entry (site field, admin override, custom field), or a formula. Null without a value.'
@@ -64362,6 +64366,19 @@ components:
                 type: object
                 description: 'Master value of each column of the menu, keyed by the column order (ord) as a string; null when the column has no source yet.'
                 additionalProperties: { type: [string, 'null'] }
+              sources:
+                type: object
+                description: 'The original source of each linked value of the row, keyed by ord: the register record (/registers/{register_key}?record={record_id}), the task (on the site page), the baseline version, or the site itself. A value hidden by the register view in the site region, a hidden field rule or a broken relation has no entry and a null value; a formula has no entry.'
+                additionalProperties:
+                  type: object
+                  additionalProperties: false
+                  required: [kind]
+                  properties:
+                    kind: { $ref: '#/components/schemas/SiteMasterSourceKind' }
+                    register_key: { type: string }
+                    record_id: { type: string, format: uuid }
+                    task_id: { type: string, format: uuid }
+                    baseline_version: { type: integer }
               cells:
                 type: object
                 description: 'Task-backed columns only (0.15.21 item 3), keyed by ord. Edit a cell with PATCH /tasks/{task_id} (If-Match the version; body planned_date, actual_date or actual_start, or values with the key). A locked or N/A task, or a task that is not the only source of its column, is read-only (editable false).'

@@ -1,10 +1,10 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { SiteHub } from './SiteHub';
 import { SiteHubEditor } from './SiteHubEditor';
-import { pinSiteHubDefinition, resolveSiteHubLists, resolveSiteHubPersonalScope, SITE_HUB_NAMES, SITE_HUB_SETTINGS_CATALOGUE, SITE_MASTER_SUBMENUS, siteHubListKind } from '@/lib/siteMasterMenus';
+import { pinSiteHubDefinition, resolveSiteHubLists, resolveSiteHubPersonalScope, SITE_HUB_NAMES, SITE_HUB_SETTINGS_CATALOGUE, SITE_MASTER_SUBMENUS, siteHubListKind, siteHubScopeColumns } from '@/lib/siteMasterMenus';
 
 describe('Site Hub (0997)', () => {
   it('shows one table, the scope filter picks the columns in the order chosen, and none chosen shows all', async () => {
@@ -99,5 +99,55 @@ describe('Site Hub slice 1: lists defined in Registers with identifiers', () => 
     }));
     expect(screen.getByTestId('ui-site-hub-register-cw')).toBeInTheDocument();
     expect(screen.getByTestId('ui-site-hub-package-cw')).toBeInTheDocument();
+  });
+});
+
+
+describe('Site Hub perspectives (slice 2): partial menus, original source links, source-permission edit', () => {
+  const menus = [
+    { key: 'master', columns: [{ ord: 2 }, { ord: 33 }, { ord: 78 }, { ord: 170 }] },
+    { key: 'cw', columns: [{ ord: 2 }, { ord: 33 }] },
+    { key: 'te', columns: [{ ord: 2 }, { ord: 78 }] },
+    { key: 'dismantle', columns: [{ ord: 2 }, { ord: 170 }] },
+  ];
+  it('no scope is the full view, each menu is partial, and a custom key without a section shows no column (never all)', () => {
+    expect(siteHubScopeColumns(menus, [], new Set()).map((c) => c.ord)).toEqual([2, 33, 78, 170]);
+    expect(siteHubScopeColumns(menus, ['cw'], new Set()).map((c) => c.ord)).toEqual([2, 33]);
+    expect(siteHubScopeColumns(menus, ['te', 'cw'], new Set()).map((c) => c.ord)).toEqual([2, 78, 33]);
+    expect(siteHubScopeColumns(menus, ['custom_1'], new Set())).toEqual([]);
+    expect(siteHubScopeColumns(menus, ['custom_1', 'cw'], new Set()).map((c) => c.ord)).toEqual([2, 33]);
+    expect(siteHubScopeColumns(menus, ['unknown_key'], new Set())).toEqual([]);
+  });
+  it('a linked value links to its original record and an editable task cell writes through the task door', async () => {
+    await signIn('pm');
+    renderApp(<SiteHub />, { route: '/sites?layout=hub&scope=te' });
+    // TE Access Date (78) is register-sourced in the mock rows: the value itself is the original-record link,
+    // unless the same cell is task-editable for this caller, in which case the editor is the write door
+    const row = await screen.findByTestId('site-hub-row-S360-001', undefined, { timeout: 5000 });
+    expect(row).toBeInTheDocument();
+    const edit = screen.queryByTestId('site-hub-edit-S360-001-78');
+    const link = screen.queryByTestId('site-hub-source-S360-001-78');
+    expect(edit ?? link).not.toBeNull();
+    if (edit) {
+      fireEvent.change(edit, { target: { value: '2026-03-11' } });
+      fireEvent.blur(edit);
+      await waitFor(() => expect(screen.queryByTestId('site-hub-edit-S360-001-78-failed')).not.toBeInTheDocument());
+    } else {
+      expect(link).toHaveAttribute('href', '/registers/permits_hse?record=b0000000-0000-4000-8000-000000000078');
+    }
+    // the locked third site is read-only: no editor for its cell
+    expect(screen.queryByTestId('site-hub-edit-S360-003-78')).not.toBeInTheDocument();
+  });
+});
+
+describe('Site Hub project perspective (slice 2b)', () => {
+  it('carries project_id in the site link of a project perspective, and not in the general perspective', async () => {
+    await signIn('pm');
+    const projectId = '11111111-1111-4111-8111-111111111111';
+    renderApp(<SiteHub projectId={projectId} />, { route: '/sites?layout=hub' });
+    const row = await screen.findByTestId('site-hub-row-S360-001', undefined, { timeout: 5000 });
+    const link = row.querySelector(`a[href*="project_id=${projectId}"]`);
+    expect(link).not.toBeNull();
+    expect(link?.getAttribute('href')).toMatch(new RegExp(`^/sites/[^?]+\\?project_id=${projectId}$`));
   });
 });

@@ -46317,6 +46317,8 @@ export interface components {
             value: string | null;
             /** @description True when the caller may not see the value (register module view or a field rule): no value, no id. */
             hidden: boolean;
+            /** @description True when the named source record, task or baseline is gone or unreadable: the value is masked, no id is sent and no other source is substituted. */
+            broken?: boolean;
             /**
              * @description How the value got in: an approved register record, a register record not yet approved, the workflow (task approval path), the historical Master import, a manual or admin entry (site field, admin override, custom field), or a formula. Null without a value.
              * @enum {string|null}
@@ -46577,6 +46579,18 @@ export interface components {
                 /** @description Master value of each column of the menu, keyed by the column order (ord) as a string; null when the column has no source yet. */
                 values: {
                     [key: string]: string | null;
+                };
+                /** @description The original source of each linked value of the row, keyed by ord: the register record (/registers/{register_key}?record={record_id}), the task (on the site page), the baseline version, or the site itself. A value hidden by the register view in the site region, a hidden field rule or a broken relation has no entry and a null value; a formula has no entry. */
+                sources?: {
+                    [key: string]: {
+                        kind: components["schemas"]["SiteMasterSourceKind"];
+                        register_key?: string;
+                        /** Format: uuid */
+                        record_id?: string;
+                        /** Format: uuid */
+                        task_id?: string;
+                        baseline_version?: number;
+                    };
                 };
                 /** @description Task-backed columns only (0.15.21 item 3), keyed by ord. Edit a cell with PATCH /tasks/{task_id} (If-Match the version; body planned_date, actual_date or actual_start, or values with the key). A locked or N/A task, or a task that is not the only source of its column, is read-only (editable false). */
                 cells: {
@@ -110640,6 +110654,8 @@ export interface operations {
                 filter?: components["parameters"]["FilterTree"];
                 /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
                 q?: components["parameters"]["SiteSearch"];
+                /** @description Project perspective: one project the caller is authorized for (portfolio membership, pmo_member_project_ids; a System Admin any). Rows, total, filtered, search (pasted codes answer not found outside the scope), sort and cells are fenced to that project inside the base condition, before counting; unassigned sites (project_id IS NULL) never appear. Absent is the authorized general (PMO) perspective: every authorized project plus unassigned sites, still inside the sites view regions and each register/region permission; omitting it never means every project. A project outside membership answers 404 like a project that does not exist; a malformed value 422. */
+                project_id?: string;
                 /** @description Site IDs, comma-separated (multi Site ID search, exact match). */
                 site_code?: string;
                 /** @description Region numbers 1 to 7, comma-separated. */
@@ -110693,6 +110709,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -110701,6 +110718,8 @@ export interface operations {
             query?: {
                 /** @description Limit the cells to the columns of one Site Master menu. */
                 menu?: components["schemas"]["SiteMasterMenu"];
+                /** @description The same project perspective as the rows: the site must be inside the authorized scope (that project, or the authorized general perspective when absent), else the same 404 as a site that does not exist. Context only, never trusted. */
+                project_id?: string;
             };
             header?: never;
             path: {

@@ -15453,7 +15453,10 @@
     "all": "All columns",
     "back": "Back to the Site list",
     "empty": "No sites match.",
-    "no_assignment": "You have no project assignment, so nothing is shown here: {{count}} sites."
+    "no_assignment": "You have no project assignment, so nothing is shown here: {{count}} sites.",
+    "custom_empty": "This menu has no section of its own, so it shows no columns.",
+    "edit": "Edit the original task value",
+    "save_failed": "The save was refused by the source; nothing was written."
   },
   "ui": {
     "draft_found": "A draft of what you typed here was kept.",

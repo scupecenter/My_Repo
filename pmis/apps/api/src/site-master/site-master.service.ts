@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { ProblemException } from '../common/problem';
-import { parseSiteSearch, pastedSearchResult, siteScope, siteSearchCond, type PastedSearchDto } from '../common/site-search';
+import { parseSiteSearch, pastedSearchResult, siteProjectCond, siteScope, siteSearchCond, type PastedSearchDto } from '../common/site-search';
 import { parse } from '../common/zod';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
@@ -79,6 +79,9 @@ export class SiteMasterService {
       };
     }
     const regs = await this.access.requireRegions('sites', 'view');
+    // Project perspective (slice 2b): project_id names one authorized project (404 outside membership, 422 malformed);
+    // absent is the authorized general perspective. The scope enters `base` below, before both counters.
+    const scope = await this.access.projectScope(auth, projectIdParam(q));
     const offset = intParam(q, 'offset', 0, 1_000_000, 0);
     const limit = intParam(q, 'limit', 1, 200, 50);
     const dir = oneOf(q, 'dir', ['asc', 'desc'], 'asc');
@@ -102,15 +105,24 @@ export class SiteMasterService {
     if (ordSort) {
       const allKeys = (await this.db.tx.$queryRaw<{ register_key: string }[]>(Prisma.sql`SELECT register_key FROM register_definitions`)).map((r) => r.register_key);
       const vis = await this.registerVisibility(auth, allKeys);
-      const visibleKeys = allKeys.filter((k) => vis.get(k) === true);
+      // B3 tuple scope: a register value counts for the sort only in a region where the caller holds that register's view;
+      // holding the view in another region (or sites view here) never widens it (Site Hub slice 2: no menu permission, no leak).
+      const regConds = allKeys.flatMap((k) => {
+        const r = vis.get(k);
+        if (r === null) return [Prisma.sql`(v.register_key = ${k})`];
+        return r?.length ? [Prisma.sql`(v.register_key = ${k} AND s.region_id = ANY(${r}::int[]))`] : [];
+      });
       const hiddenOrds = [...(await this.hiddenCustomFieldOrds(auth))];
       sortJoin = Prisma.sql`LEFT JOIN LATERAL (SELECT v.value FROM site_master_values v WHERE v.site_id = s.id AND v.ord = ${Number(ordSort[1])}
-        AND (v.register_key IS NULL OR v.register_key = ANY(${visibleKeys}::text[]))
+        AND (v.register_key IS NULL ${regConds.length ? Prisma.sql`OR ${Prisma.join(regConds, ' OR ')}` : Prisma.empty})
         AND NOT (v.src_kind = 'custom_field' AND v.ord = ANY(${hiddenOrds}::int[]))) sv ON true`;
     }
 
     const where: Prisma.Sql[] = [Prisma.sql`s.is_active`];
     if (regs !== null) where.push(Prisma.sql`s.region_id = ANY(${regs}::int[])`);
+    // The project fence is part of `base` itself, before total/filtered are counted: rows, counts, search, the
+    // advanced filter, the sort and the edit cells all inherit it, so none of them can leak another project.
+    where.push(siteProjectCond(scope));
     const base = Prisma.sql`${Prisma.join(where, ' AND ')}`;
     const filters: Prisma.Sql[] = [];
     // W8 item 5 (0.15.68): the search box: one token = contains on Site ID, Site Owner ID and name; a pasted list = exact Site ID or Site Owner ID
@@ -140,9 +152,11 @@ export class SiteMasterService {
     const contractors = csvParam(q, 'contractor', 50);
     if (contractors.length) {
       const mod = await this.db.tx.$queryRaw<{ module_key: string }[]>(Prisma.sql`SELECT module_key FROM register_definitions WHERE register_key = 'procurement'`);
-      const canSee = mod[0] ? await this.access.hasGrant(auth, mod[0].module_key, 'view') : false;
-      filters.push(canSee
-        ? Prisma.sql`EXISTS (SELECT 1 FROM site_master_values cv WHERE cv.site_id = s.id AND cv.ord = 36 AND cv.value = ANY(${contractors}::text[]))`
+      // region-tuple scope, as the values themselves: procurement view in another region matches nothing here
+      const procRegs = mod[0] ? await this.access.regions(mod[0].module_key, 'view') : [];
+      filters.push(procRegs === null || procRegs.length
+        ? Prisma.sql`EXISTS (SELECT 1 FROM site_master_values cv WHERE cv.site_id = s.id AND cv.ord = 36 AND cv.value = ANY(${contractors}::text[])
+            AND (${procRegs === null ? Prisma.sql`TRUE` : Prisma.sql`s.region_id = ANY(${procRegs}::int[])`}))`
         : Prisma.sql`FALSE`);
     }
     const milestones = csvParam(q, 'milestone', 50);
@@ -164,37 +178,80 @@ export class SiteMasterService {
     const counts = await this.db.tx.$queryRaw<{ total: number; filtered: number }[]>(Prisma.sql`
       SELECT (SELECT count(*)::int FROM sites s WHERE ${base}) AS total,
              (SELECT count(*)::int FROM sites s ${adv.joins} WHERE ${all}) AS filtered`);
-    const page = await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(Prisma.sql`
-      SELECT s.id::text AS id, s.site_code FROM sites s JOIN regions r ON r.id = s.region_id ${sortJoin} ${adv.joins}
+    const page = await this.db.tx.$queryRaw<{ id: string; site_code: string; region_id: number }[]>(Prisma.sql`
+      SELECT s.id::text AS id, s.site_code, s.region_id FROM sites s JOIN regions r ON r.id = s.region_id ${sortJoin} ${adv.joins}
       WHERE ${all}
       ORDER BY ${sortSql} ${Prisma.raw(dir === 'desc' ? 'DESC' : 'ASC')} NULLS LAST, s.site_code COLLATE "C"
       LIMIT ${limit} OFFSET ${offset}`);
 
     const values = new Map<string, Record<string, string | null>>();
+    const rowSources = new Map<string, Record<string, RowSource>>();
     if (page.length) {
       const ids = page.map((r) => r.id);
-      const vals = await this.db.tx.$queryRaw<{ site_id: string; ord: number; value: string | null; kind: string; register_key: string | null }[]>(Prisma.sql`
-        SELECT v.site_id::text AS site_id, v.ord, v.value, v.kind, v.register_key FROM site_master_values v
+      const regionOf = new Map(page.map((r) => [r.id, r.region_id]));
+      const vals = await this.db.tx.$queryRaw<{ site_id: string; ord: number; value: string | null; kind: string; register_key: string | null; src_kind: string; src_ref: string | null; src_id: string | null }[]>(Prisma.sql`
+        SELECT v.site_id::text AS site_id, v.ord, v.value, v.kind, v.register_key, v.src_kind, v.src_ref, v.src_id::text AS src_id FROM site_master_values v
         WHERE v.site_id = ANY(${ids}::uuid[]) AND v.ord = ANY(${menuOrds}::int[])`);
-      // a register-owned value is shown only to a user who may view that register (its module, B3), as the Master export does;
+      // a register-owned value is shown only to a user who may view that register (its module, B3) IN THE SITE'S OWN REGION, as the Master export does;
       // a custom-field value (0.15.35) only to a user for whom the field is not hidden
       const visible = await this.registerVisibility(auth, vals.map((v) => v.register_key));
       const hiddenFieldOrds = vals.some((v) => v.kind === 'custom_field') ? await this.hiddenCustomFieldOrds(auth) : new Set<number>();
-      for (const id of ids) values.set(id, {});
+      // the original source of each linked value, verified readable in the same read: a relation whose target is gone or
+      // unreadable is broken - its value is masked and it never falls back to another source (no redirect, no leak)
+      const targetIds = (ref: string) => [...new Set(vals.filter((v) => v.src_ref === ref && v.src_id).map((v) => v.src_id!))];
+      const found = new Map<string, Set<string>>();
+      const baselineVersion = new Map<string, number>();
+      for (const [ref, table] of [['register', 'register_records'], ['task', 'task_instances']] as const) {
+        const tids = targetIds(ref);
+        const rows = tids.length
+          ? await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id::text AS id FROM ${Prisma.raw(table)} WHERE id = ANY(${tids}::uuid[])`)
+          : [];
+        found.set(ref, new Set(rows.map((r) => r.id)));
+      }
+      const blIds = targetIds('baseline');
+      if (blIds.length) {
+        const rows = await this.db.tx.$queryRaw<{ id: string; version: number }[]>(Prisma.sql`
+          SELECT id::text AS id, version FROM baseline_versions WHERE id = ANY(${blIds}::uuid[])`);
+        found.set('baseline', new Set(rows.map((r) => r.id)));
+        for (const r of rows) baselineVersion.set(r.id, r.version);
+      }
+      for (const id of ids) { values.set(id, {}); rowSources.set(id, {}); }
       for (const v of vals) {
-        const hidden = (v.register_key !== null && visible.get(v.register_key) !== true) || (v.kind === 'custom_field' && hiddenFieldOrds.has(v.ord));
+        const broken = !!v.src_id && !!v.src_ref && found.has(v.src_ref) && !found.get(v.src_ref)!.has(v.src_id);
+        const hidden = broken
+          || (v.register_key !== null && !registerVisibleIn(visible, v.register_key, regionOf.get(v.site_id)!))
+          || (v.kind === 'custom_field' && hiddenFieldOrds.has(v.ord));
         values.get(v.site_id)![String(v.ord)] = hidden ? null : v.value;
+        if (hidden || v.value === null) continue;
+        // one source link per linked value, to the ORIGINAL record/task/site only (the register door of #4068's
+        // project perspective for registers; never a second register, never another source)
+        const src: RowSource | null =
+          v.src_ref === 'register' && v.src_id && v.register_key ? { kind: v.src_kind as SiteMasterSourceKind, register_key: v.register_key, record_id: v.src_id }
+          : v.src_ref === 'task' && v.src_id ? { kind: v.src_kind as SiteMasterSourceKind, task_id: v.src_id }
+          : v.src_ref === 'baseline' && v.src_id ? { kind: v.src_kind as SiteMasterSourceKind, baseline_version: baselineVersion.get(v.src_id) }
+          : v.kind === 'site' || v.kind === 'custom_field' ? { kind: v.kind as SiteMasterSourceKind }
+          : null;
+        if (src) rowSources.get(v.site_id)![String(v.ord)] = src;
       }
     }
     // inline edit targets (F15 item 3): the open task behind a task-backed column, read-only when the task is locked or has no single owner
     const cells = new Map<string, Record<string, EditCell>>();
     if (page.length) {
       const tasks = await this.db.tx.$queryRaw<
-        { site_id: string; ord: number; task_id: string; version: number; state: string; locked: boolean; field_key: string; field_type: string; options: unknown; list_catalogue: string | null; n: number }[]
+        { site_id: string; ord: number; task_id: string; version: number; state: string; locked: boolean; can_edit: boolean; field_key: string; field_type: string; options: unknown; list_catalogue: string | null; n: number }[]
       >(Prisma.sql`
-        SELECT x.site_id, x.ord, x.task_id, x.version, x.state, x.locked, x.field_key, x.field_type, x.options, x.list_catalogue, x.n FROM (
+        SELECT x.site_id, x.ord, x.task_id, x.version, x.state, x.locked, x.can_edit, x.field_key, x.field_type, x.options, x.list_catalogue, x.n FROM (
           SELECT ti.site_id::text AS site_id, mc.ord, ti.id::text AS task_id, ti.version, ti.state::text AS state,
                  (ti.lock_reason IS NOT NULL OR ti.is_na) AS locked, tf.field_key, tf.field_type, tf.options, tf.list_catalogue,
+                 -- editable mirrors wf_save_entry exactly: entry state, unlocked, sites edit in the task's region, and the
+                 -- caller is the eligible entry holder (or the admin fallback with no holder), not claimed by another holder.
+                 -- Read is the default; only this source permission (re-checked on PATCH /tasks) may write, into the original task.
+                 (ti.state::text IN ('open', 'entry') AND ti.lock_reason IS NULL AND NOT ti.is_na
+                  AND (wf_actor_regions('sites', 'edit') IS NULL OR ti.region_id = ANY(wf_actor_regions('sites', 'edit')))
+                  AND (wf_is_eligible(ti.id, 'entry', app_actor())
+                       OR (app_user_is_system_admin(app_actor()) AND NOT wf_has_holder(ti.id, 'entry')))
+                  AND (ti.ball_in_court_user_id IS NULL OR ti.ball_in_court_user_id = app_actor()
+                       OR NOT wf_is_eligible(ti.id, 'entry', ti.ball_in_court_user_id))) AS can_edit,
                  count(*) OVER (PARTITION BY ti.site_id, mc.ord) AS n
           FROM task_instances ti
           JOIN sites s ON s.id = ti.site_id
@@ -233,7 +290,7 @@ export class SiteMasterService {
         GROUP BY ds.task_id`) : [];
       const docsOf = new Map(docRows.map((d) => [d.task_id, d]));
       for (const t of tasks) {
-        const editable = !t.locked && EDITABLE_STATES.has(t.state);
+        const editable = t.can_edit && !t.locked && EDITABLE_STATES.has(t.state);
         const field = t.field_key.startsWith('v:') ? { values: t.field_key.slice(2) } : { field: t.field_key };
         const typed = cellInput(t.field_key, t.field_type, t.options, t.list_catalogue ? listValues.get(t.list_catalogue) : undefined);
         const cell: EditCell = { task_id: t.task_id, version: t.version, editable, ...field, ...typed };
@@ -248,8 +305,9 @@ export class SiteMasterService {
       attachParentOrds(tasks, cells, parentCatalogue);
     }
     const c = counts[0] ?? { total: 0, filtered: 0 };
-    // found / not found: the caller's Sites view regions (`regs`), as the rows themselves
-    const pasted = await pastedSearchResult(this.db.tx, search, siteScope(regs));
+    // found / not found: the caller's Sites view regions (`regs`) AND the project scope, as the rows themselves:
+    // a pasted code of another project's site in the same region answers "not found", like a code that does not exist
+    const pasted = await pastedSearchResult(this.db.tx, search, siteScope(regs, scope));
     return {
       menu: menuItem,
       total: c.total,
@@ -261,19 +319,25 @@ export class SiteMasterService {
         const v = values.get(r.id) ?? {};
         const row_values: Record<string, string | null> = {};
         for (const ord of menuOrds) row_values[String(ord)] = v[String(ord)] ?? null;
-        return { site_id: r.id, site_code: r.site_code, row_no: offset + i + 1, values: row_values, cells: cells.get(r.id) ?? {} };
+        return { site_id: r.id, site_code: r.site_code, row_no: offset + i + 1, values: row_values, cells: cells.get(r.id) ?? {}, sources: rowSources.get(r.id) ?? {} };
       }),
     };
   }
 
-  /** Whether the caller may view each register (its module, B3); a register key with no definition is not visible. */
-  private async registerVisibility(auth: AuthContext, rawKeys: (string | null)[]): Promise<Map<string, boolean>> {
+  /**
+   * The regions in which the caller may view each register (its module, B3 tuple scope): null = every region,
+   * [] = none, a missing key (no definition) = not visible anywhere. The current register permission decides,
+   * inside the site's own region only - a menu (Site Hub scope included) grants nothing of its own.
+   */
+  private async registerVisibility(auth: AuthContext, rawKeys: (string | null)[]): Promise<Map<string, number[] | null>> {
+    void auth; // the region resolvers read the actor from the request context, tuple by tuple
     const keys = [...new Set(rawKeys.filter((k): k is string => k !== null))];
-    const visible = new Map<string, boolean>();
+    const visible = new Map<string, number[] | null>();
     if (!keys.length) return visible;
-    const modules = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(Prisma.sql`
-      SELECT register_key, module_key FROM register_definitions WHERE register_key = ANY(${keys}::text[])`);
-    for (const m of modules) visible.set(m.register_key, await this.access.hasGrant(auth, m.module_key, 'view'));
+    const modules = await this.db.tx.$queryRaw<{ register_key: string; regions: number[] | null }[]>(Prisma.sql`
+      SELECT register_key, wf_actor_regions(module_key, 'view'::"PermissionAction") AS regions
+      FROM register_definitions WHERE register_key = ANY(${keys}::text[])`);
+    for (const m of modules) visible.set(m.register_key, m.regions);
     return visible;
   }
 
@@ -296,9 +360,12 @@ export class SiteMasterService {
     if (!UUID_RE.test(siteId)) throw new ProblemException(404, 'not_found', { detail: 'Site not found.' });
     const menu = oneOf(q, 'menu', SITE_MASTER_MENU_KEYS, 'master') as SiteMasterMenu;
     const regs = await this.access.requireRegions('sites', 'view');
-    const site = await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(Prisma.sql`
-      SELECT s.id::text AS id, s.site_code FROM sites s
-      WHERE s.id = ${siteId}::uuid AND s.is_active ${regs !== null ? Prisma.sql`AND s.region_id = ANY(${regs}::int[])` : Prisma.empty}`);
+    // The same project scope as the rows (slice 2b): a site of another project, or an unassigned site asked in a
+    // project perspective, answers the same 404 as a site that does not exist. project_id is context, never trusted.
+    const scope = await this.access.projectScope(auth, projectIdParam(q));
+    const site = await this.db.tx.$queryRaw<{ id: string; site_code: string; region_id: number }[]>(Prisma.sql`
+      SELECT s.id::text AS id, s.site_code, s.region_id FROM sites s
+      WHERE s.id = ${siteId}::uuid AND s.is_active AND ${siteProjectCond(scope)} ${regs !== null ? Prisma.sql`AND s.region_id = ANY(${regs}::int[])` : Prisma.empty}`);
     if (!site[0]) throw new ProblemException(404, 'not_found', { detail: 'Site not found.' });
     const colRows = await this.db.tx.$queryRaw<SiteMasterColumnRow[]>`
       ${COLUMNS_SQL} WHERE mc.is_active ORDER BY mc.display_order`;
@@ -344,7 +411,7 @@ export class SiteMasterService {
       WHERE rr.site_id = ${siteId}::uuid AND rr.register_key IN ('rf_design', 'acquisition') AND rr.state = 'approved' AND rr.voided_at IS NULL
       ORDER BY rr.register_key, rr.is_current DESC, rr.version_no DESC`);
     const feedVisible = await this.registerVisibility(auth, feedRows.map((r) => r.register_key));
-    for (const r of feedRows) if (feedVisible.get(r.register_key)) feeds.set(r.register_key, r.id);
+    for (const r of feedRows) if (registerVisibleIn(feedVisible, r.register_key, site[0].region_id)) feeds.set(r.register_key, r.id);
 
     const cells: SiteMasterCellSource[] = cols.map((c) => {
       const v = byOrd.get(c.ord);
@@ -353,7 +420,13 @@ export class SiteMasterService {
       if (c.ord === 1) return { ...base, kind: 'derived', origin: 'calculated' };
       if (!v) return base;
       const kind = v.src_kind as SiteMasterSourceKind;
-      const hidden = (v.register_key !== null && visible.get(v.register_key) !== true) || (v.kind === 'custom_field' && hiddenFieldOrds.has(v.ord));
+      // a broken relation (the named record/task/baseline is gone or unreadable) masks the value and carries no id:
+      // it is never redirected to another source (not the site, not a sibling record, not a formula)
+      const broken = !!v.src_id && ((v.src_ref === 'register' && !records.has(v.src_id))
+        || (v.src_ref === 'task' && !tasks.has(v.src_id)) || (v.src_ref === 'baseline' && !baselines.has(v.src_id)));
+      if (broken) return { ...base, kind, hidden: true, broken: true, ...(v.register_key ? { register_key: v.register_key } : {}) };
+      const hidden = (v.register_key !== null && !registerVisibleIn(visible, v.register_key, site[0].region_id))
+        || (v.kind === 'custom_field' && hiddenFieldOrds.has(v.ord));
       if (hidden) return { ...base, kind, hidden: true, ...(v.register_key ? { register_key: v.register_key } : {}) };
       const cell: SiteMasterCellSource = { ...base, kind, value: v.value };
       if (v.src_field) cell.field = v.src_field;
@@ -391,8 +464,8 @@ export class SiteMasterService {
 
 }
 
-/** Task states in which the L1 holder may still change the entry values (the task screen's own rule is checked again on save). */
-const EDITABLE_STATES = new Set(['open', 'entry', 'rejected']);
+/** Task states in which wf_save_entry accepts entry values (the task screen's own rule is checked again on save). */
+const EDITABLE_STATES = new Set(['open', 'entry']);
 
 /** Inline edit target of one cell: the task, its If-Match version and the field (a date field, or a key of the task values). */
 interface EditCell {
@@ -460,6 +533,21 @@ const SORT_FIELDS: Record<string, string> = {
   phase: 's.project_phase',
 };
 
+/** True when the caller may view the register in this region (null regions = every region; missing/empty = nowhere). */
+export function registerVisibleIn(visible: Map<string, number[] | null>, key: string, regionId: number): boolean {
+  const r = visible.get(key);
+  return r === null || (!!r && r.includes(regionId));
+}
+
+/** The original source of one linked Master value in a rows page: open the register record, the task, or the site itself. */
+export interface RowSource {
+  kind: SiteMasterSourceKind;
+  register_key?: string;
+  record_id?: string;
+  task_id?: string;
+  baseline_version?: number;
+}
+
 export interface SiteMasterRowsDto {
   menu: SiteMasterMenuItem;
   total: number;
@@ -471,7 +559,15 @@ export interface SiteMasterRowsDto {
   search?: PastedSearchDto;
   offset: number;
   limit: number;
-  rows: { site_id: string; site_code: string; row_no: number; values: Record<string, string | null>; cells: Record<string, EditCell> }[];
+  rows: { site_id: string; site_code: string; row_no: number; values: Record<string, string | null>; cells: Record<string, EditCell>; sources: Record<string, RowSource> }[];
+}
+
+/** The optional project perspective of rows/sources: one UUID, strict. Malformed, empty or repeated is 422, never a wider scope. */
+function projectIdParam(q: Record<string, unknown>): string | undefined {
+  const v = oneString(q, 'project_id');
+  if (v === undefined) return undefined;
+  if (!UUID_RE.test(v)) throw new ProblemException(422, 'validation_failed', { detail: 'project_id is a project UUID.', errors: [{ path: '/project_id', code: 'invalid' }] });
+  return v;
 }
 
 function oneString(q: Record<string, unknown>, key: string): string | undefined {
@@ -537,6 +633,8 @@ interface SiteMasterCellSource {
   note: string | null;
   value: string | null;
   hidden: boolean;
+  /** The named source record/task/baseline is gone or unreadable: value masked, no id, no fallback link. */
+  broken?: boolean;
   origin: SiteMasterOrigin | null;
   field?: string;
   register_key?: string;
