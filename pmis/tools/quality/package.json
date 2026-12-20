@@ -16,7 +16,9 @@
     "check:medium-architecture": "node check-medium-architecture.mjs",
     "check:architecture": "node architecture/check-architecture.mjs",
     "check:ratchet": "node check-ratchet.mjs",
-    "test:ratchet": "node --test check-ratchet.test.mjs"
+    "test:ratchet": "node --test check-ratchet.test.mjs",
+    "diagrams": "node architecture/generate-diagrams.mjs",
+    "check:diagrams": "node architecture/generate-diagrams.mjs --check"
   },
   "devDependencies": {
     "@stoplight/spectral-cli": "6.17.1",
