@@ -10,7 +10,7 @@ ALTER TABLE user_role_assignments ADD COLUMN all_projects boolean NOT NULL DEFAU
 ALTER TABLE user_role_assignments ADD COLUMN project_scope_enforced boolean NOT NULL DEFAULT false;
 
 -- Lexicographic order: 12312 replays before 2640 creates projects, so the
--- project foreign keys bind only where projects already exists; 9997
+-- project foreign keys bind only where projects already exists; 9981
 -- (assignment_project_scope_late_binding) installs them on a fresh install.
 CREATE TABLE user_role_assignment_projects (
   assignment_id uuid NOT NULL REFERENCES user_role_assignments(id) ON DELETE CASCADE,
@@ -483,7 +483,7 @@ END $$;
 
 -- Rows written before this migration: backfill from the same two sources.
 -- Guarded: sites.project_id arrives with 2640, after 12312 in lexical order;
--- 9997 re-runs this backfill once the column exists.
+-- 9981 re-runs this backfill once the column exists.
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM information_schema.columns
              WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'project_id') THEN

@@ -1,8 +1,8 @@
--- 9997_assignment_project_scope_late_binding: install the project foreign
+-- 9981_assignment_project_scope_late_binding: install the project foreign
 -- keys, grants and notification backfill of 12312 that lexicographic order
 -- skipped on a fresh install (12312 replays before 2640 creates projects and
 -- sites.project_id, and before the portfolio tables). Mirror:
--- db/sql/9997_assignment_project_scope_late_binding.sql (kept byte-identical).
+-- db/sql/9981_assignment_project_scope_late_binding.sql (kept byte-identical).
 -- Every step is guarded and idempotent; on a database where 12312 already
 -- bound everything this changes nothing.
 
@@ -94,7 +94,7 @@ BEGIN
                       'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
    WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
   IF roles IS NULL THEN
-    RAISE EXCEPTION '9997: no application/owner role exists; refusing to create identity policies';
+    RAISE EXCEPTION '9981: no application/owner role exists; refusing to create identity policies';
   END IF;
   EXECUTE format('DROP POLICY IF EXISTS rls_identity_select ON public.user_role_assignment_projects');
   EXECUTE format('CREATE POLICY rls_identity_select ON public.user_role_assignment_projects FOR SELECT TO %s USING (true)', roles);
