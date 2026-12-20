@@ -41,7 +41,10 @@ const makeProject = async (suffix: string, members: { userId: string; level: str
   await db.query(`SELECT set_config('app.project_activation', '', false)`);
   const portfolio = (await db.query(
     `INSERT INTO pmo_portfolios (code, name_en) VALUES ($1, $1) RETURNING id`, [`${uniq}-PF`])).rows[0].id as string;
-  await db.query(`INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2)`, [portfolio, project]);
+  // ALL takes every project (9890 trigger), so the fixture moves the
+  // project into its own portfolio instead of inserting a second row.
+  await db.query(`INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2)
+    ON CONFLICT (project_id) DO UPDATE SET portfolio_id = EXCLUDED.portfolio_id`, [portfolio, project]);
   for (const m of members) {
     await db.query(`INSERT INTO pmo_portfolio_members (portfolio_id, user_id, level) VALUES ($1, $2, $3)`, [portfolio, m.userId, m.level]);
   }

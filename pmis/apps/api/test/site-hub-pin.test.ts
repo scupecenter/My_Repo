@@ -96,7 +96,10 @@ beforeAll(async () => {
     'INSERT INTO pmo_portfolios (code, name_en) VALUES ($1, $2) RETURNING id',
     [`${PREFIX}-PF`, 'Site Hub pin portfolio'],
   );
-  await db.query('INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2)',
+  // ALL takes every project (9890 trigger), so the fixture moves the
+  // project into its own portfolio instead of inserting a second row.
+  await db.query(`INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2)
+    ON CONFLICT (project_id) DO UPDATE SET portfolio_id = EXCLUDED.portfolio_id`,
     [portfolio.rows[0].id, projectId]);
   await db.query("INSERT INTO pmo_portfolio_members (portfolio_id, user_id, level) VALUES ($1, $2, 'delivery')",
     [portfolio.rows[0].id, reader.user.id]);

@@ -439,9 +439,8 @@ describe('site hub automation guard (doors and database)', () => {
           [silencedIds]);
       }
       await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
-      await db.query(
-        "DELETE FROM pmo_stage_gate_decisions WHERE subject_kind = 'project' AND subject_id = $1",
-        [projectId]);
+      // Gate decisions are append-only (9795): the recorded decision stays
+      // as audit history for the random-prefix fixture project, which goes.
       await db.query('DELETE FROM projects WHERE id = $1', [projectId]);
     }
   });
