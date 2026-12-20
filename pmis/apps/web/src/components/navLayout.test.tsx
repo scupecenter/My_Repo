@@ -253,9 +253,9 @@ describe('the side menu with a shared layout', () => {
     key('i:approvals', ' ');
     expect(live()).toMatch(/Approvals picked up: position 2 of 46 in PMO/);
     key('i:approvals', 'ArrowUp');
-    expect(live()).toMatch(/Approvals: position 1 of 45 in PMO/);
+    expect(live()).toMatch(/Approvals: position 1 of 46 in PMO/);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals dropped at position 1 of 45 in PMO/);
+    expect(live()).toMatch(/Approvals dropped at position 1 of 46 in PMO/);
     expect(editItems('registers').slice(0, 4)).toEqual(['approvals', 'inbox', 'workload', 'pmo']);
     expect(screen.getByTestId('nav-edit-handle-i:approvals')).toHaveFocus();
     // Escape puts a move back

@@ -443,7 +443,10 @@ CREATE OR REPLACE FUNCTION public.pmo_assignment_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE k text;
 BEGIN
-  IF public.app_is_seeding() OR current_setting('pmo.assignment_door', true) = '1' THEN RETURN NEW; END IF;
+  -- No seeding shortcut: this guard is SECURITY DEFINER owned by the migration
+  -- role, so app_is_seeding() would always be true and the guard would never
+  -- fire. Only the doors (pmo.assignment_door) write these fields.
+  IF current_setting('pmo.assignment_door', true) = '1' THEN RETURN NEW; END IF;
   -- The kind itself is door-written: flipping request_kind away and back
   -- must not smuggle a forged closed/linked state past this guard into
   -- the 12528 sync (PMO alone closes the unified request).
@@ -489,7 +492,9 @@ CREATE OR REPLACE FUNCTION public.pmo_assignment_insert_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE prev public.register_records%ROWTYPE;
 BEGIN
-  IF public.app_is_seeding() OR current_setting('pmo.assignment_door', true) = '1' THEN
+  -- No seeding shortcut (see pmo_assignment_guard): a record is born requested
+  -- whoever inserts it; only the doors set pmo.assignment_door.
+  IF current_setting('pmo.assignment_door', true) = '1' THEN
     RETURN NEW;
   END IF;
   -- A new version of the same entity carrying the same door-written state
