@@ -10,7 +10,7 @@
  */
 import { createHash } from 'node:crypto';
 import { isBlockedAddress, requestPinnedUrlBody, resolvePublicUrl } from '../integrations/outbound.service';
-import { BAD_HOST, extractUrls, normalizeUrl } from './link-url';
+import { BAD_HOST, extractUrls, hostOf, normalizeUrl } from './link-url';
 
 export { extractUrls, normalizeUrl };
 
@@ -26,7 +26,7 @@ export function refusedReason(url: string, allowedSchemes: string[], ownHosts: s
   }
   const scheme = u.protocol.replace(':', '').toLowerCase();
   if (!allowedSchemes.includes(scheme)) return 'scheme';
-  const host = u.hostname.toLowerCase();
+  const host = hostOf(url) || u.hostname.toLowerCase();
   if (!host || BAD_HOST.test(host) || ownHosts.includes(host)) return 'private';
   // One central address rule (Strix 2026-12-18): the local list missed NAT64, 6to4,
   // v4-mapped hex, 192.0.0.0/24 and 198.18.0.0/15 that isBlockedAddress refuses.
