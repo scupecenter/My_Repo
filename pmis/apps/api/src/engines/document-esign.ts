@@ -436,7 +436,7 @@ export function verifyCertificateChain(
     seen.add(current.fingerprint256);
     const root = roots.find((r) => r.subject === current.issuer);
     if (root) {
-      let ok = false;
+      let ok: boolean;
       try { ok = current.verify(root.publicKey); } catch { ok = false; }
       return ok
         ? { verified: true, detail: `chain verified to configured anchor ${root.subject}`, ...base }
@@ -444,7 +444,7 @@ export function verifyCertificateChain(
     }
     const issuer = intermediates.find((c) => c.subject === current.issuer);
     if (!issuer) return { verified: false, detail: `issuer not in configured bundle: ${current.issuer}`, ...base };
-    let ok = false;
+    let ok: boolean;
     try { ok = current.verify(issuer.publicKey); } catch { ok = false; }
     if (!ok) return { verified: false, detail: `signature does not verify for ${current.subject}`, ...base };
     current = issuer;
@@ -462,7 +462,6 @@ function derLen(n: number): Buffer {
 }
 function derTlv(tag: number, content: Buffer): Buffer { return Buffer.concat([Buffer.from([tag]), derLen(content.length), content]); }
 const derSeq = (...parts: Buffer[]): Buffer => derTlv(0x30, Buffer.concat(parts));
-const derSet = (...parts: Buffer[]): Buffer => derTlv(0x31, Buffer.concat(parts));
 function derOid(oid: string): Buffer {
   const p = oid.split('.').map(Number);
   const bytes = [p[0]! * 40 + p[1]!];

@@ -789,6 +789,7 @@ describe('hybrid mode list', () => {
       'GET /settings/integrations/inbound/sources/:id/proposals', 'POST /settings/integrations/inbound/proposals/:id/decide', 'GET /settings/integrations/inbound/sources/:id/files',
       'POST /settings/integrations/inbound/files/:id/attach', 'POST /settings/integrations/inbound/files/:id/discard', 'POST /inbound/:code/files',
       'POST /inbound/:code', 'GET /settings/integrations/external', 'PUT /settings/integrations/external/:kind',
+      'DELETE /settings/integrations/external/:kind',
       'POST /settings/integrations/external/:kind/sync/links', 'GET /settings/integrations/external/:kind/sync/links', 'POST /settings/integrations/external/:kind/sync/links/:id/push',
       'POST /settings/integrations/external/teams/notify', 'GET /settings/integrations/external/teams/messages', 'POST /integrations/teams/webhook',
       'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id',
