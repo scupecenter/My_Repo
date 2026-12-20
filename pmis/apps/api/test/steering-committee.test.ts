@@ -132,7 +132,7 @@ describe("steering committee (item 11, migration 12340)", () => {
   it("wires the service to the SQL doors with step-up on the signed decision", async () => {
     const calls: string[] = [];
     const svc = new SteeringCommitteeService(
-      { tx: { $queryRaw: async (sql: { strings?: string[] }) => { calls.push((sql.strings ?? []).join("?")); return [{ j: { ok: true } }]; } } } as never,
+      { doorJ: async (sql: { strings?: string[] }) => { calls.push((sql.strings ?? []).join("?")); return { ok: true }; } } as never,
       { requireAnyModuleView: async () => undefined, requireAdmin: async () => undefined } as never,
       { require: async () => { calls.push("step-up"); } } as never);
     const auth = { user: { id: "00000000-0000-4000-8000-000000000001" } } as never;
@@ -264,7 +264,7 @@ describe("steering completion: delegation, settings, deadline, effects", () => {
   it("wires meeting, effect retry, export and the deep-link screen doors", async () => {
     const calls: string[] = [];
     const svc = new SteeringCommitteeService(
-      { tx: { $queryRaw: async (sql: { strings?: string[] }) => { calls.push((sql.strings ?? []).join("?")); return [{ j: { ok: true } }]; } } } as never,
+      { doorJ: async (sql: { strings?: string[] }) => { calls.push((sql.strings ?? []).join("?")); return { ok: true }; } } as never,
       { requireAnyModuleView: async () => undefined, requireAdmin: async () => undefined } as never,
       { require: async () => undefined } as never);
     const auth = { user: { id: "00000000-0000-4000-8000-000000000001" } } as never;
@@ -340,7 +340,7 @@ describe("steering connect bridge (batch E, grafted)", () => {
     expect(JSON.stringify(payload)).not.toMatch(/rationale|minutes|evidence|amount/);
     const calls: string[] = [];
     const svc = new SteeringCommitteeService(
-      { tx: { $queryRaw: async (sql: { strings?: string[] }) => { calls.push((sql.strings ?? []).join("?")); return [{ j: { ok: true } }]; } } } as never,
+      { doorJ: async (sql: { strings?: string[] }) => { calls.push((sql.strings ?? []).join("?")); return { ok: true }; } } as never,
       { requireAnyModuleView: async () => undefined, requireAdmin: async () => undefined } as never,
       { require: async () => undefined } as never);
     const auth = { user: { id: "00000000-0000-4000-8000-000000000001" } } as never;
@@ -364,9 +364,9 @@ describe("steering connect bridge (batch E, grafted)", () => {
   it("activation settings save accepts the echoed resolved settings and strips the version stamp", async () => {
     const seen: string[] = [];
     const svc = new SteeringCommitteeService(
-      { tx: { $queryRaw: async (sql: { strings?: string[]; values?: unknown[] }) => {
+      { doorJ: async (sql: { strings?: string[]; values?: unknown[] }) => {
         seen.push((sql.strings ?? []).join("?"), JSON.stringify(sql.values ?? []));
-        return [{ j: { ok: true } }]; } } } as never,
+        return { ok: true }; } } as never,
       { requireAnyModuleView: async () => undefined, requireAdmin: async () => undefined } as never,
       { require: async () => undefined } as never);
     const auth = { user: { id: "00000000-0000-4000-8000-000000000001" } } as never;
@@ -434,7 +434,7 @@ describe("steering connect bridge (batch E, grafted)", () => {
     expect(mirror).toBe(sql);
     const calls: string[] = [];
     const svc = new SteeringCommitteeService(
-      { tx: { $queryRaw: async (q: { strings?: string[] }) => { calls.push((q.strings ?? []).join("?")); return [{ j: { ok: true } }]; } } } as never,
+      { doorJ: async (q: { strings?: string[] }) => { calls.push((q.strings ?? []).join("?")); return { ok: true }; } } as never,
       { requireAnyModuleView: async () => undefined, requireAdmin: async () => undefined } as never,
       { require: async () => undefined } as never);
     const auth = { user: { id: "00000000-0000-4000-8000-000000000001" } } as never;
