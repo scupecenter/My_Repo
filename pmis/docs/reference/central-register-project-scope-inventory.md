@@ -46,13 +46,17 @@ shown is the seeded one where this carrier proves it, otherwise `def.module_key`
 | register_key | module_key | Carrier | Notes beyond the shared surfaces | Test |
 |---|---|---|---|---|
 | acceptance_tests | acceptance_tests | #1257 | approve blocked by open critical NCRs; snag follow-up/site refresh ride the same record door | assignment-project-scope |
+| as_built | as_built | #1257 | — | assignment-project-scope |
 | acquisition | acquisition | #1257 | — | assignment-project-scope |
+| benefit_reviews | benefit_reviews | #1257 | — | assignment-project-scope |
+| benefits_realization | benefits_realization | #1257 | — | assignment-project-scope |
 | calendar_connectors | calendar_connectors | #1257 | — | assignment-project-scope |
 | car_dispatcher | car_dispatcher | #1257 | — | assignment-project-scope |
 | change_control | change_control | #1257 | triage surface (view + database holder) | assignment-project-scope |
 | contract_boq | contract_boq | #1257 | — | assignment-project-scope |
 | contractors | contractors | #1257 | global (not site-scoped); contractor companies list checks module view | assignment-project-scope |
 | corrective_work_orders | corrective_work_orders | #1257 | work-order summary uses the same visibility | assignment-project-scope |
+| daily_plan | daily_plan | #1257 | plan register; PMO reads authorized data only | assignment-project-scope |
 | deliverables | deliverables | #1257 | — | assignment-project-scope |
 | dismantle | dismantle | #1257 | project execution register (Site Hub); PMO reads authorized data only | assignment-project-scope |
 | ehs_certificates | ehs_certificates | #1257 | — | assignment-project-scope |
@@ -67,16 +71,24 @@ shown is the seeded one where this carrier proves it, otherwise `def.module_key`
 | meetings | meetings | #1257 | legacy-text proposal read (view) / convert write (edit); meetings search project clause | assignment-project-scope |
 | permit_to_work | permit_to_work | #1257 | — | assignment-project-scope |
 | permits_hse | permits_hse | #1257 | transfer surface (view + database holder) | assignment-project-scope |
+| permits_hse_acq | permits_hse_acq | #1257 | — | assignment-project-scope |
+| permits_hse_om | permits_hse_om | #1257 | — | assignment-project-scope |
+| permits_hse_te | permits_hse_te | #1257 | — | assignment-project-scope |
 | ppe_issues | ppe_issues | #1257 | — | assignment-project-scope |
 | procurement | procurement | #1257 | invoiced total from invoices under the invoices project door | assignment-project-scope |
+| procurement_hlc | procurement_hlc | #1257 | — | assignment-project-scope |
 | quality | quality | #1257 | re-inspect / raise NCR (create), CAPA close (approve), cancel snag (administer) | assignment-project-scope |
+| quality_te | quality_te | #1257 | — | assignment-project-scope |
 | readiness_handover | readiness | #1257 | approve blocked by open critical NCRs | assignment-project-scope |
 | rf_design | rf_design | #1257 | — | assignment-project-scope |
 | risks | risks | #1257 | derived risk score on read only | assignment-project-scope |
+| site_creation | site_creation | #1257 | — | assignment-project-scope |
 | site_daily_reports | site_daily_reports | #1257 | — | assignment-project-scope |
 | sms_connectors | sms_connectors | #1257 | — | assignment-project-scope |
+| staff_competencies | staff_competencies | #1257 | — | assignment-project-scope |
 | tenders | tenders | #1257 | — | assignment-project-scope |
 | tools_equipment | tools_equipment | #1257 | — | assignment-project-scope |
+| warehouse | warehouse | #1257 | — | assignment-project-scope |
 | warranty_dlp | warranty_dlp | #1257 | — | assignment-project-scope |
 
 ## Declared gaps / rules

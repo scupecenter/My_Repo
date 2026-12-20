@@ -158,7 +158,7 @@ END $$;
 
 -- The one visibility door every central register uses for list, totals, export, search and direct links:
 -- a record of an excluded project is absent (callers answer 404, never a revealing 403).
-CREATE OR REPLACE FUNCTION app_project_visible(p_project uuid, p_module text, p_action "PermissionAction") RETURNS boolean
+CREATE OR REPLACE FUNCTION app_assignment_project_visible(p_project uuid, p_module text, p_action "PermissionAction") RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT p_project IS NOT NULL
      AND (public.app_actor_project_filter(p_module, p_action) IS NULL
@@ -282,7 +282,7 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
-    'app_actor_project_filter(text,"PermissionAction")','app_project_visible(uuid,text,"PermissionAction")',
+    'app_actor_project_filter(text,"PermissionAction")','app_assignment_project_visible(uuid,text,"PermissionAction")',
     'app_resolve_project_ids(uuid,text,"PermissionAction")',
     'app_assert_all_projects_portfolio(uuid,boolean)','app_assert_project_grant_within_actor(boolean,uuid[],"PermissionAction")',
     'idm_assign(uuid,uuid,"PermissionLevel","TeamKind",timestamptz,timestamptz,boolean,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
@@ -327,7 +327,7 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
-    'app_actor_project_filter(text,"PermissionAction")','app_project_visible(uuid,text,"PermissionAction")',
+    'app_actor_project_filter(text,"PermissionAction")','app_assignment_project_visible(uuid,text,"PermissionAction")',
     'app_assert_all_projects_portfolio(uuid,boolean)','app_assert_project_grant_within_actor(boolean,uuid[],"PermissionAction")',
     'idm_assign(uuid,uuid,"PermissionLevel","TeamKind",timestamptz,timestamptz,boolean,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
     'idm_update_assignment(uuid,"PermissionLevel","TeamKind",timestamptz,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
@@ -337,7 +337,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY[
-      'app_actor_project_filter(text,"PermissionAction")','app_project_visible(uuid,text,"PermissionAction")',
+      'app_actor_project_filter(text,"PermissionAction")','app_assignment_project_visible(uuid,text,"PermissionAction")',
       'idm_assign(uuid,uuid,"PermissionLevel","TeamKind",timestamptz,timestamptz,boolean,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
       'idm_update_assignment(uuid,"PermissionLevel","TeamKind",timestamptz,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
       'app_resolve_project_ids(uuid,text,"PermissionAction")'
@@ -500,3 +500,37 @@ DO $$ BEGIN
     $q$;
   END IF;
 END $$;
+
+-- Overlap refusal (Q300) learns the project dimension (12312): two rows clash only on a
+-- shared region, module AND project when BOTH rows carry an enforced project scope, so
+-- edit on project A and view on project B are independent rows. A row whose project scope
+-- was never set (project_scope_enforced = false) has no project dimension and still
+-- clashes on region and module alone, exactly as before this migration; the service
+-- clash check (assignmentScopesOverlap) applies this same rule, so the API reports the
+-- skip per item and the database remains the refusing backstop.
+CREATE OR REPLACE FUNCTION assignment_rows_overlap(p_a uuid, p_b uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.user_role_assignments a JOIN public.user_role_assignments b ON b.id = p_b
+    WHERE a.id = p_a AND a.id <> b.id AND a.user_id = b.user_id AND a.role_id = b.role_id
+      AND (a.valid_to IS NULL OR a.valid_to > now()) AND (b.valid_to IS NULL OR b.valid_to > now())
+      AND b.valid_from < coalesce(a.valid_to, 'infinity'::timestamptz) AND a.valid_from < coalesce(b.valid_to, 'infinity'::timestamptz)
+      AND (a.all_regions OR b.all_regions
+           OR EXISTS (SELECT 1 FROM public.user_role_assignment_regions ra JOIN public.user_role_assignment_regions rb ON rb.region_id = ra.region_id
+                      WHERE ra.assignment_id = a.id AND rb.assignment_id = b.id))
+      AND (a.all_modules OR b.all_modules
+           OR EXISTS (SELECT 1 FROM public.user_role_assignment_modules ma JOIN public.user_role_assignment_modules mb
+                        ON split_part(mb.module_key, '.', 1) = split_part(ma.module_key, '.', 1)
+                      WHERE ma.assignment_id = a.id AND mb.assignment_id = b.id))
+      AND (NOT a.project_scope_enforced OR NOT b.project_scope_enforced OR a.all_projects OR b.all_projects
+           OR EXISTS (SELECT 1 FROM public.user_role_assignment_projects pa JOIN public.user_role_assignment_projects pb ON pb.project_id = pa.project_id
+                      WHERE pa.assignment_id = a.id AND pb.assignment_id = b.id))
+  )
+$$;
+
+CREATE CONSTRAINT TRIGGER user_role_assignment_projects_overlap AFTER INSERT OR UPDATE ON public.user_role_assignment_projects
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION assignment_overlap_check();
+CREATE CONSTRAINT TRIGGER user_role_assignments_overlap_projects AFTER UPDATE ON public.user_role_assignments
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  WHEN (OLD.all_projects IS DISTINCT FROM NEW.all_projects OR OLD.project_scope_enforced IS DISTINCT FROM NEW.project_scope_enforced)
+  EXECUTE FUNCTION assignment_overlap_check();

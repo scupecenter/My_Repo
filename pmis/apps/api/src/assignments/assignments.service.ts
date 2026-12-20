@@ -18,7 +18,7 @@ import { unknownModuleKeys } from '../permissions/custom-modules';
 import { customModuleKeys } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { ASSIGNMENT_INCLUDE, assignmentVersion, AssignmentDto, AssignmentRow, toAssignmentDto, UsersRepo } from '../me/users.repo';
-import { AssignmentScope, scopesOverlap } from './assignment-scope.rules';
+import { assignmentScopesOverlap, EnforcedAssignmentScope } from './assignment-scope.rules';
 import { limit } from '../common/ops-limits';
 
 /** N-023: upper bound for one person's live assignments read in a copy (a bound against a runaway read, far above real use). */
@@ -77,7 +77,7 @@ const copySchema = z.object({
 interface Issue { ref: string; code: ErrorCode; message?: string; conflicts?: string[] }
 
 /** The scope of one assignment row: regions, modules and projects (Q18 + 12312). */
-type Scope = AssignmentScope;
+type Scope = EnforcedAssignmentScope;
 /** An existing row that may clash with a new or changed one. */
 interface Held extends Scope { id: string; userId: string; roleId: string; from: Date; to: Date | null }
 
@@ -300,7 +300,7 @@ export class AssignmentsService {
           continue;
         }
         // Q18: skipped only when an existing row of this role overlaps in dates, regions and modules; other regions or modules are independent
-        const clash = this.clashes(taken, userId, roleId, validFrom ?? new Date(), validTo, { allRegions, regions, allModules, modules, allProjects: allProjects === true, projects: projects ?? [] });
+        const clash = this.clashes(taken, userId, roleId, validFrom ?? new Date(), validTo, { allRegions, regions, allModules, modules, allProjects: allProjects === true, projects: projects ?? [], projectScopeEnforced: allProjects !== null });
         if (clash.length > 0) { result.skipped.push({ ref, code: 'already_assigned', message: OVERLAP_MESSAGE, conflicts: clash }); continue; }
         const row: NewRow = {
           userId, roleId, level: d.permission_level, team: d.team ?? role.team, validFrom, validTo,
@@ -310,7 +310,7 @@ export class AssignmentsService {
         const created = await this.tryAssign(row, b.reason);
         if ('code' in created) { result.failed.push({ ref, ...created }); continue; }
         // a later pair of the same request is checked against this new row too
-        taken.push({ id: created.id, userId, roleId, from: validFrom ?? new Date(), to: validTo, allRegions, regions, allModules, modules, allProjects: allProjects === true, projects: projects ?? [] });
+        taken.push({ id: created.id, userId, roleId, from: validFrom ?? new Date(), to: validTo, allRegions, regions, allModules, modules, allProjects: allProjects === true, projects: projects ?? [], projectScopeEnforced: allProjects !== null });
         if (row.primary) hasPrimary.add(userId);
         touched.add(userId);
         result.done.push({ id: created.id, created_id: created.id });
@@ -368,6 +368,7 @@ export class AssignmentsService {
         modules: Array.isArray(p.module_keys) ? p.module_keys : p.module_keys === undefined ? a.modules.map((m) => m.module_key) : [],
         allProjects: p.project_ids === undefined ? a.all_projects : p.project_ids === 'all',
         projects: Array.isArray(p.project_ids) ? p.project_ids : p.project_ids === undefined ? a.projects.map((x) => x.project_id) : [],
+        projectScopeEnforced: a.project_scope_enforced || p.project_ids !== undefined,
       });
       if (clash.length > 0) { result.failed.push({ ref: item.id, code: 'already_assigned', message: OVERLAP_MESSAGE, conflicts: clash }); continue; }
       const problem = await this.tryUpdate(a, p, newTo, b.reason);
@@ -496,7 +497,7 @@ export class AssignmentsService {
       let primaryTaken = hasPrimary;
       for (const s of source) {
         const ref = `${target}:${s.role_id}`;
-        const scope: Scope = { allRegions: s.all_regions, regions: s.regions.map((r) => r.region_id), allModules: s.all_modules, modules: s.modules.map((m) => m.module_key), allProjects: s.all_projects, projects: s.projects.map((x) => x.project_id) };
+        const scope: Scope = { allRegions: s.all_regions, regions: s.regions.map((r) => r.region_id), allModules: s.all_modules, modules: s.modules.map((m) => m.module_key), allProjects: s.all_projects, projects: s.projects.map((x) => x.project_id), projectScopeEnforced: s.project_scope_enforced };
         const clash = this.clashes(await this.held([target], [s.role_id]), target, s.role_id, new Date(), s.valid_to, scope);
         if (clash.length > 0) {
           result.skipped.push({ ref, code: 'already_assigned', message: OVERLAP_MESSAGE, conflicts: clash });
@@ -568,19 +569,19 @@ export class AssignmentsService {
   /** The rows (not yet ended) of these people in these roles, with their regions and modules: the candidates of an overlap (Q18). */
   private async held(users: string[], roles: string[]): Promise<Held[]> {
     const rows = await this.db.tx.$queryRaw<{ id: string; user_id: string; role_id: string; valid_from: Date; valid_to: Date | null; all_regions: boolean;
-      all_modules: boolean; all_projects: boolean; regions: number[] | null; modules: string[] | null; projects: string[] | null }[]>(Prisma.sql`SELECT a.id::text AS id, a.user_id::text AS user_id, a.role_id::text AS role_id,
-        a.valid_from, a.valid_to, a.all_regions, a.all_modules, a.all_projects,
+      all_modules: boolean; all_projects: boolean; project_scope_enforced: boolean; regions: number[] | null; modules: string[] | null; projects: string[] | null }[]>(Prisma.sql`SELECT a.id::text AS id, a.user_id::text AS user_id, a.role_id::text AS role_id,
+        a.valid_from, a.valid_to, a.all_regions, a.all_modules, a.all_projects, a.project_scope_enforced,
         ARRAY(SELECT r.region_id FROM user_role_assignment_regions r WHERE r.assignment_id = a.id ORDER BY 1) AS regions,
         ARRAY(SELECT m.module_key FROM user_role_assignment_modules m WHERE m.assignment_id = a.id ORDER BY 1) AS modules,
         ARRAY(SELECT p.project_id::text FROM user_role_assignment_projects p WHERE p.assignment_id = a.id ORDER BY 1) AS projects
       FROM user_role_assignments a WHERE a.user_id = ANY(${users}::uuid[]) AND a.role_id = ANY(${roles}::uuid[]) AND (a.valid_to IS NULL OR a.valid_to > now())`);
     return rows.map((r) => ({ id: r.id, userId: r.user_id, roleId: r.role_id, from: r.valid_from, to: r.valid_to, allRegions: r.all_regions,
-      allModules: r.all_modules, regions: r.regions ?? [], modules: r.modules ?? [], allProjects: r.all_projects, projects: r.projects ?? [] }));
+      allModules: r.all_modules, regions: r.regions ?? [], modules: r.modules ?? [], allProjects: r.all_projects, projects: r.projects ?? [], projectScopeEnforced: r.project_scope_enforced }));
   }
 
   /** Ids of the held rows that overlap a row of (user, role) over [from, to) with this scope: same dates, a shared region and a shared module. */
   private clashes(held: Held[], userId: string, roleId: string, from: Date, to: Date | null, scope: Scope): string[] {
-    return held.filter((h) => h.userId === userId && h.roleId === roleId && periodsOverlap(from, to, h.from, h.to) && scopesOverlap(scope, h)).map((h) => h.id);
+    return held.filter((h) => h.userId === userId && h.roleId === roleId && periodsOverlap(from, to, h.from, h.to) && assignmentScopesOverlap(scope, h)).map((h) => h.id);
   }
 
   /** Undo one row after an error and make sure constraint checking is back to deferred. */

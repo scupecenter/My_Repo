@@ -22,6 +22,27 @@ export function scopesOverlap(a: AssignmentScope, b: AssignmentScope): boolean {
 }
 
 /**
+ * The clash rule for two assignment rows (Q18 + Q300 + 12312). The project dimension only
+ * separates rows when BOTH rows carry an enforced project scope: a row whose project scope
+ * was never set (project_scope_enforced = false, the legacy/omitted case) has no project
+ * dimension, so it still clashes on a shared region and module alone -- exactly as the
+ * database door assignment_rows_overlap refuses it. Two enforced rows clash only on a
+ * shared region, module AND project, so edit on project A and view on project B stay
+ * independent rows whose rights never union.
+ */
+export interface EnforcedAssignmentScope extends AssignmentScope {
+  projectScopeEnforced: boolean;
+}
+
+export function assignmentScopesOverlap(a: EnforcedAssignmentScope, b: EnforcedAssignmentScope): boolean {
+  const regions = a.allRegions || b.allRegions || a.regions.some((r) => b.regions.includes(r));
+  const modules = a.allModules || b.allModules || a.modules.some((m) => b.modules.includes(m));
+  if (!regions || !modules) return false;
+  if (!a.projectScopeEnforced || !b.projectScopeEnforced) return true;
+  return a.allProjects || b.allProjects || a.projects.some((p) => b.projects.includes(p));
+}
+
+/**
  * The one project filter applied identically to a central register's list, totals, export and search:
  * filter = null means every project (System Admin only); otherwise only the named projects
  * pass, so an excluded project contributes no row, no count and no search hit. An all-projects

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeUser, startApp, superDb } from "./helpers";
-import { authorityProjects, filterByProjectScope, inProjectScope, scopesOverlap } from "../src/assignments/assignment-scope.rules";
+import { assignmentScopesOverlap, authorityProjects, filterByProjectScope, inProjectScope, scopesOverlap } from "../src/assignments/assignment-scope.rules";
 
 /**
  * Migration 12312: the project dimension of an assignment. One register, two perspectives:
@@ -36,6 +36,18 @@ describe("project scope rules (pure)", () => {
     expect(scopesOverlap(editA, { ...base, allProjects: true, projects: [] })).toBe(true);
     // Fail closed: no project scope shares nothing and sees nothing.
     expect(scopesOverlap(editA, { ...base, allProjects: false, projects: [] })).toBe(false);
+  });
+
+  it("clash rule: the project dimension separates only enforced rows; a legacy row still clashes on region and module (Q18/Q300)", () => {
+    const enforcedA = { ...base, allProjects: false, projects: [A], projectScopeEnforced: true };
+    const enforcedB = { ...base, allProjects: false, projects: [B], projectScopeEnforced: true };
+    const legacy = { ...base, allProjects: false, projects: [], projectScopeEnforced: false };
+    expect(assignmentScopesOverlap(enforcedA, enforcedB)).toBe(false); // tuple rule
+    expect(assignmentScopesOverlap(enforcedA, { ...enforcedB, projects: [A] })).toBe(true);
+    expect(assignmentScopesOverlap(legacy, legacy)).toBe(true); // Q18: omitted project scope still already_assigned
+    expect(assignmentScopesOverlap(legacy, enforcedA)).toBe(true); // a legacy row blocks an enforced one on region+module
+    expect(assignmentScopesOverlap(enforcedA, legacy)).toBe(true);
+    expect(assignmentScopesOverlap(legacy, { ...legacy, modules: ["warehouse"] })).toBe(false); // another module stays independent
   });
 
   it("one filter for list, totals, export and search: excluded project contributes nothing", () => {
@@ -78,7 +90,7 @@ describe("project scope in the database (12312)", () => {
     const nobody = await makeUser(db, { assigned: false, status: "active" });
     await db.query(`SELECT set_config('app.user_id', $1, false)`, [nobody.id]);
     const f = await db.query(`SELECT app_actor_project_filter('procurement', 'view') AS f,
-                                     app_project_visible($1::uuid, 'procurement', 'view') AS v`, [A]);
+                                     app_assignment_project_visible($1::uuid, 'procurement', 'view') AS v`, [A]);
     expect(f.rows[0].f).toEqual([]);
     expect(f.rows[0].v).toBe(false);
     await db.query(`SELECT set_config('app.user_id', '', false)`);
@@ -149,8 +161,8 @@ describe("project scope in the database (12312)", () => {
       await db.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [projA, person.id]);
       await db.query(`SELECT set_config('app.user_id', $1, false)`, [person.id]);
       const f = (await db.query(`SELECT app_actor_project_filter('procurement', 'edit') AS f,
-        app_project_visible($1::uuid, 'procurement', 'edit') AS va,
-        app_project_visible($2::uuid, 'procurement', 'edit') AS vb`, [projA, projB])).rows[0];
+        app_assignment_project_visible($1::uuid, 'procurement', 'edit') AS va,
+        app_assignment_project_visible($2::uuid, 'procurement', 'edit') AS vb`, [projA, projB])).rows[0];
       expect(f.f).toEqual([projA]);
       expect(f.va).toBe(true);
       expect(f.vb).toBe(false); // direct link to B: absent (404 at the API door)
@@ -158,6 +170,8 @@ describe("project scope in the database (12312)", () => {
       expect((await db.query(`SELECT app_resolve_project_ids($1::uuid, 'procurement', 'delete') AS v`, [person.id])).rows[0].v).toBe("");
       expect((await db.query(`SELECT app_resolve_project_ids($1::uuid, 'warehouse', 'edit') AS v`, [person.id])).rows[0].v).toBe("");
       // Explicit portfolio delegation covering B only + all_projects: B joins, bounded to the portfolio.
+      // A project sits in exactly one portfolio (UNIQUE project_id); move B into this one.
+      await db.query(`DELETE FROM pmo_portfolio_projects WHERE project_id = $1`, [projB]);
       await db.query(`INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2)`, [portfolio, projB]);
       await db.query(`INSERT INTO pmo_portfolio_members (portfolio_id, user_id, level) VALUES ($1, $2, 'pmo')`, [portfolio, person.id]);
       await db.query(`SELECT app_assert_all_projects_portfolio($1::uuid, true)`, [person.id]); // now allowed
@@ -272,13 +286,15 @@ describe("gap repair: app.project_ids stamp, write doors, notification fill, inv
     expect(trg.rows).toHaveLength(1);
     // Positive fill inside one transaction, rolled back: a register notice inherits the
     // record site's project; a personal notice (no source) stays NULL and visible.
-    const site = (await db.query(`SELECT id FROM sites ORDER BY created_at LIMIT 1`)).rows[0]?.id;
-    if (!site) return;
     const person = await makeUser(db, { assigned: false, status: "active" });
     const tag = Date.now().toString(36).toUpperCase();
     const proj = (await db.query(`INSERT INTO projects (code, name_en, region_id) VALUES ($1, 'notify scope', 1) RETURNING id`, [`NT${tag}`])).rows[0].id;
     try {
       await db.query("BEGIN");
+      // Lock the site row for the transaction: a parallel file deleting it between the
+      // pick and the record insert would break the register_records site foreign key.
+      const site = (await db.query(`SELECT id FROM sites ORDER BY created_at LIMIT 1 FOR UPDATE`)).rows[0]?.id;
+      if (!site) { await db.query("ROLLBACK"); return; }
       await db.query(`UPDATE sites SET project_id = $1 WHERE id = $2`, [proj, site]);
       const rec = (await db.query(
         `INSERT INTO register_records (entity_id, register_key, site_id, region_id) VALUES (gen_random_uuid(), 'quality', $1, 1) RETURNING id`,
