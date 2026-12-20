@@ -1,0 +1,1 @@
+- Warehouse P1 fields (migration 4139): store location, storekeeper/receiver, total value/currency, supplier link, delivery/return note file (header level).
