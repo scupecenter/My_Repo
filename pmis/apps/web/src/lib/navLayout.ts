@@ -128,6 +128,7 @@ export function resolveLayout(saved: unknown, nav: readonly NavItem[] = NAV_SIDE
     const target = findHeading({ headings: out }, n.group) ?? findHeading({ headings: out }, OTHER_ID) ?? (out.push(otherHeading()), out[out.length - 1]!);
     target.children.push(n.key);
   }
+  // A saved 'dismantle' screen key is dropped above as unknown: Dismantle is a Site Hub sub-menu inside Projects, not a screen of the side menu.
   applyHierarchy(out, nav);
   // Screens parked in Other only until their hierarchy heading existed leave it empty: no empty Other heading.
   return { headings: out.filter((h) => h.id !== OTHER_ID || h.children.length > 0) };
@@ -151,8 +152,9 @@ function addLibrary(out: NavHead[], nav: readonly NavItem[], used: Set<string>) 
 /**
  * The menu hierarchy applied to a saved layout: headings the layout predates (Steering Committee, Connect,
  * Notifications, AI/Ask) are inserted in default order and their screens moved into them; screens whose default
- * heading changed with the hierarchy (PMO entry and request hubs to PMO, Plan/portfolios/Dismantle to Projects)
- * move to it; pinned screens (steering_committee, assignment_hub, dismantle) always land in their heading.
+ * heading changed with the hierarchy (PMO entry and request hubs to PMO, Plan/portfolios to Projects)
+ * move to it; pinned screens (steering_committee, assignment_hub) always land in their heading. Dismantle is
+ * not a screen key at all: it is a Site Hub sub-menu inside Projects, so a saved 'dismantle' key is dropped.
  * A layout that already carries the new headings is left as its owner arranged it, pinned screens excepted.
  */
 const HIERARCHY_MOVES: Record<string, string[]> = {

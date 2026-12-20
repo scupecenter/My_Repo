@@ -6,6 +6,17 @@ import type { AuthContext } from '../common/auth.types';
 /** Actions the database enum "PermissionAction" knows (the contract lists two more that migration 0007 has not added yet). */
 export type DbAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'export' | 'import' | 'download_documents' | 'view_audit' | 'administer' | 'draft' | 'edit_definition' | 'publish' | 'propose_data' | 'approve_data';
 
+/** The project scope of one read (Site Hub slice 2b): the projects whose sites may appear, and whether unassigned sites may. */
+export interface ProjectScope {
+  mode: 'project' | 'general';
+  /** Authorized project ids: the requested one in project mode, every authorized one in general mode. Never widened by the caller. */
+  projectIds: string[];
+  /** General mode only: sites with project_id IS NULL. Never true in a project perspective. */
+  includeUnassigned: boolean;
+  /** The caller holds the existing PMO perspective grant (dashboard view + the pmo dashboard tab), or is a System Admin. */
+  pmoPerspective: boolean;
+}
+
 /**
  * Permission checks answer from the database resolvers (ADR 0003): the API asks, the database decides.
  * The idm_* functions repeat the same check, so a bug here cannot widen anyone's rights.
@@ -134,6 +145,36 @@ export class AccessService {
     const need = view === 'CW' ? 'cw' : view === 'TE' ? 'te' : 'pmo';
     if (tabs.includes('pmo') || tabs.includes(need)) return;
     throw new ProblemException(403, 'action_forbidden', { detail: 'Your role does not include this part of the dashboard.' });
+  }
+
+  /**
+   * The ONE project scope of a site read (Site Hub slice 2b). Authorized projects are exactly
+   * pmo_member_project_ids(caller) - the existing explicit PMO membership (portfolio membership; a System Admin
+   * gets every project from that same function), the same source as GET /pmo/member-projects. No new grant name
+   * is invented (there is no pmo.view module): the PMO perspective is that membership, read with the existing
+   * PMO-screen gate (dashboard view, as every PMO service requires) and the existing pmo dashboard tab
+   * (app_dashboard_tabs: pmo = the whole project). That grant never widens the project set beyond membership.
+   * - A requested project must be authorized, else 404 (never 403: the answer must not confirm the project
+   *   exists), and unassigned sites (project_id IS NULL) never appear in that project perspective.
+   * - No requested project is the authorized general (PMO) perspective: every authorized project, plus the
+   *   unassigned sites for a caller who already passed the register/region gate of the screen (sites view in
+   *   the site's region; each register value still masked by its own register/region permission). Omitting
+   *   the parameter never means every project: a caller with no membership gets no assigned site at all.
+   * Project row security (multi-project isolation) is off by default, so this scope - not RLS - is the fence.
+   */
+  async projectScope(auth: AuthContext, requestedProjectId?: string): Promise<ProjectScope> {
+    const rows = await this.db.tx.$queryRaw<{ ids: string[] }[]>`
+      SELECT pmo_member_project_ids(${auth.user.id}::uuid) AS ids`;
+    const authorized = rows[0]?.ids ?? [];
+    const pmoPerspective = (await this.isSystemAdmin())
+      || ((await this.hasGrant(auth, 'dashboard', 'view')) && (await this.dashboardTabs()).includes('pmo'));
+    if (requestedProjectId !== undefined) {
+      if (!authorized.includes(requestedProjectId)) {
+        throw new ProblemException(404, 'not_found', { detail: 'Project not found.' });
+      }
+      return { mode: 'project', projectIds: [requestedProjectId], includeUnassigned: false, pmoPerspective };
+    }
+    return { mode: 'general', projectIds: authorized, includeUnassigned: true, pmoPerspective };
   }
 
   /** The caller is an active member of the System Admins group (not merely a delegate). */
