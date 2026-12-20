@@ -12,7 +12,7 @@ import {
   siteHubRetryDecision,
   siteHubSourceIdentityDecision,
 } from '../src/pmo-path/site-hub-automation.rules';
-import { beginAs, startApp, superDb } from './helpers';
+import { beginAs, releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
 
 /**
@@ -476,10 +476,12 @@ describe('site hub automation guard (doors and database)', () => {
         action: 'source_write', record_id: rec.id, event: 'updated',
       });
       expect(forged.status, JSON.stringify(forged.body)).toBe(422);
+      // the system_admin audience fans out one notification per admin: one event = exactly one per recipient, never two
       const notes = await db.query(
-        'SELECT count(*)::int AS n FROM notifications WHERE title = $1',
+        'SELECT count(*)::int AS n, count(DISTINCT user_id)::int AS users FROM notifications WHERE title = $1',
         [`${PREFIX} source created`]);
-      expect(notes.rows[0].n).toBe(1);
+      expect(notes.rows[0].n).toBe(notes.rows[0].users);
+      expect(notes.rows[0].n).toBeGreaterThan(0);
       const outbox = await db.query(
         'SELECT status FROM automation_event_outbox WHERE dedupe_key = $1',
         [first.body.occurrence_key]);
@@ -501,9 +503,10 @@ describe('site hub automation guard (doors and database)', () => {
         [first.body.occurrence_key]);
       expect(outboxAfter.rows).toHaveLength(1);
       const notesAfter = await db.query(
-        'SELECT count(*)::int AS n FROM notifications WHERE title = $1',
+        'SELECT count(*)::int AS n, count(DISTINCT user_id)::int AS users FROM notifications WHERE title = $1',
         [`${PREFIX} source created`]);
-      expect(notesAfter.rows[0].n).toBe(1);
+      expect(notesAfter.rows[0].n).toBe(notesAfter.rows[0].users);
+      expect(notesAfter.rows[0].n).toBeGreaterThan(0);
 
       await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
       const rec2 = await insertRecord(key);
@@ -513,9 +516,10 @@ describe('site hub automation guard (doors and database)', () => {
       expect(prevented.body).toMatchObject({ emitted: false });
       expect(prevented.body.emit.status).toBe('off');
       const stillOne = await db.query(
-        'SELECT count(*)::int AS n FROM notifications WHERE title = $1',
+        'SELECT count(*)::int AS n, count(DISTINCT user_id)::int AS users FROM notifications WHERE title = $1',
         [`${PREFIX} source created`]);
-      expect(stillOne.rows[0].n).toBe(1);
+      expect(stillOne.rows[0].n).toBe(stillOne.rows[0].users);
+      expect(stillOne.rows[0].n).toBeGreaterThan(0);
       await db.query('DELETE FROM register_records WHERE id = $1', [rec2.id]);
     } finally {
       await db.query('UPDATE automation_flows SET enabled = false WHERE code = $1', [`${PREFIX}-src`]);
@@ -578,9 +582,10 @@ describe('site hub automation guard (doors and database)', () => {
         'SELECT status FROM automation_event_outbox WHERE dedupe_key = $1', [occurrence]);
       expect(done.rows[0].status).toBe('done');
       const notes = await db.query(
-        'SELECT count(*)::int AS n FROM notifications WHERE title = $1',
+        'SELECT count(*)::int AS n, count(DISTINCT user_id)::int AS users FROM notifications WHERE title = $1',
         [`${PREFIX} source recovered`]);
-      expect(notes.rows[0].n).toBe(1);
+      expect(notes.rows[0].n).toBe(notes.rows[0].users);
+      expect(notes.rows[0].n).toBeGreaterThan(0);
       const fires = await db.query(
         `SELECT count(*)::int AS n FROM automation_flow_fires
           WHERE rule_id = $1 AND period_key = $2`, [flowId, `event:${occurrence}`]);
@@ -662,9 +667,10 @@ describe('site hub automation guard (doors and database)', () => {
       expect(done.rows).toHaveLength(1);
       expect(done.rows[0].status).toBe('done');
       const notes = await db.query(
-        'SELECT count(*)::int AS n FROM notifications WHERE title = $1',
+        'SELECT count(*)::int AS n, count(DISTINCT user_id)::int AS users FROM notifications WHERE title = $1',
         [`${PREFIX} emit recovered`]);
-      expect(notes.rows[0].n).toBe(1);
+      expect(notes.rows[0].n).toBe(notes.rows[0].users);
+      expect(notes.rows[0].n).toBeGreaterThan(0);
     } finally {
       await db.query(def.rows[0].def).catch(() => undefined);
       await db.query('UPDATE automation_flows SET enabled = false WHERE id = $1', [flowId]);
@@ -752,9 +758,10 @@ describe('site hub automation guard (doors and database)', () => {
         'SELECT status FROM automation_event_outbox WHERE dedupe_key = $1', [occurrence]);
       expect(done.rows[0].status).toBe('done');
       const notes = await db.query(
-        'SELECT count(*)::int AS n FROM notifications WHERE title = $1',
+        'SELECT count(*)::int AS n, count(DISTINCT user_id)::int AS users FROM notifications WHERE title = $1',
         [`${PREFIX} outbox-off recovered`]);
-      expect(notes.rows[0].n).toBe(1);
+      expect(notes.rows[0].n).toBe(notes.rows[0].users);
+      expect(notes.rows[0].n).toBeGreaterThan(0);
     } finally {
       await db.query('UPDATE automation_flows SET enabled = false WHERE id = $1', [flowId]);
       await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
@@ -821,63 +828,73 @@ describe('site hub automation guard (doors and database)', () => {
   });
 
   it('renaming/reordering the Site Hub list emits no settings event; other changes still do', async () => {
-    await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
-    const before = await db.query("SELECT value FROM settings WHERE key = 'ui.features'");
-    const original = before.rows[0]?.value ?? null;
-    expect(original).toBeTruthy();
-    const withHub = (hub: Record<string, unknown>) => {
-      const value = JSON.parse(JSON.stringify(original));
-      value.sections = { ...(value.sections ?? {}), site_hub: hub };
-      return value;
-    };
-    const base = withHub({
-      pinned: 0, scopes: ['cw', 'te'], default_scopes: [], hidden_cols: [],
-      names: [
-        { key: 'hub', en: 'Site Hub', ar: 'مركز المواقع' },
-        { key: 'cw', en: 'CW', ar: 'الأعمال المدنية' },
-      ],
-    });
-    const renamed = withHub({
-      pinned: 0, scopes: ['te', 'cw'], default_scopes: [], hidden_cols: [],
-      names: [
-        { key: 'hub', en: 'Sites Centre', ar: 'مركز مواقعنا' },
-        { key: 'cw', en: 'Civil', ar: 'مدني' },
-      ],
-    });
-    const countEvents = async () => Number((await db.query(
-      `SELECT count(*)::int AS n FROM automation_event_outbox
-        WHERE source = 'settings' AND subject ->> 'setting_key' = 'ui.features'`)).rows[0].n);
-    const writeAs = async (value: unknown) => {
-      await db.query('BEGIN');
-      try {
-        await beginAs(db, admin.user.id, {});
-        await db.query(
-          `INSERT INTO settings (key, value, description, updated_at)
-           VALUES ('ui.features', $1::jsonb, 'Site Hub list proof', now())
-           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
-          [JSON.stringify(value)]);
-        await db.query('COMMIT');
-      } catch (e) { await db.query('ROLLBACK'); throw e; }
-    };
+    // other suites write ui.features in parallel; hold the same lock they do, and
+    // the stored row may not exist yet (the seed is served until first save)
+    const uiLock = await uiFeaturesLock();
     try {
-      await writeAs(base);
-      expect((await admin.api.call('put', `${FLOWS}/orchestration-settings`, ON)).status).toBe(200);
-      const n0 = await countEvents();
-      await writeAs(renamed);
-      expect(await countEvents()).toBe(n0);
-      const pinned = JSON.parse(JSON.stringify(renamed));
-      pinned.sections.site_hub.pinned = 2;
-      await writeAs(pinned);
-      expect(await countEvents()).toBe(n0 + 1);
-    } finally {
       await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
-      if (original === null) {
-        await db.query("DELETE FROM settings WHERE key = 'ui.features'");
-      } else {
-        await db.query(
-          "UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'ui.features'",
-          [JSON.stringify(original)]);
+      const cur = await admin.api.call('get', '/settings/ui-features');
+      expect(cur.status).toBe(200);
+      const before = await db.query("SELECT value FROM settings WHERE key = 'ui.features'");
+      const original = before.rows[0]?.value ?? null;
+      const seed = original ?? { sections: cur.body.sections };
+      expect(seed.sections).toBeTruthy();
+      const withHub = (hub: Record<string, unknown>) => {
+        const value = JSON.parse(JSON.stringify(seed));
+        value.sections = { ...(value.sections ?? {}), site_hub: hub };
+        return value;
+      };
+      const base = withHub({
+        pinned: 0, scopes: ['cw', 'te'], default_scopes: [], hidden_cols: [],
+        names: [
+          { key: 'hub', en: 'Site Hub', ar: 'مركز المواقع' },
+          { key: 'cw', en: 'CW', ar: 'الأعمال المدنية' },
+        ],
+      });
+      const renamed = withHub({
+        pinned: 0, scopes: ['te', 'cw'], default_scopes: [], hidden_cols: [],
+        names: [
+          { key: 'hub', en: 'Sites Centre', ar: 'مركز مواقعنا' },
+          { key: 'cw', en: 'Civil', ar: 'مدني' },
+        ],
+      });
+      const countEvents = async () => Number((await db.query(
+        `SELECT count(*)::int AS n FROM automation_event_outbox
+          WHERE source = 'settings' AND subject ->> 'setting_key' = 'ui.features'`)).rows[0].n);
+      const writeAs = async (value: unknown) => {
+        await db.query('BEGIN');
+        try {
+          await beginAs(db, admin.user.id, {});
+          await db.query(
+            `INSERT INTO settings (key, value, description, updated_at)
+             VALUES ('ui.features', $1::jsonb, 'Site Hub list proof', now())
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+            [JSON.stringify(value)]);
+          await db.query('COMMIT');
+        } catch (e) { await db.query('ROLLBACK'); throw e; }
+      };
+      try {
+        await writeAs(base);
+        expect((await admin.api.call('put', `${FLOWS}/orchestration-settings`, ON)).status).toBe(200);
+        const n0 = await countEvents();
+        await writeAs(renamed);
+        expect(await countEvents()).toBe(n0);
+        const pinned = JSON.parse(JSON.stringify(renamed));
+        pinned.sections.site_hub.pinned = 2;
+        await writeAs(pinned);
+        expect(await countEvents()).toBe(n0 + 1);
+      } finally {
+        await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
+        if (original === null) {
+          await db.query("DELETE FROM settings WHERE key = 'ui.features'");
+        } else {
+          await db.query(
+            "UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'ui.features'",
+            [JSON.stringify(original)]);
+        }
       }
+    } finally {
+      await releaseUiFeaturesLock(uiLock);
     }
   });
 });

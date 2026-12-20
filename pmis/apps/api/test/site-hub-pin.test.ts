@@ -76,11 +76,13 @@ beforeAll(async () => {
   db = await superDb();
   admin = await plainAdmin(app, db);
   reader = await actor(app, db, { regions: [1] });
+  // a project is created as a draft; activation is the separate step after it
   const proj = await db.query(
     'INSERT INTO projects (code, name_en, status) VALUES ($1, $2, $3) RETURNING id',
-    [`${PREFIX}-P1`, 'Site Hub pin project', 'active'],
+    [`${PREFIX}-P1`, 'Site Hub pin project', 'draft'],
   );
   projectId = proj.rows[0].id as string;
+  await db.query("UPDATE projects SET status = 'active' WHERE id = $1", [projectId]);
   const site = await makeSite(db, 1, { prefix: PREFIX });
   siteCode = site.code;
   await db.query('UPDATE sites SET project_id = $1 WHERE id = $2', [projectId, site.id]);

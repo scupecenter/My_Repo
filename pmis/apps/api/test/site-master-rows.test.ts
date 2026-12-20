@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeUser, startApp, superDb } from './helpers';
-import { actor, addAssignment, makeSite, makeTask, Site } from './wf-helpers';
+import { actor, addAssignment, makeSite, makeTask, plainAdmin, Site } from './wf-helpers';
 import { regRow } from './legacy-rows';
 
 /** Site Master grid rows (0.15.21, F15, migration 0104): visibility, filters, sort, paging, the Master values and a 1000-site performance bound. */
@@ -72,7 +72,9 @@ describe('GET /site-master/{menu}/rows: the page and its values', () => {
     const openTask = await makeTask(db, open, dateMap.task_code, 'open', { actualDate: '2026-03-11' });
     const locked = await site(1);
     await makeTask(db, locked, dateMap.task_code, 'locked');
-    const a = await actor(app, db, { regions: [1] });
+    // editable mirrors wf_save_entry: the eligible entry holder, or the admin fallback
+    // while nobody holds the task (these fixture tasks have no holder)
+    const a = await plainAdmin(app, db);
     const res = await a.api.call('get', `/site-master/master/rows?site_code=${open.code},${locked.code}`);
     expect(res.status).toBe(200);
     const byCode = new Map<string, { cells: Record<string, { task_id: string; version: number; editable: boolean; field?: string }> }>(
@@ -272,7 +274,7 @@ describe('GET /site-master/{menu}/rows: the calc columns of the procurement and 
     // an ended assignment is still no assignment (ended before first sign-in, so no cached state)
     const endedUser = await makeUser(db, { status: 'active' });
     await addAssignment(db, endedUser.id, { regions: [1] });
-    await db.query(`UPDATE user_role_assignments SET valid_to = now() - interval '1 day' WHERE user_id = $1`, [endedUser.id]);
+    await db.query(`UPDATE user_role_assignments SET valid_from = now() - interval '2 days', valid_to = now() - interval '1 day' WHERE user_id = $1`, [endedUser.id]);
     const endedApi = await loggedIn(app, endedUser);
     const res2 = await endedApi.call('get', `/site-master/master/rows?site_code=${s.code}`);
     expect(res2.status).toBe(200);

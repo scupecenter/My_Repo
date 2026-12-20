@@ -33,6 +33,8 @@ folding them into an existing trigger would mix two registers' rules in one func
 
 4136 (Permit to Work, ISDP-06, #3030) adds two row triggers on `register_records`, both `WHEN (NEW.register_key = 'permit_to_work')` so other registers pay only the WHEN test: `b_ehs_ptw_guard` (BEFORE INSERT OR UPDATE, the separation/validity/checks guard) and `z_ehs_ptw_notify` (AFTER UPDATE, the central notifications). Folding them into an existing trigger would mix the PTW rules into another register's function, so the budget rises: total 56 -> 58, insert 37 -> 38, update 49 -> 51, data_save 38 -> 40; delete stays 3.
 
+12415/9995 (Site Hub automation generation, #1156) adds two row triggers on `register_records`: `site_hub_source_identity_guard` (BEFORE UPDATE OF entity_id, register_key, version_no, version only, so a data save never runs it) keeps the identity the automation dedupe key is built from immutable, and `zz_site_hub_source_event` (AFTER INSERT OR UPDATE OF data, custom) emits the one register created/updated event through the one automation intake, recording an emit/consumer failure in the outbox for one retry instead of losing it. Folding the emit into an existing trigger would mix the automation intake and its failure recording into another owner's function (the ERP outbox, the link sync), so the budget rises: total 58 -> 60, insert 38 -> 39, update 51 -> 53, data_save 40 -> 41; delete stays 3.
+
 The replay does not see triggers made by a loop with `format()` (the `custom_validate_<key>` family and the audit trigger); the database test allows for them.
 
 ## Real-server run (not scheduled yet)

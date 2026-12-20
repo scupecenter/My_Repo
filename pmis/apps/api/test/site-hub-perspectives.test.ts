@@ -99,13 +99,24 @@ describe('register permission is judged inside the site region (no cross-region 
 describe('a broken relation', () => {
   it('masks the value and substitutes no other source', async () => {
     const s = await makeSite(db, 1, { prefix: TAG });
-    // the feeding record sits in region 2, unreadable to a region-1 reader: the relation is broken for this caller
-    const rec = await dismantleRecord(s, '2026-10-04', 2);
-    const a = await actor(app, db, { regions: [1], grants: [['sites', 'view'], [await moduleOf('dismantle'), 'view']] });
+    // the feeding record sits in region 2 while its site is in region 1: the composite
+    // site/region key forbids writing it that way, so the broken relation is made the
+    // way legacy data would hold it (replica mode, no foreign-key trigger). The caller
+    // reads sites in both regions and dismantle in the site's region only, so neither
+    // the register permission nor row security masks it: only the broken relation does.
+    const rec = await dismantleRecord(s, '2026-10-04');
+    await db.query('SET session_replication_role = replica');
+    try {
+      await db.query('UPDATE register_records SET region_id = 2 WHERE id = $1', [rec]);
+    } finally {
+      await db.query('SET session_replication_role = origin');
+    }
+    const a = await crossReader();
     const body = await rows(a.api, `site_code=${s.code}&limit=200`);
     expect(body.rows[0]!.values['170']).toBeNull();
     expect(body.rows[0]!.sources?.['170']).toBeUndefined();
     expect(JSON.stringify(body)).not.toContain(rec);
+    expect(JSON.stringify(body)).not.toContain('2026-10-04');
     const src = await a.api.call('get', `/site-master/sites/${s.id}/sources`);
     expect(src.status).toBe(200);
     const fn = (src.body.cells as { letter: string; hidden: boolean; broken?: boolean; value: string | null; record_id?: string }[]).find((c) => c.letter === 'FN')!;

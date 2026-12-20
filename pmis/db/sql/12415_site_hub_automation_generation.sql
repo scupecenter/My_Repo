@@ -89,19 +89,19 @@ BEGIN
   -- enabled record_event flow exists to consume source writes, nothing
   -- generates and no door may report allowed.
   IF NOT public.automation_orchestration_enabled('event_intake') THEN
-    blockers := blockers || 'automation_disabled';
+    blockers := array_append(blockers, 'automation_disabled');
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.automation_flows f
      WHERE f.enabled AND f.trigger ->> 'kind' = 'record_event'
   ) THEN
-    blockers := blockers || 'flow_disabled';
+    blockers := array_append(blockers, 'flow_disabled');
   END IF;
   SELECT * INTO proj FROM public.projects WHERE id = p_project;
   -- Activation: a draft/on-hold/terminated/complete or inactive
   -- project generates nothing.
   IF proj.id IS NULL OR proj.status <> 'active' OR NOT coalesce(proj.is_active, false) THEN
-    blockers := blockers || 'project_not_activated';
+    blockers := array_append(blockers, 'project_not_activated');
   END IF;
   -- Every line that would generate must name a site joined to this plan:
   -- the site belongs to the plan's project, or a live launch wave joined
@@ -118,7 +118,7 @@ BEGIN
   LOOP
     IF l.site_id IS NULL THEN
       IF NOT ('site_not_joined_to_plan' = ANY (line_blockers)) THEN
-        line_blockers := line_blockers || 'site_not_joined_to_plan';
+        line_blockers := array_append(line_blockers, 'site_not_joined_to_plan');
       END IF;
       CONTINUE;
     END IF;
@@ -138,7 +138,7 @@ BEGIN
       -- never approved into this plan): generation is refused until the
       -- move is approved by re-joining it to the plan/project or wave.
       IF NOT ('site_moved_without_approval' = ANY (line_blockers)) THEN
-        line_blockers := line_blockers || 'site_moved_without_approval';
+        line_blockers := array_append(line_blockers, 'site_moved_without_approval');
       END IF;
     END IF;
     IF l.site_status = 'cancelled'
@@ -158,12 +158,12 @@ BEGIN
             AND (w.status = 'cancelled' OR ws.status = 'dropped')
        ) THEN
       IF NOT ('package_closed_or_cancelled' = ANY (line_blockers)) THEN
-        line_blockers := line_blockers || 'package_closed_or_cancelled';
+        line_blockers := array_append(line_blockers, 'package_closed_or_cancelled');
       END IF;
     END IF;
   END LOOP;
   IF 'site_not_joined_to_plan' = ANY (line_blockers) THEN
-    blockers := blockers || 'site_not_joined_to_plan';
+    blockers := array_append(blockers, 'site_not_joined_to_plan');
   END IF;
   -- The PLC plan gate: the latest decision for this project must be 'go'.
   IF NOT EXISTS (
@@ -174,13 +174,13 @@ BEGIN
        ORDER BY d.decided_at DESC, d.round DESC LIMIT 1
     ) latest WHERE latest.decision = 'go'
   ) THEN
-    blockers := blockers || 'gate_not_passed';
+    blockers := array_append(blockers, 'gate_not_passed');
   END IF;
   IF 'package_closed_or_cancelled' = ANY (line_blockers) THEN
-    blockers := blockers || 'package_closed_or_cancelled';
+    blockers := array_append(blockers, 'package_closed_or_cancelled');
   END IF;
   IF 'site_moved_without_approval' = ANY (line_blockers) THEN
-    blockers := blockers || 'site_moved_without_approval';
+    blockers := array_append(blockers, 'site_moved_without_approval');
   END IF;
   RETURN jsonb_build_object('plan_id', p_plan,
     'allowed', cardinality(blockers) = 0,

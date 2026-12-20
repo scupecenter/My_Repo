@@ -31,8 +31,10 @@ type Api = Awaited<ReturnType<typeof actor>>['api'];
 /** A project in its own portfolio (a project sits in one portfolio), with the given members at the given level. */
 const makeProject = async (suffix: string, members: { userId: string; level: string }[]): Promise<string> => {
   const uniq = `${TAG}-${suffix}-${randomBytes(2).toString('hex').toUpperCase()}`;
+  // a project is created as a draft; activation is the separate step after it
   const project = (await db.query(
-    `INSERT INTO projects (code, name_en, status) VALUES ($1, $1, 'active') RETURNING id`, [uniq])).rows[0].id as string;
+    `INSERT INTO projects (code, name_en, status) VALUES ($1, $1, 'draft') RETURNING id`, [uniq])).rows[0].id as string;
+  await db.query(`UPDATE projects SET status = 'active' WHERE id = $1`, [project]);
   const portfolio = (await db.query(
     `INSERT INTO pmo_portfolios (code, name_en) VALUES ($1, $1) RETURNING id`, [`${uniq}-PF`])).rows[0].id as string;
   await db.query(`INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2)`, [portfolio, project]);

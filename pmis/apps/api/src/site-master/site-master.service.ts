@@ -261,25 +261,29 @@ export class SiteMasterService {
       // the original source of each linked value, verified readable in the same read: a relation whose target is gone or
       // unreadable is broken - its value is masked and it never falls back to another source (no redirect, no leak)
       const targetIds = (ref: string) => [...new Set(vals.filter((v) => v.src_ref === ref && v.src_id).map((v) => v.src_id!))];
-      const found = new Map<string, Set<string>>();
+      const found = new Map<string, Map<string, number | null>>();
       const baselineVersion = new Map<string, number>();
       for (const [ref, table] of [['register', 'register_records'], ['task', 'task_instances']] as const) {
         const tids = targetIds(ref);
         const rows = tids.length
-          ? await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id::text AS id FROM ${Prisma.raw(table)} WHERE id = ANY(${tids}::uuid[])`)
+          ? await this.db.tx.$queryRaw<{ id: string; region_id: number | null }[]>(Prisma.sql`SELECT id::text AS id, region_id FROM ${Prisma.raw(table)} WHERE id = ANY(${tids}::uuid[])`)
           : [];
-        found.set(ref, new Set(rows.map((r) => r.id)));
+        found.set(ref, new Map(rows.map((r) => [r.id, r.region_id])));
       }
       const blIds = targetIds('baseline');
       if (blIds.length) {
         const rows = await this.db.tx.$queryRaw<{ id: string; version: number }[]>(Prisma.sql`
           SELECT id::text AS id, version FROM baseline_versions WHERE id = ANY(${blIds}::uuid[])`);
-        found.set('baseline', new Set(rows.map((r) => r.id)));
+        found.set('baseline', new Map(rows.map((r) => [r.id, null])));
         for (const r of rows) baselineVersion.set(r.id, r.version);
       }
       for (const id of ids) { values.set(id, {}); rowSources.set(id, {}); }
       for (const v of vals) {
-        const broken = !!v.src_id && !!v.src_ref && found.has(v.src_ref) && !found.get(v.src_ref)!.has(v.src_id);
+        // gone/unreadable, or standing in another region than its site (a broken relation legacy data can hold):
+        // either way the value is masked and no other source is substituted
+        const srcRegion = v.src_id && v.src_ref ? found.get(v.src_ref)?.get(v.src_id) : undefined;
+        const broken = !!v.src_id && !!v.src_ref && found.has(v.src_ref)
+          && (!found.get(v.src_ref)!.has(v.src_id) || (srcRegion != null && srcRegion !== regionOf.get(v.site_id)));
         const hidden = broken
           || (v.register_key !== null && !registerVisibleIn(visible, v.register_key, regionOf.get(v.site_id)!))
           || (v.kind === 'custom_field' && hiddenFieldOrds.has(v.ord));
@@ -448,7 +452,7 @@ export class SiteMasterService {
     const taskIds = idsOf('task');
     if (taskIds.length) {
       const rows = await this.db.tx.$queryRaw<TaskRef[]>(Prisma.sql`
-        SELECT ti.id::text AS id, td.code, td.name_en, td.name_ar, ti.state::text AS state,
+        SELECT ti.id::text AS id, ti.region_id, td.code, td.name_en, td.name_ar, ti.state::text AS state,
                (ti.historical_direct_approved OR ti.historical_batch_id IS NOT NULL) AS historical, (ti.admin_override OR ti.admin_approved_as_is) AS override
         FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id WHERE ti.id = ANY(${taskIds}::uuid[])`);
       for (const r of rows) tasks.set(r.id, r);
@@ -457,7 +461,7 @@ export class SiteMasterService {
     const recIds = idsOf('register');
     if (recIds.length) {
       const rows = await this.db.tx.$queryRaw<RecordRef[]>(Prisma.sql`
-        SELECT rr.id::text AS id, rr.register_key, rr.version_no, rr.state, rr.historical_direct_approved AS historical
+        SELECT rr.id::text AS id, rr.region_id, rr.register_key, rr.version_no, rr.state, rr.historical_direct_approved AS historical
         FROM register_records rr WHERE rr.id = ANY(${recIds}::uuid[])`);
       for (const r of rows) records.set(r.id, r);
     }
@@ -486,8 +490,11 @@ export class SiteMasterService {
       const kind = v.src_kind as SiteMasterSourceKind;
       // a broken relation (the named record/task/baseline is gone or unreadable) masks the value and carries no id:
       // it is never redirected to another source (not the site, not a sibling record, not a formula)
+      const srcRegion = v.src_ref === 'register' && v.src_id ? records.get(v.src_id)?.region_id
+        : v.src_ref === 'task' && v.src_id ? tasks.get(v.src_id)?.region_id : null;
       const broken = !!v.src_id && ((v.src_ref === 'register' && !records.has(v.src_id))
-        || (v.src_ref === 'task' && !tasks.has(v.src_id)) || (v.src_ref === 'baseline' && !baselines.has(v.src_id)));
+        || (v.src_ref === 'task' && !tasks.has(v.src_id)) || (v.src_ref === 'baseline' && !baselines.has(v.src_id))
+        || (srcRegion != null && srcRegion !== siteRow.region_id));
       if (broken) return { ...base, kind, hidden: true, broken: true, ...(v.register_key ? { register_key: v.register_key } : {}) };
       const hidden = (v.register_key !== null && !registerVisibleIn(visible, v.register_key, siteRow.region_id))
         || (v.kind === 'custom_field' && hiddenFieldOrds.has(v.ord));
@@ -682,8 +689,8 @@ interface SourceRow {
   src_field: string | null;
 }
 
-interface TaskRef { id: string; code: string; name_en: string; name_ar: string | null; state: string; historical: boolean; override: boolean }
-interface RecordRef { id: string; register_key: string; version_no: number; state: string; historical: boolean }
+interface TaskRef { id: string; region_id: number; code: string; name_en: string; name_ar: string | null; state: string; historical: boolean; override: boolean }
+interface RecordRef { id: string; region_id: number | null; register_key: string; version_no: number; state: string; historical: boolean }
 
 /** How a value got into the system: an approved register record (or one still in review), the workflow, the historical import, a manual or admin entry, a formula. */
 type SiteMasterOrigin = 'approved_record' | 'pending_record' | 'workflow' | 'historical_import' | 'manual' | 'calculated';
