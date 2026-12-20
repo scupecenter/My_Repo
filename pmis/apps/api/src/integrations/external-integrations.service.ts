@@ -1707,6 +1707,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const b = parse(zoomMeetingBody, raw);
     const s = await this.zoomSetting(false, job);
     const cfg = this.zoomConfig(s);
+    // Preflight the token before any row exists: an unconnected OAuth (403) or a refused
+    // credential must refuse the create itself, never leave a 'failed' meeting behind.
+    await this.zoomAccessToken(s, job);
     const created = await this.doorZoom(Prisma.sql`SELECT zoom_meeting_create(${JSON.stringify({
       connect_meeting_id: b.connect_meeting_id, entity_type: b.entity_type, local_id: b.local_id,
       topic: b.topic, agenda: b.agenda, starts_at: b.starts_at,
@@ -1964,7 +1967,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             reason: b.reason,
           }, job);
           if (made.status === 'failed' || made.status === 'creating') {
-            throw new Error(made.status === 'creating' ? 'create in progress elsewhere' : 'create failed');
+            throw new Error(made.status === 'creating' ? 'create in progress elsewhere'
+              : `create failed: ${String(made.note ?? 'unknown')}`);
           }
         } else if (q.kind === 'decision_link') {
           // Write the link row (one per decision), bound to the Zoom meeting when it exists.
@@ -1979,10 +1983,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         await this.doorZoom(Prisma.sql`SELECT zoom_queue_mark(${String(q.id)}::uuid, ${'processed'}::text,
           ${q.kind === 'decision_link' ? 'decision linked to its Connect/Zoom meeting through the framework' : 'Zoom meeting created'}::text) AS r`, job);
         processed += 1;
-      } catch {
+      } catch (e) {
         // Transient failure: the mark requeues with backoff (5 attempts), never drops the row.
         const marked = await this.doorZoom(Prisma.sql`SELECT zoom_queue_mark(${String(q.id)}::uuid, ${'failed'}::text,
-          ${'processing failed; retry scheduled'}::text) AS r`, job);
+          ${`processing failed; retry scheduled: ${e instanceof Error ? e.message : 'unknown'}`.slice(0, 500)}::text) AS r`, job);
         if (marked.retry_scheduled === true) retried += 1; else failed += 1;
       }
     }

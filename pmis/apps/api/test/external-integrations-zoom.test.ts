@@ -447,13 +447,13 @@ describe('zoom integration (9987)', () => {
     }
 
     const rows = await db.query(
-      `SELECT kind, status FROM zoom_sync_queue WHERE connect_meeting_id = $1`, [meetingId]);
+      `SELECT kind, status, attempts, note FROM zoom_sync_queue WHERE connect_meeting_id = $1`, [meetingId]);
     expect(rows.rows, JSON.stringify(rows.rows)).toHaveLength(2);
     expect(rows.rows.every((r: { status: string }) => r.status === 'processed'), JSON.stringify(rows.rows)).toBe(true);
     const joined = await db.query(
       `SELECT join_url, provider, status FROM connect_meetings WHERE id = $1`, [meetingId]);
     const zm = await db.query(
-      `SELECT status, join_url, zoom_meeting_id, connect_meeting_id, dedup_key, note FROM zoom_meetings WHERE connect_meeting_id = $1 OR dedup_key = $2`, [meetingId, `connect:${meetingId}`]);
+      `SELECT status, join_url, zoom_meeting_id, connect_meeting_id, dedup_key, note FROM zoom_meetings WHERE connect_meeting_id = $1 OR dedup_key = $2 OR topic LIKE $3`, [meetingId, `connect:${meetingId}`, `Tick meeting ${TAG}`]);
     expect(String(joined.rows[0].join_url), JSON.stringify({ joined: joined.rows, zm: zm.rows })).toContain('zoom.us/j/');
     const link = await db.query(
       `SELECT status, zoom_meeting_id FROM zoom_decision_links WHERE decision_id = $1`,
