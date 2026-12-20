@@ -34,5 +34,10 @@ export function normalizeUrl(raw: string): string {
   return `${scheme}://${host}${hashlessPath}`;
 }
 
+export const hostOf = (url: string): string => {
+  const m = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/]*)/.exec(url);
+  return (m?.[1] ?? '').split(':')[0]!.toLowerCase();
+};
+
 export const BAD_HOST = /^(localhost|.*\.(localhost|internal|local|lan|corp|home))$/i;
 
