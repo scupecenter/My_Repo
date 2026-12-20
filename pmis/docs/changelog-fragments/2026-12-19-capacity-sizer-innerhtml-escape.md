@@ -1,0 +1,2 @@
+- أمان (Strix 2026-12-18، بند 25): أداة capacity-sizer تهرب كل قيمة ديناميكية تصل إلى innerHTML (بما فيها العلامة المفردة في esc)، وفحص tests/check.mjs يرفض أي innerHTML غير مهرب ويختبر حقن XSS فعليًا في الترويسة واسم السيناريو والاستيراد.
+- EN: security (Strix 2026-12-18, item 25): the capacity-sizer tool escapes every dynamic value reaching innerHTML (esc now covers the single quote too), and tests/check.mjs refuses unescaped innerHTML and exercises a real XSS payload through the header, scenario name and import paths.
