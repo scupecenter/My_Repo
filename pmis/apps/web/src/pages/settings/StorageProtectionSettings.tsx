@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSaveStorageProtection, useStorageProtection } from '@/api/storageProtection';
+import { useSaveStorageProtection, useStorageProtection, type StorageProtection } from '@/api/storageProtection';
 import { FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
@@ -12,26 +12,24 @@ import { useToast } from '@/components/Toast';
  * are excluded by the server selector.
  */
 export function StorageProtectionSettings() {
+  const q = useStorageProtection();
+  if (!q.data) return null;
+  // Keyed by the settings version: the form seeds its fields from the loaded
+  // values on mount and re-seeds after a save bumps the version, without
+  // syncing state inside an effect.
+  return <StorageProtectionForm key={q.data.version} cur={q.data} />;
+}
+
+function StorageProtectionForm({ cur }: { cur: StorageProtection }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const q = useStorageProtection();
   const save = useSaveStorageProtection();
   const [open, setOpen] = useState(false);
-  const [ttl, setTtl] = useState(15);
-  const [oneTime, setOneTime] = useState(false);
-  const [autoDelete, setAutoDelete] = useState(false);
-  const [retention, setRetention] = useState(0);
-  const [batch, setBatch] = useState(200);
-  useEffect(() => {
-    if (!q.data) return;
-    setTtl(q.data.download_link_ttl_minutes);
-    setOneTime(q.data.download_link_one_time);
-    setAutoDelete(q.data.auto_delete_enabled);
-    setRetention(q.data.retention_days);
-    setBatch(q.data.purge_batch);
-  }, [q.data]);
-  if (!q.data) return null;
-  const cur = q.data;
+  const [ttl, setTtl] = useState(cur.download_link_ttl_minutes);
+  const [oneTime, setOneTime] = useState(cur.download_link_one_time);
+  const [autoDelete, setAutoDelete] = useState(cur.auto_delete_enabled);
+  const [retention, setRetention] = useState(cur.retention_days);
+  const [batch, setBatch] = useState(cur.purge_batch);
   const dirty = ttl !== cur.download_link_ttl_minutes || oneTime !== cur.download_link_one_time
     || autoDelete !== cur.auto_delete_enabled || retention !== cur.retention_days || batch !== cur.purge_batch;
   const valid = ttl >= 1 && ttl <= 1440 && retention >= 0 && retention <= 3650 && batch >= 1 && batch <= 1000;
