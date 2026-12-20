@@ -1,7 +1,7 @@
-## 2026-12-03 (التعيينات): فحص مفاتيح الوحدات
+## 2026-12-03 (Assignments): Checking module keys
 
-**إضافة**
-- لم يعد يُقبل تعيين يحمل مفتاح وحدة لا يطابق أي وحدة (خطأ إملائي أو وحدة أُعيدت تسميتها). يظهر الرفض بالرمز unknown_module في التعيين الجماعي والتحديث الجماعي والنسخ، بما في ذلك الوحدات المأخوذة من الدور.
-- تقرير للقراءة فقط يعرض مفاتيح الوحدات في التعيينات الحالية التي لا تطابق أي وحدة، مع عدد التعيينات والأشخاص. لا يتغير شيء تلقائيا.
-- لا هجرة ولا جدول ولا مفتاح صلاحية ولا دور.
-- تعرض صفحة التعيينات إشعارا فوق القائمة بمفاتيح الوحدات التي لا تطابق أي وحدة، مع عدد التعيينات والأشخاص، ويختفي عندما لا يوجد شيء.
+**Added**
+- An assignment carrying a module key that matches no module (a typo or a renamed module) is no longer accepted. The rejection appears with the code unknown_module in bulk assignment, bulk update and copying, including modules taken from the role.
+- A read-only report showing the module keys in current assignments that match no module, with the count of assignments and people. Nothing changes automatically.
+- No migration, table, permission key or role.
+- The assignments page shows a notice above the list with the module keys that match no module, with the count of assignments and people, and it disappears when there is nothing.

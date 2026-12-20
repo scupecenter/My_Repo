@@ -1,9 +1,9 @@
-## مخزن واحد للروابط بين السجلات وأنواع الروابط (FR-2)
+## One store for links between records and link types (FR-2)
 
-### إضافة
-- جدول link_types (أنواع الروابط، بالعربية والإنجليزية، مع النوع من وإلى من كتالوج أنواع السجلات) وجدول record_links: مرآة مشتقة لروابط السجلات تُكتب فقط عبر الدالة record_links_sync (الهجرة 0922).
-- في الإعدادات > السجلات > أنواع الروابط: تعديل الاسم وخانة التفعيل والترتيب مع السبب وسطر التدقيق.
-- قراءة روابط سجل واحد من الواجهة، دون تغيير في خانات الربط الحالية في السجلات.
+### Added
+- The `link_types` table (link types, in Arabic and English, with the from-type and to-type from the record-types catalogue) and the `record_links` table: a derived mirror of record links written only through the `record_links_sync` function (migration 0922).
+- In Settings > Registers > Link types: editing the name, the enable checkbox and the order, with a reason and an audit line.
+- Reading one record's links from the interface, with no change to the current link fields in the registers.
 
-### أمان
-- الجدولان بصلاحيات RLS وكتابة عبر دوال SECURITY DEFINER فقط. لا شيء يُحذف: النوع يُخفى بخانة التفعيل.
+### Security
+- Both tables have RLS permissions and writing only through SECURITY DEFINER functions. Nothing is deleted: a type is hidden by the enable checkbox.

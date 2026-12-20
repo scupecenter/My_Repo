@@ -1,4 +1,4 @@
-## U-26: رؤوس الماستر المعاد تسميتها في جدول الأسماء المستعارة الواحد
+## U-26: Renamed Master headers in the single alias table
 
-### إضافة
-- ‏`master_header_aliases`‏ صارت صفوفاً في ‏`entity_aliases`‏ بنوع ‏`master_header`‏، وتظهر في ‏`GET /import-aliases?kind=master_header`‏ (قراءة فقط). الاستيراد القديم يقرأ منها والفحص يبقى حرفياً. لا جدول ولا صلاحية ولا مفتاح إعداد جديد.
+### Added
+- `master_header_aliases` became rows in `entity_aliases` of kind `master_header`, appearing in `GET /import-aliases?kind=master_header` (read only). The old import reads from them and the check stays literal. No new table, permission or settings key.

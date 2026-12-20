@@ -1,3 +1,3 @@
-## 2026-12-04: مواءمة نص مواصفات HLC مع قرار المالك
-**تعديل**
-- نص المواصفات كان يقول إن تاريخ فحص وصلة TX يغذي RFI مباشرة، بينما قرار المالك بتاريخ 2026-11-02 جعل تاريخ دخول الخدمة هو ما يغلق المهمة C4، والمهمة C4 تغذي RFI. عُدّل النص ليطابق السلوك القائم دون أي تغيير في الشيفرة.
+## 2026-12-04: Aligning the HLC specification text with the owner's decision
+**Changed**
+- The specification text said the TX link inspection date feeds RFI directly, while the owner's decision of 2026-11-02 made the On-Air date what closes task C4, and task C4 feeds RFI. The text was edited to match the existing behavior with no code change at all.
