@@ -48,6 +48,7 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark'], ['en', 'dark'], 
     await page.getByTestId('wide-edit-S360-001-78').click();
     const input = page.getByTestId('wide-input-S360-001-78');
     await input.fill('2026-06-15');
+    await expect(input).toHaveValue('2026-06-15');
     await shot('wide-cell-edit');
     await page.getByTestId('wide-save-S360-001-78').click();
     await expect(page.getByTestId('wide-input-S360-001-78')).toHaveCount(0);
