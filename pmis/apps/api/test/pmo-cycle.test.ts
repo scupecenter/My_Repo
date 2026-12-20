@@ -211,12 +211,13 @@ it('rejection returns to the planner without freezing; regeneration opens exactl
       [open.id])).rows as J[];
     let issues = await issueRows();
     expect(issues.length).toBe(1);
-    expect(issues[0].entity_id).toBe(esc.body.issue_entity_id);
-    expect(issues[0].data.pending_issue).toContain('No engineer available');
-    expect(issues[0].data.raised_date).toBeTruthy();
-    expect(issues[0].data.issue_status).toBeTruthy();
-    expect(issues[0].data.owner).toBe(support.user.id);
-    expect(issues[0].data.project_id).toBe(projectId);
+    const issue = issues[0] as J;
+    expect(issue.entity_id).toBe(esc.body.issue_entity_id);
+    expect(issue.data.pending_issue).toContain('No engineer available');
+    expect(issue.data.raised_date).toBeTruthy();
+    expect(issue.data.issue_status).toBeTruthy();
+    expect(issue.data.owner).toBe(support.user.id);
+    expect(issue.data.project_id).toBe(projectId);
     // the same cause/context again (case/spacing aside) is the same Issue: no duplicate,
     // no second event
     const evBefore = (await db.query('SELECT count(*)::int n FROM pmo_request_events WHERE request_id = $1', [open.id])).rows[0].n;
