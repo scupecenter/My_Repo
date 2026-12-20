@@ -157,7 +157,7 @@ export interface RegisterDefinitionLike {
 }
 
 /** Bilingual class labels, so the classification is never an untranslated code. */
-export const REGISTER_CLASS_NAMES: Record<RegisterClass, { name_en: string; name_ar: string }> = {
+const REGISTER_CLASS_NAMES: Record<RegisterClass, { name_en: string; name_ar: string }> = {
   'pmo-central': { name_en: 'PMO central register', name_ar: 'سجل مركزي لدى PMO' },
   'project-site': { name_en: 'Project/site register', name_ar: 'سجل مشروع/موقع' },
   'global-master': { name_en: 'Global master register', name_ar: 'سجل رئيسي عام' },
