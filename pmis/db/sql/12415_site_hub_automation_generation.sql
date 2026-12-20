@@ -61,7 +61,9 @@ SELECT set_config('app.region_ids', '*', true);
 CREATE OR REPLACE FUNCTION public.site_hub_generation_blockers_row(p_plan uuid, p_project uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  proj public.projects%ROWTYPE;
+  -- record, not public.projects%ROWTYPE: the projects table is created after this
+  -- migration in lexicographic replay, and %ROWTYPE resolves at creation time.
+  proj record;
   blockers text[] := '{}';
   line_blockers text[] := '{}';
   l record;
