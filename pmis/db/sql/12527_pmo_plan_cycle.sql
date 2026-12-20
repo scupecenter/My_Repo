@@ -529,7 +529,9 @@ BEGIN
                      AND x.letter_text LIKE '%seal ' || p_req.id::text || '%');
   END IF;
   SELECT r.data INTO d FROM public.register_records r
-   WHERE r.entity_id = p_req.register_entity_id AND r.is_current;
+   WHERE r.id = p_req.register_record_id
+      OR (r.entity_id = p_req.register_entity_id AND r.is_current)
+   ORDER BY (r.id = p_req.register_record_id) DESC LIMIT 1;
   IF d IS NULL OR coalesce(d ->> 'pmo_request_id','') <> p_req.id::text THEN RETURN false; END IF;
   IF p_req.project_id IS NOT NULL AND coalesce(d ->> 'project_id','') <> p_req.project_id::text THEN RETURN false; END IF;
   IF p_req.kind = 'vehicle' THEN
@@ -758,8 +760,7 @@ BEGIN
     WHERE (p_status IS NULL OR r.state = p_status) AND (p_kind IS NULL OR r.kind = p_kind)
       AND (public.app_user_is_system_admin(actor) OR public.pmo_cycle_is_pmo(actor)
            OR r.requester_id = actor OR r.executor_id = actor OR r.engineer_user_id = actor
-           OR public.pmo_cycle_is_specialist_for(actor, r.kind, r.project_id)
-           OR public.dp_holds(actor, r.region_id, 'entry'))), '[]'::jsonb);
+           OR public.pmo_cycle_is_specialist_for(actor, r.kind, r.project_id))), '[]'::jsonb);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_assignment_letter(p_id uuid) RETURNS jsonb
@@ -772,8 +773,7 @@ BEGIN
   IF r.id IS NULL OR d.id IS NULL OR d.letter_text IS NULL
      OR NOT (public.app_user_is_system_admin(actor) OR public.pmo_cycle_is_pmo(actor)
              OR r.requester_id = actor OR r.executor_id = actor OR r.engineer_user_id = actor
-             OR public.pmo_cycle_is_specialist_for(actor, r.kind, r.project_id)
-             OR public.dp_holds(actor, r.region_id, 'entry')) THEN
+             OR public.pmo_cycle_is_specialist_for(actor, r.kind, r.project_id)) THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No issued assignment letter for this request.'));
   END IF;
   RETURN jsonb_build_object('request_id', p_id, 'letter_text', d.letter_text, 'issued_by', d.issued_by, 'issued_at', d.issued_at);
@@ -790,8 +790,7 @@ BEGIN
       SELECT * FROM public.pmo_requests r
       WHERE public.app_user_is_system_admin(actor) OR public.pmo_cycle_is_pmo(actor)
          OR r.requester_id = actor OR r.executor_id = actor OR r.engineer_user_id = actor
-         OR public.pmo_cycle_is_specialist_for(actor, r.kind, r.project_id)
-         OR public.dp_holds(actor, r.region_id, 'entry'))
+         OR public.pmo_cycle_is_specialist_for(actor, r.kind, r.project_id))
     SELECT jsonb_build_object(
     'by_status', coalesce((SELECT jsonb_object_agg(state, n) FROM (SELECT state, count(*)::int n FROM visible GROUP BY state) s), '{}'::jsonb),
     'by_kind_status', coalesce((SELECT jsonb_agg(jsonb_build_object('kind', kind, 'status', state, 'count', n))
