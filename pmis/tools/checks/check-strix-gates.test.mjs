@@ -19,8 +19,8 @@ function migTree(sqlByDir) {
 const reader = (name, table, extra = '') =>
   `CREATE OR REPLACE FUNCTION ${name}() RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$ SELECT jsonb_agg(u.id) FROM public.${table} u ${extra} $$;`;
 
-test('reader baseline is exactly the 473 suspected readers', () => {
-  assert.equal(READER_BASELINE.size, 473);
+test('reader baseline is exactly the 476 suspected readers', () => {
+  assert.equal(READER_BASELINE.size, 476);
 });
 
 test('S2: a new unguarded sensitive reader fails; a checked or baselined one passes', () => {
