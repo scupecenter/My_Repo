@@ -5,7 +5,7 @@ import { DISMANTLE_CODE, isRealStream, streamName, viewName, withDismantle } fro
 /**
  * One phase tab of the site page (W1, owner decision 2026-11-23: one tab row, its phases taken from the site's published
  * workflow version). A phase is a stream of the version (a group of stages), a view of the version that is not a stream
- * (O&M), or the Dismantle placeholder (owner decision Q41) while the version has no DISMANTLE stream.
+ * (O&M), or the Dismantle register section (owner decision Q41: outside the stage mapping, so records, not tasks).
  */
 export type SitePhase = {
   code: string;
@@ -13,7 +13,8 @@ export type SitePhase = {
   stream: Stream | null;
   /** The view of the same code, when the version has one. A view-only phase filters on it (`?view=`). */
   view: ViewRef | null;
-  /** Dismantle while the API knows no such stream: nothing to fetch. */
+  /** The Dismantle register section (Q41: outside the stage mapping, so the site page shows the records, never the task grid),
+   * or a stream the API does not know: nothing to fetch. */
   placeholder: boolean;
 };
 
@@ -27,7 +28,9 @@ export type SitePhase = {
 export function sitePhases(streams: Stream[] | undefined, views: ViewRef[] | undefined): SitePhase[] {
   const out: SitePhase[] = withDismantle(streams).map((s) => {
     const real = isRealStream(s.code, streams);
-    return { code: s.code, stream: real ? s : null, view: null, placeholder: !real };
+    // Dismantle stays the register section even now that the API carries the stream (Q41): the phase never filters the task grid.
+    const dismantle = s.code === DISMANTLE_CODE;
+    return { code: s.code, stream: real && !dismantle ? s : null, view: null, placeholder: dismantle || !real };
   });
   const sorted = [...(views ?? [])].sort((a, b) => a.sort_order - b.sort_order);
   // where the next view-only phase goes: after the phase of the previous view; before the Dismantle placeholder by default
