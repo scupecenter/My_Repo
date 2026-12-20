@@ -73,7 +73,25 @@ const configSchema = z.object({
   approval_type: z.number().int().min(0).max(2).optional(),
   registration_required: z.boolean().optional(),
   ...adoptedConfigShape,
+  // Teams Graph (99986): tenant/organizer/team/channel ids are data, the client secret
+  // lives in the sealed secret envelope. Sovereign clouds are an enum, never a free URL (SSRF).
+  // notify_on overrides the adopted shape with the Teams meeting events added.
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'])).max(20).optional(),
+  graph_enabled: z.boolean().optional(),
+  tenant_id: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{2,99}$/).optional(),
+  organizer_upn: z.string().trim().email().max(320).optional(),
+  team_id: z.string().trim().min(1).max(200).optional(),
+  channel_id: z.string().trim().min(1).max(500).optional(),
+  cloud: z.enum(['global', 'us_gov', 'china']).optional(),
+  auto_create_meetings: z.boolean().optional(),
+  sync_recording: z.boolean().optional(),
+  sync_transcript: z.boolean().optional(),
+  apply_transcript_as_minutes: z.boolean().optional(),
+  post_decisions: z.boolean().optional(),
+  post_minutes: z.boolean().optional(),
+  record_automatically: z.boolean().optional(),
+  allow_transcription: z.boolean().optional(),
+  lobby_bypass: z.enum(['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited']).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -185,7 +203,7 @@ export function teamsGraphMissing(config: Json, env: Json): string[] {
   const missing: string[] = [];
   if (config.graph_enabled !== true) missing.push('graph_enabled');
   if (typeof config.tenant_id !== 'string' || !config.tenant_id) missing.push('tenant_id');
-  if (typeof config.client_id !== 'string' || !config.client_id) missing.push('client_id');
+  if (typeof config.client_id !== 'string' || !/^[0-9a-fA-F-]{36}$/.test(config.client_id)) missing.push('client_id');
   if (typeof config.organizer_upn !== 'string' || !config.organizer_upn) missing.push('organizer_upn');
   if (typeof env.client_secret !== 'string' || !env.client_secret) missing.push('client_secret');
   return missing;
@@ -478,40 +496,56 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
-    if (kind === 'teams' && b.config.graph_enabled) {
-      // Graph activation is data-only: every required field is named, nothing is guessed.
-      const missing = teamsGraphMissing(b.config as Json, effectiveEnv);
-      if (missing.length) {
-        throw problems.validation(missing.map((m) => ({
-          path: m === 'client_secret' ? '/secret/client_secret' : `/config/${m}`,
-          code: 'invalid', message: `${m} is required to enable Teams Graph.`,
-        })));
-      }
-    }
-    // Google Meet secret is an envelope {client_secret, refresh_token}: a partial rotation
-    // merges over the stored envelope; enabling names every missing field (99989).
-    let secretToStore = secretText;
-    if (kind === 'google_meet' && (b.secret || b.enabled)) {
-      const existing = await this.setting('google_meet');
+    // Teams {webhook_url, security_token, client_secret} and Google Meet
+    // {client_secret, refresh_token} secrets are envelopes in the one sealed slot
+    // (framework vault, 9991): a partial rotation from the screen (one password
+    // field filled) merges over the stored envelope, so rotating one field never
+    // wipes the others. Enabling/activating names every missing field.
+    let secretToStore = b.secret;
+    const envelopeFields = kind === 'teams'
+      ? (['webhook_url', 'security_token', 'client_secret'] as const)
+      : kind === 'google_meet' ? (['client_secret', 'refresh_token'] as const) : null;
+    const activating = kind === 'teams' ? b.config.graph_enabled === true : b.enabled;
+    if (envelopeFields && (b.secret || activating)) {
+      const existing = await this.setting(kind);
       const existingEnv = existing.secret ? this.secretEnvelope(existing.secret) : {};
       let env: Json = b.clear_secret && !b.secret ? {} : existingEnv;
       if (b.secret) {
         let incoming: Json;
-        try { incoming = this.secretEnvelope(b.secret); } catch {
-          throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The Google Meet secret must be a JSON envelope.' }]);
+        try {
+          incoming = this.secretEnvelope(b.secret);
+        } catch {
+          throw problems.validation([{ path: '/secret', code: 'invalid', message: `The ${kind === 'teams' ? 'Teams' : 'Google Meet'} secret must be a JSON envelope.` }]);
         }
+        // Only the known envelope fields may be carried or written: an unknown or
+        // prototype-polluting key in a submitted (or previously stored) envelope is
+        // dropped, never stored. A field absent from the submission keeps its stored
+        // value (partial rotation); a field submitted empty is cleared.
         env = {};
-        for (const k of ['client_secret', 'refresh_token'] as const) {
+        for (const k of envelopeFields) {
           const stored = existingEnv[k];
           if (typeof stored === 'string' && stored) env[k] = stored;
           if (k in incoming) {
             const v = incoming[k];
-            if (typeof v === 'string' && v) env[k] = v; else delete env[k];
+            if (typeof v === 'string' && v) env[k] = v;
+            else delete env[k];
           }
         }
         secretToStore = JSON.stringify(env);
       }
-      if (b.enabled) {
+      if (kind === 'teams' && b.config.graph_enabled) {
+        // Graph activation is data-only: every required field is named, nothing is
+        // guessed. The client secret must exist after this save (new, merged, or
+        // already stored and not being cleared).
+        const missing = teamsGraphMissing(b.config as Json, env);
+        if (missing.length) {
+          throw problems.validation(missing.map((m) => ({
+            path: m === 'client_secret' ? '/secret/client_secret' : `/config/${m}`,
+            code: 'invalid', message: `${m} is required to enable Teams Graph.`,
+          })));
+        }
+      }
+      if (kind === 'google_meet' && b.enabled) {
         const missing = googleMeetMissing(b.config as Json, env);
         if (missing.length) {
           throw problems.validation(missing.map((m) => ({
@@ -975,8 +1009,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const b = parse(reasonBody, raw);
     const s = await this.setting('teams');
     const env = s.secret ? this.secretEnvelope(s.secret) : {};
-    const missing = s.enabled ? teamsGraphMissing(s.config, env) : ['enabled', ...teamsGraphMissing(s.config, env)];
-    const checks: Json[] = [{ name: 'settings_complete', ok: missing.length === 0, detail: missing.join(', ') || 'complete' }];
+    // The test runs before activation (kind saved but not yet enabled) and after it alike:
+    // completeness is about the Graph data, never about the enable toggle, so an admin can
+    // prove the tenant/app/organizer/channel before anything goes live.
+    const missing = teamsGraphMissing(s.config, env);
+    const checks: Json[] = [
+      { name: 'settings_complete', ok: missing.length === 0, detail: missing.join(', ') || 'complete' },
+      { name: 'activation_state', ok: true, detail: s.enabled ? 'enabled' : 'not yet enabled (pre-activation test)' },
+    ];
     if (missing.length === 0) {
       try {
         await this.teamsToken(s.config, env);

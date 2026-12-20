@@ -5,23 +5,29 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
 import { buildTeamsGraphEvent, teamsGraphMissing } from '../src/integrations/external-integrations.service';
-// pinnedFetch seam: the provider stub below replaces global fetch, so the pinned transport is
-// routed to it in tests only. Production keeps resolve-then-pin (SSRF/DNS-rebinding blocked).
+
+// The service reaches Microsoft through the DNS-pinned outbound transport
+// (pinnedFetch), never global fetch, so the fake Graph provider is installed
+// at that transport seam. Inactive (handler null) the real transport runs
+// unchanged, including every SSRF refusal the other tests rely on.
+const fakeGraph = vi.hoisted(() => ({
+  handler: null as null | ((url: string, method: string) => { status: number; body: string }),
+}));
 vi.mock('../src/integrations/outbound.service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/integrations/outbound.service')>();
   return {
     ...actual,
-    resolveWebhookUrl: async (raw: string) => {
-      const url = new URL(raw);
-      return { target: { url, host: url.hostname, addresses: [] } };
-    },
-    requestPinnedHttpsBody: async (target: { url: URL }, opts: { method: string; headers: Record<string, string>; body?: string }) => {
-      const res = await globalThis.fetch(target.url.toString(), { method: opts.method, headers: opts.headers, body: opts.body });
-      return { status: res.status, body: Buffer.from(await res.arrayBuffer()) };
+    checkWebhookUrl: async (raw: string) => (fakeGraph.handler ? null : actual.checkWebhookUrl(raw)),
+    resolveWebhookUrl: async (raw: string) => (fakeGraph.handler
+      ? { target: { url: new URL(raw), host: new URL(raw).hostname, addresses: [{ address: '93.184.216.34', family: 4 as const }] } }
+      : actual.resolveWebhookUrl(raw)),
+    requestPinnedHttpsBody: async (target: { url: URL }, opts: { method: string }) => {
+      if (!fakeGraph.handler) return actual.requestPinnedHttpsBody(target as never, opts as never);
+      const r = fakeGraph.handler(target.url.toString(), opts.method);
+      return { status: r.status, body: Buffer.from(r.body, 'utf8') };
     },
   };
 });
-
 
 /** Team chat (migration 9619): off by default, admin-activated, HMAC inbound, dedup. */
 let app: NestExpressApplication;
@@ -199,14 +205,10 @@ describe('team chat integration (9619)', () => {
     expect(saved.status).toBe(200);
     expect(JSON.stringify(saved.body)).not.toContain('fake-client-secret-value');
 
-    const realFetch = globalThis.fetch;
     let channelPosts = 0;
     let tokenOk = true;
-    globalThis.fetch = (async (input: unknown, init?: { method?: string }) => {
-      const url = String(input);
-      const method = init?.method ?? 'GET';
-      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
-        { status, headers: { 'Content-Type': 'application/json' } });
+    fakeGraph.handler = (url: string, method: string) => {
+      const json = (body: unknown, status = 200) => ({ status, body: JSON.stringify(body) });
       if (new URL(url).hostname === 'login.microsoftonline.com') {
         return tokenOk ? json({ access_token: 'fake-token', expires_in: 3600 }) : json({ error: 'invalid_client' }, 401);
       }
@@ -219,13 +221,13 @@ describe('team chat integration (9619)', () => {
       if (url.includes('/events/evt-1') && method === 'PATCH') return json({ id: 'evt-1' });
       if (url.includes('/onlineMeetings?')) return json({ value: [{ id: 'om-1' }] });
       if (url.includes('/recordings')) return json({ value: [{ contentUrl: 'https://example.test/recording' }] });
-      if (url.includes('/transcripts/tr-1/content')) return new Response('WEBVTT\n\nHello minutes', { status: 200 });
+      if (url.includes('/transcripts/tr-1/content')) return { status: 200, body: 'WEBVTT\n\nHello minutes' };
       if (url.includes('/transcripts')) return json({ value: [{ id: 'tr-1', transcriptContentUrl: 'https://example.test/transcript' }] });
       if (url.includes('/attendanceRecords')) return json({ value: [{ emailAddress: 'a@example.test', role: 'Attendee', totalAttendanceInSeconds: 600 }] });
       if (url.includes('/attendanceReports')) return json({ value: [{ id: 'rep-1' }] });
       if (url.includes('/users/org%40example.test')) return json({ id: 'u-1', displayName: 'Org', userPrincipalName: 'org@example.test' });
       return json({ error: { code: 'unexpected' } }, 404);
-    }) as typeof fetch;
+    };
     try {
       const test = await api.call('post', '/settings/integrations/external/teams/test-connection', { reason });
       expect(test.status).toBe(200);
@@ -277,8 +279,67 @@ describe('team chat integration (9619)', () => {
       expect(JSON.stringify(refused.body)).not.toContain('fake-client-secret-value');
       expect(JSON.stringify(refused.body)).not.toContain('fake-token');
     } finally {
-      globalThis.fetch = realFetch;
+      fakeGraph.handler = null;
     }
+  });
+
+  it('pre-activation test, partial secret rotation merges, delete returns unconfigured with no resurrection', async () => {
+    const { api } = await adminApi(app, db);
+    const config = {
+      channel: 'General', graph_enabled: true, tenant_id: 'tenant-1',
+      client_id: '33333333-3333-3333-3333-333333333333', organizer_upn: 'org@example.test',
+      team_id: 'team-1', channel_id: 'chan-1', cloud: 'global', notify_on: ['task_created'],
+    };
+    const full = JSON.stringify({
+      webhook_url: 'https://127.0.0.1:1/hook', security_token: INBOUND_TOKEN, client_secret: 'pre-activation-secret',
+    });
+    // Saved but NOT enabled: the connection test still runs the completeness and provider
+    // checks (recorded), so activation is proven before anything goes live.
+    const saved = await api.call('put', '/settings/integrations/external/teams',
+      { enabled: false, config, secret: full, reason });
+    expect(saved.status).toBe(200);
+    const pre = await api.call('post', '/settings/integrations/external/teams/test-connection', { reason });
+    expect(pre.status).toBe(200);
+    expect(pre.body.missing).toEqual([]);
+    expect(JSON.stringify(pre.body.checks)).toContain('pre-activation');
+    expect(JSON.stringify(pre.body)).not.toContain('pre-activation-secret');
+    // Graph cannot be enabled while clearing the only client secret.
+    const cleared = await api.call('put', '/settings/integrations/external/teams',
+      { enabled: true, config, clear_secret: true, reason });
+    expect(cleared.status).toBe(422);
+    // Partial rotation: only the client secret is re-entered; the webhook URL and the
+    // inbound security token survive (the signed inbound door still answers).
+    // Unknown and prototype-polluting envelope keys are dropped, never stored.
+    const rotated = await api.call('put', '/settings/integrations/external/teams',
+      { enabled: true, config, secret: '{"client_secret":"rotated-client-secret","__proto__":{"polluted":"yes"},"extra_key":"drop-me"}', reason });
+    expect(rotated.status).toBe(200);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(rotated.body.has_secret).toBe(true);
+    const inbound = await teamsWebhook({ channel: 'General', event_type: 'message', title: 'Hi', text: `rotation ${TAG}` });
+    expect(inbound.status).toBe(200);
+    expect(inbound.body.duplicate).toBe(false);
+    // Delete from the screen: one audited save wipes config and the sealed secret.
+    const deleted = await api.call('put', '/settings/integrations/external/teams',
+      { enabled: false, config: {}, clear_secret: true, reason });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.enabled).toBe(false);
+    expect(deleted.body.has_secret).toBe(false);
+    expect(deleted.body.config).toEqual({});
+    const list = await api.call('get', '/settings/integrations/external');
+    const item = (list.body.items as Record<string, unknown>[]).find((i) => i.kind === 'teams');
+    expect(item?.enabled).toBe(false);
+    expect(item?.has_secret).toBe(false);
+    expect(item?.config).toEqual({});
+    // No resurrection: nothing sends, receives, or re-enables from the wiped state.
+    expect((await api.call('post', '/settings/integrations/external/teams/notify',
+      { event_type: 'task_created', title: 'Hello', reason })).status).toBe(403);
+    expect((await teamsWebhook({ channel: 'General', event_type: 'message', title: 'Hi', text: `gone ${TAG}` })).status).toBe(401);
+    const after = await api.call('post', '/settings/integrations/external/teams/test-connection', { reason });
+    expect(after.body.ok).toBe(false);
+    expect(after.body.missing).toContain('tenant_id');
+    expect(after.body.missing).toContain('client_secret');
+    expect((await api.call('put', '/settings/integrations/external/teams',
+      { enabled: true, config: {}, reason })).status).toBe(422);
   });
 
   it('graph helpers: defaults are UTC, no auto-record, transcription on, organization lobby', () => {

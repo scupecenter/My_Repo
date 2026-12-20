@@ -262,6 +262,17 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         setClearSecret(false);
         setReasonOpen(false);
       }} />
+      {item.kind === 'teams' && (
+        <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.delete_config')} testid="extint-delete-teams" onSubmit={async (reason) => {
+          // Delete = wipe config and the sealed secret and switch off, in one audited save:
+          // the kind returns unconfigured and nothing can send or receive until re-entered.
+          await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
+          toast(t('settings.audited'));
+          setEnabled(false); setConfig({}); setSecret(''); setWebhookUrl(''); setSecurityToken(''); setClientSecret('');
+          setClearSecret(false);
+          setDeleteOpen(false);
+        }} />
+      )}
     </div>
   );
 }

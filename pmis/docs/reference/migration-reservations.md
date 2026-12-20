@@ -369,6 +369,7 @@ historical exceptions so the gate can run on any tree.
 | 9991 | integration_framework | #4054 (renumbered from 9981; keeper is ai_key_clear_test_audit in #4057) |
 | 9996 | inbound_webhook_api_keys | #4054 (DIRECT-ACT-43: inbound source linked to framework connection, allowed events, body/replay limits, scoped keys) |
 | 99989 | google_meet | #4054 (PLAN14-11: Google Meet real conference creation on the Connect framework, admin activation only) |
+| 99986 | teams_graph_complete | #4055 (renumbered from 9985 on 2026-12-19: 9985 keeper is connect_mobile_activation in #4066; 99986 verified free on main and reserved here before the renumber; sorts after 9619 teams kind) |
 | 10600 | role_responsibilities_one_click_grant | #3926 |
 | 10101 | report_drill_layouts | #3990 (restack onto main 32c390aa7ed8 after #3669; number free on main, row added in carrier so migration 10101 is reserved in the one ledger) |
 | 12310 | permission_comment_recommend_actions | #3926 (positions catalogue, decision 362) |

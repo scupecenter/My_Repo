@@ -17758,7 +17758,8 @@
     "zoom_empty_meetings": "No Zoom meetings yet.",
     "zoom_join": "Join",
     "zoom_sync_artifacts": "Sync recording/transcript",
-    "zoom_cancel": "Cancel meeting"
+    "zoom_cancel": "Cancel meeting",
+    "teams_update": "Update Teams meeting"
   },
   "intfw": {
     "title": "Connections (generic framework)",

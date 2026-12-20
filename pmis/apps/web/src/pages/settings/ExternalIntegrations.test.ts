@@ -14,6 +14,11 @@ describe('External integrations settings fields', () => {
     expect(keys('erp')).toContain('base_url');
     expect(keys('jira')).toEqual(expect.arrayContaining(['base_url', 'project_key']));
     expect(keys('teams')).toContain('channel');
+    // Teams Graph (99986): every activation field is on the card, secrets are password fields.
+    expect(keys('teams')).toEqual(expect.arrayContaining(['graph_enabled', 'tenant_id', 'client_id', 'organizer_upn',
+      'team_id', 'channel_id', 'cloud', 'timezone', 'auto_create_meetings', 'sync_recording', 'sync_transcript',
+      'apply_transcript_as_minutes', 'post_decisions', 'post_minutes', 'record_automatically',
+      'allow_transcription', 'lobby_bypass', 'notify_on', 'message_format']));
     expect(keys('google_meet')).toEqual(expect.arrayContaining(['client_id', 'calendar_id', 'organizer_email', 'timezone', 'send_updates']));
     expect(keys('slack')).toContain('channel');
     expect(keys('zoom')).toEqual(expect.arrayContaining(['auth_mode', 'account_id', 'client_id']));
@@ -34,6 +39,11 @@ describe('External integrations settings fields', () => {
     // Release activation: the admin sets the connection-test path and the
     // publish path on the card; nothing else is needed to go live.
     expect(keys('release')).toEqual(expect.arrayContaining(['base_url', 'test_path', 'push_path', 'notify_on']));
+    expect(field('teams', 'cloud')?.options?.map((o) => o.value)).toEqual(['global', 'us_gov', 'china']);
+    expect(field('teams', 'lobby_bypass')?.options?.map((o) => o.value))
+      .toEqual(['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited']);
+    expect(field('teams', 'notify_on')?.options?.map((o) => o.value))
+      .toEqual(expect.arrayContaining(['meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready']));
   });
 
   it('omits empty fields so the server schema never sees an empty URL or enum', () => {
