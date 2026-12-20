@@ -19,7 +19,7 @@ flowchart TB
     npending_decisions["Pending decisions list<br/>merged"]
     ntask_approvals["Task and register approvals<br/>open #2119"]
     ndashboard["Dashboard and PMO templates<br/>merged"]
-    nreport_center["Report Center drill-down and layouts<br/>merged #3990"]
+    nreport_center["Report Center drill-down and layouts<br/>merged"]
   end
   subgraph L1["PMO governance"]
     nregisters["Central registers, two perspectives<br/>open #4068"]
@@ -100,4 +100,4 @@ flowchart TB
 | Platform and data | C4 inventory refresh carrier | open | #4060 |
 | Platform and data | Top-level sham/ directory move (merges last) | open | #3497 |
 
-Components: 34 (11 merged, 23 open).
+Components: 34 (12 merged, 22 open).
