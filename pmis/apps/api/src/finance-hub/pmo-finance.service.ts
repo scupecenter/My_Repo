@@ -247,8 +247,11 @@ export interface PmoFinanceSettings {
 
 /**
  * PMO finance (0.15.9613, migration 9613): external funding, multi-currency, CapEx/OpEx and ledger
- * reconciliation on top of the Finance hub (0406) and the budgets (0673). Reads of funding, rates and cost
- * classes are open to every signed-in user; the ledger and the reconciliation follow the caller's regions of
+ * reconciliation on top of the Finance hub (0406) and the budgets (0673). The funding list is scoped like
+ * the centre report (12323 `pmo_hub_funding_json`): an admin reads every source with its global totals, an
+ * advisor only the sources allocated to authorized projects with the global totals null, anyone else an
+ * empty list. Reads of rates and cost classes are open to every signed-in user; the ledger and the
+ * reconciliation follow the caller's regions of
  * the Invoices register (`available: false` when the caller reads no region); every write needs System Admin
  * or an all-regions delegate of `settings` edit, a reason, and is audited. The PMO type is the PMO-13
  * setting and is never written here: every finance feature stays available in every type.
@@ -275,8 +278,9 @@ export class PmoFinanceService {
     return r[0]!.j;
   }
 
+  /** The funding list, scoped at the 12323 door: global source totals are admin-only, never a side door around the centre report's nulls. */
   async funding() {
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT pmo07_funding_json() AS j`);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT pmo_hub_funding_json() AS j`);
     return r[0]!.j;
   }
 

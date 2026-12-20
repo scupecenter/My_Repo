@@ -21333,8 +21333,8 @@ paths:
     get:
       tags: [templates]
       operationId: listPmoFunding
-      summary: The external funding sources with their totals (0.15.9613)
-      description: 0.15.9613 (migration 9613). Every signed-in user may read it. Converted totals are null when a rate they need is missing (`rates_missing` says so).
+      summary: The external funding sources with their totals (0.15.9613, scoped by 12323)
+      description: 0.15.9613 (migration 9613), read scope narrowed by migration 12323 (`pmo_hub_funding_json`), fail closed like the centre report. An admin reads every source with its global totals; an advisor reads only the sources allocated to projects the enforced FIN_ADVISOR assignment authorizes, with the global committed/disbursed/remaining figures (and the disbursement count) null; any other signed-in user reads an empty list. For an admin, converted totals are null when a rate they need is missing (`rates_missing` says so).
       responses:
         '200':
           description: The funding sources.
@@ -70699,14 +70699,14 @@ components:
         contract_ref: { type: [string, 'null'], format: uuid, description: '0.15.9613. The PMO contract id (PMO-12), a solid uuid reference, never free text.' }
         contract_ref_basis: { type: [string, 'null'], enum: [pmo_contract, contracts_register, unresolved_until_3867, null], description: 'How contract_ref resolved when it was recorded.' }
         currency: { type: string }
-        committed_amount: { type: number }
-        committed_base: { type: [number, 'null'], description: '0.15.9613. Null when the rate it needs is missing.' }
-        disbursed: { type: [number, 'null'], description: '0.15.9613. In the source currency; null when a rate it needs is missing.' }
+        committed_amount: { type: [number, 'null'], description: '0.15.9613. Null in the scoped funding list for a non-admin reader (12323); the global total is admin-only.' }
+        committed_base: { type: [number, 'null'], description: '0.15.9613. Null when the rate it needs is missing, and for a non-admin reader of the funding list (12323).' }
+        disbursed: { type: [number, 'null'], description: '0.15.9613. In the source currency; null when a rate it needs is missing, and for a non-admin reader of the funding list (12323).' }
         disbursed_base: { type: [number, 'null'] }
         remaining: { type: [number, 'null'] }
         remaining_base: { type: [number, 'null'] }
         rates_missing: { type: boolean }
-        disbursements: { type: integer }
+        disbursements: { type: [integer, 'null'], description: 'Null for a non-admin reader of the funding list (12323).' }
         status: { type: string, enum: [active, closed] }
         notes: { type: [string, 'null'] }
         created_at: { type: string, format: date-time }

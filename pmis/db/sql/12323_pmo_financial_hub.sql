@@ -5,8 +5,12 @@
 -- nothing existing is rebuilt or overwritten, except the two advances totals
 -- doors of point 6, redefined with the 12312 project filter added.
 --   1. POSITION `FIN_ADVISOR` (المستشار المالي) is the one Financial Advisor
---      position seeded by migration 1221 (#1257, merged before this carrier);
---      it is read and assigned here, never seeded a second time.
+--      position seeded by migration 1221 in #1257. DEPENDENCY, stated plainly:
+--      #1257 is NOT merged before this carrier and its material is not copied
+--      here; this carrier merges after #1257. Until 1221 lands the hub doors
+--      fail closed: no FIN_ADVISOR role row exists, so nobody is the advisor,
+--      the assign door answers not_found, and only an admin reads the centre.
+--      The position is read and assigned here, never seeded a second time.
 --   2. ALLOCATIONS: pmo_hub_allocations is the central cap the PMO sets per project
 --      against one funding source (pmo_funding_sources, 9613): project, currency,
 --      allocated_amount (the limit), status, the reason it was set, who set it.
@@ -34,9 +38,10 @@
 --      every limit and balance above is exact, never a converted estimate.
 --   6. PROJECT DOOR ON THE ADVANCES TOTALS: finance_hub_advances (0406) and
 --      finance_hub_outstanding (0816) are redefined below with the project
---      filter of migration 12312 (#1257, merged before this carrier) added to
---      their region rule, guarded on that door existing so this carrier still
---      runs standalone before it lands. An advance whose site belongs to a
+--      filter of migration 12312 (#1257, the same unmerged dependency as
+--      point 1) added to their region rule, guarded on that door existing so
+--      this carrier still runs standalone before it lands; the merge order is
+--      #1257 first, then this carrier. An advance whose site belongs to a
 --      project outside the caller's (financial_advances, view) project filter
 --      then contributes no count and no amount, exactly as the register list
 --      and the cost/invoices totals already behave; a record with no site or
@@ -45,9 +50,10 @@
 -- Both tables have row-level security enabled with no policy: only the SECURITY DEFINER
 -- doors below reach them. Amounts are numeric(19,2) and always positive.
 -- project_id names a real row of public.projects: allocation_create refuses an
--- unknown project, and disburse checks the advisor through the project-scoped
--- holder door of migration 1221 (pmo_assert_financial_advisor(actor, project)),
--- so an advisor scoped to one project's region cannot give another project's money.
+-- unknown project, and disburse checks the advisor through the enforced
+-- project scope below and, when it exists, the project-scoped holder door of
+-- migration 1221 (pmo_assert_financial_advisor(actor, project), guarded), so
+-- an advisor scoped to one project's region cannot give another project's money.
 --   7. ADVISOR PROJECT SCOPE, fail closed: a FIN_ADVISOR assignment counts at the
 --      hub doors only when project_scope_enforced is true, which only the hub
 --      assign door below sets (an assignment made through the old generic
@@ -60,13 +66,20 @@
 --      and an advisor's totals and source rows cover only authorized projects
 --      (global committed/received/balance figures are admin-only, null
 --      otherwise). Allocation create/update and disbursement refuse a project
---      outside the advisor scope. Custody (financial_advances) and Invoices
+--      outside the advisor scope. The neighbouring funding list
+--      (GET /pmo-finance/funding, pmo_hub_funding_json below) is scoped the
+--      same way: an admin reads every source with its global totals, an
+--      advisor only the sources allocated to authorized projects with every
+--      global total null, and anyone else an empty list. Custody
+--      (financial_advances) and Invoices
 --      stay independent registers; the hub only reads/links them, with no
 --      third register and no second ledger.
 
--- The FIN_ADVISOR position itself is seeded by migration 1221 (#1257, merged
--- before this carrier): one Financial Advisor position for the whole system,
--- never a second one here. This migration only reads and assigns it.
+-- The FIN_ADVISOR position itself is seeded by migration 1221 in #1257, which
+-- is not merged yet and is not copied here: one Financial Advisor position for
+-- the whole system, never a second one here. This migration only reads and
+-- assigns it, and fails closed (nobody is the advisor, assign answers
+-- not_found) until #1257 merges ahead of this carrier.
 --
 -- Lexicographic fresh-gate order (official, 2026-12-14): 12323 sorts before
 -- 9613, so on an empty database pmo_funding_sources does not exist yet when
@@ -165,14 +178,12 @@ BEGIN
       ON UPDATE CASCADE ON DELETE CASCADE;
   END IF;
 END $$;
--- Assignments that already hold the position when this migration lands were
--- made under the old rules with an explicitly named region/module scope, so
--- they are enforced from here on; an assignment created later through the
--- generic idm_assign door stays unenforced and grants no hub right until the
--- hub assign door enforces it.
-UPDATE public.user_role_assignments a SET project_scope_enforced = true
-  FROM public.roles r
- WHERE r.id = a.role_id AND r.code = 'FIN_ADVISOR' AND NOT a.project_scope_enforced;
+-- No backfill, deliberately: an assignment that already exists when this
+-- migration lands was made through the generic idm_assign door alone, with no
+-- project_ids named at the hub door, so it stays unenforced
+-- (project_scope_enforced false) and grants no hub right. Only the hub assign
+-- door below sets the flag, when an admin names the scope and the projects
+-- there; it takes such an assignment over in place and enforces it then.
 
 -- The doors read the position and its assignments as pmis_definer; nothing wider.
 GRANT SELECT ON public.roles, public.user_role_assignments,
@@ -599,6 +610,48 @@ BEGIN
   RETURN res;
 END $$;
 
+-- The neighbouring funding list (GET /pmo-finance/funding), scoped like the
+-- centre report so the report's nulls cannot be bypassed through it. An admin
+-- reads the 9613 list exactly as before, global totals included. Anyone else
+-- reads only the sources that carry an allocation to a project the enforced
+-- assignment authorizes, with every global figure (committed, disbursed,
+-- remaining, their base-currency conversions and the disbursement count)
+-- null and the funder/site/contract/notes detail withheld; a plain signed-in
+-- user, and an advisor outside the source's projects, read an empty list.
+-- The 9613 objects are referenced only inside the plpgsql body, so the
+-- lexicographic fresh gate (12323 before 9613) still creates this door.
+CREATE OR REPLACE FUNCTION public.pmo_hub_funding_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE res jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.pmo_hub_is_admin() THEN RETURN public.pmo07_funding_json(); END IF;
+  SELECT jsonb_build_object(
+      'base_currency', (public.pmo07_finance_settings_json() ->> 'base_currency'),
+      'can_edit', false,
+      'sources', coalesce(jsonb_agg(jsonb_build_object(
+          'id', s.id, 'name', s.name,
+          'funder_party_id', NULL, 'funder_name', NULL,
+          'site_id', NULL, 'site_code', NULL, 'site_name', NULL,
+          'contract_ref', NULL, 'contract_ref_basis', NULL,
+          'currency', s.currency,
+          'committed_amount', NULL, 'committed_base', NULL,
+          'disbursed', NULL, 'disbursed_base', NULL,
+          'remaining', NULL, 'remaining_base', NULL,
+          'rates_missing', false, 'disbursements', NULL,
+          'status', s.status, 'notes', NULL,
+          'created_at', s.created_at, 'updated_at', s.updated_at)
+        ORDER BY s.created_at DESC), '[]'::jsonb))
+    INTO res
+  FROM (SELECT src.id, src.name, src.currency, src.status, src.created_at, src.updated_at
+          FROM public.pmo_funding_sources src
+         WHERE EXISTS (SELECT 1 FROM public.pmo_hub_allocations a
+                        WHERE a.funding_source_id = src.id
+                          AND public.pmo_hub_advisor_project_allowed(public.app_actor(), a.project_id))
+         ORDER BY src.created_at DESC LIMIT 200) s;
+  RETURN res;
+END $$;
+
 -- Who holds the advisor position now, and whether the caller may assign it.
 -- Read scope, fail closed: an admin reads every assignment, an advisor reads
 -- only their own, anyone else reads the role and flags with an empty list.
@@ -814,6 +867,7 @@ BEGIN
     'pmo_hub_allocation_update(uuid,numeric,text,text)',
     'pmo_hub_disburse(uuid,numeric,text,uuid,uuid,text)',
     'pmo_hub_report_json()',
+    'pmo_hub_funding_json()',
     'pmo_hub_advisor_json()',
     'pmo_hub_advisor_assign(uuid,boolean,integer[],boolean,text[],text,uuid[])',
     'finance_hub_advances(integer)',
@@ -832,6 +886,7 @@ BEGIN
       'pmo_hub_allocation_update(uuid,numeric,text,text)',
       'pmo_hub_disburse(uuid,numeric,text,uuid,uuid,text)',
       'pmo_hub_report_json()',
+      'pmo_hub_funding_json()',
       'pmo_hub_advisor_json()',
       'pmo_hub_advisor_assign(uuid,boolean,integer[],boolean,text[],text,uuid[])',
       'finance_hub_advances(integer)',

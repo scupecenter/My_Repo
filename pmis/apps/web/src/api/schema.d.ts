@@ -53197,16 +53197,18 @@ export interface components {
              */
             contract_ref_basis?: "pmo_contract" | "contracts_register" | "unresolved_until_3867" | null;
             currency: string;
-            committed_amount: number;
-            /** @description 0.15.9613. Null when the rate it needs is missing. */
+            /** @description 0.15.9613. Null in the scoped funding list for a non-admin reader (12323); the global total is admin-only. */
+            committed_amount: number | null;
+            /** @description 0.15.9613. Null when the rate it needs is missing, and for a non-admin reader of the funding list (12323). */
             committed_base: number | null;
-            /** @description 0.15.9613. In the source currency; null when a rate it needs is missing. */
+            /** @description 0.15.9613. In the source currency; null when a rate it needs is missing, and for a non-admin reader of the funding list (12323). */
             disbursed: number | null;
             disbursed_base: number | null;
             remaining: number | null;
             remaining_base: number | null;
             rates_missing: boolean;
-            disbursements: number;
+            /** @description Null for a non-admin reader of the funding list (12323). */
+            disbursements: number | null;
             /** @enum {string} */
             status: "active" | "closed";
             notes?: string | null;

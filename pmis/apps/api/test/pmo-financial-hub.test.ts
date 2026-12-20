@@ -27,12 +27,18 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
  * an allocation's currency is its funding source's currency, and one active allocation
  * caps each (funding source, project, currency). project_id names a real project:
 an unknown project is refused, and the advisor must be scoped to that project's
-region (1221 project door) to disburse for it. Read/write scope is fail closed:
+region to disburse for it. The FIN_ADVISOR position itself is seeded by
+migration 1221 in #1257 (not merged before this carrier, not copied here):
+until it lands the hub doors fail closed and nobody is the advisor, so this
+suite runs with #1257 merged ahead of the carrier. Read/write scope is fail closed:
 only an enforced assignment (project_scope_enforced, set by the hub assign door,
 never by the generic idm_assign door alone) authorizes its projects — region
 scope intersected with the explicitly named project_ids — in the centre report,
 the advisor read, allocation create/update and disbursement; a plain signed-in
-user reads flags with empty rows, and global source totals are admin-only.
+user reads flags with empty rows, and global source totals are admin-only —
+in the neighbouring funding list (GET /pmo-finance/funding) too: an advisor
+reads only the sources allocated to authorized projects, with the global
+committed/disbursed/remaining figures null, and a plain user an empty list.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -344,7 +350,7 @@ describe('pmo financial hub', () => {
     // An allocation naming no real project is refused.
     expect([400, 422]).toContain((await allocate(admin, sourceId, randomUUID(), 100)).status);
     const scoped = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [1], modules: null });
-    const scopedId = (scoped as unknown as { id: string }).id;
+    const scopedId = scoped.user.id;
     const assigned = await admin.api.call('put', '/pmo-finance/hub/advisor', {
       reason: 'Assign a region-scoped Financial Advisor', user_id: scopedId,
       all_regions: false, region_ids: [1], all_modules: false, module_keys: ['financial_advances'],
@@ -457,5 +463,51 @@ describe('pmo financial hub', () => {
     expect(await report(legacy)).toMatchObject({ is_advisor: true, can_disburse: true, can_edit: true });
     expect((await legacy.api.call('post', `/pmo-finance/hub/allocations/${alloc.body.id}/disburse`,
       { reason: 'Give after enforcement', amount: 10, currency, advance_ref: null, invoice_ref: null })).status).toBe(200);
+  });
+
+  it('the neighbouring funding list exposes no global source totals outside the authorized scope', async () => {
+    await assignAdvisor();
+    const mine = await seedSource(10_000);
+    const theirs = await seedSource(7_000);
+    const projA = await makeProject(1);
+    const projB = await makeProject(2);
+    expect((await allocate(admin, mine, projA, 1_000)).status).toBe(200);
+    expect((await allocate(admin, theirs, projB, 1_000)).status).toBe(200);
+    const named = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [1, 2], modules: null });
+    const assigned = await admin.api.call('put', '/pmo-finance/hub/advisor', {
+      reason: 'Assign an advisor for one named project', user_id: named.user.id,
+      all_regions: false, region_ids: [1, 2], all_modules: false, module_keys: ['financial_advances'],
+      project_ids: [projA],
+    });
+    expect(assigned.status).toBe(200);
+    type FundingList = { can_edit: boolean; sources: { id: string; committed_amount: number | null; committed_base: number | null; disbursed: number | null; disbursed_base: number | null; remaining: number | null; remaining_base: number | null; disbursements: number | null }[] };
+    const funding = async (who: Actor) => {
+      const r = await who.api.call('get', '/pmo-finance/funding');
+      expect(r.status).toBe(200);
+      return r.body as FundingList;
+    };
+    // The advisor of project A sees that source only, every global total null;
+    // the source allocated to project B alone is absent, not merely nulled.
+    const seen = await funding(named);
+    expect(seen.can_edit).toBe(false);
+    expect(seen.sources.map((x) => x.id)).toContain(mine);
+    expect(seen.sources.map((x) => x.id)).not.toContain(theirs);
+    expect(seen.sources.find((x) => x.id === mine)).toMatchObject({
+      committed_amount: null, committed_base: null, disbursed: null, disbursed_base: null,
+      remaining: null, remaining_base: null, disbursements: null,
+    });
+    // A plain signed-in user reads no source and no total through this door.
+    const plainSeen = await funding(plain);
+    expect(plainSeen.can_edit).toBe(false);
+    expect(plainSeen.sources).toEqual([]);
+    // The admin still reads both sources with their real global totals.
+    const adminSeen = await funding(admin);
+    expect(adminSeen.can_edit).toBe(true);
+    expect(adminSeen.sources.find((x) => x.id === mine)).toMatchObject({
+      committed_amount: 10_000, disbursed: 10_000, remaining: 0, disbursements: 1,
+    });
+    expect(adminSeen.sources.find((x) => x.id === theirs)).toMatchObject({
+      committed_amount: 7_000, disbursed: 7_000, remaining: 0, disbursements: 1,
+    });
   });
 });
