@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
+    - 0.15.99986 (2026-12-20): Microsoft Teams Graph completion (migration 99986, mirror db/sql/99986_teams_graph_complete.sql). Additive, off by default, admin-activated. Config gains graph_enabled, tenant_id, client_id, organizer_upn, team_id, channel_id, cloud (global/us_gov/china), timezone and the auto-create/sync/post/record/lobby switches; the secret envelope gains client_secret (sealed by the Connect framework vault 9991, never returned). OAuth client-credentials; POST /settings/integrations/external/teams/test-connection (recorded), POST .../teams/dispatch, GET .../teams/meetings/{id}, POST .../teams/meetings/{id}/create|update|cancel|sync (idempotent link, invitees from participants, recording/transcript/attendance sync). Decision and meeting triggers queue Teams events and write the general integration outbox. Tables teams_meeting_links, teams_connection_tests; guarded, RLS definer-only, data-reset KEEP.
     - 0.15.9908 (2026-12-12, R1-4): drill-down and per-user report layouts (migration 10101, mirror `db/sql/10101_report_drill_layouts.sql`). Additive. `GET /exports/drill/{kind}/{id}` resolves a report row target to {kind, id, path, title, summary, trail} and re-checks the caller's grants on open (the module view grant and the region); a target the caller may no longer read is refused, never leaked. Kinds: a register key (a current register record), `site`, `portfolio`, `programme`, `project` (the PMO hierarchy, only when their tables have landed), `risk` (the `risks` register when it exists, else `pmo_risks`) and `cost` (the `cost_items` register when it exists, else `pmo_cost_items`); a kind whose backing content has not landed answers 404 with the dependency named. The trail is the live ancestry (register -> record, site -> project -> portfolio), each step a drill-down of its own. `GET`/`PUT`/`DELETE /exports/layouts/by-key/{report_key}` keep the caller's layout for a report (`view:<screen>:<id>`, `src_<register>`, `pack:<name>`, `pmo_<family>`): {columns: [{code, width 40..600}] in order, print_columns: [...] or null for print-like-screen} — the order is the array order (no drag-and-drop; the panel orders with buttons, so every ordering has a keyboard alternative), and the print columns are the separate print/A4 layout. Layouts are per-user view state, KEEP in the data reset like saved views. No permission key, role or grant change beyond the new table and functions.
     - 0.15.99989 (2026-12-19): Google Meet connector (migration 99989, mirror `db/sql/99989_google_meet.sql`). Additive, off by default. Kind `google_meet` joins GET/PUT /settings/integrations/external (config client_id, calendar_id, organizer_email, timezone, send_updates; sealed secret envelope {client_secret, refresh_token}, never returned; enabling names every missing field). POST /settings/integrations/external/google-meet/test-connection records the test; POST .../google-meet/meetings/{id}/create|update|cancel creates a real Meet conference through Google Calendar API conferenceData (hangoutsMeet) and writes provider/join_url on the Connect meeting, or records failed with no link; GET .../google-meet/meetings/{id} reads the link. Tables google_meet_meeting_links, google_meet_connection_tests; guarded, forced RLS, data-reset KEEP.
     - 0.15.9984 (2026-12-19): PDF reading for the AI document reader (migrations 9733 + 9984 late binding, mirrors `db/sql/9733_ai_doc_pdf_feature.sql` and `db/sql/9984_ai_doc_pdf_late_binding.sql`; specs `docs/spec/ai-foundation.md` and `docs/spec/ai-answer-citations.md`). `POST /ai/doc-reading` also takes `application/pdf` (same 10 MB cap, `content_base64` up to 14,000,000 characters): up to 50 pages, pages with text sent as text and scanned pages as images through the same vision path, and the answer cites file and page. New switch `doc_pdf` in `ai.config.features` (default off; works only with `doc_reading` on and the mode not off). 9733 widens the feature lists and 9984 re-applies the union after the later definers (9735/9937/9970) so a fresh install keeps `doc_pdf`; no table, grant or permission change. Every call is an `ai_calls` row with feature `doc_pdf`.
@@ -3501,7 +3502,7 @@ paths:
               type: object
               required: [event_type, title, reason]
               properties:
-                event_type: {type: string, enum: [task_created, task_completed, task_overdue, record_submitted, record_approved, sla_breach, release_published]}
+                event_type: {type: string, enum: [task_created, task_completed, task_overdue, record_submitted, record_approved, sla_breach, release_published, meeting_created, meeting_cancelled, meeting_decision, minutes_ready, recording_ready, transcript_ready]}
                 entity_type: {type: string, enum: [task, record, site, contractor, invoice, document]}
                 local_id: {type: string, minLength: 1, maxLength: 200}
                 title: {type: string, minLength: 1, maxLength: 300}
@@ -3532,6 +3533,188 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/teams/test-connection:
+    post:
+      tags: [settings]
+      operationId: teamsTestConnection
+      summary: Test the Teams Graph connection (recorded)
+      description: |
+        0.15.99986. System Admin. Completeness, OAuth token, organizer and channel checks; every result is recorded.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done (status and error are in the body).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/teams/dispatch:
+    post:
+      tags: [settings]
+      operationId: teamsDispatch
+      summary: Dispatch queued Teams events and automatic meetings
+      description: |
+        0.15.99986. System Admin. Sends queued trigger messages and creates queued automatic meetings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done (status and error are in the body).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/teams/meetings/{id}:
+    get:
+      tags: [settings]
+      operationId: teamsMeetingLink
+      summary: The Teams link of a Connect meeting
+      description: |
+        0.15.99986. Participant or System Admin. Join link, recording, transcript, attendance and status.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done (status and error are in the body).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/teams/meetings/{id}/create:
+    post:
+      tags: [settings]
+      operationId: teamsMeetingCreate
+      summary: Create the Teams meeting for a Connect meeting (idempotent)
+      description: |
+        0.15.99986. Organizer or System Admin. Invitees come from the meeting participants.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done (status and error are in the body).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/teams/meetings/{id}/update:
+    post:
+      tags: [settings]
+      operationId: teamsMeetingUpdate
+      summary: Push meeting changes to the Teams event
+      description: |
+        0.15.99986. Organizer or System Admin.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done (status and error are in the body).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/teams/meetings/{id}/cancel:
+    post:
+      tags: [settings]
+      operationId: teamsMeetingCancel
+      summary: Cancel the Teams event
+      description: |
+        0.15.99986. Organizer or System Admin.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done (status and error are in the body).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/teams/meetings/{id}/sync:
+    post:
+      tags: [settings]
+      operationId: teamsMeetingSync
+      summary: Sync recording, transcript and attendance from Graph
+      description: |
+        0.15.99986. Organizer or System Admin.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done (status and error are in the body).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external/google-meet/test-connection:
     post:
       tags: [settings]
