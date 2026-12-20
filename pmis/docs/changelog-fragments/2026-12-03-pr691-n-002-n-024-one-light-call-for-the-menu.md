@@ -1,4 +1,4 @@
-## نداء واحد خفيف لأرقام القائمة
+## One light call for menu counts
 
-**إضافة**
-- GET /me/menu-counts يعيد أرقام الموافقات وأعمالي في نداء واحد بدل نداءين كل دقيقة (N-002 وN-024).
+**Addition**
+- GET /me/menu-counts returns Approvals and My Work counts in one call instead of two calls every minute (N-002 and N-024).

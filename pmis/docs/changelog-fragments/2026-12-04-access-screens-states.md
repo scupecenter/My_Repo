@@ -1,7 +1,7 @@
-## 2026-12-04: شاشات الصلاحية: تحديث القوائم وحالات الخطأ
-**إصلاح**
-- تعديل دور (إنشاء أو تحرير) كان يحدّث قائمة الأدوار فقط؛ الآن يحدّث أيضًا صفحات المستخدمين وقوائم الإسناد التي تعرض اسم الدور وملفه المبدئي.
-- لوحة طلبات الصلاحية كانت تختفي بصمت عند فشل القراءة؛ الآن تعرض حالة الخطأ المعتادة (403: طلب صلاحية، 501، زر إعادة المحاولة).
-- قائمة الملفات في صفحة «الملفات والصلاحيات» كانت تعرض جدولًا فارغًا أثناء التحميل أو عند الخطأ؛ الآن تعرض حالة التحميل/الخطأ المعتادة.
-**أمان**
-- لا تغيير في تقييم الصلاحيات ولا في العقد؛ لا ترحيل.
+## 2026-12-04: access screens: list refresh and error states
+**Fix**
+- Editing a role (create or edit) used to refresh only the roles list; now it also refreshes the users pages and assignment lists that show the role name and its initial profile.
+- The access-requests panel used to disappear silently when reading failed; now it shows the usual error state (403: request access, 501, retry button).
+- The profiles list on the "Profiles and permissions" page used to show an empty table while loading or on error; now it shows the usual loading/error state.
+**Security**
+- No change to permission evaluation or to the contract; no migration.

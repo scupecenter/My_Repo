@@ -1,5 +1,5 @@
-## 2026-11-30 (R3-39): شرائح العروض المحفوظة المثبتة
-**إضافة**
-- يمكن تثبيت العروض المحفوظة كشرائح بنقرة واحدة في صف مستقل فوق القوائم في كل الشاشات التي فيها عروض محفوظة. نقرة تطبّق العرض ونقرة ثانية تلغيه.
-**قرارات**
-- متوقفة افتراضياً، وتُفعَّل من الإعدادات > الشاشات > الواجهة > «على هذا الجهاز». عرض فقط، لا تغيّر بيانات ولا صلاحيات.
+## 2026-11-30 (R3-39): Pinned saved-view chips
+**Added**
+- Saved views can be pinned as one-click chips in a separate row above the lists on every screen that has saved views. One click applies the view and a second click clears it.
+**Decisions**
+- Off by default, and enabled from Settings > Screens > Interface > "On this device". Display only; it changes no data or permissions.

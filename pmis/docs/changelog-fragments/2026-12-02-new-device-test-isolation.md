@@ -1,5 +1,5 @@
-## عزل اختبارات تسجيل الدخول عن مفتاح «جهاز جديد»
+## Isolating sign-in tests from the "new device" switch
 
-### تعديل
-- اختبارات فقط بلا أي تغيير في المنتج: مساعِد تسجيل الدخول في الاختبارات يعيد المحاولة عند رفض عابر ويكمل خطوة رمز «جهاز جديد» المرسل بالبريد عندما تكون مجموعة اختبارات أخرى قد فعّلت المفتاح على قاعدة البيانات المشتركة.
-- اختبار «جهاز جديد» يعيد المفتاح إلى الوضع الافتراضي بعد كل اختبار، لا في نهاية الملف فقط، حتى لا تتأثر المجموعات التي تعمل بالتوازي.
+### Changed
+- Tests only, with no product change at all: the sign-in helper in the tests retries on a transient rejection and completes the emailed "new device" code step when another test suite has activated the switch on the shared database.
+- The "new device" test returns the switch to its default after every test, not only at the end of the file, so parallel suites are not affected.
