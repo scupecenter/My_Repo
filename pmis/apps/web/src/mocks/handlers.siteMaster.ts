@@ -25,7 +25,7 @@ const COLS: Col[] = [
 const MENUS = [
   ['master', 'Master', 'الماستر'], ['design_acq', 'Design & Acquisition', 'التصميم والاستحواذ'], ['sow', 'SOW', 'نطاق العمل'],
   ['cw', 'CW', 'الأعمال المدنية'], ['te', 'TE', 'التركيبات'], ['hoto', 'HOTO', 'التسليم والإغلاق'],
-  ['dismantle', 'Dismantle', 'الفك'], ['om', 'O&M', 'التشغيل والصيانة'],
+  ['om', 'O&M', 'التشغيل والصيانة'], ['dismantle', 'Dismantle', 'الفك'],
 ] as const;
 const IDENT = [1, 2, 3, 4];
 
@@ -102,13 +102,24 @@ function rowsFor(key: string, offset: number, limit: number, batches: string[] |
     v['78'] = wideState(78, SITES.indexOf(site) + 1, '2026-03-10').value;
     return v;
   };
+  // the original source of each linked value (Site Hub slice 2): the permit record behind 78, the task behind 23,
+  // the site itself behind its own fields; a hidden or broken value would carry no entry
+  const sources = () => {
+    const out: Record<string, unknown> = {};
+    for (const c of cols) {
+      if (c.ord === 78) out['78'] = { kind: 'register', register_key: 'permits_hse', record_id: 'b0000000-0000-4000-8000-000000000078' };
+      else if (c.ord === 23) out['23'] = { kind: 'task', task_id: 'c0000000-0000-4000-8000-000000000023' };
+      else if (c.source_kind === 'site' || c.source_kind === 'custom_field') out[String(c.ord)] = { kind: c.source_kind };
+    }
+    return out;
+  };
   return {
     total: SITES.length,
     filtered: list.length,
     ...(search ? { search } : {}),
     offset,
     limit,
-    rows: page.map((site, i) => ({ site_id: site.id, site_code: site.code, row_no: offset + i + 1, values: values(site), cells: wideCells(SITES.indexOf(site) + 1, cols) })),
+    rows: page.map((site, i) => ({ site_id: site.id, site_code: site.code, row_no: offset + i + 1, values: values(site), cells: wideCells(SITES.indexOf(site) + 1, cols), sources: sources() })),
     menu: { key, name_en: key, name_ar: key, columns: cols.map((c) => ({ ...c, is_phase_gate: c.group_top === 'Phase Gate' })), bands: menu(key, key, key).bands, frozen_ords: IDENT },
   };
 }
@@ -139,6 +150,18 @@ export const siteMasterHandlers = [
   }),
   http.get(`${API_BASE}/site-master/sections`, () =>
     HttpResponse.json({ items: MENUS.map(([k, en, ar]) => menu(k, en, ar)), can_move: false })),
+  // The structure review queue (9911): empty by default; a test overrides it with server.use.
+  http.get(`${API_BASE}/site-master/structure-review`, () => HttpResponse.json({ items: [] })),
+  http.post(`${API_BASE}/site-master/structure-review/:id/decision`, async ({ params, request }) => {
+    const body = (await request.json()) as { decision: string; note: string };
+    return HttpResponse.json({
+      id: String(params.id), subject_kind: 'master_column', subject_key: null, master_ord: 188,
+      letter: 'GF', header: 'Review probe', reason: 'added_outside_system_template', detail: {},
+      status: body.decision === 'accept_system' ? 'resolved' : 'dismissed',
+      created_at: '2026-12-20T00:00:00.000Z', decided_by: null, decided_at: '2026-12-20T00:00:00.000Z',
+      decide_note: body.note, structure_origin: body.decision === 'accept_system' ? 'system' : 'review',
+    });
+  }),
   http.get(`${API_BASE}/site-master/:menu/rows`, ({ params, request }) => {
     const url = new URL(request.url);
     const offset = Number(url.searchParams.get('offset') ?? 0);

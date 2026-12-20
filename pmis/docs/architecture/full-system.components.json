@@ -83,7 +83,7 @@
         {
           "id": "site-hub",
           "name": "Site Hub lists and dismantle",
-          "state": "open",
+          "state": "merged",
           "pr": 1156
         },
         {
