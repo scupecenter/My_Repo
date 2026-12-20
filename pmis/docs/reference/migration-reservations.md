@@ -380,5 +380,6 @@ historical exceptions so the gate can run on any tree.
 | 99984 | marketplace_release_compatible_reasons | #3345 (renumbered 2026-12-20 from 9984 at union with main 59f1dcc652ca, 9984_ai_doc_pdf_late_binding on main merged first and is keeper; earlier renumbered from 9941, ai_config_union on main is keeper; sorts after 9401/9402 so marketplace_releases exists, before 9998 definer doors) |
 | 12423 | marketplace_packages | #3345 (install from file; setting marketplace.packages, no table) |
 | 7225 | external_suspended | #3345 (renumbered from 7221, photo_stamp on main is keeper; sorts after 7224, before 7226) |
+| 9990 | external_suspended_registry_guard | #3345 (registry declaration for integrations.external_suspended seeded by 7225; 7225 replays before 9639 in lexical order) |
 
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
