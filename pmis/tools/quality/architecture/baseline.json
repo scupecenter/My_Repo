@@ -187,6 +187,8 @@
     "pmis/apps/api/src/pmo-foundation/pmo-foundation.service.ts",
     "pmis/apps/api/src/pmo-integration/pmo-integration.service.ts",
     "pmis/apps/api/src/pmo-path/plc-creation22/persisted.ts",
+    "pmis/apps/api/src/pmo-path/plc-foundation28/persisted.ts",
+    "pmis/apps/api/src/pmo-path/plc-surfaces15/persisted.ts",
     "pmis/apps/api/src/pmo-path/pmo-path.service.ts",
     "pmis/apps/api/src/pmo-reports/metrics-dictionary.service.ts",
     "pmis/apps/api/src/pmo-reports/scheduled-reports.service.ts",
