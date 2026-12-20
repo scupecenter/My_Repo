@@ -51940,7 +51940,6 @@ export interface components {
             enabled: boolean;
             domains: string[];
         };
-        /**
         StaffMemberFields: {
             name_en?: string;
             name_ar?: string;
