@@ -214,7 +214,7 @@ export function buildOidcLogoutUrl(endSessionEndpoint: string, clientId: string,
 /** Discovery plus a key-set fetch (the test-connection check): the issuer answers and its keys load. */
 export async function checkDiscovery(tenant: string, issuerUrl = ''): Promise<{ issuer: string; jwksOk: boolean; tokenEndpoint: string }> {
   const d = issuerUrl.trim() ? await fetchGenericDiscovery(issuerUrl) : await fetchDiscovery(tenant);
-  let jwksOk = false;
+  let jwksOk: boolean;
   try {
     await fetchJwks(d.jwks_uri);
     jwksOk = true;
@@ -294,6 +294,7 @@ function b64urlDecode(s: string): Buffer {
  * URL, which would turn the sign-in return into an open redirect.
  */
 export function safeRedirectAfter(value: unknown): string {
+  // eslint-disable-next-line no-control-regex -- refusing control characters in the redirect is the point
   if (typeof value !== 'string' || !value || value.includes('\\') || /[\u0000-\u0020\u007f]/.test(value)) return '/';
   return value === '/' || /^\/[^/]/.test(value) ? value : '/';
 }
@@ -344,7 +345,7 @@ export function verifyIdTokenWithKeys(idToken: string, opts: IdTokenOpts, keys: 
     ? keys.find((k) => k.kid === header.kid)
     : (keys.length === 1 ? keys[0] : undefined);
   if (!key?.n || !key.e) throw new Error('No signing key matches the id token.');
-  let ok = false;
+  let ok: boolean;
   try {
     const pub = createPublicKey({ key: { kty: 'RSA', n: key.n, e: key.e }, format: 'jwk' });
     ok = createVerify('SHA256').update(`${h}.${p}`).verify(pub, b64urlDecode(s));

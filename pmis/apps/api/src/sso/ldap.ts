@@ -438,7 +438,7 @@ export async function ldapAuthenticate(cfg: LdapAuthConfig, username: string, pa
   if ('error' in t) return { ok: false, reason: 'unavailable', detail: t.error.detail };
   const wanted = [...new Set([cfg.username_attribute, cfg.email_attribute, cfg.display_name_attribute, 'memberOf', 'entryUUID', 'objectGUID']
     .map((a) => (a || '').trim()).filter(Boolean))];
-  let dn = '';
+  let dn!: string;
   let entry: LdapEntry | null = null;
   try {
     if (cfg.bind_mode === 'direct') {

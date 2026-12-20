@@ -178,7 +178,7 @@ export interface SsoSettingsDto extends Record<string, unknown> {
   redirect_uris: Record<string, string> | null;
 }
 
-const SSO_ERRORS = ['invalid_state', 'access_denied', 'provider_error', 'token_failed', 'not_linked', 'domain_refused', 'account_disabled', 'sign_in_paused', 'already_linked', 'sso_off'] as const;
+type SsoErrorCode = 'invalid_state' | 'access_denied' | 'provider_error' | 'token_failed' | 'not_linked' | 'domain_refused' | 'account_disabled' | 'sign_in_paused' | 'already_linked' | 'sso_off';
 
 /**
  * SSO / SCIM for Microsoft 365 / Entra ID (migration 9632, audit gap #8): the settings doors (Settings > Security >
@@ -578,7 +578,7 @@ export class SsoService {
         checks: { enabled, has_secret: false, token_valid: false, endpoint_ok: false },
         detail: 'No SCIM bearer token is stored. Save one in Settings > Integrations, then test again.' };
     }
-    let tokenValid = false;
+    let tokenValid: boolean;
     try {
       const stored = this.secret(secretEnc, 'ext:scim');
       tokenValid = !!stored && stored.length >= 16;
@@ -653,7 +653,7 @@ export class SsoService {
   ): Promise<{ token: string | null; redirect: string }> {
     const wait = await this.limiter.hit(`sso:oidc:ip:${ip ?? 'unknown'}`, SSO_PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
-    const fail = (code: (typeof SSO_ERRORS)[number]): { token: null; redirect: string } => ({ token: null, redirect: `/login?sso_error=${code}` });
+    const fail = (code: SsoErrorCode): { token: null; redirect: string } => ({ token: null, redirect: `/login?sso_error=${code}` });
     if (typeof query.error === 'string' && query.error) {
       return fail(query.error === 'access_denied' ? 'access_denied' : 'provider_error');
     }
@@ -773,8 +773,8 @@ export class SsoService {
     const ipKey = `ldap:ip:${ip ?? 'unknown'}`;
     const release = this.limiter.progressiveBegin(ipKey);
     const limits = loginLimits();
-    let ipWait = 0;
-    let idWait = 0;
+    let ipWait: number;
+    let idWait: number;
     try {
       ipWait = await this.limiter.progressiveWait(ipKey, limits.perIp, limits.windowMs, limits.baseSeconds, limits.maxSeconds, 1);
       idWait = ipWait ? 0 : await this.limiter.hit(`ldap:id:${sha256Hex(username.toLowerCase())}`, limits.perIdentifier);
@@ -981,7 +981,7 @@ export class SsoService {
   ): Promise<{ token: string | null; redirect: string }> {
     const wait = await this.limiter.hit(`sso:saml:ip:${ip ?? 'unknown'}`, SSO_PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
-    const fail = (code: (typeof SSO_ERRORS)[number]): { token: null; redirect: string } =>
+    const fail = (code: SsoErrorCode): { token: null; redirect: string } =>
       ({ token: null, redirect: `/login?sso_error=${code}` });
     const auditFailure = async (reason: string, identifier: string): Promise<void> => {
       await this.doorJob(
@@ -1139,7 +1139,7 @@ export class SsoService {
     if (!cfg.enabled || !cfg.oidc_enabled || !externalId) {
       return { url: '/login' };
     }
-    let endSession = '';
+    let endSession: string;
     try {
       endSession = (await this.discovery(cfg)).end_session_endpoint ?? '';
     } catch { endSession = ''; }
