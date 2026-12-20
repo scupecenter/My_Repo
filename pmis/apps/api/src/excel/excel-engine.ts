@@ -2082,6 +2082,7 @@ export function sheetValues(sheet: ExcelReadSheet): (string | number | boolean |
   return out;
 }
 
-// The workbook model lives in excel-model.ts (SKILLS-FIX-20261218-26 split);
-// it is re-exported here so every existing import keeps working unchanged.
-export * from './excel-model';
+// The workbook model lives in excel-model.ts (SKILLS-FIX-20261218-26 split)
+// and imports this engine directly; it is deliberately NOT re-exported here,
+// because that back-edge is a circular chain (dependency-graph gate, 0/0).
+// Importers of model symbols read excel-model.ts directly.
