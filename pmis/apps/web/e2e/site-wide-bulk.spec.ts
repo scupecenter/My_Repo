@@ -51,6 +51,8 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark'], ['en', 'dark'], 
     await shot('wide-cell-edit');
     await page.getByTestId('wide-save-S360-001-78').click();
     await expect(page.getByTestId('wide-input-S360-001-78')).toHaveCount(0);
+    // the saved value must be back in the cell before reopening the editor, or the draft starts from the stale row
+    await expect(page.getByTestId('wide-cell-S360-001-78')).toContainText('2026');
     await page.getByTestId('wide-edit-S360-001-78').click();
     await expect(page.getByTestId('wide-input-S360-001-78')).toHaveValue('2026-06-15');
     await page.keyboard.press('Escape');
