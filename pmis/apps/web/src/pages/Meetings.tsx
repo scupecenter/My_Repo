@@ -7,6 +7,7 @@ import {
   usePresenceOf, useRespondMeeting, useSetMeetingMinutes, type MeetingUpsert,
 } from '@/api/mt';
 import { usePresenceFeatures } from '@/api/msg';
+import { useTeamsMeetingAction, useTeamsMeetingLink } from '@/api/settings';
 import type { MeetingSummary, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
@@ -71,6 +72,8 @@ function MeetingDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const ids = (m?.participants ?? []).map((p) => p.user.id);
   // 8072: the dots serve the connect presence doors; hidden while the master is off.
   const presOn = usePresenceFeatures().data?.enabled === true;
+  const teamsLink = useTeamsMeetingLink(id, m?.provider === 'teams');
+  const teamsAction = useTeamsMeetingAction(id);
   const presence = usePresenceOf(presOn ? ids : []);
   if (!m) return <QueryFallback queries={[q]} testid="meet-detail-loading" />;
   const mine = m.mine_role;
@@ -89,6 +92,39 @@ function MeetingDetail({ id, onClose }: { id: string; onClose: () => void }) {
         <button type="button" className="btn-ghost text-sm" onClick={onClose} data-testid="meet-back">{t('common.back')}</button>
       </div>
       {m.body && <p className="whitespace-pre-wrap text-sm">{m.body}</p>}
+      {m.provider === 'teams' && (
+        <div className="rounded border border-border p-3" data-testid="meet-teams">
+          <h4 className="mb-1 text-sm font-semibold">{t('extint.teams_meeting')}</h4>
+          <p className="text-sm text-mute" data-testid="meet-teams-status">
+            {t('extint.teams_status')}: {teamsLink.data?.exists ? teamsLink.data.status : '—'}
+            {teamsLink.data?.error ? ` · ${teamsLink.data.error}` : ''}
+          </p>
+          {teamsLink.data?.recording_url && (
+            <a href={teamsLink.data.recording_url} target="_blank" rel="noreferrer" className="btn-ghost text-sm" data-testid="meet-teams-recording">{t('extint.teams_recording')}</a>
+          )}
+          {teamsLink.data?.transcript_text && (
+            <details className="mt-1 text-sm"><summary>{t('extint.teams_transcript')}</summary>
+              <pre className="whitespace-pre-wrap" data-testid="meet-teams-transcript">{teamsLink.data.transcript_text}</pre></details>
+          )}
+          {(teamsLink.data?.attendance?.length ?? 0) > 0 && (
+            <p className="text-sm text-mute" data-testid="meet-teams-attendance">
+              {t('extint.teams_attendance')}: {teamsLink.data!.attendance!.map((a) => a.email ?? '').filter(Boolean).join(', ')}
+            </p>
+          )}
+          {isOrganizer && !cancelled && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" className="btn text-sm" data-testid="meet-teams-create" disabled={teamsAction.isPending}
+                onClick={() => teamsAction.mutate({ action: 'create', reason: 'Create the Teams meeting from Connect.' }, { onError: (e) => toast(errText(e, t)) })}>{t('extint.teams_create')}</button>
+              <button type="button" className="btn-ghost text-sm" data-testid="meet-teams-update" disabled={teamsAction.isPending}
+                onClick={() => teamsAction.mutate({ action: 'update', reason: 'Update the Teams meeting from Connect.' }, { onError: (e) => toast(errText(e, t)) })}>{t('extint.teams_update')}</button>
+              <button type="button" className="btn-ghost text-sm" data-testid="meet-teams-sync" disabled={teamsAction.isPending}
+                onClick={() => teamsAction.mutate({ action: 'sync', reason: 'Sync Teams recording and transcript.' }, { onError: (e) => toast(errText(e, t)) })}>{t('extint.teams_sync')}</button>
+              <button type="button" className="btn-ghost text-sm text-lateInk" data-testid="meet-teams-cancel" disabled={teamsAction.isPending}
+                onClick={() => teamsAction.mutate({ action: 'cancel', reason: 'Cancel the Teams meeting from Connect.' }, { onError: (e) => toast(errText(e, t)) })}>{t('extint.teams_cancel')}</button>
+            </div>
+          )}
+        </div>
+      )}
       {m.join_url && safeHref(m.join_url) && (
         <a href={m.join_url} target="_blank" rel="noreferrer" className="btn inline-flex items-center gap-1 text-sm" data-testid="meet-join">
           <ExternalLink size={14} aria-hidden />{t('meet.join')}
@@ -180,12 +216,14 @@ function NewMeetingDialog({ onClose, onCreated }: { onClose: () => void; onCreat
   const [location, setLocation] = useState('');
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
   const allowJoin = features.data?.allow_join_links !== false;
-  const valid = title.trim() && start && end && new Date(end) > new Date(start) && picked.length >= 1 && (provider === 'none' || joinUrl.trim().startsWith('https://'));
+  const valid = title.trim() && start && end && new Date(end) > new Date(start) && picked.length >= 1
+    && (provider === 'none' || provider === 'teams' || joinUrl.trim().startsWith('https://'))
+    && (provider !== 'teams' || !joinUrl.trim() || joinUrl.trim().startsWith('https://'));
   const submit = () => {
     const b: MeetingUpsert & { participants: { user_id: string }[] } = {
       title: title.trim(), body, site_id: site?.id ?? null,
       starts_at: new Date(start).toISOString(), ends_at: new Date(end).toISOString(),
-      provider, join_url: provider === 'none' ? null : joinUrl.trim(), location: location.trim() || null,
+      provider, join_url: provider === 'none' || !joinUrl.trim() ? null : joinUrl.trim(), location: location.trim() || null,
       participants: picked.map((p) => ({ user_id: p.id })),
     };
     create.mutate(b, { onSuccess: (m) => { onClose(); onCreated(m.id); } });
