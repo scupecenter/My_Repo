@@ -1,11 +1,12 @@
 import { resetVoiceMock } from '@/mocks/handlers.voice';
 import '@testing-library/jest-dom/vitest';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { File as NodeFile } from 'node:buffer';
 import { server } from '@/mocks/server';
 import { resetDb } from '@/mocks/db';
 import { resetAttendanceMock } from '@/mocks/handlers.attendance';
+import { resetDailyPlanMock } from '@/mocks/handlers.dailyPlan';
 import i18n from '@/i18n';
 import ar from '@/i18n/ar.json';
 import en from '@/i18n/en.json';
@@ -62,5 +63,9 @@ beforeAll(async () => {
     return send(input, { ...init, body: native });
   };
 });
-afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); resetVoiceMock(); localStorage.clear(); sessionStorage.clear(); });
+// The settings change preview is a per-device personal switch, on by default in production: every settings
+// save would wait for its confirm dialog, so screen tests would each have to confirm a preview they do not
+// test. Default it off here; settingsChangePreview.test.tsx turns it on and covers both states.
+beforeEach(() => { localStorage.setItem('sham.settingsPreview', 'off'); });
+afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); resetVoiceMock(); resetDailyPlanMock(); localStorage.clear(); sessionStorage.clear(); });
 afterAll(() => server.close());

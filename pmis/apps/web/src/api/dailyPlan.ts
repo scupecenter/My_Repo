@@ -63,6 +63,9 @@ export const useSetDailyPlanSettings = () => {
   const qc = useQueryClient();
   return useMutation<DailyPlanSettings, ApiError, DailyPlanSettingsInput & { version: number; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/daily-plan', { version, body }),
+    // The PUT answers the saved settings: seed the cache with them so the screen
+    // shows the saved order at once, not the pre-save one until the refetch lands.
+    onSuccess: (r) => qc.setQueryData(['daily-plan-settings'], r),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['daily-plan-settings'] }),
   });
 };
