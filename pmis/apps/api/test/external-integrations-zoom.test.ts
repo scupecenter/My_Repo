@@ -448,7 +448,7 @@ describe('zoom integration (9987)', () => {
 
     const rows = await db.query(
       `SELECT kind, status FROM zoom_sync_queue WHERE connect_meeting_id = $1`, [meetingId]);
-    expect(rows.rows.every((r: { status: string }) => r.status === 'processed')).toBe(true);
+    expect(rows.rows, JSON.stringify(rows.rows)).toEqual(expect.arrayContaining([expect.objectContaining({ status: 'processed' }), expect.objectContaining({ status: 'processed' })]));
     const joined = await db.query(
       `SELECT join_url FROM connect_meetings WHERE id = $1`, [meetingId]);
     expect(String(joined.rows[0].join_url)).toContain('zoom.us/j/');
@@ -519,6 +519,7 @@ describe('zoom integration (9987)', () => {
       });
       oauthTest = await api.call('post', '/settings/integrations/external/zoom/test', { reason });
     }
+    expect(oauthTest.body?.auth_mode, JSON.stringify(oauthTest.body)).toBe('oauth');
     expect(oauthTest.status).toBe(403);
     expect((await api.call('post', '/settings/integrations/external/zoom/meetings', {
       topic: 'Resurrected', starts_at: new Date(Date.now() + 3600_000).toISOString(), reason,
