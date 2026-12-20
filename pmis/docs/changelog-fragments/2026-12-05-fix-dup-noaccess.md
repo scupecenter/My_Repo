@@ -1,1 +1,1 @@
-إصلاح خطأ في بناء الواجهة: ثمانية ملفات من لوحة المعلومات كانت تستورد المكوّن NoAccess مرتين (خطأ TS2300). أُبقي الاستيراد المحلي الذي تستخدمه هذه الملفات مع معرّف الاختبار، وحُذف الاستيراد المكرر فقط. لا تغيير في السلوك ولا في الصلاحيات.
+Fixing a UI build error: eight dashboard files imported the NoAccess component twice (error TS2300). The local import these files use, with the test ID, was kept, and only the duplicate import was deleted. No change to behavior or permissions.

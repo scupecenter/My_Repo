@@ -1,2 +1,2 @@
-## B3: مواصفة تعبئة السجل الجديد مسبقًا من سياق الموقع
-توثيق فقط: مواصفة مسودة لتعبئة سجل جديد مسبقًا من سياق الموقع. لا تغيير في أي سلوك.
+## B3: Spec for prefilling a new record from the site context
+Documentation only: a draft spec for prefilling a new record from the site context. No change to any behaviour.

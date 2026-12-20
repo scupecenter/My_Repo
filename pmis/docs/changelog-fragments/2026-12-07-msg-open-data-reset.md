@@ -1,3 +1,3 @@
-## 2026-12-07: تصنيف جداول الرسائل المفتوحة في خطة تصفير البيانات
-**إصلاح**
-- الترحيل 8058 يصنّف الجداول الأربعة من ترحيل 8056 (مرفقات الرسائل وروابطها ونسخها وعلامات قراءتها) «تُبقى» مثل جداول الرسائل الأم (0011)، حتى لا يرفض حارس التغطية في `data_reset_core` أي تصفير بسبب «جداول بلا قرار». لا تغيير في السلوك: الرسائل وكل ما يتبعها تبقى عند التصفير كما كانت، والصفوف المطابقة أضيفت إلى صفحة العقد `docs/ops/data-reset.md`.
+## 2026-12-07: Classifying the open-messaging tables in the data-reset plan
+**Fix**
+- Migration 8058 classifies the four tables from migration 8056 (message attachments, links, copies, and read marks) as "keep", like the parent messaging tables (0011), so the coverage guard in `data_reset_core` does not refuse any reset because of "tables with no decision". No behaviour change: messages and everything following them stay at reset as they were, and the matching rows were added to the contract page `docs/ops/data-reset.md`.

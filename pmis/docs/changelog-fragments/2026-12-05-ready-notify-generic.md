@@ -1,5 +1,5 @@
-## 2026-12-05 (G10): إشعارات الجاهزية قابلة للضبط
-**إضافة**
-- الإعدادات > السجلات > إشعارات الجاهزية: جدول قواعد (السجل المصدر، شرط اختياري على حقل، السجل التالي، تفعيل). عند اعتماد سجل يُبلَّغ مدخلو بيانات السجل التالي (من المصفوفة) بإشعار «register_assigned». قاعدة المشتريات (نطاق HLC) إلى HLC هي الأولى ومفعّلة فيبقى السلوك كما كان.
-- مقترحات مطفأة: المشتريات إلى المستودع والجودة والتفكيك والمشكلات؛ ولا يتغير شيء حتى يفعّلها المسؤول. لا يُرسل شيء لمن اعتمد السجل بنفسه.
-- مقترحات مطفأة لقواعد قيم مشتقة (رقم PR وPO والمقاول من سجل المشتريات المرتبط) للفواتير والاجتماعات وبنود العقد.
+## 2026-12-05 (G10): Readiness notifications are configurable
+**Added**
+- Settings > Registers > Readiness notifications: a rules table (source register, optional condition on a field, next register, activation). When a record is approved, the data-entry people of the next register (from the matrix) are notified with a "register_assigned" notification. The Procurement (HLC scope) to HLC rule is the first and is enabled, so behaviour stays as it was.
+- Disabled proposals: Procurement to Warehouse, Quality, Dismantle, and Issues; nothing changes until the admin enables them. Nothing is sent to whoever approved the record themselves.
+- Disabled proposals for derived-value rules (PR number, PO number, and contractor from the linked procurement record) for Invoices, Meetings, and Contract items.
