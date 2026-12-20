@@ -1,49 +1,228 @@
 {
   "comment": "Full-system component manifest: merged = on main, open = carrier PR still unmerged. Edit this file, then run pmis/tools/quality/architecture/generate-diagrams.mjs. CI checks tags against GitHub on every push to main.",
   "layers": [
-    { "name": "Steering and intelligence", "components": [
-      { "id": "steering", "name": "Steering Committee", "state": "open", "pr": 4050 },
-      { "id": "committee-links", "name": "Committee decision links and report", "state": "open", "pr": 3980 },
-      { "id": "pending-decisions", "name": "Pending decisions list", "state": "merged", "pr": 2105 },
-      { "id": "task-approvals", "name": "Task and register approvals", "state": "open", "pr": 2119 },
-      { "id": "dashboard", "name": "Dashboard and PMO templates", "state": "merged", "pr": 3977 },
-      { "id": "report-center", "name": "Report Center drill-down and layouts", "state": "merged", "pr": 3990 }
-    ]},
-    { "name": "PMO governance", "components": [
-      { "id": "registers", "name": "Central registers, two perspectives", "state": "open", "pr": 4068 },
-      { "id": "assignment", "name": "Assignment scope and seeded roles", "state": "open", "pr": 1257 },
-      { "id": "benefits", "name": "Benefits and PMO templates", "state": "open", "pr": 4011 },
-      { "id": "automation", "name": "Automation path and intake channels", "state": "merged", "pr": 3916 }
-    ]},
-    { "name": "Project execution (PMIS)", "components": [
-      { "id": "plan", "name": "Plan cycle and specialist closure", "state": "open", "pr": 1399 },
-      { "id": "site-hub", "name": "Site Hub lists and dismantle", "state": "open", "pr": 1156 },
-      { "id": "projects", "name": "Projects, tasks and site workflow", "state": "merged" }
-    ]},
-    { "name": "Connect, notifications, AI, settings", "components": [
-      { "id": "connect-framework", "name": "Connect integration framework", "state": "merged", "pr": 4054 },
-      { "id": "teams", "name": "Connect: Teams", "state": "open", "pr": 4055 },
-      { "id": "slack", "name": "Connect: Slack", "state": "open", "pr": 3883 },
-      { "id": "zoom", "name": "Connect: Zoom", "state": "open", "pr": 4052 },
-      { "id": "calendar", "name": "Connect: Calendar sync", "state": "open", "pr": 3884 },
-      { "id": "sharepoint", "name": "Connect: SharePoint and OneDrive", "state": "open", "pr": 4053 },
-      { "id": "jira", "name": "Jira sync and template import", "state": "open", "pr": 3908 },
-      { "id": "erp", "name": "ERP template packs", "state": "open", "pr": 3790 },
-      { "id": "msproject", "name": "MS Project and P6 sync", "state": "open", "pr": 3886 },
-      { "id": "identity", "name": "Identity SSO and SCIM", "state": "open", "pr": 4058 },
-      { "id": "ai-providers", "name": "AI provider adapters", "state": "open", "pr": 4056 },
-      { "id": "ask", "name": "AI/Ask governance and cost caps", "state": "open", "pr": 4059 },
-      { "id": "mobile", "name": "Mobile app activation", "state": "open", "pr": 4066 },
-      { "id": "notifications", "name": "Notifications central unit", "state": "merged" },
-      { "id": "settings", "name": "Settings", "state": "merged", "pr": 3977 }
-    ]},
-    { "name": "Platform and data", "components": [
-      { "id": "web-api-worker", "name": "Web, API, Worker, OpenAPI contract", "state": "merged" },
-      { "id": "engines", "name": "Unified engines and Excel engine", "state": "merged" },
-      { "id": "database", "name": "PostgreSQL, RLS, migrations", "state": "merged" },
-      { "id": "storage", "name": "Object storage", "state": "merged" },
-      { "id": "c4-inventory", "name": "C4 inventory refresh carrier", "state": "open", "pr": 4060 },
-      { "id": "sham-dir", "name": "Top-level sham/ directory move (merges last)", "state": "open", "pr": 3497 }
-    ]}
+    {
+      "name": "Steering and intelligence",
+      "components": [
+        {
+          "id": "steering",
+          "name": "Steering Committee",
+          "state": "open",
+          "pr": 4050
+        },
+        {
+          "id": "committee-links",
+          "name": "Committee decision links and report",
+          "state": "open",
+          "pr": 3980
+        },
+        {
+          "id": "pending-decisions",
+          "name": "Pending decisions list",
+          "state": "merged",
+          "pr": 2105
+        },
+        {
+          "id": "task-approvals",
+          "name": "Task and register approvals",
+          "state": "open",
+          "pr": 2119
+        },
+        {
+          "id": "dashboard",
+          "name": "Dashboard and PMO templates",
+          "state": "merged",
+          "pr": 3977
+        },
+        {
+          "id": "report-center",
+          "name": "Report Center drill-down and layouts",
+          "state": "merged",
+          "pr": 3990
+        }
+      ]
+    },
+    {
+      "name": "PMO governance",
+      "components": [
+        {
+          "id": "registers",
+          "name": "Central registers, two perspectives",
+          "state": "open",
+          "pr": 4068
+        },
+        {
+          "id": "assignment",
+          "name": "Assignment scope and seeded roles",
+          "state": "open",
+          "pr": 1257
+        },
+        {
+          "id": "benefits",
+          "name": "Benefits and PMO templates",
+          "state": "open",
+          "pr": 4011
+        },
+        {
+          "id": "automation",
+          "name": "Automation path and intake channels",
+          "state": "merged",
+          "pr": 3916
+        }
+      ]
+    },
+    {
+      "name": "Project execution (PMIS)",
+      "components": [
+        {
+          "id": "plan",
+          "name": "Plan cycle and specialist closure",
+          "state": "open",
+          "pr": 1399
+        },
+        {
+          "id": "site-hub",
+          "name": "Site Hub lists and dismantle",
+          "state": "open",
+          "pr": 1156
+        },
+        {
+          "id": "projects",
+          "name": "Projects, tasks and site workflow",
+          "state": "merged"
+        }
+      ]
+    },
+    {
+      "name": "Connect, notifications, AI, settings",
+      "components": [
+        {
+          "id": "connect-framework",
+          "name": "Connect integration framework",
+          "state": "merged",
+          "pr": 4054
+        },
+        {
+          "id": "teams",
+          "name": "Connect: Teams",
+          "state": "merged",
+          "pr": 4055
+        },
+        {
+          "id": "slack",
+          "name": "Connect: Slack",
+          "state": "open",
+          "pr": 3883
+        },
+        {
+          "id": "zoom",
+          "name": "Connect: Zoom",
+          "state": "open",
+          "pr": 4052
+        },
+        {
+          "id": "calendar",
+          "name": "Connect: Calendar sync",
+          "state": "open",
+          "pr": 3884
+        },
+        {
+          "id": "sharepoint",
+          "name": "Connect: SharePoint and OneDrive",
+          "state": "open",
+          "pr": 4053
+        },
+        {
+          "id": "jira",
+          "name": "Jira sync and template import",
+          "state": "open",
+          "pr": 3908
+        },
+        {
+          "id": "erp",
+          "name": "ERP template packs",
+          "state": "open",
+          "pr": 3790
+        },
+        {
+          "id": "msproject",
+          "name": "MS Project and P6 sync",
+          "state": "open",
+          "pr": 3886
+        },
+        {
+          "id": "identity",
+          "name": "Identity SSO and SCIM",
+          "state": "open",
+          "pr": 4058
+        },
+        {
+          "id": "ai-providers",
+          "name": "AI provider adapters",
+          "state": "open",
+          "pr": 4056
+        },
+        {
+          "id": "ask",
+          "name": "AI/Ask governance and cost caps",
+          "state": "open",
+          "pr": 4059
+        },
+        {
+          "id": "mobile",
+          "name": "Mobile app activation",
+          "state": "open",
+          "pr": 4066
+        },
+        {
+          "id": "notifications",
+          "name": "Notifications central unit",
+          "state": "merged"
+        },
+        {
+          "id": "settings",
+          "name": "Settings",
+          "state": "merged",
+          "pr": 3977
+        }
+      ]
+    },
+    {
+      "name": "Platform and data",
+      "components": [
+        {
+          "id": "web-api-worker",
+          "name": "Web, API, Worker, OpenAPI contract",
+          "state": "merged"
+        },
+        {
+          "id": "engines",
+          "name": "Unified engines and Excel engine",
+          "state": "merged"
+        },
+        {
+          "id": "database",
+          "name": "PostgreSQL, RLS, migrations",
+          "state": "merged"
+        },
+        {
+          "id": "storage",
+          "name": "Object storage",
+          "state": "merged"
+        },
+        {
+          "id": "c4-inventory",
+          "name": "C4 inventory refresh carrier",
+          "state": "open",
+          "pr": 4060
+        },
+        {
+          "id": "sham-dir",
+          "name": "Top-level sham/ directory move (merges last)",
+          "state": "open",
+          "pr": 3497
+        }
+      ]
+    }
   ]
 }
