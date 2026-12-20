@@ -14,7 +14,7 @@ import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
-export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'calendar', 'schedule'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'calendar', 'schedule'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 
 const reason = z.string().trim().min(3).max(1000);

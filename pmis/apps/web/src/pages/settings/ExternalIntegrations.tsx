@@ -1,5 +1,5 @@
 import { PlugZap } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, useSlackMessages, useSlackNotify, useCalendarLinks, useSaveCalendarLink, usePushCalendarLink, usePullCalendar, useCalendarFreeBusy, useScheduleLinks, useSaveScheduleLink, useImportSchedule, useExportSchedule, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -44,6 +44,44 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
   ],
   // __MORE_KIND_FIELDS__
 };
+
+function TextField({ label, value, onChange, required, type, wide }: { label: string; value: string; onChange: (v: string) => void; required?: boolean; type?: string; wide?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <label className={wide ? 'block text-sm sm:col-span-2' : 'block text-sm'}>
+      <span className="mb-1 block font-medium">{t(label)}</span>
+      <input className="input w-full" type={type} value={value} onChange={(e) => onChange(e.target.value)} required={required} />
+    </label>
+  );
+}
+
+function SelectField({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
+  const { t } = useTranslation();
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 block font-medium">{t(label)}</span>
+      <select className="input w-full" value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
+      </select>
+    </label>
+  );
+}
+
+const DIRECTION_OPTIONS = [
+  { value: 'two_way', label: 'extint.dir_two_way' },
+  { value: 'inbound', label: 'extint.dir_inbound' },
+  { value: 'outbound', label: 'extint.dir_outbound' },
+];
+
+function LinksSection({ empty, children }: { empty: boolean; children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <h4 className="mt-4 font-semibold">{t('extint.links')}</h4>
+      {empty ? <p className="text-sm text-mute">{t('extint.empty_links')}</p> : <ul className="mt-2 divide-y divide-border">{children}</ul>}
+    </>
+  );
+}
 
 function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const { t } = useTranslation();
@@ -124,141 +162,63 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   );
 }
 
-function TeamsActivity({ ar }: { ar: boolean }) {
+function ChatActivity({ kind, ar, list, notify }: { kind: 'teams' | 'slack'; ar: boolean; list: ReturnType<typeof useTeamsMessages>; notify: ReturnType<typeof useTeamsNotify> }) {
   const { t } = useTranslation();
   const toast = useToast();
+  const [event, setEvent] = useState<string>('task_created');
+  const [entity, setEntity] = useState<string>('task');
+  const [localId, setLocalId] = useState('');
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  const [reasonOpen, setReasonOpen] = useState(false);
+  if (!list.data) return <QueryFallback queries={[list]} testid={`${kind}-messages-loading`} />;
+  return (
+    <div className="rounded border border-border p-3" data-testid={`extint-activity-${kind}`}>
+      <h3 className="font-semibold">{t(`extint.kind_${kind}`)}</h3>
+      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
+        <SelectField label="extint.event" value={event} onChange={setEvent} options={NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` }))} />
+        <SelectField label="extint.entity" value={entity} onChange={setEntity} options={ENTITY_TYPES.map((e) => ({ value: e, label: `extint.ent_${e}` }))} />
+        <TextField label="extint.local_id" value={localId} onChange={setLocalId} />
+        <TextField label="extint.event_title" value={title} onChange={setTitle} required />
+        <TextField label="extint.message_format" value={text} onChange={setText} wide />
+        <div className="sm:col-span-2 flex justify-end">
+          <button className="btn btn-primary" type="submit" disabled={!title || notify.isPending}>{t('extint.send')}</button>
+        </div>
+      </form>
+      {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid={`extint-${kind}-notify`} onSubmit={async (reason) => {
+        await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, title, text: text || undefined, reason });
+        toast(t('settings.audited'));
+        setReasonOpen(false);
+      }} />
+      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
+      {list.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {list.data.items.map((m) => (
+            <li key={m.id} className="py-2 text-sm">
+              <span className="font-medium">{m.title}</span>
+              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function TeamsActivity({ ar }: { ar: boolean }) {
   const list = useTeamsMessages();
   const notify = useTeamsNotify();
-  const [event, setEvent] = useState<string>('task_created');
-  const [entity, setEntity] = useState<string>('task');
-  const [localId, setLocalId] = useState('');
-  const [title, setTitle] = useState('');
-  const [text, setText] = useState('');
-  const [reasonOpen, setReasonOpen] = useState(false);
-  if (!list.data) return <QueryFallback queries={[list]} testid="teams-messages-loading" />;
-  return (
-    <div className="rounded border border-border p-3" data-testid="extint-activity-teams">
-      <h3 className="font-semibold">{t('extint.kind_teams')}</h3>
-      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.event')}</span>
-          <select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
-            {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
-          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
-            {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
-          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
-          <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} required />
-        </label>
-        <label className="block text-sm sm:col-span-2">
-          <span className="mb-1 block font-medium">{t('extint.message_format')}</span>
-          <input className="input w-full" value={text} onChange={(e) => setText(e.target.value)} />
-        </label>
-        <div className="sm:col-span-2 flex justify-end">
-          <button className="btn btn-primary" type="submit" disabled={!title || notify.isPending}>{t('extint.send')}</button>
-        </div>
-      </form>
-      {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
-      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid="extint-teams-notify" onSubmit={async (reason) => {
-        await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, title, text: text || undefined, reason });
-        toast(t('settings.audited'));
-        setReasonOpen(false);
-      }} />
-      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
-      {list.data.items.length === 0 ? (
-        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {list.data.items.map((m) => (
-            <li key={m.id} className="py-2 text-sm">
-              <span className="font-medium">{m.title}</span>
-              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
+  return <ChatActivity kind="teams" ar={ar} list={list} notify={notify} />;
 }
-
 
 function SlackActivity({ ar }: { ar: boolean }) {
-  const { t } = useTranslation();
-  const toast = useToast();
   const list = useSlackMessages();
   const notify = useSlackNotify();
-  const [event, setEvent] = useState<string>('task_created');
-  const [entity, setEntity] = useState<string>('task');
-  const [localId, setLocalId] = useState('');
-  const [title, setTitle] = useState('');
-  const [text, setText] = useState('');
-  const [reasonOpen, setReasonOpen] = useState(false);
-  if (!list.data) return <QueryFallback queries={[list]} testid="slack-messages-loading" />;
-  return (
-    <div className="rounded border border-border p-3" data-testid="extint-activity-slack">
-      <h3 className="font-semibold">{t('extint.kind_slack')}</h3>
-      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.event')}</span>
-          <select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
-            {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
-          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
-            {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
-          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
-          <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} required />
-        </label>
-        <label className="block text-sm sm:col-span-2">
-          <span className="mb-1 block font-medium">{t('extint.message_format')}</span>
-          <input className="input w-full" value={text} onChange={(e) => setText(e.target.value)} />
-        </label>
-        <div className="sm:col-span-2 flex justify-end">
-          <button className="btn btn-primary" type="submit" disabled={!title || notify.isPending}>{t('extint.send')}</button>
-        </div>
-      </form>
-      {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
-      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid="extint-slack-notify" onSubmit={async (reason) => {
-        await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, title, text: text || undefined, reason });
-        toast(t('settings.audited'));
-        setReasonOpen(false);
-      }} />
-      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
-      {list.data.items.length === 0 ? (
-        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {list.data.items.map((m) => (
-            <li key={m.id} className="py-2 text-sm">
-              <span className="font-medium">{m.title}</span>
-              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
+  return <ChatActivity kind="slack" ar={ar} list={list} notify={notify} />;
 }
-
 
 function CalendarActivity({ ar }: { ar: boolean }) {
   const { t } = useTranslation();
@@ -286,34 +246,11 @@ function CalendarActivity({ ar }: { ar: boolean }) {
     <div className="rounded border border-border p-3" data-testid="extint-activity-calendar">
       <h3 className="font-semibold">{t('extint.kind_calendar')}</h3>
       <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
-          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
-            <option value="task">{t('extint.ent_task')}</option>
-            <option value="record">{t('extint.ent_record')}</option>
-            <option value="site">{t('extint.ent_site')}</option>
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
-          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} required />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.external_event_id')}</span>
-          <input className="input w-full" value={extId} onChange={(e) => setExtId(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
-          <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.direction')}</span>
-          <select className="input w-full" value={direction} onChange={(e) => setDirection(e.target.value)}>
-            <option value="two_way">{t('extint.dir_two_way')}</option>
-            <option value="inbound">{t('extint.dir_inbound')}</option>
-            <option value="outbound">{t('extint.dir_outbound')}</option>
-          </select>
-        </label>
+        <SelectField label="extint.entity" value={entity} onChange={setEntity} options={[{ value: 'task', label: 'extint.ent_task' }, { value: 'record', label: 'extint.ent_record' }, { value: 'site', label: 'extint.ent_site' }]} />
+        <TextField label="extint.local_id" value={localId} onChange={setLocalId} required />
+        <TextField label="extint.external_event_id" value={extId} onChange={setExtId} />
+        <TextField label="extint.event_title" value={title} onChange={setTitle} />
+        <SelectField label="extint.direction" value={direction} onChange={setDirection} options={DIRECTION_OPTIONS} />
         <div className="flex items-end justify-end">
           <button className="btn btn-primary" type="submit" disabled={!localId || saveLink.isPending}>{t('extint.new_link')}</button>
         </div>
@@ -324,19 +261,14 @@ function CalendarActivity({ ar }: { ar: boolean }) {
         toast(t('settings.audited'));
         setReasonOpen(false);
       }} />
-      <h4 className="mt-4 font-semibold">{t('extint.links')}</h4>
-      {links.data.items.length === 0 ? (
-        <p className="text-sm text-mute">{t('extint.empty_links')}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {links.data.items.map((l) => (
-            <li key={l.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-              <span><span className="font-medium">{l.title || l.local_id}</span><span className="text-mute"> · {l.entity_type} · {l.direction} · {l.status}</span></span>
-              <button className="btn btn-secondary" disabled={push.isPending} onClick={() => setPushId(l.id)}>{t('extint.push')}</button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <LinksSection empty={links.data.items.length === 0}>
+        {links.data.items.map((l) => (
+          <li key={l.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+            <span><span className="font-medium">{l.title || l.local_id}</span><span className="text-mute"> · {l.entity_type} · {l.direction} · {l.status}</span></span>
+            <button className="btn btn-secondary" disabled={push.isPending} onClick={() => setPushId(l.id)}>{t('extint.push')}</button>
+          </li>
+        ))}
+      </LinksSection>
       <FormDialog open={pushId !== null} onClose={() => setPushId(null)} title={t('extint.push')} testid="extint-calendar-push" onSubmit={async (reason) => {
         if (pushId) await push.mutateAsync({ id: pushId, reason });
         toast(t('settings.audited'));
@@ -350,25 +282,13 @@ function CalendarActivity({ ar }: { ar: boolean }) {
         toast(t('settings.audited'));
         setPullOpen(false);
       }}>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.time_min')}</span>
-          <input className="input w-full" type="datetime-local" value={timeMin} onChange={(e) => setTimeMin(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.time_max')}</span>
-          <input className="input w-full" type="datetime-local" value={timeMax} onChange={(e) => setTimeMax(e.target.value)} />
-        </label>
+        <TextField label="extint.time_min" type="datetime-local" value={timeMin} onChange={setTimeMin} />
+        <TextField label="extint.time_max" type="datetime-local" value={timeMax} onChange={setTimeMax} />
       </FormDialog>
       <h4 className="mt-4 font-semibold">{t('extint.freebusy')}</h4>
       <div className="mt-2 grid gap-2 sm:grid-cols-3">
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.time_min')}</span>
-          <input className="input w-full" type="datetime-local" value={fbMin} onChange={(e) => setFbMin(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.time_max')}</span>
-          <input className="input w-full" type="datetime-local" value={fbMax} onChange={(e) => setFbMax(e.target.value)} />
-        </label>
+        <TextField label="extint.time_min" type="datetime-local" value={fbMin} onChange={setFbMin} />
+        <TextField label="extint.time_max" type="datetime-local" value={fbMax} onChange={setFbMax} />
         <div className="flex items-end">
           <button className="btn btn-secondary" disabled={!fbMin || !fbMax} onClick={() => setFbGo(true)}>{t('extint.check')}</button>
         </div>
@@ -425,33 +345,11 @@ function ScheduleActivity({ ar }: { ar: boolean }) {
     <div className="rounded border border-border p-3" data-testid="extint-activity-schedule">
       <h3 className="font-semibold">{t('extint.kind_schedule')}</h3>
       <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
-          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
-            <option value="task">{t('extint.ent_task')}</option>
-            <option value="site">{t('extint.ent_site')}</option>
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
-          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} required />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.external_id')}</span>
-          <input className="input w-full" value={extId} onChange={(e) => setExtId(e.target.value)} required />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.wbs')}</span>
-          <input className="input w-full" value={wbs} onChange={(e) => setWbs(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.direction')}</span>
-          <select className="input w-full" value={direction} onChange={(e) => setDirection(e.target.value)}>
-            <option value="two_way">{t('extint.dir_two_way')}</option>
-            <option value="inbound">{t('extint.dir_inbound')}</option>
-            <option value="outbound">{t('extint.dir_outbound')}</option>
-          </select>
-        </label>
+        <SelectField label="extint.entity" value={entity} onChange={setEntity} options={[{ value: 'task', label: 'extint.ent_task' }, { value: 'site', label: 'extint.ent_site' }]} />
+        <TextField label="extint.local_id" value={localId} onChange={setLocalId} required />
+        <TextField label="extint.external_id" value={extId} onChange={setExtId} required />
+        <TextField label="extint.wbs" value={wbs} onChange={setWbs} />
+        <SelectField label="extint.direction" value={direction} onChange={setDirection} options={DIRECTION_OPTIONS} />
         <div className="flex items-end justify-end">
           <button className="btn btn-primary" type="submit" disabled={!localId || !extId || saveLink.isPending}>{t('extint.new_link')}</button>
         </div>
@@ -462,19 +360,14 @@ function ScheduleActivity({ ar }: { ar: boolean }) {
         toast(t('settings.audited'));
         setReasonOpen(false);
       }} />
-      <h4 className="mt-4 font-semibold">{t('extint.links')}</h4>
-      {links.data.items.length === 0 ? (
-        <p className="text-sm text-mute">{t('extint.empty_links')}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {links.data.items.map((l) => (
-            <li key={l.id} className="py-2 text-sm">
-              <span className="font-medium">{l.external_id}</span>
-              <span className="text-mute"> · {l.entity_type} · {l.wbs ?? ''} · {l.direction} · {l.status}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <LinksSection empty={links.data.items.length === 0}>
+        {links.data.items.map((l) => (
+          <li key={l.id} className="py-2 text-sm">
+            <span className="font-medium">{l.external_id}</span>
+            <span className="text-mute"> · {l.entity_type} · {l.wbs ?? ''} · {l.direction} · {l.status}</span>
+          </li>
+        ))}
+      </LinksSection>
       <div className="mt-4 flex flex-wrap gap-2">
         <button className="btn btn-secondary" onClick={() => { setImportMode('preview'); setImportOpen(true); }}>{t('ui.preview')}</button>
         <button className="btn btn-secondary" onClick={() => { setImportMode('apply'); setImportOpen(true); }}>{t('extint.import')}</button>
@@ -496,20 +389,13 @@ function ScheduleActivity({ ar }: { ar: boolean }) {
         toast(t('settings.audited'));
         setImportOpen(false);
       }}>
-        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.schedule_provider')}</span>
-          <select className="input w-full" value={importProvider} onChange={(e) => setImportProvider(e.target.value)}>
-            <option value="ms_project">{t('extint.provider_ms_project')}</option><option value="p6">{t('extint.provider_p6')}</option>
-          </select></label>
-        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.project_key')}</span>
-          <input className="input w-full" value={importProject} onChange={(e) => setImportProject(e.target.value)} required /></label>
+        <SelectField label="extint.schedule_provider" value={importProvider} onChange={setImportProvider} options={[{ value: 'ms_project', label: 'extint.provider_ms_project' }, { value: 'p6', label: 'extint.provider_p6' }]} />
+        <TextField label="extint.project_key" value={importProject} onChange={setImportProject} required />
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.tasks_json')}</span>
           <textarea className="input w-full" rows={6} value={tasksJson} onChange={(e) => setTasksJson(e.target.value)} />
         </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.file_ref')}</span>
-          <input className="input w-full" value={fileRef} onChange={(e) => setFileRef(e.target.value)} />
-        </label>
+        <TextField label="extint.file_ref" value={fileRef} onChange={setFileRef} />
       </FormDialog>
       <FormDialog open={exportOpen} onClose={() => setExportOpen(false)} title={t('extint.export')} testid="extint-schedule-export" onSubmit={async (reason) => {
         const res = await exp.mutateAsync({ reason });
