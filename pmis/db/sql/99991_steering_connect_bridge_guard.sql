@@ -11,15 +11,9 @@
 -- It defines no function, policy or table, so the 9997 policy sweep and the
 -- 9998 definer-door patch stay final.
 
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint
-                 WHERE conname = 'steering_meeting_links_meeting_id_fkey'
-                   AND conrelid = 'public.steering_meeting_links'::regclass) THEN
-    ALTER TABLE public.steering_meeting_links
-      ADD CONSTRAINT steering_meeting_links_meeting_id_fkey
-      FOREIGN KEY (meeting_id) REFERENCES public.connect_meetings (id) ON DELETE CASCADE;
-  END IF;
-END $$;
+ALTER TABLE public.steering_meeting_links
+  ADD CONSTRAINT steering_meeting_links_meeting_id_fkey
+  FOREIGN KEY (meeting_id) REFERENCES public.connect_meetings (id) ON DELETE CASCADE;
 
 DROP TRIGGER IF EXISTS steering_meeting_minutes_capture ON public.connect_meetings;
 CREATE TRIGGER steering_meeting_minutes_capture AFTER UPDATE OF minutes ON public.connect_meetings
