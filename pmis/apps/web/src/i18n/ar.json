@@ -3945,7 +3945,11 @@
     "section_screens_pmo-benefits": "المنافع",
     "section_data_report-catalogue": "كتالوج التقارير",
     "section_client-setup_import": "الترحيل / الاستيراد",
-    "section_client-setup_checklist": "قائمة التحقق التجارية"
+    "section_client-setup_checklist": "قائمة التحقق التجارية",
+    "shell_crumbs": "مسار التنقل",
+    "shell_anchors": "في هذه الصفحة:",
+    "shell_unsaved": "تغييرات غير محفوظة",
+    "shell_discard": "تجاهل"
   },
   "scopeMatch": {
     "title": "مطابقة الفريق والنطاق (المشتريات)",
