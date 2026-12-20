@@ -6,7 +6,6 @@ import { APPEARANCE_DENSITY_TO_GRADE, DENSITY_GRADES, type DensityGrade } from '
  * all speak comfortable | normal | compact (the appearance profile spells the
  * middle grade `standard`); no stored value is folded into another grade. */
 export type UiDensity = DensityGrade;
-export { DENSITY_GRADES };
 export const DEFAULT_UI_DENSITY: UiDensity = 'comfortable';
 const isUiDensity = (d: unknown): d is UiDensity => typeof d === 'string' && (DENSITY_GRADES as readonly string[]).includes(d);
 export const resolveUiDensity = (d: unknown, fallback: UiDensity = DEFAULT_UI_DENSITY): UiDensity => (isUiDensity(d) ? d : fallback);
