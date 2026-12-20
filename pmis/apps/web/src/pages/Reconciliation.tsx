@@ -21,6 +21,7 @@ import { HistoricalLoadOption, historicalReady, NO_HISTORICAL, type HistoricalCh
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { DateInput } from '@/components/DateInput';
 import { registerErrorMessage } from '@/lib/registerErrors';
 
 const KINDS = ['diff', 'missing_in_pmis', 'missing_in_master', 'exception'];
@@ -89,7 +90,7 @@ export function ReconciliationPage() {
                 </label>
               ))}
               <label className="text-sm">{t('mi.link_due_date')}
-                <input type="date" className="input mt-1" data-testid="mi-link-due_date" value={linkage.due_date} required
+                <DateInput className="input mono mt-1" data-testid="mi-link-due_date" value={linkage.due_date} required
                   onChange={(e) => setLinkage({ ...linkage, due_date: e.target.value })} />
               </label>
             </div>
@@ -158,7 +159,7 @@ function LinkageForm({ run }: { run: MasterImportRun }) {
         </label>
       ))}
       <label className="text-sm">{t('mi.link_due_date')}
-        <input type="date" className="input mt-1" data-testid="mi-set-link-due_date" value={linkage.due_date} required
+        <DateInput className="input mono mt-1" data-testid="mi-set-link-due_date" value={linkage.due_date} required
           onChange={(e) => setLinkage({ ...linkage, due_date: e.target.value })} />
       </label>
       <button type="submit" className="btn btn-primary" data-testid="mi-linkage-save" disabled={!ok || save.isPending}>{t('mi.linkage_save')}</button>
