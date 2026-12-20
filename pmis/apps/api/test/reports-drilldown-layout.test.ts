@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
-import { actor, makeSite, plainAdmin } from './wf-helpers';
+import { actor, plainAdmin } from './wf-helpers';
 import { printLayoutKeyForSection, resolvePrintColumns } from '../src/exports/report-print-columns';
 
 /** Contract 0.15.9908 (migration 10101): drill-down and per-user report layouts. */
@@ -32,7 +32,7 @@ describe('per-user report layouts (10101)', () => {
     expect((await a.api.call('put', `/exports/layouts/by-key/${enc(KEY)}`, { columns: [{ code: 'name', width: 601 }] })).status).toBe(422);
     expect((await a.api.call('put', `/exports/layouts/by-key/${enc(KEY)}`, { columns: [{ code: 'name', width: 200, extra: 1 }] })).status).toBe(422);
     const saved = await a.api.call('put', `/exports/layouts/by-key/${enc(KEY)}`, layout);
-    expect(saved.status).toBe(200);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     expect(saved.body.layout).toEqual(layout);
     // PLAN14-07: the saved layout proves its version and date from the one stored row.
     expect(saved.body.version).toBe(1);
@@ -77,9 +77,8 @@ describe('drill-down (10101)', () => {
     const iss = await db.query(`SELECT register_key FROM register_definitions WHERE is_active AND register_key = 'issues'`);
     const key = iss.rows.length ? 'issues' : ((await db.query(`SELECT register_key FROM register_definitions WHERE is_active ORDER BY register_key LIMIT 1`)).rows[0] as { register_key: string }).register_key;
     const entity = randomUUID();
-    const site = await makeSite(db, 5, { prefix: 'DRILL' });
-    await db.query(`INSERT INTO public.register_records (register_key, entity_id, site_id, region_id, is_global, state, data, is_current, updated_at)
-      VALUES ($1, $2, $3, $4, false, 'entry', '{"code":"R14-DRILL","name":"Drill test record"}'::jsonb, true, now())`, [key, entity, site.id, site.region]);
+    await db.query(`INSERT INTO public.register_records (register_key, entity_id, region_id, site_id, is_global, state, data, is_current, updated_at)
+      VALUES ($1, $2, NULL, NULL, true, 'entry', '{"code":"R14-DRILL","name":"Drill test record"}'::jsonb, true, now())`, [key, entity]);
     try {
       const res = await a.api.call('get', `/exports/drill/${key}/${entity}`);
       expect(res.status).toBe(200);
