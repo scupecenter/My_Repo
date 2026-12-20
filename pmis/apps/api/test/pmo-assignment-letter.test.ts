@@ -47,7 +47,7 @@ describe('PMO assignment in the system (12431)', () => {
       `SELECT key, default_value, validation FROM settings_registry WHERE key = 'pmo.assignment.settings'`).catch(() => null);
     if (reg) {
       expect(reg.rows).toHaveLength(1);
-      // 9995 declares the exact seed default on a fresh install, link included (12528).
+      // 9994 declares the exact seed default on a fresh install, link included (12528).
       expect(reg.rows[0].default_value.link_unified_request).toBe(true);
       expect(reg.rows[0].validation.required_keys).toContain('link_unified_request');
     }
