@@ -112,19 +112,8 @@ export const useSetSiteMasterColumnSections = () => {
   });
 };
 
-/** One pending row of the Site Hub structure review queue (migration 9911). */
-export interface SiteHubStructureReviewItem {
-  id: string;
-  subject_kind: 'master_column' | 'template_task_field' | 'template_part';
-  subject_key: string | null;
-  master_ord: number | null;
-  letter: string;
-  header: string;
-  reason: 'added_outside_system_template' | 'inactive_column' | 'unknown_section' | 'orphan_assignment';
-  detail: Record<string, unknown>;
-  status: 'pending' | 'resolved' | 'dismissed';
-  created_at: string;
-}
+/** One pending row of the Site Hub structure review queue (migration 9911, contract 0.15.12417). */
+export type SiteHubStructureReviewItem = components['schemas']['SiteHubStructureReviewItem'];
 
 /**
  * The pending structure review queue (`GET /site-master/structure-review`): non-matching Master

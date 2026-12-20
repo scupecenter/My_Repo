@@ -429,7 +429,8 @@ export class SiteMasterService {
     const site = await this.db.tx.$queryRaw<{ id: string; site_code: string; region_id: number }[]>(Prisma.sql`
       SELECT s.id::text AS id, s.site_code, s.region_id FROM sites s
       WHERE s.id = ${siteId}::uuid AND s.is_active AND ${siteProjectCond(scope)} ${regs !== null ? Prisma.sql`AND s.region_id = ANY(${regs}::int[])` : Prisma.empty}`);
-    if (!site[0]) throw new ProblemException(404, 'not_found', { detail: 'Site not found.' });
+    const siteRow = site[0];
+    if (!siteRow) throw new ProblemException(404, 'not_found', { detail: 'Site not found.' });
     const colRows = await this.db.tx.$queryRaw<SiteMasterColumnRow[]>`
       ${COLUMNS_SQL} WHERE mc.is_active ORDER BY mc.display_order`;
     const cols = buildMenu(menu, colRows).columns;
@@ -474,7 +475,7 @@ export class SiteMasterService {
       WHERE rr.site_id = ${siteId}::uuid AND rr.register_key IN ('rf_design', 'acquisition') AND rr.state = 'approved' AND rr.voided_at IS NULL
       ORDER BY rr.register_key, rr.is_current DESC, rr.version_no DESC`);
     const feedVisible = await this.registerVisibility(auth, feedRows.map((r) => r.register_key));
-    for (const r of feedRows) if (registerVisibleIn(feedVisible, r.register_key, site[0].region_id)) feeds.set(r.register_key, r.id);
+    for (const r of feedRows) if (registerVisibleIn(feedVisible, r.register_key, siteRow.region_id)) feeds.set(r.register_key, r.id);
 
     const cells: SiteMasterCellSource[] = cols.map((c) => {
       const v = byOrd.get(c.ord);
@@ -488,7 +489,7 @@ export class SiteMasterService {
       const broken = !!v.src_id && ((v.src_ref === 'register' && !records.has(v.src_id))
         || (v.src_ref === 'task' && !tasks.has(v.src_id)) || (v.src_ref === 'baseline' && !baselines.has(v.src_id)));
       if (broken) return { ...base, kind, hidden: true, broken: true, ...(v.register_key ? { register_key: v.register_key } : {}) };
-      const hidden = (v.register_key !== null && !registerVisibleIn(visible, v.register_key, site[0].region_id))
+      const hidden = (v.register_key !== null && !registerVisibleIn(visible, v.register_key, siteRow.region_id))
         || (v.kind === 'custom_field' && hiddenFieldOrds.has(v.ord));
       if (hidden) return { ...base, kind, hidden: true, ...(v.register_key ? { register_key: v.register_key } : {}) };
       const cell: SiteMasterCellSource = { ...base, kind, value: v.value };
@@ -522,7 +523,7 @@ export class SiteMasterService {
       }
       return cell;
     });
-    return { site_id: site[0].id, site_code: site[0].site_code, menu, cells };
+    return { site_id: siteRow.id, site_code: siteRow.site_code, menu, cells };
   }
 
 }

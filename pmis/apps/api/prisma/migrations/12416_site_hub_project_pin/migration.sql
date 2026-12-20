@@ -74,8 +74,14 @@ DO $$ DECLARE app_roles text; BEGIN
       FOR SELECT TO pmis_definer USING (true);
   END IF;
   DROP POLICY IF EXISTS rls_seed_write ON public.plc_project_site_hub_pins;
-  CREATE POLICY rls_seed_write ON public.plc_project_site_hub_pins
-    FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+  SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO app_roles
+    FROM unnest(ARRAY['sham_app', 'pmis_app', 'sham_migrator', 'pmis_migrator',
+                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'pmis_definer',
+                      'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+   WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
+  IF app_roles IS NOT NULL THEN
+    EXECUTE format('CREATE POLICY rls_seed_write ON public.plc_project_site_hub_pins FOR ALL TO %s USING (app_is_seeding()) WITH CHECK (app_is_seeding())', app_roles);
+  END IF;
   REVOKE ALL ON public.plc_project_site_hub_pins FROM PUBLIC;
   SELECT string_agg(rolname, ', ') INTO app_roles
     FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');

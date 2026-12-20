@@ -65,8 +65,8 @@ describe('Site Hub Excel seed retirement (9911)', () => {
       const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL');
       expect(dl.status).toBe(200);
       const batches = async (): Promise<string> =>
-        (await one(`SELECT count(*)::text AS n FROM import_batches WHERE uploaded_by = '${t.entry.user.id}'`)).n;
-      const columns = async (): Promise<string> => (await one(`SELECT count(*)::text AS n FROM master_columns`)).n;
+        (await one(`SELECT count(*)::text AS n FROM import_batches WHERE uploaded_by = '${t.entry.user.id}'`)).n ?? '';
+      const columns = async (): Promise<string> => (await one(`SELECT count(*)::text AS n FROM master_columns`)).n ?? '';
       const batchesBefore = await batches();
       const columnsBefore = await columns();
       // A renamed header and an added column are structure changes: refused, nothing staged,

@@ -128,8 +128,8 @@ export function resolvePlcSetting(
   category: string,
   values: PlcSettingValue[],
 ): PlcResolvedSetting | PlcSettingConflict {
-  const mode = PLC_SETTING_CATEGORIES[category];
-  if (!mode) fail(`unknown settings category ${category}`);
+  if (!Object.hasOwn(PLC_SETTING_CATEGORIES, category)) fail(`unknown settings category ${category}`);
+  const mode = PLC_SETTING_CATEGORIES[category] as PlcPrecedenceMode;
   if (values.length === 0) fail(`category ${category} has no defined value (safe closed default required)`);
   const rank = (v: PlcSettingValue) => PLC_SETTING_LEVELS.indexOf(v.level);
   const sorted = [...values].sort((a, b) => rank(a) - rank(b));
@@ -439,7 +439,7 @@ export function submitPlcCopy(input: {
   if (input.copy.state !== 'draft') fail(`only a draft copy can be submitted (state is ${input.copy.state})`);
   if (!UUID.test(input.submittedBy)) fail('submittedBy is a user id');
   if (Number.isNaN(Date.parse(input.submittedAt))) fail('submittedAt is an ISO instant');
-  const policy: Record<string, PlcResolvedSetting> = {};
+  const policyByCategory = new Map<string, PlcResolvedSetting>();
   for (const s of input.settings) {
     const resolved = resolvePlcSetting(s.category, s.values);
     if (isPlcSettingConflict(resolved)) {
@@ -448,8 +448,9 @@ export function submitPlcCopy(input: {
         `settings conflict in ${s.category} with no declared precedence: ${a?.source} (${a?.level}) = ${JSON.stringify(a?.value)} vs ${b?.source} (${b?.level}) = ${JSON.stringify(b?.value)}; submit stopped`,
       );
     }
-    policy[s.category] = resolved;
+    policyByCategory.set(s.category, resolved);
   }
+  const policy: Record<string, PlcResolvedSetting> = Object.fromEntries(policyByCategory);
   const siteHub = input.siteHub
     ? pinPlcSiteHubLists({ copy: input.copy, lists: input.siteHub.lists, definitionVersion: input.siteHub.definitionVersion })
     : undefined;
