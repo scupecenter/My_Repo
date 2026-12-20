@@ -31,7 +31,7 @@ export const AUTOMATION_FLAGS = [
 type AutomationFlag = (typeof AUTOMATION_FLAGS)[number];
 /** Completeness keys (act25): one switch per mandatory file field. A field
  *  switched off is not a deficiency in PMO review or auto-triage. */
-export const COMPLETENESS_FIELDS = [
+const COMPLETENESS_FIELDS = [
   "evidence_pinned", "deviation_summary", "risks", "options", "recommendation",
 ] as const;
 export type CompletenessField = (typeof COMPLETENESS_FIELDS)[number];
