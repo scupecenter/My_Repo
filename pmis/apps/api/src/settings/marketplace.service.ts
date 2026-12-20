@@ -465,6 +465,17 @@ export class MarketplaceService {
   }
 }
 
+/** The two payload shapes parsePackage can return, discriminated by kind so
+ * narrowing on kind narrows the payload with it. */
+interface CustomRegisterPayload {
+  name_en: string; name_ar?: string | null | undefined;
+  site_scoped: boolean; multiple_per_site: boolean;
+}
+interface LanguagePackPayload {
+  code: string; name: string; dir: 'ltr' | 'rtl';
+  translations: Record<string, string>;
+}
+
 interface PackagePayload {
   name_en?: string | undefined; name_ar?: string | null | undefined;
   site_scoped?: boolean | undefined; multiple_per_site?: boolean | undefined;
@@ -544,13 +555,13 @@ export function parsePackage(
     });
   }
   if (pkg.kind === 'custom_register') {
-    const p = parse(z.object({
+    const p: CustomRegisterPayload = parse(z.object({
       name_en: z.string().trim().min(2).max(80), name_ar: z.string().trim().min(2).max(80).nullable().optional(),
       site_scoped: z.boolean().default(true), multiple_per_site: z.boolean().default(true),
     }).strict(), pkg.payload);
-    return { ...pkg, name_ar: pkg.name_ar ?? null, payload: p };
+    return { ...pkg, kind: 'custom_register' as const, name_ar: pkg.name_ar ?? null, payload: p };
   }
-  const p = parse(z.object({
+  const p: LanguagePackPayload = parse(z.object({
     code: z.string().trim().regex(/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/),
     name: z.string().trim().min(2).max(80), dir: z.enum(['ltr', 'rtl']).default('ltr'),
     translations: z.record(z.string().max(200), z.string().max(2000)),
@@ -570,5 +581,5 @@ export function parsePackage(
   if (badPlaceholder) {
     throw new ProblemException(422, 'validation_failed', { detail: `Unbalanced {{placeholders}} in: ${badPlaceholder}` });
   }
-  return { ...pkg, name_ar: pkg.name_ar ?? null, payload: p };
+  return { ...pkg, kind: 'language_pack' as const, name_ar: pkg.name_ar ?? null, payload: p };
 }

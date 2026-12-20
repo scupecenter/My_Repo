@@ -28,6 +28,7 @@ describe('marketplace package file', () => {
   it('accepts a vendor-signed language pack whose checksum covers the whole package', () => {
     const pkg = parse(signed());
     expect(pkg.kind).toBe('language_pack');
+    if (pkg.kind !== 'language_pack') throw new Error('expected a language pack');
     expect(pkg.payload.code).toBe('fr');
   });
   it('refuses a tampered payload', () => {
