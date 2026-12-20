@@ -26,15 +26,23 @@ async function withRole(a: Actor, code: string): Promise<Actor> {
   await addAssignment(db, a.user.id, { roleId: r.rows[0].id, level: 'entry', regions: null, modules: null });
   return a;
 }
+const createdCells: string[] = [];
+const addedAssignees: [string, string][] = [];
 async function cell(level: number, userId: string): Promise<void> {
-  await db.query(
-    `INSERT INTO matrix_cells (register_key, level, rule, region_id, is_global, updated_at)
-     SELECT 'daily_plan', $1, 'any_one', $2, false, now()
-     WHERE NOT EXISTS (SELECT 1 FROM matrix_cells WHERE register_key = 'daily_plan' AND level = $1 AND region_id = $2)`,
-    [level, REGION],
-  );
-  const c = await db.query(`SELECT id FROM matrix_cells WHERE register_key = 'daily_plan' AND level = $1 AND region_id = $2 ORDER BY id DESC LIMIT 1`, [level, REGION]);
-  await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user', $2) ON CONFLICT DO NOTHING`, [c.rows[0].id, userId]);
+  // Share the region-6 Daily Plan cells with daily-plan.test.ts without owning them:
+  // remember exactly what this suite created so afterAll can hand the grid back
+  // (that suite inserts its cells unconditionally and must not hit a duplicate).
+  let c = await db.query(`SELECT id FROM matrix_cells WHERE register_key = 'daily_plan' AND level = $1 AND region_id = $2 ORDER BY id DESC LIMIT 1`, [level, REGION]);
+  if (!c.rows[0]) {
+    c = await db.query(
+      `INSERT INTO matrix_cells (register_key, level, rule, region_id, is_global, updated_at)
+       VALUES ('daily_plan', $1, 'any_one', $2, false, now()) RETURNING id`,
+      [level, REGION],
+    );
+    createdCells.push(c.rows[0].id);
+  }
+  const ins = await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user', $2) ON CONFLICT DO NOTHING`, [c.rows[0].id, userId]);
+  if (ins.rowCount) addedAssignees.push([c.rows[0].id, userId]);
 }
 
 beforeAll(async () => {
@@ -65,7 +73,16 @@ beforeAll(async () => {
     { 'if-match': `"${cfg.body.version}"` });
   expect(put.status).toBe(200);
 });
-afterAll(async () => { await db.end(); await app.close(); });
+afterAll(async () => {
+  for (const [cellId, userId] of addedAssignees) {
+    await db.query(`DELETE FROM matrix_cell_assignees WHERE cell_id = $1 AND kind = 'user' AND ref_id = $2`, [cellId, userId]);
+  }
+  for (const cellId of createdCells) {
+    await db.query(`DELETE FROM matrix_cells WHERE id = $1
+      AND NOT EXISTS (SELECT 1 FROM matrix_cell_assignees WHERE cell_id = $1)`, [cellId]);
+  }
+  await db.end(); await app.close();
+});
 
 describe('the PMO cycle over the Daily Plan (12527)', () => {
   it('generates the unified requests on approval, routes to the specialists, and is idempotent', async () => {

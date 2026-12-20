@@ -168,12 +168,15 @@ INSERT INTO public.register_fields (register_key, code, label_en, label_ar, fiel
   ('car_dispatcher', 'project_id', 'Project', 'المشروع', 'text', false, false, true, NULL, true, 'Booking', 285, NULL),
   ('financial_advances', 'pmo_request_id', 'PMO request', 'طلب مكتب إدارة المشاريع', 'text', false, false, true, NULL, true, 'Advance', 163, NULL),
   ('financial_advances', 'project_id', 'Project', 'المشروع', 'text', false, false, true, NULL, true, 'Advance', 164, NULL),
-  ('issues', 'pmo_request_id', 'PMO request', 'طلب مكتب إدارة المشاريع', 'text', false, false, true, NULL, true, 'PMO escalation', 901, NULL),
-  ('issues', 'project_id', 'Project', 'المشروع', 'text', false, false, true, NULL, true, 'PMO escalation', 902, NULL),
+  ('issues', 'pmo_request_id', 'Unified PMO Request', 'طلب مكتب إدارة المشاريع', 'text', false, false, false, NULL, true, 'PMO escalation', 901, NULL),
+  ('issues', 'project_id', 'Project', 'المشروع', 'text', false, false, false, NULL, true, 'PMO escalation', 902, NULL),
   ('issues', 'pmo_escalation_key', 'PMO escalation key', 'مفتاح تصعيد مكتب إدارة المشاريع', 'text', false, false, true, NULL, false, 'PMO escalation', 903, NULL),
   ('issues', 'escalation_reason', 'Escalation reason', 'سبب التصعيد', 'text', false, false, true, NULL, true, 'PMO escalation', 904, NULL),
   ('issues', 'escalation_context', 'Escalation context', 'سياق التصعيد', 'text', false, false, true, NULL, true, 'PMO escalation', 905, NULL)
-ON CONFLICT (register_key, code) DO NOTHING;
+ON CONFLICT (register_key, code) DO UPDATE SET
+  label_en = EXCLUDED.label_en, derived = EXCLUDED.derived, in_list = EXCLUDED.in_list
+  WHERE register_fields.register_key = 'issues'
+    AND register_fields.code IN ('pmo_request_id', 'project_id');
 
 -- ------------------------------------------------------------------ 2. settings + role helpers
 CREATE OR REPLACE FUNCTION public.pmo_cycle_cfg() RETURNS jsonb
