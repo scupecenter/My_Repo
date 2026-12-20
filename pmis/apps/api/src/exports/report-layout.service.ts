@@ -17,7 +17,7 @@ const layoutSchema = z.object({
 export interface ReportLayoutColumn { code: string; width: number }
 export interface ReportLayout { columns: ReportLayoutColumn[]; print_columns: ReportLayoutColumn[] | null }
 /** PLAN14-07: a saved layout proves its version and date from the one stored row. */
-export interface SavedReportLayout { layout: ReportLayout | null; version: number | null; saved_at: string | null; source: string | null; definition_version: number | null }
+interface SavedReportLayout { layout: ReportLayout | null; version: number | null; saved_at: string | null; source: string | null; definition_version: number | null }
 interface StoredLayout { layout: ReportLayout; version: number; saved_at: string; source: string; definition_version: number }
 const unwrap = (j: StoredLayout | null): SavedReportLayout =>
   j ? { layout: j.layout, version: j.version, saved_at: j.saved_at, source: j.source, definition_version: j.definition_version }

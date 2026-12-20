@@ -8,13 +8,13 @@ import { REPORTS } from './report-catalogue';
  * Report Center custom engine. Ambiguity returns clarification options and
  * changes nothing, especially for "correct the number" (report vs data).
  */
-export interface Clarification {
+interface Clarification {
   code: 'report' | 'period' | 'scope' | 'metric' | 'formula' | 'report_or_data' | 'column';
   question_en: string;
   question_ar: string;
   options: { value: string; label_en: string; label_ar: string; effect_en: string; effect_ar: string }[];
 }
-export interface ConversationTurn {
+interface ConversationTurn {
   definition: CustomDefinition;
   changed: boolean;
   changes: string[];
