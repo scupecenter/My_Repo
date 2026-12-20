@@ -382,4 +382,8 @@ historical exceptions so the gate can run on any tree.
 | 10102 | report_external_sources | #3990 (DIRECT-ACT-47: external https data sources for Report Center dashboards; screen settings, sealed secret, connection test, activate/deactivate/delete, scope-checked live read; no parallel engine) |
 | 99975 | report_export_pdf_activation | #3990 (DIRECT-ACT-48: PDF engine activation in the pmo_exports setting — enabled, admin-entered Chromium path, sandbox switch, test and clear from Settings > PMO export; pdf_engine_cfg() is the no-session central reader for the PMO export, the weekly pack and the health check; no server environment; sorts after 9630/9959 and before 9998) |
 
+| 10285 | pmo_dashboard_templates | #3977 (PMO dashboard templates) |
+| 10286 | pmo_cross_filter_defaults | #3977 (cross-filter and defaults per role) |
+| 12413 | pmo_hub_dashboard | #3977 (one PMO dashboard, one tab per hub, live readings) |
+| 9992 | pmo_dashboards_registry_guard | #3977 (registry declarations for the four pmo dashboard settings keys seeded by 10285/10286/12413 and data-reset KEEP classification of pmo_dashboards/pmo_user_prefs, moved out of 12413; 1xxxx replays before 9639 in lexical order; 9984 taken by #4053, 9985 by #4066; renumbered from 9986, ai_cost_ledger in #4059 is the keeper) |
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
