@@ -13,9 +13,9 @@ These are proposed advisory answers to prepare the decisions and implementation,
 
 No copies of owner-answers-2026-11-04.md, the Blueprint, rules.md, the Master or the repository were attached here; the implementation descriptions and migration numbers in the questions were therefore treated as information from the file, and the code, formulas and build state were not actually verified. References to other files/sections are kept as they appeared and are not sources examined in this review. The answer to a question takes precedence over the Proposed default if it amends it; the words "temporary" and "trial" do not mean a final operational value has been approved.
 
-The guidance rests on one source for each field, separating CW from TE and GECOL from HLC, counting working days excluding Friday, Saturday and approved holidays, and treating HOTO as the end of operational handover while final closure is followed up. The Master comparison is used to explain differences, and inherited errors do not become permanent rules merely to achieve a match.
+The guidance rests on one source for each field, separating CW from TE and Grid Power from Optical Fiber, counting working days excluding Friday, Saturday and approved holidays, and treating HOTO as the end of operational handover while final closure is followed up. The Master comparison is used to explain differences, and inherited errors do not become permanent rules merely to achieve a match.
 
-This review amends the answers file only; it implements no change to the system, roles, data or current rules. External inputs are still needed before some settings are fixed: the approved SLA duration for HLC, the approved holiday calendar, the definition of the six health-index factors, the undecided type lists, the names of the operations officers and keys, and the decision on the Pipeline's final form after preview.
+This review amends the answers file only; it implements no change to the system, roles, data or current rules. External inputs are still needed before some settings are fixed: the approved SLA duration for Optical Fiber, the approved holiday calendar, the definition of the six health-index factors, the undecided type lists, the names of the operations officers and keys, and the decision on the Pipeline's final form after preview.
 
 ---
 
@@ -32,7 +32,7 @@ This review amends the answers file only; it implements no change to the system,
 
 ### Q2
 
-**D-1 start where RFI is N/A.** owner-answers-2026-11-04.md measures D-1 from the Site RFI date. Hot / Cold Swap and sites with no CW, GECOL or HLC have no Site RFI (BP §03). BP §06 says D-1 is not measured for Swap.
+**D-1 start where RFI is N/A.** owner-answers-2026-11-04.md measures D-1 from the Site RFI date. Hot / Cold Swap and sites with no CW, Grid Power or Optical Fiber have no Site RFI (BP §03). BP §06 says D-1 is not measured for Swap.
 
 **Proposed default / question:** D-1 starts from MS4. Where RFI is N/A, it starts from MS1 (the base date of gate CA). D-1 is not measured for Hot / Cold Swap. The Master SLA sheet (column Y, which starts from Site Release) needs the same fix for the Master comparison.
 
@@ -86,11 +86,11 @@ This review amends the answers file only; it implements no change to the system,
 
 ### Q8
 
-**Role list mismatch.** Setting StaffRole (15 values, for example "Team Lead (GECOL)", "Team Lead (Fiber)", "CW Engineer") does not match the 6 main roles and 9 sub-roles in owner-answers-2026-11-04.md.
+**Role list mismatch.** Setting StaffRole (15 values, for example "Team Lead (Grid Power)", "Team Lead (Fiber)", "CW Engineer") does not match the 6 main roles and 9 sub-roles in owner-answers-2026-11-04.md.
 
-**Proposed default / question:** Workspace uses the owner-answers-2026-11-04.md roles. Import maps the Master values (Team Lead (CW) → CW Team Lead, CW Engineer / Site Engineer → Site Engineers (CW), Team Lead (GECOL) → GECOL Power Team, and so on). The mapping table is editable and approved by the owner.
+**Proposed default / question:** Workspace uses the owner-answers-2026-11-04.md roles. Import maps the Master values (Team Lead (CW) → CW Team Lead, CW Engineer / Site Engineer → Site Engineers (CW), Team Lead (Grid Power) → Grid Power Team, and so on). The mapping table is editable and approved by the owner.
 
-**Answer:** Proposed: adopt the stable Workspace role codes, with an editable, reviewable conversion table for Master values. Actual permissions are not granted merely because an imported job title matches; the responsible person reviews the role, region and scope. A generic Site Engineer is not converted to CW automatically if the specialisation is unknown; ambiguous values appear as import exceptions. GECOL and Fiber functions stay represented without being lost in the conversion.
+**Answer:** Proposed: adopt the stable Workspace role codes, with an editable, reviewable conversion table for Master values. Actual permissions are not granted merely because an imported job title matches; the responsible person reviews the role, region and scope. A generic Site Engineer is not converted to CW automatically if the specialisation is unknown; ambiguous values appear as import exceptions. Grid Power and Fiber functions stay represented without being lost in the conversion.
 
 
 ### Q9
@@ -198,7 +198,7 @@ This review amends the answers file only; it implements no change to the system,
 
 **Proposed default / question:** Free text (a list with no options accepts any text, as Q95) until the owner fixes the values in `register_fields.options`; Arabic labels are empty until reviewed. The spec's closed lists are enforced (Stage, Point Type, Change Type / Scope, Candidate, Selected, MW LOS Check, Existing / New, RT / GF, Scenario, Warehouse Status / Condition / Reason).
 
-**Answer:** Proposed: do not adopt free text as a permanent solution for lists that control calculations or permissions. Lists are managed with stable codes, EN/AR labels, and deactivation instead of deleting used values; existing values are migrated without loss. The agreed values: team specialisations Tower RT / Tower GF / Adaption / TE / Dismantle / GECOL / Fiber / Survey, employees Active/Inactive, and execution statuses Done/Pending/N/A; these statuses are not imposed on IssueStatus or RiskStatus. For the other lists a separate draft is prepared for review; non-critical fields may use Other with a description temporarily, and critical ones block approval until their setup is complete. Translation is reviewed later with English remaining the base.
+**Answer:** Proposed: do not adopt free text as a permanent solution for lists that control calculations or permissions. Lists are managed with stable codes, EN/AR labels, and deactivation instead of deleting used values; existing values are migrated without loss. The agreed values: team specialisations Tower RT / Tower GF / Adaption / TE / Dismantle / Grid Power / Fiber / Survey, employees Active/Inactive, and execution statuses Done/Pending/N/A; these statuses are not imposed on IssueStatus or RiskStatus. For the other lists a separate draft is prepared for review; non-critical fields may use Other with a description temporarily, and critical ones block approval until their setup is complete. Translation is reviewed later with English remaining the base.
 
 
 ### Q105
@@ -320,20 +320,20 @@ This review amends the answers file only; it implements no change to the system,
 
 ---
 
-## HLC purchasing and Q91 (migration 0042)
+## Optical Fiber purchasing and Q91 (migration 0042)
 
 ### Q135
 
-**C-3 SLA values after the HLC redesign (migration 0042).** C-3 now measures PR issue → HLC approval (start event `PR:HLC`, end = the HLC approval date). The rule kept the values of the old planning link B03 (min 0, max 1 working day), which were set for "CW PR → HLC request".
+**C-3 SLA values after the Optical Fiber redesign (migration 0042).** C-3 now measures PR issue → Optical Fiber approval (start event `PR:HLC`, end = the Optical Fiber approval date). The rule kept the values of the old planning link B03 (min 0, max 1 working day), which were set for "CW PR → Optical Fiber request".
 
-**Proposed default / question:** Kept 0 / 1 working days. Give the target and the limit of PR issue → HLC approval (Settings → SLA, a new rule-set version).
+**Proposed default / question:** Kept 0 / 1 working days. Give the target and the limit of PR issue → Optical Fiber approval (Settings → SLA, a new rule-set version).
 
-**Answer:** Proposed: keep 0/1 working day temporarily as an inherited value, not as an agreed SLA for the PR:HLC → HLC approval cycle; no commercial duration confirming it is available here. The rule is tagged Pending SLA Confirmation and excluded from party evaluation and penalties until the target and limit are approved by PM and the HLC owner. After approval a new rule-set is issued with an effective date, without automatically re-evaluating the past.
+**Answer:** Proposed: keep 0/1 working day temporarily as an inherited value, not as an agreed SLA for the PR:Optical Fiber → Optical Fiber approval cycle; no commercial duration confirming it is available here. The rule is tagged Pending SLA Confirmation and excluded from party evaluation and penalties until the target and limit are approved by PM and the Optical Fiber owner. After approval a new rule-set is issued with an effective date, without automatically re-evaluating the past.
 
 
 ### Q136
 
-**C-4 SLA end event.** C4 now closes on the in-service date of the HLC record. The SLA end event of C-4 stays the installation date (`hlc.installation_date`), because Q54 keeps the Master's end events.
+**C-4 SLA end event.** C4 now closes on the in-service date of the Optical Fiber record. The SLA end event of C-4 stays the installation date (`hlc.installation_date`), because Q54 keeps the Master's end events.
 
 **Proposed default / question:** Kept the installation date. Should C-4 end at the in-service date later (a new end event `hlc.in_service_date`)?
 
@@ -344,63 +344,63 @@ This review amends the answers file only; it implements no change to the system,
 
 **C3 tasks that started before migration 0042.** An open C3 task whose clock had already started keeps its stored start (the CW PR date, old rule), as 0018 did for B-15; only clocks that had not started use the PR issue.
 
-**Proposed default / question:** Kept as stored. Re-base the open C3 clocks on the HLC PR date instead?
+**Proposed default / question:** Kept as stored. Re-base the open C3 clocks on the Optical Fiber PR date instead?
 
-**Answer:** Proposed: keep the start of clocks that have already started under their version, and do not re-base them in bulk. New clocks use the HLC PR date under the new rule. Correcting an existing clock is possible with a specific permission, reason, approval and before/after record, showing the correction's effect on the comparison; replacing the start with a guessed date is prevented.
+**Answer:** Proposed: keep the start of clocks that have already started under their version, and do not re-base them in bulk. New clocks use the Optical Fiber PR date under the new rule. Correcting an existing clock is possible with a specific permission, reason, approval and before/after record, showing the correction's effect on the comparison; replacing the start with a guessed date is prevented.
 
 
 ### Q138
 
-**A GECOL or HLC request while C1 / C3 is still locked (Q92 applied to Q91).** C1 and C3 open after B1 (CW PR). A GECOL record (C1 source) or a scope-HLC order with an HLC approval date (C3 source) submitted while that task is locked is refused with 409 until it opens; the draft is kept. Before 0042 a GECOL request without Power-On was accepted on the register row.
+**A Grid Power or Optical Fiber request while C1 / C3 is still locked (Q92 applied to Q91).** C1 and C3 open after B1 (CW PR). A Grid Power record (C1 source) or a scope-HLC order with an Optical Fiber approval date (C3 source) submitted while that task is locked is refused with 409 until it opens; the draft is kept. Before 0042 a Grid Power request without Power-On was accepted on the register row.
 
 **Proposed default / question:** Q92 default applied. Or: accept it on the register row and close C1 / C3 later by hand?
 
-**Answer:** Proposed: allow saving a GECOL/HLC draft before C1/C3 open, without approving achievement or closing the task while it is locked. On submission, the blocking reasons and missing requirements are shown and the entry is saved. If early work is contractually allowed, it is activated by an approved exception/waiver from the dependency matrix; we do not bypass the lock with an undocumented manual closure, and we do not impose CW PR on a site where CW does not apply.
+**Answer:** Proposed: allow saving a Grid Power/Optical Fiber draft before C1/C3 open, without approving achievement or closing the task while it is locked. On submission, the blocking reasons and missing requirements are shown and the entry is saved. If early work is contractually allowed, it is activated by an approved exception/waiver from the dependency matrix; we do not bypass the lock with an undocumented manual closure, and we do not impose CW PR on a site where CW does not apply.
 
 
 ### Q139
 
-**HLC requests entered in the HLC register before 0042.** Their `request_no` / `request_date` are kept read-only (legacy) and still counted in `v_purchase_requests` until the site has a scope-HLC Procurement record. No Procurement record was created from them, because that would invent an approval and an HLC approval date.
+**Optical Fiber requests entered in the Optical Fiber register before 0042.** Their `request_no` / `request_date` are kept read-only (legacy) and still counted in `v_purchase_requests` until the site has a scope-HLC Procurement record. No Procurement record was created from them, because that would invent an approval and an Optical Fiber approval date.
 
-**Proposed default / question:** The HLC team re-enters each one in Procurement (scope HLC). Or approve a one-time migration with a named approver and a rule for the missing HLC approval date.
+**Proposed default / question:** The Optical Fiber team re-enters each one in Procurement (scope Optical Fiber). Or approve a one-time migration with a named approver and a rule for the missing Optical Fiber approval date.
 
-**Answer:** Proposed: a one-time assisted migration to Procurement scope HLC drafts, linking each draft to the old record, with preview and duplication prevention. Only existing numbers and dates are moved; no approver or HLC approval date is invented. The HLC team completes the gaps, then records pass through the usual approval, and the old copy is excluded from counting once its replacement is approved. This is preferable to manually rewriting all requests.
+**Answer:** Proposed: a one-time assisted migration to Procurement scope Optical Fiber drafts, linking each draft to the old record, with preview and duplication prevention. Only existing numbers and dates are moved; no approver or Optical Fiber approval date is invented. The Optical Fiber team completes the gaps, then records pass through the usual approval, and the old copy is excluded from counting once its replacement is approved. This is preferable to manually rewriting all requests.
 
 
 ### Q148
 
-**An HLC execution record without an approved HLC purchase request.** It is a warning to the reviewer (`no_approved_hlc_pr`, Q96), not a refusal. C4 still cannot close before C3 (its predecessor), so the in-service date waits for the approved request.
+**An Optical Fiber execution record without an approved Optical Fiber purchase request.** It is a warning to the reviewer (`no_approved_hlc_pr`, Q96), not a refusal. C4 still cannot close before C3 (its predecessor), so the in-service date waits for the approved request.
 
-**Proposed default / question:** Warning only. Should submitting any HLC record need the approved HLC PR?
+**Proposed default / question:** Warning only. Should submitting any Optical Fiber record need the approved Optical Fiber PR?
 
-**Answer:** Proposed: allow an HLC draft and notes/survey without an approved PR, with a clear warning. Starting actual execution or approving in-service and closing C4 requires an approved PR and C3 satisfied where procurement applies. An emergency exception is by permission, reason and explicit approval, not merely ignoring the warning; we do not prevent entering an early request or study that is not an execution commitment.
+**Answer:** Proposed: allow an Optical Fiber draft and notes/survey without an approved PR, with a clear warning. Starting actual execution or approving in-service and closing C4 requires an approved PR and C3 satisfied where procurement applies. An emergency exception is by permission, reason and explicit approval, not merely ignoring the warning; we do not prevent entering an early request or study that is not an execution commitment.
 
 
 ### Q149
 
-**The HLC approval date at submit.** A scope-HLC order needs its PR No. and PR date; the HLC approval date is optional, so the PR can be approved first and the approval date added in a new version (which then closes C3).
+**The Optical Fiber approval date at submit.** A scope-HLC order needs its PR No. and PR date; the Optical Fiber approval date is optional, so the PR can be approved first and the approval date added in a new version (which then closes C3).
 
-**Proposed default / question:** Optional. Make it required (the request is entered only after HLC approves)?
+**Proposed default / question:** Optional. Make it required (the request is entered only after Optical Fiber approves)?
 
-**Answer:** Proposed: HLC approval date is optional when creating/submitting a PR because it is a request under follow-up, with PR No. and PR date mandatory. It becomes mandatory to record the Approved by HLC status and close C3. Internal request approval does not mean HLC approval and does not fill its date automatically; the actual approval is added with versioning and evidence per the path.
+**Answer:** Proposed: Optical Fiber approval date is optional when creating/submitting a PR because it is a request under follow-up, with PR No. and PR date mandatory. It becomes mandatory to record the Approved by Optical Fiber status and close C3. Internal request approval does not mean Optical Fiber approval and does not fill its date automatically; the actual approval is added with versioning and evidence per the path.
 
 
 ### Q150
 
-**Several HLC purchase requests for one site.** Procurement allows several orders per site. C3 closes from the first one submitted while C3 is open (Q93); the HLC record links the approved one with the latest HLC approval date.
+**Several Optical Fiber purchase requests for one site.** Procurement allows several orders per site. C3 closes from the first one submitted while C3 is open (Q93); the Optical Fiber record links the approved one with the latest Optical Fiber approval date.
 
 **Proposed default / question:** Confirm, or allow only one scope-HLC order per site (a new request = a new version, like Q55).
 
-**Answer:** Proposed: allow several HLC requests for a site where the scope differs or there is a supplementary request, linking the execution record explicitly to the request(s) covering it. Amending the same request is a new version, not a duplicate request. C3 is not closed by the first arbitrary request and the chronologically latest is not chosen automatically; closure is when the approvals of the requests required for the approved scope are complete, ignoring cancelled ones and keeping the historical link.
+**Answer:** Proposed: allow several Optical Fiber requests for a site where the scope differs or there is a supplementary request, linking the execution record explicitly to the request(s) covering it. Amending the same request is a new version, not a duplicate request. C3 is not closed by the first arbitrary request and the chronologically latest is not chosen automatically; closure is when the approvals of the requests required for the approved scope are complete, ignoring cancelled ones and keeping the historical link.
 
 
 ### Q151
 
-**The other date orders of Q96 for GECOL.** The warnings are built for the HLC record and the scope-HLC order only. GECOL keeps its one blocking rule (C-2 not negative); the order of its other steps (survey, layout, notice, MOS, acceptance, Power-On, billing) is not checked.
+**The other date orders of Q96 for Grid Power.** The warnings are built for the Optical Fiber record and the scope-HLC order only. Grid Power keeps its one blocking rule (C-2 not negative); the order of its other steps (survey, layout, notice, MOS, acceptance, Power-On, billing) is not checked.
 
-**Proposed default / question:** Give the step order of GECOL to warn on, or confirm none.
+**Proposed default / question:** Give the step order of Grid Power to warn on, or confirm none.
 
-**Answer:** Proposed: configurable ordering warnings for GECOL: request ≤ survey ≤ layout submission ≤ layout approval, then works/notification and MOS according to type, then installation completion ≤ acceptance ≤ Power-On; billing follows the event stated in the contract and is not assumed always to be after Power-On. This is a draft order for the GECOL team to verify, and non-applicable steps are skipped. The general order is a warning at first, while C-2 ending before it starts or bypassing safety conditions blocks approval.
+**Answer:** Proposed: configurable ordering warnings for Grid Power: request ≤ survey ≤ layout submission ≤ layout approval, then works/notification and MOS according to type, then installation completion ≤ acceptance ≤ Power-On; billing follows the event stated in the contract and is not assumed always to be after Power-On. This is a draft order for the Grid Power team to verify, and non-applicable steps are skipped. The general order is a warning at first, while C-2 ending before it starts or bypassing safety conditions blocks approval.
 
 
 ---
@@ -418,7 +418,7 @@ This review amends the answers file only; it implements no change to the system,
 
 ### Q141
 
-**Q97: which team may take an STA or ST order.** D37 (Scope Match) lists CW, GECOL, CW Dismantle, Tower Erection, Site Adaption, TE Installation and TE Dismantle, not STA / ST (the analysis provider, B5).
+**Q97: which team may take an STA or ST order.** D37 (Scope Match) lists CW, Grid Power, CW Dismantle, Tower Erection, Site Adaption, TE Installation and TE Dismantle, not STA / ST (the analysis provider, B5).
 
 **Proposed default / question:** Conservative: STA and ST have a row with no specialization ticked, so an STA / ST order that names a team is refused; an order without a team is accepted. Tick the right column in Settings when the owner decides.
 
@@ -440,16 +440,16 @@ This review amends the answers file only; it implements no change to the system,
 
 **Proposed default / question:** If the real values differ (for example "Civil Works"), the admin adds them as columns in Settings. Better: fix the list in the Contractors register (`register_fields.options`) and use the same values here.
 
-**Answer:** Proposed: use the same codes in the team-specialisation catalogue and the scope-match matrix; the agreed values are Tower RT / Tower GF / Adaption / TE / Dismantle / GECOL / Fiber / Survey, with the ability to add an approved analysis specialisation. CW and TE are functional groups, so we do not confine all CW specialisations to the text CW. Teams support several specialisations, and old names convert through aliases instead of text comparison only.
+**Answer:** Proposed: use the same codes in the team-specialisation catalogue and the scope-match matrix; the agreed values are Tower RT / Tower GF / Adaption / TE / Dismantle / Grid Power / Fiber / Survey, with the ability to add an approved analysis specialisation. CW and TE are functional groups, so we do not confine all CW specialisations to the text CW. Teams support several specialisations, and old names convert through aliases instead of text comparison only.
 
 
 ### Q144
 
-**Q97: scopes that are not in the table, and HLC.** A scope missing from the table (for example a scope added to the Procurement list later) accepts no team. HLC is seeded as exempt (the HLC request has no contractor team), so an HLC order is never checked, even if a team is named.
+**Q97: scopes that are not in the table, and Optical Fiber.** A scope missing from the table (for example a scope added to the Procurement list later) accepts no team. Optical Fiber is seeded as exempt (the Optical Fiber request has no contractor team), so an Optical Fiber order is never checked, even if a team is named.
 
-**Proposed default / question:** Conservative for unknown scopes; confirm HLC exempt, or name the specialization (for example an HLC fiber team) that may be put on an HLC request.
+**Proposed default / question:** Conservative for unknown scopes; confirm Optical Fiber exempt, or name the specialization (for example an Optical Fiber team) that may be put on an Optical Fiber request.
 
-**Answer:** Proposed: a new scope accepts no team assignment until its matching is configured. HLC is exempt from the team requirement when it is a service-provider request with no named internal/external team. If an execution team is named in HLC, a suitable Fiber specialisation, contract and task permission are required; HLC is not a general exemption allowing any team. Absence of a team stays acceptable where the request form states so.
+**Answer:** Proposed: a new scope accepts no team assignment until its matching is configured. Optical Fiber is exempt from the team requirement when it is a service-provider request with no named internal/external team. If an execution team is named in Optical Fiber, a suitable Fiber specialisation, contract and task permission are required; Optical Fiber is not a general exemption allowing any team. Absence of a team stays acceptable where the request form states so.
 
 
 ### Q145
@@ -463,11 +463,11 @@ This review amends the answers file only; it implements no change to the system,
 
 ### Q146
 
-**Q97: GECOL.** D37 says GECOL needs a CW team, and the seed has that row, but a GECOL purchase request is entered in the GECOL register (Q56), which has no team field and no check.
+**Q97: Grid Power.** D37 says Grid Power needs a CW team, and the seed has that row, but a Grid Power purchase request is entered in the Grid Power register (Q56), which has no team field and no check.
 
-**Proposed default / question:** Keep the row for when GECOL orders carry a team; decide whether the GECOL register should check its contractor too.
+**Proposed default / question:** Keep the row for when Grid Power orders carry a team; decide whether the Grid Power register should check its contractor too.
 
-**Answer:** Proposed: check the GECOL party, active contract and scope at approval, and check team specialisation only if there is a named team. We do not treat the electricity company itself as a CW team, and we do not require a team in a non-existent field. When civil works are executed for GECOL, a qualified CW order/team is linked explicitly; GECOL and HLC remain separate paths.
+**Answer:** Proposed: check the Grid Power party, active contract and scope at approval, and check team specialisation only if there is a named team. We do not treat the electricity company itself as a CW team, and we do not require a team in a non-existent field. When civil works are executed for Grid Power, a qualified CW order/team is linked explicitly; Grid Power and Optical Fiber remain separate paths.
 
 
 ### Q147
@@ -556,7 +556,7 @@ This review amends the answers file only; it implements no change to the system,
 
 **Proposed default / question:** Confirm the role lists, or name another way (a role property) to mark a Team Lead.
 
-**Answer:** Proposed: keep PM among the global readers and RFD_ACQ_TL, CW_TL and TE_TL as the starting point for team leads, adding the actual GECOL/Fiber leads when they have independent roles. A manageable role capability property is better than permanently relying on specific code names. A team lead's reading is limited to the modules, regions and validity period of their assignment, and does not give them the security log automatically.
+**Answer:** Proposed: keep PM among the global readers and RFD_ACQ_TL, CW_TL and TE_TL as the starting point for team leads, adding the actual Grid Power/Fiber leads when they have independent roles. A manageable role capability property is better than permanently relying on specific code names. A team lead's reading is limited to the modules, regions and validity period of their assignment, and does not give them the security log automatically.
 
 
 ### Q166
