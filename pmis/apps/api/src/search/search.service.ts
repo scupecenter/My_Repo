@@ -42,6 +42,8 @@ const siteIdsSchema = z.object({ ids: z.array(z.string().max(40)).min(1).max(500
 const likeAll = (norm: string): string => `%${norm.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
 
 /** A row of one group's query: `total` is the count of every visible match (window count), the rest is the hit. */
+type ReachCache = Map<string, Prisma.Sql[] | null>;
+
 interface Row {
   id: string;
   title: string | null;
@@ -85,15 +87,16 @@ export class SearchService {
     const types = this.typeList(q);
     const [norm] = await this.db.tx.$queryRaw<{ n: string }[]>`SELECT search_norm(${text}) AS n`;
     const groups: SearchGroup[] = [];
+    const reachCache: ReachCache = new Map();
     if (!norm?.n) return { q: text, groups };
     const pattern = likeAll(norm.n);
     for (const type of types) {
-      let rows = await this.rowsFor(auth, type, pattern, limit);
+      let rows = await this.rowsFor(auth, type, pattern, limit, reachCache);
       if (rows === null) continue; // the caller cannot read this group
       // 0.15.865 (N-090): no exact hit -> the typo-tolerant trigram match (the GIN indexes of 0099/0255), marked fuzzy
       let fuzzy = false;
       if (rows.length === 0) {
-        rows = await this.fuzzyRowsFor(auth, type, norm.n, limit);
+        rows = await this.fuzzyRowsFor(auth, type, norm.n, limit, reachCache);
         fuzzy = rows.length > 0;
       }
       const total = rows[0]?.total ?? 0;
@@ -163,7 +166,7 @@ export class SearchService {
    * rules as rowsFor; the trigram GIN indexes of 0099 (names) and 0255 (document contents) serve the match, so only the indexed
    * groups take part (tasks, warehouse items and snags keep the exact search only).
    */
-  private async fuzzyRowsFor(auth: AuthContext, type: SearchType, norm: string, limit: number): Promise<Row[]> {
+  private async fuzzyRowsFor(auth: AuthContext, type: SearchType, norm: string, limit: number, reachCache: ReachCache = new Map()): Promise<Row[]> {
     const tx = this.db.tx;
     if (type === 'sites') {
       const regions = await this.access.regions('sites', 'view');
@@ -175,7 +178,7 @@ export class SearchService {
         ORDER BY similarity(search_sites_text(s.site_code, s.owner_site_id, s.name, s.name_ar), ${norm}) DESC, s.site_code LIMIT ${limit}`);
     }
     if (type === 'registers') {
-      const clauses = await this.registerReach(null) ?? [];
+      const clauses = await this.registerReach(null, 'r', reachCache) ?? [];
       if (clauses.length === 0) return [];
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT r.id::text AS id,
           coalesce(nullif(r.data ->> 'title', ''), nullif(r.data ->> 'name', ''), r.record_type, rd.name_en) AS title,
@@ -198,7 +201,7 @@ export class SearchService {
             ELSE '...' || left(dt.text_norm, 120) || '...' END AS snippet
         FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id JOIN sites s ON s.id = sl.site_id
         LEFT JOIN document_texts dt ON ${contentOk} AND dt.file_id = f.id AND dt.status IN ('done', 'ocr') AND sl.register_key IS NULL ${contentReach} AND dt.text_norm % ${norm}
-        WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) % ${norm} OR dt.file_id IS NOT NULL) ${reach} ${await this.siteProjectReach('sites')} ${await this.registerSlotReach()}
+        WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) % ${norm} OR dt.file_id IS NOT NULL) ${reach} ${await this.siteProjectReach('sites')} ${await this.registerSlotReach(reachCache)}
         ORDER BY greatest(similarity(search_document_text(f.original_name), ${norm}), coalesce(similarity(dt.text_norm, ${norm}), 0)) DESC, f.original_name LIMIT ${limit}`);
     }
     if (type === 'meetings') {
@@ -246,33 +249,35 @@ export class SearchService {
 
   /** Register-slot files in documents search pass their register's own door (12312): a file
    * name of an excluded project's register record never appears through the sites grant. */
-  private async registerSlotReach(): Promise<Prisma.Sql> {
-    const clauses = await this.registerReach(null, 'sl');
+  private async registerSlotReach(reachCache: ReachCache = new Map()): Promise<Prisma.Sql> {
+    const clauses = await this.registerReach(null, 'sl', reachCache);
     if (clauses === null) return Prisma.sql`AND sl.register_key IS NULL`;
     return Prisma.sql`AND (sl.register_key IS NULL OR (${Prisma.join(clauses, ' OR ')}))`;
   }
 
   /** The OR-clauses that say which register records the caller may read (module right, region and project, per register), or null when none; `alias` is the table alias. */
-  private async registerReach(only: string | null, alias = 'r'): Promise<Prisma.Sql[] | null> {
+  private async registerReach(only: string | null, alias = 'r', reachCache: ReachCache = new Map()): Promise<Prisma.Sql[] | null> {
+    const cacheKey = `${only ?? '*'}|${alias}`;
+    const cached = reachCache.get(cacheKey);
+    if (cached !== undefined) return cached;
     const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(
       only
         ? Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE is_active AND register_key = ${only}`
         : Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE is_active`);
     const col = (c: string) => Prisma.raw(`${alias}.${c}`);
     const clauses: Prisma.Sql[] = [];
-    // Registers sharing a module share its (regions, projects) reach: resolve each module
-    // once per call instead of two sequential access queries per register definition.
-    const byModule = new Map<string, { regions: number[] | null; projs: string[] | null } | null>();
+    // One batched resolver query for every module in this call (regions + project
+    // filter per module), reused across the groups of one search through reachCache:
+    // resolving module by module, group by group, timed the linked/registers search out.
+    const modules = [...new Set(defs.map((d) => d.module_key))];
+    const reachRows = modules.length === 0 ? [] : await this.db.tx.$queryRaw<{ module_key: string; regions: number[] | null; projs: string[] | null }[]>(
+      Prisma.sql`SELECT m.module_key, wf_actor_regions(m.module_key, 'view'::"PermissionAction") AS regions,
+          app_actor_project_filter(m.module_key, 'view'::"PermissionAction")::text[] AS projs
+        FROM unnest(${modules}::text[]) AS m(module_key)`);
+    const byModule = new Map(reachRows.map((r) => [r.module_key, r]));
     for (const d of defs) {
-      let reach = byModule.get(d.module_key);
-      if (reach === undefined) {
-        const regions = await this.access.regions(d.module_key, 'view');
-        reach = regions !== null && regions.length === 0
-          ? null
-          : { regions, projs: await this.access.projects(d.module_key, 'view') };
-        byModule.set(d.module_key, reach);
-      }
-      if (reach === null) continue;
+      const reach = byModule.get(d.module_key);
+      if (!reach || (reach.regions !== null && reach.regions.length === 0)) continue;
       const { regions, projs } = reach;
       const project = projs === null ? Prisma.sql`true`
         : Prisma.sql`(${col('site_id')} IS NULL OR NOT EXISTS (SELECT 1 FROM sites ps WHERE ps.id = ${col('site_id')} AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
@@ -280,11 +285,13 @@ export class SearchService {
         ? Prisma.sql`(${col('register_key')} = ${d.register_key} AND ${project})`
         : Prisma.sql`(${col('register_key')} = ${d.register_key} AND (${col('is_global')} OR ${col('region_id')} = ANY(${regions}::int[])) AND ${project})`);
     }
-    return clauses.length === 0 ? null : clauses;
+    const result = clauses.length === 0 ? null : clauses;
+    reachCache.set(cacheKey, result);
+    return result;
   }
 
   /** The rows of one group, or null when the caller may not read it. */
-  private async rowsFor(auth: AuthContext, type: SearchType, pattern: string, limit: number): Promise<Row[] | null> {
+  private async rowsFor(auth: AuthContext, type: SearchType, pattern: string, limit: number, reachCache: ReachCache = new Map()): Promise<Row[] | null> {
     const tx = this.db.tx;
     if (type === 'sites') {
       const regions = await this.access.regions('sites', 'view');
@@ -297,7 +304,7 @@ export class SearchService {
     }
     if (type === 'registers' || (OWN_GROUP_REGISTERS as readonly string[]).includes(type)) {
       const only = type === 'registers' ? null : type;
-      const clauses = await this.registerReach(only);
+      const clauses = await this.registerReach(only, 'r', reachCache);
       if (clauses === null) return null;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT r.id::text AS id,
           coalesce(nullif(r.data ->> 'title', ''), nullif(r.data ->> 'name', ''), r.record_type, rd.name_en) AS title,
@@ -315,9 +322,9 @@ export class SearchService {
     if (type === 'linked') {
       // Link-aware search: records that point (through a Settings > Register links field, D60) at a record whose own text matches. Both ends must be readable
       // by the caller (module right and region), so a hidden record never shows up through its neighbour.
-      const clauses = await this.registerReach(null);
+      const clauses = await this.registerReach(null, 'r', reachCache);
       if (clauses === null) return null;
-      const targetClauses = await this.registerReach(null, 'tg');
+      const targetClauses = await this.registerReach(null, 'tg', reachCache);
       if (targetClauses === null) return null;
       const match = Prisma.sql`SELECT tg.id, tg.register_key, tg.record_type, tg.data, td.name_en AS target_name
           FROM register_links l
@@ -352,7 +359,7 @@ export class SearchService {
             ELSE '...' || substr(dt.text_norm, greatest(1, strpos(dt.text_norm, ${norm}) - 40), 120) || '...' END AS snippet
         FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id JOIN sites s ON s.id = sl.site_id
         LEFT JOIN document_texts dt ON ${contentOk} AND dt.file_id = f.id AND dt.status = 'done' AND sl.register_key IS NULL ${contentReach} AND dt.text_norm LIKE ${pattern}
-        WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) LIKE ${pattern} OR dt.file_id IS NOT NULL) ${reach} ${await this.siteProjectReach('sites')} ${await this.registerSlotReach()}
+        WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) LIKE ${pattern} OR dt.file_id IS NOT NULL) ${reach} ${await this.siteProjectReach('sites')} ${await this.registerSlotReach(reachCache)}
         ORDER BY f.original_name LIMIT ${limit}`);
     }
     if (type === 'meetings') {
