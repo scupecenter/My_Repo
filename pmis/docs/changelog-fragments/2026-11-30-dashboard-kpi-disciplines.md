@@ -1,5 +1,5 @@
-## 2026-11-30: مؤشرات لكل تخصص في لوحة المعلومات
-**إضافة**
-- بطاقة جديدة في لوحة المعلومات: التصميم، المشتريات، المدني، التركيبات، التسليم، وجاهزية الكهرباء والألياف. كل بطاقة تفتح البند المحدد (سجل المواقع بنفس المرشحات أو السجل المعني).
-- الرقم «X من N موقع» يحسب المواقع التي بلغت المرحلة الأخيرة من المسار، وليس مجموع الأوزان.
-- تُظهر البطاقة أو تُخفى أو تُرتب من الإعدادات > لوحة المعلومات. لا تغيير في الصلاحيات.
+## 2026-11-30: indicators per discipline on the dashboard
+**Addition**
+- A new card on the dashboard: design, procurement, civil, installations, handover, and power and fibre readiness. Each card opens the specified item (the sites register with the same filters or the relevant register).
+- The number "X of N sites" counts sites that reached the last stage of the path, not the sum of weights.
+- The card is shown, hidden or ordered from Settings > Dashboard. No change to permissions.

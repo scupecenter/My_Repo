@@ -1,3 +1,3 @@
-## 2026-12-02 (تنظيم): نقطة نهاية مجموعات السجلات بالأعداد والمجاميع الفرعية
-**ملاحظة**
-- لا تغيير ظاهر للمستخدم: جزء واجهة برمجية فقط، وتظهر نتيجته مع الجزء التالي من المجموعات.
+## 2026-12-02 (Organization): The record-groups endpoint with counts and subtotals
+**Note**
+- No user-visible change: an API part only, and its result appears with the next groups part.

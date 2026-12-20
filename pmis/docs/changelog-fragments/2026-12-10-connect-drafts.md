@@ -1,10 +1,10 @@
-# المسودات في كونكت
+# Drafts in Connect
 
-- نص المحرر يُحفظ تلقائيًا لكل محادثة: أثناء الكتابة يرسل المتصفح المسودة بعد مهلة الهدوء التي يضبطها المدير (افتراضيًا ثانية ونصف)، وتتزامن المسودة بين أجهزتك، ويفتح المحرر عليها عند عودتك للمحادثة والمؤشر في نهاية النص.
-- علامة «مسودة:» بمقتطف من النص تظهر بجانب المحادثة في القائمة حتى تُرسل أو تمسحها، والإرسال يمسح المسودة من الخادم في اللحظة نفسها.
-- مسح النص يدويًا يمسح المسودة؛ ومسودة فارغة لا تُحفظ أصلًا. حتى في محادثة مؤرشفة أو مكتومة يمكنك مسح مسودتك، لكن الكتابة الجديدة تُرفض برسالة واضحة.
-- عند انقطاع الاتصال تنتظر المسودة في المتصفح وتُزامَن عند عودته أو عند الحفظ التالي، وآخر كتابة تغلب.
-- مرفقاتك المُدرجة تُحفظ مع المسودة وتُستعاد عند فتحها، وتُرسل مع الرسالة.
-- المسودة شخصية وخاصة بصاحبها: لا يراها أي طرف آخر في المحادثة ولا تظهر له أي علامة عنها، وقراءتها مقيدة بصلاحية صاحبها وحده على مستوى قاعدة البيانات.
-- حد أقصى لطول المسودة يضبطه المدير (افتراضيًا ١٠٬٠٠٠ حرف)، والتجاوز يُرفض برسالة واضحة.
-- كل ذلك خلف مفتاح جديد في الإعدادات > كونكت > المسودات، معطّل افتراضيًا: التفعيل، مهلة الحفظ، وحد الأحرف. كل تغيير موثّق مع السبب.
+- Editor text is saved automatically per conversation: while typing, the browser sends the draft after the quiet delay the admin sets (default one and a half seconds), the draft syncs across your devices, and the editor opens on it when you return to the conversation with the cursor at the end of the text.
+- A "Draft:" label with a snippet of the text appears beside the conversation in the list until you send it or clear it, and sending clears the draft from the server at the same moment.
+- Clearing the text manually clears the draft; an empty draft is never saved at all. Even in an archived or muted conversation you can clear your draft, but new typing is refused with a clear message.
+- When the connection drops, the draft waits in the browser and syncs when it returns or at the next save, and the last typing wins.
+- Your staged attachments are saved with the draft, restored when it is opened, and sent with the message.
+- The draft is personal and private to its owner: no other party in the conversation sees it or any label about it, and reading it is restricted to its owner's permission alone at database level.
+- A maximum draft length set by the admin (default 10,000 characters), and exceeding it is refused with a clear message.
+- All of this is behind a new key in Settings > Connect > Drafts, disabled by default: enablement, save delay, and character limit. Every change is documented with a reason.

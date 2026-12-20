@@ -1,5 +1,5 @@
-## 2026-12-01 (FR-4 الخطوة 1): نوع الحالة لقيم القوائم (الهجرة 1382، العقد 0.15.1382)
-**إضافة**
-- لقيمة القائمة الآن حقل «النوع» (kind) ضمن مجموعة مغلقة: open وprogress وwaiting وdone وlate وrejected وneutral، والافتراضي neutral مع قيد CHECK في قاعدة البيانات. يُحرَّر من شاشة الإعدادات > القوائم ضمن الحفظ نفسه، ويظهر في حمولة القوائم وفي خيارات حقول السجلات وخيارات أعمدة القوائم الفرعية.
-- تعبئة القوائم المرسلة بحسب رموزها: حالات المواقع والإجراءات والسلف والحجوزات والتسليمات والفواتير والمعدات والمركبات وضمانات DLP أخذت نوعها؛ وكل قيمة «ملغاة» وقوائم الخطورة والأنواع والوحدات تبقى neutral.
-- لا تغيير في الصلاحيات ولا في المسارات ولا في البيانات المخزنة؛ السجل يخزّن رمز القيمة كما كان. مكوّن StateChip الموحّد وجدول ألوان الإعدادات وحارس التعميم في الخطوات التالية. المواصفة: `docs/plans/specs/fr4-state-model-kind-column.md`.
+## 2026-12-01 (FR-4 step 1): state kind for list values (migration 1382, contract 0.15.1382)
+**Addition**
+- A list value now has a "kind" field within a closed set: open, progress, waiting, done, late, rejected and neutral, default neutral with a CHECK constraint in the database. It is edited from Settings > Lists within the same save, and appears in the lists payload, in register field options and in sub-list column options.
+- Seeded lists filled by their codes: site, action, advance, booking, handover, invoice, equipment, vehicle and DLP warranty statuses took their kind; every "cancelled" value and severity, type and unit lists stay neutral.
+- No change to permissions, routes or stored data; the record stores the value code as before. The unified StateChip component, settings colour table and generalisation guard are in the next steps. Spec: `docs/plans/specs/fr4-state-model-kind-column.md`.
