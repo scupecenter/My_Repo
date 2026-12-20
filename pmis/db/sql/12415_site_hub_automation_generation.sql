@@ -61,7 +61,7 @@ SELECT set_config('app.region_ids', '*', true);
 -- pattern; the full test suite exercises every body after all
 -- migrations are applied), trigger attachment and the definer
 -- grant below are guarded on the tables existing, and
--- 9995_site_hub_automation_late_binding installs exactly those
+-- 9994_site_hub_automation_late_binding installs exactly those
 -- bindings once the tables exist, re-applying the narrowed
 -- automation_settings_changed_trg that 4297 would otherwise
 -- overwrite on a fresh install.

@@ -1,9 +1,9 @@
--- 9995_site_hub_automation_late_binding (carrier #1156, Site Hub slice 3,
+-- 9994_site_hub_automation_late_binding (carrier #1156, Site Hub slice 3,
 -- Master decision 450, item 9662): late binding for
 -- 12415_site_hub_automation_generation.
--- Mirror: db/sql/9995_site_hub_automation_late_binding.sql (kept
+-- Mirror: db/sql/9994_site_hub_automation_late_binding.sql (kept
 -- byte-identical to
--- prisma/migrations/9995_site_hub_automation_late_binding/migration.sql).
+-- prisma/migrations/9994_site_hub_automation_late_binding/migration.sql).
 --
 -- WHY. Migrations apply in lexicographic name order
 -- (migration-reservations.md), so 12415 replays before 9643 creates
@@ -128,8 +128,8 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('site_hub_automation_late_binding_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 9995, 'item', '9662', 'slice', 3,
+        jsonb_build_object('migration', 9994, 'item', '9662', 'slice', 3,
           'doors', jsonb_build_array('site_hub_generation_guard',
             'site_hub_generation_line_guard', 'site_hub_source_identity_guard',
             'zz_site_hub_source_event', 'automation_settings_changed_trg')),
-        'Site Hub automation late binding (migration 9995): installs the 12415 generation/line/identity/source-event triggers, the definer grant and the narrowed settings trigger function after the tables they bind exist in lexicographic replay order; guarded and idempotent.');
+        'Site Hub automation late binding (migration 9994): installs the 12415 generation/line/identity/source-event triggers, the definer grant and the narrowed settings trigger function after the tables they bind exist in lexicographic replay order; guarded and idempotent.');
