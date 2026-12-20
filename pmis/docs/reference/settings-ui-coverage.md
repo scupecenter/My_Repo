@@ -33,7 +33,7 @@ Every Settings page that registers the unsaved-changes guard. Enforced by
 `pages/settings/settingsGuardInventory.test.ts`: the test fails if a page registers or
 unregisters without updating this table.
 
-### Registered with onSave (107)
+### Registered with onSave (108)
 
 AlertSettings.tsx, ApiTokens.tsx, ArchiveSettings.tsx, BiFeed.tsx, Calendar.tsx,
 CapacitySettings.tsx, CommentThreadsSettings.tsx, ContractorPerfThresholds.tsx, ContractorRules.tsx,
@@ -45,7 +45,7 @@ LinkFills.tsx, LoginPage.tsx, MailKinds.tsx, MailPolicy.tsx, MediaGeoSettings.ts
 MediaSettings.tsx, MeetingCarrySettings.tsx, NewDeviceCode.tsx, Notifications.tsx,
 OpsLimits.tsx, PartyTypeMap.tsx, Passkeys.tsx, PmSchedulesSettings.tsx,
 ReadyNotifyRules.tsx, SchedulesSettings.tsx, ScopeFlags.tsx,
-SecurityLocks.tsx, SecurityPages.tsx, SigninBlock.tsx, SlaE2eBounds.tsx,
+SecurityLocks.tsx, SecurityPages.tsx, SigninBlock.tsx, SignoffSettings.tsx, SlaE2eBounds.tsx,
 SlaRules.tsx, StaffVisibility.tsx, SupportAccess.tsx,
 SystemValues.tsx, TaskSourceRules.tsx, TeamScopeMatch.tsx, TrainingMode.tsx,
 ViewLog.tsx, WarrantyDefaultMonths.tsx, WeatherSettings.tsx, WikiPagesSettings.tsx,

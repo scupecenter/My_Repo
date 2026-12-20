@@ -324,10 +324,10 @@ END $$;
 -- global chain state never leaks through a document evidence read.
 CREATE OR REPLACE FUNCTION trust_verify_chain() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE r record; prev text := repeat('0', 64); expect text; n int := 0; full boolean;
+DECLARE r record; prev text := repeat('0', 64); expect text; n int := 0; full_detail boolean;
 BEGIN
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  full := public.app_actor_is_system_admin() OR public.app_ctx_get('job_name') IS NOT NULL;
+  full_detail := public.app_actor_is_system_admin() OR public.app_ctx_get('job_name') IS NOT NULL;
   FOR r IN SELECT * FROM public.trust_evidence_log ORDER BY seq LOOP
     expect := encode(sha256(convert_to(
       r.prev_hash || '|' || r.seq::text || '|' || r.event_type || '|' ||
@@ -335,12 +335,12 @@ BEGIN
       coalesce(r.actor_id::text, '') || '|' || coalesce(r.source_sha256, '') || '|' ||
       coalesce(r.copy_sha256, '') || '|' || r.payload_text, 'UTF8')), 'hex');
     IF r.prev_hash <> prev OR expect <> r.entry_hash THEN
-      IF full THEN RETURN jsonb_build_object('ok', false, 'broken_seq', r.seq, 'checked', n); END IF;
+      IF full_detail THEN RETURN jsonb_build_object('ok', false, 'broken_seq', r.seq, 'checked', n); END IF;
       RETURN jsonb_build_object('ok', false);
     END IF;
     prev := r.entry_hash; n := n + 1;
   END LOOP;
-  IF full THEN RETURN jsonb_build_object('ok', true, 'broken_seq', NULL, 'checked', n, 'head_hash', prev); END IF;
+  IF full_detail THEN RETURN jsonb_build_object('ok', true, 'broken_seq', NULL, 'checked', n, 'head_hash', prev); END IF;
   RETURN jsonb_build_object('ok', true);
 END $$;
 
