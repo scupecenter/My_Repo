@@ -1,3 +1,3 @@
-## 2026-12-13 (مركز التقارير): حزمة مجلس الإدارة
-**إضافة.** حزمة مجلس إدارة مجمعة فوق كتالوج مركز التقارير الحالي (ترحيل 11619): ملخص تنفيذي، صحة المحفظة والمؤشرات، التسليم والربط On-Air، الاستثناءات والقرارات المطلوبة، المخاطر والمالية وأداء المقاولين والتوقعات، بالعربية والإنجليزية. القسم المطلوب غير المتاح يُسمّى ولا يُخفى. الإعدادات كاملة ومطفأة افتراضياً.
-التشغيل فعلي فوق `assembleBoardPack`: كل قسم يُقرأ بصلاحيات القارئ ونطاق عضويته، والسرد يأتي من الطالب، والمطلوب الناقص يُسمّى في `missing_required`، وإعداد `enabled` يُحترم في المكتبة والتشغيل معاً (`GET/PUT /reports/board-pack/settings`).
+## 2026-12-13 (Report Center): Board pack
+**Added.** A combined board pack over the current Report Center catalogue (migration 11619): executive summary, portfolio health and indicators, delivery and On-Air connection, exceptions and required decisions, risks, finance, contractor performance and forecasts, in Arabic and English. A required section that is unavailable is named, not hidden. Settings are complete and off by default.
+Operation is real, over `assembleBoardPack`: each section is read with the reader's permissions and membership scope, the narrative comes from the requester, missing required items are named in `missing_required`, and the `enabled` setting is respected in both the library and the operation (`GET/PUT /reports/board-pack/settings`).

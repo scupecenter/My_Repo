@@ -1,9 +1,9 @@
-## 2026-12-01 (إضافة): إرسال الإشعار إلى رقم المستلم على واتساب وSMS (الهجرة 4039)
-**قرارات**
-- الرقم هو رقم الهاتف المسجَّل أصلًا في ملف المستخدم، دون أي حقل جديد.
-**إضافة**
-- مفتاح «الإرسال للمستلم» لكل قناة (واتساب وSMS فقط) في إعدادات القنوات، مُطفأ افتراضيًا، بسبب ومسجَّل في التدقيق.
-- خيار لكل شخص لإيقاف القناة على رقمه، يحفظه الشخص لنفسه مع تفضيلاته الحالية.
-- من لا رقم له أو رقمه غير صالح أو أوقف القناة لا يصله شيء. ساعات الهدوء والتأجيل والقوالب وإعادة المحاولة كما في الوجهات.
-- لا يُخزَّن الرقم في حمولة الرسالة ولا في التدقيق ولا في أي استجابة.
-- لا نقطة وصول جديدة ولا تغيير في الصلاحيات.
+## 2026-12-01 (Added): Sending the notification to the recipient's number on WhatsApp and SMS (migration 4039)
+**Decisions**
+- The number is the phone number already registered in the user's profile, with no new field.
+**Added**
+- A "send to recipient" switch per channel (WhatsApp and SMS only) in the channel settings, off by default, with a reason and recorded in the audit.
+- A per-person option to switch the channel off on their own number, saved by the person themselves with their current preferences.
+- Anyone with no number, an invalid number, or who switched the channel off receives nothing. Quiet hours, deferral, templates and retries are as for destinations.
+- The number is not stored in the message payload, the audit, or any response.
+- No new endpoint and no change to permissions.

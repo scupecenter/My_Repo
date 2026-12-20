@@ -460,13 +460,40 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       const checksum = await sha256File(tmp);
       let location: string;
       if (cfg.destination === 'drive') {
-      if (!cfg.endpoint || !cfg.access_key || !secret) {
-        throw problems.validation([{ path: '/', code: 'required', message: 'Drive folder id, service account email and private key are all needed to test.' }]);
-      }
-      const r = await testDriveConnection(cfg.endpoint, cfg.access_key, secret);
-      return { ...r, scratch_database };
-    }
-    if (cfg.destination === 's3') {
+        if (!cfg.endpoint || !cfg.access_key || !this.secretOf(cfg)) {
+          throw problems.validation([{ path: '/', code: 'required', message: 'Drive folder id, service account email and private key are all needed to back up to Drive.' }]);
+        }
+        const token = await driveToken(cfg.access_key, this.secretOf(cfg));
+        const session = await driveApi(token, '/upload/drive/v3/files?uploadType=resumable&fields=id,size', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-type': 'application/octet-stream', 'x-upload-content-length': String(size) },
+          body: JSON.stringify({ name, parents: [cfg.endpoint] }),
+        });
+        const uploadUrl = session.headers.get('location');
+        if (!session.ok || !uploadUrl) throw new Error(`Drive refused the backup upload session (HTTP ${session.status}).`);
+        const up = await fetch(uploadUrl, {
+          method: 'PUT', headers: { 'content-length': String(size) },
+          body: createReadStream(tmp) as never, duplex: 'half', signal: AbortSignal.timeout(30 * 60_000),
+        } as RequestInit);
+        const uj = (await up.json().catch(() => ({}))) as { id?: string; size?: string };
+        if (!up.ok || !uj.id) throw new Error(`Drive backup upload failed (HTTP ${up.status}).`);
+        if (uj.size !== undefined && Number(uj.size) !== size) throw new Error('Drive stored a different size than the dump that was sent.');
+        location = `drive://${cfg.endpoint}/${name}`;
+        // Retention: only this system's own backup files in the folder are pruned.
+        const files: { id: string; name: string }[] = [];
+        let pageToken: string | undefined;
+        do {
+          const q = encodeURIComponent(`'${cfg.endpoint}' in parents and trashed = false`);
+          const listed = await driveApi(token, `/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name)&pageSize=1000${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`);
+          const lj = (await listed.json().catch(() => ({}))) as { files?: { id: string; name: string }[]; nextPageToken?: string };
+          for (const f of lj.files ?? []) files.push(f);
+          pageToken = lj.nextPageToken;
+        } while (pageToken);
+        const own = files.filter((f) => f.name.startsWith('backup-') && f.name.endsWith('.dump')).sort((a, b) => a.name.localeCompare(b.name));
+        for (const old of own.slice(0, Math.max(0, own.length - cfg.retention_copies))) {
+          await driveApi(token, `/drive/v3/files/${encodeURIComponent(old.id)}`, { method: 'DELETE' }).catch(() => undefined);
+        }
+      } else if (cfg.destination === 's3') {
         const client = this.s3(cfg, this.secretOf(cfg));
         try {
           await client.send(new PutObjectCommand({

@@ -1,7 +1,7 @@
-## 2026-12-04: محاذاة نص الجداول إلى النهاية
+## 2026-12-04: Aligning table text to the end
 
-### إضافة
-- خيار «محاذاة النص» في الجداول صار يقبل «النهاية» إلى جانب «البداية» و«الوسط». يتحرك نص الصفوف وعناوين الأعمدة معاً. الافتراضي للمؤسسة في الإعدادات > الشاشات > الجداول، والاختيار الشخصي في لوحة التخطيط.
+### Added
+- The "Text alignment" option in tables now accepts "End" alongside "Start" and "Center". Row text and column headings move together. The organization default is in Settings > Screens > Tables, and the personal choice is in the layout panel.
 
-### تعديل
-- الترحيل 4990 يعدّل `admin_set_table_display` ليقبل القيمة الجديدة. لا جدول جديد ولا مفتاح صلاحية ولا مفتاح إعدادات جديد. القيم المحفوظة سابقاً تعمل كما كانت.
+### Changed
+- Migration 4990 modifies `admin_set_table_display` to accept the new value. No new table, permission key, or settings key. Previously saved values work as they were.

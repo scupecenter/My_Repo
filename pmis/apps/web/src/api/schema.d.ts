@@ -72795,7 +72795,6 @@ export interface components {
         };
         SalesReadinessReasonInput: components["schemas"]["WithReason"];
         SiteHealthBand: "green" | "amber" | "red";
-    };
         ArchiveDryRun: {
             /** @enum {string} */
             domain: "notifications" | "mail" | "audit";
@@ -72919,7 +72918,7 @@ export interface components {
             /** @enum {string} */
             outcome: "ok" | "failed" | "running" | "skipped";
             error: string | null;
-        }
+        };
         BackupRunResult: {
             /** @enum {boolean} */
             ok: true;
@@ -73032,7 +73031,7 @@ export interface components {
             id: string;
             display_name: string;
             employee_id: string | null;
-        }
+        };
         StorageDriverRequest: {
             /** Format: uuid */
             id: string;
@@ -73161,6 +73160,7 @@ export interface components {
             secret_key?: string;
             clear_secret?: boolean;
         };
+    };
     responses: {
         /** @description Malformed request. */
         BadRequest: {

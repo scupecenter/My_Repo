@@ -1,4 +1,4 @@
-## تحديد كل الصفوف المطابقة في جداول السجلات
+## Selecting all matching rows in register tables
 
-**إضافة**
-- خيار «تحديد كل N صف مطابق» ليعمل الإجراء الجماعي والتصدير على كامل نتيجة الفلتر (N-059، الهجرة 0852).
+**Addition**
+- A "Select all N matching rows" option so bulk action and export work on the full filter result (N-059, migration 0852).
