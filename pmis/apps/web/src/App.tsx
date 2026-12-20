@@ -160,7 +160,7 @@ function DismantleRedirect() {
   const { search } = useLocation();
   const record = new URLSearchParams(search).get('record');
   // Creating a record stays the same form (the drawer), reached from the site's Dismantle tab; only the independent list presentation is gone.
-  if (record === 'new') return <RegisterPage />;
+  if (record === 'new') return <RegisterPage registerKey="dismantle" />;
   return <Navigate to={record ? `/registers/dismantle/records/${record}` : '/sites?layout=hub&scope=dismantle'} replace />;
 }
 
