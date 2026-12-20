@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   actionEscalation, AUTOMATION_FLAGS, conditionEffectKind, decisionErrors, decisionFingerprint,
@@ -177,9 +178,9 @@ describe("steering completion: delegation, settings, deadline, effects", () => {
       { layer: "project", config: { quorum_pct: 10 }, is_exception: true, expires_at: "2020-01-01T00:00:00Z" },
     ], "2026-12-17T00:00:00Z");
     expect(values.quorum_pct).toBe(90);
-    expect(sources.quorum_pct.layer).toBe("role");
+    expect(sources.quorum_pct?.layer).toBe("role");
     expect(values.reminder_days_before).toBe(5);
-    expect(sources.reminder_days_before.layer).toBe("party");
+    expect(sources.reminder_days_before?.layer).toBe("party");
     const parent = resolveSteeringSettings([]);
     expect(loosenedKeys(parent, { quorum_pct: 25 })).toContain("quorum_pct");
     expect(loosenedKeys(parent, { quorum_pct: 75 })).toEqual([]);
@@ -309,13 +310,13 @@ describe("steering connect bridge (batch E, grafted)", () => {
   });
 
   it("connect bridge negatives: required meeting and wider payload are refused, minutes never approve", () => {
-    expect(connectBridgeErrors({ meeting_required: true })).toContain("meeting_must_stay_optional");
-    expect(connectBridgeErrors({ alert_payload: "full" })).toContain("alert_payload_must_be_alert_link_only");
-    expect(connectBridgeErrors({ default_provider: "carrier_pigeon" })).toContain("unknown_meeting_provider");
+    expect(connectBridgeErrors({ meeting_required: true } as never)).toContain("meeting_must_stay_optional");
+    expect(connectBridgeErrors({ alert_payload: "full" } as never)).toContain("alert_payload_must_be_alert_link_only");
+    expect(connectBridgeErrors({ default_provider: "carrier_pigeon" } as never)).toContain("unknown_meeting_provider");
     expect(connectBridgeErrors({ meeting_duration_minutes: 2 })).toContain("meeting_duration_out_of_range");
     expect(connectBridgeErrors({ alert_retry_days: 365 })).toContain("alert_retry_days_out_of_range");
-    expect(connectBridgeErrors({ alert_channels: ["carrier_pigeon"] })).toContain("unknown_alert_channel");
-    expect(connectBridgeErrors({ alert_events: ["everything"] })).toContain("unknown_alert_event");
+    expect(connectBridgeErrors({ alert_channels: ["carrier_pigeon"] } as never)).toContain("unknown_alert_channel");
+    expect(connectBridgeErrors({ alert_events: ["everything"] } as never)).toContain("unknown_alert_event");
     expect(connectBridgeErrors({})).toEqual([]);
     expect(resolveSteeringSettings([]).connect_bridge.alert_channels)
       .toEqual(["webhook", "email", "chat", "whatsapp", "sms", "telegram", "custom"]);
@@ -381,8 +382,7 @@ describe("steering connect bridge (batch E, grafted)", () => {
   });
 
   it("connect bridge tables are closed: forced RLS, no public grant, guards and one dedup identity", () => {
-    const sql = readFileSync(new URL(
-      "../prisma/migrations/12340_steering_committee/migration.sql", import.meta.url), "utf8");
+    const sql = readFileSync(join(__dirname, "../prisma/migrations/12340_steering_committee/migration.sql"), "utf8");
     for (const t of ["steering_meeting_links", "steering_connect_alerts", "steering_connect_alert_deliveries"]) {
       expect(sql).toContain(`CREATE TABLE IF NOT EXISTS ${t}`);
     }
@@ -397,13 +397,12 @@ describe("steering connect bridge (batch E, grafted)", () => {
     expect(sql).toContain("alert_channels");
     expect(sql).toContain("alert_events");
     // The mirror copy stays byte-identical.
-    const mirror = readFileSync(new URL("../../../db/sql/12340_steering_committee.sql", import.meta.url), "utf8");
+    const mirror = readFileSync(join(__dirname, "../../../db/sql/12340_steering_committee.sql"), "utf8");
     expect(mirror).toBe(sql);
   });
 
   it("report, risk escalation and decision follow-up are live and scope-filtered (DIRECT-ACT-27)", () => {
-    const sql = readFileSync(new URL(
-      "../prisma/migrations/12340_steering_committee/migration.sql", import.meta.url), "utf8");
+    const sql = readFileSync(join(__dirname, "../prisma/migrations/12340_steering_committee/migration.sql"), "utf8");
     for (const k of ["'report'", "'by_stage'", "'by_kind'", "'by_outcome'",
       "'actions_overdue'", "'actions_escalated'", "'ack_overdue'",
       "'risk_escalations'", "'decision_follow_up'", "'report_ready'"]) {
@@ -418,8 +417,7 @@ describe("steering connect bridge (batch E, grafted)", () => {
   });
 
   it("act25 screen gaps: veto/completeness seed backfill, disabled stops vote/decide, clear keeps history", async () => {
-    const sql = readFileSync(new URL(
-      "../prisma/migrations/12340_steering_committee/migration.sql", import.meta.url), "utf8");
+    const sql = readFileSync(join(__dirname, "../prisma/migrations/12340_steering_committee/migration.sql"), "utf8");
     expect(sql).toContain('"veto_enabled":true,"veto_roles":["chair"],"veto_delegable":false');
     expect(sql).toContain('"completeness":{"evidence_pinned":true');
     expect(sql).toContain("Backfill (act25)");
@@ -432,7 +430,7 @@ describe("steering connect bridge (batch E, grafted)", () => {
     expect(sql).toContain("CREATE OR REPLACE FUNCTION steering_committee_clear");
     expect(sql).toContain("'decisions_kept', decs, 'evidence_kept', ev");
     expect(sql).toContain("IF subs = 0 THEN");
-    const mirror = readFileSync(new URL("../../../db/sql/12340_steering_committee.sql", import.meta.url), "utf8");
+    const mirror = readFileSync(join(__dirname, "../../../db/sql/12340_steering_committee.sql"), "utf8");
     expect(mirror).toBe(sql);
     const calls: string[] = [];
     const svc = new SteeringCommitteeService(
@@ -446,8 +444,7 @@ describe("steering connect bridge (batch E, grafted)", () => {
     await svc.activationTest(auth);
     expect(calls.join(" ")).toContain("steering_committee_clear");
     expect(calls.join(" ")).toContain("steering_activation_test");
-    const screen = readFileSync(new URL(
-      "../../web/src/pages/SteeringCommittee.tsx", import.meta.url), "utf8");
+    const screen = readFileSync(join(__dirname, "../../web/src/pages/SteeringCommittee.tsx"), "utf8");
     for (const k of ["assurance_level", "assurance_floor", "vice_chair_can_decide",
       "baseline_effect_required", "effect_max_attempts", "effect_retry_minutes",
       "condition_task_def_id", "condition_task_def_code"]) {
@@ -487,8 +484,7 @@ describe("steering connect bridge (batch E, grafted)", () => {
   });
 
   it("binds a submission by project identity: foreign site and display-code mismatch are refused", () => {
-    const sql = readFileSync(new URL(
-      "../prisma/migrations/12340_steering_committee/migration.sql", import.meta.url), "utf8");
+    const sql = readFileSync(join(__dirname, "../prisma/migrations/12340_steering_committee/migration.sql"), "utf8");
     const submit = sql.slice(sql.indexOf("CREATE OR REPLACE FUNCTION steering_submit"),
       sql.indexOf("CREATE OR REPLACE FUNCTION steering_review"));
     expect(submit).toContain("SELECT code INTO proj_code FROM public.projects WHERE id = proj_id");
