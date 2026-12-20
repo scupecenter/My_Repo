@@ -49,6 +49,7 @@ const AiPlcExternal = lazy(() => import('@/pages/AiPlcExternal').then((m) => ({ 
 const PeopleAdminLayout = lazy(() => import('@/components/PeopleAdmin').then((m) => ({ default: m.PeopleAdminLayout })));
 const StaffRegistry = lazy(() => import('@/pages/StaffRegistry').then((m) => ({ default: m.StaffRegistry })));
 const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default: m.Approvals })));
+const PendingDecisions = lazy(() => import('@/pages/PendingDecisions').then((m) => ({ default: m.PendingDecisions })));
 const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field })));
 const PerfSettings = lazy(() => import('@/pages/PerfSettings').then((m) => ({ default: m.PerfSettings })));
 const AiDesign48Mobile = lazy(() => import('@/pages/AiDesign48Mobile').then((m) => ({ default: m.AiDesign48Mobile })));
@@ -247,6 +248,7 @@ function staffRoutes() {
         <Route path="mail" element={<Mail />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />
+        <Route path="approvals/requests" element={<PendingDecisions />} />
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<Field />} />
