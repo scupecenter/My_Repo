@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { getAlertRuleLog, useAlertRules, useAlertRuleRuns, useCreateAlertRule, useUpdateAlertRule } from '@/api/settings';
+import { getAlertRuleLog, getDeviationScope, useAlertRules, useAlertRuleRuns, useCreateAlertRule, useDeleteAlertRule, useSaveDeviationScope, useTestDeviationAlert, useUpdateAlertRule, type DeviationAlertScope } from '@/api/settings';
 import type { AlertRuleLog } from '@/api/settings';
 import type { AlertRule, AlertRuleInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -139,6 +139,52 @@ function RuleLog({ rule }: { rule: AlertRule }) {
   );
 }
 
+
+const DEVIATION_KINDS = ['report_threshold', 'pmo_evm_variance', 'pmo_risk_threshold', 'pmo_gate_due', 'pmo_benefits_review_due', 'pmo_budget_overrun', 'pmo_capacity_crisis'];
+
+/** DIRECT-ACT-49 (9995): explicit project scope, exception-report link, central-matrix type, test alert and delete for one deviation rule. No channel secret field exists here. */
+function DeviationPanel({ rule }: { rule: AlertRule }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const saveScope = useSaveDeviationScope();
+  const testAlert = useTestDeviationAlert();
+  const deleteRule = useDeleteAlertRule();
+  const [scope, setScope] = useState<DeviationAlertScope | null>(null);
+  const [projectId, setProjectId] = useState('');
+  const [reportKey, setReportKey] = useState('exception');
+  const [notifType, setNotifType] = useState('alert_rule');
+  const [reason, setReason] = useState('');
+  useEffect(() => { let live = true; getDeviationScope(rule.id).then((sc) => { if (!live) return; setScope(sc); setProjectId(sc.project_id ?? ''); setReportKey(sc.exception_report_key); setNotifType(sc.notification_type); }).catch(() => undefined); return () => { live = false; }; }, [rule.id]);
+  const ready = reason.trim().length >= 3;
+  return (
+    <div className="space-y-2 rounded border border-line p-3" data-testid={`ar-deviation-${rule.code}`}>
+      <div className="font-semibold">{t('alertRules.deviation_title')}</div>
+      <p className="text-mute">{t('alertRules.deviation_note')}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="text-sm font-semibold">{t('alertRules.deviation_project')}
+          <input className="input mt-1 font-normal" dir="ltr" data-testid={`ar-dev-project-${rule.code}`} value={projectId} onChange={(e) => setProjectId(e.target.value)} placeholder={t('alertRules.deviation_project_hint')} /></label>
+        <label className="text-sm font-semibold">{t('alertRules.deviation_report')}
+          <input className="input mt-1 font-normal" dir="ltr" data-testid={`ar-dev-report-${rule.code}`} value={reportKey} onChange={(e) => setReportKey(e.target.value)} /></label>
+        <label className="text-sm font-semibold">{t('alertRules.deviation_type')}
+          <input className="input mt-1 font-normal" dir="ltr" data-testid={`ar-dev-type-${rule.code}`} value={notifType} onChange={(e) => setNotifType(e.target.value)} /></label>
+        <label className="text-sm font-semibold">{t('alertRules.deviation_reason')}
+          <input className="input mt-1 font-normal" maxLength={1000} data-testid={`ar-dev-reason-${rule.code}`} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      </div>
+      {scope?.link && <p className="text-sm"><Link className="underline" to={scope.link} data-testid={`ar-dev-link-${rule.code}`}>{t('alertRules.deviation_open_report')}</Link></p>}
+      {scope?.last_test_status && <p className="text-sm" data-testid={`ar-dev-last-test-${rule.code}`}>{t('alertRules.deviation_last_test', { status: scope.last_test_status })}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" disabled={!ready || saveScope.isPending} data-testid={`ar-dev-save-${rule.code}`}
+          onClick={() => saveScope.mutate({ id: rule.id, project_id: projectId.trim() || null, exception_report_key: reportKey.trim(), notification_type: notifType.trim(), reason: reason.trim() }, { onSuccess: (sc) => { setScope(sc); toast(t('settings.audited')); } })}>{t('alertRules.deviation_save')}</button>
+        <button type="button" className="btn" disabled={!ready || testAlert.isPending} data-testid={`ar-dev-test-${rule.code}`}
+          onClick={() => testAlert.mutate({ id: rule.id, reason: reason.trim() }, { onSuccess: (r) => { setScope(r); toast(t('alertRules.deviation_test_done', { status: r.test_status })); } })}>{t('alertRules.deviation_test')}</button>
+        <button type="button" className="btn" disabled={!ready || deleteRule.isPending} data-testid={`ar-dev-delete-${rule.code}`}
+          onClick={() => { if (window.confirm(t('alertRules.deviation_delete_confirm'))) deleteRule.mutate({ id: rule.id, reason: reason.trim() }, { onSuccess: () => toast(t('alertRules.deviation_deleted')) }); }}>{t('alertRules.deviation_delete')}</button>
+      </div>
+      {(saveScope.error || testAlert.error || deleteRule.error) && <p className="text-bad">{errText(saveScope.error ?? testAlert.error ?? deleteRule.error, t)}</p>}
+    </div>
+  );
+}
+
 export function AlertRules() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -231,7 +277,7 @@ export function AlertRules() {
                 </tr>
                 {openLog === r.code && (
                   <tr className="border-t border-line">
-                    <td colSpan={7} className="p-2"><RuleLog rule={r} /></td>
+                    <td colSpan={7} className="space-y-2 p-2"><RuleLog rule={r} />{DEVIATION_KINDS.includes(r.kind) && <DeviationPanel rule={r} />}</td>
                   </tr>
                 )}
               </Fragment>

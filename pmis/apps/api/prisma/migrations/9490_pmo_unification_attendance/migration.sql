@@ -179,7 +179,7 @@ CREATE OR REPLACE FUNCTION public.attendance_pmo_register(
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   regs integer[]; f date; t date; q text := nullif(btrim(coalesce(p_search, '')), '');
-  items jsonb; totals jsonb; sheets jsonb; sheet_totals jsonb;
+  items_json jsonb; tot_json jsonb; sheets_json jsonb; sheet_tot_json jsonb;
 BEGIN
   IF p_perspective NOT IN ('pmo', 'project') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'perspective is pmo or project.'));
@@ -226,7 +226,7 @@ BEGIN
            'rejected', count(*) FILTER (WHERE approval = 'rejected'),
            'on_site', count(*) FILTER (WHERE in_on_site),
            'people', count(DISTINCT user_id),
-           'linked', count(*) FILTER (WHERE project_ref IS NOT NULL)) AS totals
+           'linked', count(*) FILTER (WHERE project_ref IS NOT NULL)) AS totals_json
       FROM scoped
   ), page AS (
     SELECT public.attendance_entry_json((SELECT ae FROM public.attendance_entries ae WHERE ae.id = s.id))
@@ -238,9 +238,9 @@ BEGIN
                'pmo_request_ref', s.pmo_request_ref, 'responsible_ref', s.responsible_ref, 'due_date', s.due_date)) AS item
       FROM scoped s ORDER BY s.local_date DESC, s.in_at DESC LIMIT 500
   )
-  SELECT (SELECT totals FROM tot),
+  SELECT (SELECT totals_json FROM tot),
          coalesce((SELECT jsonb_agg(item ORDER BY item ->> 'local_date' DESC, item ->> 'in_at' DESC) FROM page), '[]'::jsonb)
-    INTO totals, items;
+    INTO tot_json, items_json;
   WITH scoped_weeks AS (
     SELECT w.*, u.display_name
       FROM public.timesheet_weeks w
@@ -269,7 +269,7 @@ BEGIN
            'submitted', count(*) FILTER (WHERE state = 'submitted'),
            'approved', count(*) FILTER (WHERE state = 'approved'),
            'returned', count(*) FILTER (WHERE state = 'returned'),
-           'linked', count(*) FILTER (WHERE project_ref IS NOT NULL)) AS totals
+           'linked', count(*) FILTER (WHERE project_ref IS NOT NULL)) AS totals_json
       FROM scoped_weeks
   ), page AS (
     SELECT jsonb_build_object('id', w.id, 'person_id', w.person_id, 'display_name', w.display_name,
@@ -278,12 +278,12 @@ BEGIN
                'pmo_request_ref', w.pmo_request_ref, 'responsible_ref', w.responsible_ref, 'due_date', w.due_date)) AS item
       FROM scoped_weeks w ORDER BY w.week_start DESC LIMIT 500
   )
-  SELECT (SELECT totals FROM tot),
+  SELECT (SELECT totals_json FROM tot),
          coalesce((SELECT jsonb_agg(item ORDER BY item ->> 'week_start' DESC) FROM page), '[]'::jsonb)
-    INTO sheet_totals, sheets;
+    INTO sheet_tot_json, sheets_json;
   RETURN jsonb_build_object('perspective', p_perspective, 'project_id', p_project_id,
-    'from', f, 'to', t, 'totals', totals, 'items', items,
-    'timesheets', jsonb_build_object('totals', sheet_totals, 'items', sheets));
+    'from', f, 'to', t, 'totals', tot_json, 'items', items_json,
+    'timesheets', jsonb_build_object('totals', sheet_tot_json, 'items', sheets_json));
 END $$;
 
 DO $$
