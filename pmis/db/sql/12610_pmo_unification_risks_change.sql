@@ -92,7 +92,7 @@ BEGIN
                                 nullif(NEW.data ->> 'change_id', ''), nullif(NEW.data ->> 'risk_id', ''),
                                 NEW.historical_direct_batch_id::text, 'site-change-proposal'),
     'responsible_user', coalesce(nullif(btrim(coalesce(NEW.data ->> 'responsible_user', '')), ''),
-                                 NEW.created_by::text),
+                                 coalesce(NEW.created_by::text, NEW.approved_by::text)),
     'due_date', coalesce(nullif(btrim(coalesce(NEW.data ->> 'due_date', '')), ''),
                          CASE WHEN coalesce(NEW.data ->> 'target_date', '') ~ '^\d{4}-\d{2}-\d{2}$'
                               THEN NEW.data ->> 'target_date' END,
