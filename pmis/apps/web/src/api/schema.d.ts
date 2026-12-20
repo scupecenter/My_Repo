@@ -81414,7 +81414,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published";
+                    event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published" | "meeting_created" | "meeting_cancelled" | "meeting_decision" | "minutes_ready" | "recording_ready" | "transcript_ready";
                     /** @enum {string} */
                     entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document";
                     local_id?: string;
