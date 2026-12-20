@@ -8,9 +8,9 @@ No separate spec document covers this slice; this note is its spec. The PMO regi
 ## Summary
 - Title: Table batch 32: library forms on StandardTable
 - Base branch: `feat/table-batch-31`
-- Size: 12 files changed
+- Size: 13 files changed
 - Class: Behavior-changing: touches apps/web; additive database linkage for the PMO knowledge register
-- Migration: `9706_pmo_unification_knowledge` (Prisma migration and byte-identical `pmis/db/sql` mirror), after ancestors 12631, 12632 and 12633
+- Migration: `9706_pmo_unification_knowledge` (Prisma migration and byte-identical `pmis/db/sql` mirror), stacked behind #1311 and #1312; restack onto main is still owed before merge
 - Contract (`contracts/openapi.yaml`): unchanged
 - Strings: unchanged
 
@@ -50,3 +50,4 @@ Docs:
 - `docs/plans/2026-12-04-pr-1313-table-batch-32-library-forms-on-standard.md`
 - `docs/plans/2026-12-19-pmo-unification-knowledge.md`
 - `docs/plans/specs/pr-1313-table-batch-32-library-forms-on-standard.md`
+- `docs/reference/migration-reservations.md`
