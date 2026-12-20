@@ -145,6 +145,8 @@ data is refused naming every missing field.
   from the screen merges over the stored envelope, so rotating one password field never
   wipes the others. Delete on the Teams card wipes config and the sealed secret in one
   audited save; the kind returns unconfigured and nothing sends or receives afterwards.
-- Secrets/OAuth/test run on the merged external-integrations framework (4296/9619 encrypted
-  envelope and doors), not a second store; if the general framework (H) merges, this kind
-  migrates to it in merge order rather than keeping two secret entries.
+- Secrets run on the generic Connect framework (#4054, migration 9991): the Teams envelope
+  is sealed by the one framework secret vault (rotation without re-entry, legacy v1 readable),
+  the config surface is the framework-adopted shape plus the Graph fields, and the connection
+  test/meeting doors follow the Google Meet (99989) pattern on the same framework. No second
+  secret store and no per-program code after the admin enters data and activates.
