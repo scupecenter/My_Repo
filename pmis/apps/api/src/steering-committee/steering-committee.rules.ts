@@ -33,7 +33,7 @@ type AutomationFlag = (typeof AUTOMATION_FLAGS)[number];
 const COMPLETENESS_FIELDS = [
   "evidence_pinned", "deviation_summary", "risks", "options", "recommendation",
 ] as const;
-export type CompletenessField = (typeof COMPLETENESS_FIELDS)[number];
+type CompletenessField = (typeof COMPLETENESS_FIELDS)[number];
 export type CompletenessSettings = Record<CompletenessField, boolean>;
 
 export interface SteeringSettings {
@@ -107,7 +107,7 @@ export interface SteeringSettings {
  * Activation only: the admin enters meeting data and framework
  * destination/channel data and switches them on; nothing else is needed.
  */
-export interface ConnectBridgeSettings {
+interface ConnectBridgeSettings {
   enabled: boolean;
   allow_formal_meeting: boolean;
   /** Locked false: voting and deciding never require a meeting. */
