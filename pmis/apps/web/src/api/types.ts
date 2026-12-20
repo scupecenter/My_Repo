@@ -519,7 +519,7 @@ export interface AiConfig {
   providers: { local: AiProviderCfg; external: AiProviderCfg };
   external_allowed: boolean;
   fallback: boolean;
-  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; ask: boolean; ask_memory: boolean; semantic_index: boolean; visual_inspection: boolean };
+  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; doc_pdf: boolean; ask: boolean; ask_memory: boolean; semantic_index: boolean; visual_inspection: boolean };
   per_user_daily: number;
   global_daily: number;
   keep_text: boolean;
