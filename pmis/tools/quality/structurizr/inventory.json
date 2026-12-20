@@ -133,7 +133,7 @@
     "wiki",
     "workflow"
   ],
-  "apiModuleCount": 129,
+  "apiModuleCount": 130,
   "apiControllers": 273,
   "apiServices": 331,
   "webPageFiles": 887,
@@ -141,7 +141,7 @@
   "connectMobileFiles": 28,
   "docsFiles": 1991,
   "prismaMigrations": 995,
-  "dbSqlFiles": 994,
+  "dbSqlFiles": 995,
   "duplicateMigrationNumberGroups": 3,
   "openapiPaths": 1983,
   "openapiOperations": 2493,
