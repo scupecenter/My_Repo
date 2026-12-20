@@ -53,6 +53,20 @@
 --      retry, or re-raised (rolling the save back) when even that record cannot be written.
 SELECT set_config('app.region_ids', '*', true);
 
+-- LATE BINDING. Migrations apply in lexicographic name order, so 12415
+-- replays before 9643 creates projects, before 9799 creates
+-- rollout_plans/rollout_plan_lines and before register_records and
+-- the automation tables exist. Function bodies that read those
+-- tables are therefore created without body validation (the 12083
+-- pattern; the full test suite exercises every body after all
+-- migrations are applied), trigger attachment and the definer
+-- grant below are guarded on the tables existing, and
+-- 9995_site_hub_automation_late_binding installs exactly those
+-- bindings once the tables exist, re-applying the narrowed
+-- automation_settings_changed_trg that 4297 would otherwise
+-- overwrite on a fresh install.
+SET check_function_bodies = off;
+
 -- The blocker computation over a plan identity + project, so the guard
 -- can judge a plan row that is being INSERTed already 'applied' (its
 -- lines cannot exist yet, so no line blocker can stand) exactly as it
@@ -245,11 +259,16 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS site_hub_generation_guard ON public.rollout_plans;
-CREATE TRIGGER site_hub_generation_guard
-  BEFORE INSERT OR UPDATE OR DELETE ON public.rollout_plans
-  FOR EACH ROW
-  EXECUTE FUNCTION public.site_hub_generation_guard_trg();
+DO $$
+BEGIN
+  IF to_regclass('public.rollout_plans') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS site_hub_generation_guard ON public.rollout_plans';
+    EXECUTE 'CREATE TRIGGER site_hub_generation_guard
+      BEFORE INSERT OR UPDATE OR DELETE ON public.rollout_plans
+      FOR EACH ROW
+      EXECUTE FUNCTION public.site_hub_generation_guard_trg()';
+  END IF;
+END $$;
 
 -- The lines of an applied/superseded plan are the frozen generation set:
 -- inserting a blocked line after the guard judged the plan, rewriting a
@@ -278,11 +297,16 @@ BEGIN
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS site_hub_generation_line_guard ON public.rollout_plan_lines;
-CREATE TRIGGER site_hub_generation_line_guard
-  BEFORE INSERT OR UPDATE OR DELETE ON public.rollout_plan_lines
-  FOR EACH ROW
-  EXECUTE FUNCTION public.site_hub_generation_line_guard_trg();
+DO $$
+BEGIN
+  IF to_regclass('public.rollout_plan_lines') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS site_hub_generation_line_guard ON public.rollout_plan_lines';
+    EXECUTE 'CREATE TRIGGER site_hub_generation_line_guard
+      BEFORE INSERT OR UPDATE OR DELETE ON public.rollout_plan_lines
+      FOR EACH ROW
+      EXECUTE FUNCTION public.site_hub_generation_line_guard_trg()';
+  END IF;
+END $$;
 
 -- The dedupe key of a source write is built from the record identity
 -- (entity_id + version_no + version, under its register_key). That
@@ -302,12 +326,17 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS site_hub_source_identity_guard ON public.register_records;
-CREATE TRIGGER site_hub_source_identity_guard
-  BEFORE UPDATE OF entity_id, register_key, version_no, version
-  ON public.register_records
-  FOR EACH ROW
-  EXECUTE FUNCTION public.site_hub_source_identity_guard_trg();
+DO $$
+BEGIN
+  IF to_regclass('public.register_records') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS site_hub_source_identity_guard ON public.register_records';
+    EXECUTE 'CREATE TRIGGER site_hub_source_identity_guard
+      BEFORE UPDATE OF entity_id, register_key, version_no, version
+      ON public.register_records
+      FOR EACH ROW
+      EXECUTE FUNCTION public.site_hub_source_identity_guard_trg()';
+  END IF;
+END $$;
 
 -- Record an emit/consumer failure in the existing outbox under the same
 -- dedupe key, so the one drain retry delivers it exactly once; a row
@@ -400,10 +429,15 @@ BEGIN
     END IF;
   RETURN NULL;
 END $$;
-DROP TRIGGER IF EXISTS zz_site_hub_source_event ON public.register_records;
-CREATE TRIGGER zz_site_hub_source_event
-  AFTER INSERT OR UPDATE OF data, custom ON public.register_records
-  FOR EACH ROW EXECUTE FUNCTION public.site_hub_source_event_trg();
+DO $$
+BEGIN
+  IF to_regclass('public.register_records') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS zz_site_hub_source_event ON public.register_records';
+    EXECUTE 'CREATE TRIGGER zz_site_hub_source_event
+      AFTER INSERT OR UPDATE OF data, custom ON public.register_records
+      FOR EACH ROW EXECUTE FUNCTION public.site_hub_source_event_trg()';
+  END IF;
+END $$;
 
 -- Rename/reorder of the Site Hub sub-menu list is presentation only: a
 -- ui.features change confined to sections.site_hub names/scopes/
@@ -474,9 +508,19 @@ BEGIN
   RETURN NULL;
 END $$;
 
-GRANT SELECT ON public.rollout_plans, public.rollout_plan_lines,
-  public.launch_waves, public.launch_wave_sites,
-  public.pmo_stage_gate_decisions, public.automation_flows TO pmis_definer;
+DO $$
+BEGIN
+  IF to_regclass('public.rollout_plans') IS NOT NULL
+     AND to_regclass('public.rollout_plan_lines') IS NOT NULL
+     AND to_regclass('public.launch_waves') IS NOT NULL
+     AND to_regclass('public.launch_wave_sites') IS NOT NULL
+     AND to_regclass('public.pmo_stage_gate_decisions') IS NOT NULL
+     AND to_regclass('public.automation_flows') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT ON public.rollout_plans, public.rollout_plan_lines,
+      public.launch_waves, public.launch_wave_sites,
+      public.pmo_stage_gate_decisions, public.automation_flows TO pmis_definer';
+  END IF;
+END $$;
 DO $$
 BEGIN
   ALTER FUNCTION public.site_hub_generation_blockers(uuid) OWNER TO pmis_definer;
@@ -501,6 +545,8 @@ BEGIN
       TO pmis_app;
   END IF;
 END $$;
+
+SET check_function_bodies = on;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('site_hub_automation_generation_applied', 'workflow', NULL,
