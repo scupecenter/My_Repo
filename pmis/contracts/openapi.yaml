@@ -244,6 +244,7 @@ info:
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
     - 0.15.2520 (2026-12-02): Voice notes (migration 2520, mirror `db/sql/2520_voice_notes.sql`; spec `docs/plans/specs/voice-notes.md`). Additive, default OFF. A short audio recording on a site, a task or a snag, stored in the existing encrypted store with the virus scan; an optional transcript typed by a person; no external service. New paths `/voice-notes` (config, list, add, audio, transcript, withdraw) and `/admin/voice-notes/purge`.
     - 0.15.3230 (2026-12-02): N-140 "Ask" stage C, the anomaly digest (migration 3230, mirror `db/sql/3230_ask_stage_c.sql`). Additive. `POST /ask` (`askAsk`) gains the engine `digest` and its answer the `digest` object (`AskDigest`): the scheduled alert-rules results of the last 7 days grouped per rule title, the caller's own notifications only (`ask_alert_digest(days)`), plus the current flags from the anomaly engine's own output; fixed phrasing renders the rows, never a model. No table, grant or permission change.
+    - 0.15.4385 (2026-12-03): U-02 step 1, one pending-decisions list (migration 4385, mirror `db/sql/4385_pending_decisions.sql`). Additive. `GET /me/pending-decisions` (`listMyPendingDecisions`): the open requests of eight kinds (email_change, phone_change, access_request, structure_proposal, link_trigger, data_reset, site_draft, library_form_template) in one shape, oldest first, with counts per kind. Each kind is read through the door it already has, so a caller sees only the kinds they may decide; nothing is decided here. No new table or key.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -37241,6 +37242,26 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /me/pending-decisions:
+    get:
+      tags: [me]
+      operationId: listMyPendingDecisions
+      summary: Requests waiting for a decision, in one list (0.15.4385)
+      description: |
+        0.15.4385. Oldest first. Kinds: `email_change`, `phone_change`, `access_request`, `structure_proposal`, `link_trigger`, `data_reset`, `site_draft`,
+        `library_form_template`. Each kind is read through the door that already exists for it, so a caller sees the kinds they may decide and no others
+        (a kind with no right is absent, not an error). `door` is the screen where the decision is made; this endpoint decides nothing. `limit` caps each kind.
+      parameters:
+      - {name: kind, in: query, required: false, schema: {type: string}, description: 'Comma list of kinds.'}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The pending requests.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PendingDecisions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/job-registry:
     get:
       tags: [settings]
@@ -66196,6 +66217,30 @@ components:
         master_column: { type: [string, 'null'], description: 'Master column letters (for example `AB`); null for a custom field without a Master export column.' }
         custom: { type: boolean, description: 'true for a custom field.' }
         default_visible: { type: boolean, description: 'Shown by default on the list screen.' }
+    PendingDecisions:
+      description: '0.15.4385. Requests waiting for a decision.'
+      type: object
+      required: [items, counts, unavailable]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PendingDecision'}
+        counts: {type: object, additionalProperties: {type: integer}, description: 'True total of open requests per kind (not capped by `limit`).'}
+        unavailable:
+          type: array
+          description: 'Kinds whose source failed with an unexpected error (logged); the screen shows "source unavailable" for them. A kind the caller may not read is absent, not listed here.'
+          items: {type: string}
+    PendingDecision:
+      type: object
+      required: [kind, ref, title, requester_id, requester_name, requested_at, door]
+      properties:
+        kind: {type: string, enum: [email_change, phone_change, access_request, structure_proposal, link_trigger, data_reset, site_draft, library_form_template]}
+        ref: {type: string, format: uuid}
+        title: {type: string}
+        requester_id: {type: [string, 'null'], format: uuid}
+        requester_name: {type: [string, 'null']}
+        requested_at: {type: string, format: date-time}
+        door: {type: string, description: 'Web path of the screen where the request is decided.'}
     ExportView:
       type: object
       description: The current view of a list screen. The export has exactly these rows (filters), columns and order, in the Master layout of the source part.
