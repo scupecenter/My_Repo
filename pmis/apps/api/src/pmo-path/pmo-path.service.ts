@@ -23,6 +23,8 @@ import {
   plcProjectCopyPreviewSchema,
   plcRelationsPlanSchema,
   plcTracePlanSchema,
+  siteHubAutomationPlanSchema,
+  siteHubSourceEventSchema,
   plcTemplatePreviewSchema,
   pmoPathSettingsPutSchema,
   portfolioReviewDecideSchema,
@@ -44,6 +46,11 @@ import {
   plcRelationsCatalogue,
   plcRelationsPlan,
 } from "./plc-relations-wiring";
+import {
+  buildSiteHubSourceEvent,
+  siteHubActionEmitsEvent,
+  siteHubGenerationDecision,
+} from "./site-hub-automation.rules";
 import {
   assessPlcHandoverClosure,
   assessPlcRequirementTrace,
@@ -477,6 +484,13 @@ export class PmoPathService extends PmoJsonDoorService {
   async plcProjectCopyPreview(auth: AuthContext, raw: unknown) {
     await this.read(auth);
     const b = parse(plcProjectCopyPreviewSchema, raw ?? {});
+    // Site Hub slice 1: the list definition pinned at submit/approval is the live one read here on the
+    // server (Settings > Registers alone, ui.features site_hub names) with its ui.features version; the
+    // caller never supplies the lists, so a forged definition cannot enter the frozen copy.
+    const hubRows = await this.db.tx.$queryRaw<{ j: { version?: number; sections?: { site_hub?: { names?: unknown } } } }[]>`
+      SELECT ui_features_json() AS j`;
+    const hub = hubRows[0]?.j;
+    const hubNames = Array.isArray(hub?.sections?.site_hub?.names) ? hub.sections.site_hub.names : undefined;
     try {
       return plcProjectCopyPreview({
         projectId: b.project_id,
@@ -498,6 +512,7 @@ export class PmoPathService extends PmoJsonDoorService {
         },
         materialReasons: b.material_reasons,
         settings: b.settings,
+        siteHub: hubNames ? { lists: hubNames as never, definitionVersion: hub?.version ?? 1 } : undefined,
         submittedBy: b.submitted_by,
         submittedAt: b.submitted_at,
         migration: b.migration
@@ -570,6 +585,112 @@ export class PmoPathService extends PmoJsonDoorService {
         { path: "/operation", code: "plc_automation_plan", message: (e as Error).message },
       ]);
     }
+  }
+
+  /**
+   * POST /pmo/plc/site-hub/automation/plan — Site Hub generation guard
+   * (decision 450, item 9662, slice 3), compute-only. With plan_id the
+   * blockers are read live from the database guard
+   * (site_hub_generation_blockers, migration 12415); without it the
+   * supplied facts are decided by the same pure rules. Opening,
+   * renaming or reordering the sub-menu list emits no event.
+   */
+  async siteHubAutomationPlan(auth: AuthContext, raw: unknown) {
+    await this.read(auth);
+    const b = parse(siteHubAutomationPlanSchema, raw ?? {});
+    const action = b.action ?? "generation";
+    if (b.plan_id) {
+      const row = await this.one<{ blockers: string[] }>(
+        this.db.tx.$queryRaw<{ j: { blockers: string[] } }[]>`
+          SELECT site_hub_generation_blockers(${b.plan_id}::uuid) AS j`,
+      );
+      return {
+        plan_id: b.plan_id,
+        action,
+        emits_event: siteHubActionEmitsEvent(action),
+        allowed: row.blockers.length === 0,
+        blockers: row.blockers,
+        writes: false,
+      };
+    }
+    const decision = siteHubGenerationDecision({
+      automationEnabled: b.automationEnabled ?? false,
+      flowEnabled: b.flowEnabled ?? false,
+      projectActivated: b.projectActivated ?? false,
+      siteOrWaveJoinedToPlan: b.siteOrWaveJoinedToPlan ?? false,
+      gatePassed: b.gatePassed ?? false,
+      packageClosedOrCancelled: b.packageClosedOrCancelled ?? false,
+      siteMoved: b.siteMoved ?? false,
+      siteMoveApproved: b.siteMoveApproved ?? false,
+    });
+    return { action, emits_event: siteHubActionEmitsEvent(action), ...decision };
+  }
+
+  /**
+   * POST /pmo/plc/site-hub/automation/source-event — the explicit
+   * emit/retry door for one saved Site Hub source write. List actions
+   * (open/rename/reorder) emit nothing. A source write is read back from
+   * register_records (never trusted from the caller) and emitted once
+   * through the existing automation_emit_event intake with its
+   * deterministic dedupe key: a repeat is a duplicate, a disabled
+   * automation/flow prevents firing, and a consumer failure stays in
+   * the existing fire log/outbox for a retry that delivers once.
+   * Admin only, like the other automation emit door.
+   */
+  async siteHubSourceEvent(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(siteHubSourceEventSchema, raw ?? {});
+    if (!siteHubActionEmitsEvent(b.action)) {
+      return { action: b.action, emitted: false, reason: "list_presentation_only" };
+    }
+    if (!b.record_id) {
+      throw problems.validation([
+        { path: "/record_id", code: "required", message: "record_id names the saved source record." },
+      ]);
+    }
+    const rows = await this.db.tx.$queryRaw<{
+      id: string; entity_id: string; register_key: string;
+      version_no: number; version: number; site_id: string | null;
+      region_id: number | null; project_id: string | null;
+    }[]>`
+      SELECT r.id::text AS id, r.entity_id::text AS entity_id, r.register_key,
+             r.version_no, r.version, r.site_id::text AS site_id, r.region_id,
+             s.project_id::text AS project_id
+        FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
+       WHERE r.id = ${b.record_id}::uuid`;
+    const rec = rows[0];
+    if (!rec) throw problems.notFound();
+    let event;
+    try {
+      event = buildSiteHubSourceEvent({
+        action: "source_write",
+        recordId: rec.id,
+        entityId: rec.entity_id,
+        registerKey: rec.register_key,
+        versionNo: rec.version_no,
+        version: rec.version,
+        siteId: rec.site_id,
+        projectId: rec.project_id,
+        regionId: rec.region_id,
+        actorId: auth.user.id,
+        event: b.event ?? (rec.version === 1 ? "created" : "updated"),
+      });
+    } catch (e) {
+      throw problems.validation([
+        { path: "/record_id", code: "site_hub_source_event", message: (e as Error).message },
+      ]);
+    }
+    const emit = await this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT automation_emit_event(${event.source}::text, ${event.event}::text,
+          ${JSON.stringify(event.subject)}::jsonb, ${event.occurrenceKey}::text) AS j`,
+    );
+    return {
+      action: b.action,
+      emitted: emit.status !== "off",
+      occurrence_key: event.occurrenceKey,
+      emit,
+    };
   }
 
   /** GET /pmo/plc/relations — PLC-074..PLC-078 reference, read-only. */

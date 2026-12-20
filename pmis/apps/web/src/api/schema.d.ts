@@ -23577,6 +23577,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/plc/site-hub/automation/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan Site Hub automation generation (decision 450, item 9662, slice 3).
+         * @description Compute-only generation guard over the existing engines (PLC in pmo-path, WBS/Sequence in pmo-wbs, automation-flows with automation_emit_event, launch waves register). No generation before project activation, site/wave joined to the plan and the plan gate; no closed/cancelled package; no site moved without approval. With plan_id the blockers are read live from the database guard. Opening, renaming or reordering the sub-menu list emits no event. Writes nothing.
+         */
+        post: operations["planSiteHubAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc/site-hub/automation/source-event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emit or retry the one Site Hub source-write event (decision 450, item 9662, slice 3).
+         * @description Admin only. List actions (open/rename/reorder) emit nothing. A source write is read back from register_records and emitted once through the existing automation_emit_event intake with a deterministic dedupe key; a repeat duplicates nothing, a disabled automation/flow prevents firing, and a consumer failure stays in the existing fire log/outbox for a retry that delivers once.
+         */
+        post: operations["emitSiteHubSourceEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/plc/relations": {
         parameters: {
             query?: never;
@@ -46510,6 +46550,21 @@ export interface components {
             total: number;
             /** @description Sites that match the filters. */
             filtered: number;
+            /** @description Present only in the no-assignment zero state (Site Hub slice 1): the caller holds no active assignment (an ended or not-yet-started one does not count) and is not a System Admin, so total, filtered and rows are all zero and no rows query ran. */
+            assignment_status?: "none";
+            /** @description The project copy pinned Site Hub list definition (slice 1), when the rows are read in a pinned project perspective; null or absent reads the live definition. Publishing a newer definition never changes a pinned project. */
+            site_hub_pin?: {
+                definition_version: number;
+                lists: {
+                    key: string;
+                    en: string;
+                    ar: string;
+                    register_key?: string;
+                    field_codes?: string[];
+                    stage_code?: string;
+                    package_code?: string;
+                }[];
+            } | null;
             search?: components["schemas"]["PastedSearch"];
             offset: number;
             limit: number;
@@ -54316,6 +54371,10 @@ export interface components {
                 key: string;
                 en: string;
                 ar: string;
+                register_key?: string;
+                field_codes?: string[];
+                stage_code?: string;
+                package_code?: string;
             }[];
         };
         /** @description 0.15.849 (B-025). The colour row of the timeline bars (Settings > Screens > Interface), 4 to 12 hex colours; the row repeats when a timeline has more rows than colours. */
@@ -113369,6 +113428,85 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    planSiteHubAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    plan_id?: string;
+                    /** @enum {string} */
+                    action?: "open_list" | "rename_list" | "reorder_list" | "source_write" | "generation";
+                    automationEnabled?: boolean;
+                    flowEnabled?: boolean;
+                    projectActivated?: boolean;
+                    siteOrWaveJoinedToPlan?: boolean;
+                    gatePassed?: boolean;
+                    packageClosedOrCancelled?: boolean;
+                    siteMoved?: boolean;
+                    siteMoveApproved?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The generation decision with its blockers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    emitSiteHubSourceEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "open_list" | "rename_list" | "reorder_list" | "source_write";
+                    /** Format: uuid */
+                    record_id?: string;
+                    /** @enum {string} */
+                    event?: "created" | "updated";
+                };
+            };
+        };
+        responses: {
+            /** @description Whether an event was emitted, with its dedupe key and the intake result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

@@ -24,11 +24,55 @@ export const SITE_MASTER_MASTER = 'master';
  */
 export const SITE_MASTER_SUBMENUS = SITE_MASTER_NAV.filter((m) => m.key !== SITE_MASTER_MASTER);
 
-/** One display name in the owner format of this file: a fixed key with its English and Arabic names. */
-export type SiteHubName = { key: string; en: string; ar: string };
+/**
+ * One Site Hub list definition row, defined ONLY in Settings > Registers > Site Hub (slice 1, decision 450):
+ * a fixed key with its English and Arabic names plus the identifiers that bind the list to the one register
+ * catalogue (`register_key` + `field_codes` of that register), to a PLC stage of the project copy (#3916,
+ * `stage_code`) and to a WBS work package (#3873, `package_code`). All four identifiers are optional while a
+ * list is being defined; no Excel seed and no second engine: the register catalogue stays the field source.
+ */
+export type SiteHubName = {
+  key: string; en: string; ar: string;
+  register_key?: string; field_codes?: string[]; stage_code?: string; package_code?: string;
+};
+
+/** A built-in sub-menu is a standard list; an admin-added row is an additional list. The kind is derived, never stored twice. */
+export function siteHubListKind(key: string): 'standard' | 'additional' {
+  return isSiteHubBuiltin(key) ? 'standard' : 'additional';
+}
 
 /**
- * The names an admin may set in Settings > Screens > Interface (`ui.features` section `site_hub`, key `names`): the Site Hub itself (`hub`, never
+ * The project copy pinned at approval: the list definition as it stood, frozen with the ui.features version it
+ * came from. Later edits in Settings > Registers change the live definition only; a pinned project keeps its
+ * copy until it is explicitly re-approved on a newer version.
+ */
+export interface SiteHubDefinitionSnapshot {
+  definition_version: number;
+  lists: SiteHubName[];
+}
+
+export function pinSiteHubDefinition(names: readonly SiteHubName[] | undefined, definitionVersion: number): SiteHubDefinitionSnapshot {
+  const lists = (names?.length ? names : SITE_HUB_NAMES).map((n) => ({ ...n, ...(n.field_codes ? { field_codes: [...n.field_codes] } : {}) }));
+  return { definition_version: definitionVersion, lists };
+}
+
+/** The lists a project reads: its pinned copy when it has one, otherwise the live definition. */
+export function resolveSiteHubLists(snapshot: SiteHubDefinitionSnapshot | null | undefined, live: readonly SiteHubName[] | undefined): SiteHubName[] {
+  if (snapshot?.lists?.length) return snapshot.lists;
+  return live?.length ? [...live] : [...SITE_HUB_NAMES];
+}
+
+/**
+ * A personal preference is separate from the definition: it only picks which defined lists this person shows,
+ * in their order. It can never add, rename or rebind a list, and a key the definition no longer holds drops out.
+ */
+export function resolveSiteHubPersonalScope(personal: readonly string[] | undefined, lists: readonly SiteHubName[]): string[] {
+  const defined = new Set(lists.filter((n) => n.key !== 'hub').map((n) => n.key));
+  return (personal ?? []).filter((k, i, a) => defined.has(k) && a.indexOf(k) === i);
+}
+
+/**
+ * The lists an admin defines in Settings > Registers > Site Hub alone (`ui.features` section `site_hub`, key `names`): the Site Hub itself (`hub`, never
  * deletable) and its sub-menus, in menu order, each in the same {key, en, ar} format as the menus above. An admin may rename any of them (1 to 60
  * characters, unique in each language), delete a sub-menu row (its entry leaves the sidebar and the Hub scopes; its data and direct route stay) and
  * add a custom sub-menu row (a new key, opening the Hub). These defaults are the names shown until an admin saves others; a built-in key never
@@ -58,7 +102,7 @@ export function isSiteHubBuiltin(key: string): boolean {
 }
 
 /**
- * PLAN14-08 settings catalogue for the Site Hub section of `ui.features` (Settings > Screens > Interface):
+ * PLAN14-08 settings catalogue for the Site Hub section of `ui.features` (Settings > Registers > Site Hub, the one definition place):
  * every option declares its owner, scope, its actual reader and the effect of disabling/removing it.
  * Dismantle is a sub-menu inside the project Site Hub like CW/TE — never a PMO register of its own.
  */
@@ -68,9 +112,10 @@ type SiteHubSettingDecl = {
 };
 const SITE_HUB_POLICY = 'ui.features value version (increments on every admin save; If-Match on save)';
 export const SITE_HUB_SETTINGS_CATALOGUE: SiteHubSettingDecl[] = [
-  { key: 'site_hub.names', owner: 'System Admin', scope: 'system', input: 'Settings > Screens > Interface > Site Hub: name rows (en/ar text fields, add/delete row)', default_value: 'hub + the seven sub-menus (Dismantle seventh)', priority: 'saved rows win over the built-in names; a deleted sub-menu row leaves the sidebar and Hub scopes, the hub row can never be deleted', policy_version: SITE_HUB_POLICY, reader: 'Sidebar + SiteHub via siteHubSubmenus()/siteHubName()', disable_effect: 'deleting a sub-menu row removes its sidebar entry and Hub scope only; its data, direct route and grants stay; the hub row itself cannot be deleted' },
-  { key: 'site_hub.pinned', owner: 'System Admin', scope: 'system', input: 'Settings > Screens > Interface > Site Hub: pinned columns number field (0..6)', default_value: 2, priority: 'clamped to 0..6 at read; presentation only, grants decide what data exists', policy_version: SITE_HUB_POLICY, reader: 'SiteHub table (hub.pinned)', disable_effect: '0 pins no column; presentation only, never changes what a person may see' },
-  { key: 'site_hub.scopes', owner: 'System Admin', scope: 'system', input: 'Settings > Screens > Interface > Site Hub: scope order controls', default_value: [], priority: 'saved order wins; unknown/deleted keys are dropped at read, missing keys follow in built-in order', policy_version: SITE_HUB_POLICY, reader: 'SiteHub scope filter order (hub.scopes)', disable_effect: 'empty list falls back to the built-in sub-menu order (Dismantle seventh, inside the project)' },
-  { key: 'site_hub.default_scopes', owner: 'System Admin', scope: 'system', input: 'Settings > Screens > Interface > Site Hub: default scope checkboxes', default_value: [], priority: 'an explicit scope in the URL wins, then default_scopes, then every column', policy_version: SITE_HUB_POLICY, reader: 'SiteHub initial scope selection (hub.default_scopes)', disable_effect: 'empty list shows every column; no scope is hidden from an authorised reader' },
-  { key: 'site_hub.hidden_cols', owner: 'System Admin', scope: 'system', input: 'Settings > Screens > Interface > Site Hub: hidden Master column checkboxes', default_value: [], priority: 'presentation only: a hidden column is still governed by its register grants and direct routes', policy_version: SITE_HUB_POLICY, reader: 'SiteHub Master columns (hub.hidden_cols)', disable_effect: 'empty list hides nothing; a listed column is presentation-hidden in the Hub only, its data and grants stay' },
+  { key: 'site_hub.names', owner: 'System Admin', scope: 'system', input: 'Settings > Registers > Site Hub: list rows (en/ar text fields, add/delete row)', default_value: 'hub + the seven standard lists (Dismantle seventh)', priority: 'saved rows win over the built-in names; a deleted list row leaves the sidebar and Hub scopes, the hub row can never be deleted', policy_version: SITE_HUB_POLICY, reader: 'Sidebar + SiteHub via siteHubSubmenus()/siteHubName()', disable_effect: 'deleting a list row removes its sidebar entry and Hub scope only; its data, direct route and grants stay; the hub row itself cannot be deleted' },
+  { key: 'site_hub.lists', owner: 'System Admin', scope: 'system', input: 'Settings > Registers > Site Hub: per list, register and fields from the register catalogue, PLC stage code (#3916), WBS package code (#3873)', default_value: 'no identifiers bound', priority: 'the definition here is the only one; a project copy pinned at approval keeps its identifiers until re-approved; a personal scope preference never changes the definition', policy_version: SITE_HUB_POLICY, reader: 'SiteHub list links + pinSiteHubDefinition()/resolveSiteHubLists()', disable_effect: 'clearing an identifier unbinds that link only; the list, its data and its grants stay' },
+  { key: 'site_hub.pinned', owner: 'System Admin', scope: 'system', input: 'Settings > Registers > Site Hub: pinned columns number field (0..6)', default_value: 2, priority: 'clamped to 0..6 at read; presentation only, grants decide what data exists', policy_version: SITE_HUB_POLICY, reader: 'SiteHub table (hub.pinned)', disable_effect: '0 pins no column; presentation only, never changes what a person may see' },
+  { key: 'site_hub.scopes', owner: 'System Admin', scope: 'system', input: 'Settings > Registers > Site Hub: scope order controls', default_value: [], priority: 'saved order wins; unknown/deleted keys are dropped at read, missing keys follow in built-in order', policy_version: SITE_HUB_POLICY, reader: 'SiteHub scope filter order (hub.scopes)', disable_effect: 'empty list falls back to the built-in list order (Dismantle seventh, inside the project)' },
+  { key: 'site_hub.default_scopes', owner: 'System Admin', scope: 'system', input: 'Settings > Registers > Site Hub: default scope checkboxes', default_value: [], priority: 'a personal scope choice (URL/saved view) wins, then default_scopes, then every column', policy_version: SITE_HUB_POLICY, reader: 'SiteHub initial scope selection (hub.default_scopes)', disable_effect: 'empty list shows every column; no scope is hidden from an authorised reader' },
+  { key: 'site_hub.hidden_cols', owner: 'System Admin', scope: 'system', input: 'Settings > Registers > Site Hub: hidden Master column checkboxes', default_value: [], priority: 'presentation only: a hidden column is still governed by its register grants and direct routes', policy_version: SITE_HUB_POLICY, reader: 'SiteHub Master columns (hub.hidden_cols)', disable_effect: 'empty list hides nothing; a listed column is presentation-hidden in the Hub only, its data and grants stay' },
 ];

@@ -1,7 +1,8 @@
 /**
- * Site Master menus (F15, contract 0.15.21, migration 0101). Pure functions: the menus of a Master column and the 3-level
+ * Site Master menus (F15, contract 0.15.21). Pure functions: the menus of a Master column and the 3-level
  * grid header (phase band, group, field). A column may belong to several menus (owner decision 2026-11-15): the database
- * holds the set (master_columns.site_master_sections), the defaults below are the same ranges as the migration.
+ * holds the set (master_columns.site_master_sections) as the system definition (migration 9911). There is no Excel
+ * range seed and no fallback generator here: a column with no system assignment is a review item, never regenerated.
  */
 
 export type SiteMasterSection = 'design_acq' | 'sow' | 'cw' | 'te' | 'hoto' | 'dismantle' | 'om' | 'status';
@@ -24,19 +25,6 @@ export type SiteMasterMenu = (typeof SITE_MASTER_MENUS)[number]['key'];
 /** Identity columns that every menu shows and freezes by default: # (A = 1) to Site Name (D = 4). */
 const SITE_MASTER_IDENTITY_ORDS = [1, 2, 3, 4] as const;
 const SITE_MASTER_PHASE_GATE = 'Phase Gate';
-
-/** Default menus by Master order (A = 1). Mirrors migration 0101, which is the seed. */
-export const SITE_MASTER_DEFAULT_RANGES: ReadonlyArray<readonly [number, number, SiteMasterSection]> = [
-  [1, 22, 'design_acq'],
-  [23, 23, 'cw'],
-  [24, 32, 'sow'],
-  [33, 77, 'cw'],
-  [78, 143, 'te'],
-  [144, 156, 'hoto'],
-  [157, 169, 'om'],
-  [170, 179, 'dismantle'],
-  [180, 187, 'status'],
-];
 
 export interface SiteMasterColumnRow {
   ord: number;
@@ -89,13 +77,6 @@ export function colLetterToOrd(letter: string): number {
     n = n * 26 + c;
   }
   return n;
-}
-
-/** The default menus of each Master order 1..187 (one menu per column from the ranges). */
-export function defaultSectionsByOrd(): Map<number, SiteMasterSection[]> {
-  const m = new Map<number, SiteMasterSection[]>();
-  for (const [from, to, s] of SITE_MASTER_DEFAULT_RANGES) for (let o = from; o <= to; o++) m.set(o, [s]);
-  return m;
 }
 
 /** The columns of one menu in display order (the Master order until a column is added after another): Master lists all; a menu lists the columns that carry it, the status columns and the identity. */

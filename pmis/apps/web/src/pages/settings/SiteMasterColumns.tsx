@@ -6,7 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
 /**
- * Settings > Workflow > Columns (W3, 2026-11-24; before: the SiteMaster tab). Contract 0.15.21, F15: the admin chooses the Site Master menus of each Master column.
+ * Settings > Registers > Columns (Site Hub slice 1; formerly Workflow > Columns, whose route now redirects here). Contract 0.15.21, F15: the admin chooses the Site Master menus of each Master column.
  * Unlike the task form of the Workflow Studio, it lists every column in Master order, whatever feeds it (site fields, scope flags, registers, formulas). A column may be in
  * several menus. The status columns are in every menu and cannot change. The change needs a reason and step-up; the API audits it.
  * Global settings live here (Administration > Settings); the grid toolbar keeps only the per-user view items.

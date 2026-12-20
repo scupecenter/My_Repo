@@ -63,6 +63,21 @@ export class SiteMasterService {
       throw new ProblemException(422, 'validation_failed', { detail: 'Unknown Site Master menu.', errors: [{ path: '/menu', code: 'invalid' }] });
     }
     const menu = rawMenu as SiteMasterMenu;
+    // No assignment = zero (Site Hub slice 1): an ended or not-yet-started assignment is not an active one
+    // (auth.state.hasAssignment is the server fact, valid_from <= now < valid_to), and a System Admin is
+    // exempt. The answer is a clear zero state and no rows/count/names query is fired at all.
+    if (auth.state.mustChange) {
+      throw new ProblemException(403, 'password_change_required', { detail: 'Change your password first (POST /auth/local/password).' });
+    }
+    if (!auth.state.isAdmin && !auth.state.hasAssignment) {
+      const colRows = await this.db.tx.$queryRaw<SiteMasterColumnRow[]>`
+        ${COLUMNS_SQL} WHERE mc.is_active ORDER BY mc.display_order`;
+      return {
+        menu: buildMenu(menu, colRows), total: 0, filtered: 0,
+        assignment_status: 'none' as const,
+        offset: intParam(q, 'offset', 0, 1_000_000, 0), limit: intParam(q, 'limit', 1, 200, 50), rows: [],
+      };
+    }
     const regs = await this.access.requireRegions('sites', 'view');
     const offset = intParam(q, 'offset', 0, 1_000_000, 0);
     const limit = intParam(q, 'limit', 1, 200, 50);
@@ -449,6 +464,10 @@ export interface SiteMasterRowsDto {
   menu: SiteMasterMenuItem;
   total: number;
   filtered: number;
+  /** 'none' only in the no-assignment zero state: total/filtered/rows are all zero, no rows query ran. */
+  assignment_status?: 'none';
+  /** The project copy's pinned Site Hub definition, when the rows are read in a pinned project perspective. */
+  site_hub_pin?: { definition_version: number; lists: { key: string; en: string; ar: string; register_key?: string; field_codes?: string[]; stage_code?: string; package_code?: string }[] } | null;
   search?: PastedSearchDto;
   offset: number;
   limit: number;

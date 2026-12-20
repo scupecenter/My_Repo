@@ -6,17 +6,25 @@ import {
   buildMenu,
   buildSiteMaster,
   colLetterToOrd,
-  defaultSectionsByOrd,
   menuColumns,
   SITE_MASTER_MENUS,
-  SITE_MASTER_DEFAULT_RANGES,
   type SiteMasterColumnRow,
   type SiteMasterSection,
 } from '../src/views/site-master-sections';
 
-// The Master layout as the migration seeds it: 187 columns, bands from the Master sheet row 1.
+// A system-definition fixture: 187 columns with the section assignment an admin holds in the
+// database. The ranges live in this test only; the system code carries no Excel seed or fallback.
+const FIXTURE_RANGES: ReadonlyArray<readonly [number, number, SiteMasterSection]> = [
+  [1, 22, 'design_acq'], [23, 23, 'cw'], [24, 32, 'sow'], [33, 77, 'cw'], [78, 143, 'te'],
+  [144, 156, 'hoto'], [157, 169, 'om'], [170, 179, 'dismantle'], [180, 187, 'status'],
+];
+function fixtureSections(): Map<number, SiteMasterSection[]> {
+  const m = new Map<number, SiteMasterSection[]>();
+  for (const [from, to, s] of FIXTURE_RANGES) for (let o = from; o <= to; o++) m.set(o, [s]);
+  return m;
+}
 function masterColumns(): SiteMasterColumnRow[] {
-  const sec = defaultSectionsByOrd();
+  const sec = fixtureSections();
   const band = (o: number): string => {
     if (o === 1) return '#';
     if (o <= 22) return 'RF & DESIGN';
@@ -51,29 +59,11 @@ function masterColumns(): SiteMasterColumnRow[] {
   return out;
 }
 
-describe('Site Master default sections', () => {
-  it('gives every Master column its default menu', () => {
-    const m = defaultSectionsByOrd();
+describe('Site Master fixture sections', () => {
+  it('gives every fixture column exactly one menu, contiguous and without overlap', () => {
+    const m = fixtureSections();
     expect(m.size).toBe(187);
     for (let o = 1; o <= 187; o++) expect(m.get(o)).toHaveLength(1);
-  });
-
-  it('keeps the ranges contiguous and without overlap', () => {
-    const seen = new Set<number>();
-    for (const [from, to] of SITE_MASTER_DEFAULT_RANGES) {
-      expect(from).toBeLessThanOrEqual(to);
-      for (let o = from; o <= to; o++) {
-        expect(seen.has(o)).toBe(false);
-        seen.add(o);
-      }
-    }
-    expect(seen.size).toBe(187);
-  });
-
-  it('matches the ranges seeded by migration 0101', () => {
-    const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '0101_site360_sections', 'migration.sql'), 'utf8');
-    const seeded = [...sql.matchAll(/WHEN ord BETWEEN (\d+) AND (\d+) THEN '(\w+)'/g)].map((m) => [Number(m[1]), Number(m[2]), m[3]]);
-    expect(seeded).toEqual(SITE_MASTER_DEFAULT_RANGES.map(([a, b, s]) => [a, b, s]));
   });
 
   it('reads Master letters as column orders', () => {

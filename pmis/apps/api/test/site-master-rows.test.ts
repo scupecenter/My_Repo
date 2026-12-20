@@ -259,5 +259,24 @@ describe('GET /site-master/{menu}/rows: the calc columns of the procurement and 
     const hit = await a.api.call('get', `/site-master/master/rows?site_code=${s.code}&contractor=${encodeURIComponent(name)}`);
     expect(hit.body.filtered).toBe(0);
   });
+  it('no active assignment = zero state: total/filtered/rows zero, assignment_status none, ended assignment does not count', async () => {
+    const s = await site(1);
+    const nobody = await makeUser(db, { assigned: false });
+    const api = await loggedIn(app, nobody);
+    const res = await api.call('get', `/site-master/master/rows?site_code=${s.code}`);
+    expect(res.status).toBe(200);
+    expect(res.body.assignment_status).toBe('none');
+    expect(res.body.total).toBe(0);
+    expect(res.body.filtered).toBe(0);
+    expect(res.body.rows).toEqual([]);
+    // an ended assignment is still no assignment (ended before first sign-in, so no cached state)
+    const endedUser = await makeUser(db, { status: 'active' });
+    await addAssignment(db, endedUser.id, { regions: [1] });
+    await db.query(`UPDATE user_role_assignments SET valid_to = now() - interval '1 day' WHERE user_id = $1`, [endedUser.id]);
+    const endedApi = await loggedIn(app, endedUser);
+    const res2 = await endedApi.call('get', `/site-master/master/rows?site_code=${s.code}`);
+    expect(res2.status).toBe(200);
+    expect(res2.body.assignment_status).toBe('none');
+    expect(res2.body.rows).toEqual([]);
+  });
 });
-

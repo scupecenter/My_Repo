@@ -278,6 +278,20 @@ export class PmoPathController {
     return this.svc.plcAutomationPlan(auth, body);
   }
 
+  /** Site Hub slice 3: generation guard plan, compute-only. */
+  @Post("plc/site-hub/automation/plan")
+  @HttpCode(200)
+  async siteHubAutomationPlan(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.siteHubAutomationPlan(auth, body);
+  }
+
+  /** Site Hub slice 3: one source-write event through the existing intake. */
+  @Post("plc/site-hub/automation/source-event")
+  @HttpCode(200)
+  async siteHubSourceEvent(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.siteHubSourceEvent(auth, body);
+  }
+
   /** PLC-074..PLC-078: the numbered relations reference (read-only). */
   @Get("plc/relations")
   async plcRelations(@Auth() auth: AuthContext) {

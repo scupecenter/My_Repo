@@ -9,7 +9,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /**
- * Settings > Workflow > Columns (W3; before: the SiteMaster tab). Contract 0.15.21, F15: every Master column with its Site Master menus, changed in one
+ * Settings > Registers > Columns (Site Hub slice 1; the old Workflow > Columns route redirects here). Contract 0.15.21, F15: every Master column with its Site Master menus, changed in one
  * dialog with a reason (`PATCH /site-master/columns/{ord}/sections`, the same right as before: site_master_col_can_admin on the server).
  */
 function Probe() {
@@ -19,7 +19,7 @@ function Probe() {
 const screenAt = (route = '/admin/settings/workflow/columns', locale: 'en' | 'ar' = 'en') =>
   renderApp(<><Probe /><Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes></>, { route, locale });
 
-describe('Settings > Workflow > Columns (Site Master columns)', () => {
+describe('Settings > Registers > Columns (Site Master columns)', () => {
   it('lists the Master columns with their menus; the status columns cannot be changed', async () => {
     await signIn('pm');
     screenAt();
@@ -27,8 +27,9 @@ describe('Settings > Workflow > Columns (Site Master columns)', () => {
     expect(screen.getByTestId('siteMasterCols-row-B')).toBeInTheDocument();   // a site field: not reachable from a task form of the Studio
     expect(screen.getByTestId('siteMasterCols-fixed-FX')).toBeInTheDocument();
     expect(screen.queryByTestId('siteMasterCols-edit-FX')).toBeNull();
-    expect(screen.getByTestId('settings-section-workflow-columns')).toHaveClass('sui-tab-link active');
-    expect(screen.getByTestId('settings-section-workflow-columns')).toHaveTextContent('Columns');
+    expect(screen.getByTestId('settings-section-registers-columns')).toHaveClass('sui-tab-link active');
+    expect(screen.getByTestId('settings-section-registers-columns')).toHaveTextContent('Register columns');
+    expect(screen.queryByTestId('settings-section-workflow-columns')).toBeNull();
     expect(screen.getByTestId('site-master-columns')).toHaveTextContent('Site Master columns');
     expect(screen.getByTestId('site-master-columns')).not.toHaveTextContent(/SiteMaster|SITE 360|Site 360/);
     expect(screen.getByTestId('siteMasterCols-studio-link')).toHaveAttribute('href', '/admin/settings/workflow/editor');
@@ -60,11 +61,11 @@ describe('Settings > Workflow > Columns (Site Master columns)', () => {
     await waitFor(() => expect(screen.queryByTestId('siteMasterCols-dialog')).toBeNull());
   });
 
-  it.each(['/admin/settings/site360', '/admin/settings/site360-columns'])('the old link %s opens Workflow > Columns', async (old) => {
+  it.each(['/admin/settings/site360', '/admin/settings/site360-columns', '/admin/settings/workflow/columns'])('the old link %s opens Registers > Columns', async (old) => {
     await signIn('pm');
     screenAt(old);
     expect(await screen.findByTestId('site-master-columns')).toBeInTheDocument();
-    expect(screen.getByTestId('probe')).toHaveTextContent('/admin/settings/workflow/columns');
+    expect(screen.getByTestId('probe')).toHaveTextContent('/admin/settings/registers/columns');
   });
 
   it('is in Arabic, with the Arabic name of the Site Master', async () => {
@@ -72,6 +73,6 @@ describe('Settings > Workflow > Columns (Site Master columns)', () => {
     screenAt('/admin/settings/workflow/columns', 'ar');
     expect(await screen.findByTestId('siteMasterCols-row-AG')).toBeInTheDocument();
     expect(screen.getByTestId('site-master-columns')).toHaveTextContent('أعمدة ماستر المواقع');
-    expect(screen.getByTestId('settings-section-workflow-columns')).toHaveTextContent('الأعمدة');
+    expect(screen.getByTestId('settings-section-registers-columns')).toHaveTextContent('أعمدة السجلات');
   });
 });

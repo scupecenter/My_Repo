@@ -353,12 +353,60 @@ export function previewPlcCopy(
   };
 }
 
+/** One Site Hub list as defined in Settings > Registers (slice 1): identifiers only, no second engine. */
+export interface PlcSiteHubList {
+  key: string;
+  en: string;
+  ar: string;
+  register_key?: string;
+  field_codes?: string[];
+  /** PLC stage code of this project copy (#3916). */
+  stage_code?: string;
+  /** WBS work package code (#3873). */
+  package_code?: string;
+}
+
+const SITE_HUB_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$/;
+
+/**
+ * Pin the Site Hub list definition into the project copy at submit/approval: a deep copy frozen with the
+ * definition version it came from. Later edits in Settings > Registers never rewrite a pinned project;
+ * only a new submit/approval on a newer definition version replaces the pin. A stage identifier must name a
+ * stage of this copy, so a list can never bind to another project's stage.
+ */
+export function pinPlcSiteHubLists(input: {
+  copy: PlcProjectCopy;
+  lists: PlcSiteHubList[];
+  definitionVersion: number;
+}): { definition_version: number; lists: PlcSiteHubList[] } {
+  if (!Number.isInteger(input.definitionVersion) || input.definitionVersion < 1) {
+    fail('site hub definition version is a positive version number');
+  }
+  const stages = new Set(input.copy.stages.map((s) => s.code));
+  const seen = new Set<string>();
+  const lists = input.lists.map((l) => {
+    if (!CODE.test(l.key) && l.key !== 'hub') fail(`site hub list key ${l.key} is a list key`);
+    if (seen.has(l.key)) fail(`site hub list ${l.key} is defined once`);
+    seen.add(l.key);
+    if (l.register_key !== undefined && !CODE.test(l.register_key)) fail(`site hub list ${l.key} register_key is a register key`);
+    for (const f of l.field_codes ?? []) if (!CODE.test(f)) fail(`site hub list ${l.key} field code ${f} is a field code`);
+    if (l.stage_code !== undefined && !stages.has(l.stage_code)) {
+      fail(`site hub list ${l.key} stage ${l.stage_code} is not a stage of this project copy v${input.copy.lifecycleVersion}`);
+    }
+    if (l.package_code !== undefined && !SITE_HUB_ID.test(l.package_code)) fail(`site hub list ${l.key} package_code is a WBS package code`);
+    return { ...l, ...(l.field_codes ? { field_codes: [...l.field_codes] } : {}) };
+  });
+  return { definition_version: input.definitionVersion, lists };
+}
+
 export interface PlcSubmitSnapshot {
   projectId: string;
   lifecycleVersion: number;
   fingerprint: string;
   /** Resolved policy frozen at submit; it governs the decision. */
   policy: Record<string, PlcResolvedSetting>;
+  /** Site Hub list definition pinned at submit; approval keeps exactly this copy. */
+  siteHub?: { definition_version: number; lists: PlcSiteHubList[] };
   submittedBy: string;
   submittedAt: string;
 }
@@ -372,6 +420,8 @@ export interface PlcSubmitSnapshot {
 export function submitPlcCopy(input: {
   copy: PlcProjectCopy;
   settings: { category: string; values: PlcSettingValue[] }[];
+  /** The live Site Hub list definition, pinned into this project copy at submit/approval. */
+  siteHub?: { lists: PlcSiteHubList[]; definitionVersion: number };
   submittedBy: string;
   submittedAt: string;
 }): PlcSubmitSnapshot {
@@ -389,14 +439,19 @@ export function submitPlcCopy(input: {
     }
     policy[s.category] = resolved;
   }
+  const siteHub = input.siteHub
+    ? pinPlcSiteHubLists({ copy: input.copy, lists: input.siteHub.lists, definitionVersion: input.siteHub.definitionVersion })
+    : undefined;
   return {
     projectId: input.copy.projectId,
     lifecycleVersion: input.copy.lifecycleVersion,
     fingerprint: plcFingerprint({
       copy: input.copy.fingerprint,
       policy: Object.fromEntries(Object.entries(policy).map(([k, v]) => [k, v.value])),
+      ...(siteHub ? { siteHub } : {}),
     }),
     policy,
+    ...(siteHub ? { siteHub } : {}),
     submittedBy: input.submittedBy,
     submittedAt: input.submittedAt,
   };

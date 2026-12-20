@@ -32415,6 +32415,65 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc/site-hub/automation/plan:
+    post:
+      operationId: planSiteHubAutomation
+      summary: Plan Site Hub automation generation (decision 450, item 9662, slice 3).
+      description: Compute-only generation guard over the existing engines (PLC in pmo-path, WBS/Sequence in pmo-wbs, automation-flows with automation_emit_event, launch waves register). No generation before project activation, site/wave joined to the plan and the plan gate; no closed/cancelled package; no site moved without approval. With plan_id the blockers are read live from the database guard. Opening, renaming or reordering the sub-menu list emits no event. Writes nothing.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                plan_id: {type: string, format: uuid}
+                action: {type: string, enum: [open_list, rename_list, reorder_list, source_write, generation]}
+                automationEnabled: {type: boolean}
+                flowEnabled: {type: boolean}
+                projectActivated: {type: boolean}
+                siteOrWaveJoinedToPlan: {type: boolean}
+                gatePassed: {type: boolean}
+                packageClosedOrCancelled: {type: boolean}
+                siteMoved: {type: boolean}
+                siteMoveApproved: {type: boolean}
+      responses:
+        '200':
+          description: The generation decision with its blockers.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc/site-hub/automation/source-event:
+    post:
+      operationId: emitSiteHubSourceEvent
+      summary: Emit or retry the one Site Hub source-write event (decision 450, item 9662, slice 3).
+      description: Admin only. List actions (open/rename/reorder) emit nothing. A source write is read back from register_records and emitted once through the existing automation_emit_event intake with a deterministic dedupe key; a repeat duplicates nothing, a disabled automation/flow prevents firing, and a consumer failure stays in the existing fire log/outbox for a retry that delivers once.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action]
+              properties:
+                action: {type: string, enum: [open_list, rename_list, reorder_list, source_write]}
+                record_id: {type: string, format: uuid}
+                event: {type: string, enum: [created, updated]}
+      responses:
+        '200':
+          description: Whether an event was emitted, with its dedupe key and the intake result.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /pmo/plc/relations:
     get:
       operationId: getPlcRelations
@@ -64264,6 +64323,28 @@ components:
         menu: { $ref: '#/components/schemas/SiteMasterMenuItem' }
         total: { type: integer, minimum: 0, description: 'Sites the caller may see.' }
         filtered: { type: integer, minimum: 0, description: 'Sites that match the filters.' }
+        assignment_status: { type: string, enum: [none], description: 'Present only in the no-assignment zero state (Site Hub slice 1): the caller holds no active assignment (an ended or not-yet-started one does not count) and is not a System Admin, so total, filtered and rows are all zero and no rows query ran.' }
+        site_hub_pin:
+          description: 'The project copy pinned Site Hub list definition (slice 1), when the rows are read in a pinned project perspective; null or absent reads the live definition. Publishing a newer definition never changes a pinned project.'
+          type: ['object', 'null']
+          additionalProperties: false
+          required: [definition_version, lists]
+          properties:
+            definition_version: { type: integer, minimum: 1 }
+            lists:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [key, en, ar]
+                properties:
+                  key: { type: string }
+                  en: { type: string }
+                  ar: { type: string }
+                  register_key: { type: string }
+                  field_codes: { type: array, items: { type: string } }
+                  stage_code: { type: string }
+                  package_code: { type: string }
         search: { $ref: '#/components/schemas/PastedSearch' }
         offset: { type: integer, minimum: 0 }
         limit: { type: integer, minimum: 1, maximum: 200 }
@@ -71756,7 +71837,7 @@ components:
         recent_max: { type: integer, minimum: 1, maximum: 50 }
     UiSiteHub:
       type: object
-      description: '0.15.997 (migration 0997). The Site Hub (one table of full site data with a scope filter): `pinned` columns (0 to 6), the `scopes` order of the scope filter, the `default_scopes` on when nobody chose (empty = all), the Master column numbers hidden in the Hub and `names`, the display names of the Hub (never deletable) and its sub-menus (Dismantle seventh and last; a sub-menu row may be deleted and a custom row added) as {key, en, ar} rows in the owner format of siteMasterMenus, en/ar 1 to 60 characters and unique in each language. Presentation only.'
+      description: '0.15.997 (migration 0997), list identifiers 0.15.12414 (migration 12414). The Site Hub lists, defined in Settings > Registers > Site Hub alone (one table of full site data with a scope filter): `pinned` columns (0 to 6), the `scopes` order of the scope filter, the `default_scopes` on when nobody chose (empty = all), the Master column numbers hidden in the Hub and `names`, the standard lists (Dismantle seventh and last) and admin-added additional lists of the Hub (never deletable), each a {key, en, ar} row in the owner format of siteMasterMenus, en/ar 1 to 60 characters and unique in each language, optionally bound by `register_key` and `field_codes` from the one register catalogue, a PLC `stage_code` (#3916) and a WBS `package_code` (#3873). A project copy pinned at approval keeps its definition version; a personal scope preference never edits the definition.'
       additionalProperties: false
       properties:
         pinned: { type: integer, minimum: 0, maximum: 6 }
@@ -71783,6 +71864,13 @@ components:
               key: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$' }
               en: { type: string, minLength: 1, maxLength: 60 }
               ar: { type: string, minLength: 1, maxLength: 60 }
+              register_key: { type: string, pattern: '^[a-z][a-z0-9_]{0,60}$' }
+              field_codes:
+                type: array
+                maxItems: 100
+                items: { type: string, pattern: '^[a-z][a-z0-9_]{0,60}$' }
+              stage_code: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$' }
+              package_code: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$' }
     UiCharts:
       type: object
       description: '0.15.849 (B-025). The colour row of the timeline bars (Settings > Screens > Interface), 4 to 12 hex colours; the row repeats when a timeline has more rows than colours.'

@@ -570,3 +570,25 @@ export const plcTracePlanSchema = z.object({
   project: z.string().trim().min(2).max(32).optional(),
   notifyRecipientId: uuidSchema.optional(),
 }).strict();
+
+/** Site Hub automation generation guard (decision 450, item 9662, slice 3). */
+export const siteHubAutomationPlanSchema = z.object({
+  /** When given, blockers are read live from the database guard. */
+  plan_id: uuidSchema.optional(),
+  action: z.enum(["open_list", "rename_list", "reorder_list", "source_write", "generation"]).optional(),
+  automationEnabled: z.boolean().optional(),
+  flowEnabled: z.boolean().optional(),
+  projectActivated: z.boolean().optional(),
+  siteOrWaveJoinedToPlan: z.boolean().optional(),
+  gatePassed: z.boolean().optional(),
+  packageClosedOrCancelled: z.boolean().optional(),
+  siteMoved: z.boolean().optional(),
+  siteMoveApproved: z.boolean().optional(),
+}).strict();
+
+export const siteHubSourceEventSchema = z.object({
+  action: z.enum(["open_list", "rename_list", "reorder_list", "source_write"]),
+  /** Required for source_write: the saved register record to re-emit. */
+  record_id: uuidSchema.optional(),
+  event: z.enum(["created", "updated"]).optional(),
+}).strict();
