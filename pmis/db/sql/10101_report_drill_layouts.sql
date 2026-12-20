@@ -447,3 +447,14 @@ BEGIN
       report_layout_save(text, jsonb), report_layout_delete(text) TO pmis_app;
   END IF;
 END $$;
+
+-- Data reset role: KEEP tables still need SELECT/UPDATE for the reset lock/count checks.
+DO $$
+DECLARE r text;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['sham_reset_owner', 'pmis_reset_owner'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT SELECT, UPDATE ON public.report_layouts TO %I', r);
+    END IF;
+  END LOOP;
+END $$;
