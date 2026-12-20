@@ -1,2 +1,2 @@
-## رسائل التحقق بالعربية في نماذج إدخال البيانات
-أُضيفت رسائل عربية وإنجليزية لـ58 رمز خطأ حقل كانت تظهر بالإنجليزية الخام (سياسة كلمة المرور، الصلاحيات، التصدير، المرشحات، قوائم السجلات، الملفات وغيرها). لا تغيير في السلوك.
+## Arabic validation messages in data-entry forms
+Arabic and English messages were added for 58 field error codes that used to show in raw English (password policy, permissions, export, filters, register lists, files and others). No behaviour change.

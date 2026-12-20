@@ -1,3 +1,3 @@
-## تواصل: اقتراح مهمة من رسالة (GAP-3)
+## Connect: proposing a task from a message (GAP-3)
 
-- من أي رسالة يقترح أي عضو في المحادثة مهمة بعنوان جاهز من نص الرسالة، تظهر المقترحات في شريط فوق المؤلّف، يسحب المقترِح مقترحه المعلّق، ويربط عضوٌ المقترح بمهمة قائمة فعلًا (نمط ربط قرارات الاجتماعات نفسه). لا يُنشأ مهمة جديدة من الرسالة: النظام لا يعرف إنشاء مهام خارج مسار الموقع، وإضافته قرار لاحق للمالك. جدول جديد لا يراه إلا أعضاء المحادثة؛ لا مفتاح صلاحية ولا دور.
+- From any message, any conversation member proposes a task with a title ready from the message text; the proposals appear in a bar above the composer, the proposer withdraws their pending proposal, and a member links the proposal to an already existing task (the same meeting-decision linking pattern). No new task is created from the message: the system does not know how to create tasks outside the site path, and adding that is a later owner decision. A new table seen only by conversation members; no permission key and no role.

@@ -1,4 +1,4 @@
-# Project initiation (تأسيس المشروع) — carrier #3916
+# Project initiation — carrier #3916
 
 Scope: INIT-01 (one flow/card, classification and tailoring), INIT-06
 (Steering Committee as an explicit formation — the one new item that

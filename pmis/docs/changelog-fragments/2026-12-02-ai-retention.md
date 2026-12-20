@@ -1,4 +1,4 @@
-## 2026-12-02 (إضافة): مدة الاحتفاظ بسجل الذكاء الاصطناعي (الهجرة 1662)
-**إضافة**
-- سجل كل استخدام يُحفظ لمدة محدودة: الإعدادات > الذكاء الاصطناعي فيها مدة الاحتفاظ بالأيام (من 7 إلى 3650، والافتراضي 365)، ومسح يومي من المجدول نفسه يحذف صفوف السجل الأقدم منها، ويمكن إطفاء المسح من قائمة مهام المجدول كأي مهمة.
-- لا جدول جديد ولا صلاحية جديدة.
+## 2026-12-02 (Added): AI log retention period (migration 1662)
+**Added**
+- The log of every use is kept for a limited period: Settings > AI holds the retention period in days (from 7 to 3650, default 365), and a daily sweep from the same scheduler deletes log rows older than it, and the sweep can be switched off from the scheduler's job list like any job.
+- No new table and no new permission.

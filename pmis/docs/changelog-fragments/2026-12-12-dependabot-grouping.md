@@ -1,5 +1,5 @@
 ## 2026-12-12: Dependabot grouping fixed first; TypeScript pinned out of auto-upgrade until 7.1 (M5-10)
-**تغيير إعدادات فقط — لا ترقية حزم في هذا الطلب**
-- قُسّم `.github/dependabot.yml` الذي كان يجمع كل شيء في مجموعة `all-updates` واحدة (ترقية رئيسية كاسرة واحدة كانت تحجز كل الترقيات الآمنة) إلى مجموعة `patch-minor` (ترقيات تصحيحية وصغيرة تُدمج بسرعة) ومجموعة مستقلة لكل ترقية رئيسية: NestJS 12 وdotenv 18 في API، وReact 19 وi18next 27 وTailwind 4 وjest-dom 8 وjsdom 31 في الويب.
-- TypeScript يبقى 5.9.3 ومستثنًى من الترقية الآلية (`ignore: typescript >=6`) حتى يستقر 7.1 (لا واجهة برمجية في 7.0 وtypescript-eslint غير متوافق معه)؛ ترقية TypeScript طلب مستقل وحدها أبدًا ولا تُدمج مع ترقية رئيسية أخرى.
-- الترقيات نفسها تأتي بعد هذا الإصلاح في M5-11..M5-16 بالترتيب، وكل مرحلة طلب مستقل بـ CI أخضر على نفس الرأس.
+**Settings change only — no package upgrades in this pull request**
+- `.github/dependabot.yml`, which grouped everything into one `all-updates` group (one breaking major upgrade held back all the safe upgrades), was split into a `patch-minor` group (patch and minor upgrades that merge quickly) and an independent group for each major upgrade: NestJS 12 and dotenv 18 in the API, and React 19, i18next 27, Tailwind 4, jest-dom 8 and jsdom 31 in the web.
+- TypeScript stays at 5.9.3 and is excluded from automatic upgrading (`ignore: typescript >=6`) until 7.1 stabilizes (no API in 7.0 and typescript-eslint is incompatible with it); the TypeScript upgrade is always its own standalone pull request and never merges with another major upgrade.
+- The upgrades themselves come after this fix in M5-11..M5-16 in order, each stage its own pull request with green CI on the same head.
