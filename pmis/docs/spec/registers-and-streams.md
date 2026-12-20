@@ -1,7 +1,7 @@
 # Registers and streams (P1)
 
 Owner request of 2026-10-29 (owner-answers-2026-11-04.md "Site Master and streams" and "Two entry ways everywhere"):
-1. The Sites module is the **Site Master** (سجل المواقع). The other registers are separate sections.
+1. The Sites module is the **Site Master**. The other registers are separate sections.
 2. The Site Master has a **stream filter** and one **sub-section per stream**. A sub-section shows and works on the sites' status in that stream only.
 3. Every register, and the Site Master, accepts **manual entry** or an **approved template** (download, fill, upload the same file). Both go through Entry → Review → Approve.
 
@@ -92,12 +92,12 @@ These map to the contract field types (`text, number, date, list, multi_list, ye
 ### 2.2 Streams (default seed, admin-configurable, versioned with the workflow)
 Source: owner-answers-2026-11-04.md "Site Master and streams". Stage numbers and tasks: cat; seed `stage_definitions`.
 
-| Stream code | Name EN / AR | Stages | Milestones | Gates | Tasks (cat) |
+| Stream code | Name | Stages | Milestones | Gates | Tasks (cat) |
 |---|---|---|---|---|---|
-| `DESIGN_ACQ` | Design & Acquisition / التصميم والاستحواذ | 1 | MS1 Site Release (V) | none | A1, A2, A3, A4, A5 |
-| `CW` | Civil Works / الأعمال المدنية | 2–4 | MS2 PRE-CW Completion (AW), MS3 CW Completion (BP), MS4 Site RFI (BZ) | G2 (W), G3 (AX), G4 (BQ) | B1–B7, B8–B11, B13, C1–C4 |
-| `TE` | Installation (TE) / التركيبات | 5–8 | MS5 TE Completion (CU), MS6 On-Air (DP), MS7 TE PAC (EL), MS8 KPI Acceptance (ES) | G5 (CA), G6 (CV), G7 (DQ), G8 (EM) | D1–D4, D4b, D5, D6, D7–D9, D10a, D10b, D10, D11–D16, F1, F2 (stage 8: Q39) |
-| `CLOSURE` | Handover & Closure / التسليم والإغلاق | 9–10 | MS9 HOTO (EY), MS10 Final Closure (FM) | G9 (ET), G10 (EZ) | D17, B14, B15, D18, Z1 (FAC holders: Q40). *(owner decision 2026-10-31)* HOTO (MS9, G9, D17) is owned by the TE Team Lead and shown in the TE view (§2.6); FAC stays with the stream holders until the O&M team is assigned (Q40); Z1 stays with the Project Manager. E1–E3 are no longer placed here: Dismantle is its own register outside the stream mapping (Q41, §3.16) |
+| `DESIGN_ACQ` | Design & Acquisition | 1 | MS1 Site Release (V) | none | A1, A2, A3, A4, A5 |
+| `CW` | Civil Works | 2–4 | MS2 PRE-CW Completion (AW), MS3 CW Completion (BP), MS4 Site RFI (BZ) | G2 (W), G3 (AX), G4 (BQ) | B1–B7, B8–B11, B13, C1–C4 |
+| `TE` | Installation (TE) | 5–8 | MS5 TE Completion (CU), MS6 On-Air (DP), MS7 TE PAC (EL), MS8 KPI Acceptance (ES) | G5 (CA), G6 (CV), G7 (DQ), G8 (EM) | D1–D4, D4b, D5, D6, D7–D9, D10a, D10b, D10, D11–D16, F1, F2 (stage 8: Q39) |
+| `CLOSURE` | Handover & Closure | 9–10 | MS9 HOTO (EY), MS10 Final Closure (FM) | G9 (ET), G10 (EZ) | D17, B14, B15, D18, Z1 (FAC holders: Q40). *(owner decision 2026-10-31)* HOTO (MS9, G9, D17) is owned by the TE Team Lead and shown in the TE view (§2.6); FAC stays with the stream holders until the O&M team is assigned (Q40); Z1 stays with the Project Manager. E1–E3 are no longer placed here: Dismantle is its own register outside the stream mapping (Q41, §3.16) |
 
 Rules:
 - **SR-R1:** each stage belongs to exactly one stream in a workflow version. Changing the mapping is a light change, applied without migrating sites, because it changes the display only and not the gates (ASSUMPTION; owner-answers-2026-11-04.md "Milestones and phase gates are configurable": light vs structural). A gate is shown in the stream of the stage it opens (cat `stage_no` of the gate row).
@@ -718,7 +718,7 @@ Source: plan §3; owner-answers-2026-11-04.md "Document Library"; `stories-docum
 - Allowed formats per type are **decided later** with the owner. Keep the options open (Q100).
 - ADR 0008 checks formats by magic bytes. Its allow-list needs entries for the e-mail formats. The spec exists; the build is not verified (plan §3).
 
-### 3.20 Car Dispatcher (`car_dispatcher`): حجز وتوزيع السيارات (owner decisions 2026-11-07, Q498–Q501, Q507, Q510)
+### 3.20 Car Dispatcher (`car_dispatcher`): car booking and dispatch (owner decisions 2026-11-07, Q498–Q501, Q507, Q510)
 Source: plan `docs/plans/2026-11-07-assignments-fleet-advances.md` §4.1 and §5. No Master sheet and no Master column; **not in the Master-format export** (Q512): it has its own Export button, and the export dialog does not list it as a Master part. It has nothing to do with the Warehouse DN/RN dispatch.
 - **Menu:** Registers & Logs, two entry ways (manual and approved template), L1/L2, own matrix row `car_dispatcher` (holders empty in seed; plain role "Fleet Dispatcher" seeded), custom fields, Export. Not site-scoped.
 - **Record type `vehicle` (fleet master):** `plate_no` (unique) · `vehicle_type` · `model` · `home_region` (Q510) · `driver_user_id` or `driver_name` (staff-registry employee when there is one, else free text, Q510) · `permit_expiry` · `insurance_expiry` · `inspection_date` · `vehicle_status` (`available`, `under_maintenance`, `out_of_service`). Derived `bookable` = active status and permit and insurance not expired.
@@ -730,7 +730,7 @@ Source: plan `docs/plans/2026-11-07-assignments-fleet-advances.md` §4.1 and §5
   3. Extension (Q501): an "extend" action creates a child booking through L1/L2; the parent keeps its history. A new request is the other choice.
 - **Validation:** an unbookable vehicle is refused; overlapping reservation of a vehicle is refused (409 `vehicle_already_reserved`); `plate_no` unique.
 
-### 3.21 Financial Advances (`financial_advances`): العهد المالية (owner decisions 2026-11-07, Q497, Q500–Q502, Q508, Q509, Q511, Q512)
+### 3.21 Financial Advances (`financial_advances`): financial custody advances (owner decisions 2026-11-07, Q497, Q500–Q502, Q508, Q509, Q511, Q512)
 Source: plan §4.2 and §5. No Master sheet and no Master column; **not in the Master-format export** (Q512); own Export button. Advances are field-work custody only, not project accounting.
 - **Menu:** Registers & Logs, two entry ways, L1/L2, own matrix row `financial_advances` (holders empty in seed; plain role "Finance Officer" seeded), custom fields, Export. Site-scoped through the Procurement record. Currency LYD only (Q511).
 - **Record type `advance`:** `procurement_record_id` (required) · `advance_scope` (`individual` | `group`, Q497) · `custodian_user_id` · `beneficiaries` (group only) · `advance_kind` (catalogue `ADVANCE_KIND`) · `requested_amount` · `approved_amount` · `disbursed_amount` · `disbursed_date` · `payment_method` · `payment_ref` · payment-proof document slot · `period_from` · `period_to` · `parent_advance_id` (top-up or extension, Q501) · `advance_state` (`requested`, `approved_for_disbursement`, `disbursed`, `settlement_in_progress`, `settled`, `closed`, `cancelled`). The daily allowance is typed by hand (Q509).
@@ -901,7 +901,7 @@ Gaps found while tracing (each one is a question):
 **SR-01 Name and menu**
 - **Given** a signed-in user with the `sites` module
   **When** they open the navigation
-  **Then** the module reads "Site Master" (EN) and "سجل المواقع" (AR).
+  **Then** the module reads "Site Master" in English and "Site Register" in Arabic.
   **And** each other register is a separate menu entry, shown only if the user may use it (owner-answers-2026-11-04.md; B3).
 
 **SR-02 Stream filter**
@@ -1213,4 +1213,3 @@ Gaps found while tracing (each one is a question):
 
 The template upload dialog shows the largest file size and the most data rows before a file is chosen. The numbers come from `GET /import-batches/limits`, the same values the upload is checked against (the row limit is the existing setting `import.max_rows` in Settings > Security > Limits). If the numbers cannot be read, the dialog shows its earlier general wording. Nothing about the checks changes.
 
-القيود قبل الاختيار: يعرض مربع رفع القالب أكبر حجم للملف وأكثر عدد من صفوف البيانات قبل اختيار الملف، وتأتي الأرقام من `GET /import-batches/limits`، وهي نفسها المستخدمة في فحص الرفع (حد الصفوف هو الإعداد القائم `import.max_rows` في الإعدادات > الأمان > الحدود). تبقى الفحوص كما هي.

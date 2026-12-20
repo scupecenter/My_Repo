@@ -1,7 +1,7 @@
-## 2026-12-10: اعتماد تصميم نموذج الثقة للتشفير الطرفي وخطة البناء
+## 2026-12-10: Adopting the end-to-end encryption trust-model design and the build plan
 
-**اعتماد التصميم:** وافق المالك على تصميم نموذج الثقة للتشفير الطرفي في Connect وحسم الأسئلة السبعة كلها بالتوصيات المسجلة (رمز استرجاع نعم، بلا سجل للمنضم، أرقام أمان للخاص، تصدير من جهة المشارك فقط، تحذير لا حجب، مكالمات E2E لاحقاً، سلامة بناء الويب لاحقاً).
+**Design adoption:** the owner approved the Connect end-to-end encryption trust-model design and settled all seven questions with the recorded recommendations (recovery code yes, no joiner log, safety numbers for private chats, export from the participant side only, warn not block, E2E calls later, web build integrity later).
 
-**خطة البناء:** أضيفت خطة البناء على مراحل (مخطط وأبواب، وحدة تشفير لكل منصة، تدفقات العميل، تدقيق وتدوير) مع بقاء كل الأبواب مطفأة افتراضياً.
+**Build plan:** the phased build plan was added (schema and doors, a crypto module per platform, client flows, audit and rotation), with all doors staying off by default.
 
-**التبعية:** يبدأ البناء بعد هبوط m1 المعاد تثبيته على main؛ أرقام الترحيلات تُسند من الماستر عند البناء.
+**Dependency:** the build starts after the re-pinned m1 lands on main; migration numbers are assigned from the Master at build time.

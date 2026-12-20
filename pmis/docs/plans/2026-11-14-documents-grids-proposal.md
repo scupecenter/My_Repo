@@ -1,82 +1,82 @@
-# مقترح: قسم المستندات، التوليد التلقائي للوثائق، الجداول الشبيهة بالإكسل، وأنواع البيانات
+# Proposal: Documents section, automatic document generation, Excel-like grids, and data types
 
 Status (checked against main 2026-12-04): the `/document-library` route named here exists in the code. Proposal text; read the code for what was built.
 
-طلب المالك 2026-11-14. الحالة: مقترح معتمد افتراضياً للتنفيذ على مراحل، ويمكن للمالك تعديل أي بند.
+Owner request 2026-11-14. Status: a proposal approved by default for phased implementation; the owner may change any item.
 
-## ما هو موجود اليوم (للبناء عليه لا لتكراره)
-- مكتبة المستندات في الإعدادات (`/document-library`): تعريف كل مستند بالبيانات (الاسم، النوع، المكان، الإلزام، الصيغ، الحجم، النموذج الفارغ).
-- خانات المستندات في المهام والسجلات وQC، والرفع والتنزيل والضغط ZIP وتسمية الملفات واقتراح المكان (`documents/*`).
-- عقد «النماذج المولدة» موجود في `openapi.yaml` (`/generated-forms` مع generate وvoid وdownload) لكن **غير منفذ** في الواجهة البرمجية بعد. نماذج CW المعتمدة HTML في `design/forms/source/` (DN وRN وPAC وFAC).
-- عرض المواقع الأفقي (جدول) والعمودي، والقوالب تتجدد بإصدار جديد عند تغيير الحقول.
+## What exists today (to build on, not to repeat)
+- The Document Library in Settings (`/document-library`): each document defined as data (name, type, placement, mandatory, formats, size, blank template).
+- Document slots in tasks, registers and QC, and upload, download, ZIP compression, file naming and placement suggestion (`documents/*`).
+- The "generated forms" contract exists in `openapi.yaml` (`/generated-forms` with generate, void and download) but is **not yet implemented** in the API. The approved CW forms are HTML in `design/forms/source/` (DN, RN, PAC and FAC).
+- Horizontal (grid) and vertical site views, and templates are regenerated as a new version when fields change.
 
-## 1. قسم المستندات (المركز)
-**العرض الرئيسي: جدول شبيه بالإكسل**
-- الصفوف: المواقع. الأعمدة: كل خانة مستند تقبل ملفات (حسب المرحلة أو السجل أو QC)، مجمّعة تحت عناوين المراحل.
-- كل خلية تعرض الحالة بلون ورمز: ناقص، مرفوع بانتظار الاعتماد، معتمد، منتهي الصلاحية، غير مطلوب لهذا الموقع، **قابل للتوليد الآن**، محجوب (مع السبب).
-- البحث المتقدم: لصق قائمة Site IDs دفعة واحدة (سطر أو فاصلة)، مع الفلترة بالمنطقة والمرحلة ونوع المستند والحالة والمقاول والتاريخ. الأعمدة المعروضة قابلة للاختيار وتُحفظ كعرض شخصي.
-- إجراءات الخلية: عرض، تنزيل، رفع نسخة جديدة، توليد، طباعة، سجل النسخ.
-- إجراءات جماعية: تنزيل ZIP لعدة مواقع أو أنواع، رفع جماعي بالاعتماد على تسمية الملفات (موجودة)، توليد جماعي، تصدير الجدول إلى Excel.
+## 1. Documents section (the centre)
+**Main view: an Excel-like grid**
+- Rows: sites. Columns: every document slot that accepts files (by stage, register or QC), grouped under stage headings.
+- Each cell shows its status with a colour and symbol: missing, uploaded awaiting approval, approved, expired, not required for this site, **ready to generate now**, blocked (with the reason).
+- Advanced search: paste a list of Site IDs in one go (line or comma separated), with filtering by region, stage, document type, status, contractor and date. The displayed columns are selectable and saved as a personal view.
+- Cell actions: view, download, upload a new version, generate, print, version history.
+- Bulk actions: ZIP download for several sites or types, bulk upload relying on file naming (exists), bulk generation, export the grid to Excel.
 
-**إعدادات خاصة بالمواقع (داخل قسم المستندات)**
-- وسم مستند بأنه غير مطلوب لموقع معين مع سبب، أو إضافة خانة إضافية لموقع واحد، أو نقل ملف مرفوع خطأً إلى خانته الصحيحة.
+**Site-specific settings (inside the Documents section)**
+- Mark a document as not required for a specific site with a reason, add an extra slot for one site, or move a wrongly uploaded file to its correct slot.
 
-**الإعدادات العامة (في إعدادات النظام، مكتبة المستندات)**
-- إنشاء نوع مستند جديد، وتحديد مكانه أو أماكنه (مهمة، سجل، QC، الموقع)، ونقله، وتغيير اسمه ونوعه وشروطه.
-- قاعدة الحذف نفسها المعتمدة: حذف نهائي إن لم يُرفع عليه أي ملف، وتعطيل إن وُجد ملف، مع بيان السبب.
-- المستند يظهر في مكانه الأصلي في كل سجل أيضاً؛ القسم المركزي وخانات السجلات وجهان لمصدر واحد.
+**General settings (in system Settings, Document Library)**
+- Create a new document type, set its placement or placements (task, register, QC, site), move it, and change its name, type and conditions.
+- The same approved deletion rule: hard delete if no file has ever been uploaded to it, deactivate if a file exists, stating the reason.
+- The document also appears in its original place in each register; the central section and the register slots are two faces of one source.
 
-## 2. التوليد التلقائي للوثائق (Generate Document)
-**المعالج**
-1. اختيار نوع الوثيقة (تظهر فقط الأنواع التي لها نموذج قياسي مرفوع).
-2. اختيار موقع أو عدة مواقع (لصق Site IDs).
-3. تحديد التاريخ والحقول الإضافية التي يطلبها النموذج (مثلاً المستودع، أرقام الأوامر).
-4. **فحص الجاهزية لكل موقع**: هل اكتملت المهام السابقة لهذا المستند، ولا يوجد مانع (مثل ملاحظة CW مفتوحة تمنع PAC، أو عدم انتهاء DLP قبل FAC). الموقع غير الجاهز يظهر بسببه ولا يُولَّد له.
-5. معاينة الوثيقة معبأة تلقائياً من بيانات الموقع والمستودع ومصفوفة المسؤوليات، مع إبراز أي حقل ناقص.
-6. الإصدار: رقم تسلسلي لا يُعاد استخدامه، ورمز QR يعود للسجل، وحفظ نسخة النموذج المستخدمة.
+## 2. Automatic document generation (Generate Document)
+**The wizard**
+1. Choose the document type (only types with an uploaded standard template are shown).
+2. Choose one site or several sites (paste Site IDs).
+3. Set the date and the extra fields the template asks for (for example the warehouse, order numbers).
+4. **Readiness check for each site**: are the preceding tasks for this document complete, with no blocker (such as an open CW snag preventing PAC, or DLP not yet ended before FAC)? A site that is not ready is shown with its reason and nothing is generated for it.
+5. Preview the document filled automatically from the site data, the warehouse and the responsibility matrix, highlighting any missing field.
+6. Issue: a serial number that is never reused, a QR code that leads back to the record, and a saved copy of the template version used.
 
-**الصيغ**: PDF افتراضياً (للطباعة والختم)، وWord عندما يكون النموذج المرفوع Word، وExcel لجداول البنود. التوليد الجماعي يخرج ملف ZIP.
+**Formats**: PDF by default (for printing and stamping), Word when the uploaded template is Word, and Excel for item tables. Bulk generation produces a ZIP file.
 
-**بعد الإصدار**: طباعة، توقيع وختم، ثم رفع النسخة الموقعة في الخانة نفسها، فتدخل اعتماد L1 ثم L2. الوثيقة الخاطئة تُلغى بسبب وتُعاد برقم جديد. كل توليد وإلغاء وتنزيل يُسجَّل.
+**After issue**: print, sign and stamp, then upload the signed copy into the same slot, where it enters L1 then L2 approval. A wrong document is voided with a reason and reissued under a new number. Every generation, void and download is logged.
 
-**النماذج**: يرفع المسؤول النموذج (HTML حالياً، وWord في مرحلة لاحقة) ويربط كل خانة فيه بحقل من بيانات الموقع عبر محرر ربط يختار من قائمة الحقول، **بما فيها الأعمدة المضافة حديثاً**. لا حاجة لكود عند إضافة نموذج جديد مثل TE DN.
+**Templates**: the admin uploads the template (HTML now, Word in a later phase) and links each slot in it to a site-data field through a linking editor that picks from the field list, **including newly added columns**. No code is needed when adding a new template such as TE DN.
 
-## 3. أنواع البيانات عند إضافة عمود (جواب سؤال القوائم المنسدلة)
-نعم، وهو مدمج في نافذة «إضافة عمود» نفسها (الطلب [#132](https://github.com/scupecenter/My_Repo/pull/132)): عند الإنشاء تختار نوع البيانات:
-نص قصير، نص طويل، رقم، مبلغ بالعملة، نسبة، تاريخ، تاريخ ووقت، نعم/لا، **قائمة منسدلة** (اختيار واحد)، قائمة متعددة الاختيار، موظف، عدة موظفين، موقع، جهة خارجية، بند مستودع، بريد أو هاتف، رابط، **مستند** (ينشئ خانة مستند في المكتبة تلقائياً)، وحقل محسوب للقراءة فقط.
-- عند اختيار «قائمة» تختار قائمة موجودة أو تنشئ قائمة جديدة وقيمها من النافذة نفسها، وتبقى القيم قابلة للتعديل لاحقاً.
-- يمكن إضافة شروط: إلزامي، حد أدنى وأعلى، نمط، قيمة افتراضية.
+## 3. Data types when adding a column (answer to the dropdown question)
+Yes, and it is built into the "Add column" dialog itself (request [#132](https://github.com/scupecenter/My_Repo/pull/132)): on creation you choose the data type:
+short text, long text, number, currency amount, percentage, date, date and time, yes/no, **dropdown** (single choice), multi-choice list, employee, several employees, site, external party, warehouse item, email or phone, link, **document** (creates a document slot in the Library automatically), and a read-only calculated field.
+- When choosing "list" you pick an existing list or create a new list and its values from the same dialog, and the values stay editable later.
+- Conditions can be added: mandatory, minimum and maximum, pattern, default value.
 
-## 4. تحسين العرض الأفقي (الجداول)
-مكوّن جدول موحد يُستخدم في المواقع والسجلات وقسم المستندات:
-- صف عناوين بلون هادئ مريح وثابت عند التمرير، وتظليل متناوب للصفوف، وتمييز الصف عند المرور.
-- توسعة الأعمدة تلقائياً لتلائم النص (بحد أدنى وأعلى)، وتغيير العرض بالسحب ويُحفظ لكل مستخدم.
-- تثبيت أول الأعمدة (Site ID والاسم)، وكثافة عرض (مريح أو مضغوط)، وألوان مناسبة للوضع الليلي واتجاه RTL.
+## 4. Improving the horizontal view (grids)
+One unified grid component used in Sites, registers and the Documents section:
+- A calm, comfortable header row colour, fixed while scrolling, alternating row shading, and row highlighting on hover.
+- Columns expand automatically to fit the text (with a minimum and maximum), width is changed by dragging and saved per user.
+- The first columns are pinned (Site ID and name), display density (comfortable or compact), and colours suitable for dark mode and RTL direction.
 
-## 5. إدارة الأعمدة من داخل الجدول نفسه
-عند فتح جزئية (مثلاً الاستحواذ) تظهر بياناتها جدولاً بكل الأعمدة، ومن رأس أي عمود:
-- إضافة عمود قبله أو بعده، سحب العمود ونقله، إعادة تسميته، حذفه (بالقاعدة)، إخفاؤه.
-- **التمييز**: الإخفاء والترتيب الشخصي يخصان المستخدم فقط؛ أما الإضافة والحذف والترتيب العام فهي للمسؤول وتنعكس على الجميع وعلى القوالب.
-- الأعمدة المرتبطة بمهام سير العمل تفتح من رأسها روابط المهمة واعتمادياتها في محرر سير العمل.
+## 5. Managing columns from inside the grid itself
+When opening a part (for example Acquisition) its data appears as a grid with all columns, and from any column header:
+- Add a column before or after it, drag and move the column, rename it, delete it (by the rule), hide it.
+- **The distinction**: hiding and personal ordering are for the user only; addition, deletion and general ordering are for the admin and reflect on everyone and on the templates.
+- Columns linked to workflow tasks open, from their header, the task links and its dependencies in the workflow editor.
 
-## 6. تحديث القوالب تلقائياً
-- أي إضافة أو تعديل أو حذف لعمود يرفع رقم إصدار الحقول ويعيد توليد القوالب فوراً (موجود جزئياً، يُستكمل لكل السجلات).
-- **مرونة أكبر في الرفع (تعديل مقترح للقاعدة الحالية)**: بدل رفض قالب بإصدار قديم، يُقبل إذا أمكن مطابقة أعمدته برموزها المخفية: الأعمدة المحذوفة تُتجاهل مع تنبيه، والجديدة تبقى فارغة، ويُرفض فقط إذا تغير معنى عمود (تغيير نوعه). يظهر للمستخدم ملخص قبل التأكيد.
+## 6. Updating templates automatically
+- Any column addition, edit or deletion raises the field version number and regenerates the templates immediately (partly exists; to be completed for all registers).
+- **Greater upload flexibility (a proposed change to the current rule)**: instead of rejecting a template of an old version, it is accepted if its columns can be matched by their hidden codes: deleted columns are ignored with a warning, new ones stay empty, and it is rejected only if a column's meaning changed (its type changed). The user sees a summary before confirming.
 
-## خطة التنفيذ (طلبات دمج صغيرة متتابعة)
-| الترتيب | الطلب | المحتوى |
+## Implementation plan (small sequential pull requests)
+| Order | Request | Content |
 |---|---|---|
-| 1 | إصلاح main | الاختباران المرتبطان بالتاريخ (الدعوات، تذكير العطل Q84) |
-| 2 | [#132](https://github.com/scupecenter/My_Repo/pull/132) | إدارة الأعمدة وأنواع البيانات والقوائم، الإدارة من رأس الجدول، تحديث القوالب والرفع المرن |
-| 3 | الجدول الموحد | تحسين العرض الأفقي للمواقع والسجلات (واجهة فقط) |
-| 4 | قسم المستندات | الجدول المركزي، البحث بعدة Site IDs، الإجراءات الجماعية، إعدادات المواقع، أماكن المستندات في الإعدادات |
-| 5 | محرك التوليد | تنفيذ `/generated-forms`: العرض بـ Chromium، الربط، الجاهزية، الترقيم، QR، الإلغاء، والمعالج |
-| 6 | توسعة التوليد | نماذج Word، التوليد الجماعي، نماذج TE |
-| 7 | فجوتا #131 | تحديد المهمة التي تغلق المعلم، وشروط البوابة بالتواريخ |
+| 1 | Fix main | The two date-related tests (invitations, holiday reminder Q84) |
+| 2 | [#132](https://github.com/scupecenter/My_Repo/pull/132) | Column management, data types and lists, management from the grid header, template updating and flexible upload |
+| 3 | Unified grid | Improving the horizontal view for Sites and registers (interface only) |
+| 4 | Documents section | The central grid, search by several Site IDs, bulk actions, site settings, document placements in Settings |
+| 5 | Generation engine | Implementing `/generated-forms`: rendering with Chromium, linking, readiness, numbering, QR, voiding, and the wizard |
+| 6 | Generation expansion | Word templates, bulk generation, TE forms |
+| 7 | The two #131 gaps | Identifying the task that closes the milestone, and gate conditions by dates |
 
-الأرقام (الترحيل، CHANGELOG، العقد) تُحجز لكل طلب عند بدئه لتجنب التعارض. كل طلب يحفظ تقدمه في قائمة «## Progress» بوصفه.
+The numbers (migration, CHANGELOG, contract) are reserved for each request when it starts, to avoid conflicts. Each request keeps its progress in a "## Progress" list in its description.
 
-## قرارات افتراضية (يمكن للمالك تغييرها)
-1. القالب القديم يُقبل بالمطابقة بدل الرفض (البند 6).
-2. الإخفاء شخصي، والإضافة والحذف والترتيب العام للمسؤول (البند 5).
-3. صيغة النماذج HTML الآن وWord لاحقاً؛ الإخراج PDF وWord وExcel.
+## Default decisions (the owner may change them)
+1. An old template is accepted by matching instead of being rejected (item 6).
+2. Hiding is personal; addition, deletion and general ordering are for the admin (item 5).
+3. Template format is HTML now and Word later; output is PDF, Word and Excel.

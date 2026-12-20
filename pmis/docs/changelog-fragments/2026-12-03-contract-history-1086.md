@@ -1,4 +1,4 @@
-## 2026-12-03: تصحيح رقم إدخال سجل العقد لتنبيهات DLP
+## 2026-12-03: Correcting the contract-history entry number for DLP alerts
 
-### تعديل
-- إدخال سجل العقد الخاص بنوعي التنبيه `dlp_ending` و`result_failed` كان يحمل الرقم 0.15.930 مثل إدخال جدول الأسماء البديلة (DI-1). أُعيد ترقيمه إلى 0.15.1086 مع مراجعه في الوثائق. نص سجل فقط: لا تغيير في النسخة ولا في المسارات ولا في قاعدة البيانات.
+### Changed
+- The contract-history entry for the two alert types `dlp_ending` and `result_failed` carried the number 0.15.930, like the alias-table entry (DI-1). It was renumbered to 0.15.1086 with its references in the documents. Log text only: no change to the version, routes or database.
