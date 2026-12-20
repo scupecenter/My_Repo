@@ -42,7 +42,7 @@ checks = [
     ('add_header Strict-Transport-Security "max-age=31536000"' not in s, 'HSTS: every header uses $HSTS_VALUE'),
     ('deb.nodesource.com/setup_' not in s, 'Node: no curl-piped setup script'),
     ('node_24.x' in s and '6F71F525282841EEDAF851B42F59B5F99B1BE0B4' in s, 'Node: 24.x repository, pinned key fingerprint'),
-    ('PDF_CHROMIUM_NO_SANDBOX=0' in s, 'PDF: Chromium sandbox on by default'),
+    ('PDF_CHROMIUM' not in s, 'PDF: no server environment, activation in Settings > PMO export'),
 ]
 failed = [name for ok, name in checks if not ok]
 if failed:

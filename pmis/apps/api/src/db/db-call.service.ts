@@ -4,6 +4,7 @@ import type { AuthContext } from '../common/auth.types';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
 import { DbService } from './db.service';
+import type { Tx } from './tx';
 
 /**
  * The one SQL door: a definer-function call inside a savepoint, so a database
@@ -47,4 +48,19 @@ export class DbCallService {
       throw p;
     }
   }
+}
+
+/** A database handle whose transaction can run the raw door call below. */
+export type RawDoorDb = { tx: Pick<Tx, '$queryRaw'> };
+
+/**
+ * The session-less door read: a definer function that answers with no session
+ * (for example pdf_engine_cfg() for the public health check) is read here, in
+ * the one SQL door file, so callers outside db/ never add a new raw-query
+ * file to the C4 ratchet. Returns the door's json answer, or undefined when
+ * the door answered no row; the caller decides how a missing answer fails.
+ */
+export async function readSessionlessDoorJson<T>(db: RawDoorDb, sql: Prisma.Sql): Promise<T | undefined> {
+  const rows = await db.tx.$queryRaw<{ j: T }[]>(sql);
+  return rows[0]?.j;
 }
