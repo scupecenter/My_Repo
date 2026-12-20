@@ -31398,6 +31398,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /site-master/structure-review:
+    x-deprecated-alias: /site360/structure-review
     get:
       tags: [settings]
       operationId: listSiteHubStructureReview
@@ -31414,6 +31415,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /site-master/structure-review/{id}/decision:
+    x-deprecated-alias: /site360/structure-review/{id}/decision
     post:
       tags: [settings]
       operationId: decideSiteHubStructureReview
@@ -64426,6 +64428,50 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /site360/structure-review:
+    get:
+      tags: [settings]
+      operationId: listSite360StructureReview
+      deprecated: true
+      summary: The pending Site Hub structure review queue (deprecated alias of /site-master/structure-review)
+      description: |
+        Deprecated alias of `GET /site-master/structure-review` (0.15.12417, migration 9911), served by the same controller door. Only a user who may edit the settings (`admin.settings` edit, checked in the database) reads the queue.
+      x-db-path: site_hub_structure_review_json
+      responses:
+        '200':
+          description: The pending queue rows.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteHubStructureReviewQueue' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /site360/structure-review/{id}/decision:
+    post:
+      tags: [settings]
+      operationId: decideSite360StructureReview
+      deprecated: true
+      summary: Decide one Site Hub structure review row (deprecated alias of /site-master/structure-review/{id}/decision)
+      description: |
+        Deprecated alias of `POST /site-master/structure-review/{id}/decision` (0.15.12417, migration 9911), served by the same controller door. Only a user who may edit the settings (`admin.settings` edit, checked in the database), with a step-up and a mandatory note. `accept_system` adopts the structure as the system definition; `keep_review` leaves `structure_origin` `review`. No value or assignment is deleted and nothing is regenerated from a file. A row already decided answers 409 `invalid_transition`.
+      x-db-path: site_hub_structure_review_decide
+      parameters:
+        - { name: id, in: path, required: true, description: 'The queue row id.', schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteHubStructureReviewDecisionRequest' }
+      responses:
+        '200':
+          description: The decided row, with the structure origin of its Master column.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteHubStructureReviewDecision' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /roles/{role_id}/impact:
     get:
       tags: [roles]
