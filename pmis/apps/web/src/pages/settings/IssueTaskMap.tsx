@@ -43,23 +43,23 @@ export function IssueTaskMap() {
     });
   };
   const imCols: StdCol<(typeof d.items)[number]>[] = [
-    { id: 'task', label: t('issueMap.col_task'), w: 240, pinned: true, card: 'title', text: (r) => `${r.task_code} ${r.name_en}`, cell: (r) => (
+    { id: 'task', label: t('issueMap.col_task'), w: 240, pinned: true, text: (r) => `${r.task_code} ${r.name_en}`, cell: (r) => (
 <>
 <span className="font-mono">{r.task_code}</span> {r.name_en}
 </>) },
-    { id: 'stage', label: t('issueMap.col_stage'), w: 110, card: 'line', text: (r) => r.stage_code, cell: (r) => (
+    { id: 'stage', label: t('issueMap.col_stage'), w: 110, text: (r) => r.stage_code, cell: (r) => (
 <>
 {r.stage_code}
 </>) },
-    { id: 'category', label: t('issueMap.col_category'), w: 180, card: 'line', text: (r) => r.is_active ? label('IssueCategory', r.category) : t('issueMap.not_classified'), cell: (r) => (
+    { id: 'category', label: t('issueMap.col_category'), w: 180, text: (r) => r.is_active ? label('IssueCategory', r.category) : t('issueMap.not_classified'), cell: (r) => (
 <>
 {r.is_active ? label('IssueCategory', r.category) : t('issueMap.not_classified')}
 </>) },
-    { id: 'reason', label: t('issueMap.col_reason'), w: 200, card: 'line', text: (r) => r.is_active ? label('BlockerReason', r.blocker_reason) || t('issueMap.not_classified') : '', cell: (r) => (
+    { id: 'reason', label: t('issueMap.col_reason'), w: 200, text: (r) => r.is_active ? label('BlockerReason', r.blocker_reason) || t('issueMap.not_classified') : '', cell: (r) => (
 <>
 {r.is_active ? label('BlockerReason', r.blocker_reason) || t('issueMap.not_classified') : ''}
 </>) },
-    { id: 'actions', label: t('issueMap.col_actions'), w: 110, card: 'line', action: true, text: () => '', cell: (r) => (
+    { id: 'actions', label: t('issueMap.col_actions'), w: 110, action: true, text: () => '', cell: (r) => (
 <>
 <button className="btn" data-testid={`issue-map-edit-${r.task_code}`} onClick={() => open(r)}>{t('issueMap.edit')}</button>
 </>) },

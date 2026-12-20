@@ -8,10 +8,10 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Table batch 30: custom registers and issue task map on StandardTable
 - Base branch: `feat/table-batch-29`
-- Size: 13 files changed, 103 insertions(+), 65 deletions(-)
-- Class: Behavior-changing: touches apps/web, contracts
+- Size: 9 files changed
+- Class: UI only: touches apps/web, plus docs
 - Migration: none
-- Contract (`contracts/openapi.yaml`): changed
+- Contract (`contracts/openapi.yaml`): unchanged
 - Strings: unchanged
 
 ## API routes added or changed
@@ -39,8 +39,13 @@ No separate spec document covers this slice; this note is its spec.
 - custreg.enable
 - custreg.hide
 - custreg.show
-- seq.empty
-- seq.empty_hint
+- issueMap.col_task
+- issueMap.col_stage
+- issueMap.col_category
+- issueMap.col_reason
+- issueMap.col_actions
+- issueMap.not_classified
+- issueMap.edit
 - rules.versions_empty
 - rules.versions_empty_hint
 - rules.publish_version
@@ -54,17 +59,14 @@ No separate spec document covers this slice; this note is its spec.
 
 ## Files
 Code:
-- `HANDOVER.md`
-- `apps/web/src/components/CardModesEditor.tsx`
-- `apps/web/src/components/StandardTable.tsx`
-- `apps/web/src/pages/MyWork.tsx`
+- `apps/web/src/components/rawTablesBaseline.json`
 - `apps/web/src/pages/settings/CustomRegisters.tsx`
 - `apps/web/src/pages/settings/IssueTaskMap.tsx`
-- `apps/web/src/pages/settings/NumberSequences.tsx`
 - `apps/web/src/pages/settings/Rules.tsx`
-- `contracts/openapi.yaml`
 Tests:
-- `apps/api/test/ui-features.test.ts`
 - `apps/web/src/pages/tableBatch30.test.ts`
 Docs:
 - `docs/changelog-fragments/2026-11-30-table-batch-30.md`
+- `docs/plans/2026-11-30-table-batch-30.md`
+- `docs/plans/2026-12-04-pr-1311-table-batch-30-custom-registers-and-issu.md`
+- `docs/plans/specs/pr-1311-table-batch-30-custom-registers-and-issu.md`
