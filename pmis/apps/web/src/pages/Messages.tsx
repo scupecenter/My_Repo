@@ -1090,7 +1090,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
 }
 
 /** `subject`: a prefill from the command bar or the + button on a site page (UX-1); the person can edit it. */
-function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: () => void; subject?: string }) {
+export function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: () => void; subject?: string }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const contacts = useMessageContacts();
@@ -1292,7 +1292,7 @@ export function Messages() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [channeling, setChanneling] = useState(false);
   // UX-1: /messages?new=1&subject=... opens the new-message form with the subject filled in
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [composingState, setComposing] = useState(false);
   const prefill = params.get('subject') ?? '';
   const wantNew = params.get('new') === '1';
@@ -1336,7 +1336,7 @@ export function Messages() {
           {threadId ? <ThreadView key={threadId} id={threadId} features={features.data} /> : <p className="p-10 text-center text-mute" data-testid="thread-none">{t('messages.pick')}</p>}
         </div>
       </div>
-      {composing && <NewMessageDialog subject={prefill} onClose={() => setComposing(false)} />}
+      {composing && <NewMessageDialog subject={prefill} onClose={() => { setComposing(false); if (params.has('new') || params.has('subject')) setParams({}, { replace: true }); }} />}
       {channeling && <NewChannelDialog onClose={() => setChanneling(false)} />}
     </div>
   );

@@ -2411,7 +2411,7 @@
     "recent": "الأخيرة",
     "ask_about": "اسأل عن «{{q}}»",
     "type_action": "إجراء",
-    "actions": "إجراءات",
+    "actions": "في هذه الصفحة",
     "key_move": "تنقّل",
     "key_open": "فتح",
     "key_close": "إغلاق",
@@ -2431,13 +2431,15 @@
     "ask_width": "عرض اللوحة",
     "ask_mobile_entry": "زر Ask على الموبايل",
     "ask_excluded": "استبعاد:",
-    "copied": "نُسخ الرابط",
-    "copy_failed": "تعذر نسخ الرابط",
+    "copied": "تم نسخ الرابط",
+    "copy_failed": "تعذّر نسخ الرابط",
     "copy_link": "نسخ رابط هذه الصفحة",
     "create": "إنشاء",
     "type_create": "إنشاء",
     "type_page": "صفحة",
-    "type_site": "موقع"
+    "type_site": "موقع",
+    "recent_pages": "الصفحات الأخيرة",
+    "clear_pages": "مسح الصفحات الأخيرة"
   },
   "login": {
     "title": "تسجيل الدخول إلى {{name}}",
