@@ -51,14 +51,13 @@ beforeAll(async () => {
   db = await superDb();
   await plainAdmin(app, db);
   const mkProject = async (code: string): Promise<string> => {
-    // A project is created as a draft; activation is a separate decision.
+    // A project is created as a draft and the general edit cannot activate it
+    // (project_activation_guard); membership scope does not need activation.
     const r = await db.query(
-      `INSERT INTO projects (code, name_en, status) VALUES ($1, $1, 'draft') RETURNING id`,
+      `INSERT INTO projects (code, name_en) VALUES ($1, $1) RETURNING id`,
       [`${code}-${suffix}`],
     );
-    const id = r.rows[0].id as string;
-    await db.query(`UPDATE projects SET status = 'active' WHERE id = $1`, [id]);
-    return id;
+    return r.rows[0].id as string;
   };
   projA = await mkProject('PMO4068-A');
   projB = await mkProject('PMO4068-B');
