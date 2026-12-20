@@ -180,7 +180,6 @@ describe('turned on', () => {
 
   it('with no mail server the sign-in goes through (nobody is locked out), the System Log says so, an audit row is written and the System Admins are notified', async () => {
     await turn(true);
-    const mail = app.get(MailService);
     mailOn = false;
     try {
       const u = await makeUser(db, { assigned: true });
@@ -204,7 +203,6 @@ describe('turned on', () => {
   });
 
   it('refuses to be turned on when the mail server is not set up', async () => {
-    const mail = app.get(MailService);
     mailOn = false;
     try {
       const r = await putCfg({ enabled: true });

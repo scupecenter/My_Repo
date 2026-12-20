@@ -99,7 +99,7 @@ export class HealthController {
         on('check_storage') ? this.checks.storage(timeoutMs) : Promise.resolve('disabled' as const),
         on('check_migrations') ? this.checks.migrations().catch(() => 'unmanaged' as const) : Promise.resolve('disabled' as const),
       ]);
-      const pdf = on('check_pdf') ? this.checks.pdf() : 'disabled' as const;
+      const pdf = on('check_pdf') ? await this.checks.pdf() : 'disabled' as const;
       const degraded = mail === 'failing' || integrity === 'broken'
         || (integrity === 'unknown' && cfg.integrity_unknown_degraded === true)
         || jobs === 'failing' || storage === 'failing' || migrations === 'behind';
