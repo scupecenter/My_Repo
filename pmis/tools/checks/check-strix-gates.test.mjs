@@ -19,8 +19,8 @@ function migTree(sqlByDir) {
 const reader = (name, table, extra = '') =>
   `CREATE OR REPLACE FUNCTION ${name}() RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$ SELECT jsonb_agg(u.id) FROM public.${table} u ${extra} $$;`;
 
-test('reader baseline is exactly the 476 suspected readers', () => {
-  assert.equal(READER_BASELINE.size, 476);
+test('reader baseline is exactly the 479 suspected readers', () => {
+  assert.equal(READER_BASELINE.size, 479);
 });
 
 test('S2: a new unguarded sensitive reader fails; a checked or baselined one passes', () => {
@@ -32,6 +32,11 @@ test('S2: a new unguarded sensitive reader fails; a checked or baselined one pas
   assert.deepEqual(scanMigrations(baselined), []);
   const settingsOnly = migTree({ '13000_x': reader('cfg_reader', 'settings') });
   assert.match(scanMigrations(settingsOnly).join('\n'), /S2 reader door: cfg_reader/);
+});
+
+test('S2: a digit-named caller-check helper (plc22_initiation_actor) counts as checked', () => {
+  const checked = migTree({ '13000_x': reader('brand_new_reader', 'users', "WHERE public.plc22_initiation_actor('view') IS NOT NULL") });
+  assert.deepEqual(scanMigrations(checked), []);
 });
 
 test('S1: pg_temp in a new migration fails, in an old one is left to touch-time removal', () => {

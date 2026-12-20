@@ -143,7 +143,9 @@ export const READER_BASELINE = new Set((
 ).split(/\s+/).filter(Boolean));
 
 const SENSITIVE = /\b(users|roles|settings|audit_log|local_credentials|user_sessions|user_totp|api_tokens|permission_grants|permission_profiles)\b/i;
-const CALLER_CHECK = /\b(app_actor|app_ctx|app_can|app_is_|app_has_|calc_require_admin|[a-z_]*_require(?:_[a-z_]+)?|[a-z_]*_can_[a-z_]+|[a-z_]+_actor|[a-z_]+_guard|[a-z_]+_visible)\s*\(/i;
+// Helper names may carry digits (plc22_initiation_actor, plc15_require): the prefix
+// class must cross them or a real caller check reads as none.
+const CALLER_CHECK = /\b(app_actor|app_ctx|app_can|app_is_|app_has_|calc_require_admin|[a-z][a-z0-9_]*_require(?:_[a-z0-9_]+)?|[a-z][a-z0-9_]*_can_[a-z0-9_]+|[a-z][a-z0-9_]*_actor|[a-z][a-z0-9_]*_guard|[a-z][a-z0-9_]*_visible)\s*\(/i;
 const WRITES = /\b(INSERT\s+INTO|UPDATE\s+[\w.]+\s+(?:\w+\s+)?SET|DELETE\s+FROM)\b/i;
 const stripSql = (s) => s.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ');
 
