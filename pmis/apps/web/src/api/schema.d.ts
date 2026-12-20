@@ -65719,16 +65719,19 @@ export interface components {
                     entry?: number;
                     review?: number;
                     approve?: number;
+                };
                 /** @description 0.15.1463. Sum of the person-days of the holder’s open tasks that have an effort entry in the capacity.plan setting (0666), one decimal; a task with several effort entries sums them. Zero when no task has an entry. */
+                days: number;
                 /** @description 0.15.1463. Open tasks of the holder with no effort entry in capacity.plan: they carry no days until one is added. */
                 unestimated: number;
-                };
             }[];
             no_holder: {
-                /** @description 0.15.1463. As items.days, for the tasks no one can hold. */
-                /** @description 0.15.1463. As items.unestimated, for the tasks no one can hold. */
                 open: number;
                 late: number;
+                /** @description 0.15.1463. As items.days, for the tasks no one can hold. */
+                days: number;
+                /** @description 0.15.1463. As items.unestimated, for the tasks no one can hold. */
+                unestimated: number;
             };
         };
         BlockedBy: {
