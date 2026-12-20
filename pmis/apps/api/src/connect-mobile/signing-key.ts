@@ -82,39 +82,6 @@ function runOpenssl(args: string[], stdin?: string): Promise<string> {
   });
 }
 
-/** runOpenssl with one extra pipe on fd 3, for input that must never touch disk or argv. */
-function runOpensslFd(args: string[], stdin: string, fd3: Buffer): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(opensslBin(), args,
-      { shell: false, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
-    const chunks: Buffer[] = [];
-    let size = 0;
-    const timer = setTimeout(() => child.kill('SIGKILL'), 120_000);
-    child.stdout?.on('data', (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > 4 * 1024 * 1024) { child.kill('SIGKILL'); return; }
-      chunks.push(chunk);
-    });
-    child.on('error', (err: NodeJS.ErrnoException) => {
-      clearTimeout(timer);
-      reject(err.code === 'ENOENT'
-        ? new Error('openssl is not installed on the server, so the Android signing key cannot be generated here.')
-        : new Error('openssl failed on the Android signing key.'));
-    });
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      if (code !== 0 || size > 4 * 1024 * 1024) {
-        reject(new Error('openssl failed on the Android signing key.'));
-        return;
-      }
-      resolve(Buffer.concat(chunks).toString('utf8'));
-    });
-    child.stderr?.resume();
-    child.stdin?.end(stdin);
-    (child.stdio[3] as Writable | null)?.end(fd3);
-  });
-}
-
 /** Escape a value for an openssl -subj distinguished name (RFC 2253 specials plus the '/' separator). */
 function subjValue(value: string): string {
   return value.replace(/([\\/,=+<>#;"\n\r])/g, '\\$1');
