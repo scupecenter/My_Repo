@@ -363,6 +363,9 @@ describe('zoom integration (9987)', () => {
 
   it('a transient provider failure is retried with backoff, never dropped', async () => {
     const { api } = await adminApi(app, db);
+    // Shared test database: drain stale queued rows from other suites first, so the
+    // claim limit cannot starve this row behind an unrelated backlog.
+    await db.query(`DELETE FROM zoom_sync_queue WHERE status IN ('queued', 'processing')`);
     await db.query(
       `INSERT INTO zoom_sync_queue (kind, payload, dedup_key)
        VALUES ('create_meeting', $1::jsonb, $2) ON CONFLICT (dedup_key) DO NOTHING`,
@@ -407,6 +410,7 @@ describe('zoom integration (9987)', () => {
     // Real triggers: a Connect meeting with provider zoom and a decision on it enqueue
     // themselves; the worker tick (no manual endpoint) creates the Zoom meeting, writes the
     // decision link bound to it, and the join URL lands back on the Connect meeting.
+    await db.query(`DELETE FROM zoom_sync_queue WHERE status IN ('queued', 'processing')`);
     const user = await db.query(`SELECT id FROM users ORDER BY created_at LIMIT 1`);
     const meeting = await db.query(
       `INSERT INTO connect_meetings (title, body, starts_at, ends_at, provider, created_by)
@@ -484,6 +488,8 @@ describe('zoom integration (9987)', () => {
     expect((await db.query(`SELECT count(*)::int AS n FROM zoom_oauth_states`)).rows[0].n).toBe(0);
     // Re-configuring in oauth mode starts unconnected: test and create refuse 403 until a
     // System Admin reconnects OAuth; neither the wiped token nor a cached one revives it.
+    await db.query(`DELETE FROM zoom_oauth_tokens`);
+    await db.query(`DELETE FROM zoom_oauth_states`);
     expect((await api.call('put', '/settings/integrations/external/zoom', {
       enabled: true, config: { auth_mode: 'oauth', client_id: 'zoom-client-id' },
       secret: envelope, reason,
@@ -494,4 +500,5 @@ describe('zoom integration (9987)', () => {
     })).status).toBe(403);
   });
 });
+
 
