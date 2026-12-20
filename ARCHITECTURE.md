@@ -124,7 +124,7 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 | SQL mirrors | 996 files, highest `99989` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 237 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
 | API paths and operations | 1984 and 2499 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 128 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| API module folders | 130 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 452 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
 | API test files | 821 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
 | Web test files | 693 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
