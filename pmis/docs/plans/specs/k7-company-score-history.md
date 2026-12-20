@@ -18,7 +18,7 @@ Additive. No permission, role or default change. No AI. Nothing public. No CHANG
 API: trend helper (up, down, flat, none, month parsing) and the endpoints (validation, reason, one write per company and month, frozen rows cannot be updated, audit). Not run locally: the API DB tests (CI).
 
 Docs in this PR: this spec, HANDOVER, relations-map, openapi paths and Versions line.
-Arabic changelog entry (PR body only): سجل شهري مجمّد لدرجات الشركات مع اتجاه التغيّر مقارنةً بالشهر السابق.
+Arabic changelog entry (PR body only): a frozen monthly record of company scores with the direction of change compared with the previous month.
 
 ## Month-end and web (included)
 The freeze is manual: a System Admin or an all-regions settings delegate freezes a month from Settings, with a reason, audited. There is no automatic month-end run: the daily job has no person or region scope, so it cannot read the rows the score is computed from. Web: trend on the company card, month ranking, and the manual freeze button on the settings page.

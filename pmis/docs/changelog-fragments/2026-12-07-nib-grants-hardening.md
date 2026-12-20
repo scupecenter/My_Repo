@@ -1,5 +1,5 @@
-## تشديد صلاحيات pmis_app على التكاملات الواردة والويكي (N-IB)
+## Tightening pmis_app permissions on inbound integrations and the wiki (N-IB)
 
-- جداول التكاملات الواردة `inbound_sources` و`inbound_keys` و`inbound_requests` بلا RLS وكانت منحة `GRANT ALL TABLES` العامة في `app_grants.sql` تعيد منحها كلها لـ pmis_app؛ أضيف `REVOKE ALL` عليها فيصبح غياب المنحة هو الحماية، والوصول فقط عبر دوال `inbound_*` و`admin_inbound_*` (SECURITY DEFINER).
-- جداول الويكي `wiki_pages` و`wiki_page_versions` و`wiki_page_sites`: سحب INSERT وUPDATE وDELETE وTRUNCATE من pmis_app (الكتابة فقط عبر دوال `wiki_*`)؛ يبقى SELECT لأن قائمة الصفحات تقرأ الجدول مباشرة.
-- توسيع جناح أمان قاعدة البيانات: حالتا RL-INV-01 وRL-INV-02 تسردان جداول التكاملات الواردة كجداول مغلقة بلا RLS وبلا منحة، وحالتان جديدتان RL-INV-08 (لا منحة إطلاقاً لـ pmis_app على جداول التكاملات الواردة) وRL-INV-09 (لا كتابة لـ pmis_app على جداول الويكي).
+- The inbound-integration tables `inbound_sources`, `inbound_keys` and `inbound_requests` have no RLS, and the general `GRANT ALL TABLES` grant in `app_grants.sql` was re-granting all of them to pmis_app; `REVOKE ALL` was added on them, so the absence of a grant is the protection, and access is only through the `inbound_*` and `admin_inbound_*` functions (SECURITY DEFINER).
+- The wiki tables `wiki_pages`, `wiki_page_versions` and `wiki_page_sites`: INSERT, UPDATE, DELETE and TRUNCATE revoked from pmis_app (writing only through the `wiki_*` functions); SELECT remains because the pages list reads the table directly.
+- Expanding the database security suite: cases RL-INV-01 and RL-INV-02 list the inbound-integration tables as closed tables with no RLS and no grant, and two new cases RL-INV-08 (no grant at all for pmis_app on the inbound-integration tables) and RL-INV-09 (no writing for pmis_app on the wiki tables).

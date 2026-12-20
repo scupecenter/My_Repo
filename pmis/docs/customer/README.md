@@ -1,44 +1,43 @@
-# وثائق العميل | Customer Documents
+# Customer Documents
 
-المنظومة منصة إدارة مشاريع المؤسسة، أي Enterprise Project Management (EPM)، تجمع حوكمة PMO وتنفيذ مشاريع PMIS لتسليم الاتصالات. The product is an Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery.
+The product is an Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery.
 
-> النظام مبني: التطبيق (واجهة وخادم وقاعدة بيانات) موجود في المستودع، وسجل ما بُني هو `CHANGELOG.md` و`HANDOVER.md`. بعض الصور في الوثائق الأقدم مأخوذة من النموذج الأولي ببيانات تجريبية مصطنعة.
 > The application (web, API and database) is built. `CHANGELOG.md` and `HANDOVER.md` are the record of what exists. Some screens in the older documents come from the prototype with synthetic data.
 
-## المتاح الآن | Available now
+## Available now
 
-| الملف | الوصف | Description |
-|---|---|---|
-| [01-system-overview.md](01-system-overview.md) | وثيقة وصف النظام | System overview: scope, roles, workflow, visibility, registers, documents, sign-in, configuration, NFRs, rollout |
-| [02-change-log-for-customer.md](02-change-log-for-customer.md) | سجل التعديلات للعميل (منذ 2026-10-24) | Customer change log grouped by topic, with decision codes |
-| [05-training-ar.md](05-training-ar.md) | مادة التدريب | Arabic training material per role |
-| [06-admin-guide-ar.md](06-admin-guide-ar.md) | دليل مدير النظام | Arabic administrator guide |
-| [03-architecture-and-data.md](03-architecture-and-data.md) | البنية ومخطط البيانات | Architecture, authentication, authorization/RLS, data entities, audit, backups, integrations, IT needs |
-| [05-field-mode.md](05-field-mode.md) | وضع الميدان (دون اتصال)، المرحلة 1 | Field mode (offline), phase 1: what is stored, the queue, sync and conflict rules |
-| [09-handover-open-items-warning.md](09-handover-open-items-warning.md) | تحذير البنود المفتوحة عند تسليم الجاهزية | Readiness handover: open items warning |
-| [07-reorder-limits-and-supplier-returns.md](07-reorder-limits-and-supplier-returns.md) | حدود إعادة الطلب ومرتجعات الموردين | Reorder limits and supplier returns (tracking only, no stock effect) |
-| [06-site-map-tiles.md](06-site-map-tiles.md) | خريطة المواقع على بلاطات من خادمك | Site map on map tiles served from your own server (off by default) |
-| [08-workflow-studio-lists.md](08-workflow-studio-lists.md) | استوديو مسار العمل: القوائم والتعديل داخل الجدول | Workflow Studio: lists and editing in the table |
-| [display-extras.md](display-extras.md) | مفاتيح الميزات الصغيرة لكل جهاز | Small display features (copy link, chart download, last updated, due dates in words, totals row, private notes) and where to switch them |
-| [04-export-all-registers.md](04-export-all-registers.md) | تنزيل كل السجلات | Downloading every register (EN / AR) |
-| [05-upload-policy.md](05-upload-policy.md) | سياسة الرفع لاستيراد الماستر | Upload policy for the Master import (EN / AR) |
-| [compare-sites.md](compare-sites.md) | مقارنة موقعين | Compare two sites |
-| [file-limits.md](file-limits.md) | حدود الملفات والتصدير | Files and exports limits |
-| [schedules.md](schedules.md) | الجداول الزمنية | Schedules |
-| [stage-times.md](stage-times.md) | الوقت في المرحلة | Time in stage |
-| [10-installation-and-setup.md](10-installation-and-setup.md) | التركيب والإعداد | Installation and setup (on-prem) |
-| [11-backup-restore-and-audit.md](11-backup-restore-and-audit.md) | النسخ الاحتياطي والاستعادة والتدقيق | Backup, restore and audit |
-| [12-support-sla-and-training.md](12-support-sla-and-training.md) | الدعم وSLA والتدريب | Support, SLA and training |
+| File | Description |
+|---|---|
+| [01-system-overview.md](01-system-overview.md) | System overview: scope, roles, workflow, visibility, registers, documents, sign-in, configuration, NFRs, rollout |
+| [02-change-log-for-customer.md](02-change-log-for-customer.md) | Customer change log grouped by topic, with decision codes |
+| [05-training-ar.md](05-training-ar.md) | Arabic training material per role |
+| [06-admin-guide-ar.md](06-admin-guide-ar.md) | Arabic administrator guide |
+| [03-architecture-and-data.md](03-architecture-and-data.md) | Architecture, authentication, authorization/RLS, data entities, audit, backups, integrations, IT needs |
+| [05-field-mode.md](05-field-mode.md) | Field mode (offline), phase 1: what is stored, the queue, sync and conflict rules |
+| [09-handover-open-items-warning.md](09-handover-open-items-warning.md) | Readiness handover: open items warning |
+| [07-reorder-limits-and-supplier-returns.md](07-reorder-limits-and-supplier-returns.md) | Reorder limits and supplier returns (tracking only, no stock effect) |
+| [06-site-map-tiles.md](06-site-map-tiles.md) | Site map on map tiles served from your own server (off by default) |
+| [08-workflow-studio-lists.md](08-workflow-studio-lists.md) | Workflow Studio: lists and editing in the table |
+| [display-extras.md](display-extras.md) | Small display features (copy link, chart download, last updated, due dates in words, totals row, private notes) and where to switch them |
+| [04-export-all-registers.md](04-export-all-registers.md) | Downloading every register |
+| [05-upload-policy.md](05-upload-policy.md) | Upload policy for the Master import |
+| [compare-sites.md](compare-sites.md) | Compare two sites |
+| [file-limits.md](file-limits.md) | Files and exports limits |
+| [schedules.md](schedules.md) | Schedules |
+| [stage-times.md](stage-times.md) | Time in stage |
+| [10-installation-and-setup.md](10-installation-and-setup.md) | Installation and setup (on-prem) |
+| [11-backup-restore-and-audit.md](11-backup-restore-and-audit.md) | Backup, restore and audit |
+| [12-support-sla-and-training.md](12-support-sla-and-training.md) | Support, SLA and training |
 
-## وثائق مخططة لاحقاً | Planned later
+## Planned later
 
-| الوثيقة | التوقيت | Document | When |
-|---|---|---|---|
-| دليل المستخدم لكل دور | بعد P2 | User manual per role | after P2 |
-| مرجع الشيفرة للمطوّرين (يُولَّد من الشيفرة) | من P1 | Developer code reference (generated from code) | from P1 |
-| دليل التشغيل (Runbook) | P3 | Operations runbook | P3 |
+| Document | When |
+|---|---|
+| User manual per role | after P2 |
+| Developer code reference (generated from code) | from P1 |
+| Operations runbook | P3 |
 
-المصادر: `owner-answers-2026-11-04.md`، `CHANGELOG.md`، `docs/adr/`، `docs/spec/`، `db/erd.md`، `contracts/openapi.yaml`، `HANDOVER.md`. الإضافات المقترحة غير المؤكدة مكتوبة فيها «يُؤكَّد لاحقاً».
+Sources: `owner-answers-2026-11-04.md`, `CHANGELOG.md`, `docs/adr/`, `docs/spec/`, `db/erd.md`, `contracts/openapi.yaml`, `HANDOVER.md`. Unconfirmed proposed additions are marked "to be confirmed later" in them.
 | [link-triggers.md](link-triggers.md) | A register change proposes a new version of a linked record, applied by its holder |
 | [approver-standin-prompt.md](approver-standin-prompt.md) | A note on Approvals asking to name a stand-in when approvals are waiting |
 | [acquisition-site-location.md](acquisition-site-location.md) | Proposing a site location from the selected acquisition candidate |

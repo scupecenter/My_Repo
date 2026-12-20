@@ -1,5 +1,5 @@
-## 2026-12-07: بصمة SHA-256 لكل ترحيل يطبّقه المثبّت
-**إضافة**
-- المثبّت يسجّل بصمة SHA-256 لملف كل ترحيل يطبّقه بجانب سجلّ اسمه (جدول `pmis_admin.sham_migration_checksums` بجانب `pmis_admin.migrations`، ودور التطبيق لا يقرأ أيًّا منهما). في كل تشغيل لاحق يعيد حساب البصمة ويقارنها قبل تطبيق أي جديد: تطابق يمرّ بصمت، واختلاف يوقف التثبيت برسالة واضحة تعرض البصمتين دون أن يتغيّر شيء، والترحيل المسجّل بلا بصمة محفوظة يحصل عليها مرة واحدة في أول تشغيل مع سطر في السجلّ (الثقة عند أول استخدام). ترحيل لم يعد ملفه ضمن الشجرة لا يمكن إعادة حسابه فيُتخطّى.
-- أمر تحقق فقط `verify-migration-checksums.sh` يقارن ويُبلغ دون أن يكتب شيئًا (خروج 1 عند اختلاف، وخروج 2 عند بصمات لم تُسجّل بعد).
-- اختبار `test-migration-checksums.sh` يغطي التسجيل الأول والتطابق والإيقاف عند تغيّر ملف وتخطّي ترحيل غير مشحون ووضع التحقق فقط، على ملفات مؤقتة دون تثبيت ولا تطبيق. لا ترحيل قاعدة بيانات ولا جدول عام ولا صلاحية ولا إعداد في هذا الطلب.
+## 2026-12-07: A SHA-256 fingerprint for every migration the installer applies
+**Added**
+- The installer records the SHA-256 fingerprint of the file of every migration it applies next to its name record (the table `pmis_admin.sham_migration_checksums` next to `pmis_admin.migrations`, and the application role reads neither). On every later run it recomputes the fingerprint and compares it before applying anything new: a match passes silently, a difference stops the installation with a clear message showing both fingerprints without anything changing, and a recorded migration with no stored fingerprint receives one once on the first run with a line in the log (trust on first use). A migration whose file is no longer in the tree cannot be recomputed, so it is skipped.
+- A verify-only command `verify-migration-checksums.sh` compares and reports without writing anything (exit 1 on a difference, and exit 2 on fingerprints not yet recorded).
+- The test `test-migration-checksums.sh` covers first recording, matching, stopping when a file changes, skipping an unshipped migration and verify-only mode, on temporary files with no installation or application. No database migration, public table, permission or setting in this PR.

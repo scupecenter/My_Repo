@@ -1,1 +1,1 @@
-- تنظيم مكتبة التقارير: مجلدات هرمية ووسوم من سجل موحد مع بحث وتصفية وقوائم «الأخيرة» و«المفضلة» واقتراح وسوم، وإدارة المجلدات والوسوم (إنشاء وإعادة تسمية ودمج وحذف) بصلاحية منفصلة وتدقيق كامل (الترحيل 10260).
+- Organising the report library: hierarchical folders and tags from a unified register with search, filtering, "Recent" and "Favourites" lists and tag suggestions, and folder and tag management (create, rename, merge and delete) with a separate permission and full audit (migration 10260).

@@ -1,5 +1,5 @@
-## نطاق الرؤية للمشاريع (P-M11، جانب أمن الصفوف)
+## Project visibility scope (P-M11, row-security side)
 
-### أمان
-- سياسة قراءة جدول `projects` صارت مقيّدة: يرى المشروع أعضاؤه ومدير النظام فقط، بدل السماح لكل مستخدم مسجّل.
-- سحب صلاحيات الكتابة المباشرة على `projects` و`project_members` من دور التطبيق `pmis_app` في `app_grants.sql`. محدّد المشاريع والمبدّل وتجميع المحفظة تقرأ عبر دوال SECURITY DEFINER فلا يتغيّر شيء على المستخدم.
+### Security
+- The read policy of the `projects` table is now restricted: only its members and the system admin see the project, instead of allowing every signed-in user.
+- Direct write rights on `projects` and `project_members` were withdrawn from the application role `pmis_app` in `app_grants.sql`. The project picker, the switcher, and portfolio aggregation read through SECURITY DEFINER functions, so nothing changes for the user.

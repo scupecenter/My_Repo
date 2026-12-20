@@ -1,4 +1,4 @@
 ## Faster first load of the web app
 
-### تعديل
-- كل صفحة داخل النظام تُحمّل الآن عند فتحها أول مرة بدلاً من تحميلها مع بداية التطبيق، فيصبح فتح التطبيق وتسجيل الدخول أسرع، دون أي تغيير في الشاشات أو السلوك.
+### Changed
+- Every page inside the system now loads when first opened instead of loading with the application start, so opening the application and signing in are faster, with no change to screens or behaviour.

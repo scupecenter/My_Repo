@@ -1,5 +1,5 @@
-## 2026-11-29 (UX-2): فرز صندوق الوارد
+## 2026-11-29 (UX-2): inbox triage
 
-**إضافة**
-- في صندوق الوارد أزرار «تم» و«لاحقًا»، وتجميع حسب السجل أو النوع، وشريط إجراءات جماعية، واختصارات لوحة المفاتيح (D وL وU وX وJ وK)؛ وتعمل J وK وX كذلك في الموافقات وعملي. تُضبط الاختصارات ووجهة «لاحقًا» والتجميع الافتراضي من الإعدادات > الشاشات > الواجهة. لا تغيير في الصلاحيات.
-- يُطلب تأكيد قبل أي إجراء جماعي على عدد من العناصر يفوق الحد المضبوط في الإعدادات (٢٠ افتراضيًا) في صندوق الوارد والموافقات. لا تغيير في الصلاحيات.
+**Addition**
+- In the Inbox, "Done" and "Later" buttons, grouping by record or kind, a bulk-actions bar, and keyboard shortcuts (D, L, U, X, J and K); and J, K and X also work in Approvals and My Work. Shortcuts, the "Later" destination and default grouping are set from Settings > Screens > Interface. No change to permissions.
+- Confirmation is asked before any bulk action on more items than the limit set in Settings (20 by default) in the Inbox and Approvals. No change to permissions.

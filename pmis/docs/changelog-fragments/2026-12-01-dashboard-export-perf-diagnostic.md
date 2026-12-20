@@ -1,5 +1,5 @@
-## 2026-12-01 (تعديل): قياس تشخيصي لزمن تصدير لوحة المعلومات
-**تعديل**
-- أضفنا اختباراً تشخيصياً فقط في اختبار الأداء، يسجّل أزمنة أجزاء التصدير (الحساب الواحد، الثلاثة معاً، بناء الملف) وخطط الاستعلامات داخل `dash_overview`.
-- بلا أي تغيير في السلوك أو الصلاحيات أو الحد الزمني (2000 مللي ثانية)، وبلا تغيير في الشيفرة الإنتاجية.
-- الهدف معرفة سبب تجاوز التصدير للحد على بيانات 1000 موقع قبل إصلاحه في طلب منفصل.
+## 2026-12-01 (changed): Diagnostic timing measurement for dashboard export
+**Changed**
+- We added a diagnostic-only test in the performance test, recording the export part times (the single calculation, the three together, file building) and the query plans inside `dash_overview`.
+- With no change to behaviour, permissions or the time limit (2000 milliseconds), and no change to production code.
+- The aim is knowing why the export exceeds the limit on 1000-site data before fixing it in a separate request.
