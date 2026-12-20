@@ -222,7 +222,6 @@ p = u.urlsplit(sys.stdin.read().strip()); print(p.port or 5432, p.path.lstrip("/
   fi
   PREV_LOG_HMAC_KEY=$(sed -n 's/^LOG_HMAC_KEY=//p' "$SYSTEM_ENV_FILE")
   PREV_TOTP_ENC_KEY=$(sed -n 's/^TOTP_ENC_KEY=//p' "$SYSTEM_ENV_FILE")
-  PREV_INTEGRATION_ENC_KEY=$(sed -n 's/^INTEGRATION_ENC_KEY=//p' "$SYSTEM_ENV_FILE")
   PREV_PMIS_CONTEXT_KEY=$(sed -n 's/^PMIS_CONTEXT_KEY=//p' "$SYSTEM_ENV_FILE")
   PREV_FILE_ENC_KEY=$(sed -n 's/^FILE_ENC_KEY=//p' "$SYSTEM_ENV_FILE")
   PREV_API_PORT=${PREV_API_PORT:-$(sed -n 's/^PORT=//p' "$SYSTEM_ENV_FILE")}
@@ -531,56 +530,9 @@ if (( DB_EXISTED )) && [[ ${SHAM_SKIP_PRE_UPDATE_BACKUP:-0} != 1 ]]; then
 fi
 
 say "Applying migrations"
-# Official migration order is lexicographic (byte order), decided 2026-12-14:
-# pin collation so the folder glob below sorts exactly like CI's LC_ALL=C sort
-# and the API test setup, on any server locale. Numbers are reservations, not
-# a dependency order; migrations guard references to later-sorting objects.
-export LC_COLLATE=C
-# Applied migrations are recorded in <tracking schema>.migrations (outside the public schema, so the app role cannot see it).
-# The tracking schema is sham_admin when it exists, else pmis_admin.
-# It is looked up again for every migration, because the schema in use may differ after a migration runs. A schema is only created when neither exists.
-track_schema() {
-  if [[ $(psql_su -d "$DB_NAME" -c "SELECT to_regclass('sham_admin.migrations') IS NOT NULL") == t ]]; then echo sham_admin; else echo pmis_admin; fi
-}
-if [[ $(psql_su -d "$DB_NAME" -c "SELECT to_regnamespace('sham_admin') IS NULL AND to_regnamespace('pmis_admin') IS NULL") == t ]]; then
-  psql_su -d "$DB_NAME" -c "CREATE SCHEMA pmis_admin"
-fi
-TRACK=$(psql_su -d "$DB_NAME" -c "SELECT CASE WHEN to_regnamespace('sham_admin') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END")
-psql_su -d "$DB_NAME" -c "CREATE TABLE IF NOT EXISTS $TRACK.migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
-sham_ensure_table
-RECORDED=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM $(track_schema).migrations")
-HAS_USERS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'")
-if (( RECORDED == 0 && HAS_USERS == 1 )); then
-  echo "   Adopting the existing database: migrations up to $LEGACY_LAST were applied by the first installer."
-  for d in "$MIGRATIONS_DIR"/[0-9]*/; do
-    n=$(basename "$d"); [[ $n > $LEGACY_LAST ]] && break
-    psql_su -d "$DB_NAME" -c "INSERT INTO $(track_schema).migrations (name) VALUES ('$n') ON CONFLICT DO NOTHING"
-  done
-fi
-SHAM_BACKFILL=1 sham_verify
-# pgvector preflight (migration 9735): stop before applying anything when the
-# semantic-index migration is present but the extension is not available on
-# this server, naming the remedy. The migration itself carries the same guard.
-if [[ -d "$MIGRATIONS_DIR/9735_ai_semantic_index" ]] \
-   && [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pg_available_extensions WHERE name = 'vector'") != 1 ]]; then
-  die "Migration 9735_ai_semantic_index requires the pgvector extension, which is not available on this PostgreSQL server. Install it first (Debian/Ubuntu: postgresql-16-pgvector; Docker: pgvector/pgvector:pg16), then re-run. No migration was applied in this run."
-fi
-APPLIED=0
-APPLIED_NAMES=()
-for d in "$MIGRATIONS_DIR"/[0-9]*/; do
-  n=$(basename "$d")
-  [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM $(track_schema).migrations WHERE name = '$n'") == 1 ]] && continue
-  echo "   $n"
-  # Each migration, its name record and its checksum commit together, or none of them does. Both go to whichever tracking schema exists after the
-  # migration ran, so the inserts are built at run time instead of naming a fixed schema.
-  sum=$(sham_sha "$d/migration.sql")
-  { echo "BEGIN;"; cat "$d/migration.sql"; echo
-    echo "DO \$rec\$ DECLARE s text; BEGIN SELECT CASE WHEN to_regclass('sham_admin.migrations') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END INTO s; EXECUTE format('INSERT INTO %s.migrations (name) VALUES (%L)', s, '$n'); EXECUTE format('INSERT INTO %s.sham_migration_checksums (name, sha256, source) VALUES (%L, %L, ''apply'') ON CONFLICT (name) DO NOTHING', s, '$n', '$sum'); END \$rec\$;"
-    echo "COMMIT;"; } | psql_su -d "$DB_NAME" >/dev/null
-  APPLIED=$((APPLIED + 1))
-  APPLIED_NAMES+=("$n")
-done
-(( APPLIED )) || echo "   Nothing new."
+# shellcheck source=lib-migrate.sh
+. "$SCRIPT_DIR/lib-migrate.sh"
+sham_apply_migrations
 # The level of the schema, kept as a database setting: GET /health compares it with the newest migration shipped with the code.
 # The level is the last migration in the official lexicographic order (every
 # numeric folder, not only 0* ones: a leading-0 glob froze the level at 0995).
@@ -614,7 +566,7 @@ say "Building the API"
 id -u "$SERVICE_USER" >/dev/null 2>&1 || useradd --system --home-dir $SYSTEM_OPT_DIR --shell /usr/sbin/nologin "$SERVICE_USER"
 cd "$API_SRC"
 npm ci --no-audit --no-fund
-npx --no-install prisma generate >/dev/null
+npx prisma generate >/dev/null
 npm run build
 # 2026-11-10 (owner report): with a strict root umask (077) "install -d" made $SYSTEM_STATE_DIR 0700 root, so the API (the service user) could not
 # reach the document store below it (EACCES on mkdir). A service folder is created with umask 022, its own parent of the GSDN Workspace data root is
@@ -715,21 +667,16 @@ DB_URL_PW=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.s
 LOG_HMAC_KEY=${PREV_LOG_HMAC_KEY:-$(openssl rand -hex 32)}
 # Two-factor secrets are encrypted with this key (32 bytes). An update keeps the existing one and creates it for an installation that lacks it. Never regenerate a key that is in use: every enrolled user would have to enrol again.
 TOTP_ENC_KEY=${PREV_TOTP_ENC_KEY:-$(openssl rand -hex 32)}
-# External-integration secrets (SCIM/esign/ERP/Jira/release/teams) have their own key, never the TOTP key (TEST2-09).
-# Kept on update; an installation that lacks it gets a fresh one here and still reads its older rows through the
-# service fallback (derived key, then the pre-fix TOTP key), while every new save uses this dedicated key.
-INTEGRATION_ENC_KEY=${PREV_INTEGRATION_ENC_KEY:-$(openssl rand -hex 32)}
 # Stored files are encrypted with this key (32 bytes, ADR 0008 amendment). Kept on update; never regenerate a key in use (the stored files
 # could not be read). Settings of the optional steps (virus scan, key id, old keys) and the template upload limits are kept
 # from the previous file as they are.
 FILE_ENC_KEY=${PREV_FILE_ENC_KEY:-$(openssl rand -hex 32)}
-KEEP_LINES=$( [[ -r $SYSTEM_ENV_FILE ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|SHAM_IMPORT_MAX_BYTES|SHAM_IMPORT_MAX_ROWS|SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES|PDF_CHROMIUM_PATH|PDF_CHROMIUM_NO_SANDBOX)=' "$SYSTEM_ENV_FILE" || true )
+KEEP_LINES=$( [[ -r $SYSTEM_ENV_FILE ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|SHAM_IMPORT_MAX_BYTES|SHAM_IMPORT_MAX_ROWS|SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES)=' "$SYSTEM_ENV_FILE" || true )
 grep -q '^FILE_ENC_KEY_ID=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
 }FILE_ENC_KEY_ID=k1"
-# The PDF Chromium sandbox stays on unless the operator explicitly set PDF_CHROMIUM_NO_SANDBOX=1 in $SYSTEM_ENV_FILE_NAME
-# (only for a host that runs the API as root); the explicit choice above is kept, the default is written as 0.
-grep -q '^PDF_CHROMIUM_NO_SANDBOX=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
-}PDF_CHROMIUM_NO_SANDBOX=0"
+# DIRECT-ACT-48: the PDF engine activation (enabled, Chromium path, sandbox switch) is the
+# pmo_exports screen setting in Settings > PMO export, never the server environment. The old
+# PDF environment lines are not kept above, so an update drops them from the env file.
 # Outbound mail (owner answer Q167, migration 0055) and the integrity anchors (Q171). The SMTP lines are filled by IT on the server and are kept as
 # they are on every update; a first install writes them empty (mail off: GSDN Workspace records what it would have sent). See tools/install/README.md.
 MAIL_LINES=$( [[ -r $SYSTEM_ENV_FILE ]] && grep -E '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_FROM|SMTP_TLS|SMTP_TLS_REJECT_UNAUTHORIZED|SMTP_CA_FILE|SMTP_ALLOW_PLAIN_AUTH|SMTP_TIMEOUT_MS|SMTP_HELO_NAME|APP_BASE_URL)=' "$SYSTEM_ENV_FILE" || true )
@@ -765,7 +712,6 @@ COOKIE_SECURE=true
 DATABASE_URL=postgresql://sham_app:$DB_URL_PW@127.0.0.1:$DB_PORT/$DB_NAME
 LOG_HMAC_KEY=$LOG_HMAC_KEY
 TOTP_ENC_KEY=$TOTP_ENC_KEY
-INTEGRATION_ENC_KEY=$INTEGRATION_ENC_KEY
 FILE_ENC_KEY=$FILE_ENC_KEY
 PMIS_CONTEXT_KEY=$PMIS_CONTEXT_KEY
 $KEEP_LINES
@@ -894,12 +840,9 @@ say "Configuring nginx"
 # SEC-3: Content-Security-Policy (mode resolved above, before install.conf is written). Style elements may only
 # come from this server (style-src-elem); inline style attributes stay allowed (style-src-attr) because React
 # sets dynamic widths and colours as style attributes and a nonce or hash cannot cover those.
-CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
-case $CSP_MODE in
-  report-only) CSP_DIRECTIVE="add_header Content-Security-Policy-Report-Only \"$CSP_POLICY\" always;" ;;
-  enforce)     CSP_DIRECTIVE="add_header Content-Security-Policy \"$CSP_POLICY\" always;" ;;
-  off)         CSP_DIRECTIVE='' ;;
-esac
+# shellcheck source=lib-csp.sh
+. "$SCRIPT_DIR/lib-csp.sh"
+CSP_DIRECTIVE=$(csp_directive "$CSP_MODE")
 if (( HTTPS_PORT == 443 )); then REDIRECT_HOST='$host'; else REDIRECT_HOST="\$host:$HTTPS_PORT"; fi
 # S-4: OCSP stapling asks the CA for the revocation proof and hands it to the client; only for a public CA (Let's Encrypt).
 # A private or self-signed certificate has no public responder, so stapling stays off there. The resolver is systemd-resolved,
@@ -918,7 +861,7 @@ fi
 SITE_BEFORE=$(mktemp)
 if [[ -f $SITE ]]; then cp -f "$SITE" "$SITE_BEFORE"; else rm -f "$SITE_BEFORE"; fi
 render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" HTTPS_PORT="$HTTPS_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
-  REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_PORT="$API_PORT" \
+  REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_HOST=127.0.0.1 API_PORT="$API_PORT" \
   CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" SYSTEM_NGINX_SSL_CACHE="$SYSTEM_NGINX_SSL_CACHE" SYSTEM_NGINX_API_ZONE="$SYSTEM_NGINX_API_ZONE" SYSTEM_NGINX_AUTH_ZONE="$SYSTEM_NGINX_AUTH_ZONE" SYSTEM_NGINX_CONN_ZONE="$SYSTEM_NGINX_CONN_ZONE" || die "Could not write the nginx site."
 # S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
 # The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
@@ -1022,7 +965,6 @@ data and every user signs up for two-factor again. The values are in $SYSTEM_ENV
   - FILE_ENC_KEY        encrypts the uploaded documents (keep FILE_ENC_KEY_ID and FILE_ENC_OLD_KEYS with it)
   - LOG_HMAC_KEY        masks identifiers in the security log
   - TOTP_ENC_KEY        encrypts the two-factor secrets
-  - INTEGRATION_ENC_KEY encrypts the external-integration secrets
   - PMIS_CONTEXT_KEY    signs each database session
 When install-db-backup.sh ran, also copy the backup cipher keys in /etc/pgbackrest/conf.d/secret.conf; a backup
 cannot be read without them.

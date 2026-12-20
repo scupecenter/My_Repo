@@ -85,7 +85,6 @@ export function GoalsSettings() {
       </p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[860px] text-sm">
-          <caption className="sr-only">{t('goals.settings_title')}</caption>
           <thead>
             <tr className="text-mute">
               <th className="py-1 text-start">{t("goals.name_en")}</th>

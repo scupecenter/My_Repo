@@ -1,6 +1,6 @@
 # Alerts strip on the Project Status page (FINAL-D3, places, part 2)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/pages/DashboardAlertsStrip.test.tsx`, `apps/web/src/pages/DashboardAlertsStrip.tsx`.
 
 Approved text (decGDASH item 3): one alerts strip over expiries, failed jobs and link health, on all dashboard tabs and every register. Main has it above the PMO, CW and TE tabs (#1248, #1266), and the Project Status section is part of the dashboard page, so it already shows there. The one separate Project Status page is the manual items page (`/dashboard/manual-items`).
 

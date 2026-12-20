@@ -4,6 +4,8 @@ The product is one Enterprise Project Management (EPM) system for telecom projec
 
 The living C4 model is [`pmis/docs/architecture/c4/workspace.dsl`](pmis/docs/architecture/c4/workspace.dsl) (Structurizr), checked continuously in CI against `pmis/tools/quality/structurizr/inventory.json`; see [`pmis/docs/architecture/c4/README.md`](pmis/docs/architecture/c4/README.md). Where this page and the measured inventory disagree, the inventory and the code win and this page is corrected in the same carrier.
 
+Two diagrams, never mixed: [`pmis/docs/architecture/merged-system.md`](pmis/docs/architecture/merged-system.md) is the official diagram of the merged system on `main` only, generated from the C4 export; [`pmis/docs/architecture/full-system.md`](pmis/docs/architecture/full-system.md) shows the whole system merged + unmerged with every component tagged merged or open with its carrier PR. Both, and the foreign-key appendix of [`pmis/docs/reference/relations-map.md`](pmis/docs/reference/relations-map.md) generated from the current migrations, are regenerated and checked by CI on every push to `main` (every merge) and fail on drift (`architecture-diagrams` workflow, generator `pmis/tools/quality/architecture/generate-diagrams.mjs`).
+
 ## 1. The system in one picture
 
 ```mermaid
@@ -57,20 +59,17 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API modules under `pmis/apps/api/src` are grouped below by area. The table lists every one of the 128 tracked module folders (the inventory the architecture-docs gate checks, `pmis/tools/quality/api-folders.json`); `generated/` beside them is build output, ignored by git, and not a module.
+The API modules under `pmis/apps/api/src` are grouped below by area.
 
 | Group | Modules |
 |---|---|
 | Identity and access | `auth`, `users`, `roles`, `permissions`, `matrix`, `access`, `delegations`, `groups`, `departments`, `assignments`, `invitations`, `regions`, `security`, `presence` |
-| Sites and the workflow | `sites`, `site-master`, `workflow`, `sla`, `calendar`, `scenario`, `reassignment`, `qc`, `master-import`, `acceptance`, `capacity`, `field-forms`, `gis`, `maps`, `rollout-plan`, `schedules`, `time`, `weather` |
-| Registers and data | `registers`, `custom-registers`, `custom-fields`, `contractors`, `staff-registry`, `warehouse`, `issues`, `finance-hub`, `data-hub`, `data-quality`, `templates`, `search`, `views`, `kanban`, `entity-locks`, `excel`, `file-limits`, `imports`, `intake`, `labels`, `record-templates`, `relations`, `template-engine` |
-| Documents and media | `documents`, `library`, `media`, `exports`, `knowledge`, `knowledge-base`, `pdf`, `wiki` |
-| Work and collaboration | `daily-plan`, `follow`, `status-updates`, `messages`, `announcements`, `notifications`, `push`, `mail`, `attendance`, `comments`, `mailbox`, `meeting-carry`, `meetings`, `voice` |
-| Dashboards and insight | `dashboard`, `insights`, `me`, `bi`, `board-pack`, `portfolio-insight`, `reports` |
-| PMO and portfolios | `pmo`, `pmo-allocation`, `pmo-baseline`, `pmo-benefits`, `pmo-demand`, `pmo-exports`, `pmo-features`, `pmo-foundation`, `pmo-governance`, `pmo-integration`, `pmo-path`, `pmo-predictive`, `pmo-reports`, `pmo-risk`, `pmo-wbs`, `pmo-wbs21`, `pmo14`, `portfolios` |
-| AI and Ask | `ai`, `ai-design48`, `ai-governance52`, `ai-qal22`, `ask` |
-| Connect and integrations | `connect-advanced`, `connect-ask`, `connect-mobile`, `integrations` |
-| Engines and platform | `settings`, `logs`, `jobs`, `ops`, `config`, `db`, `common`, `advanced-ops`, `approvals-engine`, `automation-ops`, `contract-lifecycle`, `engines`, `engines-hub`, `health`, `perf`, `platform`, `sales-readiness` |
+| Sites and the workflow | `sites`, `site-master`, `workflow`, `sla`, `calendar`, `scenario`, `reassignment`, `qc`, `master-import` |
+| Registers and data | `registers`, `custom-registers`, `custom-fields`, `contractors`, `staff-registry`, `warehouse`, `issues`, `finance-hub`, `data-hub`, `data-quality`, `templates`, `search`, `views`, `kanban` |
+| Documents and media | `documents`, `library`, `media`, `exports` |
+| Work and collaboration | `daily-plan`, `follow`, `status-updates`, `messages`, `announcements`, `notifications`, `push`, `mail` |
+| Dashboards and insight | `dashboard`, `insights`, `me` |
+| Platform | `settings`, `logs`, `jobs`, `ops`, `config`, `db`, `common` |
 
 Each module has its endpoints in the contract, its tests in `pmis/apps/api/test` and, where it has a screen, its page in `pmis/apps/web/src/pages`.
 
@@ -116,21 +115,21 @@ flowchart TB
 
 The [CI workflow](.github/workflows/ci.yml) covers API typecheck, lint, build and tests on PostgreSQL 16; web typecheck, lint, unit tests, build and Playwright end-to-end; OpenAPI lint; row-level security coverage; and installer script checks. The Changed areas job can skip API or Web on a pull request when its changes do not need those jobs. The [security workflow](.github/workflows/security.yml) scans secrets, code, dependencies and infrastructure.
 
-The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.md#ci). RLS coverage runs independently of those branch requirements. See [`pmis/infra/README.md`](pmis/infra/README.md) and [ADR 0018](pmis/docs/adr/0018-delivery-process.md) for the delivery process.
+The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.md#ci). RLS coverage is one of those required branch checks. See [`pmis/infra/README.md`](pmis/infra/README.md) and [ADR 0018](pmis/docs/adr/0018-delivery-process.md) for the delivery process.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 964, "mirrors": 963, "models": 236, "enums": 35, "paths": 2077, "operations": 2605, "apiDirs": 128, "webPages": 444, "apiTests": 799, "webTests": 684} -->
-| Fact | Value on 2026-12-16 | Recount |
+<!-- architecture-snapshot: {"migrations": 1004, "mirrors": 1003, "models": 237, "enums": 35, "paths": 2127, "operations": 2674, "apiDirs": 129, "webPages": 454, "apiTests": 822, "webTests": 693} -->
+| Fact | Value on 2026-12-20 | Recount |
 |---|---|---|
-| Prisma migrations | 964 folders, highest `12309` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 963 files, highest `12309` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
-| Prisma models and enums | 236 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2077 and 2605 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 128 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 444 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 799 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 684 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| Prisma migrations | 1004 folders, highest `99989` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1003 files, highest `99989` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma models and enums | 237 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
+| API paths and operations | 2127 and 2674 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API module folders | 129 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| Web pages | 454 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 822 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 693 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);

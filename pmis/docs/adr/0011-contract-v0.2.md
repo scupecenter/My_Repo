@@ -2,7 +2,7 @@
 
 - Status: Proposed. Needs a read-through by the developer and the product owner's answers to the open points below.
 - Related: `contracts/openapi.yaml` 0.2.1; ADR 0001 §6 (contract versioning), 0002 §9b, 0003, 0004, 0005, 0007, 0009, 0010; `docs/spec/staff-registry.md`; owner-answers-2026-11-04.md decisions B9, B11, B12, B12b.
-- Update archived 2026-12-18: the dated snapshot bullet that stood here was re-checked for the artifacts it names against main and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); the decision above stands as written.
+- Update 2026-12-04 (checked against main): superseded as a version label: the contract has moved far past 0.2 (`contracts/openapi.yaml` is at 0.15.x). Keep this record for the decisions it made; the file `contracts/openapi.yaml` is the current contract.
 - Related: `contracts/openapi.yaml` 0.2.1; ADR 0001 §6 (contract versioning), 0002 §9b, 0003, 0004, 0005, 0007, 0009, 0010; `docs/spec/staff-registry.md`; owner-answers-2026-11-04.md decisions B9, B11, B12, B12b.
 
 ## Context

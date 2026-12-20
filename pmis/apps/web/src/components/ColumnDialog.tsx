@@ -67,7 +67,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const isList = type === 'list' || type === 'multi_list';
   const secName = (s: RegisterSection) => (i18n.language === 'ar' && s.name_ar) || s.name_en;
   const sameKind = (c: RegisterColumn, kinds: RegisterColumnType[]) => c.is_active && c.code !== column?.code && kinds.includes(c.type);
-  const pickA = useMemo(() => columns.filter((c) => sameKind(c, op === 'days_between' ? DATES : NUMERIC)), [columns, op, column]); // eslint-disable-line react-hooks/exhaustive-deps -- column pick keyed by columns/op/column; sameKind is a pure helper
+  const pickA = useMemo(() => columns.filter((c) => sameKind(c, op === 'days_between' ? DATES : NUMERIC)), [columns, op, column]); // eslint-disable-line react-hooks/exhaustive-deps
   const valueList = listValues.split(/[\n,;]/).map((x) => x.trim()).filter(Boolean);
   const finalCode = edit ? column!.code : (codeTouched ? code : codeFrom(label_en));
   const codeTaken = !edit && columns.some((c) => c.code === finalCode);

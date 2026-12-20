@@ -79,7 +79,7 @@ export function CapacitySettings() {
         <div className="space-y-2">
           {v.skills.map((s, i) => (
             <div key={i} className="grid gap-2 rounded-md border border-line p-2 sm:grid-cols-[1fr_1fr_1fr_auto]" data-testid={`capset-skill-${i}`}>
-              <input className="input" dir="ltr" maxLength={30} placeholder={t('capset.skill_code')} aria-label={t('capset.skill_code')} data-testid={`capset-skill-${i}-code`} aria-invalid={dupSkill || undefined} aria-describedby={dupSkill ? 'capset-dup-skill-error' : undefined} disabled={ro} value={s.code} onChange={(e) => setSkill(i, { code: e.target.value })} />
+              <input className="input" dir="ltr" maxLength={30} placeholder={t('capset.skill_code')} aria-label={t('capset.skill_code')} data-testid={`capset-skill-${i}-code`} disabled={ro} value={s.code} onChange={(e) => setSkill(i, { code: e.target.value })} />
               <input className="input" dir="ltr" maxLength={60} placeholder={t('capset.name_en')} aria-label={t('capset.name_en')} data-testid={`capset-skill-${i}-en`} disabled={ro} value={s.name_en} onChange={(e) => setSkill(i, { name_en: e.target.value })} />
               <input className="input" dir="rtl" maxLength={60} placeholder={t('capset.name_ar')} aria-label={t('capset.name_ar')} data-testid={`capset-skill-${i}-ar`} disabled={ro} value={s.name_ar} onChange={(e) => setSkill(i, { name_ar: e.target.value })} />
               <button type="button" className="btn btn-danger" disabled={ro} aria-label={t('capset.remove')} data-testid={`capset-skill-${i}-remove`}
@@ -87,7 +87,7 @@ export function CapacitySettings() {
             </div>
           ))}
         </div>
-        {dupSkill && <p className="mt-1 text-xs text-danger" role="alert" id="capset-dup-skill-error">{t('capset.dup_skill')}</p>}
+        {dupSkill && <p className="mt-1 text-xs text-danger" role="alert">{t('capset.dup_skill')}</p>}
         <button type="button" className="btn mt-2 gap-1" data-testid="capset-skill-add" disabled={ro || v.skills.length >= 30} onClick={() => patch({ skills: [...v.skills, { code: '', name_en: '', name_ar: '' }] })}><Plus size={15} aria-hidden />{t('capset.add_skill')}</button>
       </fieldset>
 

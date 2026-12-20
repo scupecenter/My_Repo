@@ -9,7 +9,6 @@ import { useMe } from '@/api/hooks';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { useRowIds } from '@/lib/rowIds';
 
 const TYPES: PmoType[] = ['supportive', 'controlling', 'directive', 'strategic'];
 const CODE = /^[a-z][a-z0-9_]{1,40}$/;
@@ -36,7 +35,6 @@ export function PmoDemandSettings() {
   const alloc = usePmoFundingScenario(allocId, !!allocId);
   const [type, setType] = useState<PmoType>('controlling');
   const [criteria, setCriteria] = useState<PmoScoringCriterion[]>([]);
-  const criterionIds = useRowIds(criteria.length);
   const [ceiling, setCeiling] = useState('');
   const [scName, setScName] = useState('');
   const [scLevel, setScLevel] = useState('');
@@ -140,14 +138,14 @@ export function PmoDemandSettings() {
           <p className="text-xs text-mute">{t('pmodem.ceiling_note')}</p>
           <div className="space-y-2">
             <span className="block text-sm font-semibold">{t('pmodem.criteria')} · {t('pmodem.weights_total', { total })}</span>
-            {!criteriaOk && <p role="alert" id="pmodem-weights-error" className="text-xs text-lateInk">{t('pmodem.weights_must_100')}</p>}
+            {!criteriaOk && <p role="alert" className="text-xs text-lateInk">{t('pmodem.weights_must_100')}</p>}
             {criteria.map((c, i) => (
-              <div key={criterionIds.ids[i]} className="grid grid-cols-2 gap-2 rounded border border-line p-2">
+              <div key={i} className="grid grid-cols-2 gap-2 rounded border border-line p-2">
                 <label className="block text-sm">{t('pmodem.criterion_code')}<input className="input w-full" value={c.code} onChange={(e) => setCriterion(i, { code: e.target.value })} data-testid={`pmodem-crit-code-${i}`} /></label>
-                <label className="block text-sm">{t('pmodem.weight')}<input className="input w-full" type="number" min={1} max={100} aria-invalid={!criteriaOk || undefined} aria-describedby={!criteriaOk ? 'pmodem-weights-error' : undefined} value={c.weight} onChange={(e) => setCriterion(i, { weight: num(e.target.value) })} data-testid={`pmodem-crit-weight-${i}`} /></label>
+                <label className="block text-sm">{t('pmodem.weight')}<input className="input w-full" type="number" min={1} max={100} value={c.weight} onChange={(e) => setCriterion(i, { weight: num(e.target.value) })} data-testid={`pmodem-crit-weight-${i}`} /></label>
                 <label className="block text-sm">{t('pmodem.label_en')}<input className="input w-full" value={c.label_en} onChange={(e) => setCriterion(i, { label_en: e.target.value })} data-testid={`pmodem-crit-en-${i}`} /></label>
                 <label className="block text-sm">{t('pmodem.label_ar')}<input className="input w-full" value={c.label_ar ?? ''} onChange={(e) => setCriterion(i, { label_ar: e.target.value })} data-testid={`pmodem-crit-ar-${i}`} /></label>
-                <button type="button" className="btn px-2 py-1 text-xs" disabled={criteria.length <= 1} onClick={() => { criterionIds.removeAt(i); setCriteria(criteria.filter((_, j) => j !== i)); }}>{t('pmodem.remove')}</button>
+                <button type="button" className="btn px-2 py-1 text-xs" disabled={criteria.length <= 1} onClick={() => setCriteria(criteria.filter((_, j) => j !== i))}>{t('pmodem.remove')}</button>
               </div>
             ))}
             <button type="button" className="btn px-2 py-1 text-xs" disabled={criteria.length >= 12} onClick={() => setCriteria([...criteria, { code: '', label_en: '', label_ar: null, weight: 10 }])}>{t('pmodem.add_criterion')}</button>

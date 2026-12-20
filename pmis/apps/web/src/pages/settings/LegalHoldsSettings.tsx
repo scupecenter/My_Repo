@@ -65,7 +65,6 @@ export function LegalHoldsSettings() {
       </div>
       {!list.data.length ? <p className="text-sm text-mute" data-testid="lh-empty">{t('lh.none')}</p> : (
         <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="lh-table">
-  <caption className="sr-only">{t('lh.title')}</caption>
           <thead><tr className="text-start text-mute"><th className="p-1 text-start">{t('lh.col_target')}</th><th className="p-1 text-start">{t('lh.col_reason')}</th><th className="p-1 text-start">{t('lh.col_placed')}</th><th className="p-1 text-start">{t('lh.col_status')}</th><th /></tr></thead>
           <tbody>
             {list.data.map((h) => (

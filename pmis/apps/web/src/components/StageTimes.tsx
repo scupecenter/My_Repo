@@ -63,7 +63,6 @@ export function StageTimesRanking({ region }: { region: string }) {
       <h2 className="mb-1 font-bold" title={t('stageTimes.tip')}>{t('stageTimes.rank_title')}</h2>
       <p className="mb-2 text-xs text-mute">{t('stageTimes.rank_note')}</p>
       <table className="w-full text-sm">
-        <caption className="sr-only">{t('stageTimes.rank_title')}</caption>
         <thead><tr className="text-mute">
           <th className="p-1 text-start">#</th><th className="p-1 text-start">{t('stageTimes.col_stage')}</th><th className="p-1 text-start">{t('stageTimes.col_done')}</th>
           <th className="p-1 text-start">{t('stageTimes.col_avg')}</th><th className="p-1 text-start">{t('stageTimes.col_p85')}</th><th className="p-1 text-start">{t('stageTimes.col_worst')}</th>

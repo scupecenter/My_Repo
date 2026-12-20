@@ -61,7 +61,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
   const [sort, setSort] = useState<Sort>({ key: 'order', dir: 1 });
   const [failed, setFailed] = useState<string | null>(null);
   const n = countOf(pend);
-  useEffect(() => { onPending(n); }, [n]); // eslint-disable-line react-hooks/exhaustive-deps -- report the pending count when it changes; onPending identity must not retrigger it
+  useEffect(() => { onPending(n); }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (n === 0) return;
     const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
@@ -103,11 +103,11 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
       switch (sort.key) { case 'code': return p.task_code; case 'name': return p.name_en ?? ''; case 'ms': return msIdx.get(p.stage_code) ?? 0; case 'sla_min': return it?.sla?.min_working_days ?? -1; case 'sla_max': return it?.sla?.max_working_days ?? -1; case 'weight': return it?.counts_in_weight ? Number(it.weight_value) : -1; default: return (msIdx.get(p.stage_code) ?? 0) * 100000 + pos(p); }
     };
     return [...rows].sort((a, b) => { const x = key(a), y = key(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * sort.dir; });
-  }, [c.placements, c.sw, c.edited, q, ms, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps -- placements memo keyed by the listed inputs; derived indexes are rebuilt from them
+  }, [c.placements, c.sw, c.edited, q, ms, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps
   const msRows = useMemo(() => c.milestones.filter((m) => stat(m.is_active) && match(m.code, m.name_en, m.name_ar) && (!onlyEdited || pend.milestones[m.code] || c.edited.has(m.code)))
-    .sort((a, b) => (sort.key === 'name' ? a.name_en.localeCompare(b.name_en) * sort.dir : sort.key === 'code' ? a.code.localeCompare(b.code) * sort.dir : ((msIdx.get(a.code) ?? 0) - (msIdx.get(b.code) ?? 0)) * sort.dir)), [c.milestones, q, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps -- milestone sort keyed by the listed inputs; msIdx is derived from ms
+    .sort((a, b) => (sort.key === 'name' ? a.name_en.localeCompare(b.name_en) * sort.dir : sort.key === 'code' ? a.code.localeCompare(b.code) * sort.dir : ((msIdx.get(a.code) ?? 0) - (msIdx.get(b.code) ?? 0)) * sort.dir)), [c.milestones, q, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps
   const gateRows = useMemo(() => c.gates.filter((g) => stat(g.is_active) && (!ms || g.from_milestone === ms) && match(g.code, g.name_en, g.name_ar) && (!onlyEdited || pend.gates[g.code] || c.edited.has(g.code)))
-    .sort((a, b) => (sort.key === 'name' ? a.name_en.localeCompare(b.name_en) * sort.dir : sort.key === 'code' ? a.code.localeCompare(b.code) * sort.dir : ((msIdx.get(a.from_milestone) ?? 0) - (msIdx.get(b.from_milestone) ?? 0)) * sort.dir)), [c.gates, q, ms, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps -- gate sort keyed by the listed inputs; msIdx is derived from ms
+    .sort((a, b) => (sort.key === 'name' ? a.name_en.localeCompare(b.name_en) * sort.dir : sort.key === 'code' ? a.code.localeCompare(b.code) * sort.dir : ((msIdx.get(a.from_milestone) ?? 0) - (msIdx.get(b.from_milestone) ?? 0)) * sort.dir)), [c.gates, q, ms, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const num = (s: string): number | undefined => (s.trim() !== '' && Number.isFinite(Number(s)) && Number(s) >= 0 ? Number(s) : undefined);
   const build = (reason: string): StudioBatch => {
@@ -231,7 +231,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
 
       <div className="overflow-x-auto">
         {kind === 'tasks' && (
-          <table className="w-full text-sm" data-testid="studio-table-tasks"><caption className="sr-only">{t('studioLists.tab_tasks')}</caption>
+          <table className="w-full text-sm" data-testid="studio-table-tasks">
             <thead><tr className="border-b border-line bg-card2 text-mute"><th scope="col" className="w-8 px-2 py-2"><input type="checkbox" className="h-4 w-4" aria-label={t('studioLists.bulk_all')} data-testid="studio-select-all" disabled={dis || !taskRows.length} checked={taskRows.length > 0 && taskRows.every((p) => sel.has(p.task_code))} onChange={(e) => setSel(e.target.checked ? new Set(taskRows.map((p) => p.task_code)) : new Set())} /></th>{th('order', t('studioLists.order'), 'w-24')}{th('code', t('studioLists.code'))}{th('ms', t('studio.milestone'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th>{th('sla_min', t('wfe.sla_min'))}{th('sla_max', t('wfe.sla_max'))}{th('weight', t('studioLists.weight'))}<th className="w-12" /></tr></thead>
             <tbody>
               {taskRows.map((p) => {
@@ -261,7 +261,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
           </table>
         )}
         {kind === 'milestones' && (
-          <table className="w-full text-sm" data-testid="studio-table-milestones"><caption className="sr-only">{t('studioLists.tab_milestones')}</caption>
+          <table className="w-full text-sm" data-testid="studio-table-milestones">
             <thead><tr className="border-b border-line bg-card2 text-mute">{th('order', '#', 'w-12')}{th('code', t('studioLists.code'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th><th className="px-2 py-2 text-start font-semibold">{t('studioLists.tasks_n')}</th><th className="px-2 py-2 text-start font-semibold">{t('studioLists.ms_weight')}</th><th className="w-12" /></tr></thead>
             <tbody>
               {msRows.map((m: M) => (
@@ -277,7 +277,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
           </table>
         )}
         {kind === 'gates' && (
-          <table className="w-full text-sm" data-testid="studio-table-gates"><caption className="sr-only">{t('studioLists.tab_gates')}</caption>
+          <table className="w-full text-sm" data-testid="studio-table-gates">
             <thead><tr className="border-b border-line bg-card2 text-mute">{th('order', t('studioLists.after_ms'))}{th('code', t('studioLists.code'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th><th className="px-2 py-2 text-start font-semibold">{t('wfe.sla_min')}</th><th className="px-2 py-2 text-start font-semibold">{t('wfe.sla_max')}</th><th className="px-2 py-2 text-start font-semibold">{t('wfe.conditions')}</th><th className="w-12" /></tr></thead>
             <tbody>
               {gateRows.map((g: G) => (

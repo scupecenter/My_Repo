@@ -1,5 +1,4 @@
 import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 import { useMailStatus, useSendTestMail } from '@/api/logs';
 import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';

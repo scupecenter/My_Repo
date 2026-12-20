@@ -1,6 +1,6 @@
 # Adaptive table columns and RTL (N-036)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): partly confirmed: the logical-direction rule has a test, `apps/web/src/styles/rtlLogical.test.ts`. The adaptive-column part was not found by name.
 
 - Every table cell has a 4.5rem minimum width and wraps long words (`styles/index.css`). The row-number column is exempt.
 - A table inside a scroll wrapper fills it and scrolls sideways when wider.

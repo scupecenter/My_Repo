@@ -36,7 +36,6 @@ export function ExportLog({ canSchedule }: { canSchedule: boolean }) {
       <p className="mb-2 text-sm text-mute">{t('exlog.hint')}</p>
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[820px] text-sm" data-testid="exlog-table">
-          <caption className="sr-only">{t('exlog.title')}</caption>
           <thead className="bg-card2 text-mute"><tr>{['what', 'scope', 'when', 'status', 'rows', 'expires', ''].map((c) => <th key={c || 'act'} className="p-2 text-start">{c ? t(`exlog.col_${c}`) : <span className="sr-only">{t('export.download')}</span>}</th>)}</tr></thead>
           <tbody>
             {rows.map((e) => (

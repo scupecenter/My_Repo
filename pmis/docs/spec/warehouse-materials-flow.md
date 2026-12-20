@@ -1,6 +1,6 @@
 # Warehouse materials flow (FINAL-H4)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/pages/WarehouseFlow.tsx`.
 
 Contract 0.15.1414. No migration. Derived, read only.
 

@@ -52,24 +52,24 @@ export function SiteMerge() {
             <div data-testid="sm-clashes">
               <h3 className="text-sm font-semibold">{t('siteMerge.clashes')}</h3>
               <p className="text-xs text-mute">{t('siteMerge.clashes_note')}</p>
-              <ul className="space-y-1">{(p.clashes ?? []).map((c: SiteMergeClash, ci: number) => (
+              <ul className="space-y-1">{(p.clashes ?? []).map((c: SiteMergeClash) => (
                 <li key={`${c.table}|${c.key}`} className="flex flex-wrap items-center gap-2 text-xs" data-testid="sm-clash">
                   <span className="mono">{c.label}</span>
                   <span>{t('siteMerge.keep_side', { state: c.keep_state })}{c.keep_progress ? ` (${t('siteMerge.progress')})` : ''}</span>
                   <span>{t('siteMerge.dup_side', { state: c.duplicate_state })}{c.duplicate_progress ? ` (${t('siteMerge.progress')})` : ''}</span>
-                  <select className="input" aria-label={t('siteMerge.method')} data-testid="sm-method" aria-invalid={c.needs_choice || undefined} aria-describedby={c.needs_choice ? `sm-needs-choice-${ci}` : undefined} value={choices[`${c.table}|${c.key}`] ?? 'progress'}
+                  <select className="input" aria-label={t('siteMerge.method')} data-testid="sm-method" value={choices[`${c.table}|${c.key}`] ?? 'progress'}
                     onChange={(e) => setChoices({ ...choices, [`${c.table}|${c.key}`]: e.target.value as SiteMergeMethod })}>
                     <option value="progress">{t('siteMerge.m_progress')}</option>
                     <option value="keep">{t('siteMerge.m_keep')}</option>
                     <option value="duplicate">{t('siteMerge.m_duplicate')}</option>
                     {c.table === 'task_instances' && <option value="newest">{t('siteMerge.m_newest')}</option>}
                   </select>
-                  {c.needs_choice && <span role="alert" id={`sm-needs-choice-${ci}`} className="text-lateInk">{t('siteMerge.needs_choice')}</span>}
+                  {c.needs_choice && <span role="alert" className="text-lateInk">{t('siteMerge.needs_choice')}</span>}
                 </li>
               ))}</ul>
             </div>
           )}
-          {p.conflicts.map((c, i) => <p key={i} role="alert" id={`sm-conflict-${i}`} className="text-xs text-lateInk" data-testid="sm-conflict">{t(`siteMerge.conflict.${c.code}`, { defaultValue: c.code })}{c.table ? ` (${c.table})` : ''}</p>)}
+          {p.conflicts.map((c, i) => <p key={i} role="alert" className="text-xs text-lateInk" data-testid="sm-conflict">{t(`siteMerge.conflict.${c.code}`, { defaultValue: c.code })}{c.table ? ` (${c.table})` : ''}</p>)}
           <button className="btn btn-accent" data-testid="sm-merge" disabled={!p.ok} onClick={() => setOpen(true)}>{t('siteMerge.merge')}</button>
         </div>
       )}

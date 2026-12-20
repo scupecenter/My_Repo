@@ -33,7 +33,6 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
         {settings.data?.can_edit && <button className="btn ms-auto" data-testid="score-adjust" onClick={() => setOpen(true)}>{t('companyScore.adjust')}</button>}
       </div>
       <table className="w-full text-sm">
-        <caption className="sr-only">{t('companyScore.title')}</caption>
         <thead className="text-mute"><tr><th className="p-2 text-start">{t('companyScore.factor')}</th><th className="p-2 text-start">{t('companyScore.value')}</th><th className="p-2 text-start">{t('companyScore.weight')}</th></tr></thead>
         <tbody>
           {FACTORS.map((f) => {

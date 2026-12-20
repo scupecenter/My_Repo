@@ -1,6 +1,6 @@
 # Plan: files and exports limits
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, code found: `apps/api/src/file-limits/`, migration 2771.
 
 Spec: `docs/specs/s5-file-limits.md`. Migration 2771, contract 0.15.2771.
 

@@ -28,7 +28,6 @@ export function CompanyOnboardingItems() {
       <p className="text-sm text-mute">{t('companyOnb.items_note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <caption className="sr-only">{t('companyOnb.items_title')}</caption>
           <thead><tr><th className="text-start">{t('companyDocs.label_en')}</th><th className="text-start">{t('companyDocs.label_ar')}</th><th className="text-start">{t('companyOnb.applies_to')}</th><th className="text-start">{t('companyDocs.shown')}</th></tr></thead>
           <tbody>
             {list.map((x) => (

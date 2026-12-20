@@ -60,7 +60,6 @@ export function Departments() {
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
-          <caption className="sr-only">{t('dept.tab')}</caption>
           <thead className="border-b border-line bg-card2 text-mute"><tr>
             <th className="p-2 text-start">{t('dept.code')}</th><th className="p-2 text-start">{t('dept.name')}</th><th className="p-2 text-end">{t('dept.members')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" />
           </tr></thead>

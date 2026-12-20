@@ -1,194 +1,194 @@
-# مراجعة لوحة المعلومات: Workspace مقابل اللوحة القديمة
+# Dashboard review: Workspace versus the legacy dashboard
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): historical record (brief, review or proposal for a point in time). It makes no build claim to check; the code is the current truth.
 
-- التاريخ: 2026-11-14
-- المستودع المرجعي: /home/agent/my_repo/pmis (الالتزام 4e4aa39)
-- المرجع القديم: /home/agent/my_repo/pmis/docs/reference/legacy-dashboard/src/app.js (1461 سطراً، ومطابق للملف المبني GSDN_Dashboard.html بعد المقارنة)
-- نطاق المراجعة: قراءة فقط. لم يُعدَّل أي ملف برمجي، ولم تُنفَّذ أي عملية تغيير على الموافقات أو المراحل أو اتفاقيات مستوى الخدمة أو تصدير Master.
-- مرجع المواصفة: /home/agent/my_repo/pmis/docs/spec/dashboard-kpis.md (معرفات OV-* و SC-* و PX-* و DF-* و G-D01 إلى G-D20)
+- Date: 2026-11-14
+- Reference repository: /home/agent/my_repo/pmis (commit 4e4aa39)
+- Legacy reference: /home/agent/my_repo/pmis/docs/reference/legacy-dashboard/src/app.js (1461 lines, matching the built file GSDN_Dashboard.html after comparison)
+- Review scope: read-only. No code file was modified, and no change operation was performed on approvals, milestones, service-level agreements (SLAs), or the Master export.
+- Specification reference: /home/agent/my_repo/pmis/docs/spec/dashboard-kpis.md (identifiers OV-*, SC-*, PX-*, DF-*, and G-D01 to G-D20)
 
 ---
 
-## 1) جدول الفجوات: اللوحة القديمة مقابل النظام
+## 1) Gap table: the legacy dashboard versus the system
 
-الحالات: موجود، جزئي، ناقص.
+Statuses: present, partial, missing.
 
-| # | البند في اللوحة القديمة | ما في النظام | الحالة | المرجع |
+| # | Item in the legacy dashboard | What is in the system | Status | Reference |
 |---|---|---|---|---|
-| 1 | خريطة المواقع (pageOverview) | مكوّن SiteMap مع نقطة نهاية مستقلة GET /dashboard/site-map بإصدار العقد 0.14.5 | موجود | apps/web/src/pages/Dashboard.tsx سطر 287؛ apps/web/src/components/SiteMap.tsx؛ apps/api/src/dashboard/dashboard.controller.ts |
-| 2 | شريط مؤشرات التقدم مع المخطط ومؤشر SPI | بطاقة تقدم فيها القيمة الفعلية والمخططة وSPI | موجود | Dashboard.tsx، قسم KPI التقدم |
-| 3 | المنحنى S المزدوج RFI وOn-Air مع التوقع | لا يوجد منحنى S في Dashboard.tsx؛ جدول progress_snapshots يحفظ actual_pct وplanned_pct لكل منطقة وللمشروع | ناقص (البيانات متوفرة) | db/sql/058_p2_dashboard.sql؛ docs/spec/dashboard-kpis.md |
-| 4 | أشرطة النشاطات مع علامة المخطط | بطاقة Project Status تعرض الوزن والتقدم دون علامة المخطط | جزئي | Dashboard.tsx، قسم Project Status؛ owner-answers-2026-11-04.md (أوزان النشاطات الثمانية) |
-| 5 | تكديس حالات المواقع | حلقة حالات المواقع (sites status ring) | جزئي | Dashboard.tsx |
-| 6 | مؤشر On-Air | موجود | موجود | Dashboard.tsx |
-| 7 | مؤشر Final Closure | موجود مع CW وTE وأقدم عمر؛ ويُفصل not_due في dash_sec_closure | موجود | Dashboard.tsx، dash-kpi-closure (سطر 332)؛ db/sql/045_dashboard_owner_answers.sql |
-| 8 | مسار المراحل (pipeline) مع التنقل إلى المواقع | مكوّن Pipeline بمتغيرين A وB، والنقر ينقل إلى المواقع حسب stage_code | موجود | apps/web/src/components/Pipeline.tsx؛ Dashboard.tsx سطر 341 |
-| 9 | مؤشر الصحة العام | مقياس الصحة ومكوّناته؛ العتبات من dashboard.health_bands | موجود | Dashboard.tsx سطر 378؛ db/sql/038_dashboard.sql |
-| 10 | المخاطر في مصفوفة 5x5 (riskMatrix) | لا توجد مصفوفة في اللوحة؛ سجل المخاطر فيه حقلا probability وimpact | ناقص | db/sql/024_registers_catalog.sql |
-| 11 | ترتيب القرارات بالإرشاد (decisions) مع الأوزان: تجاوز 3 فأكثر، ملاك المسائل، المخاطر 2.2، التعليق 1.2، التوقف 30 يوماً فأكثر، جودة البيانات 1.1 | لا يوجد ترتيب قرارات؛ توجد قائمة المتأخرات العليا (top late) ومقاطع المسائل والبوابات | ناقص | Dashboard.tsx؛ dashboard.service.ts |
-| 12 | لوحة جودة البيانات (dqPanel) | لم يُعثر على قسم جودة بيانات في Dashboard.tsx | ناقص (غير مؤكد من الجزء المفحوص) | Dashboard.tsx |
-| 13 | جدول الاستبدال والنقل | لم يُعثر على مقابل في اللوحة؛ يجب التحقق من سجلات الاستبدال قبل الحكم النهائي | ناقص (غير مؤكد) | لا يوجد مرجع في الملفات المفحوصة |
-| 14 | تفكيك المواقع (dismantle) | مرشح DISMANTLE في stream؛ وسجل التفكيك بنمط السجلات | جزئي | db/sql/024_registers_catalog.sql؛ dashboard.service.ts |
-| 15 | الإنتاجية والأسبوعية (throughput وweekly) | لا يوجد مخطط Burn-up أو Burndown؛ الحفظ الأسبوعي موجود في dash_snapshot_runs بنوع weekly وmonth_end | جزئي | db/sql/058_p2_dashboard.sql |
-| 16 | تجميع المعالم (msAgg) وتبويب المعالم | لا يوجد قسم معالم في اللوحة؛ توجد نقاط insights للوقت في الحالة ومجموعة التقارير | جزئي | apps/api/src/insights/insights.controller.ts |
-| 17 | الجدول الزمني لكل موقع مع الخط الأساس والانحراف (siteView) | لا يوجد جدول زمني للخط الأساس في صفحة الموقع (بحث "baseline" في pages/Site.tsx لم يُرجع نتيجة) | ناقص | apps/web/src/pages/Site.tsx |
-| 18 | قيود الإنجاز (tabConstraints) | قسم البوابات مع أسباب الحجب | جزئي | Dashboard.tsx، قسم gates |
-| 19 | الشركاء والمقاولون (tabPartners) | جدول المناطق يعرض المتأخرات حسب المنطقة فقط؛ تقارير المقاولين لا تتجاوز الاكتمال وعدم التطابق | جزئي | apps/api/src/contractors/contractors.controller.ts |
-| 20 | إحصاءات اتفاقيات مستوى الخدمة (slaStats) مع الوسيط وP85 | dash_sec_sla يعيد أعداداً فقط دون وسيط أو P85 | جزئي | db/sql/058_p2_dashboard.sql |
-| 21 | المرشحات: المرحلة، الدفعة، السيناريو، المنطقة، العنقود، النوع، المالك، المقاول، المورد | المتوفر: المنطقة، العنقود، السيناريو، المسار stream، view (CW أو TE أو OM)، ref_date. الناقص: المرحلة، الدفعة، النوع، المالك | جزئي | apps/api/src/dashboard/dashboard.service.ts (dashboardParams) |
-| 22 | الطباعة (printSheet) | التصدير xlsx وcsv موجود؛ الطباعة غير مؤكدة | جزئي | apps/api/src/dashboard/dashboard.service.ts (export) |
-| 23 | تطابق RSL مع الحد 3 dB في اللوحة القديمة | المواصفة DF-15 تذكر 2 dB | جزئي (تعارض يحتاج قراراً) | docs/spec/dashboard-kpis.md |
-| 24 | توقع التسليم بسرعة 8 أسابيع في اللوحة القديمة | المواصفة DF-04 تستخدم 6 أسابيع مع احتساب الأصفار | جزئي (تعارض يحتاج قراراً) | docs/spec/dashboard-kpis.md |
+| 1 | Site map (pageOverview) | SiteMap component with a standalone endpoint GET /dashboard/site-map at contract version 0.14.5 | Present | apps/web/src/pages/Dashboard.tsx line 287; apps/web/src/components/SiteMap.tsx; apps/api/src/dashboard/dashboard.controller.ts |
+| 2 | Progress indicator bar with the plan and the SPI indicator | A progress card containing the actual and planned values and SPI | Present | Dashboard.tsx, progress KPI section |
+| 3 | Dual S-curve for RFI and On-Air with forecast | There is no S-curve in Dashboard.tsx; the progress_snapshots table stores actual_pct and planned_pct for each region and for the project | Missing (data available) | db/sql/058_p2_dashboard.sql; docs/spec/dashboard-kpis.md |
+| 4 | Activity bars with a plan marker | The Project Status card shows weight and progress without a plan marker | Partial | Dashboard.tsx, Project Status section; owner-answers-2026-11-04.md (the eight activity weights) |
+| 5 | Site-status stacking | Site-status ring (sites status ring) | Partial | Dashboard.tsx |
+| 6 | On-Air indicator | Present | Present | Dashboard.tsx |
+| 7 | Final Closure indicator | Present with CW and TE and the oldest age; not_due is separated in dash_sec_closure | Present | Dashboard.tsx, dash-kpi-closure (line 332); db/sql/045_dashboard_owner_answers.sql |
+| 8 | Milestone pipeline with navigation to sites | Pipeline component with variants A and B; clicking navigates to sites by stage_code | Present | apps/web/src/components/Pipeline.tsx; Dashboard.tsx line 341 |
+| 9 | Overall health indicator | The health measure and its components; thresholds from dashboard.health_bands | Present | Dashboard.tsx line 378; db/sql/038_dashboard.sql |
+| 10 | Risks in a 5x5 matrix (riskMatrix) | There is no matrix in the dashboard; the Risk Register has the probability and impact fields | Missing | db/sql/024_registers_catalog.sql |
+| 11 | Guidance-ranked decisions (decisions) with weights: overrun of 3 or more, issue owners, risks 2.2, comments 1.2, stoppage of 30 days or more, data quality 1.1 | There is no decision ranking; there is a top-late list and issue and gate segments | Missing | Dashboard.tsx; dashboard.service.ts |
+| 12 | Data-quality panel (dqPanel) | No data-quality section was found in Dashboard.tsx | Missing (unconfirmed from the part examined) | Dashboard.tsx |
+| 13 | Swap and relocation table | No counterpart was found in the dashboard; the swap registers must be checked before a final judgement | Missing (unconfirmed) | No reference in the files examined |
+| 14 | Site dismantling (dismantle) | A DISMANTLE filter in stream; and a dismantle register in the register pattern | Partial | db/sql/024_registers_catalog.sql; dashboard.service.ts |
+| 15 | Throughput and weekly figures (throughput and weekly) | There is no Burn-up or Burndown chart; weekly saving exists in dash_snapshot_runs with types weekly and month_end | Partial | db/sql/058_p2_dashboard.sql |
+| 16 | Milestone aggregation (msAgg) and the milestones tab | There is no milestones section in the dashboard; there are insights endpoints for time in state and the report set | Partial | apps/api/src/insights/insights.controller.ts |
+| 17 | Timeline for each site with baseline and variance (siteView) | There is no baseline timeline on the site page (searching for "baseline" in pages/Site.tsx returned no result) | Missing | apps/web/src/pages/Site.tsx |
+| 18 | Completion constraints (tabConstraints) | The gates section with blocking reasons | Partial | Dashboard.tsx, gates section |
+| 19 | Partners and contractors (tabPartners) | The regions table shows late items by region only; contractor reports go no further than completeness and mismatch | Partial | apps/api/src/contractors/contractors.controller.ts |
+| 20 | Service-level agreement statistics (slaStats) with median and P85 | dash_sec_sla returns counts only, without median or P85 | Partial | db/sql/058_p2_dashboard.sql |
+| 21 | Filters: milestone, batch, scenario, region, cluster, type, owner, contractor, vendor | Available: region, cluster, scenario, stream, view (CW, TE, or OM), ref_date. Missing: milestone, batch, type, owner | Partial | apps/api/src/dashboard/dashboard.service.ts (dashboardParams) |
+| 22 | Printing (printSheet) | xlsx and csv export exist; printing is unconfirmed | Partial | apps/api/src/dashboard/dashboard.service.ts (export) |
+| 23 | RSL match with the 3 dB limit in the legacy dashboard | Specification DF-15 states 2 dB | Partial (conflict needing a decision) | docs/spec/dashboard-kpis.md |
+| 24 | Delivery forecast at an 8-week velocity in the legacy dashboard | Specification DF-04 uses 6 weeks including zeros | Partial (conflict needing a decision) | docs/spec/dashboard-kpis.md |
 
-### ما أُغلق منذ آخر مواصفة
-المواصفة docs/spec/dashboard-kpis.md تسجل معظم الفجوات. أُغلقت بعدها: الخريطة (OV-12)، ومعالجة not_due في Final Closure، ومرشح view، وفترات تحليل التأخير، ومؤشر الصحة، وحفظ اللقطات يوم الخميس (D186 وmigration 058 مع dashboard.snapshot_weekday = 4). وقبل المراجعة كانت اللقطات تُحفظ يوم الأحد.
+### What has closed since the last specification
+The specification docs/spec/dashboard-kpis.md records most of the gaps. Closed after it: the map (OV-12), the not_due handling in Final Closure, the view filter, the delay-analysis periods, the health indicator, and saving snapshots on Thursday (D186 and migration 058 with dashboard.snapshot_weekday = 4). Before the review, snapshots were saved on Sunday.
 
-### الفجوات التي تحتاج تحققاً إضافياً
-- عدد اللقطات المحفوظة وتواريخها الفعلية: يحتاج استعلاماً على قاعدة البيانات.
-- هل تعرض لقطة الصفحة الرئيسية (snapshot headline) مرشح view؛ لم يُتحقق من ذلك.
-- قيم خطة نشاطات Project Status: هل تُعرض في الواجهة؛ لم يُتحقق من ذلك.
-- عتبات مصفوفة المخاطر: هل هي في إعداد (Setting)؛ لم يُتحقق من ذلك.
-- حقل عدد عمليات الرجوع (rollback) في تفاصيل القطع (cutover)؛ غير مؤكد.
-
----
-
-## 2) تقييم الفصل إلى ثلاثة تبويبات
-
-الفكرة تصلح، وأغلب بياناتها موجودة في النقاط الحالية دون بناء واجهات برمجية جديدة. الشرط الأساسي أن تُمرَّر كل الطلبات عبر نفس فحص الصلاحيات (access.requireRegions('dashboard','view'))، فلا يرى المستخدم إلا مناطقه ووحداته.
-
-### التبويب أ: PMO والإدارة (للقراءة فقط)
-- المحتوى: مؤشرات الإنجاز الإجمالية، مؤشر الصحة ومكوّناته، مسار المراحل، منحنى S (من progress_snapshots)، جدول المناطق، البوابات، ملخص المسائل، Project Status، Final Closure.
-- النقاط المعاد استخدامها: GET /dashboard (بدون view)، GET /project-status، GET /project-status/snapshots.
-- الصلاحية: دور الإدارة للقراءة فقط بحسب owner-answers-2026-11-04.md، ولا يُعرض فيه أي زر تعديل.
-
-### التبويب ب: متابعة المقاول CW
-- المحتوى: المواقع المرتبطة بالمقاول، Final Closure لـ CW مع أقدم عمر، المتأخرات، المسائل المعلقة، الموافقات المعلقة وأعمارها، من هو الكرة في ملعبه.
-- النقاط المعاد استخدامها: GET /dashboard?view=CW، وتقارير insights (time-in-state وworkload)، وGET /tasks/:id/blocked-by لتفصيل الحجب.
-- الصلاحية: المستخدم الذي يرى CW فقط، ويقتصر على مناطقه عبر B3.
-
-### التبويب ج: متابعة التركيب TE
-- المحتوى: تقدم التركيب، حقول On-Air (نوافذ MOP وتاريخ القطع ومدة الانقطاع)، نتيجة القطع DF، قياس RSL، المتأخرات حسب المورد.
-- النقاط المعاد استخدامها: GET /dashboard?view=TE، وبيانات قوالب ON-AIR Cutover (050_templates_streams_master.sql)، وقياس RSL (026_as_built.sql).
-- الصلاحية: المستخدم الذي يرى TE فقط، ويقتصر على مناطقه عبر B3.
-
-### التبويب الافتراضي حسب الدور
-- الإدارة أو PMO: التبويب أ.
-- فريق CW فقط (بحسب teams في me/profile.service.ts): التبويب ب.
-- فريق TE فقط: التبويب ج.
-- من له أكثر من فريق: آخر تبويب استخدمه المستخدم، وإن لم يوجد فالتبويب أ.
-- إن لم يكن للمستخدم فريق مفعّل، يُخفى التبويب كله ويُعرض الملخص العام للمنطقة المسموح بها فقط.
-
-### ملاحظات تنفيذية
-- وجود view في النقاط الحالية يعني أن التبويبين ب وج تفلتر بالفعل، لكن يجب التحقق من أن لقطة الصفحة الرئيسية تحترم view.
-- تصدير Master وسجل القرارات لا يُنقل إلى أي تبويب؛ يبقى في الصفحة الحالية.
+### Gaps needing further verification
+- The number of saved snapshots and their actual dates: requires a database query.
+- Whether the home-page snapshot (snapshot headline) shows the view filter; this was not verified.
+- Project Status activity plan values: whether they are shown in the interface; this was not verified.
+- Risk-matrix thresholds: whether they are in a setting (Setting); this was not verified.
+- The rollback-count field in cutover details; unconfirmed.
 
 ---
 
-## 3) مقترحات التحسين
+## 2) Assessment of splitting into three tabs
 
-| # | المقترح | البيانات متوفرة؟ | الحجم | الطبقة (API أو Web) | ملاحظة |
+The idea works, and most of its data exists in the current endpoints without building new APIs. The basic condition is that all requests pass through the same permission check (access.requireRegions('dashboard','view')), so a user sees only their regions and modules.
+
+### Tab A: PMO and management (read-only)
+- Content: overall completion indicators, the health indicator and its components, the milestone pipeline, the S-curve (from progress_snapshots), the regions table, gates, an issues summary, Project Status, Final Closure.
+- Reused endpoints: GET /dashboard (without view), GET /project-status, GET /project-status/snapshots.
+- Permission: the management role is read-only per owner-answers-2026-11-04.md, and no edit button is shown in it.
+
+### Tab B: CW contractor follow-up
+- Content: sites linked to the contractor, CW Final Closure with the oldest age, late items, pending issues, pending approvals and their ages, and whose court the ball is in.
+- Reused endpoints: GET /dashboard?view=CW, insights reports (time-in-state and workload), and GET /tasks/:id/blocked-by for blocking detail.
+- Permission: a user who sees CW only, limited to their regions through B3.
+
+### Tab C: TE installation follow-up
+- Content: installation progress, On-Air fields (MOP windows, cutover date, and outage duration), the DF cutover result, RSL measurement, late items by vendor.
+- Reused endpoints: GET /dashboard?view=TE, ON-AIR Cutover template data (050_templates_streams_master.sql), and RSL measurement (026_as_built.sql).
+- Permission: a user who sees TE only, limited to their regions through B3.
+
+### Default tab by role
+- Management or PMO: Tab A.
+- CW team only (per teams in me/profile.service.ts): Tab B.
+- TE team only: Tab C.
+- Anyone with more than one team: the last tab the user used, and if there is none, Tab A.
+- If the user has no enabled team, the whole tab is hidden and only the general summary for the permitted region is shown.
+
+### Implementation notes
+- The presence of view in the current endpoints means Tabs B and C already filter, but it must be verified that the home-page snapshot respects view.
+- The Master export and the decision log are not moved to any tab; they stay on the current page.
+
+---
+
+## 3) Improvement proposals
+
+| # | Proposal | Data available? | Size | Layer (API or Web) | Note |
 |---|---|---|---|---|---|
-| 1 | Burn-up وBurndown من اللقطات الأسبوعية | نعم، بشرط التحقق من عدد اللقطات وتواريخها | M | API + Web | يحتاج تحققاً من عدد اللقطات قبل البناء |
-| 2 | منحنى S (فعلي مقابل مخطط) | نعم، من progress_snapshots وbaseline_entries | S | Web (والبيانات موجودة في GET /dashboard) | إعادة استخدام كاملة تقريباً |
-| 3 | لوحة كانبان للمواقع حسب المعلم (للقراءة فقط) | نعم | M | API + Web | لا تغيّر أي معلم |
-| 4 | لوحة كانبان للمهام حسب حالة الموافقة؛ السحب يفتح الإجراء الموجود فقط | نعم، حالات المهام معروفة | M | Web | السحب لا ينفذ انتقالاً بل يفتح الإجراء الحالي |
-| 5 | مخطط Gantt للقراءة فقط مع خط أساس | جزئي: baseline_entries متوفر، وتواريخ المهام تحتاج تحققاً | L | API + Web | الأكبر حجماً |
-| 6 | عمر الموافقات المعلقة | نعم، من تقرير time-in-state | S | API (إعادة استخدام) + Web | بناء سريع |
-| 7 | الكرة في ملعب من (Ball-in-court) | جزئي: يتطلب ربط الحالات بـ L1 (Data Entry) وL2 (Reviewer and Approver) | M | API + Web | يحتاج قاعدة تصنيف واضحة |
-| 8 | المتأخرات حسب المنطقة والمقاول | نعم، من جدول المناطق وlate tasks | S | Web | إضافة عرض لا بيانات جديدة |
-| 9 | إسناد التأخير (delay attribution) | جزئي: يوجد مسودة في Dashboard.tsx وقواعد owner-answers-2026-11-04.md | M | Web | يحتاج اتفاقاً على فئات الإسناد |
-| 10 | توقع المعالم للقراءة فقط | جزئي: سرعة 6 أسابيع (DF-04) وتعارضها مع 8 أسابيع في القديمة | M | API + Web | يحتاج قراراً على نافذة السرعة أولاً |
+| 1 | Burn-up and Burndown from the weekly snapshots | Yes, provided the number of snapshots and their dates are verified | M | API + Web | Needs snapshot-count verification before building |
+| 2 | S-curve (actual versus planned) | Yes, from progress_snapshots and baseline_entries | S | Web (and the data exists in GET /dashboard) | Almost complete reuse |
+| 3 | Kanban board of sites by milestone (read-only) | Yes | M | API + Web | Does not change any milestone |
+| 4 | Kanban board of tasks by approval status; dragging only opens the existing action | Yes, task statuses are known | M | Web | Dragging does not execute a transition, it opens the current action |
+| 5 | Read-only Gantt chart with a baseline | Partial: baseline_entries is available, and task dates need verification | L | API + Web | The largest in size |
+| 6 | Age of pending approvals | Yes, from the time-in-state report | S | API (reuse) + Web | Quick to build |
+| 7 | Whose court the ball is in (Ball-in-court) | Partial: requires mapping statuses to L1 (Data Entry) and L2 (Reviewer and Approver) | M | API + Web | Needs a clear classification rule |
+| 8 | Late items by region and contractor | Yes, from the regions table and late tasks | S | Web | A display addition, not new data |
+| 9 | Delay attribution | Partial: there is a draft in Dashboard.tsx and rules in owner-answers-2026-11-04.md | M | Web | Needs agreement on the attribution categories |
+| 10 | Read-only milestone forecast | Partial: 6-week velocity (DF-04) and its conflict with 8 weeks in the legacy dashboard | M | API + Web | Needs a decision on the velocity window first |
 
-### مقترحات إضافية من الفجوات
-- مصفوفة المخاطر 5x5 (بيانات الاحتمال والأثر موجودة في السجل).
-- ترتيب القرارات بالأوزان القديمة، للقراءة فقط ولا يغيّر أي حالة.
-- لوحة جودة البيانات، إن تأكد وجودها في القديمة وغيابها في النظام.
-- الجدول الزمني للموقع مع الخط الأساس والانحراف في صفحة الموقع.
-
----
-
-## 4) أفضل 8 لبنائها أولاً
-
-الترتيب مبني على أن تكون البيانات جاهزة، وأن يُعاد استخدام نقاط موجودة، وأن يكون الحجم صغيراً أو متوسطاً، مع تقديم ما يحل احتياجات الأدوار مباشرة.
-
-1. فصل اللوحة إلى ثلاثة تبويبات مع تبويب افتراضي حسب الدور، باستخدام GET /dashboard?view=CW وview=TE الموجودة. الحجم M.
-2. عمر الموافقات المعلقة من تقرير time-in-state الموجود. الحجم S.
-3. المتأخرات حسب المنطقة والمقاول، من جدول المناطق الموجود. الحجم S.
-4. منحنى S من progress_snapshots وbaseline_entries دون واجهة برمجية جديدة. الحجم S.
-5. الكرة في ملعب من، بعد تثبيت قاعدة الربط بين الحالات والمستويات L1 وL2. الحجم M.
-6. كانبان المهام حسب حالة الموافقة، للقراءة مع فتح الإجراء الحالي فقط. الحجم M.
-7. Burn-up وBurndown من اللقطات الأسبوعية، بعد التحقق من عدد اللقطات. الحجم M.
-8. كانبان المواقع حسب المعلم للقراءة فقط. الحجم M.
+### Additional proposals from the gaps
+- A 5x5 risk matrix (probability and impact data exists in the register).
+- Decision ranking with the legacy weights, read-only and changing no status.
+- A data-quality panel, if its presence in the legacy dashboard and absence from the system are confirmed.
+- The site timeline with baseline and variance on the site page.
 
 ---
 
-## 5) نقاط مفتوحة تحتاج قراراً
+## 4) Top 8 to build first
 
-- عدد اللقطات الفعلية المحفوظة وتواريخها (يتطلب استعلاماً على قاعدة البيانات).
-- تعارض حد RSL: 2 dB في المواصفة (DF-15) مقابل 3 dB في اللوحة القديمة.
-- تعارض نافذة سرعة التوقع: 6 أسابيع مع الأصفار في المواصفة (DF-04) مقابل 8 أسابيع في القديمة.
-- حقل عدد عمليات الرجوع في القطع، وهل هو موجود.
-- عتبات مصفوفة المخاطر، وهل تُحفظ في إعداد.
-- هل تُعرض قيم خطة نشاطات Project Status في الواجهة.
-- هل تحترم لقطة الصفحة الرئيسية مرشح view.
+The order is based on data being ready, existing endpoints being reused, and size being small or medium, with what directly serves role needs coming first.
+
+1. Split the dashboard into three tabs with a default tab by role, using the existing GET /dashboard?view=CW and view=TE. Size M.
+2. Age of pending approvals from the existing time-in-state report. Size S.
+3. Late items by region and contractor, from the existing regions table. Size S.
+4. S-curve from progress_snapshots and baseline_entries without a new API. Size S.
+5. Whose court the ball is in, after fixing the mapping rule between statuses and levels L1 and L2. Size M.
+6. Task Kanban by approval status, read-only with only the current action opened. Size M.
+7. Burn-up and Burndown from the weekly snapshots, after verifying the snapshot count. Size M.
+8. Read-only site Kanban by milestone. Size M.
 
 ---
 
-## ملاحظة عن الذاكرة
+## 5) Open points needing a decision
 
-تفضيل كتابة هذا التقرير بالعربية الفصحى مصدره الذاكرة المحفوظة للمستخدم، وهو معلومة عن طريقة العمل وليس تكليفاً جديداً. لم يُستخدم أي شيء آخر من الذاكرة في هذا التقرير.
+- The actual number of saved snapshots and their dates (requires a database query).
+- RSL limit conflict: 2 dB in the specification (DF-15) versus 3 dB in the legacy dashboard.
+- Forecast velocity-window conflict: 6 weeks including zeros in the specification (DF-04) versus 8 weeks in the legacy dashboard.
+- The rollback-count field in the cutover, and whether it exists.
+- Risk-matrix thresholds, and whether they are stored in a setting.
+- Whether Project Status activity plan values are shown in the interface.
+- Whether the home-page snapshot respects the view filter.
 
-## 6) مراجعة ملف الداشبورد المرفوع (2026-11-14)
+---
 
-- الملف المرفوع: /mnt/user-data/uploads/9809505c-GSDN_Dashboard.html (1,209,534 بايتاً، 1985 سطراً).
-- المرجع في المستودع: /home/agent/my_repo/pmis/docs/reference/legacy-dashboard/GSDN_Dashboard.html (1,209,549 بايتاً، 1985 سطراً).
-- نطاق المراجعة: قراءة فقط. لم يُعدَّل أي ملف برمجي، ولم يُنفَّذ أي التزام أو دفع.
+## Note on memory
 
-### أ) الفروق بين الملفين
+The preference for writing this report in Modern Standard Arabic comes from the user's saved memory; it is information about the way of working, not a new assignment. Nothing else from memory was used in this report.
 
-الملفان متطابقان في عدد الأسطر وفي معرفات الأقسام (id) وأسماء الدوال وعناوين المؤشرات والمخططات والمرشحات. أمر cmp يُظهر اختلافاً عند السطر 526، وdiff يُظهر ثلاثة أسطر مختلفة فقط:
+## 6) Review of the uploaded dashboard file (2026-11-14)
 
-| السطر | المرجع (المستودع) | المرفوع | الأثر |
+- Uploaded file: /mnt/user-data/uploads/9809505c-GSDN_Dashboard.html (1,209,534 bytes, 1985 lines).
+- Repository reference: /home/agent/my_repo/pmis/docs/reference/legacy-dashboard/GSDN_Dashboard.html (1,209,549 bytes, 1985 lines).
+- Review scope: read-only. No code file was modified, and no commit or push was performed.
+
+### A) Differences between the two files
+
+The two files match in line count, section identifiers (id), function names, indicator and chart titles, and filters. The cmp command shows a difference at line 526, and diff shows only three differing lines:
+
+| Line | Reference (repository) | Uploaded | Effect |
 |---|---|---|---|
-| 526 | دالة esc تهرب الاقتباس المفرد أيضاً (`'` إلى `&#39;`) | دالة esc لا تهرب الاقتباس المفرد | تراجع طفيف؛ يؤثر فقط في السمات المحاطة بعلامات اقتباس مفردة |
-| 1289 | `top: ${mode(...)}` بلا هروب | الناتج ملفوف بـ esc | تحسين: نص المسألة الأكثر تكراراً يُهرب الآن |
-| 1309 | `${esc(d.d)}` في نص تفاصيل بطاقة القرارات | `${d.d}` بلا هروب | تراجع مهم: إذا احتوى نص الموقع على وسوم HTML تُدرج كما هي (خطر حقن) |
+| 526 | The esc function also escapes the single quote (`'` to `&#39;`) | The esc function does not escape the single quote | Slight regression; affects only attributes surrounded by single quotes |
+| 1289 | `top: ${mode(...)}` without escaping | The output is wrapped in esc | Improvement: the most frequent issue text is now escaped |
+| 1309 | `${esc(d.d)}` in the decisions-card detail text | `${d.d}` without escaping | Significant regression: if the site text contains HTML tags they are inserted as-is (injection risk) |
 
-لا يضيف الملف المرفوع أي قسم أو مؤشر أو مخطط أو مرشح جديد. التغييرات الثلاثة كلها داخل منطق الهروب.
+The uploaded file adds no new section, indicator, chart, or filter. All three changes are inside the escaping logic.
 
-### ب) جدول الفجوات للعناصر الموجودة في الملف المرفوع
+### B) Gap table for elements present in the uploaded file
 
-الحالات: موجود، جزئي، ناقص. المسارات تشير إلى الكود الفعلي في /home/agent/wt/plan/pmis.
+Statuses: present, partial, missing. Paths refer to the actual code in /home/agent/wt/plan/pmis.
 
-| البند | في الملف المرفوع | في النظام | الحالة | ملاحظة |
+| Item | In the uploaded file | In the system | Status | Note |
 |---|---|---|---|---|
-| دالة esc للهروب | نعم (ثلاث نسخ من السلوك) | لا تُنقل: الواجهة React تهرب النص تلقائياً | موجود (بديل) | apps/web/src/pages/Dashboard.tsx؛ لم يُعثر على dangerouslySetInnerHTML فيه |
-| بطاقة القرارات بوسوم Act now وWatch | نعم | لا يوجد أي من الوسمين في apps/web/src | ناقص | بند 11 في الجدول الأول |
-| لوحة جودة البيانات (dqPanel من ورقة Data Quality) | نعم، بطاقة "Data quality" | لا يوجد في Dashboard.tsx؛ أقسام dash_sec_* العشرة (closure, delay, gates, health, issues, milestones, regions, sla, status, streams) لا تشمله | ناقص | تأكيد للبند 12 |
-| الاستبدال والنقل حسب السيناريو (Swap and relocation) | نعم، جدول بحسب delivery scenario | مرشح scenario فقط في Dashboard.tsx (سطر 230) وdashboard.service.ts (SCENARIOS تضم hot_swap وcold_swap وrelocation)؛ لا يوجد تجميع حسب السيناريو في db/sql/038 وdb/sql/045 وdb/sql/058 | جزئي | تصحيح للبند 13: البيانات موجودة كمرشح، والجدول نفسه ناقص |
-| مصفوفة المخاطر 5x5 (riskMatrix) | نعم | لا يوجد riskMatrix أو مصفوفة في الواجهة؛ لا يوجد أي استعلام للمخاطر في SQL الداشبورد | ناقص | تأكيد للبند 10 |
-| متوسط وP85 لاتفاقيات SLA (slaStats) | نعم | dash_sec_sla يعيد أعداداً؛ لا يوجد median أو p85 في الكود | جزئي | تأكيد للبند 20 |
-| تجميع المعالم (msAgg) | نعم | dash_sec_milestones موجود في db/sql/058 وDashboard.tsx يعرض المعالم | جزئي | تأكيد للبند 16 |
-| صفحة طباعة على الشاشة (printSheet، A4 أفقي) | نعم | لا توجد صفحة طباعة على الشاشة ولا window.print في apps/web/src؛ التصدير xlsx يضبط الصفحة للطباعة (landscape، fitToWidth، 9 = A4) في apps/api/src/dashboard/dashboard.service.ts سطر 361 | جزئي | تصحيح للبند 22: الطباعة الورقية موجودة عبر ملف الإكسل فقط |
+| esc escaping function | Yes (three behaviour variants) | Not ported: the React interface escapes text automatically | Present (alternative) | apps/web/src/pages/Dashboard.tsx; no dangerouslySetInnerHTML was found in it |
+| Decisions card with Act now and Watch tags | Yes | Neither tag exists in apps/web/src | Missing | Item 11 in the first table |
+| Data-quality panel (dqPanel from the Data Quality sheet) | Yes, a "Data quality" card | Not in Dashboard.tsx; the ten dash_sec_* sections (closure, delay, gates, health, issues, milestones, regions, sla, status, streams) do not include it | Missing | Confirmation of item 12 |
+| Swap and relocation by scenario | Yes, a table by delivery scenario | Only a scenario filter in Dashboard.tsx (line 230) and dashboard.service.ts (SCENARIOS includes hot_swap, cold_swap, and relocation); there is no grouping by scenario in db/sql/038, db/sql/045, or db/sql/058 | Partial | Correction to item 13: the data exists as a filter, and the table itself is missing |
+| 5x5 risk matrix (riskMatrix) | Yes | There is no riskMatrix or matrix in the interface; there is no risk query in the dashboard SQL | Missing | Confirmation of item 10 |
+| Mean and P85 for SLA agreements (slaStats) | Yes | dash_sec_sla returns counts; there is no median or p85 in the code | Partial | Confirmation of item 20 |
+| Milestone aggregation (msAgg) | Yes | dash_sec_milestones exists in db/sql/058 and Dashboard.tsx shows the milestones | Partial | Confirmation of item 16 |
+| On-screen print page (printSheet, A4 landscape) | Yes | There is no on-screen print page and no window.print in apps/web/src; the xlsx export sets the page up for printing (landscape, fitToWidth, 9 = A4) in apps/api/src/dashboard/dashboard.service.ts line 361 | Partial | Correction to item 22: paper printing exists only through the Excel file |
 
-### ج) تصحيحات للبنود السابقة
+### C) Corrections to earlier items
 
-- البند 12 (لوحة جودة البيانات): تأكد أنها موجودة في المرجع القديم وغائبة في النظام. الحالة الآن ناقص، ولم تعد غير مؤكدة.
-- البند 13 (الاستبدال والنقل): الحالة تصحح من "ناقص" إلى "جزئي"، لأن مرشح السيناريو موجود. الجدول التجميعي فقط ناقص.
-- البند 10 (مصفوفة المخاطر): تأكد ناقصاً.
-- البند 22 (الطباعة): تصحح من "غير مؤكدة" إلى "جزئي"، لأن الطباعة الورقية تتم عبر ملف الإكسل المضبوط للطباعة، والصفحة المطبوعة على الشاشة ناقصة.
-- البند 20 (SLA): تأكد أن النظام يعيد أعداداً فقط دون وسيط أو P85.
-- بند جديد لم يكن في الجدول الأول: تراجع الهروب في المرجع القديم (سطر 1309) لا ينطبق على النظام لأنه React، ولا يحتاج نقلاً. لا يُنقل السطر المرفوع كما هو.
+- Item 12 (data-quality panel): confirmed present in the legacy reference and absent from the system. The status is now missing, and no longer unconfirmed.
+- Item 13 (swap and relocation): the status is corrected from "missing" to "partial", because the scenario filter exists. Only the aggregation table is missing.
+- Item 10 (risk matrix): confirmed missing.
+- Item 22 (printing): corrected from "unconfirmed" to "partial", because paper printing is done through the print-configured Excel file, and the on-screen printed page is missing.
+- Item 20 (SLA): confirmed that the system returns counts only, without median or P85.
+- A new item that was not in the first table: the escaping regression in the legacy reference (line 1309) does not apply to the system because it is React, and needs no porting. The uploaded line is not ported as-is.
 
-### د) أثر ذلك على قائمة الأفضل 8
+### D) Effect on the top-8 list
 
-لا يتغير ترتيب الثمانية. يُقترح إضافة بندين صغيرين إلى الدفعة التالية بعد البند 8:
-1. لوحة جودة البيانات من ورقة Data Quality (الحجم S، تحتاج قراراً على مصدر البيانات في النظام).
-2. تجميع الاستبدال والنقل حسب السيناريو فوق مرشح scenario الموجود (الحجم S).
+The order of the eight does not change. It is proposed to add two small items to the next batch after item 8:
+1. A data-quality panel from the Data Quality sheet (size S, needs a decision on the data source in the system).
+2. Swap-and-relocation grouping by scenario on top of the existing scenario filter (size S).
 
-### هـ) بنود تحتاج قراراً أو تحققاً إضافياً
+### E) Items needing a decision or further verification
 
-- هل يُنقل بند "Act now / Watch" إلى النظام أم يُلغى لصالح ترتيب القرارات الموجود في البند 11.
-- مصدر بيانات جودة البيانات في النظام: هل توجد ورقة أو جدول مكافئ.
-- عتبات مصفوفة المخاطر: هل تُحفظ في إعداد.
+- Whether the "Act now / Watch" item is ported to the system or dropped in favour of the decision ranking in item 11.
+- The data-quality data source in the system: whether an equivalent sheet or table exists.
+- Risk-matrix thresholds: whether they are stored in a setting.

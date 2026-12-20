@@ -34,5 +34,5 @@ export function showValue(v: unknown): string {
   if (v === null) return 'null';
   if (typeof v === 'string') return v === '' ? '""' : v;
   const s = JSON.stringify(v);
-  return s.length > 120 ? `${s.slice(0, 119)}…` : s;
+  return s.length > 120 ? `${s.slice(0, 117)}...` : s;
 }

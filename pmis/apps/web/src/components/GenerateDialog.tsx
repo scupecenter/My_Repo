@@ -59,7 +59,7 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
   const ready = !!recordId || !!site;
   const runPreview = (s: SiteHit | null) => { if (recordId) preview.mutate({ templateId: form.id, recordId }); else if (s) preview.mutate({ templateId: form.id, siteId: s.id }); };
   // a document of a record: the site is the record's, so there is no site to pick and the filled form shows at once
-  useEffect(() => { if (recordId) preview.mutate({ templateId: form.id, recordId }); }, [recordId, form.id]); // eslint-disable-line react-hooks/exhaustive-deps -- preview generated per recordId/form.id; the mutation identity must not retrigger it
+  useEffect(() => { if (recordId) preview.mutate({ templateId: form.id, recordId }); }, [recordId, form.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const upload = async (file: File) => {
     if (!row?.task_id) { toast(t('lib.upload_no_slot'), 'err'); return; }
     setUploading(true);

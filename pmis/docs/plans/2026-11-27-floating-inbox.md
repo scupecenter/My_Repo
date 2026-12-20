@@ -1,6 +1,6 @@
 # Floating Inbox panel
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, code found: `inbox_anchor` and `inbox_panel` settings in `apps/api/src/settings/ui-prefs.ts`.
 
 Reuses the notification panel behind the bell (item 8, ui.features `panel`). Per-user choice in the appearance profile (two new dimensions, migration 0526, mirror db/sql/525):
 

@@ -6,7 +6,7 @@ import { useSetTeamScopeMatch, useTeamScopeMatch } from '@/api/settings';
 import type { SpecializationGroup, TeamScopeMatchInput, TeamSpecialization } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { fieldErrors, fieldAria, fieldErrorId } from '@/lib/fields';
+import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
 
 type Row = { scope: string; exempt: boolean; allowed: string[]; allowed_groups: SpecializationGroup[] };
@@ -71,7 +71,6 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
       <p className="mono text-xs text-mute" data-testid="tsm-version">{t('scopeMatch.version', { version: q.data?.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="tsm-grid">
-          <caption className="sr-only">{t('scopeMatch.title')}</caption>
           <thead className="text-mute">
             <tr>
               <th className="p-2 text-start">{t('scopeMatch.scope')}</th>
@@ -80,7 +79,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
               {cols.map((code) => (
                 <th key={code} className="p-2 text-center" data-testid={`tsm-col-${code}`}>
                   <span className="inline-flex items-center gap-1">{label(code)}
-                    {groupsOf(code).length > 0 && <span className="chip px-1 text-xs">{groupsOf(code).join(' + ')}</span>}
+                    {groupsOf(code).length > 0 && <span className="chip px-1 text-[10px]">{groupsOf(code).join(' + ')}</span>}
                     {editable && <button type="button" className="btn btn-ghost p-0.5" aria-label={t('scopeMatch.remove', { name: label(code) })} data-testid={`tsm-remove-col-${code}`}
                       onClick={() => setDraft({ ...cur, specializations: cur.specializations.filter((x) => x !== code), scopes: cur.scopes.map((s) => ({ ...s, allowed: s.allowed.filter((x) => x !== code) })) })}><X size={12} /></button>}
                   </span>
@@ -96,7 +95,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
                     {editable && <button type="button" className="btn btn-ghost p-0.5" aria-label={t('scopeMatch.remove', { name: s.scope })} data-testid={`tsm-remove-row-${s.scope}`}
                       onClick={() => setDraft({ ...cur, scopes: cur.scopes.filter((x) => x.scope !== s.scope) })}><X size={12} /></button>}
                   </span>
-                  {errs[`/scopes/${i}/scope`] && <p role="alert" id={fieldErrorId(`/scopes/${i}/scope`)} className="text-xs text-lateInk">{t(`fieldError.${errs[`/scopes/${i}/scope`]}`)}</p>}
+                  {errs[`/scopes/${i}/scope`] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[`/scopes/${i}/scope`]}`)}</p>}
                 </td>
                 <td className="p-2 text-center">
                   <input type="checkbox" data-testid={`tsm-exempt-${s.scope}`} aria-label={`${s.scope}: ${t('scopeMatch.exempt')}`} checked={s.exempt} disabled={!editable}
@@ -115,7 +114,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
                     <td key={code} className="p-2 text-center">
                       <input type="checkbox" data-testid={`tsm-cell-${s.scope}-${code}`} disabled={!editable || viaGroup} aria-label={t('scopeMatch.cell', { specialization: label(code), scope: s.scope })}
                         title={viaGroup ? t('scopeMatch.via_group', { group: viaGroupName }) : undefined}
-                        checked={viaGroup || s.allowed.includes(code)} onChange={(e) => toggle(s.scope, code, e.target.checked)}  {...fieldAria(errs, '/specializations')}/>
+                        checked={viaGroup || s.allowed.includes(code)} onChange={(e) => toggle(s.scope, code, e.target.checked)} />
                     </td>
                   );
                 })}
@@ -124,7 +123,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
           </tbody>
         </table>
       </div>
-      {errs['/specializations'] && <p role="alert" id={fieldErrorId('/specializations')} className="text-xs text-lateInk">{t(`fieldError.${errs['/specializations']}`)}</p>}
+      {errs['/specializations'] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/specializations']}`)}</p>}
       {editable && (
         <>
           <div className="flex flex-wrap items-end gap-3">

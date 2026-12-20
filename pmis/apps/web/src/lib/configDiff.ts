@@ -5,7 +5,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 /** Short text of a leaf; long text is cut so a row stays readable. */
 const show = (v: unknown): string => {
   const s = typeof v === 'string' ? v : JSON.stringify(v);
-  return s.length > 160 ? `${s.slice(0, 159)}…` : s;
+  return s.length > 160 ? `${s.slice(0, 157)}...` : s;
 };
 
 function walk(a: unknown, b: unknown, path: string, out: DiffLine[]): void {

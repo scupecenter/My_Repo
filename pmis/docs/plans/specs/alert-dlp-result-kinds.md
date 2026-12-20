@@ -1,7 +1,7 @@
 # DLP ending and failed result alerts (decision 4)
 
 Two alert kinds in the existing alert rules (migration 1086, contract 0.15.1086). Notifications only.
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): appears built, 6 of 6 identifiers and paths it names exist in the code.
 
 Two alert kinds in the existing alert rules (migration 1086, contract 0.15.930). Notifications only.
 

@@ -3,8 +3,10 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
+import { StepUpProvider } from './components/StepUp';
 import { ToastProvider } from './components/Toast';
-import { applyLocale, applyTheme, currentLocale, currentTheme, scheduleFullLocale } from './i18n';
+import { ChangePreviewProvider } from './components/ChangePreview';
+import { applyLocale, applyTheme, currentLocale, currentTheme } from './i18n';
 import { applyAppearance, savedAppearance } from './lib/appearance';
 import { applyBrand, savedBrand } from './lib/brands';
 import { applyMotion, currentMotion } from './lib/motion';
@@ -12,7 +14,7 @@ import { applyMobilePerfProfile } from './lib/mobilePerf';
 import './styles/index.css';
 import './styles/motion.css';
 
-applyLocale(currentLocale(), false); // core only: the full catalogue is scheduled after first paint
+applyLocale(currentLocale());
 applyTheme(currentTheme());
 applyBrand(savedBrand());
 applyMotion(currentMotion());
@@ -22,10 +24,6 @@ applyMobilePerfProfile();
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
 
 async function boot() {
-  // SKILLS-FIX-20261218-18 (LCP): render at once — the signed-out language core for both languages
-  // is already in the entry chunk, so no screen paints in the wrong language or with raw keys and
-  // first paint no longer serialises behind a ~1MB catalogue download. The full catalogue loads
-  // idle after first paint (scheduleFullLocale below) or immediately on entering the signed-in area.
   // Swap mocks for the real API with VITE_USE_MOCKS=false (see README).
   if (import.meta.env.VITE_USE_MOCKS === 'true') {
     const { worker } = await import('./mocks/browser');
@@ -38,14 +36,16 @@ async function boot() {
       <QueryClientProvider client={queryClient}>
         {/* react-router 7 navigates inside React.startTransition by default; false keeps the v6 behavior (the screens render each navigation at once) */}
         <BrowserRouter useTransitions={false}>
-          {/* StepUp/ChangePreview providers mount inside App's Gate (signed-in only, lazy):
-              a /login visitor does not download the dialog/two-factor code they wrap. */}
           <ToastProvider>
-            <App />
+            <StepUpProvider>
+              <ChangePreviewProvider>
+                <App />
+              </ChangePreviewProvider>
+            </StepUpProvider>
           </ToastProvider>
         </BrowserRouter>
       </QueryClientProvider>
     </React.StrictMode>,
   );
 }
-void boot().then(() => scheduleFullLocale());
+void boot();

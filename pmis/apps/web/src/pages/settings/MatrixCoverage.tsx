@@ -45,7 +45,6 @@ export function MatrixCoverageScreen() {
       </div>
       {rows.length === 0 ? <p className="text-sm text-mute" data-testid="mc-none">{t('matrixCoverage.none')}</p> : (
         <table className="w-full text-sm" data-testid="mc-table">
-          <caption className="sr-only">{t('matrixCoverage.title')}</caption>
           <thead><tr className="text-mute"><th className="text-start">{t('matrixCoverage.row')}</th><th className="text-start">{t('matrixCoverage.region')}</th><th className="text-start">L</th><th /><th className="text-end">{t('matrixCoverage.assignees')}</th><th className="text-end">{t('matrixCoverage.holders')}</th><th className="text-start" /></tr></thead>
           <tbody>
             {rows.flatMap((r) => r.cells.map((c) => (

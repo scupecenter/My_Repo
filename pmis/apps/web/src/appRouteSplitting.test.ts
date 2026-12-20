@@ -25,13 +25,11 @@ describe('App route splitting (N-020)', () => {
     expect(missing).toEqual([]);
   });
 
-  it('keeps only Login eager (entry chunk); the other boot/session-gate screens are lazy (SKILLS-FIX-20261218-18)', () => {
-    expect(staticNames.has('Login'), 'Login must stay a static import').toBe(true);
-    expect(lazyDecls.some((d) => d.name === 'Login'), 'Login must not be lazy').toBe(false);
-    const lazyScreens = ['Portal', 'Home', 'Shell', 'ChangePassword', 'InviteAccept', 'ConnectExternalAccept', 'EmployeeId', 'ForgotPassword', 'ResetPassword', 'Pending', 'AnnouncementPopup'];
-    for (const n of lazyScreens) {
-      expect(lazyDecls.some((d) => d.name === n), `${n} must be lazy`).toBe(true);
-      expect(staticNames.has(n), `${n} must not be a static import`).toBe(false);
+  it('keeps the boot-path screens eager (entry chunk), not lazy', () => {
+    const eager = ['Login', 'Portal', 'Home', 'Shell', 'ChangePassword', 'InviteAccept', 'EmployeeId', 'ForgotPassword', 'ResetPassword', 'Pending'];
+    for (const n of eager) {
+      expect(staticNames.has(n), `${n} must stay a static import`).toBe(true);
+      expect(lazyDecls.some((d) => d.name === n), `${n} must not be lazy`).toBe(false);
     }
   });
 

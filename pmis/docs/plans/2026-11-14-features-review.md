@@ -1,186 +1,186 @@
-# مراجعة مقترحات Workspace على الكود الحالي
+# Review of the Workspace proposals against the current code
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): historical record (brief, review or proposal for a point in time). It makes no build claim to check; the code is the current truth.
 
-التاريخ: 2026-11-14
-المرجع: الفرع main عند 4e4aa39 (PR #131 مدمج)
-المدخل: ملف قرارات المزايا المقترحة (11 نوفمبر 2026)
-نطاق المراجعة: 66 بنداً (A1 إلى A17، B1 إلى B13، C1 إلى C11، D1 إلى D11) و14 قاعدة اعتمادية (ق1 إلى ق14)، والأسئلة Q1 إلى Q4. المراجعة قراءة فقط للكود، ولم يُنفَّذ أي تغيير خارج هذا الملف.
+Date: 2026-11-14
+Reference: branch main at 4e4aa39 (PR #131 merged)
+Input: the proposed-features decision file (11 November 2026)
+Review scope: 66 items (A1 to A17, B1 to B13, C1 to C11, D1 to D11) and 14 dependency rules (DR1 to DR14), and questions Q1 to Q4. The review is read-only on the code, and no change was made outside this file.
 
-منهج الحكم: إذا كان الجزء الجوهري من البند موجوداً ولا يُنقص البند شيء صريح، يكون الحكم «موجود». إذا نقص جزء صريح من البند، يكون الحكم حسب ما يلزم الجزء الناقص، ويُذكر الموجود في عمود الحالة. الأسماء في الجداول مسارات داخل مجلد pmis/.
+Judgement method: if the essential part of an item exists and nothing explicit in the item is missing, the judgement is "present". If an explicit part of the item is missing, the judgement follows what the missing part requires, and what exists is stated in the status column. Names in the tables are paths inside the pmis/ folder.
 
-## 1) ملخص الأعداد
+## 1) Count summary
 
-| الحكم | العدد | البنود |
+| Judgement | Count | Items |
 | --- | --- | --- |
-| موجود | 3 | A11، B4، ق11 |
-| قيد التنفيذ | 0 | لا يطابق أي بند من البنود الـ66 فرعاً قائماً مطابقةً مباشرة (انظر ملاحظة الفروع أدناه) |
-| قابل للتنفيذ الآن | 23 | A1، A2، A4، A7، A9، A13، A14، A16، B1، B3، B7، B8، B9، B11، C1، C4، C5، C8، D5، D9، ق7، ق13، ق14 |
-| قابل بشروط | 31 | A3، A5، A8، A10، A12، A15، B2، B6، B10، C2، C3، C6، C7، C9، C10، C11، D1، D2، D4، D6، D7، D11، ق1، ق2، ق3، ق4، ق6، ق8، ق9، ق10، ق12 |
-| يؤجَّل | 6 | A6، A17، B5، B12، B13، D8 |
-| يُرفض | 3 | D3، D10، ق5 |
+| Present | 3 | A11, B4, DR11 |
+| In progress | 0 | No item among the 66 directly matches an existing branch (see the branch note below) |
+| Implementable now | 23 | A1, A2, A4, A7, A9, A13, A14, A16, B1, B3, B7, B8, B9, B11, C1, C4, C5, C8, D5, D9, DR7, DR13, DR14 |
+| Implementable with conditions | 31 | A3, A5, A8, A10, A12, A15, B2, B6, B10, C2, C3, C6, C7, C9, C10, C11, D1, D2, D4, D6, D7, D11, DR1, DR2, DR3, DR4, DR6, DR8, DR9, DR10, DR12 |
+| Deferred | 6 | A6, A17, B5, B12, B13, D8 |
+| Rejected | 3 | D3, D10, DR5 |
 
-ملاحظة الفروع (ما هو مثبت في git):
-- agent/grid-ui (على origin): commit واحد WIP وغير متحقق منه، يعدّل TableKit وtablePrefs وSites وRegister، ويضيف العرض التلقائي للأعمدة. لا يطابق بنداً من البنود الـ66 مباشرة.
-- agent/register-columns-admin (على origin): commits a269e10 و8f37325 و65ef251، وفيه migration 0095 ومسودة SQL، وهو الأساس المرجّح لـ PR #132. التسامح في القوالب غير موجود في main (templates/import.service.ts:225 يرفض الإصدار القديم). لا يطابق بنداً من البنود مباشرة.
-- agent/docs-hub وagent/wf-gaps: محليان فقط، ولا يحملان أي commit بعد main، ولا يوجدان على origin. لذلك لا أعتبرهما قيد التنفيذ مثبتاً.
-- agent/admin-features-plan: مستندات خطط فقط.
-- generated-forms: العقد موجود في contracts/openapi.yaml (السطر 9483 وما بعده)، ولا يوجد تنفيذ له في apps/api/src.
+Branch note (what is established in git):
+- agent/grid-ui (on origin): one WIP commit, unverified, modifying TableKit, tablePrefs, Sites, and Register, and adding automatic column width. It does not directly match any of the 66 items.
+- agent/register-columns-admin (on origin): commits a269e10, 8f37325, and 65ef251, containing migration 0095 and a SQL draft, and it is the likely basis for PR #132. Template tolerance does not exist in main (templates/import.service.ts:225 rejects the old version). It does not directly match any item.
+- agent/docs-hub and agent/wf-gaps: local only, carrying no commit after main, and not present on origin. I therefore do not count them as established in-progress work.
+- agent/admin-features-plan: plan documents only.
+- generated-forms: the contract exists in contracts/openapi.yaml (line 9483 onward), and there is no implementation of it in apps/api/src.
 
-## 2) ابدأ الآن (أفضل 8، الأصغر خطراً والأعلى قيمة أولاً)
+## 2) Start now (top 8, lowest risk and highest value first)
 
-1. B1 عمود «الكرة عند من» مع المدة (S): الحقول والعمود موجودان، والمدة تُحسب قراءةً من level_opened_at للمستوى الحالي.
-2. B8 اتجاه التقدم من اللقطات (S): لقطات المشروع موجودة في project-status.service.ts (دالة snapshots)، والرسم قراءة فقط ولا يحتاج جدولاً جديداً.
-3. A7 العروض المحفوظة: مؤشر «تغيّر العرض» والتراجع (S): الحفظ والمشاركة والملكية موجودة، والجزء الناقص واجهة فقط.
-4. B3 رمز QR للموقع (S): الرمز يحمل معرّف الموقع فقط، ويفتح الصفحة بعد الدخول والتحقق من الصلاحية.
-5. C5 أسئلة دورية في الحالة الأسبوعية (S): جدول status_updates موجود، والأسئلة اختيارية وتُحفظ مع الرد.
-6. C1 اشتراك في عرض محفوظ، إشعار فقط (S): نمط المتابعة (follow) موجود، ومدرج في المرحلة 8 من خطة الواجهة (X9)، فيُقدَّم إن أراد المالك تقديم هذا البند.
-7. D5 فحص جودة النشر (M): يبدأ بتحذيرات قراءة فقط (مهام يتيمة، روابط زائدة، تأخير فوق الحد)، والدورات رفض كما هي اليوم.
-8. A1 فرز بمستويين (M): الفرز الواحد موجود على الخادم للمواقع فقط، ولا عنصر فرز في الجداول. ينسَّق مع agent/grid-ui لأنه يعدّل TableKit.
+1. B1 "Whose court is the ball in" column with duration (S): the fields and the column exist, and the duration is calculated read-only from level_opened_at for the current level.
+2. B8 Progress trend from snapshots (S): project snapshots exist in project-status.service.ts (the snapshots function), and the chart is read-only and needs no new table.
+3. A7 Saved views: "view changed" indicator and undo (S): saving, sharing, and ownership exist, and the missing part is interface only.
+4. B3 QR code for the site (S): the code carries only the site identifier and opens the page after sign-in and permission checking.
+5. C5 Periodic questions in the weekly status (S): the status_updates table exists, and the questions are optional and stored with the answer.
+6. C1 Subscription to a saved view, notification only (S): the follow pattern exists and is listed in phase 8 of the interface plan (X9), so it is brought forward if the owner wants this item brought forward.
+7. D5 Publish-quality check (M): starts with read-only warnings (orphan tasks, excess links, delay above the limit), and cycles are rejected as they are today.
+8. A1 Two-level sorting (M): single sorting exists on the server for sites only, and there is no sorting element in the tables. Coordinate with agent/grid-ui because it modifies TableKit.
 
-## 3) الجداول
+## 3) Tables
 
-### أ) البحث والعروض والجداول
+### A) Search, views, and tables
 
-| # | البند | الحالة في الكود | الحكم | السبب أو الشرط | الحجم |
+| # | Item | Status in the code | Judgement | Reason or condition | Size |
 | --- | --- | --- | --- | --- | --- |
-| A1 | فرز الأعمدة بمستويين | فرز واحد للمواقع من قائمة SORTS (sites/sites.service.ts:23)، ولا عنصر فرز في الجداول | قابل للتنفيذ الآن | دعم قائمة فرز في الـAPI للمواقع والسجلات، والتنسيق مع grid-ui | M |
-| A2 | تجميع الصفوف مع عدد لكل مجموعة | غير موجود (Workload فيه تجميع للوقت فقط) | قابل للتنفيذ الآن | قراءة فقط، والعدد يحسبه الخادم ضمن نطاق المنطقة والصلاحية | M |
-| A3 | مجاميع أسفل الأعمدة الرقمية | غير موجودة | قابل بشروط | تُحسب على الصفوف المسموح بها فقط، ومبالغ السلف تبقى للفئات المحددة في owner-answers-2026-11-04.md وبالدينار فقط | S |
-| A4 | بحث شامل في المواقع والسجلات والأشخاص | بحث الموقع بالرمز والاسم ومعرّف المالك موجود (sites/sites.service.ts:241)، وبالت Ctrl+K للتنقل فقط | قابل للتنفيذ الآن | نتائج مجمّعة بالنوع، تحترم المنطقة والصلاحية، وعرض الهاتف والبريد حسب إعدادات السجل | M |
-| A5 | باني فلاتر AND/OR | فلاتر سريعة وشرائح نشطة فقط (QuickFilter وActiveChips) | قابل بشروط | الحقول القابلة للفلترة تُقيَّد بصلاحية الحقل والمنطقة (Q117 للعروض المشتركة)، وقراءة فقط | M |
-| A6 | صيغة استعلام نصية على طريقة JQL | غير موجودة | يؤجَّل | تكرار لـA5 بتحليل أعقد، فنبدأ بـA5 | L |
-| A7 | عروض محفوظة مشتركة مع مؤشر «تغيّر العرض» وتراجع | موجود: الملكية والمشاركة وتحويل الملكية والقوائم «لي» و«مشترك» (api/src/views/saved-views.service.ts، web/src/components/SavedViews.tsx). غير موجود: المؤشر والتراجع | قابل للتنفيذ الآن | الجزء الناقص واجهة فقط، ولا يغيّر صلاحية المشاركة | S |
-| A8 | أوامر بالبالت واختصارات لوحة المفاتيح وورقة المساعدة | Ctrl+K موجود للتنقل بين الصفحات فقط (components/Shell.tsx:50 وCommandPalette.tsx). لا اختصارات إجراءات ولا ورقة مساعدة | قابل بشروط | الإجراءات تمر بالبوابات نفسها، والاعتماد يتطلب step-up، ولا اختصار على صف مقفل | S |
-| A9 | معاينة سريعة للصف بمفتاح Space | غير موجودة | قابل للتنفيذ الآن | درج قراءة فقط | S |
-| A10 | تحرير مباشر في الخلية للحقول البسيطة | غير موجود في TableKit وTaskGrid | قابل بشروط | حقول بسيطة فقط، وكل تغيير يمر بـL1 ثم L2، وتعديل التاريخ الإداري عبر المسار الإداري وحده | M |
-| A11 | تنسيق شرطي للتأخر وقرب SLA | موجود: عمود SLA وفلتر «متأخرة» (components/TaskGrid.tsx:30) ولون الحالة يأتي من الخادم (workflow/task-view.service.ts) | موجود | قاعدة تنسيق عامة من المستخدم تأتي مع A5 | لا يلزم |
-| A12 | Board للمهام حسب حالة الاعتماد | غير موجود | قابل بشروط | السحب يفتح الإجراء القائم ولا ينفّذه، وحد WIP تحذير فقط | M |
-| A13 | Board للمواقع حسب المحطة (قراءة فقط) | غير موجود | قابل للتنفيذ الآن | بلا سحب، لأن المايلستون مشتقة من المهام المعتمدة | M |
-| A14 | Calendar للقراءة (On-Air المخطط، SLA، DLP، PAC وFAC) | غير موجود. وحدة calendar تخص تقويم العمل والعطل فقط (calendar/calendar.service.ts) | قابل للتنفيذ الآن | يقرأ التواريخ المحسوبة، بلا كتابة | M |
-| A15 | بطاقات للجوال في «عملي» والاعتمادات | لا عرض متجاوب للقوائم | قابل بشروط | عرض متجاوب على الويب فقط، لأن التطبيق المنفصل ضمن خطة الجوال (owner-answers-2026-11-04.md) | S |
-| A16 | لوحة معلومات قابلة للتخصيص (إخفاء البطاقات) | غير موجودة | قابل للتنفيذ الآن | تفضيل شخصي للإخفاء فقط، ولا يغيّر الأرقام ولا الصلاحية | S |
-| A17 | عرض Gallery للمواقع بالصور | لا صورة تمثيلية للموقع. الصور موجودة كمرفقات QC والمستندات | يؤجَّل | يحتاج تحديد الصورة الممثلة وقواعد EXIF والخصوصية | M |
+| A1 | Two-level column sorting | Single sorting for sites from the SORTS list (sites/sites.service.ts:23), and no sorting element in the tables | Implementable now | Support a sort list in the API for sites and registers, and coordinate with grid-ui | M |
+| A2 | Row grouping with a count per group | Not present (Workload has time grouping only) | Implementable now | Read-only, and the server calculates the count within the region and permission scope | M |
+| A3 | Totals below numeric columns | Not present | Implementable with conditions | Calculated on permitted rows only, and advance amounts remain for the categories specified in owner-answers-2026-11-04.md and in dinars only | S |
+| A4 | Global search across sites, registers, and people | Site search by code, name, and owner identifier exists (sites/sites.service.ts:241), and Ctrl+K is for navigation only | Implementable now | Results grouped by type, respecting region and permission, with phone and email shown per the registry settings | M |
+| A5 | AND/OR filter builder | Quick filters and active chips only (QuickFilter and ActiveChips) | Implementable with conditions | Filterable fields are restricted by field permission and region (Q117 for shared views), and read-only | M |
+| A6 | Text query syntax in the style of JQL | Not present | Deferred | A repeat of A5 with more complex parsing, so we start with A5 | L |
+| A7 | Shared saved views with a "view changed" indicator and undo | Present: ownership, sharing, ownership transfer, and the "mine" and "shared" lists (api/src/views/saved-views.service.ts, web/src/components/SavedViews.tsx). Not present: the indicator and undo | Implementable now | The missing part is interface only and does not change sharing permission | S |
+| A8 | Palette commands, keyboard shortcuts, and a help sheet | Ctrl+K exists for page navigation only (components/Shell.tsx:50 and CommandPalette.tsx). No action shortcuts and no help sheet | Implementable with conditions | Actions pass through the same gates, approval requires step-up, and no shortcut acts on a locked row | S |
+| A9 | Quick row preview with the Space key | Not present | Implementable now | A read-only drawer | S |
+| A10 | Direct in-cell editing for simple fields | Not present in TableKit or TaskGrid | Implementable with conditions | Simple fields only, every change passes through L1 then L2, and administrative date editing goes through the administrative path alone | M |
+| A11 | Conditional formatting for lateness and approaching SLA | Present: the SLA column and the "late" filter (components/TaskGrid.tsx:30), and the status colour comes from the server (workflow/task-view.service.ts) | Present | A general user formatting rule comes with A5 | Not needed |
+| A12 | Board for tasks by approval status | Not present | Implementable with conditions | Dragging opens the existing action and does not execute it, and the WIP limit is a warning only | M |
+| A13 | Board for sites by milestone (read-only) | Not present | Implementable now | No dragging, because the milestone is derived from approved tasks | M |
+| A14 | Read-only Calendar (planned On-Air, SLA, DLP, PAC and FAC) | Not present. The calendar module concerns the work calendar and holidays only (calendar/calendar.service.ts) | Implementable now | Reads the calculated dates, with no writing | M |
+| A15 | Mobile cards in "My Work" and approvals | No responsive list display | Implementable with conditions | Responsive web display only, because the separate app is within the mobile plan (owner-answers-2026-11-04.md) | S |
+| A16 | Customisable dashboard (hiding cards) | Not present | Implementable now | A personal hiding preference only; it changes neither the numbers nor permission | S |
+| A17 | Gallery view of sites with photos | No representative site photo. Photos exist as QC attachments and documents | Deferred | Needs the representative photo defined, plus EXIF and privacy rules | M |
 
-### ب) الميدان والتقارير والتحليلات
+### B) Field, reports, and analytics
 
-| # | البند | الحالة في الكود | الحكم | السبب أو الشرط | الحجم |
+| # | Item | Status in the code | Judgement | Reason or condition | Size |
 | --- | --- | --- | --- | --- | --- |
-| B1 | عمود «الكرة عند من» مع المدة | الحقول موجودة (ball_in_court_* في schema.prisma) والعمود في TaskGrid، والمدة غير معروضة | قابل للتنفيذ الآن | المدة = اليوم ناقص level_opened_at للمستوى الحالي، قراءة فقط | S |
-| B2 | بطاقات أداء المقاولين | قواعد المقاولين موجودة (contractors/contractors.service.ts، contractor_rules_json)، بلا بطاقة أداء | قابل بشروط | قراءة فقط بلا عقوبة آلية، والزمن من الملاحظات وطلبات الشراء | M |
-| B3 | رمز QR لكل موقع يفتح بطاقته | غير موجود (رمز QR الموجود لتطبيق المصادقة فقط) | قابل للتنفيذ الآن | الرمز يحمل معرّف الموقع فقط، ويمر عبر الدخول والصلاحية | S |
-| B4 | إضافة ملاحظة سريعة بالصورة | موجود: إنشاء الملاحظة ورفع صورها وإرسالها (qc/snags.controller.ts) | موجود | لم أتحقق من طول النموذج على الجوال، وقواعد EXIF كما هي | لا يلزم |
-| B5 | مسودات تعمل دون اتصال | لا Service Worker ولا IndexedDB في الويب | يؤجَّل | مغطى بخطة تطبيق الجوال، والخادم يتحقق عند الإرسال كما يقول الملف | L |
-| B6 | لوحة بنود مرتبطة بالموقع | روابط خاصة بسجلات معينة (مثل HLC PRs في components/P4cPanels.tsx)، بلا لوحة موحدة | قابل بشروط | قراءة فقط، ولا تثبيت على المخططات (مرفوض في الملف) | M |
-| B7 | زمن البقاء في الحالة وزمن الدورة | موجود: زمن البقاء (insights.service.ts: taskTimeInState وtimeInStateReport). زمن الدورة غير موجود | قابل للتنفيذ الآن | زمن الدورة من أول تقديم إلى الاعتماد، قراءة فقط | S |
-| B8 | اتجاه التقدم ومنحنى S من اللقطات | اللقطات موجودة (dashboard/project-status.service.ts: snapshots، وفيها التقدم المخطط والفعلي)، ولا رسم اتجاه في Dashboard.tsx | قابل للتنفيذ الآن | رسم من اللقطات القائمة بلا جدول جديد، قراءة فقط | S |
-| B9 | شاشة غرفة القيادة | غير موجودة | قابل للتنفيذ الآن | تقرأ لوحة المعلومات القائمة وتحترم نطاق المنطقة، بلا كتابة | M |
-| B10 | طبقات الخريطة (متأخر، محطة، مسارات الألياف) | SiteMap.tsx بلا طبقات، ولا بيانات هندسية لمسارات الألياف | قابل بشروط | طبقات الحالة والمحطة الآن، ومسارات الألياف تنتظر بيانات غير موجودة | M |
-| B11 | ملخص إقليمي (تقدم ومتأخر ومحجوب) | فلتر المنطقة في لوحة المعلومات موجود، ولم أتحقق من جدول لكل منطقة | قابل للتنفيذ الآن | صف لكل منطقة من بيانات project-status القائمة، قراءة فقط | S |
-| B12 | سجل يومي للموقع | غير موجود | يؤجَّل | سجل جديد يحتاج صفاً في المصفوفة وقراراً من المالك | L |
-| B13 | تعليق على نقطة داخل صورة أو PDF | غير موجود | يؤجَّل | يحتاج عارض مستندات بإحداثيات وتعليقات، وليس ضرورياً قبل البنود الأساسية | L |
+| B1 | "Whose court is the ball in" column with duration | The fields exist (ball_in_court_* in schema.prisma) and the column is in TaskGrid, and the duration is not shown | Implementable now | Duration = today minus level_opened_at for the current level, read-only | S |
+| B2 | Contractor performance cards | Contractor rules exist (contractors/contractors.service.ts, contractor_rules_json), with no performance card | Implementable with conditions | Read-only with no automatic penalty, and time comes from notes and purchase requests | M |
+| B3 | A QR code for each site opening its card | Not present (the existing QR code is for the authenticator app only) | Implementable now | The code carries only the site identifier and passes through sign-in and permission | S |
+| B4 | Adding a quick note with a photo | Present: creating the note, uploading its photos, and submitting it (qc/snags.controller.ts) | Present | I did not verify the form length on mobile, and the EXIF rules stay as they are | Not needed |
+| B5 | Offline drafts | No Service Worker and no IndexedDB on the web | Deferred | Covered by the mobile-app plan, and the server verifies on submission as the file says | L |
+| B6 | Panel of items linked to the site | Links specific to certain registers (such as Optical Fiber PRs in components/P4cPanels.tsx), with no unified panel | Implementable with conditions | Read-only, and no pinning on charts (rejected in the file) | M |
+| B7 | Time in status and cycle time | Present: time in status (insights.service.ts: taskTimeInState and timeInStateReport). Cycle time is not present | Implementable now | Cycle time from first submission to approval, read-only | S |
+| B8 | Progress trend and S-curve from snapshots | Snapshots exist (dashboard/project-status.service.ts: snapshots, containing planned and actual progress), and there is no trend chart in Dashboard.tsx | Implementable now | A chart from the existing snapshots with no new table, read-only | S |
+| B9 | Command-room screen | Not present | Implementable now | Reads the existing dashboard and respects the region scope, with no writing | M |
+| B10 | Map layers (late, milestone, fiber routes) | SiteMap.tsx has no layers, and there is no geometric data for fiber routes | Implementable with conditions | Status and milestone layers now; fiber routes wait for data that does not exist | M |
+| B11 | Regional summary (progress, late, blocked) | The region filter in the dashboard exists, and I did not verify a table per region | Implementable now | One row per region from the existing project-status data, read-only | S |
+| B12 | Daily site log | Not present | Deferred | A new register needs a matrix row and an owner decision | L |
+| B13 | Commenting on a point inside a photo or PDF | Not present | Deferred | Needs a document viewer with coordinates and comments, and is not necessary before the core items | L |
 
-### ج) الإشعارات والتعاون والإدارة
+### C) Notifications, collaboration, and administration
 
-| # | البند | الحالة في الكود | الحكم | السبب أو الشرط | الحجم |
+| # | Item | Status in the code | Judgement | Reason or condition | Size |
 | --- | --- | --- | --- | --- | --- |
-| C1 | اشتراك في عرض محفوظ (إشعار فقط) | المتابعة موجودة للمواقع وسجلات السجل (api/src/follow، ومذكورة في migration 0031)، ولا اشتراك في عرض | قابل للتنفيذ الآن | هو X9 في المرحلة 8 من خطة الواجهة، وإشعار فقط | S |
-| C2 | قواعد تنبيه فقط | عتبات التذكير والتصعيد موجودة في سياسة الإشعارات، ولا قواعد لكل مستخدم | قابل بشروط | هو X10 في المرحلة 8، لا يغيّر حالة ولا مسؤولاً ولا تاريخاً | M |
-| C3 | فرز الاستلام (Triage) في Issue Log | غير موجود | قابل بشروط | هو X12 في المرحلة 8، اقتراح فقط ولا إسناد تلقائي | M |
-| C4 | موجز يومي شخصي | حقل digest_hour محفوظ في سياسة الإشعارات، ولم أجد أي كود يرسل موجزاً (المهمة اليومية في jobs.service.ts تطبق نسخ SLA وتذكيرات العطل فقط) | قابل للتنفيذ الآن | بناء جديد وليس امتداداً لملخص قائم، ويحترم الإعدادات وقنوات الإرسال | M |
-| C5 | أسئلة دورية للقادة في الحالة الأسبوعية | جدول status_updates موجود (migration 0031)، ولا أسئلة فيه | قابل للتنفيذ الآن | أسئلة اختيارية تُحفظ مع الرد | S |
-| C6 | إعدادات إشعارات شخصية | مصفوفة النوع والقناة والدور موجودة للمسؤول (settings/Notifications.tsx)، ولا تفضيلات شخصية | قابل بشروط | الأنواع الإلزامية تبقى إلزامية، والأنواع الأمنية للمسؤول فقط | S |
-| C7 | تذكير شخصي وقائمة مرجعية داخل المهمة | غير موجودة (لا جدول تذكير ولا قائمة) | قابل بشروط | هو X8 وX13 في المرحلة 8، والقائمة لا تكون شرط اعتماد ولا تغيّر تعريف المهمة | M |
-| C8 | إعدادات مجمّعة مع بحث وتنبيه عند ترك تعديلات | تنبيه الترك موجود في درج المهمة ودرج السجل (useReportDirty وdirty) | قابل للتنفيذ الآن | تعميمه على شاشات الإعدادات، ويُضاف البحث معه | S |
-| C9 | حذف قيمة قائمة مع إعادة توجيه وتجربة | غير موجود (لا إعادة توجيه في settings/Lists) | قابل بشروط | قاعدة owner-answers-2026-11-04.md تمنع الحذف الصلب لما تشير إليه بيانات، فالصحيح تعطيل مع إعادة توجيه اختيارية بمعاينة وسبب وتدقيق | M |
-| C10 | حقول مخصصة حسب نوع المهمة أو السيناريو | الحقول لها applies_to (للمهام الجديدة فقط أو للكل) فقط، ولا شرط حسب النوع أو السيناريو | قابل بشروط | الشرط لا يغيّر الحقول المطلوبة في البوابات ولا تصدير Master، والإخفاء بدل الحذف | M |
-| C11 | حقول مشتقة يعرّفها الأدمن (rollup) | غير موجودة | قابل بشروط | قراءة فقط، ولا تدخل حساب المايلستون أو البوابات أو أوزان Project Status | M |
+| C1 | Subscription to a saved view (notification only) | Follow exists for sites and register records (api/src/follow, mentioned in migration 0031), and there is no view subscription | Implementable now | It is X9 in phase 8 of the interface plan, and notification only | S |
+| C2 | Alert-only rules | Reminder and escalation thresholds exist in the notification policy, and there are no per-user rules | Implementable with conditions | It is X10 in phase 8; it changes no status, owner, or date | M |
+| C3 | Intake triage (Triage) in the Issue Log | Not present | Implementable with conditions | It is X12 in phase 8; suggestion only and no automatic assignment | M |
+| C4 | Personal daily digest | The digest_hour field is stored in the notification policy, and I found no code that sends a digest (the daily job in jobs.service.ts applies SLA versions and holiday reminders only) | Implementable now | A new build, not an extension of an existing summary, respecting settings and delivery channels | M |
+| C5 | Periodic questions for leads in the weekly status | The status_updates table exists (migration 0031), with no questions in it | Implementable now | Optional questions stored with the answer | S |
+| C6 | Personal notification settings | The type/channel/role matrix exists for the admin (settings/Notifications.tsx), with no personal preferences | Implementable with conditions | Mandatory types stay mandatory, and security types are admin-only | S |
+| C7 | Personal reminder and checklist inside the task | Not present (no reminder table and no checklist) | Implementable with conditions | They are X8 and X13 in phase 8; the checklist is not an approval condition and does not change the task definition | M |
+| C8 | Grouped settings with search and a warning when leaving edits | The leave warning exists in the task drawer and register drawer (useReportDirty and dirty) | Implementable now | Generalise it to the settings screens, and add search with it | S |
+| C9 | Deleting a list value with redirection and a trial | Not present (no redirection in settings/Lists) | Implementable with conditions | The owner-answers-2026-11-04.md rule forbids hard-deleting what data references, so the correct approach is deactivation with optional redirection, with preview, reason, and audit | M |
+| C10 | Custom fields by task type or scenario | Fields have applies_to only (for new tasks only or for all), with no condition by type or scenario | Implementable with conditions | The condition does not change the fields required in gates or the Master export, and hiding replaces deletion | M |
+| C11 | Admin-defined derived fields (rollup) | Not present | Implementable with conditions | Read-only, and they do not enter milestone or gate calculation or Project Status weights | M |
 
-### د) الجدولة والاعتماديات
+### D) Scheduling and dependencies
 
-| # | البند | الحالة في الكود | الحكم | السبب أو الشرط | الحجم |
+| # | Item | Status in the code | Judgement | Reason or condition | Size |
 | --- | --- | --- | --- | --- | --- |
-| D1 | أنواع الاعتماد FS وSS وFF وSF | task_predecessors فيها معرّفان فقط (migration 0001)، بلا نوع ولا تأخير، وكل الروابط FS | قابل بشروط | يحتاج migration وقفلاً لكل نوع (wf_unlock_successors وswl_blocker تعملان على FS فقط)، وينتظر انتهاء agent/wf-gaps لأنه يعدّل المحرر | L |
-| D2 | تأخير بأيام العمل | غير موجود | قابل بشروط | يتبع D1، ويستخدم تقويم العمل والعطل القائم مع إعادة الحساب | M |
-| D3 | تقدّم (lead) | غير موجود | يُرفض | يكسر البوابة ويسمح بالبدء قبل اعتماد السابق | لا يلزم |
-| D4 | وضع ملزم أو للتخطيط فقط | غير موجود، وكل الروابط ملزمة (swl_blocker في migration 0085) | قابل بشروط | الافتراضي ملزم، ولا يغيّر أي رابط قائم | S |
-| D5 | فحص جودة المنطق عند النشر | موجود جزئياً: رفض الدورات في المحرر (migration 0094، wfe_insert_plan) | قابل للتنفيذ الآن | تحذيرات قراءة فقط (مهام بلا سابق أو لاحق، تأخير فوق الحد)، والدورة تبقى رفضاً | M |
-| D6 | تحذير «خارج التسلسل» بدل الرفض للرفع التاريخي | المواقع المفتوحة تقبل التواريخ بأي ترتيب مع علامة lock_bypassed (migration 0085)، والمقفلة تُبقي الصف معلّقاً بسبب predecessor_open | قابل بشروط | يتبع ق12، وتوحيد السلوك يحتاج قراراً | M |
-| D7 | المهمة المحرّكة لكل مايلستون | insights تعرض ما تنتظره المهمة (blockedBy)، ولا تعرض المهمة المحرّكة للمايلستون | قابل بشروط | قراءة فقط، والتقدير لا يدخل KPI ولا شرط اعتماد | M |
-| D8 | مسار حرج مع float | غير موجود، ولا مدد للمهام ولا تواريخ مستهدفة للمايلستون | يؤجَّل | يحتاج مدداً لكل مهمة وتواريخ مستهدفة، وهذا قرار للمالك | L |
-| D9 | Gantt للقراءة فقط مع خط أساس | baseline_date موجود في task_instances، ولا عرض Gantt | قابل للتنفيذ الآن | الأساس موجود والعرض قراءة فقط، فسبب التأجيل في الملف غير قائم (انظر القسم 5) | M |
-| D10 | قيود تواريخ «لا يبدأ قبل» | غير موجودة | يُرفض | تنافس SLA والبوابات في تحديد التواريخ | لا يلزم |
-| D11 | محاكاة «ماذا لو» غير محفوظة | معاينات قراءة موجودة: admin_wf_task_insert_preview وmigration preview | قابل بشروط | على الخادم بلا كتابة، وبنمط المعاينة القائم، ولا تغيّر تواريخ حقيقية | M |
+| D1 | Dependency types FS, SS, FF, and SF | task_predecessors has only two identifiers (migration 0001), with no type and no lag, and all links are FS | Implementable with conditions | Needs a migration and a lock per type (wf_unlock_successors and swl_blocker work on FS only), and waits for agent/wf-gaps to finish because it modifies the editor | L |
+| D2 | Lag in working days | Not present | Implementable with conditions | Follows D1, and uses the existing work calendar and holidays with recalculation | M |
+| D3 | Lead | Not present | Rejected | It breaks the gate and allows starting before the predecessor is approved | Not needed |
+| D4 | Binding mode or planning-only mode | Not present, and all links are binding (swl_blocker in migration 0085) | Implementable with conditions | The default is binding, and it changes no existing link | S |
+| D5 | Logic-quality check at publish | Partially present: cycle rejection in the editor (migration 0094, wfe_insert_plan) | Implementable now | Read-only warnings (tasks with no predecessor or successor, lag above the limit), and a cycle remains a rejection | M |
+| D6 | An "out of sequence" warning instead of rejection for historical upload | Open sites accept dates in any order with a lock_bypassed flag (migration 0085), and locked sites keep the row pending because of predecessor_open | Implementable with conditions | Follows DR12, and unifying the behaviour needs a decision | M |
+| D7 | The driving task for each milestone | insights shows what the task is waiting for (blockedBy), and does not show the driving task for the milestone | Implementable with conditions | Read-only, and the estimate does not enter KPIs or an approval condition | M |
+| D8 | Critical path with float | Not present, with no task durations and no milestone target dates | Deferred | Needs durations for every task and target dates, and that is an owner decision | L |
+| D9 | Read-only Gantt with a baseline | baseline_date exists in task_instances, and there is no Gantt display | Implementable now | The baseline exists and the display is read-only, so the deferral reason in the file does not hold (see section 5) | M |
+| D10 | "Do not start before" date constraints | Not present | Rejected | They compete with SLA and gates in determining dates | Not needed |
+| D11 | Unsaved "what if" simulation | Read previews exist: admin_wf_task_insert_preview and migration preview | Implementable with conditions | On the server with no writing, in the existing preview pattern, changing no real dates | M |
 
-### هـ) القواعد الاعتمادية الـ14
+### E) The 14 dependency rules
 
-| # | القاعدة | الحالة في الكود | الحكم | السبب أو الشرط | الحجم |
+| # | Rule | Status in the code | Judgement | Reason or condition | Size |
 | --- | --- | --- | --- | --- | --- |
-| ق1 | كل رابط يحمل السابق واللاحق والنوع والتأخير والوضع | الرابط يحمل معرّفين فقط، والوضع الملزم FS صفر ضمنياً | قابل بشروط | migration بقيم افتراضية FS وصفر وملزم، فلا يتغير موعد قائم | M |
-| ق2 | النهاية = L2، والبداية = Q1 | النهاية موجودة (الحالة approved وapproved_date)، والبداية غير محددة | قابل بشروط | النهاية جاهزة، والبداية تنتظر Q1 وتُطلب لـSS وSF فقط | S |
-| ق3 | أقفال حسب النوع | قفل FS فقط (wf_unlock_successors في migration 0018، وswl_blocker في 0085) | قابل بشروط | كل نوع آخر قفل جديد، ويُنفَّذ بعد D1 | L |
-| ق4 | التأخير بأيام العمل ويُعاد حسابه مع العطل | تقويم العمل والعطل وإعادة الحساب موجودة في SLA، والتأخير غير موجود | قابل بشروط | يتبع D2 | M |
-| ق5 | منع التقدم (lead) | غير موجود | يُرفض | نفس D3 | لا يلزم |
-| ق6 | SLA لا يتغير، وخيار «تاريخ الجاهزية» للأدمن | قواعد SLA لها start_ref (قيم مثل entry وactual_date وrfi وapproved في الترحيلات)، وخيار الجاهزية غير موجود | قابل بشروط | الافتراضي دون تغيير، والخيار للأدمن ويُسجَّل في نسخة SLA | M |
-| ق7 | عبر المايلستون داخل الموقع، ورفض الترتيب العكسي ورفض روابط MOB | رفض الدورات موجود (0094)، ولم أجد فحص ترتيب المايلستون ولا استثناء MOB في الروابط (الاستثناء موجود في swl_task_eligible للقفل فقط) | قابل للتنفيذ الآن | فحص نشر إضافي يُضاف إلى D5 | M |
-| ق8 | N/A والتخطي يحققان الاعتماد | موجود في wf_unlock_successors (na وskipped). لم أتحقق من أن سيناريوهات Expansion وHot Swap تحوّل المهام إلى N/A تلقائياً | قابل بشروط | اختبار السيناريوهات قبل التنفيذ | S |
-| ق9 | لا تتأثر الحسابات والبوابات والأوزان ومستويا الاعتماد والتصدير | قيد للقبول وليس ميزة. شروط البوابات تشير إلى مهام، فتتأثر إن غُيّرت | قابل بشروط | اختبار قبول: تطابق تصدير Master ومواعيد المايلستون 100 في المئة قبل النشر | S |
-| ق10 | النشر بنسخة جديدة بـstep-up، والروابط غير FS تطبق على الجديد أو بعد شهر التوازي | النشر بنسخة مع تأكيد كتابي موجود (migration 0090)، وتجميد البنية مرفوع بضبط workflow.structural_freeze على null | قابل بشروط | يُضاف وسم المقارنة «سببه تغيير اعتمادية» | M |
-| ق11 | المواقع المفتوحة لا تُنقل تلقائياً | موجود: معاينة ثم ترحيل، ولا تغيير صامت للنسخة (owner-answers-2026-11-04.md وmigration 0094) | موجود | لا يلزم | لا يلزم |
-| ق12 | الرفع التاريخي خارج التسلسل يُحفظ ويُوسم ولا يُرفض | المواقع المفتوحة تفعل ذلك (lock_bypassed، 0085)، والمقفلة تُبقي الصف معلّقاً | قابل بشروط | يحتاج قراراً لتوحيد السلوك بين المواقع | M |
-| ق13 | فحص جودة قبل النشر | الدورات فقط، والفحوص الأخرى غير موجودة | قابل للتنفيذ الآن | نفس D5 | M |
-| ق14 | عرض سبب القفل بالسابق والبوابة | موجود: lock_reasons بالسابق غير المعتمد والبوابة والملاحظات (workflow/task-view.service.ts، الأسطر 356 إلى 412)، والفترة بأيام العمل غير موجودة | قابل للتنفيذ الآن | الفترة تنتظر ق4، والنص الأساسي موجود؛ الجزء المتاح الآن حجم S | S |
+| DR1 | Every link carries predecessor, successor, type, lag, and mode | The link carries only two identifiers, and binding FS mode with zero lag is implicit | Implementable with conditions | A migration with defaults FS, zero, and binding, so no existing date changes | M |
+| DR2 | Finish = L2, and start = Q1 | Finish exists (approved status and approved_date), and start is undefined | Implementable with conditions | Finish is ready; start waits for Q1 and is required for SS and SF only | S |
+| DR3 | Locks by type | FS lock only (wf_unlock_successors in migration 0018, and swl_blocker in 0085) | Implementable with conditions | Every other type is a new lock, implemented after D1 | L |
+| DR4 | Lag in working days, recalculated with holidays | The work calendar, holidays, and recalculation exist in SLA, and lag does not exist | Implementable with conditions | Follows D2 | M |
+| DR5 | Preventing lead | Not present | Rejected | Same as D3 | Not needed |
+| DR6 | SLA does not change, and a "readiness date" option for the admin | SLA rules have start_ref (values such as entry, actual_date, rfi, and approved in the migrations), and the readiness option does not exist | Implementable with conditions | The default is unchanged, and the option is for the admin and is recorded in the SLA version | M |
+| DR7 | Across milestones inside the site, rejecting reverse order and rejecting MOB links | Cycle rejection exists (0094), and I found no milestone-order check and no MOB exception in links (the exception exists in swl_task_eligible for the lock only) | Implementable now | An additional publish check added to D5 | M |
+| DR8 | N/A and skipping satisfy approval | Present in wf_unlock_successors (na and skipped). I did not verify that Expansion and Hot Swap scenarios convert tasks to N/A automatically | Implementable with conditions | Test the scenarios before implementation | S |
+| DR9 | Calculations, gates, weights, the two approval levels, and export are unaffected | An acceptance constraint, not a feature. Gate conditions reference tasks, so they are affected if changed | Implementable with conditions | Acceptance test: Master export and milestone dates match 100 percent before publishing | S |
+| DR10 | Publishing as a new version with step-up, and non-FS links apply to new sites or after the parallel month | Publishing as a version with written confirmation exists (migration 0090), and the structural freeze is lifted by setting workflow.structural_freeze to null | Implementable with conditions | Add the comparison tag "caused by a dependency change" | M |
+| DR11 | Open sites are not migrated automatically | Present: preview then migration, with no silent version change (owner-answers-2026-11-04.md and migration 0094) | Present | Not needed | Not needed |
+| DR12 | Out-of-sequence historical upload is saved and tagged, not rejected | Open sites do that (lock_bypassed, 0085), and locked sites keep the row pending | Implementable with conditions | Needs a decision to unify behaviour across sites | M |
+| DR13 | Quality check before publishing | Cycles only; the other checks do not exist | Implementable now | Same as D5 | M |
+| DR14 | Showing the lock reason with predecessor and gate | Present: lock_reasons with the unapproved predecessor, the gate, and notes (workflow/task-view.service.ts, lines 356 to 412), and the working-day period does not exist | Implementable now | The period waits for DR4, and the basic text exists; the part available now is size S | S |
 
-## 4) إجابات Q1 إلى Q4
+## 4) Answers to Q1 to Q4
 
-### Q1: ما «بداية» المهمة في Project؟
+### Q1: What is a task's "start" in Project?
 
-الحقول الموجودة في نموذج TaskInstance (apps/api/prisma/schema.prisma):
-- actual_start: تاريخ بداية العمل الذي يدخله الفريق (تاريخ).
-- actual_date: تاريخ الإنجاز المُدخل (تاريخ).
-- submitted_date وapproved_date: تاريخا التقديم والاعتماد (تاريخان بلا وقت).
-- path_frozen_at (timestamptz): يُضبط عند أول تقديم في wf_complete (migration 0016، البند B7). هذا وقت أول تقديم حقيقي.
-- level_opened_at (timestamptz): وقت فتح المستوى الحالي.
-- sla_start_date: تاريخ بداية عداد SLA حسب قاعدة المهمة.
+Fields present in the TaskInstance model (apps/api/prisma/schema.prisma):
+- actual_start: the work-start date entered by the team (a date).
+- actual_date: the entered completion date (a date).
+- submitted_date and approved_date: the submission and approval dates (dates without time).
+- path_frozen_at (timestamptz): set at first submission in wf_complete (migration 0016, item B7). This is the time of the first real submission.
+- level_opened_at (timestamptz): the time the current level opened.
+- sla_start_date: the SLA counter start date per the task rule.
 
-التوصية: لا نضيف حدث بداية جديداً. الروابط FS (الافتراضي) تحتاج حدث النهاية فقط. البداية تلزم SS وSF فقط، وعندها يُستخدم actual_start إن وُجد، ويُستعمل path_frozen_at احتياطاً، لأنه علامة نظام لا تاريخ عمل. وهذا يجعل Q1 مؤجلاً حتى يُطلب SS أو SF.
+Recommendation: we add no new start event. FS links (the default) need only the finish event. Start is required for SS and SF only, and then actual_start is used if present, with path_frozen_at as a fallback, because it is a system marker, not a work date. This makes Q1 deferred until SS or SF is requested.
 
-### Q2: هل يبدأ التأخير من التاريخ المُدخل أم من لحظة الاعتماد؟
+### Q2: Does lag start from the entered date or from the moment of approval?
 
-الحقلان الموجودان: actual_date (المُدخل) وapproved_date (الاعتماد). الفتح الفعلي للاحق يبقى مرتبطاً بالاعتماد لأن القفل يُفك عند اعتماد السابق (wf_unlock_successors)، فلا يمكن فك القفل بالتاريخ المُدخل وحده.
+The two existing fields: actual_date (entered) and approved_date (approval). The actual opening of the successor remains tied to approval because the lock is released when the predecessor is approved (wf_unlock_successors), so the lock cannot be released by the entered date alone.
 
-التوصية: توافق على توصية المالك مع فصل الأمرين: التاريخ المُدخل يحدد موعد الجاهزية المعروض (وقد يكون في الماضي، وهذا طبيعي)، والاعتماد يحدد الفتح الفعلي. هذا يمنع أن يبدو الانتظار تأخراً على الفريق ويحفظ القفل.
+Recommendation: agree with the owner's recommendation while separating the two matters: the entered date determines the displayed readiness date (which may be in the past, and that is normal), and approval determines the actual opening. This prevents waiting from appearing as delay on the team and preserves the lock.
 
-### Q3: هل الروابط الحالية إلزامية أم إرشادية اليوم؟
+### Q3: Are the current links binding or advisory today?
 
-الجواب: إلزامية، وهذا من الكود:
-- جدول task_predecessors فيه معرّفان فقط، وكل رابط FS (migration 0001).
-- wf_unlock_successors (migration 0018) ينقل المهمة المغلقة إلى مفتوحة فقط إذا كان كل سابق في حالة approved أو na أو skipped.
-- swl_blocker (migration 0085) يعيد predecessor_open:<الرموز> أو gate_closed:<البوابة> للمهمة المقفلة في موقع مقفل، وتبقى المهمة مقفلة حتى يزول المانع.
-- task-view.service.ts (الأسطر 360 إلى 374) يعرض السابق غير المعتمد سبباً للقفل.
-- الاستثناء: المواقع المفتوحة (workflow_locks=false، 0085) تفتح المهمة للإدخال، ويُعلَّم الاعتماد الذي تجاوز القفل بـlock_bypassed.
-- لم أتحقق من كل مسارات الإدخال (مثل الاستيراد الجماعي الذي يضع الصفوف في pending_previous_approval في migration 0075)، وهذا يُفحص قبل التنفيذ.
-- لا يوجد فحص لترتيب المايلستون في الروابط (انظر ق7).
+Answer: binding, and this is from the code:
+- The task_predecessors table has only two identifiers, and every link is FS (migration 0001).
+- wf_unlock_successors (migration 0018) moves a closed task to open only if every predecessor is in approved, na, or skipped status.
+- swl_blocker (migration 0085) returns predecessor_open:<codes> or gate_closed:<gate> for a locked task in a locked site, and the task stays locked until the blocker clears.
+- task-view.service.ts (lines 360 to 374) shows the unapproved predecessor as the lock reason.
+- Exception: open sites (workflow_locks=false, 0085) open the task for entry, and an approval that bypassed the lock is flagged lock_bypassed.
+- I did not verify every entry path (such as bulk import, which puts rows in pending_previous_approval in migration 0075), and this is checked before implementation.
+- There is no milestone-order check in links (see DR7).
 
-### Q4: هل تُسمح روابط SF؟
+### Q4: Are SF links allowed?
 
-التوصية: لا الآن، وتؤجَّل حتى يُحسم Q1 ويوجد استعمال حقيقي. السبب أن SF يعني ألا يُعتمد اللاحق قبل بدء السابق، وبدء السابق غير محدد في النظام (Q1 مفتوح) ولا يوجد قفل من هذا النوع، فلا يمكن فرضه. رأي المالك بأن كثرة الاستعمال تكشف خللاً منطقياً صحيح كتحذير، لكنه لا يصلح سبباً للسماح. إذا سُمح لاحقاً فيكون خلف مفتاح الأدمن، مع تحذير فقط في البداية، وتسجيل كل استعمال.
+Recommendation: not now; deferred until Q1 is settled and a real use exists. The reason is that SF means the successor is not approved before the predecessor starts, and the predecessor's start is undefined in the system (Q1 is open) and there is no lock of this kind, so it cannot be enforced. The owner's view that frequent use reveals a logical flaw is correct as a warning, but it does not serve as a reason to allow it. If allowed later, it would be behind an admin switch, with a warning only at first, and every use recorded.
 
-## 5) مواضع الخلاف مع الملف
+## 5) Points of disagreement with the file
 
-1. D9 (Gantt): الملف يؤجله، ونحكم بأنه قابل للتنفيذ الآن لأن baseline_date موجود، والعرض قراءة فقط.
-2. D11 (ماذا لو): الملف يؤجله، ونرى أنه قابل بشروط لأن معاينات الخادم القراءة موجودة بالفعل (admin_wf_task_insert_preview ومعاينة الترحيل).
-3. C4 (موجز يومي): الملف يقول إنه يبني على ملخص يومي قائم. لم أجد أي مرسِل موجز؛ digest_hour محفوظ في الإعدادات ولا يقرؤه كود API. فهو بناء جديد (M).
-4. C5 (أسئلة دورية): الملف يقول إنه ضمن X7، لكن X7 حالة أسبوعية بلا أسئلة. فهو بند جديد (S).
-5. A11 (تنسيق شرطي): الملف يعدّه جديداً، لكن التلوين حسب التأخر موجود (عمود SLA وفلتر «متأخرة»)، فحكمه موجود.
-6. B4 (ملاحظة سريعة بالصورة): الملف يعدّه جديداً، لكن إنشاء الملاحظة مع الصور موجود، فحكمه موجود.
-7. A8 (أوامر واختصارات): الملف يعدّه جديداً، لكن Ctrl+K موجود للتنقل. الجديد هو الاختصارات والورقة فقط.
-8. C9 (حذف قيمة قائمة): الملف يقبله مع إعادة توجيه، لكن owner-answers-2026-11-04.md يمنع الحذف الصلب لما تشير إليه بيانات. نقبله كتعطيل مع إعادة توجيه اختيارية.
-9. C10 (حقول حسب نوع المهمة): الملف يقول إنه لم يتحقق. تحققنا: غير متاح (applies_to فقط)، ونحكم بأنه قابل بشروط لأنه يمس الحقول المطلوبة وتصدير Master.
-10. A15 (بطاقات للجوال): الملف يقبله، لكن التطبيق المنفصل ضمن خطة الجوال، فنقبل الجزء الويب فقط.
-11. Q1: توصية المالك «أول تقديم أو تاريخ البدء الفعلي». نقترح actual_start ثم path_frozen_at احتياطاً، لأن الثاني علامة نظام، ولأن Q1 يلزم فقط لـSS وSF.
-12. Q4: الملف يوصي بالسماح خلف مفتاح الأدمن. نؤجل حتى يُحسم Q1 (انظر الإجابة).
-13. فرعا agent/docs-hub وagent/wf-gaps: الملف يعدّهما قيد التنفيذ، لكن محلياً لا يحملان أي commit بعد main، ولا يوجدان على origin. نعدّهما غير مثبتين حتى يُدفعا. وفي wf-gaps: شرط البوابة بالتاريخ (date_field) موجود أصلاً في wfe_gate_conditions_ok (migration 0090)، فجزء من البند في main.
-14. agent/grid-ui: الملف يذكر الصف الثابت والكثافة كشيء يُبنى، لكن main فيه الصف الثابت (TableKit.tsx، HeaderRow) والكثافة مريحة/مضغوطة (tablePrefs.ts وColumnMenu). الفرع يعدّل الملفات نفسها ويضيف العرض التلقائي، فيجب مراجعته قبل الدمج لتفادي التكرار.
-15. C1 وC2 وC3 وC7: الملف يعدّها «ضمن X»، وهي في المرحلة 8 من خطة الواجهة وليست منفذة، فالأصح جدولتها كعمل جديد.
-16. الأعداد: الملف يعطي في أ) 12 مقبولاً و3 بشروط و2 تأجيل، وفي ب) 9 مقبولاً وواحداً بشروط و3 تأجيل، وفي ج) 8 مقبولاً و3 بشروط، وفي د) 3 مقبولاً و3 بشروط و3 تأجيل واثنين رفض. أحكامنا تختلف في الأعداد أعلاه بسبب ما سبق.
+1. D9 (Gantt): the file defers it, and we judge it implementable now because baseline_date exists and the display is read-only.
+2. D11 (what if): the file defers it, and we see it as implementable with conditions because server read previews already exist (admin_wf_task_insert_preview and the migration preview).
+3. C4 (daily digest): the file says it builds on an existing daily summary. I found no digest sender; digest_hour is stored in settings and no API code reads it. So it is a new build (M).
+4. C5 (periodic questions): the file says it is within X7, but X7 is a weekly status without questions. So it is a new item (S).
+5. A11 (conditional formatting): the file counts it as new, but colouring by lateness exists (the SLA column and the "late" filter), so its judgement is present.
+6. B4 (quick note with a photo): the file counts it as new, but creating a note with photos exists, so its judgement is present.
+7. A8 (commands and shortcuts): the file counts it as new, but Ctrl+K exists for navigation. What is new is only the shortcuts and the sheet.
+8. C9 (deleting a list value): the file accepts it with redirection, but owner-answers-2026-11-04.md forbids hard-deleting what data references. We accept it as deactivation with optional redirection.
+9. C10 (fields by task type): the file says it did not verify. We verified: not available (applies_to only), and we judge it implementable with conditions because it touches the required fields and the Master export.
+10. A15 (mobile cards): the file accepts it, but the separate app is within the mobile plan, so we accept only the web part.
+11. Q1: the owner's recommendation is "first submission or the actual start date". We propose actual_start, then path_frozen_at as a fallback, because the second is a system marker and because Q1 is required only for SS and SF.
+12. Q4: the file recommends allowing it behind an admin switch. We defer until Q1 is settled (see the answer).
+13. Branches agent/docs-hub and agent/wf-gaps: the file counts them as in progress, but locally they carry no commit after main and do not exist on origin. We count them as unestablished until they are pushed. In wf-gaps: the date gate condition (date_field) already exists in wfe_gate_conditions_ok (migration 0090), so part of the item is in main.
+14. agent/grid-ui: the file mentions the fixed row and density as something to build, but main has the fixed row (TableKit.tsx, HeaderRow) and comfortable/compact density (tablePrefs.ts and ColumnMenu). The branch modifies the same files and adds automatic width, so it must be reviewed before merging to avoid duplication.
+15. C1, C2, C3, and C7: the file counts them as "within X", and they are in phase 8 of the interface plan and not implemented, so it is more correct to schedule them as new work.
+16. Counts: the file gives in A) 12 accepted, 3 with conditions, and 2 deferred; in B) 9 accepted, one with conditions, and 3 deferred; in C) 8 accepted and 3 with conditions; and in D) 3 accepted, 3 with conditions, 3 deferred, and two rejections. Our judgements differ in the counts above because of the foregoing.

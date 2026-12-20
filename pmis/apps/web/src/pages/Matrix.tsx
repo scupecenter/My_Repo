@@ -231,7 +231,6 @@ export function MatrixPage() {
       )}
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[960px] text-sm" data-testid="matrix-table">
-          <caption className="sr-only">{t('matrix.title')}</caption>
           <thead className="bg-card2 text-start text-mute"><tr>{['stage', 'l1', 'l2', 'skip'].map((c) => <th key={c} className="p-2 text-start" data-testid={`matrix-col-${c}`}>{t(`matrix.col_${c}`)}</th>)}</tr></thead>
           <tbody>
             {groups.map((g) => g.rows.length > 0 && [

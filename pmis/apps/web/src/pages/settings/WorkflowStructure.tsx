@@ -49,7 +49,6 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
       </div>
       {pv && (n === 0 ? <p data-testid="wfe-mig-empty" className="text-sm text-mute">{t('wfe.migrate_none')}</p> : (
         <table className="w-full text-sm" data-testid="wfe-mig-table">
-          <caption className="sr-only">{t('wfe.title')}</caption>
           <thead><tr className="text-mute"><th className="text-start">{t('wfe.site')}</th><th className="text-start">v</th><th className="text-start">{t('wfe.kept')}</th><th className="text-start">{t('wfe.moved')}</th><th className="text-start">{t('wfe.added')}</th><th className="text-start">{t('wfe.retired')}</th></tr></thead>
           <tbody>{pv.sites.map((s) => (
             <tr key={s.site_id} data-testid={`wfe-mig-site-${s.site_code}`}>
@@ -78,7 +77,6 @@ export function MigrationLog() {
     <section className="space-y-2 border-t border-line pt-3" data-testid="wfe-migrations">
       <h3 className="font-bold">{t('wfe.migration_log')}</h3>
       <table className="w-full text-sm">
-          <caption className="sr-only">{t('wfe.migration_log')}</caption>
         <thead><tr className="text-mute"><th className="text-start">{t('wfe.site')}</th><th className="text-start">{t('wfe.from_version')}</th><th className="text-start">{t('wfe.to_version')}</th><th className="text-start">{t('common.reason')}</th><th /></tr></thead>
         <tbody>{items.map((m) => (
           <tr key={m.id} data-testid={`wfe-migration-${m.id}`}>

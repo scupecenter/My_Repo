@@ -50,7 +50,6 @@ export function ReorderLimits() {
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
-          <caption className="sr-only">{t('wh.title')}</caption>
           <thead><tr className="border-b border-line bg-card2 text-mute">{['code', 'rl_level', 'rl_qty', 'rl_available'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : `wh.${c}`)}</th>)}<th /></tr></thead>
           <tbody data-testid="wh-rl-list">
             {rows.map((r) => (
@@ -123,7 +122,6 @@ export function SupplierReturns() {
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
-          <caption className="sr-only">{t('wh.title')}</caption>
           <thead><tr className="border-b border-line bg-card2 text-mute">{['rma_no', 'code', 'rma_qty', 'rma_supplier', 'status', 'rma_sent_on'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : c === 'status' ? 'wh.status' : `wh.${c}`)}</th>)}<th /></tr></thead>
           <tbody data-testid="wh-rma-list">
             {(list.data?.items ?? []).map((r) => (

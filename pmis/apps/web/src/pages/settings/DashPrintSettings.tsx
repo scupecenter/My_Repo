@@ -6,7 +6,7 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
-import { fieldErrors, fieldAria } from '@/lib/fields';
+import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 import { LoadingSkeleton } from '@/components/States';
 
@@ -35,7 +35,7 @@ export function DashPrintSettings() {
         {t('dpr.filter_header')}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dpr-card-csv" checked={v.card_csv} onChange={(e) => setF({ ...v, card_csv: e.target.checked })}  {...fieldAria(errs, '/sections/dash_print/filter_header')}/>
+        <input type="checkbox" disabled={!can} data-testid="dpr-card-csv" checked={v.card_csv} onChange={(e) => setF({ ...v, card_csv: e.target.checked })} />
         {t('dpr.card_csv')}
       </label>
       <FieldErr errs={errs} path="/sections/dash_print/filter_header" />

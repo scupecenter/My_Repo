@@ -1,6 +1,6 @@
 # Blocking photo minimum per document type (N-100)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and paths it names exist in the code.
 
 Scope: a per-document-type "blocking" option in Settings > Documents > Document types, off by default; when on, the task send is blocked until the required photos are complete; historical documents are exempt; no permission changes.
 

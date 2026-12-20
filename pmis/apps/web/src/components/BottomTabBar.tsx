@@ -26,7 +26,7 @@ export function BottomTabBar({ items, onMore, middle, ask }: { items: NavItem[];
     );
   };
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)] backdrop-blur md:hidden" aria-label={t('tabbar.label')} data-testid="tabbar">
+    <nav className="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label={t('tabbar.label')} data-testid="tabbar">
       {tabs.slice(0, half).map(cell)}
       {middle && <div className="flex flex-1 items-center justify-center" data-testid="tabbar-middle">{middle}</div>}
       {tabs.slice(half).map(cell)}

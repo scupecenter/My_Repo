@@ -8,7 +8,7 @@
 ## 1. What you receive
 
 - The application (web, API and database) installed on your server by the installer.
-- One license: either a key in the form `SHAM-XXXX-XXXX-XXXX-XXXX` (letters A–Z and digits 0–9), or a vendor-signed license document you import (section 4). A signed license may limit seats and modules; it never limits projects or sites.
+- One license key, in the form `SHAM-XXXX-XXXX-XXXX-XXXX` (letters A–Z and digits 0–9).
 - This guide, guide 11 (backup, restore and audit) and guide 12 (support, SLA and training).
 
 ## 2. Installation
@@ -17,11 +17,9 @@ The installation is done on your server by the installer (`install-ubuntu.sh`). 
 system user and the database, applies the database migrations in order, and checks the health of
 the installation before it finishes. Your data and settings are yours and stay on your server.
 
-**First System Admin.** While no System Admin exists, the installer asks on the server for that person's full name and email, an optional employee ID (4 digits) and phone, and a password (12 to 128 characters, not containing the email, ID or phone, and not a common password), and creates the account. Sign in first with that email (or the employee ID, when given) and the password you typed; that account then creates everybody else in Users & Roles. Two-factor (TOTP) starts off for this account and nobody switches it on or off for themselves, so create a second System Admin, who can turn it on for the first. When a System Admin already exists the installer asks for none of this and creates no account.
-
 ## 3. The setup wizard
 
-After installation, sign in as the first System Admin (section 2) and open Settings > Data > Sales readiness. The wizard has six steps:
+After installation, open Settings > Data > Sales readiness. The wizard has six steps:
 
 | Step | What it is | Required? |
 |---|---|---|
@@ -46,29 +44,10 @@ is written to the audit log. The banner stays until the wizard is complete; the 
 
 What is stored: only the SHA-256 fingerprint of the key — the key itself is never stored, never
 logged and never shown again (the page shows only the first 8 characters of the fingerprint).
-What this key does: it proves the installation was purchased. On its own it does not switch
-anything off: an installation without an activated license keeps working, and the page shows
-"Not activated" until you activate. There is no subscription, no billing and no usage metering,
-and this key does not limit projects, sites or users. Limits, when your purchase has them, come
-only from the signed license below.
-
-### Signed license (seats, modules, expiry)
-
-When your purchase is issued as a signed license document instead of (or after) a key, import it
-in Settings > Data > Sales readiness > Protection, in the signed-license import form. The
-signature is verified on your server, offline, against the vendor key shipped with the system;
-an unsigned, forged or altered document is refused and recorded, and the license already in
-force stays in force. A verified import replaces the previous license; importing the same
-document again changes nothing.
-
-What a signed license can gate, and only for **new** use: adding an active user past its seat
-limit, opening a module outside its module list, and new seat or module use after its expiry
-date plus its grace days. Existing users, your data and the settings screens keep working in
-every case — there is no remote switch and no kill-key, and an admin can always import a renewed
-signed license. The Protection screen shows the status (active, in grace, expired, unsigned or
-not activated), seats used and remaining, the modules, and the expiry and grace dates, and its
-settings (`sales.protection`) switch each gate and its notifications on or off. With no signed
-license imported, no seat, module or expiry gate applies at all.
+What the license does: it proves the installation was purchased. It does not switch anything off:
+an installation without an activated license keeps working, and the page shows "Not activated"
+until you activate. There is no subscription, no billing and no usage metering; the license does
+not limit projects, sites or users.
 
 The setting `sales.license.expiry_reminder_days` (default 30) says how many days before expiry
 the license line warns. Revoking a license needs a fresh re-authentication (step-up) and a reason;

@@ -38,7 +38,6 @@ export function ContractorsReports({ section }: { section?: CompanySection } = {
           {!!mm.data?.items.length && (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <caption className="sr-only">{t('contractorReports.mismatch')}</caption>
                 <thead className="text-mute"><tr>
                   <th className="p-2 text-start">{t('contractorReports.site')}</th><th className="p-2 text-start">{t('scopeMatch.scope')}</th>
                   <th className="p-2 text-start">{t('contractorReports.team')}</th><th className="p-2 text-start">{t('contractorReports.party')}</th>

@@ -42,8 +42,7 @@ export function ActivityReport() {
       {r.isError ? <ErrorState onRetry={() => void r.refetch()} /> : r.isLoading ? <LoadingSkeleton /> : r.data && (
         <>
           <section aria-label={t('logs.r_per_user')} className="card overflow-x-auto">
-            <table className="w-full text-sm">
-              <caption className="sr-only">{t('logs.report_subtitle')}</caption><thead className="border-b border-line bg-card2 text-mute"><tr>{['user', 'actions', 'field_changes', 'approvals', 'sign_ins', 'failed'].map(th)}</tr></thead>
+            <table className="w-full text-sm"><thead className="border-b border-line bg-card2 text-mute"><tr>{['user', 'actions', 'field_changes', 'approvals', 'sign_ins', 'failed'].map(th)}</tr></thead>
               <tbody data-testid="report-users">
                 {r.data.users.map((u) => (
                   <tr key={u.user.id} className="border-b border-line" data-testid={`report-user-${u.user.employee_id}`}>

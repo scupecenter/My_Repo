@@ -1,3 +1,3 @@
-## 2026-12-03 (DAY1-16): مفتاح ترجيح تعقيد المواقع في الإعدادات
-**إضافة**
-- الإعدادات > لوحة المعلومات تكسب مفتاح ترجيح تعقيد المواقع (الإعداد `dashboard.site_complexity_weighting`): إيقافه يثبّت كل معاملات التعقيد المشتقة على 1 فيعود احتساب الأرقام المجمعة كما كان قبلها حرفياً، وتشغيله يعيد الترجيح. المفتاح مفعّل افتراضياً، والتغيير له سبب وسجل تدقيق خاص به ويسري من القراءة التالية للوحة دون إعادة كتابة اللقطات المحفوظة. لا جدول ولا إذن جديد.
+## 2026-12-03 (DAY1-16): Site-complexity weighting switch in Settings
+**Added**
+- Settings > Dashboard gains the site-complexity weighting switch (the `dashboard.site_complexity_weighting` setting): turning it off pins every derived complexity factor at 1, so aggregate-number calculation returns exactly to what it was before it, and turning it on restores the weighting. The switch is enabled by default, the change has a reason and its own audit record, and it applies from the next dashboard read without rewriting saved snapshots. No new table or permission.

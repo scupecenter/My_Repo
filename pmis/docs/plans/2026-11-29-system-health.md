@@ -1,6 +1,6 @@
 # System health page (N-095, part 2)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
 
 ## Done (verified 2026-12-09)
 

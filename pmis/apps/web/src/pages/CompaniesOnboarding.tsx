@@ -53,7 +53,6 @@ export function CompaniesOnboarding() {
       <input className="input w-72" aria-label={t('companyOnb.search')} placeholder={t('companyOnb.search')} data-testid="companies-search" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="companies-table">
-          <caption className="sr-only">{t('companyOnb.page_title')}</caption>
           <thead><tr><th className="w-8" /><th className="text-start">{t('companyDocs.company')}</th><th className="text-start">{t('companyOnb.type')}</th><th className="text-start">{t('companyOnb.docs')}</th><th className="text-start">{t('companyOnb.title')}</th></tr></thead>
           <tbody>
             {rows.map((c) => {

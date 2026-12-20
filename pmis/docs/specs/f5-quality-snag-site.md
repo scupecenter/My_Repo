@@ -1,6 +1,6 @@
 # F5 quality inspection and snag: same site (migration 0882)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): appears built, 9 of 9 identifiers and paths it names exist in the code.
 
 `quality_inspections.snag_id` had a foreign key (0182, NOT VALID) but nothing checked the site. A trigger (`b_quality_snag_site`, function `quality_snag_site_guard`) now refuses an inspection that names a snag of another site, on INSERT and when `snag_id` or `site_id` changes (`validation_failed`, `/snag_id`, `snag_other_site`). Old rows are not touched and an unrelated update is never blocked by old data. `quality_snag_site_report()` counts rows that already disagree (read only, not granted to the application); the migration prints the count as a NOTICE.
 

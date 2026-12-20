@@ -1,6 +1,6 @@
 # Empty-link reminder (decision 4)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): appears built, 9 of 9 identifiers and paths it names exist in the code.
 
 Alert kind `link_empty` in the existing alert rules (Settings > Alert rules, migration 1083, contract 0.15.929). Params `register_key?`, `field_code?`, `min_rows` (1 to 100000, default 1). Weekly, once per active declared link (`register_links`) that has at least `min_rows` current, not voided records whose link field is empty. Same audience, templates, journal and mail rule as every alert kind. Notifications only: no write to any record, no blocking.
 

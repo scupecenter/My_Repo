@@ -19,7 +19,7 @@ export function Pending({ session }: { session: Session }) {
       .finally(() => setBusy(false));
   };
   return (
-    <div className="grid min-h-dvh place-items-center p-4">
+    <div className="grid min-h-screen place-items-center p-4">
       <div className="card w-[min(460px,100%)] space-y-3 p-6" data-testid="pending-screen">
         <h1 className="text-xl font-bold">{t('pending.title')}</h1>
         <p className="text-mute">{t('pending.body')}</p>

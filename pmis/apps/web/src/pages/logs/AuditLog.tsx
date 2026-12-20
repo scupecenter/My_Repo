@@ -36,7 +36,6 @@ function Diff({ before, after }: { before?: Record<string, unknown> | null; afte
   if (!keys.length) return <p className="text-mute" data-testid="diff-empty">{t('logs.no_diff')}</p>;
   return (
     <table className="w-full text-sm" data-testid="audit-diff">
-      <caption className="sr-only">{t('logs.diff_title')}</caption>
       <thead className="text-mute"><tr><th className="p-1 text-start">{t('logs.d_field')}</th><th className="p-1 text-start">{t('logs.d_before')}</th><th className="p-1 text-start">{t('logs.d_after')}</th></tr></thead>
       <tbody>
         {keys.map((k) => {

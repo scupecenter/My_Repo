@@ -52,4 +52,4 @@ Every pull request updates the documents it touches (see ADR 0018). After each b
 
 ## Status lines in plans, specs and ADRs
 
-Plan, spec and ADR files are historical records: they keep the agreed detail, not the current state. The dated status snapshot lines that once stood at their heads were re-checked for the artifacts they name against main on 2026-12-18 and archived verbatim in [`archive/status-snapshots-2026-12-18.md`](archive/status-snapshots-2026-12-18.md). Do not add a new dated snapshot line: the code, the tests and [`../HANDOVER.md`](../HANDOVER.md) are the current truth, and the doc-snapshot gate in CI fails if a dated snapshot line returns outside `archive/`.
+Many files under `plans/`, `specs/`, `spec/`, `adr/` and `reference/` start with a line that begins "Status (checked against main 2026-12-04)". It says whether the code named in the file exists on `main` (with file paths or PR numbers), or that the file is a record with no code to check. It is a snapshot of that date, not a guarantee: the code and the tests are the current truth. When you finish work a file describes, update its status line in the same pull request.

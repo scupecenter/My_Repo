@@ -92,7 +92,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
       try { localStorage.removeItem(legacyKey(screen)); } catch { /* blocked storage: the server import is idempotent */ }
       if (r.imported) { toast(t('savedViews.imported', { count: r.imported })); void q.refetch(); }
     }, () => { /* keep them locally and try again next time */ });
-  }, [q.isSuccess, screen]); // eslint-disable-line react-hooks/exhaustive-deps -- one-shot local-view import guarded by imported.current; q/t are not triggers
+  }, [q.isSuccess, screen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const content = () => ({
     filters: { ...(value as unknown as Record<string, unknown>), ...(table?.screen ? { [COLUMNS_FOR]: table.screen } : {}), ...(newFolder.trim() ? { [FOLDER_KEY]: newFolder.trim().slice(0, 60) } : {}) },
@@ -114,7 +114,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
     const v = (q.data?.items ?? []).find((x) => x.id === wantView);
     if (v) { setCur(v.id); apply(v); }
     const next = new URLSearchParams(sp); next.delete('view_id'); setSp(next, { replace: true });
-  }, [wantView, q.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps -- one-shot URL view trigger; apply/sp/setSp must not retrigger it
+  }, [wantView, q.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
   // 0.15.582: the person's default view of this screen opens by itself, once, when the link names no filter or view of its own.
   useEffect(() => {
     if (defApplied.current || !q.isSuccess || !defQ.isSuccess) return;
@@ -122,7 +122,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
     if (wantView || sp.toString() !== '') return;
     const v = (q.data?.items ?? []).find((x) => x.id === myDefault?.view_id);
     if (v) { setCur(v.id); apply(v); }
-  }, [q.isSuccess, defQ.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps -- one-shot default-view apply guarded by defApplied.current
+  }, [q.isSuccess, defQ.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
   /* eslint-enable react-hooks/set-state-in-effect */
   // the filters the person used lately: kept after a pause, only when something is filtered, and not twice
   const valueKey = JSON.stringify(value), emptyKey = JSON.stringify(empty);

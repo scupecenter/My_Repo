@@ -87,7 +87,7 @@ function FilePreview({ row, onClose }: { row: LibraryArchiveRow; onClose: () => 
           <div className="flex items-center gap-2"><Dialog.Title className="flex-1 font-bold">{row.site_code} · {row.doc_code} · {row.file_name}</Dialog.Title><Dialog.Close className="btn px-2 py-1" aria-label={t('common.close')}><X size={16} /></Dialog.Close></div>
           <Dialog.Description className="sr-only">{t('lib.preview_file')}</Dialog.Description>
           {!ok ? <p className="text-sm text-mute">{t('lib.no_preview')}</p> : err ? <p className="text-sm text-lateInk">{err}</p> : url
-            ? (row.mime_type === 'application/pdf' ? <iframe title={row.file_name ?? ''} sandbox="" src={url} className="h-[75vh] w-full rounded border border-line" /> : <img src={url} width={1600} height={1200} alt={row.file_name ?? ''} className="mx-auto max-h-[75vh] max-w-full" />)
+            ? (row.mime_type === 'application/pdf' ? <iframe title={row.file_name ?? ''} sandbox="" src={url} className="h-[75vh] w-full rounded border border-line" /> : <img src={url} alt={row.file_name ?? ''} className="mx-auto max-h-[75vh]" />)
             : <LoadingSkeleton rows={3} />}
         </Dialog.Content>
       </Dialog.Portal>

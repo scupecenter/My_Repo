@@ -102,6 +102,7 @@ export const salesReadinessStatusSchema = z
   })
   .strict();
 
+export type SalesReadinessStatus = z.infer<typeof salesReadinessStatusSchema>;
 
 export const recordRunSchema = z
   .object({
@@ -388,6 +389,7 @@ export const salesUpdateTrustSettingsSchema = z
     key_rotation_note: z.string().trim().max(500),
   })
   .strict();
+export type SalesUpdateTrustSettings = z.infer<typeof salesUpdateTrustSettingsSchema>;
 
 export const saveSalesUpdateTrustSettingsSchema = z
   .object({
@@ -424,6 +426,7 @@ export const salesProtectionSettingsSchema = z
     integrity_checked_at: z.string().nullable(),
   })
   .strict();
+export type SalesProtectionSettings = z.infer<typeof salesProtectionSettingsSchema>;
 
 export const saveSalesProtectionSettingsSchema = z
   .object({

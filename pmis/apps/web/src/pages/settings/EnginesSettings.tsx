@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { fieldAria } from '@/lib/fields';
 import { useTranslation } from "react-i18next";
 import { useEnginesSettings, useSetEnginesSettings, type EnginesSettingsInput } from "@/api/enginesSettings";
 import { errText, FormDialog } from "@/components/FormDialog";
@@ -63,8 +62,8 @@ export function EnginesSettings() {
                 <label key={i.key} className="block text-sm">
                   <span className="font-semibold">{t(`enginesSettings.${g.key}_${i.key}`)}</span>
                   <input type="number" dir="ltr" className="input mt-1 w-32" min={i.min} max={i.max} step={1} disabled={!s.can_edit}
-                    data-testid={`engines-settings-${g.key}-${i.key}`}
-                    value={Number.isFinite(n) ? n : ""} onChange={(e) => set(g.key, i.key, e.target.value === "" ? Number.NaN : Number(e.target.value))}  {...fieldAria(errs, `/${g.key}/${i.key}`)}/>
+                    aria-invalid={!Number.isInteger(n) || n < i.min || n > i.max || undefined} data-testid={`engines-settings-${g.key}-${i.key}`}
+                    value={Number.isFinite(n) ? n : ""} onChange={(e) => set(g.key, i.key, e.target.value === "" ? Number.NaN : Number(e.target.value))} />
                   <span className="block max-w-xs text-xs text-mute">{t(`enginesSettings.${g.key}_${i.key}_hint`, { min: i.min, max: i.max })}</span>
                   <FieldErr errs={errs} path={`/${g.key}/${i.key}`} />
                 </label>

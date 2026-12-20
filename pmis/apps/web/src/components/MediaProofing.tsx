@@ -46,7 +46,7 @@ export function MediaProofing({ kind, mediaId, imageSrc, isPdf }: { kind: 'docum
       {imageSrc && (
         <div className="relative cursor-crosshair overflow-hidden rounded bg-card2" data-testid="proofing-stage" onClick={place} role="button" tabIndex={0} aria-label={t('proofing.pin_hint')}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPin({ x: 0.5, y: 0.5 }); } }}>
-          <img src={imageSrc} width={1600} height={1200} alt="" className="max-h-[50vh] w-full object-contain" />
+          <img src={imageSrc} alt="" className="max-h-[50vh] w-full object-contain" />
           {items.filter((a) => a.page_no === 1).map((a) => (
             <button key={a.id} type="button" data-testid={`proofing-pin-${a.id}`} data-status={a.status}
               className={`absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-xs font-bold text-white ${a.status === 'approved' ? 'bg-doneInk' : a.status === 'resolved' ? 'bg-mute' : 'bg-lateInk'}`}

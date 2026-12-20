@@ -1,25 +1,25 @@
 # Stories: registers
 
 Each register is a separate module with its own menu (owner-answers-2026-11-04.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
 
 Each register is a separate module with its own menu (owner-answers-2026-11-04.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
 
-## RG-GEC GECOL power (D21, D50; Master AC, BW)
-- **Given** a site with AC GECOL Power = Yes
-  **When** a GECOL row is created
-  **Then** the following are entered: PR Date (from PR-PO, Scope = GECOL), Installation Finish and Power-On Date.
+## RG-GEC Grid Power (D21, D50; Master AC, BW)
+- **Given** a site with AC Grid Power = Yes
+  **When** a Grid Power row is created
+  **Then** the following are entered: PR Date (from PR-PO, Scope = Grid Power), Installation Finish and Power-On Date.
   **And** Status is calculated:
   - N/A when AC = N/A;
   - Done when the scope is Yes, the site has exactly one row, and the Power-On Date is valid;
   - otherwise Pending.
 - **Given** a site with AC = N/A
-  **When** a GECOL row is added for it
+  **When** a Grid Power row is added for it
   **Then** a scope-conflict alert is raised (D68 check 7).
 
-## RG-HLC HLC fiber (D21, D52; Master AD, BX)
-- **Given** a site with AD HLC Fiber = Yes
-  **When** an HLC row is entered
+## RG-HLC Optical Fiber (D21, D52; Master AD, BX)
+- **Given** a site with AD Optical Fiber = Yes
+  **When** an Optical Fiber row is entered
   **Then** it holds Request Date, Installation Date, TX Link Tested Date, Fiber Status, and Fiber Uplink (Exchange / Post).
   **And** the TX Link Tested Date must not be after the In Service date, and the In Service date (owner decision 2026-11-02, migration 0042) closes task C4, which feeds Site RFI (MS4) with the latest date among its linked tasks (rules.md section 3). A TX Link Tested Date feeds Site RFI through that chain, not directly.
 - **Given** Fiber Status = No Fiber or Through MW Link while AD = Yes

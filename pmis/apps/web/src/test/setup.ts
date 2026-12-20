@@ -6,16 +6,6 @@ import { File as NodeFile } from 'node:buffer';
 import { server } from '@/mocks/server';
 import { resetDb } from '@/mocks/db';
 import { resetAttendanceMock } from '@/mocks/handlers.attendance';
-import i18n from '@/i18n';
-import ar from '@/i18n/ar.json';
-import en from '@/i18n/en.json';
-import { withArabicPlurals } from '@/i18n/arPlurals';
-
-// Production loads each language catalogue as a lazy chunk (SKILLS-FIX-20261218-18); tests switch
-// language synchronously (renderApp locale: 'ar'), so both bundles are registered here, before any
-// test file runs. Test-only code: setup.ts is never in the production bundle.
-i18n.addResourceBundle('en', 'translation', en, true, true);
-i18n.addResourceBundle('ar', 'translation', withArabicPlurals(ar), true, true);
 
 // A heavy page needs ~1.5s for its first data on a quiet VM and ~4s under load (vite.config.ts); the 1000ms testing-library
 // default starves its first findBy/waitFor, so the dashboard-settings tests fail with "element not found" while the server

@@ -28,7 +28,7 @@ export function useEditPresence(kind: 'record' | 'task', id: string | null | und
       void api.post('/presence/editing/stop', { body: { kind, entity_id: id } }).catch(() => undefined);
       void qc.invalidateQueries({ queryKey: KEY(kind, id) });
     };
-  }, [active, kind, id]); // eslint-disable-line react-hooks/exhaustive-deps -- presence heartbeat keyed by active/kind/id; the sender identity must not restart it
+  }, [active, kind, id]); // eslint-disable-line react-hooks/exhaustive-deps
   return useQuery({
     queryKey: KEY(kind, id ?? ''),
     enabled: !!id,

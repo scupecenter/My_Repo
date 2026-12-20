@@ -69,7 +69,6 @@ export function TemplatesPage() {
         <h2 id="tpl-cat" className="mb-2 text-lg font-bold">{t('tpl.catalogue')}</h2>
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm" data-testid="tpl-table">
-            <caption className="sr-only">{t('tpl.catalogue')}</caption>
             <thead className="bg-card2 text-mute"><tr>{['name', 'id', 'version', 'issued', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`tpl.col_${c}`) : ''}</th>)}</tr></thead>
             <tbody>
               {entries.map((x, i) => {
@@ -126,7 +125,6 @@ export function TemplatesPage() {
         </div>
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm" data-testid="batches-table">
-            <caption className="sr-only">{t('tpl.batches')}</caption>
             <thead className="bg-card2 text-mute"><tr>{['file', 'template', 'status', 'rows', 'uploaded'].map((c) => <th key={c} className="p-2 text-start">{t(`tpl.col_${c}`)}</th>)}</tr></thead>
             <tbody>
               {items.map((b) => (

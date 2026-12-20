@@ -1,6 +1,6 @@
 # Filters: related-record fields, recent filters, view folders (N-089)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/lib/viewFolders.test.tsx`, `apps/web/src/lib/viewFolders.ts`.
 
 - Related-record fields: the filter builder of the sites screen offers a "Related records" group: open, approved and returned register records of the site, and "Open records: <register>" for each enabled site-scoped register. They are number fields (eq, gt, between and the others), computed in SQL with a subquery on `register_records`, so the caller only counts the records the row-level rules let them read. No table or migration.
 - Recent filters: the saved-views bar of every screen keeps the last 6 distinct filter states used on that screen in this browser (`pmis.recentfilters.<screen>`) and offers them in a "Recent filters" list. Nothing is sent to the server.

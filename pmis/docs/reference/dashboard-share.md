@@ -1,6 +1,6 @@
 # Dashboard share links (0561, contract 0.15.402)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, migrations 0561 (`dashboard_share_links`) and 1120 (RLS), route `/dashboard/shared/:token` in `apps/web/src/App.tsx`.
 
 A durable, revocable link to a read-only dashboard view, from the owner's decision of 2026-11-26 00:51.
 

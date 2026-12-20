@@ -1,6 +1,6 @@
 # On-Air celebration
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/components/OnAirCelebration.tsx`.
 
 A short celebration on the site screen when the site that is open reaches On-Air (the On-Air milestone turns done while the screen is open).
 

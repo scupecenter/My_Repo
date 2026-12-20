@@ -9,7 +9,6 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Table, TBody, Th, THead, Tr } from '@/components/ui/Table';
-import { safeHref } from '@/lib/markdown';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 const P = 'client-setup-checklist';
@@ -117,7 +116,7 @@ function StepRow({ item }: { item: ChecklistItem }) {
       <td className="p-2">
         <input className="input w-48 py-1" data-testid={`${P}-evidence-${item.step_key}`} value={evidence} aria-label={t('clientSetup.evidence')}
           placeholder={t('clientSetup.evidence')} onChange={(e) => setEvidence(e.target.value)} />
-        {item.evidence_link && safeHref(item.evidence_link) && <a className="block text-xs underline" href={item.evidence_link} target="_blank" rel="noreferrer">{t('clientSetup.evidence')}</a>}
+        {item.evidence_link && <a className="block text-xs underline" href={item.evidence_link} target="_blank" rel="noreferrer">{t('clientSetup.evidence')}</a>}
       </td>
       <td className="p-2">
         <input className="input w-48 py-1" data-testid={`${P}-notes-${item.step_key}`} value={notes} aria-label={t('clientSetup.notes')}
@@ -229,7 +228,7 @@ export function ClientSetupChecklist() {
       </section>
       <SettingsCard key={`${cur.version}-${cur.updated_at ?? ''}`} cur={cur} />
       <section className="card overflow-x-auto p-4" data-testid={`${P}-steps`}>
-        <Table className="w-full text-sm" caption={t('clientSetup.checklist_title')}>
+        <Table className="w-full text-sm">
           <THead><Tr className="text-mute">
             <Th className="p-2 text-start">{t('clientSetup.step')}</Th><Th className="p-2 text-start">{t('clientSetup.status')}</Th>
             <Th className="p-2 text-start">{t('clientSetup.owner')}</Th><Th className="p-2 text-start">{t('clientSetup.due_date')}</Th>

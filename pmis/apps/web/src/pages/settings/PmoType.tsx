@@ -5,7 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { fieldErrors, fieldErrorId } from '@/lib/fields';
+import { fieldErrors } from '@/lib/fields';
 
 /**
  * Settings > Data > PMO type (PMO-13, decision PMO-D01): the PMO type setting. Supportive, Controlling,
@@ -147,7 +147,7 @@ export function PmoType() {
           {q.data.behavior ? <p className="text-xs text-mute" data-testid="pmo-approver-role">{t('pmoType.approver_role')}: {t(`pmoType.role_${q.data.behavior.approver_role}`)}</p> : null}
         </fieldset>
       </div>
-      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
+      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <button className="btn btn-accent" data-testid="pmo-save" disabled={!can || ((!pick || pick === current) && !limitsDirty)} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={(!!pick && pick !== current) || limitsDirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ reason, type: chosen, governance_limits: lim }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (

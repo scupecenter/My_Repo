@@ -43,7 +43,6 @@ export function ApprovalLevelsScreen() {
       </ol>
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="levels-table">
-          <caption className="sr-only">{t('levelsOv.title')}</caption>
           <thead className="text-mute"><tr>
             <th className="p-2 text-start">{t('levelsOv.kind')}</th><th className="p-2 text-start">{t('levelsOv.entry')}</th><th className="p-2 text-start">{t('levelsOv.approve')}</th>
           </tr></thead>

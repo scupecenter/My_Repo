@@ -30,7 +30,6 @@ export function OnlineNow({ embedded = false }: { embedded?: boolean }) {
         <select className="input w-auto" data-testid="online-status" aria-label={t('users.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">{t('users.all_statuses')}</option><option value="online">{t('online.online')}</option><option value="idle">{t('online.idle')}</option></select>
       </div>
       <div className="card overflow-x-auto"><table className="w-full text-sm">
-  <caption className="sr-only">{t('nav.admin.online')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr>{['user', 'status', 'last', 'screen', 'since', 'client'].map((k) => <th key={k} className="p-2 text-start">{t(`online.col_${k}`)}</th>)}{admin && <th className="p-2 text-start">IP</th>}<th className="p-2" /></tr></thead>
         <tbody data-testid="online-list">
           {items.map((s) => (

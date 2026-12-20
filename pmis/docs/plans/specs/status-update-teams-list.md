@@ -1,6 +1,6 @@
 # Status-update teams as a Settings list (audit B7)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and paths it names exist in the code.
 
 Problem: the team of a weekly status update was fixed in code: the database CHECK (`status_updates.team IN
 ('cw','te')`, 0030), the API zod enum and the web select and labels (`weekly.team_cw` / `weekly.team_te`). A new team

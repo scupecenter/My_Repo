@@ -205,7 +205,6 @@ function RegisterColumnsOf() {
             <p className="text-xs text-mute">{t('regcols.inline_hint')}</p>
           </div>
           <table className="w-full text-sm" data-testid="regcols-table">
-            <caption className="sr-only">{t('regcols.title')}</caption>
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('regcols.code')}</th><th className="p-2 text-start">{t('regcols.label_en')}</th><th className="p-2 text-start">{t('regcols.type')}</th>
               <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.warn_duplicates')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />

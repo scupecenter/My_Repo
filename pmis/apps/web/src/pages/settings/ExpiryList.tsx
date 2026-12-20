@@ -74,7 +74,7 @@ export function ExpiryList() {
     <section className="space-y-2" data-testid="radar-list">
       <h3 className="text-base font-semibold">{t('radar.list_title')}</h3>
       <p className="text-sm text-mute">{t('radar.list_hint')}</p>
-      <StandardTable<Row> screen="expiry-list" testid="radar-list-table" caption={t('radar.list_title')} sort={{ id: 'days', dir: 'asc' }} cols={cols} rows={rows} rowId={(r) => r.id} rowTestId={(r) => `radar-list-${r.reg}-${r.id.slice(0, 8)}`}
+      <StandardTable<Row> screen="expiry-list" testid="radar-list-table" cols={cols} rows={rows} rowId={(r) => r.id} rowTestId={(r) => `radar-list-${r.reg}-${r.id.slice(0, 8)}`}
         loading={loading} empty={t('radar.list_empty')} exportName="expiry-list" noun="items"
         onOpen={(r) => nav(`/registers/${r.reg}/records/${r.id.split(':')[0]}`)}
         views={<SavedViews<Record<string, unknown>> screen="expiry-list" value={{ ...fv }} empty={{ ...EMPTY }} onApply={(v) => setFv({ status: String(v.status ?? 'due'), register: String(v.register ?? '') })} />}

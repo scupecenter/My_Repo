@@ -1,6 +1,6 @@
 # Gap 2 and extra 7: search coverage and link-aware search (Sham EPM)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, code found: `registerReach` in `apps/api/src/search/search.service.ts`, `apps/web/src/api/search.ts`.
 
 Read only, no migration. `GET /search` (Ctrl+K) gains four groups and one change:
 

@@ -82,8 +82,7 @@ export function DataQualityScreen() {
               <AnomalyBadge check={c.check} anomalies={rep.data.anomalies ?? []} />
               <p className="text-xs text-mute">{t(`dq.check_${c.check}_help`)}</p>
               {c.count === 0 ? <p className="text-sm text-mute">{t('dq.clean')}</p> : (
-                <div className="overflow-x-auto"><table className="mt-1 w-full text-sm">
-  <caption className="sr-only">{t('dq.report')}</caption><tbody>
+                <div className="overflow-x-auto"><table className="mt-1 w-full text-sm"><tbody>
                   {c.rows.map((r, i) => (
                     <tr key={i} className="border-t border-line" data-testid={`dq-row-${c.check}`}>
                       {Object.entries(r).filter(([k]) => !k.endsWith('_id') || k === 'region_id').map(([k, val]) => <td key={k} className="p-1"><span className="text-xs text-mute">{k}</span> <span className="mono">{cell(val)}</span></td>)}

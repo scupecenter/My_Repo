@@ -34,7 +34,7 @@ export function FindReplaceDialog({ open, onClose, registerKey, def, rows, admin
   const label = (r: RegisterRecord) => r.site_code ?? r.id.slice(0, 8);
   const plan: FrChange[] = useMemo(
     () => planReplace(editable.map((r) => ({ id: r.id, label: label(r), value: val(r) })), { find, replace, matchCase, wholeValue }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- preview recomputed from rows/code/find/replace/matchCase/wholeValue only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows, code, find, replace, matchCase, wholeValue],
   );
   const byId = new Map(rows.map((r) => [r.id, r]));

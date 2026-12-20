@@ -1,7 +1,7 @@
 # Workspace: business rules (P0)
 
 Sources: Blueprint v1.1 (`docs/reference/PMIS_Workspace_Blueprint_v1.1.html`, cited as "BP §nn"), the decisions log (cited as Dnn), the Master (cited by sheet and column; its reference is now the system itself — the `master_columns` table and the Master export, `POST /exports/master` — and the citations were read from the retired repository-root `GSDN_Site_Master.xlsx`), and `pmis/owner-answers-2026-11-04.md` (cited as "owner-answers-2026-11-04.md", binding product-owner decisions of 2026-10-24).
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
 
 Sources: Blueprint v1.1 (`docs/reference/PMIS_Workspace_Blueprint_v1.1.html`, cited as "BP §nn"), the decisions log (cited as Dnn), the Master (cited by sheet and column; its reference is now the system itself — the `master_columns` table and the Master export, `POST /exports/master` — and the citations were read from the retired repository-root `GSDN_Site_Master.xlsx`), and `pmis/docs/spec/owner-answers-2026-11-04.md` (cited as "owner-answers-2026-11-04.md", binding product-owner decisions of 2026-10-24).
 Anything not stated in a source is marked **ASSUMPTION** and is listed in `open-questions.md` when it matters.
@@ -28,7 +28,7 @@ Precedence when sources disagree: owner-answers-2026-11-04.md (newest owner deci
 ### 2.1 Milestones
 - There are 10 milestones in a fixed order: Site Release (V), PRE-CW Completion (AW), CW Completion (BP), Site RFI (BZ), TE Completion (CU), On-Air (DP), TE PAC (EL), KPI Acceptance (ES), HOTO (EY), Final Closure (FM). Each one has a baseline column next to it: U, AV, BO, BY, CT, DO, EK, ER, EX, FL. (owner-answers-2026-11-04.md; BP §17; Master row 2.)
 - A milestone is calculated and never typed. It appears when its gate is open and all of its conditions are met, and it equals the latest of the condition dates and the gate date. (BP §03; owner answer Q76: no milestone stays blank when its conditions are earlier than its gate, unlike the Master BP, CU, DP, EL, ES, EY and FM.)
-- A gate locks the tasks of the next stage until it opens (permits valid, no stop work, no suspension), except the tasks listed in the setting `calc.gate_lock_exempt_tasks` (seed: the GECOL and HLC tasks C1 to C4, which run in parallel with civil works; since the owner decision of 2026-11-02, migration 0043, also D1 TE access permission, the DLP / FAC tasks B14, B15 and D18, and the dismantle tasks E2 and E3). A gate that closes again does not re-lock the tasks that are already open: it raises an alert to the System Admins and the stage lead. (Owner answer Q81.)
+- A gate locks the tasks of the next stage until it opens (permits valid, no stop work, no suspension), except the tasks listed in the setting `calc.gate_lock_exempt_tasks` (seed: the Grid Power and Optical Fiber tasks C1 to C4, which run in parallel with civil works; since the owner decision of 2026-11-02, migration 0043, also D1 TE access permission, the DLP / FAC tasks B14, B15 and D18, and the dismantle tasks E2 and E3). A gate that closes again does not re-lock the tasks that are already open: it raises an alert to the System Admins and the stage lead. (Owner answer Q81.)
 - The derivation of each milestone is in the `notes` column of the `milestone` rows in `task-catalogue.csv`, copied from the Master formula in row 5 of the named column.
 - Exception (owner-answers-2026-11-04.md): **Site RFI** works like a task. Its date field unlocks when the BZ conditions are met. It is pre-filled with the latest condition date and can be edited. It then goes through review and approval. It has no document. Its approved value is the MS4 date.
   - ASSUMPTION: the edited date may not be earlier than the RFI Readiness gate (BQ). This follows the `>= gate` pattern used in BP, CU, DP, EL and EY.
@@ -126,9 +126,9 @@ From SLA sheet rows 3–7 and D39 planning links. The task code each one belongs
 | B-11 | CW MOS → CW Actual End | 4–8 | adaption only |
 | B-13 | CW Completion → CW PAC | 1–3 | CW |
 | B-15 | CW DLP End → CW FAC | 3–10 | CW |
-| B02 / B03 | CW PR / WO → GECOL PR / HLC Request | 0–1 | planning links (D38, D39). The start is Site Release when the site has no CW. |
-| C-2 | GECOL PR → Installation Finish | 7–10 | GECOL = Yes |
-| C-4 | HLC Request → Installation Date | 7–10 | HLC = Yes |
+| B02 / B03 | CW PR / WO → Grid Power PR / Optical Fiber Request | 0–1 | planning links (D38, D39). The start is Site Release when the site has no CW. |
+| C-2 | Grid Power PR → Installation Finish | 7–10 | Grid Power = Yes |
+| C-4 | Optical Fiber Request → Installation Date | 7–10 | Optical Fiber = Yes |
 | RFI | RFI Readiness → Site RFI | 1–1 | RFI applies |
 | E2E-B1 / B2 / B3 | PR (Outsourced) or PO / WO (In-House) → CW PAC | 11–23 / 22–38 / 38–62 | adaption only / RT tower / GF tower (D40). Stored in `sla_e2e_bounds` (migration 5080), edited in Settings > SLA with a reason (`/settings/sla-e2e-bounds`), evaluated per site by `sla_e2e_b` (`/sites/{id}/sla-e2e`). No B-5 (STA / ST) bound is added when the site has an analysis: the site compensates inside the other steps. |
 | D-1 | **Site RFI date (MS4)** → TE Access | 3–5 | TE (owner-answers-2026-11-04.md overrides SLA sheet Y, which starts from Site Release) |
@@ -209,9 +209,9 @@ Sources: D65; BP §06 level 5; Project Status sheet.
 | 4.1 Adaption items | 35 | one unit per item · BD BE BF BG BJ = Done (plan BO) |
 | 4.2 Tower items | 10 | one unit per item · BA BB BC (plan BO) |
 | 4.3 Internal AC/DC | 8 | units · BI = Done |
-| 4.4 GECOL Power-On | 12 | units · BW = Done (plan BY) |
+| 4.4 Grid Power-On | 12 | units · BW = Done (plan BY) |
 | 4.5 Site optical fiber | 6 | units · BH = Done |
-| 4.6 HLC link | 9 | units · BX = Done (plan BY) |
+| 4.6 Optical Fiber link | 9 | units · BX = Done (plan BY) |
 | 4.7 Site RFI | 15 | units · BZ (plan BY) |
 | 4.8 CW PAC | 5 | units · BV (plan BY) |
 | 5.1 TE DN approved · 5.2 TE MOS · 5.3 TE items · 5.4 HWID | 5 · 15 · 70 · 10 | CH, CJ, CK–CO, DT (plan CT; HWID plan EK) |
@@ -236,8 +236,8 @@ Calculation rules (BP §06):
 - **Warehouse-linked central equipment.** The received-quantity equipment items (3.2–3.7, 3.9) are wired to the warehouse task link so the central count and the site task agree (migration 0544).
 - **Per-region forecast dates.** Each dashboard region can carry its own forecast date, used by the forecast rows and the estimate endpoint (migration 0545).
 - **Draft calibrated set v2.** A draft weight set (never auto-published) carries the recalibration A4 25→20, A6 12→15, A7 13→15; every activity still totals 100 (migration 0541).
-- **The B11 split (draft workflow v2).** B11 keeps Adaption only (4.1). The new B12 Internal AC/DC (4.3) and B16 Site internal fiber (4.5) sit after B9 like B11, feed MS3 and carry the B11 SLA (4–8 wd from CW MOS Actual (AZ), start ref B9). B9, B11, B12 and B16 apply to every site; the GECOL/HLC flag rules are unchanged. Transition: 4.3 reads [B11, B12] and 4.5 reads [B11, B16]. A site migrating with an approved B11 gets B12 and B16 approved with the same date (audited); an in-progress B11 leaves them open. Sites on version 1 are frozen (migration 0547).
-- **Milestone and phase-gate dates (workflow version 2+).** A milestone's date is the date of its last linked task and is set automatically, never typed — Site RFI (MS4) included: its linked tasks are the civil works (MS3), CW PAC (B13) and, when the site requires them, GECOL (C2) and HLC fiber (C4); the latest date wins. A phase gate takes the milestone's date and nothing else: its conditions (permits, tasks, date fields with offsets) and Change Control suspensions still decide open/blocked, but they never move the date. Sites on version 1 keep typed milestone dates and gates that take the latest condition and shift past suspensions. No existing date is rewritten: the rule applies at the next entry save, submit or gate evaluation of a v2+ site. Milestones never carry weight or duration; they are headings only (migration 0548).
+- **The B11 split (draft workflow v2).** B11 keeps Adaption only (4.1). The new B12 Internal AC/DC (4.3) and B16 Site internal fiber (4.5) sit after B9 like B11, feed MS3 and carry the B11 SLA (4–8 wd from CW MOS Actual (AZ), start ref B9). B9, B11, B12 and B16 apply to every site; the Grid Power/Optical Fiber flag rules are unchanged. Transition: 4.3 reads [B11, B12] and 4.5 reads [B11, B16]. A site migrating with an approved B11 gets B12 and B16 approved with the same date (audited); an in-progress B11 leaves them open. Sites on version 1 are frozen (migration 0547).
+- **Milestone and phase-gate dates (workflow version 2+).** A milestone's date is the date of its last linked task and is set automatically, never typed — Site RFI (MS4) included: its linked tasks are the civil works (MS3), CW PAC (B13) and, when the site requires them, Grid Power (C2) and Optical Fiber (C4); the latest date wins. A phase gate takes the milestone's date and nothing else: its conditions (permits, tasks, date fields with offsets) and Change Control suspensions still decide open/blocked, but they never move the date. Sites on version 1 keep typed milestone dates and gates that take the latest condition and shift past suspensions. No existing date is rewritten: the rule applies at the next entry save, submit or gate evaluation of a v2+ site. Milestones never carry weight or duration; they are headings only (migration 0548).
 
 ### 6.2 Site-complexity weighting 0.15.824 (owner decision 2026-11-28)
 - Every site carries a derived complexity coefficient: the sum of the weights in force of the items that have at least one applicable task on the site, divided by the average of that sum over the sites in the view's scope (the whole project for an unfiltered view; migration 0879; before it the denominator was always the project average, migration 0593), clamped to [0.25, 4]. Nothing is typed; the coefficient follows the applicability and the weight set already in force, and a filtered or regional view follows the view's exclude-overrides flag.
@@ -283,7 +283,7 @@ Sources: owner-answers-2026-11-04.md (each task shows its responsible external p
 
 For a task instance with SLA max `M` and duration (or open age) `d`, in working days:
 1. **Overdue days** `O = max(0, d − M)`. A task with no SLA but with a baseline date: `O = working days from the baseline date to the actual date (or today)` (ASSUMPTION).
-2. **Default party** = the task's `responsible_party` from the catalogue (for example A&T Global for D2–D10, GECOL for C2, HLC for C4, the CW contractor from PR-PO AJ for B4–B11). It is never an AAT SE.
+2. **Default party** = the task's `responsible_party` from the catalogue (for example A&T Global for D2–D10, Grid Power for C2, Optical Fiber for C4, the CW contractor from PR-PO AJ for B4–B11). It is never an AAT SE.
 3. **Attribution periods:** rows (from, to, party, reason, optional document) entered by the stage owner. They go through entry → review → approve. The approved overdue days that fall inside a period move to that period's party. Overlapping periods are counted and flagged; ASSUMPTION: the later-approved period wins.
 4. **Unattributed days** = O − days moved by periods − days during approved Suspension (§2.3).
    - ASSUMPTION: they stay on the default party, tagged "default (R)" so the two can be told apart. BP §09 says unattributed days are charged to no one; see open-questions Q7.

@@ -124,7 +124,6 @@ function MatchSettings() {
         {test.isError && <p role="alert" className="text-sm text-lateInk" data-testid="match-test-error">{errText(test.error, t)}</p>}
         {test.data && (
           <table className="w-full text-sm" data-testid="match-results">
-            <caption className="sr-only">{t('importsSettings.match_test')}</caption>
             <thead className="bg-card2 text-mute"><tr>{['name', 'decision', 'best'].map((c) => <th key={c} className="p-2 text-start">{t(`importsSettings.match_col_${c}`)}</th>)}</tr></thead>
             <tbody>
               {test.data.results.map((x, i) => (

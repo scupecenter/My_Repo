@@ -99,7 +99,6 @@ export function EmailInSettingsPage() {
             ? <p className="text-sm text-mute" data-testid="emailin-empty">{t('emailin.empty')}</p>
             : <div className="overflow-x-auto">
                 <table className="w-full text-sm" data-testid="emailin-table">
-                  <caption className="sr-only">{t('emailin.drafts')}</caption>
                   <thead><tr className="border-b border-line text-xs text-mute">
                     <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_when')}</th>
                     <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_from')}</th>

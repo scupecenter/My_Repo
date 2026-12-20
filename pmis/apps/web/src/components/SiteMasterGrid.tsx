@@ -519,8 +519,6 @@ export function SiteMasterGrid({
         return (
           <th
             key={ord}
-            scope="col"
-            aria-sort={sort[0]?.ord === ord ? (sort[0].dir === "asc" ? "ascending" : "descending") : undefined}
             data-ord={ord}
             data-testid={`${testid}-field-${c.letter}`}
             style={{
@@ -714,7 +712,7 @@ export function SiteMasterGrid({
   useEffect(() => {
     if (!onSelectRows) return;
     onSelectRows(rect ? shown.slice(rect.r0, rect.r1 + 1).map((x) => x.row) : []);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- selection sync keyed by selKey/rows/sort/filters/hidden; callbacks must not retrigger it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selKey, rows, sort, filters, hidden]);
 
   return (
@@ -755,8 +753,8 @@ export function SiteMasterGrid({
         <table
           className="w-max border-separate border-spacing-0 text-xs"
           role="table"
+          aria-label={ar ? menu.name_ar : menu.name_en}
         >
-          <caption className="sr-only">{ar ? menu.name_ar : menu.name_en}</caption>
           <thead>
             {bandRow}
             {groupRow}

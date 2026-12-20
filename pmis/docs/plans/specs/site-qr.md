@@ -1,6 +1,6 @@
 # One QR code per site
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-09): 3 of 3 points executed, 0 open.
 
 A printable QR code in the Site page header; it opens the site page. Component SiteQr, i18n siteqr, print CSS. EN and AR, hover hint and aria-label on the button.
 

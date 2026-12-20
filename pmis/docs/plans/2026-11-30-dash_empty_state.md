@@ -1,6 +1,6 @@
 # Dashboard empty state (DB-P13)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, code found: migration 1072, `apps/web/src/api/dashEmptyState.ts`, `apps/web/e2e/dash-empty-state.spec.ts`.
 
 - `na()` in `lib/dashFormat.ts` returns the dash until the setting supplies a word; the Dashboard sets it from the saved setting.
 - `Kpi` mutes the figure and adds the hint when it shows the word.

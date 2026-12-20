@@ -2,7 +2,7 @@
 
 - Status: Proposed. Item 6 (legacy Master path) depends on the owner's answer to open question Q1.
 - Related: owner-answers-2026-11-04.md "Approved templates only", data entry, "Custom fields" (templates regenerate); stories TI-01..TI-08; schema `template_definitions`, `template_versions`, `import_batches`, `import_batch_rows`; `tools/master-import/mapping.csv`.
-- Update archived 2026-12-18: the dated snapshot bullet that stood here was re-checked for the artifacts it names against main and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); the decision above stands as written.
+- Update 2026-12-04 (checked against main): built: `template_versions`, `import_batches` and the hidden `_tpl` sheet check exist in code. Item 6 (legacy Master path) was not re-checked.
 - Related: owner-answers-2026-11-04.md "Approved templates only", data entry, "Custom fields" (templates regenerate); stories TI-01..TI-08; schema `template_definitions`, `template_versions`, `import_batches`, `import_batch_rows`; `tools/master-import/mapping.csv`.
 
 ## Context

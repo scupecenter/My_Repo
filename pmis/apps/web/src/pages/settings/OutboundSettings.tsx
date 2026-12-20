@@ -144,7 +144,6 @@ export function OutboundSettings() {
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.log")}</legend>
         <table className="w-full text-xs" data-testid="outbound-log">
-          <caption className="sr-only">{t('outbound.title')}</caption>
           <thead>
             <tr className="text-start">
               <th className="text-start">{t("outbound.log_when")}</th>

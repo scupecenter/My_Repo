@@ -1354,7 +1354,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           {layout === "list" && (
           <div className="card gx overflow-hidden" {...displayAttrs(tbl.display)} data-testid="register-list-card">
             <div
-              className="relative max-h-[calc(100dvh-18rem)] min-h-40 overflow-auto"
+              className="relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto"
               data-testid="register-scroll"
             >
               <HeaderRow

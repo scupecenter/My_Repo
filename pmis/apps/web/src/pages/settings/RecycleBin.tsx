@@ -40,7 +40,6 @@ export function RecycleBinScreen() {
       </div>
       {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-none">{t('recycleBin.none')}</p> : (
         <table className="w-full text-sm" data-testid="rb-table">
-          <caption className="sr-only">{t('recycleBin.title')}</caption>
           <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.record')}</th><th className="text-start">{t('recycleBin.voided')}</th><th className="text-start">{t('recycleBin.reason')}</th><th className="text-start">{t('recycleBin.until')}</th><th /></tr></thead>
           <tbody>
             {items.map((i) => (
@@ -93,7 +92,6 @@ function Documents() {
       <p className="text-xs text-mute">{t('recycleBin.docs_note', { days: q.data.retention_days })}</p>
       {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-docs-none">{t('recycleBin.docs_none')}</p> : (
         <table className="w-full text-sm" data-testid="rb-docs-table">
-          <caption className="sr-only">{t('recycleBin.docs_title')}</caption>
           <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.docs_file')}</th><th className="text-start">{t('recycleBin.docs_type')}</th><th className="text-start">{t('recycleBin.docs_site')}</th><th className="text-start">{t('recycleBin.docs_withdrawn')}</th><th className="text-start">{t('recycleBin.docs_until')}</th><th /></tr></thead>
           <tbody>
             {items.map((i) => (
@@ -131,7 +129,6 @@ function MergedSites() {
       <p className="text-xs text-mute">{t('recycleBin.sites_note', { days: q.data.retention_days })}</p>
       {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-sites-none">{t('recycleBin.sites_none')}</p> : (
         <table className="w-full text-sm" data-testid="rb-sites-table">
-          <caption className="sr-only">{t('recycleBin.sites_title')}</caption>
           <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.sites_merged')}</th><th className="text-start">{t('recycleBin.sites_kept')}</th><th className="text-start">{t('recycleBin.sites_when')}</th></tr></thead>
           <tbody>
             {items.map((i) => (

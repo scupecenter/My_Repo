@@ -6,7 +6,7 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
-import { fieldErrors, fieldAria } from '@/lib/fields';
+import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 const FLAGS = ['allow_timer', 'billable_flag', 'require_note'] as const;
@@ -31,7 +31,7 @@ export function TimeTrackingSettings() {
   const num = (k: 'max_hours_per_day' | 'lock_days', min: number, max: number) => (
     <label className="block text-sm font-semibold">{t(`tts.${k}`)}
       <input type="number" min={min} max={max} disabled={!can || !v.enabled} className="input mt-1 w-28 font-normal" data-testid={`tts-${k}`} value={v[k]}
-        onChange={(e) => setF({ ...v, [k]: e.target.value === '' ? 0 : Number(e.target.value) })}  {...fieldAria(errs, `/sections/time_tracking/${k}`)}/>
+        onChange={(e) => setF({ ...v, [k]: e.target.value === '' ? 0 : Number(e.target.value) })} />
       <span className="block text-xs font-normal text-mute">{t('rules.range', { min, max })}</span>
       <FieldErr errs={errs} path={`/sections/time_tracking/${k}`} />
     </label>

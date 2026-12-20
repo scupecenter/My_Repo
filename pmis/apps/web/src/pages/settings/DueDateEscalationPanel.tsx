@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useDueDateEscalation, useSaveDueDateEscalation, type DueDateEscalationInput } from '@/api/dueDateEscalation';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { fieldErrors, fieldAria } from '@/lib/fields';
+import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 const parseDays = (text: string): number[] | null => {
@@ -42,19 +42,19 @@ export function DueDateEscalationPanel() {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">{t('dueEscalation.overdue_days')}
           <input className="input mt-1" data-testid="dde-overdue-days" value={days}
-            onChange={(e) => { setDaysText(e.target.value); const p = parseDays(e.target.value); if (p) set({ overdue_days: p }); else if (!f) setF({ ...v }); }}  {...fieldAria(errs, '/overdue_days')}/>
+            onChange={(e) => { setDaysText(e.target.value); const p = parseDays(e.target.value); if (p) set({ overdue_days: p }); else if (!f) setF({ ...v }); }} />
           <FieldErr errs={errs} path="/overdue_days" /></label>
         <label className="text-sm">{t('dueEscalation.escalate_after_days')}
           <input className="input mt-1" type="number" min={0} max={90} data-testid="dde-escalate-after" value={v.escalate_after_days}
-            onChange={(e) => set({ escalate_after_days: Number(e.target.value) })}  {...fieldAria(errs, '/escalate_after_days')}/>
+            onChange={(e) => set({ escalate_after_days: Number(e.target.value) })} />
           <FieldErr errs={errs} path="/escalate_after_days" /></label>
         <label className="text-sm">{t('dueEscalation.quiet_start')}
           <input className="input mt-1" type="number" min={0} max={23} data-testid="dde-quiet-start" value={v.quiet_start}
-            onChange={(e) => set({ quiet_start: Number(e.target.value) })}  {...fieldAria(errs, '/quiet_start')}/>
+            onChange={(e) => set({ quiet_start: Number(e.target.value) })} />
           <FieldErr errs={errs} path="/quiet_start" /></label>
         <label className="text-sm">{t('dueEscalation.quiet_end')}
           <input className="input mt-1" type="number" min={0} max={23} data-testid="dde-quiet-end" value={v.quiet_end}
-            onChange={(e) => set({ quiet_end: Number(e.target.value) })}  {...fieldAria(errs, '/quiet_end')}/>
+            onChange={(e) => set({ quiet_end: Number(e.target.value) })} />
           <FieldErr errs={errs} path="/quiet_end" /></label>
       </div>
       <label className="flex items-center gap-2 text-sm">

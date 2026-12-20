@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { fieldAria } from '@/lib/fields';
 import { useTranslation } from "react-i18next";
 import { useDeleteScopedSetting, useSaveScopedSetting, useScopedSettings, type ScopedOwner, type SettingScope } from "@/api/scopedSettings";
 import { errText, FormDialog } from "@/components/FormDialog";
@@ -65,7 +64,6 @@ export function ScopedSettings() {
             <p className="text-sm text-mute" data-testid="scoped-empty">{t("scopedSettings.empty")}</p>
           ) : (
             <table className="w-full text-sm" data-testid="scoped-table">
-              <caption className="sr-only">{t('scopedSettings.title')}</caption>
               <thead><tr className="text-start"><th className="text-start">{t("scopedSettings.col_key")}</th><th className="text-start">{t("scopedSettings.col_value")}</th><th className="text-start">{t("scopedSettings.col_updated")}</th><th /></tr></thead>
               <tbody>
                 {q.data.items.map((it) => (
@@ -94,12 +92,12 @@ export function ScopedSettings() {
           }}>
           <label className="block text-sm">
             <span className="font-semibold">{t("scopedSettings.col_key")}</span>
-            <input dir="ltr" className="input mt-1 w-full" data-testid="scoped-key" readOnly={!edit.isNew} value={edit.key} onChange={(e) => setEdit({ ...edit, key: e.target.value })}  {...fieldAria(errs, '/key')}/>
+            <input dir="ltr" className="input mt-1 w-full" data-testid="scoped-key" readOnly={!edit.isNew} value={edit.key} onChange={(e) => setEdit({ ...edit, key: e.target.value })} />
             <FieldErr errs={errs} path="/key" />
           </label>
           <label className="mt-2 block text-sm">
             <span className="font-semibold">{t("scopedSettings.col_value")}</span>
-            <textarea dir="ltr" className="input mt-1 w-full font-mono" rows={3} data-testid="scoped-value" value={edit.value} onChange={(e) => setEdit({ ...edit, value: e.target.value })}  {...fieldAria(errs, '/value')}/>
+            <textarea dir="ltr" className="input mt-1 w-full font-mono" rows={3} data-testid="scoped-value" value={edit.value} onChange={(e) => setEdit({ ...edit, value: e.target.value })} aria-invalid={(edit.value !== "" && !parsed.ok) || undefined} />
             <span className="block text-xs text-mute">{t("scopedSettings.value_hint")}</span>
             {edit.value !== "" && !parsed.ok && <span role="alert" className="block text-xs text-lateInk" data-testid="scoped-value-invalid">{t("scopedSettings.value_invalid")}</span>}
             <FieldErr errs={errs} path="/value" />

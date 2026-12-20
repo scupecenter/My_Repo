@@ -90,7 +90,7 @@ export function MyWork() {
     committedSearch.current = debouncedSearch;
     setParams({ q: debouncedSearch });
     // setParams is recreated per render; the committed ref is the guard against loops.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- setParams is recreated per render; the committed-search ref guards against loops
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch]);
   useEffect(() => {
     // A search arriving from outside typing (saved view, link, clear) wins over the local text.

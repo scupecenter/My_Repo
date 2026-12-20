@@ -1,5 +1,4 @@
 import { SwitchRow } from '@/components/SwitchRow';
-import { fieldAria, fieldErrorId } from '@/lib/fields';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { ArrowDown, ArrowUp, Download, GripVertical, Pencil, Plus, Trash2, Type } from "lucide-react";
 import { useState } from "react";
@@ -16,6 +15,7 @@ import {
 import { useRegisterColumns, useUpdateColumn } from "@/api/registerColumns";
 import { useRegisterDefs } from "@/api/registers";
 import { downloadFile } from "@/api/client";
+import { QueryError } from "@/components/States";
 import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch } from "@/api/types";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
@@ -131,9 +131,9 @@ export function Lists() {
           </button>
         </div>
         {q.isLoading && <LoadingSkeleton rows={3} />}
+        {q.isError && <QueryError error={q.error} onRetry={() => void q.refetch()} testid="lists-error" />}
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="lists-table">
-            <caption className="sr-only">{t('lists.title')}</caption>
             <thead className="text-mute">
               <tr>
                 <th className="p-2 text-start">{t("lists.code")}</th>
@@ -228,7 +228,6 @@ export function Lists() {
             {cur.critical && cur.values.every((v) => !v.is_active) && (
               <span
                 role="alert"
-                id="lists-blocking"
                 className="chip bg-lateBg text-lateInk"
                 data-testid="lists-blocking"
               >
@@ -290,7 +289,6 @@ export function Lists() {
             </p>
           )}
           <table className="w-full text-sm" data-testid="lists-values">
-            <caption className="sr-only">{t('lists.title')}</caption>
             <thead className="text-mute">
               <tr>
                 <th className="p-2 text-start">{t("lists.code")}</th>
@@ -615,7 +613,7 @@ function ListDialog({
   const err = (p: string) =>
     errs[p] && (
       <p
-        role="alert" id={fieldErrorId(p)}
+        role="alert"
         className="text-xs text-lateInk"
         data-testid={`lists-err-${p.slice(1)}`}
       >
@@ -733,7 +731,7 @@ function ListDialog({
         value={String(f[k])}
         onChange={(e) => set(k)(e.target.value)}
         {...extra}
-       {...fieldAria(errs, "/allow_other")}/>
+      />
     </label>
   );
   const check = (k: keyof typeof f, label: string) => (
@@ -788,7 +786,7 @@ function ListDialog({
                 data-testid="lists-in-value_type"
                 value={f.value_type}
                 onChange={(e) => set("value_type")(e.target.value)}
-               {...fieldAria(errs, "/multi_select")}>
+              >
                 {VALUE_TYPES.map((vt) => (
                   <option key={vt} value={vt}>
                     {t(`lists.type_${vt}`)}
@@ -806,7 +804,7 @@ function ListDialog({
                 data-testid="lists-in-parent_catalogue"
                 value={f.parent_catalogue}
                 onChange={(e) => set("parent_catalogue")(e.target.value)}
-               {...fieldAria(errs, "/parent_catalogue")}>
+              >
                 <option value="">{t("lists.parent_none")}</option>
                 {parentChoices.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -825,7 +823,7 @@ function ListDialog({
                     data-testid="lists-in-status"
                     value={f.status}
                     onChange={(e) => set("status")(e.target.value)}
-                   {...fieldAria(errs, "/is_default")}>
+                  >
                     <option value="pending">{t("lists.status_pending")}</option>
                     <option value="confirmed">
                       {t("lists.status_confirmed")}
@@ -862,7 +860,7 @@ function ListDialog({
                   data-testid="lists-in-parent_code"
                   value={f.parent_code}
                   onChange={(e) => set("parent_code")(e.target.value)}
-                 {...fieldAria(errs, "/is_active")}>
+                >
                   <option value="">{t("lists.parent_none")}</option>
                   {parentValues.map((v) => (
                     <option key={v.code} value={v.code}>

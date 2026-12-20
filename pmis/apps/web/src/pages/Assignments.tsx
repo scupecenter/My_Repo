@@ -61,7 +61,6 @@ export function Assignments() {
         <span className="text-sm text-mute" data-testid="assignments-total">{t('assign.total', { count: total })}</span>
       </div>
       <div className="card overflow-x-auto"><table className="w-full text-sm">
-  <caption className="sr-only">{t('assign.title_page')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr>
           <th className="w-8 p-2" /><th className="p-2 text-start">{t('assign.person')}</th><th className="p-2 text-start">{t('users.role')}</th><th className="p-2 text-start">{t('assign.level')}</th>
           <th className="p-2 text-start">{t('assign.regions')}</th><th className="p-2 text-start">{t('assign.modules')}</th><th className="p-2 text-start">{t('assign.validity')}</th><th className="p-2 text-start">{t('users.status')}</th>

@@ -30,7 +30,6 @@ export function ContractorWatch() {
       {rows.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <caption className="sr-only">{t('contractorWatch.title')}</caption>
             <thead><tr className="text-start text-mute"><th className="p-1 text-start">{t('contractorWatch.company')}</th><th className="p-1">{t('contractorWatch.score')}</th><th className="p-1">{t('contractorWatch.late')}</th><th className="p-1">{t('contractorWatch.expired')}</th><th className="p-1">{t('contractorWatch.expiring')}</th><th className="p-1">{t('contractorWatch.missing')}</th><th className="p-1 text-start">{t('contractorWatch.flags')}</th></tr></thead>
             <tbody>
               {rows.map((r) => (

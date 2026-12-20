@@ -1,6 +1,6 @@
 # F3 meeting actions linked to an issue or a risk (migration 0883)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): appears built, 10 of 10 identifiers and paths it names exist in the code.
 
 The action items of a meeting are the child list `action_items_list` of the Meetings register. They had a task link (`task_id`). Two more columns of the same kind are added: `issue_id` (column type `issue`) and `risk_id` (column type `risk`).
 

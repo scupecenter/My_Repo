@@ -1,6 +1,6 @@
 # Per-list column isolation
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): appears built, 3 of 3 identifiers and paths it names exist in the code.
 
 Hiding, ordering, sizing and the density of columns are stored per user and per list (`pmis.table.<list>.<user>`, TableKit `useTablePrefs`). Audit of every list:
 

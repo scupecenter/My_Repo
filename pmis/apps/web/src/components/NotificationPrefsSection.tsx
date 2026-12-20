@@ -81,7 +81,6 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="npp-types">
-          <caption className="sr-only">{t('npp.note')}</caption>
           <thead className="text-mute"><tr><th className="p-2 text-start">{t('np.type')}</th>{cols.map((ch) => <th key={ch} className="p-2">{colLabel(ch)}</th>)}</tr></thead>
           <tbody>
             {groups.map((g) => (

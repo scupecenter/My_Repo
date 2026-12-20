@@ -2,7 +2,7 @@
 
 - Status: Proposed, 2026-10-25. It records the owner decision of 2026-10-25, which supersedes "milestones and gates are fixed". The schema is being reworked by database-engineer (item 7). Items 5 and 6 carry risks the owner must accept (gate report, R-01 to R-05).
 - Related: owner-answers-2026-11-04.md "Milestones and phase gates are configurable by the admin", the Master comparison; rules.md §2 and §6; ADR 0004 (engine), 0005 (templates and Master export), 0007 (snapshot-on-open) and 0009 (task definitions). It supersedes the `stage_definitions_protect` and `phase_gate_rules_protect` triggers of migration 0007.
-- Update archived 2026-12-18: the dated snapshot bullet that stood here was re-checked for the artifacts it names against main and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); the decision above stands as written.
+- Update 2026-12-04 (checked against main): built: `workflow_versions` exists in the database and the `/workflow/versions/{v}` route exists in the API. Items 5 and 7 were not re-checked.
 - Related: owner-answers-2026-11-04.md "Milestones and phase gates are configurable by the admin"; rules.md §2 and §6; ADR 0004 (engine), 0005 (templates and Master export), 0007 (snapshot-on-open) and 0009 (task definitions). It supersedes the `stage_definitions_protect` and `phase_gate_rules_protect` triggers of migration 0007.
 
 ## Context

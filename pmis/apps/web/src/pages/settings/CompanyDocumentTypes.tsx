@@ -28,7 +28,6 @@ export function CompanyDocumentTypes() {
       <p className="text-sm text-mute">{t('companyDocs.types_note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <caption className="sr-only">{t('companyDocs.types_title')}</caption>
           <thead><tr className="text-start"><th className="text-start">{t('companyDocs.label_en')}</th><th className="text-start">{t('companyDocs.label_ar')}</th><th className="text-start">{t('companyDocs.required_for')}</th><th className="text-start">{t('companyDocs.lead_days')}</th><th className="text-start">{t('companyDocs.shown')}</th></tr></thead>
           <tbody>
             {list.map((x) => (

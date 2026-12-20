@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
  * API stores (body) and what the read-only view renders, so a page written in the wiki reads the same in a doc.
  */
 import type { DocBlock } from '@/api/wiki';
-import { useNestedRowIds, useRowIds } from '@/lib/rowIds';
 
 export type { DocBlock };
 
@@ -76,8 +75,6 @@ const NEW_BLOCK: Record<BlockType, DocBlock> = {
 export function RichDocEditor({ value, onChange, testid = 'doc-editor' }: { value: DocBlock[]; onChange: (b: DocBlock[]) => void; testid?: string }) {
   const { t } = useTranslation();
   const blocks = value.length > 0 ? value : EMPTY_BLOCKS;
-  const rowIds = useRowIds(blocks.length);
-  const itemIds = useNestedRowIds();
   const set = (i: number, b: DocBlock) => onChange(blocks.map((x, j) => (j === i ? b : x)));
   const add = (type: BlockType) => onChange([...blocks, NEW_BLOCK[type]]);
   const move = (i: number, d: -1 | 1) => {
@@ -85,10 +82,9 @@ export function RichDocEditor({ value, onChange, testid = 'doc-editor' }: { valu
     if (j < 0 || j >= blocks.length) return;
     const next = [...blocks];
     [next[i], next[j]] = [next[j]!, next[i]!];
-    rowIds.moveAt(i, d);
     onChange(next);
   };
-  const remove = (i: number) => { rowIds.removeAt(i); onChange(blocks.filter((_, j) => j !== i)); };
+  const remove = (i: number) => onChange(blocks.filter((_, j) => j !== i));
   const changeType = (i: number, type: BlockType) => {
     const b = blocks[i]!;
     if (LIST_TYPES.includes(type as (typeof LIST_TYPES)[number])) {
@@ -101,7 +97,7 @@ export function RichDocEditor({ value, onChange, testid = 'doc-editor' }: { valu
   return (
     <div className="space-y-3" data-testid={testid}>
       {blocks.map((b, i) => (
-        <div key={rowIds.ids[i]} className="rounded border border-line bg-card2 p-2" data-testid={`${testid}-block-${i}`}>
+        <div key={i} className="rounded border border-line bg-card2 p-2" data-testid={`${testid}-block-${i}`}>
           <div className="mb-1 flex flex-wrap items-center gap-1">
             <select aria-label={t('docs.block_type')} value={b.type} onChange={(e) => changeType(i, e.target.value as BlockType)} className="input w-auto py-1 text-xs">
               <option value="p">{t('docs.type_p')}</option>
@@ -121,7 +117,7 @@ export function RichDocEditor({ value, onChange, testid = 'doc-editor' }: { valu
           {'items' in b ? (
             <div className="space-y-1">
               {b.items.map((s, j) => (
-                <div key={itemIds.idsFor(rowIds.ids[i]!, b.items.length)[j]} className="flex items-center gap-2">
+                <div key={j} className="flex items-center gap-2">
                   {b.type === 'check' && (
                     <input type="checkbox" checked={b.done[j] ?? false} aria-label={t('docs.done')} onChange={(e) => set(i, { ...b, done: b.done.map((d, k) => (k === j ? e.target.checked : d)) })} />
                   )}
@@ -135,12 +131,11 @@ export function RichDocEditor({ value, onChange, testid = 'doc-editor' }: { valu
                         e.preventDefault();
                         const items = [...b.items];
                         items.splice(j + 1, 0, '');
-                        itemIds.insertAt(rowIds.ids[i]!, j + 1);
                         set(i, b.type === 'check' ? { ...b, items, done: [...b.done.slice(0, j + 1), false, ...b.done.slice(j + 1)] } : { ...b, items });
                       }
                     }}
                   />
-                  <button type="button" className="btn px-2 py-1" aria-label={t('docs.delete_item')} disabled={b.items.length === 1} onClick={() => { itemIds.removeAt(rowIds.ids[i]!, j); set(i, b.type === 'check' ? { ...b, items: b.items.filter((_, k) => k !== j), done: b.done.filter((_, k) => k !== j) } : { ...b, items: b.items.filter((_, k) => k !== j) }); }}><Trash2 size={13} aria-hidden /></button>
+                  <button type="button" className="btn px-2 py-1" aria-label={t('docs.delete_item')} disabled={b.items.length === 1} onClick={() => set(i, b.type === 'check' ? { ...b, items: b.items.filter((_, k) => k !== j), done: b.done.filter((_, k) => k !== j) } : { ...b, items: b.items.filter((_, k) => k !== j) })}><Trash2 size={13} aria-hidden /></button>
                 </div>
               ))}
               <button type="button" className="btn px-2 py-1 text-xs" onClick={() => set(i, b.type === 'check' ? { ...b, items: [...b.items, ''], done: [...b.done, false] } : { ...b, items: [...b.items, ''] })}><Plus size={13} aria-hidden /> {t('docs.add_item')}</button>

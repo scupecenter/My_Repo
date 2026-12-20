@@ -1,6 +1,6 @@
 # Who is working (presence on registers)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): appears built, 3 of 4 identifiers and paths it names exist in the code.
 
 Advisory only: nothing is locked, hidden or widened. No grant, role, permission, visibility or audit change. A reader sees only the display names of people on records the reader could already open.
 

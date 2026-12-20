@@ -23,7 +23,6 @@ export function RuleVersionsTable({ prefix, columns, rows }: { prefix: string; c
     <section className="card overflow-x-auto p-4" role="region" tabIndex={0} aria-label={t("rules.versions")}>
       <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
       <table className="w-full text-sm">
-        <caption className="sr-only">{t('rules.versions')}</caption>
         <thead className="text-mute">
           <tr>
             {columns.map((k) => (

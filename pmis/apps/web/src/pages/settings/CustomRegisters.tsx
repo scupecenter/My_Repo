@@ -59,7 +59,6 @@ export function CustomRegisters() {
         <p className="text-sm text-mute" data-testid="custreg-empty">{t('custreg.empty')}</p>
       ) : (
         <table className="w-full text-sm" data-testid="custreg-table">
-          <caption className="sr-only">{t('custreg.title')}</caption>
           <thead>
             <tr className="text-start text-mute">
               <th className="p-1 text-start">{t('custreg.col_name')}</th><th className="p-1 text-start">{t('custreg.col_key')}</th><th className="p-1 text-start">{t('custreg.col_status')}</th>

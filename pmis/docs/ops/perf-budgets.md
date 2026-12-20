@@ -24,22 +24,6 @@ lives in `tools/perf/perf-budgets.json`; the evaluator is
   - The capture spec (`apps/web/e2e/perf-vitals.spec.ts`) is opt-in
     (`PERF_VITALS=1`); the normal e2e suite skips it.
 
-## Measuring one branch quietly, without a restack
-
-A carrier that is dirty against main gets no pull-request CI, so its bundle
-and LCP cannot be measured there, and a loaded local machine inflates LCP
-past any honest comparison with the 2.5 s budget. Instead, dispatch the CI
-workflow manually on that branch with `perf_only` set: only the Performance
-budgets job runs, on a GitHub runner, on the exact dispatched head, and the
-`perf-budget-reports` artifact carries the bundle report (entry and locale
-chunks measured by name) and the Web Vitals medians. The other jobs are
-skipped by their `if:` for that dispatch only; pull-request and push runs
-are unchanged, and a dispatch without `perf_only` runs the whole workflow.
-GitHub only offers a manual dispatch once the workflow file carrying
-`workflow_dispatch` is on the default branch, so until then the honest
-measured numbers are the latest main-branch artifact (the baseline below)
-plus any local production build, labelled as local and never as a CI LCP.
-
 ## Warn first, enforce after a baseline
 
 1. `mode: "warn"` (current): over-budget results print `::warning::` and the

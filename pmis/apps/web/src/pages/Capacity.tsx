@@ -49,7 +49,6 @@ export function Capacity() {
           <section key={r.region_id} className="card overflow-x-auto p-3" data-testid={`capacity-region-${r.region_id}`}>
             <h2 className="mb-2 font-bold">{(lang === 'ar' && r.name_ar) || r.name_en} <span className="text-xs font-normal text-mute">{t('capacity.crews', { n: r.crews })}</span></h2>
             <table className="w-full text-sm">
-              <caption className="sr-only">{t('capacity.crews')}</caption>
               <thead><tr><th scope="col" className={`${pad} text-start`}>{t('capacity.skill')}</th>{p.weeks.map((w) => <th key={w} scope="col" className={`${pad} text-center text-xs font-semibold text-mute`}>{weekLabel(w, lang)}</th>)}</tr></thead>
               <tbody>
                 {r.skills.map((s) => (

@@ -56,7 +56,7 @@ export function FieldRegistersPanel({ siteId, keys, defs, entries, onQueue, load
                   <div key={f.code}>
                     <span className="block text-xs font-semibold text-mute">{fieldLabel(f, i18n.language)}{f.required ? ' *' : ''}</span>
                     <FieldInput field={f} value={data[f.code]} onChange={(v) => setData({ ...data, [f.code]: v })} invalid={err} />
-                    {err && <p role="alert" id={`reg-field-${f.code}-error`} className="mt-1 text-xs text-danger">{t('field.forms_required')}</p>}
+                    {err && <p role="alert" className="mt-1 text-xs text-danger">{t('field.forms_required')}</p>}
                   </div>
                 );
               })}

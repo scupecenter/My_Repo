@@ -42,7 +42,7 @@ export function useRememberedView(screen: string, hasExplicit: boolean, valid: (
     // StrictMode runs effect, cleanup, effect: the cleanup cancels the read, so it must also release the guard or the second pass would return early
     return () => { live = false; done.current = null; };
     // the preference is read once per screen
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the preference is read once per screen; apply identity must not retrigger the read
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen]);
   return (layout: string) => { void writeViewPreference(screen, layout).catch(() => undefined); };
 }

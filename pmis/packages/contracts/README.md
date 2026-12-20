@@ -14,10 +14,10 @@ no label, validation or scoring copy of their own.
 
 ## Shared twins (`src/shared/`)
 
-Thirteen pure shared modules (ask rules and bundle types, contract-lifecycle,
+Twelve pure shared modules (ask rules and bundle types, contract-lifecycle,
 report-calendar, meetings and wiki types, quality-CAPA rules, UI preference
 options, the CPM graph engine, link-url parsing, and the report library and
-template definitions, and the system identifier) are mirrored here byte-identical from their API sources
+template definitions) are mirrored here byte-identical from their API sources
 so the web app imports the shared package and never the API tree
 (C4-20261215-07). The API source stays canonical until the API build can
 import this package directly without changing the installed `dist/` layout;

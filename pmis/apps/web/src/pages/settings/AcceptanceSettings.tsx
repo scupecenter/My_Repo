@@ -7,7 +7,7 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
-import { fieldErrors, fieldAria } from '@/lib/fields';
+import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 /**
@@ -72,7 +72,7 @@ export function AcceptanceSettings() {
         </label>
         <p className="text-xs text-mute">{t('acc.gate_hint')}</p>
         <input className="input w-full max-w-md" disabled={!can || !v.gate_requires_pass} data-testid="acc-gate-codes" aria-label={t('acc.gate_codes')} placeholder={t('acc.gate_codes')} value={codesText}
-          onChange={(e) => { setCodes(e.target.value); setF({ ...v, gate_codes: parseGateCodes(e.target.value) }); }}  {...fieldAria(errs, '/sections/acceptance/gate_codes')}/>
+          onChange={(e) => { setCodes(e.target.value); setF({ ...v, gate_codes: parseGateCodes(e.target.value) }); }} />
         <FieldErr errs={errs} path="/sections/acceptance/gate_codes" />
       </div>
 

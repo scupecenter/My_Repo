@@ -75,7 +75,6 @@ export function ViewLogSettingsPage() {
             ? <p className="text-sm text-mute" data-testid="viewlog-empty">{t('viewlog.empty')}</p>
             : <div className="overflow-x-auto">
                 <table className="w-full text-sm" data-testid="viewlog-table">
-                  <caption className="sr-only">{t('viewlog.rows')}</caption>
                   <thead><tr className="border-b border-line text-xs text-mute">
                     <th className="px-2 py-1 text-start font-semibold">{t('viewlog.col_when')}</th>
                     <th className="px-2 py-1 text-start font-semibold">{t('viewlog.col_who')}</th>

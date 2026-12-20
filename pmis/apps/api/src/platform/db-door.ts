@@ -250,6 +250,26 @@ export class DbDoorService extends DoorService {
   }
 
   /**
+   * The `AS j` door in its own transaction after a prepare step: public
+   * callback doors whose signed state is the proof, where the caller sets
+   * the job context in prepare before the statement runs.
+   */
+  async doorJInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T | null> {
+    try {
+      return await this.db.client.$transaction(async (tx) => {
+        await prepare(tx);
+        const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+        return rows[0]?.j ?? null;
+      });
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      throw p;
+    }
+  }
+
+  /**
    * A gate check that must commit its refusal record even though the caller
    * then refuses: prepare (the verified context) and the `AS j` check run in
    * their own short transaction, and when the check answers allowed=false the

@@ -28,7 +28,7 @@ export function SidebarRecords({ activePath, onNavigate }: { activePath: string;
     moved.current = true;
     const add = mem.pins.map((r) => recPinKey(r.id)).filter((k) => !pinKeys.includes(k));
     if (add.length) setPins([...pinKeys, ...add]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once when ready; the loader identity must not retrigger it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
   const m = { ...mem, pins: pinned };
   const recent = m.recent.filter((r) => !m.pins.some((p) => p.id === r.id));
@@ -48,14 +48,14 @@ export function SidebarRecords({ activePath, onNavigate }: { activePath: string;
     return (
       <div key={`${pinned ? 'p' : 'r'}-${r.id}`} className="group flex items-center" data-testid={`rec-${pinned ? 'pin' : 'recent'}-${r.code}`}>
         <Link to={r.path} onClick={onNavigate} aria-current={activePath.startsWith(r.path) ? 'page' : undefined}
-          className="primer-nav-record-link flex min-w-0 flex-1 items-center gap-2 text-sm">
+          className="carbon-nav-record-link flex min-w-0 flex-1 items-center gap-2 text-sm">
           <span className="mono shrink-0 text-xs text-mute">{r.code}</span>
           <span className="flex-1 truncate">{r.name}</span>
           {dot && <span data-testid={`rec-dot-${r.code}`} className="h-2 w-2 shrink-0 rounded-full bg-accent" role="img" aria-label={t('records.changed')} title={t('records.changed')} />}
         </Link>
         {pinned && (
           <button type="button" data-testid={`rec-unpin-${r.code}`} aria-label={`${t('records.unpin')}: ${r.code}`} onClick={() => { setRecordPinned(r, '', false); setPins(pinKeys.filter((k) => k !== recPinKey(r.id))); }}
-            className="primer-nav-action p-1"><X size={14} aria-hidden /></button>
+            className="carbon-nav-action p-1"><X size={14} aria-hidden /></button>
         )}
       </div>
     );
@@ -63,14 +63,14 @@ export function SidebarRecords({ activePath, onNavigate }: { activePath: string;
   return (
     <>
       {!!m.pins.length && (
-        <div className="primer-nav-section" data-testid="nav-pinned-records">
-          <div className="primer-nav-section-title">{t('records.pinned')}</div>
+        <div className="carbon-nav-section" data-testid="nav-pinned-records">
+          <div className="carbon-nav-section-title">{t('records.pinned')}</div>
           {m.pins.map((r, i) => item(r, i, true))}
         </div>
       )}
       {!!recent.length && (
-        <div className="primer-nav-section" data-testid="nav-recent-records">
-          <div className="primer-nav-section-title flex items-center justify-between">
+        <div className="carbon-nav-section" data-testid="nav-recent-records">
+          <div className="carbon-nav-section-title flex items-center justify-between">
             <span>{t('records.recent')}</span>
             <button type="button" data-testid="rec-clear" className="font-normal hover:text-ink" onClick={clearRecentRecords}>{t('records.clear')}</button>
           </div>

@@ -1,5 +1,5 @@
 # Spec: A1 site latitude, longitude and address from the selected acquisition candidate
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-09): 3 of 3 points executed, 0 open.
 ## Requirements
 - When a candidate is selected in Acquisition, offer to fill the site latitude, longitude and address from it.
 - Fill empty fields automatically as an offer; when a field already has a value, ask for confirmation before overwriting. Never overwrite silently.

@@ -55,7 +55,6 @@ export function IntakeForms() {
         <p className="text-sm text-mute" data-testid="intake-empty">{t('intake.empty')}</p>
       ) : (
         <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="intake-table">
-  <caption className="sr-only">{t('intake.title')}</caption>
           <thead><tr className="text-start text-mute">
             {['col_name', 'col_register', 'col_site', 'col_owner', 'col_status', 'col_received', 'col_actions'].map((k) => <th key={k} className="p-1 text-start">{t(`intake.${k}`)}</th>)}
           </tr></thead>
@@ -126,7 +125,6 @@ function Submissions({ form, onClose }: { form: IntakeForm; onClose: () => void 
     <FormDialog open onClose={onClose} title={t('intake.submissions_of', { name: form.name })} testid="intake-dialog-subs" withReason={false} wide submitLabel={t('intake.done')} onSubmit={onClose}>
       {q.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : (q.data ?? []).length === 0 ? <p className="text-sm text-mute" data-testid="intake-subs-empty">{t('intake.subs_empty')}</p> : (
         <table className="w-full text-sm" data-testid="intake-subs-table">
-          <caption className="sr-only">{t('intake.shown_title')}</caption>
           <thead><tr className="text-mute">{['sub_when', 'sub_who', 'sub_contact', 'sub_triage'].map((k) => <th key={k} className="p-1 text-start">{t(`intake.${k}`)}</th>)}</tr></thead>
           <tbody>{(q.data ?? []).map((s) => (
             <tr key={s.id} className="border-t border-line">

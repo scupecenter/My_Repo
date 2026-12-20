@@ -59,7 +59,6 @@ export function AnnouncementResults() {
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
-          <caption className="sr-only">{t('ann.audience')}</caption>
           <thead className="border-b border-line bg-card2 text-mute"><tr>
             <th className="p-2 text-start">{t('ann.col_person')}</th><th className="p-2 text-start">{t('ann.col_department')}</th><th className="p-2 text-start">{t('ann.decision')}</th><th className="p-2 text-start">{t('ann.note')}</th><th className="p-2 text-start">{t('ann.answered_at')}</th>
           </tr></thead>

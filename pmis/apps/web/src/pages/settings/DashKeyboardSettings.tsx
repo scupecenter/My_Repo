@@ -6,7 +6,7 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
-import { fieldErrors, fieldAria } from '@/lib/fields';
+import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 import { LoadingSkeleton } from '@/components/States';
 
@@ -34,7 +34,7 @@ export function DashKeyboardSettings() {
         {t('dkb.card_keys')}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dkb-still" checked={v.still} onChange={(e) => setF({ ...v, still: e.target.checked })}  {...fieldAria(errs, '/sections/dash_keyboard/card_keys')}/>
+        <input type="checkbox" disabled={!can} data-testid="dkb-still" checked={v.still} onChange={(e) => setF({ ...v, still: e.target.checked })} />
         {t('dkb.still')}
       </label>
       <FieldErr errs={errs} path="/sections/dash_keyboard/card_keys" />

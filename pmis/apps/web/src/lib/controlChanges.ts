@@ -32,7 +32,7 @@ function reader(el: Element, onOff: [string, string]): () => string {
   if (el instanceof HTMLInputElement && el.type === 'checkbox') return () => (el.checked ? onOff[0] : onOff[1]);
   if (el instanceof HTMLSelectElement) return () => textOf(el.selectedOptions[0]) || el.value;
   const v = el as HTMLInputElement | HTMLTextAreaElement;
-  return () => (v.value === '' ? '-' : v.value.length > 60 ? `${v.value.slice(0, 59)}…` : v.value);
+  return () => (v.value === '' ? '-' : v.value.length > 60 ? `${v.value.slice(0, 57)}...` : v.value);
 }
 
 export function createRecorder(root: HTMLElement, onOff: [string, string], onChange: () => void) {

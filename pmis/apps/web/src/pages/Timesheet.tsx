@@ -87,7 +87,6 @@ export function Timesheet() {
         {w.tasks.length === 0 ? <EmptyState title={t('tt.no_tasks')} testid="tt-empty" /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm" data-testid="tt-grid">
-              <caption className="sr-only">{t('tt.subtitle')}</caption>
               <thead><tr><th scope="col" className="p-2 text-start">{t('tt.task')}</th>{days.map((d) => <th key={d} scope="col" className="p-2 text-center">{dayName(d)}</th>)}</tr></thead>
               <tbody>
                 {w.tasks.map((x) => (

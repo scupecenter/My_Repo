@@ -93,7 +93,6 @@ export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, pa
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[40rem] table-fixed border-separate border-spacing-1 text-sm" data-testid="risk-matrix-grid">
-          <caption className="sr-only">{t('riskmx.title')}</caption>
           <thead>
             <tr>
               <th className="w-24 p-1 text-start text-xs text-mute">{t('dash.f13.probability')} / {t('dash.f13.impact')}</th>

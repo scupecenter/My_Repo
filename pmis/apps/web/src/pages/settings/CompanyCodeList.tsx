@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { fieldErrorId } from '@/lib/fields';
 import { useTranslation } from 'react-i18next';
 import type { UseMutationResult } from '@tanstack/react-query';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -30,15 +29,17 @@ export function CompanyNewRow({ prefix, can, n, setN, addable, onAdd }: {
 }
 
 /** The save tail of those lists: field errors, version line, save button, unsaved guard and the reason dialog. */
-export function CompanyListSave<TBody>({ prefix, titleKey, can, dirty, errs, version, save, body, onSaved }: {
+export function CompanyListSave({ prefix, titleKey, can, dirty, errs, version, save, body, onSaved }: {
   prefix: string;
   titleKey: string;
   can: boolean;
   dirty: boolean;
   errs: Record<string, string>;
   version: number;
-  save: UseMutationResult<unknown, unknown, TBody>;
-  body: (reason: string) => TBody;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  save: UseMutationResult<any, any, any>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  body: (reason: string) => any;
   onSaved: () => void;
 }) {
   const { t } = useTranslation();
@@ -46,7 +47,7 @@ export function CompanyListSave<TBody>({ prefix, titleKey, can, dirty, errs, ver
   const [open, setOpen] = useState(false);
   return (
     <>
-      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
+      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <p className="mono text-xs text-mute" data-testid={`${prefix}-version`}>{t('scopeMatch.version', { version })}</p>
       <button className="btn btn-accent" data-testid={`${prefix}-save`} data-sui-save="" disabled={!can || !dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />

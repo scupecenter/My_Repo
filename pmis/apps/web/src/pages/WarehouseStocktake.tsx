@@ -76,7 +76,6 @@ export function Stocktake() {
       {list.isError && <p role="alert" className="text-lateInk">{t('wh.st_failed')}</p>}
       <div className="card overflow-x-auto p-0">
         <table className="w-full text-sm" data-testid="wh-st-table">
-          <caption className="sr-only">{t('wh.title')}</caption>
           <thead className="border-b border-line text-start text-mute">
             <tr><th className="p-2 text-start">{t('wh.code')}</th><th className="p-2 text-start">{t('wh.uom')}</th><th className="p-2 text-end">{t('wh.on_hand')}</th><th className="p-2 text-end">{t('wh.st_counted')}</th><th className="p-2 text-end">{t('wh.st_variance')}</th></tr>
           </thead>

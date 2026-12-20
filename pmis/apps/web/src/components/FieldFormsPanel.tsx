@@ -109,7 +109,7 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
               {form.fields.map((f) => {
                 const err = tried && bad.includes(f.key);
                 const label = `${(ar && f.label_ar) || f.label_en}${f.required ? ' *' : ''}`;
-                const common = { id: `ff-${f.key}`, 'data-testid': `ff-${f.key}`, 'aria-invalid': err || undefined, 'aria-describedby': err ? `ff-error-${f.key}` : undefined } as const;
+                const common = { id: `ff-${f.key}`, 'data-testid': `ff-${f.key}`, 'aria-invalid': err || undefined } as const;
                 return (
                   <div key={f.key}>
                     <label className="block text-xs font-semibold text-mute" htmlFor={`ff-${f.key}`}>{label}</label>
@@ -125,13 +125,13 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
                         {((f.photo === 'optional' || f.photo === 'required') && (answers[f.key] === true || (f.qc && typeof answers[f.key] === 'boolean'))) && (
                           <>
                             <label className="btn cursor-pointer gap-1" title={t('field.check_photo_tip')}><Camera size={14} aria-hidden />{photos[f.key] ? t('field.check_retake') : t('field.check_photo')}{f.photo === 'required' ? ' *' : ''}
-                              <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label={`${t('field.check_photo')}: ${label}`} data-testid={`ffp-${f.key}`} aria-invalid={(photoErr === f.key || (tried && bad.includes(`photo:${f.key}`))) || undefined} aria-describedby={photoErr === f.key ? `ff-photo-error-${f.key}` : tried && bad.includes(`photo:${f.key}`) ? `ffe-${f.key}` : undefined}
+                              <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label={`${t('field.check_photo')}: ${label}`} data-testid={`ffp-${f.key}`}
                                 onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; void shrinkPhoto(file).then((u) => { if (u) { setPhotoErr(null); setPhotos((p) => ({ ...p, [f.key]: u })); } else setPhotoErr(f.key); }); }} /></label>
                             {photos[f.key] && (
-                              <span className="flex items-center gap-2"><img src={photos[f.key]} width={48} height={48} alt={t('field.check_photo_alt', { item: (ar && f.label_ar) || f.label_en })} className="h-12 w-12 rounded object-cover" data-testid={`ffi-${f.key}`} />
+                              <span className="flex items-center gap-2"><img src={photos[f.key]} alt={t('field.check_photo_alt', { item: (ar && f.label_ar) || f.label_en })} className="h-12 w-12 rounded object-cover" data-testid={`ffi-${f.key}`} />
                                 <button type="button" className="btn" aria-label={t('field.check_remove')} title={t('field.check_remove')} data-testid={`ffx-${f.key}`} onClick={() => setPhotos((p) => { const n = { ...p }; delete n[f.key]; return n; })}><Trash2 size={14} aria-hidden /></button></span>
                             )}
-                            {photoErr === f.key && <span role="alert" id={`ff-photo-error-${f.key}`} className="text-xs text-danger">{t('field.check_photo_failed')}</span>}
+                            {photoErr === f.key && <span role="alert" className="text-xs text-danger">{t('field.check_photo_failed')}</span>}
                           </>
                         )}
                       </div>
@@ -164,8 +164,8 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
                         <option value="">-</option>{f.options.map((o) => <option key={o} value={o}>{o}</option>)}
                       </select>
                     )}
-                    {err && <p role="alert" id={`ff-error-${f.key}`} className="mt-1 text-xs text-danger">{t('field.forms_required')}</p>}
-                    {tried && bad.includes(`photo:${f.key}`) && <p role="alert" id={`ffe-${f.key}`} className="mt-1 text-xs text-danger" data-testid={`ffe-${f.key}`}>{t('field.check_photo_required')}</p>}
+                    {err && <p role="alert" className="mt-1 text-xs text-danger">{t('field.forms_required')}</p>}
+                    {tried && bad.includes(`photo:${f.key}`) && <p role="alert" className="mt-1 text-xs text-danger" data-testid={`ffe-${f.key}`}>{t('field.check_photo_required')}</p>}
                   </div>
                 );
               })}
@@ -175,9 +175,9 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
                     <div key={key}>
                       <label className="block text-xs font-semibold text-mute" htmlFor={`ff-link-${key}`}>{t(`field.qc_link_${key}`)}{required ? ' *' : ''}</label>
                       <input id={`ff-link-${key}`} data-testid={`ff-link-${key}`} className="input mt-1 w-full" dir="ltr" maxLength={key === 'work_order_ref' ? 80 : 36}
-                        aria-invalid={(tried && bad.includes(`links:${key}`)) || undefined} aria-describedby={tried && bad.includes(`links:${key}`) ? `ffe-link-${key}` : undefined}
+                        aria-invalid={(tried && bad.includes(`links:${key}`)) || undefined}
                         value={links[key] ?? ''} onChange={(e) => setLinks({ ...links, [key]: e.target.value })} />
-                      {tried && bad.includes(`links:${key}`) && <p role="alert" id={`ffe-link-${key}`} className="mt-1 text-xs text-danger" data-testid={`ffe-link-${key}`}>{t('field.qc_link_required')}</p>}
+                      {tried && bad.includes(`links:${key}`) && <p role="alert" className="mt-1 text-xs text-danger" data-testid={`ffe-link-${key}`}>{t('field.qc_link_required')}</p>}
                     </div>
                   ))}
                 </div>
@@ -185,10 +185,10 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
               {form.signature && (
                 <div className="space-y-2" data-testid="field-form-signature">
                   <label className="block text-xs font-semibold text-mute" htmlFor="ff-signer">{t('field.forms_signer')} *</label>
-                  <input id="ff-signer" data-testid="ff-signer" className="input w-full" maxLength={120} value={signer} aria-invalid={(tried && bad.includes('signature')) || undefined} aria-describedby={tried && bad.includes('signature') ? 'field-form-sig-err' : undefined} onChange={(e) => setSigner(e.target.value)} />
+                  <input id="ff-signer" data-testid="ff-signer" className="input w-full" maxLength={120} value={signer} onChange={(e) => setSigner(e.target.value)} />
                   <p className="text-xs font-semibold text-mute">{t('field.forms_sign_here')} *</p>
                   <SignaturePad key={padKey} onChange={setSig} />
-                  {tried && bad.includes('signature') && <p role="alert" id="field-form-sig-err" className="text-xs text-danger" data-testid="field-form-sig-err">{t('field.forms_sign_required')}</p>}
+                  {tried && bad.includes('signature') && <p role="alert" className="text-xs text-danger" data-testid="field-form-sig-err">{t('field.forms_sign_required')}</p>}
                 </div>
               )}
               <button type="button" className="btn btn-accent gap-1" data-testid="field-form-queue" onClick={() => void submit()}><Send size={14} aria-hidden />{t('field.forms_queue')}</button>

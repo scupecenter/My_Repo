@@ -42,7 +42,7 @@ export function SaveBar({ changes, onSave, onDiscard, busy, needsReason = false,
           {needsReason && (
             <div>
               <label htmlFor={`${testid}-reason`} className="font-semibold">{t('common.reason')}<RequiredMark /></label>
-              <textarea id={`${testid}-reason`} data-testid={`${testid}-reason`} aria-invalid={touched && short || undefined} aria-describedby={touched && short ? `${testid}-reason-error` : undefined} className="input mt-1 min-h-16" value={reason} onChange={(e) => setReason(e.target.value)} onBlur={() => setTouched(true)} />
+              <textarea id={`${testid}-reason`} data-testid={`${testid}-reason`} className="input mt-1 min-h-16" value={reason} onChange={(e) => setReason(e.target.value)} onBlur={() => setTouched(true)} />
               {touched && short && <p role="alert" data-testid={`${testid}-reason-error`} className="mt-1 text-lateInk">{t('common.reason_required')}</p>}
             </div>
           )}

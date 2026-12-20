@@ -23,7 +23,7 @@ function Shot({ it, label, ar }: { it: MediaItem; label: string; ar: boolean }) 
   return (
     <figure className="min-w-0 flex-1" data-testid={`media-compare-${label}`}>
       <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-md bg-card2">
-        {th.data ? <img src={th.data} width={800} height={600} alt={name} className="h-full w-full object-contain" /> : <span className="p-3 text-center text-sm text-mute">{t('media.compare_no_preview')}</span>}
+        {th.data ? <img src={th.data} alt={name} className="h-full w-full object-contain" /> : <span className="p-3 text-center text-sm text-mute">{t('media.compare_no_preview')}</span>}
       </div>
       <figcaption className="mt-1 text-xs text-mute"><b>{t(`media.compare_${label}`)}</b> · {name} · {it.uploaded_at.slice(0, 10)}</figcaption>
     </figure>
@@ -41,8 +41,8 @@ function Slider({ before, after }: { before: MediaItem; after: MediaItem }) {
   return (
     <div data-testid="media-compare-slider" dir="ltr">
       <div className="relative aspect-[4/3] overflow-hidden rounded-md bg-card2" dir="ltr">
-        <img src={b.data} width={800} height={600} alt={t('media.compare_before')} className="absolute inset-0 h-full w-full object-contain" />
-        <img src={a.data} width={800} height={600} alt={t('media.compare_after')} className="absolute inset-0 h-full w-full object-contain" style={{ clipPath: cut }} />
+        <img src={b.data} alt={t('media.compare_before')} className="absolute inset-0 h-full w-full object-contain" />
+        <img src={a.data} alt={t('media.compare_after')} className="absolute inset-0 h-full w-full object-contain" style={{ clipPath: cut }} />
       </div>
       <label className="mt-2 flex items-center gap-2 text-xs text-mute">
         {t('media.compare_before')}

@@ -1,1 +1,1 @@
-- جدول عدّادات تحديد المعدّل `rate_limit_events` صار مغلقًا بأمان الصفوف الإجباري، ولا يصل إليه التطبيق إلا عبر خمس دوال محكومة (`rl_hit` وأخواتها)، على نمط مخزن مفاتيح عدم التكرار. لا تغيير في القيم ولا في الإعدادات ولا في الصلاحيات.
+- The rate-limit counters table `rate_limit_events` is now closed with forced row security, and the application reaches it only through five governed functions (`rl_hit` and its sisters), in the pattern of the idempotency-keys store. No change to values, settings or permissions.

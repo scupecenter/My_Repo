@@ -1,6 +1,6 @@
 # CW forms: data bindings (DN, RN, PAC, FAC, snag list)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built in part: `db/sql/711_cw_warehouse_forms.sql` and the `/settings/dlp` route in `apps/api/src/settings/settings-screens.service.ts`. Each binding row was not checked.
 
 Sources:
 - The owner's approved CW forms: `design/forms/source/GSDN_CW_DN.html`, `GSDN_CW_RN.html`, `GSDN_CW_PAC.html`, `GSDN_CW_FAC.html`. They are cited as "DN form", "RN form" and so on, with the section number printed on the form.

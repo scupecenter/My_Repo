@@ -6,7 +6,6 @@ import { gisOn, useMapSettings } from '@/api/mapSettings';
 import { useSites } from '@/api/sites';
 import { API_BASE } from '@/api/client';
 import { visibleLayers } from '@/lib/gis';
-import { safeHref } from '@/lib/markdown';
 import { EmptyState, LoadingSkeleton } from './States';
 
 /**
@@ -134,7 +133,7 @@ export function GisNetworkPanel() {
           <ol className="mt-1 list-decimal ps-5">
             {route.stops.map((st) => <li key={st.id}>{st.site_code} · {st.name} — {(st.leg_m / 1000).toFixed(1)} km</li>)}
           </ol>
-          {route.navigation_link && safeHref(route.navigation_link) && <a className="text-accent" target="_blank" rel="noreferrer" href={route.navigation_link}>{t('gis.open_navigation')}</a>}
+          {route.navigation_link && <a className="text-accent" target="_blank" rel="noreferrer" href={route.navigation_link}>{t('gis.open_navigation')}</a>}
         </div>
       )}
 

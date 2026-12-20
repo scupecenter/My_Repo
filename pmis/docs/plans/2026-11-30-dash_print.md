@@ -1,6 +1,6 @@
 # Dashboard print and export (DB-P15)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): appears built, 6 of 6 identifiers and paths it names exist in the code.
 
 - `lib/dashPrint.ts`: `filterSummary`, `cardToCsv`, `saveText`.
 - The page writes a print-only line; `printCard` prepends the same line to the card for its print and removes it after.

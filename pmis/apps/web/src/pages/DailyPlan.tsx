@@ -41,8 +41,7 @@ const colDefs = (cols: DpColumn[]): ColDef[] => cols.map((id) => ({ id, w: id ==
  * My Work > Daily Plan (plan W7, owner decisions 2026-11-23): Daily Progress of a day and Tomorrow Plan of the next working day, one plan per region per day.
  * The rows come filled from system data; L1 changes them by hand (audited), adds or removes sites and gives the Reason and Remark; L2 locks the day.
  * Toolbar: saved views, + Filter (region, contractor, AAT SE, SOW), search, count, density, columns, Export (Excel in the owner's column order) and Copy for email.
- * The table is a plain <table>
-  <caption className="sr-only">{t('dailyPlan.title')}</caption> so the shared table toolbar of W8 can wrap it later.
+ * The table is a plain <table> so the shared table toolbar of W8 can wrap it later.
  */
 export function DailyPlan() {
   const { t, i18n } = useTranslation();
@@ -198,7 +197,6 @@ export function DailyPlan() {
       {day.isLoading || (tab === 'tomorrow' && !next && progress.isLoading) ? <LoadingSkeleton /> : day.isError ? <ErrorState onRetry={() => void day.refetch()} message={errText(day.error, t)} /> : (
         <div className="card overflow-x-auto" dir="ltr" data-testid="daily-plan-table-wrap" {...displayAttrs(table.display)}>
           <table className={`w-full text-sm ${table.density === 'compact' ? 'leading-tight' : ''}`} data-testid="daily-plan-table" data-tab={tab}>
-            <caption className="sr-only">{t('dailyPlan.title')}</caption>
             <thead className="sticky top-0 bg-card text-mute">
               <tr>
                 {table.cols.map((c) => <th key={c.id} scope="col" className="whitespace-nowrap border-b border-line p-2 text-start" style={{ minWidth: c.px }} data-testid={`daily-plan-th-${c.id}`}>{t(`dailyPlan.col.${c.id}`)}</th>)}

@@ -36,7 +36,6 @@ export function AccessReviewSettings() {
           ? <p className="text-sm text-mute" data-testid="accrev-empty">{t('accrev.empty')}</p>
           : <div className="overflow-x-auto">
               <table className="w-full text-sm" data-testid="accrev-table">
-                <caption className="sr-only">{t('accrev.title')}</caption>
                 <thead><tr className="border-b border-line text-start text-xs text-mute">
                   <th className="px-2 py-1 text-start font-semibold">{t('accrev.col_user')}</th>
                   <th className="px-2 py-1 text-start font-semibold">{t('accrev.col_admin')}</th>

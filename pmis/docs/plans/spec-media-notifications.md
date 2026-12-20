@@ -1,6 +1,6 @@
 # Media notices
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): partly verified: `followed_change` and `min_files` exist in code. Read the code for the rest.
 
 Built in this PR. Design and rules: `docs/spec/media-gallery.md`, section "Notices".
 

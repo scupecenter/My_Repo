@@ -1,6 +1,6 @@
 # S4: passkeys (WebAuthn) as an optional second step - design (draft)
 
-Status: built since this spec was written. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code for current behavior, this file keeps the agreed detail.
+Status: built since this design was written (checked against main 2026-12-04): `db/sql/293_passkeys.sql` and the passkey second-step routes in `apps/api/src/auth/auth.controller.ts`. This file keeps the design record. Original status: design only. No code in this PR yet. Reserved numbers: migration 0294+, contract 0.15.194+ (re-check live before the first code push).
 
 ## Goals and hard rules
 - Opt-in and off by default. A System Admin enables it in Settings > Security (setting `security.passkeys`). Nothing changes for anyone until then.

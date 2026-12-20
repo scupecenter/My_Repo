@@ -5,7 +5,7 @@ import { ApiError } from '@/api/client';
 import { usePublicIntakeForm, useSubmitPublicIntake, type PublicIntakeForm } from '@/api/intake';
 
 const Shell = ({ children, testid }: { children: React.ReactNode; testid: string }) => (
-  <div className="grid min-h-dvh place-items-center p-4"><div className="card w-[min(560px,100%)] space-y-4 p-6" data-testid={testid}>{children}</div></div>
+  <div className="grid min-h-screen place-items-center p-4"><div className="card w-[min(560px,100%)] space-y-4 p-6" data-testid={testid}>{children}</div></div>
 );
 
 type Field = PublicIntakeForm['fields'][number];
@@ -61,7 +61,7 @@ export function PublicIntake() {
       <form className="space-y-3" onSubmit={submit} noValidate>
         {f.fields.map((x) => {
           const err = fieldErr(x.code);
-          const common = { id: `pi-${x.code}`, className: 'input mt-1 w-full', 'data-testid': `intake-field-${x.code}`, 'aria-invalid': err ? true : undefined, 'aria-describedby': err ? `pi-${x.code}-error` : undefined, value: vals[x.code] ?? '', required: x.required } as const;
+          const common = { id: `pi-${x.code}`, className: 'input mt-1 w-full', 'data-testid': `intake-field-${x.code}`, 'aria-invalid': err ? true : undefined, value: vals[x.code] ?? '', required: x.required } as const;
           const set = (v: string) => setVals((p) => ({ ...p, [x.code]: v }));
           return (
             <label key={x.code} className="block text-sm" htmlFor={`pi-${x.code}`}>
@@ -75,7 +75,7 @@ export function PublicIntake() {
               ) : (
                 <input {...common} type={x.type === 'number' ? 'number' : x.type === 'date' ? 'date' : 'text'} step={x.type === 'number' ? 'any' : undefined} onChange={(e) => set(e.target.value)} />
               )}
-              {err && <span id={`pi-${x.code}-error`} className="mt-0.5 block text-xs text-lateInk" role="alert">{t(`pubintake.err_${err.code}`, { defaultValue: t('pubintake.err_invalid') })}</span>}
+              {err && <span className="mt-0.5 block text-xs text-lateInk" role="alert">{t(`pubintake.err_${err.code}`, { defaultValue: t('pubintake.err_invalid') })}</span>}
             </label>
           );
         })}

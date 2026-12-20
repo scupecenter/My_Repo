@@ -1,6 +1,6 @@
 # Swipe on cards
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/components/CardSwipe.tsx`.
 
 On a touch screen, a finger swipe on a board card:
 - toward the end of the line (right in English, left in Arabic) runs the card's own main control (task board: open the task; site board: the card's action), only if that control is enabled;

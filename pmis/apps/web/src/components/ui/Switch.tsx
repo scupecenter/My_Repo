@@ -13,14 +13,14 @@ interface SwitchProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'
   saved?: boolean;
 }
 
-export function Switch({ label, description, saved = false, className = '', id, 'aria-describedby': describedByProp, ...rest }: SwitchProps) {
+export function Switch({ label, description, saved = false, className = '', id, ...rest }: SwitchProps) {
   const { t } = useTranslation();
   const auto = useId();
   const descId = description ? `${id ?? auto}-d` : undefined;
   return (
     <label className={['relative flex items-start gap-3 text-sm', rest.disabled ? 'opacity-60' : 'cursor-pointer', className].filter(Boolean).join(' ')}>
-      <input {...rest} id={id} type="checkbox" role="switch" aria-describedby={[describedByProp, descId].filter(Boolean).join(' ') || undefined} className="peer absolute start-0 top-0.5 h-5 w-9 shrink-0 cursor-pointer opacity-0 disabled:cursor-not-allowed" />
-      <span aria-hidden="true" className="pointer-events-none relative mt-0.5 h-5 w-9 shrink-0 rounded-full border border-line bg-hover transition-colors peer-checked:border-transparent peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent after:absolute after:start-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-card after:shadow after:transition-[inset-inline-start,background-color,box-shadow] peer-checked:after:start-[1.125rem] rtl:peer-checked:after:start-[1.125rem]" />
+      <input {...rest} id={id} type="checkbox" role="switch" aria-describedby={descId} className="peer absolute start-0 top-0.5 h-5 w-9 shrink-0 cursor-pointer opacity-0 disabled:cursor-not-allowed" />
+      <span aria-hidden="true" className="pointer-events-none relative mt-0.5 h-5 w-9 shrink-0 rounded-full border border-line bg-hover transition-colors peer-checked:border-transparent peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent after:absolute after:start-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-card after:shadow after:transition-all peer-checked:after:start-[1.125rem] rtl:peer-checked:after:start-[1.125rem]" />
       {(label !== undefined || saved || description) && (
         <span className="min-w-0">
           {label !== undefined && <span className="font-semibold">{label}</span>}

@@ -1,6 +1,6 @@
 # Sidebar: collapse all / expand all (N-113)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/components/Sidebar.tsx`, `sidebar.test.tsx` (`pmis.nav.collapsed`).
 
 - Two small buttons beside the menu search close or open every heading and sub-heading of the menu at once. They write the same saved list as the single heading toggles (`pmis.nav.collapsed`, this browser), so the choice survives a reload.
 - The Home heading and the fixed Dashboard row are never collapsed. While the search box has text, the result list is shown as before.

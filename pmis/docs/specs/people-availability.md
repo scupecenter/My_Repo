@@ -1,6 +1,6 @@
 # Availability on people chips
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/lib/availability.ts`.
 
 A small "Away: <kind>" chip beside the ID of any person who has an absence that covers today. It sits in the shared ID badge, so every people chip shows it (holders, task owners, groups, users).
 

@@ -1,7 +1,7 @@
 # Stories: authentication, users, groups and administration
 
 Every story in this file comes from owner-answers-2026-11-04.md, under "Decisions agreed" and "Roles, groups and administration", unless another source is cited.
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
 
 Every story in this file comes from owner-answers-2026-11-04.md, under "Decisions agreed" and "Roles, groups and administration", unless another source is cited.
 
@@ -93,7 +93,7 @@ Source: owner-answers-2026-11-04.md, "Role assignment is many-to-many".
   **When** the seed runs
   **Then** it creates the 6 main roles and 9 sub-roles with the agreed mapping:
   - RF Engineer, MW Engineer and Acquisition Team under RF & Design / Acquisition TL.
-  - Power Engineer, GECOL Power Team, HLC Fiber Team and Site Engineers (CW) under CW TL.
+  - Power Engineer, Grid Power Team, Optical Fiber Team and Site Engineers (CW) under CW TL.
   - Site Engineers (TE) and HOTO Engineer under TE TL.
   - Project Procurement Team under Project Support.
 - **Given** that mapping

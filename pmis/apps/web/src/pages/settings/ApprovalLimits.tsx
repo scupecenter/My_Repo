@@ -5,7 +5,7 @@ import { type ApprovalLimitRow, useApprovalLimits, useSetApprovalLimits } from '
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { fieldErrors, fieldErrorId } from '@/lib/fields';
+import { fieldErrors } from '@/lib/fields';
 
 const EMPTY: ApprovalLimitRow = { register_key: '', role: '', level: 1, max_amount: 0, amount_field: '' };
 
@@ -45,7 +45,7 @@ export function ApprovalLimits() {
           </li>
         ))}
       </ul>
-      {Object.keys(errs).map((p) => <p key={p} role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk">{p}: {errs[p]}</p>)}
+      {Object.keys(errs).map((p) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {errs[p]}</p>)}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, reason, rows }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {cur.can_edit && (
         <div className="flex gap-2">

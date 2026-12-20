@@ -1,6 +1,6 @@
 # Automation 9: final approval fills the linked record (Sham EPM)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): appears built, 7 of 7 identifiers and paths it names exist in the code.
 
 Reuses the register links of D60 (`register_links`, 0409/0410, Settings > Register links). Adds one settings table and one trigger (migration 0772, contract 0.15.648).
 

@@ -40,7 +40,6 @@ export function CustomFactorsSettings() {
       {!!cur.length && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <caption className="sr-only">{t('companyScore.custom_title')}</caption>
           <thead className="text-mute"><tr><th className="p-2 text-start">{t('companyScore.factor')}</th><th className="p-2 text-start">{t('companyScore.custom_measure')}</th><th className="p-2 text-start">{t('companyScore.weight')}</th><th className="p-2" /></tr></thead>
           <tbody>
             {cur.map((f, i) => (

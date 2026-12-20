@@ -1,6 +1,6 @@
 # Profile > Notifications test: no dependence on order or load
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, code found: `apps/api/src/notifications/notification-personal.controller.ts`, `apps/api/src/notifications/notification-personal.service.ts`.
 
 Test only. `apps/web/src/pages/notificationPersonal.test.tsx` runs the same flow in English and Arabic against one mock that keeps its state between the two runs.
 

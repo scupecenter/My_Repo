@@ -28,7 +28,7 @@ export function useBatchEdit<R extends { id: string; version: number }>(register
       if (b && countChanges(b) > 0) { setDraft(b); setOn(true); onRestored(); } else void discardDraft(key).catch(() => undefined);
     }).catch(() => { loaded.current = true; });
     return () => { alive = false; };
-  }, [key, enabled]); // eslint-disable-line react-hooks/exhaustive-deps -- batch state keyed by key/enabled; writers must not retrigger the reset
+  }, [key, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!loaded.current) return;

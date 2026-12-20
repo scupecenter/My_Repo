@@ -1,6 +1,6 @@
 # Spec: A1b, the address as a Change Control field
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
 
 ## Requirement
 A1 offers to propose the latitude and longitude of the selected acquisition candidate. The candidate also carries an address, and the change proposal had no address field. Cover it with an additive change: the optional `address` on the identity proposal, with the same approval path.

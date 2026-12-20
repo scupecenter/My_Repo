@@ -1,3 +1,3 @@
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, code found: `apps/api/test/field-trips.test.ts` (test-only change).
 
 Make the field-trips dots test date-independent (dates counted from today). Test only.

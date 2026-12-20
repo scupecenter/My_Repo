@@ -1,1 +1,1 @@
-اختبار نقاط خطة الرحلات الميدانية لم يعد يعتمد على تاريخ ثابت فيتحول إلى الأحمر مع مرور الوقت. تغيير في الاختبار فقط.
+The field-trip plan points test no longer depends on a fixed date, so it does not turn red as time passes. A test-only change.

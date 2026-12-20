@@ -150,14 +150,14 @@ export function Chooser(p: ChooserProps) {
       {p.inline ? (
         <>
           {field}
-          {listShown && <div className="card mt-1 max-h-40 overflow-y-auto overscroll-contain p-1">{list}</div>}
+          {listShown && <div className="card mt-1 max-h-40 overflow-y-auto p-1">{list}</div>}
         </>
       ) : (
         <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setQ(''); p.onQuery?.(''); } }}>
           <Popover.Anchor asChild>{field}</Popover.Anchor>
           <Popover.Portal>
             <Popover.Content align="start" sideOffset={4} onOpenAutoFocus={(e) => e.preventDefault()} onInteractOutside={(e) => { if (e.target instanceof Node && input.current?.contains(e.target)) e.preventDefault(); }}
-              className="card z-50 max-h-72 w-[var(--radix-popover-trigger-width)] min-w-56 overflow-auto overscroll-contain p-1 pop" data-testid={`${testid}-panel`}>{list}</Popover.Content>
+              className="card z-50 max-h-72 w-[var(--radix-popover-trigger-width)] min-w-56 overflow-auto p-1 pop" data-testid={`${testid}-panel`}>{list}</Popover.Content>
           </Popover.Portal>
         </Popover.Root>
       )}

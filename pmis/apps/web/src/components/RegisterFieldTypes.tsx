@@ -119,7 +119,6 @@ export function ChildListInput({ field, value, onChange, ctx, disabled }: { fiel
   return (
     <div className="overflow-x-auto" data-testid={id}>
       <table className="w-full text-sm">
-        <caption className="sr-only">{label(i18n.language, field)}</caption>
         <thead className="text-mute"><tr>{cols.map((c) => <th key={c.code} className="p-1 text-start">{label(i18n.language, c)}{c.required && <RequiredMark />}</th>)}<th /></tr></thead>
         <tbody>
           {rows.map((r, i) => (

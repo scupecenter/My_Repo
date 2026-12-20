@@ -88,7 +88,6 @@ export function ReconciliationPage() {
             <h2 id="mi-runs" className="mb-2 text-lg font-bold">{t('mi.runs')}</h2>
             <div className="card overflow-x-auto">
               <table className="w-full min-w-[720px] text-sm" data-testid="mi-runs-table">
-                <caption className="sr-only">{t('mi.runs')}</caption>
                 <thead className="bg-card2 text-mute"><tr>{['file', 'hash', 'status', 'rows', 'diffs', 'exceptions', 'uploaded'].map((c) => <th key={c} className="p-2 text-start">{t(`mi.col_${c}`)}</th>)}</tr></thead>
                 <tbody>
                   {(runs.data?.items ?? []).map((r) => (
@@ -264,7 +263,6 @@ function RunDetail({ id }: { id: string }) {
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[960px] text-sm" data-testid="mi-diffs-table">
-                <caption className="sr-only">{t('mi.title')}</caption>
           <thead className="bg-card2 text-mute"><tr>{['site', 'source', 'column', 'field', 'master', 'pmis', 'kind', 'reason', 'resolution', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`mi.col_${c}`) : ''}</th>)}</tr></thead>
           <tbody>
             {(diffs.data?.items ?? []).map((d) => (
@@ -318,7 +316,6 @@ function RunOutcome({ o }: { o: MasterImportOutcome }) {
         </div>
       )}
       <table className="w-full text-sm">
-                <caption className="sr-only">{t('mi.outcome_title')}</caption>
         <thead className="text-mute"><tr>{['part', 'rows', 'approved', 'errors', 'skipped'].map((c) => <th key={c} className="p-1 text-start">{t(`mi.outcome_${c}`)}</th>)}</tr></thead>
         <tbody>
           {batches.map((b) => (

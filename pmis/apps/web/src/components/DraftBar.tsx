@@ -39,7 +39,7 @@ export function useDraft<T extends Record<string, unknown>>(key: string | null, 
       });
     }, AUTOSAVE_MS);
     return () => clearTimeout(timer);
-  }, [json, dirty, on, key]); // eslint-disable-line react-hooks/exhaustive-deps -- draft sync keyed by json/dirty/on/key; the writer identity must not retrigger it
+  }, [json, dirty, on, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!dirty) return;

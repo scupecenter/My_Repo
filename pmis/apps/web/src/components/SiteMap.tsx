@@ -255,14 +255,13 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
             <p className="m-0 bg-bg p-3 text-sm text-mute" role="status" data-testid="map-empty">{shown.length === 0 ? t('siteMap.empty') : t('siteMap.map_empty')}</p>
           )}
           {onTiles
-            ? <TileMap marks={ms} cfg={mapCfg} height={full ? 'calc(100dvh - 220px)' : height} label={summary} resetKey={viewKey} tip={(m) => tip(m.site)} onOpen={setOpen} legend={legendItems} />
-            : <EChart build={build} renderer="canvas" height={full ? 'calc(100dvh - 220px)' : height} label={summary} testid="map-chart"
+            ? <TileMap marks={ms} cfg={mapCfg} height={full ? 'calc(100vh - 220px)' : height} label={summary} resetKey={viewKey} tip={(m) => tip(m.site)} onOpen={setOpen} legend={legendItems} />
+            : <EChart build={build} renderer="canvas" height={full ? 'calc(100vh - 220px)' : height} label={summary} testid="map-chart"
               onClick={(p) => { const id = (p.data as { site?: string } | undefined)?.site; if (id) setOpen(id); }} />}
         </div>
       ) : (
-        <div className="overflow-auto rounded border border-line" style={{ maxHeight: full ? 'calc(100dvh - 220px)' : height }}>
+        <div className="overflow-auto rounded border border-line" style={{ maxHeight: full ? 'calc(100vh - 220px)' : height }}>
           <table className="w-full text-sm" data-testid="map-list">
-            <caption className="sr-only">{t('siteMap.title')}</caption>
             <thead><tr className="text-mute"><th className="px-2 py-1 text-start">{t('sites.code')}</th><th className="px-2 text-start">{t('sites.name')}</th><th className="px-2 text-start">{t('sites.region')}</th>
               <th className="px-2 text-start">{t('siteMap.light_col')}</th><th className="px-2 text-start">{t('siteMap.f.stream')}</th><th className="px-2 text-start">{t('siteMap.f.ms')}</th><th className="px-2"><span className="sr-only">{t('route.add')}</span></th></tr></thead>
             <tbody>

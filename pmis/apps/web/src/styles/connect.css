@@ -1,10 +1,10 @@
-/* Connect / Ask / presence presentation (adapted Primer visual language, lane: Connect/mobile).
+/* Connect / Ask / presence presentation (adapted Carbon visual language, lane: Connect/mobile).
    Presentation only: no feature, data, API, permission or settings change lives here.
    Identity consumption: every colour, corner and type value is read from the existing semantic
    tokens (--bg --card --ink --line --accent --font --radius-* --shadow-*), so the chosen design,
-   brand accent, dark theme, Arabic RTL and Cairo face keep governing this surface exactly as
+   brand accent, dark theme, Arabic RTL and IBM Plex Sans Arabic face keep governing this surface exactly as
    before, and the fixed status colours (--done --open --wait --late --lock) are never redefined.
-   Where a Primer token is present in the page it is consumed first, with the semantic token as
+   Where a Carbon token is present in the page it is consumed first, with the semantic token as
    the fallback, so this surface follows the shared foundation when it lands without a rewrite.
    Density consumption: html[data-ui-density] (lib/appearance.ts) sizes desktop controls and
    rows; on a narrow or coarse-pointer (touch) screen that desktop density is NOT imposed -
@@ -47,7 +47,7 @@ html[data-ui-density=comfortable] [data-connect-surface]{--connect-control-h:36p
 [data-connect-surface] [role=menuitem]:hover,
 [data-connect-surface] [role=option]:hover{background:var(--connect-bg-hover)}
 
-/* Buttons: Primer control height, radius, border and hover; accent stays the identity accent. */
+/* Buttons: Carbon control height, radius, border and hover; accent stays the identity accent. */
 [data-connect-surface] .btn,
 [data-connect-surface] .btn-ghost,
 [data-connect-surface].btn{min-height:var(--connect-control-h);padding-inline:var(--connect-control-px);border-radius:var(--connect-radius);gap:var(--connect-gap)}

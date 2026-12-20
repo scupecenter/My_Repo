@@ -62,8 +62,7 @@ export function CompanyPage() {
       {tab === 'performance' && (
         <section className="card space-y-2 p-4" data-testid="company-performance">
           {!row ? <p className="text-sm text-mute">{t('company.no_perf')}</p> : (
-            <table className="w-full text-sm">
-              <caption className="sr-only">{t('company.type_hint')}</caption><tbody>
+            <table className="w-full text-sm"><tbody>
               <tr><th className="p-2 text-start">{t('contractorPerf.delay_days')}</th><td className="p-2">{row.delay_days} <span className="text-xs text-mute">({t('contractorPerf.open_note', { open: row.issues_open, total: row.issues_total })})</span></td></tr>
               <tr><th className="p-2 text-start">{t('contractorPerf.overdue')}</th><td className="p-2"><Chip level={row.snags.overdue_level} label={pctText(row.snags.overdue_pct)} /> <span className="text-xs text-mute">{t('contractorPerf.open_note', { open: row.snags.open, total: row.snags.total })}</span></td></tr>
               <tr><th className="p-2 text-start">{t('contractorPerf.returned')}</th><td className="p-2"><Chip level={row.snags.returned_level} label={pctText(row.snags.returned_pct)} /></td></tr>

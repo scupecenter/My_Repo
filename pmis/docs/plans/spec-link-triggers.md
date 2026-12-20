@@ -1,6 +1,6 @@
 # Spec: link triggers (cross-module triggers)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): appears built, 10 of 10 identifiers and paths it names exist in the code.
 
 Choice: the trigger only proposes. It creates a row in `link_trigger_proposals` and a notification. It does not write to approved records.
 Reason: approved register records are immutable versions. A new version must go through the approval chain and the responsibility matrix, so an entry holder applies the proposal with the existing `registers.newVersion` and `registers.update` calls, as themselves.

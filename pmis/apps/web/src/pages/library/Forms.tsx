@@ -46,7 +46,6 @@ export function LibraryForms() {
       {!forms.data ? <QueryFallback queries={[forms]} /> : !all.length ? <EmptyState testid="lib-forms-empty" title={t('lib.no_forms')} hint={forms.data.can_configure ? t('lib.settings_note') : undefined} /> : (
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[960px] text-sm" data-testid="lib-forms-table">
-            <caption className="sr-only">{t('lib.forms_title')}</caption>
             <thead className="bg-card2 text-mute"><tr>{['#', 'name', 'code', 'version', 'doc', 'trigger', 'numbering', 'updated', ''].map((c) => <th key={c} className="p-2 text-start">{c === '#' ? '#' : c ? t(`lib.col_${c}`) : ''}</th>)}</tr></thead>
             <tbody>
               {items.map((f, i) => (

@@ -1,6 +1,6 @@
 # Field outbox, generalised (WH-5, step 1)
 
-Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
+Status (checked against main 2026-12-04): built, code found: `apps/api/src/mail/outbox-mail.ts`, `apps/web/src/lib/fieldOutbox.ts`.
 
 No migration, no API change, web only. The Field queue (0.15.340) was keyed by snag and knew two kinds. This step makes it carry any kind, so the next steps can add kinds one PR each: equipment check-out/in with scan, receiving against a PO, comments, snag status, checklist ticks.
 

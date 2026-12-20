@@ -6,7 +6,6 @@ import { ChoiceList } from './ChoiceList';
 import { type FilterCondition, type FilterField, type FilterOperator, type FilterSubGroup, type FilterTree, type FilterValue } from '@/api/views';
 import { DateInput } from '@/components/DateInput';
 import { formatQuery, parseQuery, type QueryErrorCode } from '@/lib/filterQuery';
-import { useNestedRowIds, useRowIds } from '@/lib/rowIds';
 
 /**
  * F3 (contract 0.15.31): the AND/OR filter builder of a list screen. Groups are combined with AND or OR, two levels at most (the root group
@@ -218,13 +217,11 @@ function QueryBox({ tree, fields, onChange }: { tree: FilterTree; fields: Filter
 /** `screen` (the screen key of the filter fields) switches a truncated enum field to the server value search; without it the plain select is used. */
 export function FilterTreeEditor({ tree, fields, onChange, screen }: { tree: FilterTree; fields: FilterField[]; onChange: (t: FilterTree) => void; screen?: string }) {
   const { t } = useTranslation();
-  const rowIds = useRowIds(tree.items.length);
-  const condIds = useNestedRowIds();
   const conds = countConditions(tree), groups = countGroups(tree);
   const fullRoot = tree.items.length >= LIMITS.items, fullConds = conds >= LIMITS.conditions;
   const first = fields[0];
   const setItem = (i: number, it: Item) => onChange({ ...tree, items: tree.items.map((x, j) => (j === i ? it : x)) });
-  const dropItem = (i: number) => { rowIds.removeAt(i); onChange({ ...tree, items: tree.items.filter((_, j) => j !== i) }); };
+  const dropItem = (i: number) => onChange({ ...tree, items: tree.items.filter((_, j) => j !== i) });
   return (
     <div className="space-y-3" data-testid="filter-tree">
       <QueryBox tree={tree} fields={fields} onChange={onChange} />
@@ -236,7 +233,7 @@ export function FilterTreeEditor({ tree, fields, onChange, screen }: { tree: Fil
       {tree.items.length === 0 && <p className="text-sm text-mute" data-testid="filter-empty">{t('filterBuilder.empty')}</p>}
       <ol className="space-y-2">
         {tree.items.map((it, i) => isGroup(it) ? (
-          <li key={rowIds.ids[i]} className="space-y-2 rounded border border-line p-2 ps-3" data-testid={`filter-group-${i}`}>
+          <li key={i} className="space-y-2 rounded border border-line p-2 ps-3" data-testid={`filter-group-${i}`}>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-semibold">{t('filterBuilder.group')}</span>
               <OpToggle id={`filter-group-${i}`} value={it.op} onChange={(op) => setItem(i, { ...it, op })} />
@@ -244,16 +241,16 @@ export function FilterTreeEditor({ tree, fields, onChange, screen }: { tree: Fil
             </div>
             <ol className="space-y-2">
               {it.items.map((c, j) => (
-                <ConditionRow key={condIds.idsFor(rowIds.ids[i]!, it.items.length)[j]} id={`filter-group-${i}-cond-${j}`} c={c} fields={fields} screen={screen}
+                <ConditionRow key={j} id={`filter-group-${i}-cond-${j}`} c={c} fields={fields} screen={screen}
                   onChange={(nc) => setItem(i, { ...it, items: it.items.map((x, k) => (k === j ? nc : x)) })}
-                  onRemove={() => { condIds.removeAt(rowIds.ids[i]!, j); const items = it.items.filter((_, k) => k !== j); if (items.length) setItem(i, { ...it, items }); else dropItem(i); }} />
+                  onRemove={() => { const items = it.items.filter((_, k) => k !== j); if (items.length) setItem(i, { ...it, items }); else dropItem(i); }} />
               ))}
             </ol>
             <button type="button" className="btn text-xs" data-testid={`filter-group-${i}-add`} disabled={!first || it.items.length >= LIMITS.items || fullConds}
               onClick={() => first && setItem(i, { ...it, items: [...it.items, newCondition(first)] })}><Plus size={12} aria-hidden /> {t('filterBuilder.add_condition')}</button>
           </li>
         ) : (
-          <ConditionRow key={rowIds.ids[i]} id={`filter-cond-${i}`} c={it} fields={fields} screen={screen} onChange={(nc) => setItem(i, nc)} onRemove={() => dropItem(i)} />
+          <ConditionRow key={i} id={`filter-cond-${i}`} c={it} fields={fields} screen={screen} onChange={(nc) => setItem(i, nc)} onRemove={() => dropItem(i)} />
         ))}
       </ol>
       <div className="flex flex-wrap gap-2">

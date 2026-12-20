@@ -53,7 +53,6 @@ function FieldsTab() {
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[860px] text-sm" data-testid="tmap-fields">
-          <caption className="sr-only">{t('tmap.title')}</caption>
           <thead className="bg-card2 text-mute"><tr>{['task', 'field', 'label', 'master', 'scenarios', 'projection', 'typed', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`tmap.col_${c}`) : ''}</th>)}</tr></thead>
           <tbody>
             {m.data.fields.map((f) => (
@@ -162,7 +161,6 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
       <p className="text-sm text-mute">{t(`tmap.${kind}_hint`)}</p>
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[640px] text-sm" data-testid={`tmap-aliases-${kind}`}>
-          <caption className="sr-only">{t('tmap.title')}</caption>
           <thead className="bg-card2 text-mute"><tr>{['value', 'target', 'status', 'note', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`tmap.acol_${c}`) : ''}</th>)}</tr></thead>
           <tbody>
             {list.data.items.map((a) => (

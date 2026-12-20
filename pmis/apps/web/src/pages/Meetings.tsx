@@ -13,7 +13,6 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SitePicker } from '@/components/RegisterFields';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { safeHref } from '@/lib/markdown';
 import { fmtDateTime } from '@/lib/time';
 
 /**
@@ -89,7 +88,7 @@ function MeetingDetail({ id, onClose }: { id: string; onClose: () => void }) {
         <button type="button" className="btn-ghost text-sm" onClick={onClose} data-testid="meet-back">{t('common.back')}</button>
       </div>
       {m.body && <p className="whitespace-pre-wrap text-sm">{m.body}</p>}
-      {m.join_url && safeHref(m.join_url) && (
+      {m.join_url && (
         <a href={m.join_url} target="_blank" rel="noreferrer" className="btn inline-flex items-center gap-1 text-sm" data-testid="meet-join">
           <ExternalLink size={14} aria-hidden />{t('meet.join')}
         </a>
