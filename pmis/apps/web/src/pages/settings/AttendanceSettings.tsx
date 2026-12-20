@@ -9,6 +9,7 @@ import { attendanceDistanceCsvUrl, useAttendanceDistanceReport, useAttendanceFie
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -171,11 +172,13 @@ function RegisterCard() {
     ...q.data.timesheets.items.map((w) => ({ kind: 'timesheet' as const, id: w.id, personId: w.person_id, personName: w.display_name, label: w.week_start, siteId: null, taskId: null, projectId: null, linkage: w.linkage })),
   ] : [];
   const open = (r: LinkRow) => { setSel(r); setConfirmClear(false); setForm({ project: r.linkage.project_ref ?? r.projectId ?? '', plan: r.linkage.plan_item_ref ?? r.taskId ?? '', request: r.linkage.pmo_request_ref ?? '', due: r.linkage.due_date ?? '' }); };
+  const dirty = !!sel && (form.project !== (sel.linkage.project_ref ?? sel.projectId ?? '') || form.plan !== (sel.linkage.plan_item_ref ?? sel.taskId ?? '') || form.request !== (sel.linkage.pmo_request_ref ?? '') || form.due !== (sel.linkage.due_date ?? ''));
   const valid = !!sel && UUID.test(form.project) && UUID.test(form.plan) && form.request.trim().length >= 3 && form.request.trim().length <= 200 && /^\d{4}-\d{2}-\d{2}$/.test(form.due);
   const assign = () => { if (!sel || !valid) return; setLink.mutate({ kind: sel.kind, id: sel.id, project_id: form.project, plan_item_id: form.plan, pmo_request_ref: form.request.trim(), responsible_id: sel.personId, due_date: form.due }, { onSuccess: () => { toast(t('att.linkage_saved')); setSel(null); } }); };
   const clear = () => { if (!sel) return; setLink.mutate({ kind: sel.kind, id: sel.id, project_id: null, plan_item_id: null, pmo_request_ref: null, responsible_id: null, due_date: null }, { onSuccess: () => { toast(t('att.linkage_cleared')); setSel(null); } }); };
   return (
     <section className="card space-y-3 p-4" data-testid="atts-register">
+      <UnsavedGuard scope="settings" dirty={dirty} label={t('ui.guard_settings')} />
       <div><h2 className="font-bold">{t('att.register_pmo')}</h2><p className="text-sm text-mute">{t('att.linkage_note')}</p></div>
       <div className="flex flex-wrap gap-3">
         <input type="date" className="input" data-testid="atts-register-from" value={from} onChange={(e) => e.target.value && setRange({ from: e.target.value, to })} />
