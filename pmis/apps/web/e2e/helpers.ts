@@ -20,6 +20,18 @@ export async function login(page: Page, account: DemoAccount) {
   await page.getByTestId('login-identifier').fill(DEMO[account].id);
   await page.getByTestId('login-password').fill(DEMO[account].password);
   await page.getByTestId('login-submit').click();
+  // Wait until sign-in has actually landed before returning: a caller that navigates straight
+  // after login() would otherwise abort the in-flight sign-in request, lose the session and
+  // land back on /login?next=... (2026-12-19 #4065 Web: dash-keyboard en timed out on the
+  // sign-in page while its ar twin passed).
+  // A two-factor account stays on /login after the password: the enrolment
+  // code form (pending enrolment) or the code form is the landed state
+  // there (twoFactor.spec.ts), so either leaving /login or one of those
+  // forms showing proves the sign-in request completed.
+  await expect.poll(async () => {
+    if (!/\/login(\?|$)/.test(new URL(page.url()).pathname)) return true;
+    return page.locator('[data-testid="enrol-code-form"], [data-testid="two-factor-form"]').first().isVisible().catch(() => false);
+  }, { timeout: 30_000 }).toBe(true);
 }
 
 /** Answers the step-up dialog of a local session with the account's password. */

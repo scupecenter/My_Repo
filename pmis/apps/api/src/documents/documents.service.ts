@@ -337,7 +337,7 @@ export class DocumentsService {
   private async slotDtosBase(owner: SlotOwner): Promise<Omit<DocumentSlotDto, 'needs_signature' | 'needs_stamp' | 'awaiting_signed_copy'>[]> {
     const where =
       owner.kind === 'task' ? Prisma.sql`ds.task_id = ${owner.key}::uuid`
-      : owner.kind === 'daily_plan' ? Prisma.sql`ds.daily_plan_row_id IN (SELECT id FROM daily_plan_rows WHERE plan_id = ${owner.key}::uuid)`
+      : owner.kind === 'daily_plan' ? Prisma.sql`ds.daily_plan_row_id IN (SELECT doc_dp_photo_row_ids(${owner.key}::uuid))`
       : owner.kind === 'status_update' ? Prisma.sql`ds.status_update_id = ${owner.key}::uuid`
       : Prisma.sql`ds.register_entity_id = ${owner.key}::uuid`;
     const slots = await this.db.tx.$queryRaw<SlotRow[]>(Prisma.sql`
@@ -610,9 +610,13 @@ export class DocumentsService {
   /** A photo slot's site and the owner the screens use: the plan of a Daily Plan row, or the status update. */
   private async photoOwnerOf(kind: 'daily_plan' | 'status_update', slotId: string): Promise<{ owner: SlotOwner; site_id: string }> {
     if (!uuidSchema.safeParse(slotId).success) throw problems.notFound();
+    // daily_plans/daily_plan_rows carry no app-role grant (app_grants.sql: doors only), so the plan of a Daily Plan
+    // photo slot is read through the definer door doc_dp_photo_owner (12313), never by joining those tables here.
     const q = await this.db.tx.$queryRaw<{ key: string | null; site_id: string; site_code: string; region_id: number; plan_date: string | null }[]>(Prisma.sql`
-      SELECT coalesce(r.plan_id, ds.status_update_id)::text AS key, ds.site_id::text AS site_id, s.site_code, ds.region_id, p.plan_date::text AS plan_date
-      FROM document_slots ds JOIN sites s ON s.id = ds.site_id LEFT JOIN daily_plan_rows r ON r.id = ds.daily_plan_row_id LEFT JOIN daily_plans p ON p.id = r.plan_id
+      SELECT ${kind === 'daily_plan' ? Prisma.sql`(doc_dp_photo_owner(ds.id) ->> 'plan_id')` : Prisma.sql`ds.status_update_id::text`} AS key,
+        ds.site_id::text AS site_id, s.site_code, ds.region_id,
+        ${kind === 'daily_plan' ? Prisma.sql`(doc_dp_photo_owner(ds.id) ->> 'plan_date')` : Prisma.sql`NULL::text`} AS plan_date
+      FROM document_slots ds JOIN sites s ON s.id = ds.site_id
       WHERE ds.id = ${slotId}::uuid AND ${kind === 'daily_plan' ? Prisma.sql`ds.daily_plan_row_id IS NOT NULL` : Prisma.sql`ds.status_update_id IS NOT NULL`}`);
     const x = q[0];
     if (!x || !x.key) throw problems.notFound();
