@@ -162,7 +162,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'saml_nameid_format', 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
     'saml_idp_metadata_url', '', 'saml_idp_metadata_xml', '', 'saml_acs_url', '', 'saml_idp_slo_url', '',
     'saml_require_signed_assertions', true, 'saml_clock_skew_seconds', 300,
-    'saml_email_attribute', 'email', 'saml_display_name_attribute', 'displayName',
+    'saml_email_attribute', 'email') || jsonb_build_object( 'saml_display_name_attribute', 'displayName',
     'saml_groups_attribute', 'groups', 'saml_group_sync_enabled', false, 'saml_group_mapping', '[]'::jsonb,
     'saml_jit_enabled', false, 'saml_jit_require_allowed_domain', true,
     'saml_button_text_en', 'Sign in with SAML', 'saml_button_text_ar', 'تسجيل الدخول عبر SAML',
@@ -230,7 +230,7 @@ BEGIN
     'saml_email_attribute', coalesce(c ->> 'saml_email_attribute', 'email'),
     'saml_display_name_attribute', coalesce(c ->> 'saml_display_name_attribute', 'displayName'),
     'saml_groups_attribute', coalesce(c ->> 'saml_groups_attribute', 'groups'),
-    'saml_group_sync_enabled', coalesce((c ->> 'saml_group_sync_enabled')::boolean, false),
+    'saml_group_sync_enabled', coalesce((c ->> 'saml_group_sync_enabled')::boolean, false)) || jsonb_build_object(
     'saml_group_mapping', coalesce(c -> 'saml_group_mapping', '[]'::jsonb),
     'saml_jit_enabled', coalesce((c ->> 'saml_jit_enabled')::boolean, false),
     'saml_jit_require_allowed_domain', coalesce((c ->> 'saml_jit_require_allowed_domain')::boolean, true),
@@ -1486,7 +1486,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 DO $$
 DECLARE d text; anchor text := 'jsonb_build_object(''key'', ''session.idle_hours''';
-  entry text := E'jsonb_build_object(''key'', ''password.min_length'', ''group'', ''security'', ''unit'', ''characters'', ''default'', 12, ''min'', 8, ''max'', 64),\n    jsonb_build_object(''key'', ''password.max_length'', ''group'', ''security'', ''unit'', ''characters'', ''default'', 128, ''min'', 32, ''max'', 128),\n    jsonb_build_object(''key'', ''password.require_upper'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''password.require_lower'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''password.require_digit'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''password.require_symbol'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''login.lock_attempts'', ''group'', ''security'', ''unit'', ''attempts'', ''default'', 5, ''min'', 0, ''max'', 20),\n    jsonb_build_object(''key'', ''login.lock_minutes'', ''group'', ''security'', ''unit'', ''minutes'', ''default'', 15, ''min'', 1, ''max'', 1440),\n    jsonb_build_object(''key'', ''invitations.enabled'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 1, ''min'', 0, ''max'', 1),\n    ';
+  entry text := E'jsonb_build_object(''key'', ''password.min_length'', ''group'', ''security'', ''unit'', ''characters'', ''default'', 12, ''min'', 8, ''max'', 64),\n    jsonb_build_object(''key'', ''password.max_length'', ''group'', ''security'', ''unit'', ''characters'', ''default'', 128, ''min'', 32, ''max'', 128),\n    jsonb_build_object(''key'', ''password.require_upper'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''password.require_lower'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'') || jsonb_build_object( 0, ''max'', 1),\n    jsonb_build_object(''key'', ''password.require_digit'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''password.require_symbol'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''login.lock_attempts'', ''group'', ''security'', ''unit'', ''attempts'', ''default'', 5, ''min'', 0, ''max'', 20),\n    jsonb_build_object(''key'', ''login.lock_minutes'', ''group'', ''security'', ''unit'', ''minutes'', ''default'', 15, ''min'', 1, ''max'', 1440),\n    jsonb_build_object(''key'', ''invitations.enabled'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 1, ''min'', 0, ''max'', 1),\n    ';
 BEGIN
   d := pg_get_functiondef('public.ops_limits_catalogue()'::regprocedure);
   IF position('password.min_length' IN d) > 0 THEN RETURN; END IF;
@@ -1635,4 +1635,4 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION inv_domains_state(), admin_set_inv_domains(jsonb, text, integer) TO pmis_app;
   END IF;
-END $$;
+END $$;)
