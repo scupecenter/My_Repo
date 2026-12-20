@@ -30,7 +30,7 @@ flowchart TB
   L0 --> L1
   subgraph L2["Project execution (PMIS)"]
     nplan["Plan cycle and specialist closure<br/>open #1399"]
-    nsite_hub["Site Hub lists and dismantle<br/>merged #1156"]
+    nsite_hub["Site Hub lists and dismantle<br/>merged"]
     nprojects["Projects, tasks and site workflow<br/>merged"]
   end
   L1 --> L2
@@ -100,4 +100,4 @@ flowchart TB
 | Platform and data | C4 inventory refresh carrier | open | #4060 |
 | Platform and data | Top-level sham/ directory move (merges last) | open | #3497 |
 
-Components: 34 (13 merged, 21 open).
+Components: 34 (14 merged, 20 open).
