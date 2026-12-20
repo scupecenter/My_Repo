@@ -32,6 +32,8 @@ let b1b8: string;
 type J = Record<string, any>;
 const DASH = '/dashboard';
 const MANUAL = '/project-status/manual-items';
+// 9704: every manual value and plan carries the mandatory PMO linkage.
+const LINKAGE = { project_ref: 'PRJ-1', plan_item_ref: 'PLAN-1', pmo_request_ref: 'REQ-1', responsible_ref: 'EMP-1', due_date: '2027-01-01' };
 
 const get = async (a: Actor, qs = ''): Promise<J> => {
   const res = await a.api.call('get', `${DASH}${qs}`);
@@ -42,7 +44,7 @@ const item = (d: J, code: string): J => d.headline.project_status.activities.fla
 const act = (d: J, code: string): J => d.headline.project_status.activities.find((a: J) => a.code === code);
 // 0059 (Q176): every value carries its source. The dates of this suite are "n days ago", which may fall in the previous month: the writers
 // below also hold dashboard.historical_correction (Q178), whose own rules are tested in dashboard-p2.test.ts.
-const addValue = (a: Actor, code: string, body: J) => a.api.call('post', `${MANUAL}/${code}/values`).send('reason' in body && !('source' in body) ? { source: 'test log', ...body } : body);
+const addValue = (a: Actor, code: string, body: J) => a.api.call('post', `${MANUAL}/${code}/values`).send({ ...LINKAGE, ...('reason' in body && !('source' in body) ? { source: 'test log', ...body } : body) });
 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_DASH2 as string });

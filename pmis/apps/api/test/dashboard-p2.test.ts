@@ -30,6 +30,8 @@ let b1b8: string;
 type J = Record<string, any>;
 const DASH = '/dashboard';
 const MANUAL = '/project-status/manual-items';
+// 9704: every manual value and plan carries the mandatory PMO linkage.
+const LINKAGE = { project_ref: 'PRJ-1', plan_item_ref: 'PLAN-1', pmo_request_ref: 'REQ-1', responsible_ref: 'EMP-1', due_date: '2027-01-01' };
 const get = async (a: Actor, qs = ''): Promise<J> => {
   const res = await a.api.call('get', `${DASH}${qs}`);
   expect(res.status, JSON.stringify(res.body)).toBe(200);
@@ -120,7 +122,7 @@ describe('Q349: the site page follows the same pipeline setting as the dashboard
 // ---------------------------------------------------------------------------------------------------------------------------- Q175 - Q178
 describe('Q176, Q178: manual values carry a source; back-dating stops at the current month', () => {
   it('refuses a value without its source', async () => {
-    const r = await pm.api.call('post', `${MANUAL}/8.1/values`).send({ value_pct: 40, effective_date: fx.today, reason: 'no source' });
+    const r = await pm.api.call('post', `${MANUAL}/8.1/values`).send({ ...LINKAGE, value_pct: 40, effective_date: fx.today, reason: 'no source' });
     expect(r.status).toBe(422);
     expect(r.body.errors.some((e: J) => e.path === '/source')).toBe(true);
     const appDb = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_DASHP2 });
@@ -136,13 +138,13 @@ describe('Q176, Q178: manual values carry a source; back-dating stops at the cur
   it('accepts a date in the current month; an earlier one needs dashboard.historical_correction and is flagged', async () => {
     const first = await day(`date_trunc('month', cal_today())`);
     const prev = await day(`date_trunc('month', cal_today())::date - 1`);
-    const ok = await pm.api.call('post', `${MANUAL}/8.1/values`).send({ value_pct: 40, effective_date: first, reason: 'training started', source: 'vendor training log' });
+    const ok = await pm.api.call('post', `${MANUAL}/8.1/values`).send({ ...LINKAGE, value_pct: 40, effective_date: first, reason: 'training started', source: 'vendor training log' });
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
     expect(ok.body).toMatchObject({ version: 1, value_pct: 40, source: 'vendor training log', historical_correction: false });
-    const no = await pm.api.call('post', `${MANUAL}/8.1/values`).send({ value_pct: 10, effective_date: prev, reason: 'last month', source: 'vendor training log' });
+    const no = await pm.api.call('post', `${MANUAL}/8.1/values`).send({ ...LINKAGE, value_pct: 10, effective_date: prev, reason: 'last month', source: 'vendor training log' });
     expect(no.status).toBe(403);
     expect(no.body.detail).toMatch(/historical correction/);
-    const corr = await admin.api.call('post', `${MANUAL}/8.1/values`).send({ value_pct: 10, effective_date: prev, reason: 'last month was missed', source: 'monthly report' });
+    const corr = await admin.api.call('post', `${MANUAL}/8.1/values`).send({ ...LINKAGE, value_pct: 10, effective_date: prev, reason: 'last month was missed', source: 'monthly report' });
     expect(corr.status, JSON.stringify(corr.body)).toBe(201);
     expect(corr.body).toMatchObject({ version: 2, historical_correction: true });
     const list = (await pm.api.call('get', MANUAL)).body;
@@ -211,7 +213,7 @@ describe('Q177: plans of the manual items and the progress vs plan index', () =>
     const start = await ago(db, 20);
     const target = await day('cal_today() + 20');
     const bad = async (body: J, path?: string) => {
-      const r = await pm.api.call('post', `${MANUAL}/8.1/plan`).send(body);
+      const r = await pm.api.call('post', `${MANUAL}/8.1/plan`).send({ ...LINKAGE, ...body });
       expect(r.status, JSON.stringify(r.body)).toBe(422);
       if (path) expect(r.body.errors.some((e: J) => e.path.startsWith(path)), JSON.stringify(r.body)).toBe(true);
     };
@@ -220,9 +222,9 @@ describe('Q177: plans of the manual items and the progress vs plan index', () =>
     await bad({ points: [{ date: '2026-01-01', planned_pct: 10 }], target_date: target, reason: 'both', source: 'plan' });
     await bad({ target_date: target, reason: 'no source' });
     await bad({ points: [{ date: '2026-01-01', planned_pct: 101 }], reason: 'too much', source: 'plan' });
-    expect((await tripoli.api.call('post', `${MANUAL}/8.1/plan`).send({ target_date: target, reason: 'not mine', source: 'plan' })).status).toBe(403);
-    expect((await pm.api.call('post', `${MANUAL}/4.1/plan`).send({ target_date: target, reason: 'task item', source: 'plan' })).status).toBe(422);
-    const r = await pm.api.call('post', `${MANUAL}/8.1/plan`).send({ start_date: start, target_date: target, reason: 'approved training plan', source: 'vendor contract annex' });
+    expect((await tripoli.api.call('post', `${MANUAL}/8.1/plan`).send({ ...LINKAGE, target_date: target, reason: 'not mine', source: 'plan' })).status).toBe(403);
+    expect((await pm.api.call('post', `${MANUAL}/4.1/plan`).send({ ...LINKAGE, target_date: target, reason: 'task item', source: 'plan' })).status).toBe(422);
+    const r = await pm.api.call('post', `${MANUAL}/8.1/plan`).send({ ...LINKAGE, start_date: start, target_date: target, reason: 'approved training plan', source: 'vendor contract annex' });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     expect(r.body).toMatchObject({ version: 1, points: [{ date: start, planned_pct: 0 }, { date: target, planned_pct: 100 }], source: 'vendor contract annex' });
     const d = await get(admin);
@@ -507,7 +509,7 @@ describe('curve source (contract 0.15.1190): typed values are not part of the pr
       const last1 = first.body.points[first.body.points.length - 1];
       expect(last1.date).toBe(fx.today);
       expect(typeof last1.progress_pct).toBe('number');
-      const moved = await pm.api.call('post', `${MANUAL}/8.1/values`).send({ value_pct: 90, effective_date: fx.today, reason: 'curve check', source: 'vendor training log' });
+      const moved = await pm.api.call('post', `${MANUAL}/8.1/values`).send({ ...LINKAGE, value_pct: 90, effective_date: fx.today, reason: 'curve check', source: 'vendor training log' });
       expect(moved.status, JSON.stringify(moved.body)).toBe(201);
       const second = await admin.api.call('get', '/dashboard/progress-curve?weeks=2');
       expect(second.status).toBe(200);

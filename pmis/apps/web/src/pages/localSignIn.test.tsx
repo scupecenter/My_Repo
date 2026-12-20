@@ -330,7 +330,7 @@ describe('hybrid mode list', () => {
       'POST /import-batches', 'GET /import-batches/:id', 'GET /import-batches/:id/rows',
       'GET /import-batches/:id/error-report', 'POST /import-batches/:id/submit', 'POST /import-batches/:id/decisions',
       'POST /import-batches/:id/undo', 'GET /master-import/runs', 'POST /master-import/runs',
-      'GET /master-import/runs/:id', 'GET /master-import/runs/:id/diffs', 'GET /master-import/runs/:id/export',
+      'GET /master-import/runs/:id', 'PATCH /master-import/runs/:id/linkage', 'GET /master-import/runs/:id/diffs', 'GET /master-import/runs/:id/export',
       'GET /master-import/runs/:id/file', 'POST /master-import/runs/:id/apply', 'PATCH /master-import/diffs/:id',
       'GET /template-mapping', 'POST /template-mapping', 'GET /import-aliases',
       'PUT /import-aliases', 'GET /import-header-aliases', 'PUT /import-header-aliases',
