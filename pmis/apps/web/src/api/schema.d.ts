@@ -53493,12 +53493,12 @@ export interface components {
              */
             given_by: string;
             allocation: components["schemas"]["PmoHubAllocation"];
-            /** @description Migration 12323. Received against the source, in the source currency. */
-            source_received: number;
-            /** @description Migration 12323. Given from the source across all its allocations, after this disbursement. */
-            source_given: number;
-            /** @description Migration 12323. source_received minus source_given. */
-            source_balance: number;
+            /** @description Migration 12323. Always null: global source totals cover other projects and never leave through the advisor answer. */
+            source_received: number | null;
+            /** @description Migration 12323. Always null, like source_received. */
+            source_given: number | null;
+            /** @description Migration 12323. Always null, like source_received. */
+            source_balance: number | null;
         };
         PmoHubProjectReport: {
             /** Format: uuid */
@@ -53528,18 +53528,19 @@ export interface components {
             currency: string;
             /** @enum {string} */
             status: "active" | "closed";
-            committed_amount: number;
-            /** @description Migration 12323. Null when a received amount has no rate into the source currency (rates_missing). */
+            /** @description Migration 12323. Null for a non-admin reader: a global figure, admin-only. */
+            committed_amount: number | null;
+            /** @description Migration 12323. Null when a received amount has no rate into the source currency (rates_missing), and for a non-admin reader. */
             received: number | null;
             /** @description Migration 12323. Active allocations only. */
             allocated: number;
             given: number;
-            /** @description Migration 12323. received minus given; null when rates_missing. */
+            /** @description Migration 12323. received minus given; null when rates_missing and for a non-admin reader. */
             balance: number | null;
             rates_missing: boolean;
         };
         PmoHubReport: {
-            /** @description Migration 12323. The caller holds an active FIN_ADVISOR assignment. */
+            /** @description Migration 12323. The caller holds an active FIN_ADVISOR assignment with project_scope_enforced. */
             is_advisor: boolean;
             /** @description Migration 12323. Only the Financial Advisor gives money out. */
             can_disburse: boolean;
@@ -53585,6 +53586,8 @@ export interface components {
             region_ids?: number[];
             all_modules: boolean;
             module_keys?: string[];
+            /** @description Migration 12323. Authorized projects named one by one, each inside the named region scope; empty or absent means the region scope names the authorized projects. */
+            project_ids?: string[];
         };
         PmoHubAdvisorAssignResult: {
             /** Format: uuid */
@@ -53595,6 +53598,9 @@ export interface components {
             role_id: string;
             /** @enum {string} */
             role_code: "FIN_ADVISOR";
+            /** @description Migration 12323. Always true: this door enforces the advisor project scope. */
+            project_scope_enforced: boolean;
+            project_ids: string[];
             advisors: components["schemas"]["PmoHubAdvisor"];
         };
         ContractorPerformanceThresholds: {

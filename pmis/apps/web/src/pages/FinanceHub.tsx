@@ -233,7 +233,7 @@ function CentralHubSection() {
                     <div role="row" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }} key={s.id} className="border-t border-line" data-testid={`fh-hub-source-${s.id}`}>
                       <div role="cell" className="p-1">{s.name} <span className="chip ms-1">{s.currency}</span>
                         {s.rates_missing && <span className="text-xs font-bold text-lateInk"> · {t('fhub.hub_rates_missing')}</span>}</div>
-                      <div role="cell" className="p-1 text-end tnum">{fmtAmount(s.committed_amount, i18n.language)}</div>
+                      <div role="cell" className="p-1 text-end tnum">{s.committed_amount == null ? '—' : fmtAmount(s.committed_amount, i18n.language)}</div>
                       <div role="cell" className="p-1 text-end tnum">{s.received == null ? '—' : fmtAmount(s.received, i18n.language)}</div>
                       <div role="cell" className="p-1 text-end tnum">{fmtAmount(s.allocated, i18n.language)}</div>
                       <div role="cell" className="p-1 text-end tnum">{fmtAmount(s.given, i18n.language)}</div>

@@ -16,7 +16,7 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
  *                               totals[], sources[], allocations[] }
  *   pmo_hub_advisor_json() -> { role, is_advisor, can_assign,
  *                               advisors[{assignment_id,user_id,valid_from,valid_to,active}] }
- *   pmo_hub_advisor_assign(user_id, all_regions, region_ids, all_modules, module_keys, reason)
+ *   pmo_hub_advisor_assign(user_id, all_regions, region_ids, all_modules, module_keys, reason, project_ids)
  * Routes: GET /pmo-finance/hub/report, POST /pmo-finance/hub/allocations,
  * PATCH /pmo-finance/hub/allocations/:id, POST /pmo-finance/hub/allocations/:id/disburse,
  * GET|PUT /pmo-finance/hub/advisor. Every write is zod-strict with a mandatory reason.
@@ -27,7 +27,12 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
  * an allocation's currency is its funding source's currency, and one active allocation
  * caps each (funding source, project, currency). project_id names a real project:
 an unknown project is refused, and the advisor must be scoped to that project's
-region (1221 project door) to disburse for it.
+region (1221 project door) to disburse for it. Read/write scope is fail closed:
+only an enforced assignment (project_scope_enforced, set by the hub assign door,
+never by the generic idm_assign door alone) authorizes its projects — region
+scope intersected with the explicitly named project_ids — in the centre report,
+the advisor read, allocation create/update and disbursement; a plain signed-in
+user reads flags with empty rows, and global source totals are admin-only.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -45,7 +50,7 @@ beforeAll(async () => {
   admin = await plainAdmin(app, db);
   // The advisor is deliberately NOT an admin: allocating and disbursing must work anyway.
   advisor = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
-  advisorId = (advisor as unknown as { id: string }).id;
+  advisorId = advisor.user.id;
   plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
   currency = (await admin.api.call('get', '/settings/pmo-finance')).body.base_currency as string;
 });
@@ -83,7 +88,7 @@ const report = async (who: Actor = admin) => {
     is_advisor: boolean; can_disburse: boolean; can_edit: boolean;
     projects: { project_id: string; currency: string; allocated: number; given: number; remaining: number; allocations: number; disbursements: number }[];
     totals: { currency: string; allocated: number; given: number; remaining: number; projects: number; allocations: number; disbursements: number }[];
-    sources: { id: string; name: string; currency: string; status: string; committed_amount: number; received: number | null; allocated: number; given: number; balance: number | null; rates_missing: boolean }[];
+    sources: { id: string; name: string; currency: string; status: string; committed_amount: number | null; received: number | null; allocated: number; given: number; balance: number | null; rates_missing: boolean }[];
     allocations: { id: string; funding_source_id: string; funding_source_name: string; project_id: string; currency: string; allocated_amount: number; given: number; remaining: number; disbursements: number; status: string }[];
   };
 };
@@ -158,6 +163,18 @@ describe('pmo financial hub', () => {
     expect(await report(advisor)).toMatchObject({ is_advisor: true, can_disburse: true, can_edit: true });
     expect(await report(admin)).toMatchObject({ is_advisor: false, can_disburse: false, can_edit: true });
     expect(await report(plain)).toMatchObject({ is_advisor: false, can_disburse: false, can_edit: false });
+    // A plain signed-in user (can_edit false) reads no centre row at all:
+    // no project, total, source or allocation leaks through the report.
+    const plainReport = await report(plain);
+    expect(plainReport.projects).toEqual([]);
+    expect(plainReport.totals).toEqual([]);
+    expect(plainReport.sources).toEqual([]);
+    expect(plainReport.allocations).toEqual([]);
+    const plainAdvisor = await plain.api.call('get', '/pmo-finance/hub/advisor');
+    expect(plainAdvisor.status).toBe(200);
+    expect(plainAdvisor.body.advisors).toEqual([]);
+    // The advisor reads only their own assignment row, not every holder.
+    expect(seenByAdvisor.body.advisors.every((a: { user_id: string }) => a.user_id === advisorId)).toBe(true);
 
     // The advisor, not an admin, also sets allocations, and disburses with both refs.
     const byAdvisor = await allocate(advisor, sourceId, await makeProject(), 500);
@@ -167,7 +184,8 @@ describe('pmo financial hub', () => {
     expect(paid.body).toMatchObject({
       allocation_id: allocationId, funding_source_id: sourceId, project_id: projectId,
       amount: 700, currency, advance_ref: advanceRef, invoice_ref: invoiceRef, given_by: advisorId,
-      source_received: 10000, source_given: 700, source_balance: 9300,
+      // Global source totals cover other projects: never in the advisor's answer.
+      source_received: null, source_given: null, source_balance: null,
     });
     expect(paid.body.allocation).toMatchObject({ id: allocationId, given: 700, remaining: 1300, disbursements: 1 });
 
@@ -191,8 +209,8 @@ describe('pmo financial hub', () => {
     await beginAs(db, advisorId);
     const direct = (await db.query(
       `SELECT pmo_hub_disburse($1::uuid, 300, $2, NULL, NULL, 'advisor at the door') AS j`,
-      [allocationId, currency])).rows[0].j as { amount: number; allocation: { given: number; remaining: number }; source_balance: number };
-    expect(direct).toMatchObject({ amount: 300, source_balance: 9000 });
+      [allocationId, currency])).rows[0].j as { amount: number; allocation: { given: number; remaining: number }; source_balance: number | null };
+    expect(direct).toMatchObject({ amount: 300, source_balance: null });
     expect(direct.allocation).toMatchObject({ given: 1000, remaining: 1000 });
     await db.query('ROLLBACK');
   });
@@ -256,7 +274,7 @@ describe('pmo financial hub', () => {
 
     const paid = await give(400);
     expect(paid.status).toBe(200);
-    expect(paid.body).toMatchObject({ source_received: 1000, source_given: 400, source_balance: 600 });
+    expect(paid.body).toMatchObject({ source_received: null, source_given: null, source_balance: null });
     expect(paid.body.allocation).toMatchObject({ given: 400, remaining: 1600 });
     // 600 of source balance remains: 601 is refused, 600 exactly is given.
     expect([400, 422]).toContain((await give(601)).status);
@@ -343,5 +361,101 @@ describe('pmo financial hub', () => {
     const refused = await give(scoped, allocB.body.id);
     expect([400, 403, 422]).toContain(refused.status);
     expect(JSON.stringify(refused.body)).toMatch(/Financial Advisor for this project/i);
+    // The region-scoped advisor's report carries his project only, and the
+    // allocation cap doors refuse the other project the same way.
+    const scopedReport = await report(scoped);
+    expect(scopedReport.projects.map((x) => x.project_id)).toContain(projA);
+    expect(scopedReport.projects.map((x) => x.project_id)).not.toContain(projB);
+    expect(scopedReport.allocations.map((x) => x.project_id)).not.toContain(projB);
+    expect((await allocate(scoped, sourceId, projB, 10)).status).toBe(403);
+    expect((await scoped.api.call('patch', `/pmo-finance/hub/allocations/${allocB.body.id}`,
+      { reason: 'Raise the other project cap', allocated_amount: 2_000, status: null })).status).toBe(403);
+  });
+
+  it('two projects: explicit project_ids authorize one project only, in report, cap create/update and giving', async () => {
+    await assignAdvisor();
+    const sourceId = await seedSource(10_000);
+    const projA = await makeProject(1);
+    const projB = await makeProject(2);
+    const allocA = await allocate(admin, sourceId, projA, 1_000);
+    const allocB = await allocate(admin, sourceId, projB, 2_000);
+    expect([allocA.status, allocB.status]).toEqual([200, 200]);
+    // Region scope covers both projects; the named project list narrows it to A.
+    const named = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [1, 2], modules: null });
+    const namedId = named.user.id;
+    const assigned = await admin.api.call('put', '/pmo-finance/hub/advisor', {
+      reason: 'Assign an advisor for one named project', user_id: namedId,
+      all_regions: false, region_ids: [1, 2], all_modules: false, module_keys: ['financial_advances'],
+      project_ids: [projA],
+    });
+    expect(assigned.status).toBe(200);
+    expect(assigned.body).toMatchObject({ project_scope_enforced: true, project_ids: [projA] });
+    // A named project outside the named region scope is refused at assign time.
+    const outsider = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [1], modules: null });
+    expect([400, 422]).toContain((await admin.api.call('put', '/pmo-finance/hub/advisor', {
+      reason: 'Assign with a project outside the region scope', user_id: outsider.user.id,
+      all_regions: false, region_ids: [1], all_modules: false, module_keys: ['financial_advances'],
+      project_ids: [projB],
+    })).status);
+    // Report: project A only; totals and source rows cover A only, and the
+    // global committed/received/balance figures stay admin-only (null).
+    const seen = await report(named);
+    expect(seen).toMatchObject({ is_advisor: true, can_disburse: true, can_edit: true });
+    expect(seen.projects.map((x) => x.project_id)).toEqual([projA]);
+    expect(seen.allocations.map((x) => x.project_id)).toEqual([projA]);
+    const total = seen.totals.find((t) => t.currency === currency)!;
+    expect(total).toMatchObject({ allocated: 1_000, given: 0, projects: 1, allocations: 1 });
+    const sourceRow = seen.sources.find((x) => x.id === sourceId)!;
+    expect(sourceRow).toMatchObject({ committed_amount: null, received: null, balance: null, allocated: 1_000, given: 0 });
+    // Cap create and update on project B are refused; on A they work.
+    expect((await allocate(named, sourceId, projB, 10)).status).toBe(403);
+    expect((await named.api.call('patch', `/pmo-finance/hub/allocations/${allocB.body.id}`,
+      { reason: 'Raise the other project cap', allocated_amount: 3_000, status: null })).status).toBe(403);
+    expect((await named.api.call('patch', `/pmo-finance/hub/allocations/${allocA.body.id}`,
+      { reason: 'Raise my project cap', allocated_amount: 1_500, status: null })).status).toBe(200);
+    // Giving: B refused, A paid, with no global source totals in the answer.
+    const give = (id: string) => named.api.call('post', `/pmo-finance/hub/allocations/${id}/disburse`,
+      { reason: 'Give custody money to the project', amount: 100, currency, advance_ref: null, invoice_ref: null });
+    const refused = await give(allocB.body.id);
+    expect(refused.status).toBe(403);
+    expect(JSON.stringify(refused.body)).toMatch(/Financial Advisor for this project/i);
+    const paid = await give(allocA.body.id);
+    expect(paid.status).toBe(200);
+    expect(paid.body).toMatchObject({ source_received: null, source_given: null, source_balance: null });
+  });
+
+  it('an assignment through the generic idm_assign door alone grants no hub right until the hub door enforces it', async () => {
+    await assignAdvisor();
+    const sourceId = await seedSource(10_000);
+    const projectId = await makeProject(4);
+    const alloc = await allocate(admin, sourceId, projectId, 1_000);
+    expect(alloc.status).toBe(200);
+    const legacy = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
+    const role = (await db.query(
+      `SELECT id, team, default_profile_id FROM roles WHERE code = 'FIN_ADVISOR'`)).rows[0] as
+      { id: string; team: string; default_profile_id: string };
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    await db.query(
+      `SELECT idm_assign($1::uuid, $2::uuid, 'entry'::"PermissionLevel", $3::"TeamKind", now(), NULL,
+         false, true, ARRAY[]::int[], true, ARRAY[]::text[], ARRAY[$4::uuid], 'generic door assignment')`,
+      [legacy.user.id, role.id, role.team, role.default_profile_id]);
+    await db.query('COMMIT');
+    // All regions and all modules, yet unenforced: not the advisor here.
+    expect(await report(legacy)).toMatchObject({ is_advisor: false, can_disburse: false, can_edit: false });
+    expect((await report(legacy)).allocations).toEqual([]);
+    expect((await legacy.api.call('post', `/pmo-finance/hub/allocations/${alloc.body.id}/disburse`,
+      { reason: 'Give through an unenforced assignment', amount: 10, currency, advance_ref: null, invoice_ref: null })).status).toBe(403);
+    expect((await allocate(legacy, sourceId, await makeProject(4), 10)).status).toBe(403);
+    // The hub assign door takes the same assignment over and enforces it.
+    const enforced = await admin.api.call('put', '/pmo-finance/hub/advisor', {
+      reason: 'Enforce the advisor project scope', user_id: legacy.user.id,
+      all_regions: true, region_ids: [], all_modules: true, module_keys: [], project_ids: [projectId],
+    });
+    expect(enforced.status).toBe(200);
+    expect(enforced.body).toMatchObject({ project_scope_enforced: true, project_ids: [projectId] });
+    expect(await report(legacy)).toMatchObject({ is_advisor: true, can_disburse: true, can_edit: true });
+    expect((await legacy.api.call('post', `/pmo-finance/hub/allocations/${alloc.body.id}/disburse`,
+      { reason: 'Give after enforcement', amount: 10, currency, advance_ref: null, invoice_ref: null })).status).toBe(200);
   });
 });

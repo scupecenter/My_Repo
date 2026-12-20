@@ -48,6 +48,21 @@
 -- unknown project, and disburse checks the advisor through the project-scoped
 -- holder door of migration 1221 (pmo_assert_financial_advisor(actor, project)),
 -- so an advisor scoped to one project's region cannot give another project's money.
+--   7. ADVISOR PROJECT SCOPE, fail closed: a FIN_ADVISOR assignment counts at the
+--      hub doors only when project_scope_enforced is true, which only the hub
+--      assign door below sets (an assignment made through the old generic
+--      idm_assign door alone grants no hub right). The advisor's authorized
+--      projects are the intersection of the assignment region scope with the
+--      explicitly named projects (user_role_assignment_projects) when any are
+--      named; each project right is independent. The centre report and the
+--      advisor read are scoped the same way: a signed-in user who is neither
+--      advisor nor admin reads no project, total, source or allocation row,
+--      and an advisor's totals and source rows cover only authorized projects
+--      (global committed/received/balance figures are admin-only, null
+--      otherwise). Allocation create/update and disbursement refuse a project
+--      outside the advisor scope. Custody (financial_advances) and Invoices
+--      stay independent registers; the hub only reads/links them, with no
+--      third register and no second ledger.
 
 -- The FIN_ADVISOR position itself is seeded by migration 1221 (#1257, merged
 -- before this carrier): one Financial Advisor position for the whole system,
@@ -120,8 +135,49 @@ ALTER TABLE pmo_hub_disbursements ENABLE ROW LEVEL SECURITY; -- no policy: only 
 REVOKE ALL ON pmo_hub_disbursements FROM PUBLIC;
 GRANT SELECT, INSERT ON pmo_hub_disbursements TO pmis_definer;
 
+-- Advisor project scope (point 7): the flag on the assignment row itself, plus
+-- the explicitly named projects of that assignment. No FK to projects here:
+-- 12323 sorts before the 9xxx migrations that create public.projects in the
+-- lexicographic fresh gate, so the FK is added guarded below (in numeric
+-- apply order it lands exactly as written; without it an orphan scope row
+-- still grants nothing, because the doors join the real project row).
+ALTER TABLE public.user_role_assignments
+  ADD COLUMN IF NOT EXISTS project_scope_enforced boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS public.user_role_assignment_projects (
+  assignment_id uuid NOT NULL REFERENCES public.user_role_assignments (id) ON DELETE CASCADE,
+  project_id    uuid NOT NULL,
+  PRIMARY KEY (assignment_id, project_id)
+);
+CREATE INDEX IF NOT EXISTS user_role_assignment_projects_project
+  ON public.user_role_assignment_projects (project_id, assignment_id);
+ALTER TABLE public.user_role_assignment_projects ENABLE ROW LEVEL SECURITY; -- no policy: only the doors below
+REVOKE ALL ON public.user_role_assignment_projects FROM PUBLIC;
+GRANT SELECT, INSERT, DELETE ON public.user_role_assignment_projects TO pmis_definer;
+DO $$
+BEGIN
+  IF to_regclass('public.projects') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint
+                     WHERE conname = 'user_role_assignment_projects_project_id_fkey'
+                       AND conrelid = 'public.user_role_assignment_projects'::regclass) THEN
+    ALTER TABLE public.user_role_assignment_projects
+      ADD CONSTRAINT user_role_assignment_projects_project_id_fkey
+      FOREIGN KEY (project_id) REFERENCES public.projects (id)
+      ON UPDATE CASCADE ON DELETE CASCADE;
+  END IF;
+END $$;
+-- Assignments that already hold the position when this migration lands were
+-- made under the old rules with an explicitly named region/module scope, so
+-- they are enforced from here on; an assignment created later through the
+-- generic idm_assign door stays unenforced and grants no hub right until the
+-- hub assign door enforces it.
+UPDATE public.user_role_assignments a SET project_scope_enforced = true
+  FROM public.roles r
+ WHERE r.id = a.role_id AND r.code = 'FIN_ADVISOR' AND NOT a.project_scope_enforced;
+
 -- The doors read the position and its assignments as pmis_definer; nothing wider.
-GRANT SELECT ON public.roles, public.user_role_assignments TO pmis_definer;
+GRANT SELECT ON public.roles, public.user_role_assignments,
+  public.user_role_assignment_regions, public.user_role_assignment_modules TO pmis_definer;
+GRANT UPDATE (project_scope_enforced) ON public.user_role_assignments TO pmis_definer;
 -- The allocation/disburse doors read the real project and the advance register record.
 -- Guarded for lexicographic fresh order: 12323 sorts before the 9xxx migrations
 -- that create public.projects, so on an empty database the grant is skipped here
@@ -134,33 +190,83 @@ BEGIN
   END IF;
 END $$;
 GRANT SELECT (register_key, entity_id, version_no, data) ON public.register_records TO pmis_definer;
-GRANT SELECT (id) ON public.users TO pmis_definer;
+GRANT SELECT (id, status, deleted_at, is_break_glass) ON public.users TO pmis_definer;
 
 -- ---------------------------------------------------------------------------
 -- Who is the advisor: an active assignment of the active FIN_ADVISOR
 -- position for the signed-in actor (app_actor, the 9613 context), right now.
 -- ---------------------------------------------------------------------------
 
+-- The hub admin: System Admin, or an all-regions delegate of `settings` edit
+-- (the 9613 admin rule). Only an admin reads the whole centre report.
+CREATE OR REPLACE FUNCTION public.pmo_hub_is_admin() RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  RETURN coalesce(public.app_actor() IS NOT NULL
+     AND public.app_actor_is_admin('settings', 'edit')
+     AND public.app_actor_region_filter('settings', 'edit') IS NULL, false);
+END $$;
+
+-- The assignments that make p_actor the advisor at the hub doors: active
+-- FIN_ADVISOR position, valid window, active non-deleted non-break-glass
+-- user, and project_scope_enforced. An unenforced assignment (made through
+-- the generic idm_assign door alone) is not listed: fail closed.
+CREATE OR REPLACE FUNCTION public.pmo_hub_advisor_assignment_ids(p_actor uuid) RETURNS SETOF uuid
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF p_actor IS NULL THEN RETURN; END IF;
+  RETURN QUERY
+    SELECT a.id
+      FROM public.user_role_assignments a
+      JOIN public.roles r ON r.id = a.role_id
+      JOIN public.users u ON u.id = a.user_id
+     WHERE a.user_id = p_actor AND r.code = 'FIN_ADVISOR' AND r.is_active
+       AND a.project_scope_enforced
+       AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+       AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass;
+END $$;
+
+-- Is p_project one of the advisor's authorized projects? The assignment
+-- region scope must cover the project's region, and when the assignment
+-- names explicit projects the project must be one of them. Rights are
+-- independent per project: naming one project grants nothing on another.
+CREATE OR REPLACE FUNCTION public.pmo_hub_advisor_project_allowed(p_actor uuid, p_project uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE ok boolean;
+BEGIN
+  IF p_actor IS NULL OR p_project IS NULL THEN RETURN false; END IF;
+  SELECT EXISTS (
+    SELECT 1
+      FROM public.pmo_hub_advisor_assignment_ids(p_actor) AS aid(id)
+      JOIN public.user_role_assignments a ON a.id = aid.id
+      JOIN public.projects p ON p.id = p_project
+     WHERE (a.all_regions
+            OR EXISTS (SELECT 1 FROM public.user_role_assignment_regions rr
+                        WHERE rr.assignment_id = a.id AND rr.region_id = p.region_id))
+       AND (NOT EXISTS (SELECT 1 FROM public.user_role_assignment_projects sp
+                         WHERE sp.assignment_id = a.id)
+            OR EXISTS (SELECT 1 FROM public.user_role_assignment_projects sp
+                        WHERE sp.assignment_id = a.id AND sp.project_id = p_project))
+  ) INTO ok;
+  RETURN coalesce(ok, false);
+END $$;
+
 CREATE OR REPLACE FUNCTION public.pmo_hub_is_advisor() RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE actor uuid := public.app_actor();
 BEGIN
   IF actor IS NULL THEN RETURN false; END IF;
-  -- One holder door for the whole system (migration 1221): active, non-deleted,
-  -- non-break-glass user, valid assignment, active role, and the assignment
-  -- scope the admin gave (region scope plus the financial_advances module).
-  -- Guarded dynamic call: before 1221 lands the door does not exist, so fall
-  -- back to the same active-assignment read directly (the position itself is
-  -- seeded by 1221, so nobody is advisor until it lands; admins still pass
-  -- through pmo_hub_require_advisor_or_admin).
+  -- Fail closed on the enforced scope first: an unenforced assignment is
+  -- never the advisor here, whatever any other holder door says.
+  IF NOT EXISTS (SELECT 1 FROM public.pmo_hub_advisor_assignment_ids(actor)) THEN
+    RETURN false;
+  END IF;
+  -- One holder door for the whole system (migration 1221) still applies on
+  -- top when it exists: the advisor must pass both, never either alone.
   IF to_regprocedure('public.pmo_financial_advisor_ids()') IS NOT NULL THEN
     RETURN EXISTS (SELECT 1 FROM public.pmo_financial_advisor_ids() AS h(id) WHERE h.id = actor);
   END IF;
-  RETURN EXISTS (
-    SELECT 1 FROM public.user_role_assignments a
-    JOIN public.roles r ON r.id = a.role_id
-    WHERE a.user_id = actor AND r.code = 'FIN_ADVISOR' AND r.is_active
-      AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now()));
+  RETURN true;
 END $$;
 
 -- Allocations are set by the advisor, or by an admin (System Admin or an all-regions
@@ -177,9 +283,18 @@ END $$;
 -- One allocation as the API returns it, with given and remaining against its cap.
 CREATE OR REPLACE FUNCTION public.pmo_hub_allocation_row(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE row jsonb;
+DECLARE row jsonb; alloc_project uuid;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  -- One allocation row is centre data: an admin, or the advisor of that
+  -- allocation's project, reads it. Anyone else gets the same not_found as
+  -- a missing id, so the row's existence itself does not leak.
+  SELECT a.project_id INTO alloc_project FROM public.pmo_hub_allocations a WHERE a.id = p_id;
+  IF alloc_project IS NULL
+     OR NOT (public.pmo_hub_is_admin()
+             OR public.pmo_hub_advisor_project_allowed(public.app_actor(), alloc_project)) THEN
+    PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'This allocation does not exist.'));
+  END IF;
   SELECT jsonb_build_object(
       'id', a.id, 'funding_source_id', a.funding_source_id, 'funding_source_name', s.name,
       'project_id', a.project_id, 'currency', a.currency,
@@ -212,6 +327,13 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   IF p_project IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/project_id', 'invalid', 'A project.')));
+  END IF;
+  -- An advisor sets a cap only on an authorized project (an admin sets any).
+  -- Checked before the project-existence read, so an unknown id and an
+  -- out-of-scope id answer the same way to an advisor.
+  IF NOT public.pmo_hub_is_admin()
+     AND NOT public.pmo_hub_advisor_project_allowed(public.app_actor(), p_project) THEN
+    RAISE EXCEPTION 'only the Financial Advisor for this project sets its allocation cap' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_currency IS NULL OR p_currency !~ '^[A-Z]{3}$' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/currency', 'invalid', 'A three-letter currency code.')));
@@ -247,7 +369,7 @@ END $$;
 -- project and currency of an allocation never change.
 CREATE OR REPLACE FUNCTION public.pmo_hub_allocation_update(p_id uuid, p_allocated numeric, p_status text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE prev jsonb; given numeric;
+DECLARE prev jsonb; given numeric; alloc_project uuid;
 BEGIN
   PERFORM public.pmo_hub_require_advisor_or_admin();
   PERFORM public.calc_require_reason(p_reason);
@@ -257,7 +379,15 @@ BEGIN
   IF p_status IS NULL OR p_status NOT IN ('active', 'closed') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/status', 'invalid', 'active or closed.')));
   END IF;
-  PERFORM 1 FROM public.pmo_hub_allocations WHERE pmo_hub_allocations.id = p_id FOR UPDATE;
+  SELECT a.project_id INTO alloc_project FROM public.pmo_hub_allocations a WHERE a.id = p_id FOR UPDATE;
+  IF alloc_project IS NULL THEN
+    PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'This allocation does not exist.'));
+  END IF;
+  -- An advisor changes a cap only on an authorized project (an admin any).
+  IF NOT public.pmo_hub_is_admin()
+     AND NOT public.pmo_hub_advisor_project_allowed(public.app_actor(), alloc_project) THEN
+    RAISE EXCEPTION 'only the Financial Advisor for this project changes its allocation cap' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT public.pmo_hub_allocation_row(p_id) INTO prev;
   SELECT coalesce(sum(amount), 0) INTO given FROM public.pmo_hub_disbursements WHERE allocation_id = p_id;
   IF round(p_allocated, 2) < given THEN
@@ -304,11 +434,16 @@ BEGIN
   -- Lock order is always source, then allocation (allocation_create locks the source).
   SELECT * INTO src FROM public.pmo_funding_sources WHERE pmo_funding_sources.id = alloc.funding_source_id FOR UPDATE;
   SELECT * INTO alloc FROM public.pmo_hub_allocations WHERE pmo_hub_allocations.id = p_allocation FOR UPDATE;
-  -- Sole disburser for THIS project: the advisor's assignment scope must cover
-  -- the allocation project's region (1221 project door), not merely exist.
+  -- Sole disburser for THIS project: the advisor's enforced assignment scope
+  -- must authorize this project, not merely exist. Always checked here (fail
+  -- closed before 1221 lands too); the 1221 project door applies on top
+  -- when it exists.
+  IF NOT public.pmo_hub_advisor_project_allowed(public.app_actor(), alloc.project_id) THEN
+    RAISE EXCEPTION 'only the Financial Advisor for this project gives money out of the Financial Hub' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF to_regprocedure('public.pmo_assert_financial_advisor(uuid,uuid)') IS NOT NULL THEN
     PERFORM public.pmo_assert_financial_advisor(public.app_actor(), alloc.project_id);
-  END IF; -- before 1221 lands, pmo_hub_is_advisor above is the only holder check
+  END IF;
   IF alloc.status <> 'active' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/allocation_id', 'closed', 'A closed allocation gives no more money.')));
   END IF;
@@ -370,16 +505,23 @@ BEGIN
     'advance_ref', p_advance_ref, 'invoice_ref', p_invoice_ref,
     'given_by', public.app_actor(),
     'allocation', public.pmo_hub_allocation_row(p_allocation),
-    'source_received', received, 'source_given', given_source + amt,
-    'source_balance', received - given_source - amt);
+    -- Global source totals cover other projects too, so they never leave
+    -- through the advisor's disbursement answer; the centre report shows
+    -- them to an admin only. The limits above still use them internally.
+    'source_received', NULL, 'source_given', NULL, 'source_balance', NULL);
 END $$;
 
 -- The hub report: per project (allocated / given / remaining, per currency), the PMO
 -- totals per currency (never summed across currencies), per-source received / given /
--- balance, and the allocations themselves (500-row cap, newest first).
+-- balance, and the allocations themselves (500-row cap, newest first). Read scope,
+-- fail closed: an admin reads the whole centre; an advisor reads only authorized
+-- projects (rows, totals and source allocated/given alike, with the global
+-- committed/received/balance figures null); anyone else reads the caller flags
+-- with empty rows, totals, sources and allocations.
 CREATE OR REPLACE FUNCTION public.pmo_hub_report_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE res jsonb;
+DECLARE res jsonb; v_admin boolean := public.pmo_hub_is_admin();
+        v_advisor boolean := public.pmo_hub_is_advisor();
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   WITH alloc AS (
@@ -388,6 +530,7 @@ BEGIN
     LEFT JOIN (SELECT allocation_id, count(*) AS n, sum(amount) AS given
                FROM public.pmo_hub_disbursements GROUP BY allocation_id) g
       ON g.allocation_id = a.id
+    WHERE v_admin OR public.pmo_hub_advisor_project_allowed(public.app_actor(), a.project_id)
   ),
   per_project AS (
     SELECT project_id, currency,
@@ -406,11 +549,12 @@ BEGIN
     FROM alloc GROUP BY currency
   ),
   per_source AS (
-    SELECT s.id, s.name, s.currency, s.status, s.committed_amount,
+    SELECT s.id, s.name, s.currency, s.status,
+           CASE WHEN v_admin THEN s.committed_amount ELSE NULL END AS committed_amount,
            coalesce(r.rates_missing, false) AS rates_missing,
-           CASE WHEN coalesce(r.rates_missing, false) THEN NULL ELSE coalesce(r.received, 0) END AS received,
+           CASE WHEN NOT v_admin OR coalesce(r.rates_missing, false) THEN NULL ELSE coalesce(r.received, 0) END AS received,
            coalesce(h.given, 0) AS given,
-           CASE WHEN coalesce(r.rates_missing, false) THEN NULL
+           CASE WHEN NOT v_admin OR coalesce(r.rates_missing, false) THEN NULL
                 ELSE coalesce(r.received, 0) - coalesce(h.given, 0) END AS balance,
            coalesce(h.allocated, 0) AS allocated
     FROM public.pmo_funding_sources s
@@ -425,21 +569,16 @@ BEGIN
     LEFT JOIN (
       SELECT a.funding_source_id,
              coalesce(sum(a.allocated_amount) FILTER (WHERE a.status = 'active'), 0) AS allocated,
-             coalesce(sum(g.given), 0) AS given
-      FROM public.pmo_hub_allocations a
-      LEFT JOIN (SELECT allocation_id, sum(amount) AS given
-                 FROM public.pmo_hub_disbursements GROUP BY allocation_id) g
-        ON g.allocation_id = a.id
+             sum(a.given) AS given
+      FROM alloc a
       GROUP BY a.funding_source_id
     ) h ON h.funding_source_id = s.id
     WHERE h.funding_source_id IS NOT NULL
   )
   SELECT jsonb_build_object(
-    'is_advisor', public.pmo_hub_is_advisor(),
-    'can_disburse', public.pmo_hub_is_advisor(),
-    'can_edit', (public.pmo_hub_is_advisor()
-                 OR (public.app_actor_is_admin('settings', 'edit')
-                     AND public.app_actor_region_filter('settings', 'edit') IS NULL)),
+    'is_advisor', v_advisor,
+    'can_disburse', v_advisor,
+    'can_edit', (v_advisor OR v_admin),
     'projects', coalesce((SELECT jsonb_agg(jsonb_build_object(
         'project_id', project_id, 'currency', currency,
         'allocated', coalesce(allocated, 0), 'given', given, 'remaining', remaining,
@@ -455,15 +594,17 @@ BEGIN
         'allocated', allocated, 'given', given, 'balance', balance,
         'rates_missing', rates_missing) ORDER BY name) FROM per_source), '[]'::jsonb),
     'allocations', coalesce((SELECT jsonb_agg(public.pmo_hub_allocation_row(a.id) ORDER BY a.created_at DESC)
-        FROM (SELECT id, created_at FROM public.pmo_hub_allocations ORDER BY created_at DESC LIMIT 500) a), '[]'::jsonb))
+        FROM (SELECT id, created_at FROM alloc ORDER BY created_at DESC LIMIT 500) a), '[]'::jsonb))
     INTO res;
   RETURN res;
 END $$;
 
 -- Who holds the advisor position now, and whether the caller may assign it.
+-- Read scope, fail closed: an admin reads every assignment, an advisor reads
+-- only their own, anyone else reads the role and flags with an empty list.
 CREATE OR REPLACE FUNCTION public.pmo_hub_advisor_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE res jsonb;
+DECLARE res jsonb; v_admin boolean := public.pmo_hub_is_admin();
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT jsonb_build_object(
@@ -481,6 +622,7 @@ BEGIN
       FROM public.user_role_assignments a
       JOIN public.roles r ON r.id = a.role_id
       WHERE r.code = 'FIN_ADVISOR'
+        AND (v_admin OR a.user_id = public.app_actor())
         AND (a.valid_to IS NULL OR a.valid_to > now())), '[]'::jsonb))
     INTO res;
   RETURN res;
@@ -490,10 +632,16 @@ END $$;
 -- delegate of `settings` edit), a reason, audited. The assignment itself goes through
 -- the existing identity door idm_assign (no second assignment engine), with the scope
 -- the admin names explicitly: all regions/modules, or the named ones — never a silent
--- all-scope default. A user who already holds the position actively is refused.
-CREATE OR REPLACE FUNCTION public.pmo_hub_advisor_assign(p_user uuid, p_all_regions boolean, p_region_ids integer[], p_all_modules boolean, p_module_keys text[], p_reason text) RETURNS jsonb
+-- all-scope default. p_project_ids optionally names the authorized projects one by
+-- one (each must be a real project inside the named region scope); empty means the
+-- region scope itself names the authorized projects. Either way this door sets
+-- project_scope_enforced on the assignment, which the generic idm_assign door never
+-- does, so hub rights exist only through here. A user who already holds the position
+-- actively with an enforced scope is refused; an active unenforced assignment of the
+-- same user is taken over and enforced with the scope named here, never stacked.
+CREATE OR REPLACE FUNCTION public.pmo_hub_advisor_assign(p_user uuid, p_all_regions boolean, p_region_ids integer[], p_all_modules boolean, p_module_keys text[], p_reason text, p_project_ids uuid[] DEFAULT ARRAY[]::uuid[]) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE r public.roles%ROWTYPE; aid uuid;
+DECLARE r public.roles%ROWTYPE; aid uuid; existing record; proj uuid;
 BEGIN
   PERFORM public.calc_require_admin('settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -513,26 +661,66 @@ BEGIN
   IF coalesce(p_all_modules, false) = false AND coalesce(array_length(p_module_keys, 1), 0) = 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/module_keys', 'invalid', 'All modules, or the named modules.')));
   END IF;
-  IF EXISTS (SELECT 1 FROM public.user_role_assignments a
-             WHERE a.user_id = p_user AND a.role_id = r.id
-               AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())) THEN
+  IF coalesce(array_length(p_project_ids, 1), 0) > 500 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/project_ids', 'too_many', 'At most 500 projects.')));
+  END IF;
+  FOR proj IN SELECT DISTINCT x FROM unnest(coalesce(p_project_ids, ARRAY[]::uuid[])) AS x LOOP
+    IF proj IS NULL OR NOT EXISTS (SELECT 1 FROM public.projects WHERE projects.id = proj) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/project_ids', 'not_found', 'No project with this id.')));
+    END IF;
+    IF NOT coalesce(p_all_regions, false)
+       AND NOT EXISTS (SELECT 1 FROM public.projects WHERE projects.id = proj AND projects.region_id = ANY(p_region_ids)) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/project_ids', 'out_of_scope', 'A named project must sit inside the named region scope.')));
+    END IF;
+  END LOOP;
+  SELECT a.id, a.project_scope_enforced INTO existing
+    FROM public.user_role_assignments a
+   WHERE a.user_id = p_user AND a.role_id = r.id
+     AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+   ORDER BY a.valid_from DESC LIMIT 1;
+  IF existing.id IS NOT NULL AND existing.project_scope_enforced THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This user already holds the Financial Advisor position.'));
   END IF;
-  aid := public.idm_assign(p_user, r.id, 'entry', r.team, now(), NULL, true,
-    coalesce(p_all_regions, false),
-    CASE WHEN coalesce(p_all_regions, false) THEN ARRAY[]::int[] ELSE p_region_ids END,
-    coalesce(p_all_modules, false),
-    CASE WHEN coalesce(p_all_modules, false) THEN ARRAY[]::text[] ELSE p_module_keys END,
-    ARRAY[r.default_profile_id], btrim(p_reason));
+  IF existing.id IS NOT NULL THEN
+    -- Take over the unenforced assignment: same row, the scope named here,
+    -- enforced below. The generic door alone never granted hub rights.
+    aid := existing.id;
+    PERFORM public.idm_update_assignment(aid, NULL, NULL, NULL,
+      coalesce(p_all_regions, false),
+      CASE WHEN coalesce(p_all_regions, false) THEN ARRAY[]::int[] ELSE p_region_ids END,
+      coalesce(p_all_modules, false),
+      CASE WHEN coalesce(p_all_modules, false) THEN ARRAY[]::text[] ELSE p_module_keys END,
+      ARRAY[r.default_profile_id], btrim(p_reason));
+    DELETE FROM public.user_role_assignment_projects WHERE assignment_id = aid;
+  ELSE
+    aid := public.idm_assign(p_user, r.id, 'entry', r.team, now(), NULL, true,
+      coalesce(p_all_regions, false),
+      CASE WHEN coalesce(p_all_regions, false) THEN ARRAY[]::int[] ELSE p_region_ids END,
+      coalesce(p_all_modules, false),
+      CASE WHEN coalesce(p_all_modules, false) THEN ARRAY[]::text[] ELSE p_module_keys END,
+      ARRAY[r.default_profile_id], btrim(p_reason));
+  END IF;
+  UPDATE public.user_role_assignments SET project_scope_enforced = true WHERE id = aid;
+  INSERT INTO public.user_role_assignment_projects (assignment_id, project_id)
+    SELECT aid, x FROM (SELECT DISTINCT unnest(coalesce(p_project_ids, ARRAY[]::uuid[])) AS x) d
+   WHERE x IS NOT NULL
+  ON CONFLICT DO NOTHING;
   PERFORM public.log_audit_write('pmo_hub_advisor_assigned', 'user_role_assignment', aid::text, NULL,
     jsonb_build_object('assignment_id', aid, 'user_id', p_user, 'role_id', r.id, 'role_code', r.code,
       'all_regions', coalesce(p_all_regions, false),
       'region_ids', CASE WHEN coalesce(p_all_regions, false) THEN ARRAY[]::int[] ELSE p_region_ids END,
       'all_modules', coalesce(p_all_modules, false),
-      'module_keys', CASE WHEN coalesce(p_all_modules, false) THEN ARRAY[]::text[] ELSE p_module_keys END),
+      'module_keys', CASE WHEN coalesce(p_all_modules, false) THEN ARRAY[]::text[] ELSE p_module_keys END,
+      'project_scope_enforced', true,
+      'project_ids', coalesce((SELECT jsonb_agg(sp.project_id ORDER BY sp.project_id)
+                                  FROM public.user_role_assignment_projects sp WHERE sp.assignment_id = aid), '[]'::jsonb)),
     btrim(p_reason));
   RETURN jsonb_build_object('assignment_id', aid, 'user_id', p_user,
-    'role_id', r.id, 'role_code', r.code, 'advisors', public.pmo_hub_advisor_json());
+    'role_id', r.id, 'role_code', r.code,
+    'project_scope_enforced', true,
+    'project_ids', coalesce((SELECT jsonb_agg(sp.project_id ORDER BY sp.project_id)
+                                FROM public.user_role_assignment_projects sp WHERE sp.assignment_id = aid), '[]'::jsonb),
+    'advisors', public.pmo_hub_advisor_json());
 END $$;
 
 -- ---------------------------------------------------------------------------
@@ -616,6 +804,9 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
+    'pmo_hub_is_admin()',
+    'pmo_hub_advisor_assignment_ids(uuid)',
+    'pmo_hub_advisor_project_allowed(uuid,uuid)',
     'pmo_hub_is_advisor()',
     'pmo_hub_require_advisor_or_admin()',
     'pmo_hub_allocation_row(uuid)',
@@ -624,7 +815,7 @@ BEGIN
     'pmo_hub_disburse(uuid,numeric,text,uuid,uuid,text)',
     'pmo_hub_report_json()',
     'pmo_hub_advisor_json()',
-    'pmo_hub_advisor_assign(uuid,boolean,integer[],boolean,text[],text)',
+    'pmo_hub_advisor_assign(uuid,boolean,integer[],boolean,text[],text,uuid[])',
     'finance_hub_advances(integer)',
     'finance_hub_outstanding()'
   ] LOOP
@@ -642,7 +833,7 @@ BEGIN
       'pmo_hub_disburse(uuid,numeric,text,uuid,uuid,text)',
       'pmo_hub_report_json()',
       'pmo_hub_advisor_json()',
-      'pmo_hub_advisor_assign(uuid,boolean,integer[],boolean,text[],text)',
+      'pmo_hub_advisor_assign(uuid,boolean,integer[],boolean,text[],text,uuid[])',
       'finance_hub_advances(integer)',
       'finance_hub_outstanding()'
     ] LOOP
@@ -651,7 +842,8 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app')
      AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE ALL ON public.pmo_hub_allocations, public.pmo_hub_disbursements FROM sham_app, pmis_app;
+    REVOKE ALL ON public.pmo_hub_allocations, public.pmo_hub_disbursements,
+      public.user_role_assignment_projects FROM sham_app, pmis_app;
   END IF;
   -- The assign door calls the existing identity door as pmis_definer; grant exactly
   -- that one function (resolved by name, whatever its exact signature is).
@@ -662,6 +854,15 @@ BEGIN
        WHERE proname = 'idm_assign' AND pronamespace = 'public'::regnamespace
        ORDER BY oid LIMIT 1));
   END IF;
+  -- The assign door also takes over an unenforced assignment through the
+  -- existing identity update door; grant exactly that one function too.
+  IF EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'idm_update_assignment'
+             AND pronamespace = 'public'::regnamespace) THEN
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer',
+      (SELECT oid::regprocedure FROM pg_proc
+       WHERE proname = 'idm_update_assignment' AND pronamespace = 'public'::regnamespace
+       ORDER BY oid LIMIT 1));
+  END IF;
 END $$;
 
 -- ---------------------------------------------------------------------------
@@ -669,7 +870,8 @@ END $$;
 -- delete order, disbursements before allocations before funding sources, so
 -- the plan never errors on an undecided table. Idempotent, like 9613.
 -- ---------------------------------------------------------------------------
-GRANT SELECT, DELETE ON public.pmo_hub_allocations, public.pmo_hub_disbursements TO pmis_reset_owner;
+GRANT SELECT, DELETE ON public.pmo_hub_allocations, public.pmo_hub_disbursements,
+  public.user_role_assignment_projects TO pmis_reset_owner;
 
 DO $$
 DECLARE def text;

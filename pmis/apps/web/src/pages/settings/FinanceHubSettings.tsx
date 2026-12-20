@@ -20,7 +20,8 @@ import { useUsers } from '@/api/admin';
 /**
  * Financial Advisor assignment (contract 12323): an admin assigns the FIN_ADVISOR
  * position to a user with an explicitly named scope — all regions/modules, or the named
- * ones — saves with a reason, and the assignment is active. There is no clearing here: an
+ * ones, optionally narrowed to named projects — saves with a reason, and the assignment
+ * is active with its project scope enforced. There is no clearing here: an
  * assignment ends through the identity screens. Only a user holding an active assignment
  * gives expense money out of the central Financial Hub.
  */
@@ -34,6 +35,7 @@ function AdvisorSettingsSection() {
   const [regionIds, setRegionIds] = useState('');
   const [allModules, setAllModules] = useState(false);
   const [moduleKeys, setModuleKeys] = useState('');
+  const [projectIds, setProjectIds] = useState('');
   const [open, setOpen] = useState(false);
   const errs = fieldErrors(save.error);
   const can = q.data?.can_assign === true;
@@ -42,6 +44,7 @@ function AdvisorSettingsSection() {
   const parsedRegionIds = regionIds.split(/[\s,]+/).filter(Boolean).map(Number);
   const regionIdsValid = parsedRegionIds.every((n) => Number.isInteger(n));
   const parsedModuleKeys = moduleKeys.split(/[\s,]+/).filter(Boolean);
+  const parsedProjectIds = projectIds.split(/[\s,]+/).filter(Boolean);
   const scopeValid = (allRegions || (parsedRegionIds.length > 0 && regionIdsValid))
     && (allModules || parsedModuleKeys.length > 0);
   const dirty = Boolean(sel) && scopeValid;
@@ -98,17 +101,22 @@ function AdvisorSettingsSection() {
               <input className="input font-normal" data-testid="fh-advisor-module-keys" disabled={!can} value={moduleKeys} onChange={(e) => setModuleKeys(e.target.value)} placeholder={t('fhs.advisor_module_keys_hint')} />
             </label>
           )}
+          <label className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="min-w-52">{t('fhs.advisor_project_ids')}</span>
+            <input className="input font-normal" data-testid="fh-advisor-project-ids" disabled={!can} value={projectIds} onChange={(e) => setProjectIds(e.target.value)} placeholder={t('fhs.advisor_project_ids_hint')} />
+          </label>
           <p className="text-xs text-mute">{t('fhs.advisor_hint')}</p>
           {users.isError && <p role="alert" className="text-lateInk" data-testid="fh-advisor-users-error">{errText(users.error, t)}</p>}
           {!users.isLoading && people.length === 0 && <p className="text-sm text-mute" data-testid="fh-advisor-no-people">{t('fhs.advisor_no_people')}</p>}
           <FieldErr errs={errs} path="/user_id" />
           <FieldErr errs={errs} path="/region_ids" />
           <FieldErr errs={errs} path="/module_keys" />
+          <FieldErr errs={errs} path="/project_ids" />
           {can ? (
             <div className="flex gap-2">
               <button type="button" className="btn btn-accent" data-testid="fh-advisor-save" disabled={!dirty || save.isPending} onClick={() => setOpen(true)}>{t('fhs.advisor_assign')}</button>
-              <button type="button" className="btn" data-testid="fh-advisor-discard" disabled={!sel && !regionIds && !moduleKeys}
-                onClick={() => { setSel(''); setAllRegions(false); setRegionIds(''); setAllModules(false); setModuleKeys(''); }}>{t('common.cancel')}</button>
+              <button type="button" className="btn" data-testid="fh-advisor-discard" disabled={!sel && !regionIds && !moduleKeys && !projectIds}
+                onClick={() => { setSel(''); setAllRegions(false); setRegionIds(''); setAllModules(false); setModuleKeys(''); setProjectIds(''); }}>{t('common.cancel')}</button>
             </div>
           ) : <p className="text-sm text-mute" data-testid="fh-advisor-read-only">{t('tstd.settings_read_only')}</p>}
           {open && (
@@ -119,8 +127,9 @@ function AdvisorSettingsSection() {
                   reason, user_id: sel,
                   all_regions: allRegions, region_ids: allRegions ? [] : parsedRegionIds,
                   all_modules: allModules, module_keys: allModules ? [] : parsedModuleKeys,
+                  project_ids: parsedProjectIds,
                 },
-                { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setSel(''); } },
+                { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setSel(''); setProjectIds(''); } },
               )} />
           )}
         </>

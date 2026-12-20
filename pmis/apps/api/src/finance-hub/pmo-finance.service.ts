@@ -76,13 +76,18 @@ const unmatchSchema = z.object({ reason }).strict();
  *   pmo_hub_disburse(allocation, amount, currency, advance_ref, invoice_ref, reason)
  *   pmo_hub_report_json()  -> { is_advisor, can_disburse, can_edit, projects[], totals[], sources[], allocations[] }
  *   pmo_hub_advisor_json() -> { role, is_advisor, can_assign, advisors[] }
- *   pmo_hub_advisor_assign(user_id, all_regions, region_ids, all_modules, module_keys, reason)
+ *   pmo_hub_advisor_assign(user_id, all_regions, region_ids, all_modules, module_keys, reason, project_ids)
  * The doors own every rule atomically: allocations are set by the Financial Advisor or an
  * admin, only an active FIN_ADVISOR assignment gives money out (admins included in
  * the refusal), an allocation's currency is its funding source's currency, one active
  * allocation per (funding source, project, currency), and giving never passes the
  * allocation cap or the funding source balance. No client-supplied limit or balance is
  * accepted here. Every write is strict (unknown keys refused) with a mandatory reason.
+ * Read and write scope is fail closed at the doors: an admin reads the whole centre,
+ * an advisor only the projects the enforced assignment authorizes (region scope
+ * intersected with the explicitly named project_ids when any are named), and anyone
+ * else reads flags with empty rows. An assignment made through the generic identity
+ * door alone (project_scope_enforced false) grants no hub right.
  */
 const hubAllocationCreateSchema = z.object({
   reason,
@@ -119,6 +124,8 @@ const hubAdvisorAssignSchema = z.object({
   region_ids: z.array(z.number().int()).default([]),
   all_modules: z.boolean(),
   module_keys: z.array(z.string().trim().min(1).max(100)).default([]),
+  /** Authorized projects named one by one; empty means the region scope names them. */
+  project_ids: z.array(z.string().uuid()).max(500).default([]),
 }).strict();
 
 export interface PmoHubAllocation {
@@ -150,9 +157,10 @@ export interface PmoHubDisbursement {
   invoice_ref: string | null;
   given_by: string;
   allocation: PmoHubAllocation;
-  source_received: number;
-  source_given: number;
-  source_balance: number;
+  /** Global source totals cover other projects: always null in the advisor's answer. */
+  source_received: number | null;
+  source_given: number | null;
+  source_balance: number | null;
 }
 
 interface PmoHubProjectReport {
@@ -180,8 +188,9 @@ interface PmoHubSourceReport {
   name: string;
   currency: string;
   status: string;
-  committed_amount: number;
-  /** Null when a received amount has no rate into the source currency (rates_missing). */
+  /** Null for a non-admin reader: a global figure, admin-only in the centre report. */
+  committed_amount: number | null;
+  /** Null when a received amount has no rate into the source currency (rates_missing), and for a non-admin reader. */
   received: number | null;
   allocated: number;
   given: number;
@@ -219,6 +228,8 @@ export interface PmoHubAdvisorAssignResult {
   user_id: string;
   role_id: string;
   role_code: string;
+  project_scope_enforced: boolean;
+  project_ids: string[];
   advisors: PmoHubAdvisor;
 }
 
@@ -370,7 +381,7 @@ export class PmoFinanceService {
   // disburse, and an admin who is not the advisor must still be refused disbursement.
   // ---------------------------------------------------------------------------
 
-  /** The whole hub in one read: caller rights, per-project rows, per-currency totals, per-source balances, allocations. */
+  /** The hub in one scoped read: caller rights, then rows, totals, sources and allocations for the projects the caller is authorized for (all for an admin, none for a plain signed-in user). */
   async hubReport(): Promise<PmoHubReport> {
     const r = await this.db.tx.$queryRaw<{ j: PmoHubReport }[]>(Prisma.sql`SELECT pmo_hub_report_json() AS j`);
     return r[0]!.j;
@@ -434,7 +445,9 @@ export class PmoFinanceService {
         ${b.all_modules}::boolean,
         (SELECT coalesce(array_agg(x), ARRAY[]::text[])
            FROM jsonb_array_elements_text(${JSON.stringify(b.module_keys)}::jsonb) AS x),
-        ${b.reason}::text) AS j`);
+        ${b.reason}::text,
+        (SELECT coalesce(array_agg(x::uuid), ARRAY[]::uuid[])
+           FROM jsonb_array_elements_text(${JSON.stringify(b.project_ids)}::jsonb) AS x)) AS j`);
     return r[0]!.j;
   }
 

@@ -21550,7 +21550,7 @@ paths:
       tags: [templates]
       operationId: getPmoHubReport
       summary: The central Financial Hub report (12323)
-      description: Migration 12323. Every signed-in user may read it. Caller rights (`is_advisor`, `can_disburse`, `can_edit`), per-project allocated/given/remaining per currency, per-currency totals (never summed across currencies), per-source received/allocated/given/balance (received and balance null when a rate is missing, `rates_missing` says so) and the allocations (at most 500, newest first).
+      description: Migration 12323. Scoped read, fail closed. Caller rights (`is_advisor`, `can_disburse`, `can_edit`); an admin reads the whole centre, an advisor only the projects the enforced assignment authorizes (per-project allocated/given/remaining per currency, per-currency totals over those projects only, per-source allocated/given over those projects with committed/received/balance null, and their allocations, at most 500, newest first), and any other signed-in user reads the flags with empty projects, totals, sources and allocations. For an admin, received and balance are null when a rate is missing (`rates_missing` says so).
       responses:
         '200':
           description: The hub report.
@@ -21564,7 +21564,7 @@ paths:
       operationId: createPmoHubAllocation
       summary: Set an allocation cap for one project against one funding source (reason, audited)
       description: |
-        Migration 12323. The Financial Advisor, or a System Admin / all-regions delegate of `settings` edit, at the `pmo_hub_allocation_create` door. The currency is the funding source currency (`currency_mismatch` otherwise); a closed source takes no new allocation (`closed`); one active allocation per funding source, project and currency (`duplicate` — update it instead). Audited as `pmo_hub_allocation_created`.
+        Migration 12323. The Financial Advisor for that project (enforced assignment scope), or a System Admin / all-regions delegate of `settings` edit, at the `pmo_hub_allocation_create` door; an advisor naming a project outside the authorized scope is 403. The currency is the funding source currency (`currency_mismatch` otherwise); a closed source takes no new allocation (`closed`); one active allocation per funding source, project and currency (`duplicate` — update it instead). Audited as `pmo_hub_allocation_created`.
       x-db-path: pmo_hub_allocation_create
       requestBody:
         required: true
@@ -21587,7 +21587,7 @@ paths:
       operationId: updatePmoHubAllocation
       summary: Change an allocation cap, or close or reopen it (reason, audited)
       description: |
-        Migration 12323. The Financial Advisor, or a System Admin / all-regions delegate of `settings` edit, at the `pmo_hub_allocation_update` door. A null or absent `allocated_amount` or `status` keeps the current value; at least one of the two must be named. The cap never drops below what was already given (`below_given`); reopening is refused while another active allocation caps the same source, project and currency (`duplicate`). The source, project and currency never change. Audited as `pmo_hub_allocation_updated`.
+        Migration 12323. The Financial Advisor for that allocation's project (enforced assignment scope), or a System Admin / all-regions delegate of `settings` edit, at the `pmo_hub_allocation_update` door; an advisor changing another project's cap is 403. A null or absent `allocated_amount` or `status` keeps the current value; at least one of the two must be named. The cap never drops below what was already given (`below_given`); reopening is refused while another active allocation caps the same source, project and currency (`duplicate`). The source, project and currency never change. Audited as `pmo_hub_allocation_updated`.
       x-db-path: pmo_hub_allocation_update
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -21636,7 +21636,7 @@ paths:
       tags: [templates]
       operationId: getPmoHubAdvisor
       summary: The Financial Advisor position and who holds it (12323)
-      description: Migration 12323. Every signed-in user may read it. The FIN_ADVISOR role (null when absent), whether the caller is the advisor, whether the caller may assign it (`can_assign`), and the current and future assignments.
+      description: Migration 12323. Scoped read, fail closed. The FIN_ADVISOR role (null when absent), whether the caller is the advisor, whether the caller may assign it (`can_assign`), and the assignments the caller may see — all of them for an admin, only their own for an advisor, none for anyone else.
       responses:
         '200':
           description: The advisor position.
@@ -21649,7 +21649,7 @@ paths:
       operationId: assignPmoHubAdvisor
       summary: Assign the Financial Advisor position (reason, audited)
       description: |
-        Migration 12323. System Admin, or a delegate of `settings` edit for all regions, at the `pmo_hub_advisor_assign` door; the assignment goes through the existing identity door with the scope named explicitly — all regions/modules, or the named ones, never a silent all-scope default. A user who already holds the position actively is 409 `invalid_transition`. Audited as `pmo_hub_advisor_assigned`.
+        Migration 12323. System Admin, or a delegate of `settings` edit for all regions, at the `pmo_hub_advisor_assign` door; the assignment goes through the existing identity door with the scope named explicitly — all regions/modules, or the named ones, never a silent all-scope default — and this door sets `project_scope_enforced`, which the generic identity door never does, so an assignment made there alone grants no hub right. `project_ids` optionally names the authorized projects one by one (each inside the named region scope); empty means the region scope names them. A user who already holds the position actively with an enforced scope is 409 `invalid_transition`; an active unenforced assignment of the same user is taken over and enforced. Audited as `pmo_hub_advisor_assigned`.
       x-db-path: pmo_hub_advisor_assign
       requestBody:
         required: true
@@ -70970,9 +70970,9 @@ components:
         invoice_ref: { type: [string, 'null'], format: uuid }
         given_by: { type: string, format: uuid, description: 'Migration 12323. The Financial Advisor who gave the money.' }
         allocation: {$ref: '#/components/schemas/PmoHubAllocation'}
-        source_received: { type: number, description: 'Migration 12323. Received against the source, in the source currency.' }
-        source_given: { type: number, description: 'Migration 12323. Given from the source across all its allocations, after this disbursement.' }
-        source_balance: { type: number, description: 'Migration 12323. source_received minus source_given.' }
+        source_received: { type: [number, 'null'], description: 'Migration 12323. Always null: global source totals cover other projects and never leave through the advisor answer.' }
+        source_given: { type: [number, 'null'], description: 'Migration 12323. Always null, like source_received.' }
+        source_balance: { type: [number, 'null'], description: 'Migration 12323. Always null, like source_received.' }
     PmoHubProjectReport:
       type: object
       required: [project_id, currency, allocated, given, remaining, allocations, disbursements]
@@ -71003,17 +71003,17 @@ components:
         name: { type: string }
         currency: { type: string }
         status: { type: string, enum: [active, closed] }
-        committed_amount: { type: number }
-        received: { type: [number, 'null'], description: 'Migration 12323. Null when a received amount has no rate into the source currency (rates_missing).' }
+        committed_amount: { type: [number, 'null'], description: 'Migration 12323. Null for a non-admin reader: a global figure, admin-only.' }
+        received: { type: [number, 'null'], description: 'Migration 12323. Null when a received amount has no rate into the source currency (rates_missing), and for a non-admin reader.' }
         allocated: { type: number, description: 'Migration 12323. Active allocations only.' }
         given: { type: number }
-        balance: { type: [number, 'null'], description: 'Migration 12323. received minus given; null when rates_missing.' }
+        balance: { type: [number, 'null'], description: 'Migration 12323. received minus given; null when rates_missing and for a non-admin reader.' }
         rates_missing: { type: boolean }
     PmoHubReport:
       type: object
       required: [is_advisor, can_disburse, can_edit, projects, totals, sources, allocations]
       properties:
-        is_advisor: { type: boolean, description: 'Migration 12323. The caller holds an active FIN_ADVISOR assignment.' }
+        is_advisor: { type: boolean, description: 'Migration 12323. The caller holds an active FIN_ADVISOR assignment with project_scope_enforced.' }
         can_disburse: { type: boolean, description: 'Migration 12323. Only the Financial Advisor gives money out.' }
         can_edit: { type: boolean, description: 'Migration 12323. The advisor, or a System Admin / all-regions settings delegate, sets allocations.' }
         projects: { type: array, items: {$ref: '#/components/schemas/PmoHubProjectReport'} }
@@ -71057,14 +71057,17 @@ components:
         region_ids: { type: array, items: { type: integer } }
         all_modules: { type: boolean }
         module_keys: { type: array, items: { type: string, minLength: 1, maxLength: 100 } }
+        project_ids: { type: array, maxItems: 500, items: { type: string, format: uuid }, description: 'Migration 12323. Authorized projects named one by one, each inside the named region scope; empty or absent means the region scope names the authorized projects.' }
     PmoHubAdvisorAssignResult:
       type: object
-      required: [assignment_id, user_id, role_id, role_code, advisors]
+      required: [assignment_id, user_id, role_id, role_code, project_scope_enforced, project_ids, advisors]
       properties:
         assignment_id: { type: string, format: uuid }
         user_id: { type: string, format: uuid }
         role_id: { type: string, format: uuid }
         role_code: { type: string, enum: [FIN_ADVISOR] }
+        project_scope_enforced: { type: boolean, description: 'Migration 12323. Always true: this door enforces the advisor project scope.' }
+        project_ids: { type: array, items: { type: string, format: uuid } }
         advisors: {$ref: '#/components/schemas/PmoHubAdvisor'}
     ContractorPerformanceThresholds:
       type: object
