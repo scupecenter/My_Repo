@@ -164,7 +164,7 @@ describe('assignment project scope (12312)', () => {
     await u.click(within(dlg).getByTestId('edit-projects-confirm-widen'));
     await u.type(within(dlg).getByTestId('edit-projects-dialog-reason'), 'widen');
     await u.click(within(dlg).getByTestId('edit-projects-dialog-submit'));
-    await waitFor(() => expect(within(dlg).getByTestId('edit-projects-dialog')).toBeInTheDocument());
+    expect(await within(dlg).findByTestId('edit-projects-dialog-error')).toHaveTextContent(/not allowed/i);
     expect(screen.getByTestId('edit-projects-dialog')).toBeInTheDocument(); // still open: refused, not saved
   });
 
