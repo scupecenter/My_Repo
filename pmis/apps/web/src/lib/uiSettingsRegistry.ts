@@ -75,6 +75,7 @@ export const UI_SETTINGS_REGISTRY: readonly UiSettingDef[] = [
   extra('chart_polish', false),
   extra('view_chips', false),
   extra('cell_history', false),
+  extra('health_chip', false),
   extra('totals_row', true),
   // Accessibility basics: never switchable, listed so they cannot return as extras.
   { key: 'a11y.skip_link', scope: 'locked', storage: 'always-on', owner: 'Accessibility baseline', defaultValue: true },
