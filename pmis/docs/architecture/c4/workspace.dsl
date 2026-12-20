@@ -45,9 +45,6 @@ workspace "Telecom PMO over PMIS" "Enterprise Project Management (EPM) platform 
             db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 237 Prisma models, 35 enums; 1000 migrations + 999 numbered db/sql mirrors" "PostgreSQL 16" "Database"
             objectStore = container "Object Storage" "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps" "S3 / MinIO" "Database"
             contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1983 paths, 2493 operations, 5.24 MB" "OpenAPI 3.1"
-            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 237 Prisma models, 35 enums; 1000 migrations + 999 numbered db/sql mirrors" "PostgreSQL 16" "Database"
-            objectStore = container "Object Storage" "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps" "S3 / MinIO" "Database"
-            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1983 paths, 2493 operations, 5.24 MB" "OpenAPI 3.1"
             contractsPkg = container "Shared Contracts Package" "pmis/packages/contracts: 16 files, src/index.ts 11 KB" "TypeScript"
         }
 
