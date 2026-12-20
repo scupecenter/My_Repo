@@ -5,6 +5,7 @@ import {
   useSaveReportExternalSource, useTestReportExternalSource, useVisibleReportExternalSources,
   type ReportExternalRead, type ReportExternalSource,
 } from '@/api/reportExternalSources';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 const blank = {
   id: null as string | null, code: '', name_en: '', name_ar: '',
@@ -29,16 +30,22 @@ export function ReportExternalSourcesPanel() {
   const remove = useDeleteReportExternalSource();
   const read = useReadReportExternalSource();
   const [form, setForm] = useState(blank);
+  // the form as it was loaded (blank, an edited source, or just saved): anything typed past it is an unsaved draft the guard asks about
+  const [baseline, setBaseline] = useState(blank);
   const [reads, setReads] = useState<Record<string, ReportExternalRead>>({});
   const set = (k: keyof typeof blank, v: string | boolean | number | null) =>
     setForm((f) => ({ ...f, [k]: v }));
-  const edit = (s: ReportExternalSource) => setForm({
-    id: s.id, code: s.code, name_en: s.name_en, name_ar: s.name_ar,
-    project_id: s.project_id ?? '', region_id: s.region_id == null ? '' : String(s.region_id),
-    endpoint_url: s.endpoint_url, auth_header: s.auth_header,
-    secret: '', clear_secret: false, enabled: s.enabled,
-    refresh_minutes: s.refresh_minutes, reason: '',
-  });
+  const edit = (s: ReportExternalSource) => {
+    const next = {
+      id: s.id, code: s.code, name_en: s.name_en, name_ar: s.name_ar,
+      project_id: s.project_id ?? '', region_id: s.region_id == null ? '' : String(s.region_id),
+      endpoint_url: s.endpoint_url, auth_header: s.auth_header,
+      secret: '', clear_secret: false, enabled: s.enabled,
+      refresh_minutes: s.refresh_minutes, reason: '',
+    };
+    setForm(next);
+    setBaseline(next);
+  };
   const doSave = () => save.mutate({
     id: form.id, code: form.code, name_en: form.name_en, name_ar: form.name_ar,
     project_id: form.project_id || null,
@@ -47,7 +54,14 @@ export function ReportExternalSourcesPanel() {
     ...(form.secret ? { secret: form.secret } : {}),
     clear_secret: form.clear_secret, enabled: form.enabled,
     refresh_minutes: form.refresh_minutes, reason: form.reason,
-  }, { onSuccess: () => setForm(blank) });
+  }, { onSuccess: () => { setForm(blank); setBaseline(blank); } });
+  // Decision 11: leaving with a typed source draft (link, sealed secret, reason…) asks first; Save from the dialog needs the reason the form requires
+  useUnsavedGuard({
+    scope: 'inline',
+    dirty: JSON.stringify(form) !== JSON.stringify(baseline),
+    label: t('reportExternal.title'),
+    onSave: () => { if (!form.reason) return false; doSave(); return 'stay'; },
+  });
   const doRead = (id: string) =>
     read.mutate(id, { onSuccess: (r) => setReads((m) => ({ ...m, [id]: r })) });
   const sources = visible.data?.sources ?? [];
@@ -123,7 +137,7 @@ export function ReportExternalSourcesPanel() {
             <button type="button" className="btn btn-primary" disabled={save.isPending || !form.reason} onClick={doSave} data-testid="rc-external-save">
               {t('reportExternal.save')}
             </button>
-            <button type="button" className="btn" onClick={() => setForm(blank)}>{t('reportExternal.new')}</button>
+            <button type="button" className="btn" onClick={() => { setForm(blank); setBaseline(blank); }}>{t('reportExternal.new')}</button>
           </div>
           {(save.isError || test.isError || remove.isError) && (
             <p className="text-lateInk" role="alert">{t('reportExternal.failed')}</p>

@@ -43,7 +43,6 @@ const EXCLUDED: Record<string, string> = {
   'pages/settings/SettingsRegistry.tsx': 'the edit state is typed into a FormDialog, which guards its own typed input; the search and scope fields are view state',
   'pages/settings/ScopedSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input; nothing else is drafted on the page (the scope tab and owner field are view state)',
   'components/PmoExportDialog.tsx': 'the options draft lives inside a FormDialog, which guards its own typed input; the site-package format is a radio selection and the started job is server state; nothing typed is lost when the dialog closes',
-  'components/ReportExternalSourcesPanel.tsx': 'the source form is a short settings panel draft with explicit Save and Cancel buttons; the sealed secret is never shown and nothing typed is long-lived',
   'components/ReportAskPanel.tsx': 'the draft state only holds the server-held Ask draft reference, version and returned definition; rounds are explicit sends and nothing typed is edited locally',
 };
 const DRAFT = /const \[(draft|form|dirty|edit|editing)[A-Za-z]*, set/;
