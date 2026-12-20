@@ -2712,6 +2712,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/plc/automation/event/preview'],
   ['post', '/pmo/plc/automation/plan'],
   ['post', '/pmo/plc/automation/trigger/plan'],
+  ['post', '/pmo/plc/project-copy/approve'],
   ['post', '/pmo/plc/project-copy/preview'],
   ['post', '/pmo/plc/relations/plan'],
   ['post', '/pmo/plc/template/preview'],

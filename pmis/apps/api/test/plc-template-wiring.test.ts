@@ -157,6 +157,7 @@ describe('plc template wiring: project copy preview', () => {
     ];
     const r = plcProjectCopyPreview(copyInput({ siteHub: { lists, definitionVersion: 7 } }));
     expect(r.frozenAtSubmit.siteHub?.definition_version).toBe(7);
+    expect(r.frozenAtSubmit.siteHub?.fingerprint).toMatch(/^[0-9a-f]{64}$/);
     expect(r.frozenAtSubmit.siteHub?.lists[1]).toMatchObject({ register_key: 'procurement', stage_code: 'execution_integration' });
     lists[1]!.field_codes!.push('later_edit');
     const newer = plcProjectCopyPreview(copyInput({
@@ -165,6 +166,11 @@ describe('plc template wiring: project copy preview', () => {
     expect(newer.frozenAtSubmit.siteHub?.definition_version).toBe(8);
     expect(r.frozenAtSubmit.siteHub?.definition_version).toBe(7);
     expect(r.frozenAtSubmit.siteHub?.lists[1]?.field_codes).toEqual(['scope']);
+    expect(newer.frozenAtSubmit.siteHub?.fingerprint).not.toBe(r.frozenAtSubmit.siteHub?.fingerprint);
+    // a stage that is not a stage of this copy is refused, never pinned
+    expect(() => plcProjectCopyPreview(copyInput({
+      siteHub: { lists: [{ key: 'cw', en: 'CW', ar: 'الأعمال المدنية', stage_code: 'no_such_stage' }], definitionVersion: 7 },
+    }))).toThrow(/not a stage of this project copy/);
   });
 
   it('PLC-010 a draft template is never selectable for a project', () => {

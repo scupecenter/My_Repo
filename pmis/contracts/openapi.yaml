@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.9984
+  version: 0.15.12416
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
     - 0.15.9984 (2026-12-19): PDF reading for the AI document reader (migrations 9733 + 9984 late binding, mirrors `db/sql/9733_ai_doc_pdf_feature.sql` and `db/sql/9984_ai_doc_pdf_late_binding.sql`; specs `docs/spec/ai-foundation.md` and `docs/spec/ai-answer-citations.md`). `POST /ai/doc-reading` also takes `application/pdf` (same 10 MB cap, `content_base64` up to 14,000,000 characters): up to 50 pages, pages with text sent as text and scanned pages as images through the same vision path, and the answer cites file and page. New switch `doc_pdf` in `ai.config.features` (default off; works only with `doc_reading` on and the mode not off). 9733 widens the feature lists and 9984 re-applies the union after the later definers (9735/9937/9970) so a fresh install keeps `doc_pdf`; no table, grant or permission change. Every call is an `ai_calls` row with feature `doc_pdf`.
     - 0.15.12413 (2026-12-19, PMO cycle dashboard): one PMO dashboard with a tab per hub on `GET /pmo/dashboards/hubs` (`PmoHubDashboard`, migration 12413): Financial Hub, Car Dispatcher Hub and requests/assignment letters, every card a live reading of the funding tables and the car_dispatcher/financial_advances registers, each card linking to its filtered list. No hand-written numbers; advance amounts follow the register visibility rule.
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
@@ -32330,6 +32331,41 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc/project-copy/approve:
+    post:
+      operationId: approvePlcProjectCopy
+      summary: Approve the PLC project copy and store its pinned Site Hub definition (0.15.12416, carrier #1156).
+      description: The preview body plus reason. The Site Hub definition is read server-side from the live ui.features site_hub names with its version, pinned into the frozen copy and stored (definition, version, fingerprint) through plc_site_hub_pin_approve, which re-reads the definition and refuses a stale pin and a list stage_code that is not a stage of the approved copy. Needs admin.settings edit; the creator/submitter cannot approve; approval is not activation. Publishing a newer definition afterwards changes the live lists only.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [project_id, created_by, template, customisation, material_reasons, settings, submitted_by, submitted_at, reason]
+              properties:
+                project_id: {type: string, format: uuid}
+                created_by: {type: string, format: uuid}
+                template: {type: object, additionalProperties: true}
+                copy_stages: {type: array, items: {type: object, additionalProperties: true}}
+                customisation: {type: object, additionalProperties: true}
+                material_reasons: {type: object, additionalProperties: {type: string}}
+                settings: {type: array, items: {type: object, additionalProperties: true}}
+                submitted_by: {type: string, format: uuid}
+                submitted_at: {type: string}
+                migration: {type: object, additionalProperties: true}
+                scope_units: {type: array, items: {type: object, additionalProperties: true}}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The approved copy with its stored Site Hub pin (stored_pin and site_hub_pin); activated is false.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /pmo/plc/automation:
     get:
       operationId: getPlcAutomation
@@ -64329,12 +64365,12 @@ components:
         filtered: { type: integer, minimum: 0, description: 'Sites that match the filters.' }
         assignment_status: { type: string, enum: [none], description: 'Present only in the no-assignment zero state (Site Hub slice 1): the caller holds no active assignment (an ended or not-yet-started one does not count) and is not a System Admin, so total, filtered and rows are all zero and no rows query ran.' }
         site_hub_pin:
-          description: 'The project copy pinned Site Hub list definition (slice 1), when the rows are read in a pinned project perspective; null or absent reads the live definition. Publishing a newer definition never changes a pinned project.'
+          description: 'The project copy pinned Site Hub list definition (slice 1, stored at approval by 0.15.12416), when the rows are read in a pinned project perspective; null or absent reads the live definition. Publishing a newer definition never changes a pinned project.'
           type: ['object', 'null']
           additionalProperties: false
-          required: [definition_version, lists]
+          required: [definition_version, lists, fingerprint]
           properties:
-            definition_version: { type: integer, minimum: 1 }
+            definition_version: { type: integer, minimum: 0, description: 'The ui.features version the lists came from; 0 is the seeded definition.' }
             lists:
               type: array
               items:
@@ -64349,6 +64385,7 @@ components:
                   field_codes: { type: array, items: { type: string } }
                   stage_code: { type: string }
                   package_code: { type: string }
+            fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' }
         search: { $ref: '#/components/schemas/PastedSearch' }
         offset: { type: integer, minimum: 0 }
         limit: { type: integer, minimum: 1, maximum: 200 }

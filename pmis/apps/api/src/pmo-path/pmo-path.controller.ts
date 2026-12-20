@@ -251,6 +251,13 @@ export class PmoPathController {
     return this.svc.plcProjectCopyPreview(auth, body);
   }
 
+  /** Approval of the project copy: stores its pinned Site Hub definition (12416). */
+  @Post("plc/project-copy/approve")
+  @HttpCode(200)
+  async plcProjectCopyApprove(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.plcProjectCopyApprove(auth, body);
+  }
+
   /** PLC-079..PLC-105: the numbered trigger/automation reference (read-only). */
   @Get("plc/automation")
   async plcAutomation(@Auth() auth: AuthContext) {

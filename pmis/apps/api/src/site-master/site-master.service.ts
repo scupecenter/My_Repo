@@ -82,6 +82,16 @@ export class SiteMasterService {
     // Project perspective (slice 2b): project_id names one authorized project (404 outside membership, 422 malformed);
     // absent is the authorized general perspective. The scope enters `base` below, before both counters.
     const scope = await this.access.projectScope(auth, projectIdParam(q));
+    // The stored Site Hub pin of the project perspective (migration 12416): filled from the
+    // pin approved into the project copy, so the Hub reads the project's own lists and a
+    // newer published definition changes the live lists only. The project scope above has
+    // already refused a project outside membership (404), and the read door checks again.
+    let siteHubPin: SiteMasterRowsDto['site_hub_pin'];
+    if (scope.mode === 'project') {
+      const pinRows = await this.db.tx.$queryRaw<{ j: { site_hub_pin?: SiteMasterRowsDto['site_hub_pin'] } | null }[]>(Prisma.sql`
+        SELECT plc_site_hub_pin_json(${scope.projectIds[0]}::uuid) AS j`);
+      siteHubPin = pinRows[0]?.j?.site_hub_pin ?? null;
+    }
     const offset = intParam(q, 'offset', 0, 1_000_000, 0);
     const limit = intParam(q, 'limit', 1, 200, 50);
     const dir = oneOf(q, 'dir', ['asc', 'desc'], 'asc');
@@ -313,6 +323,7 @@ export class SiteMasterService {
       total: c.total,
       filtered: c.filtered,
       ...(pasted ? { search: pasted } : {}),
+      ...(scope.mode === 'project' ? { site_hub_pin: siteHubPin ?? null } : {}),
       offset,
       limit,
       rows: page.map((r, i) => {
@@ -554,8 +565,8 @@ export interface SiteMasterRowsDto {
   filtered: number;
   /** 'none' only in the no-assignment zero state: total/filtered/rows are all zero, no rows query ran. */
   assignment_status?: 'none';
-  /** The project copy's pinned Site Hub definition, when the rows are read in a pinned project perspective. */
-  site_hub_pin?: { definition_version: number; lists: { key: string; en: string; ar: string; register_key?: string; field_codes?: string[]; stage_code?: string; package_code?: string }[] } | null;
+  /** The project copy's pinned Site Hub definition (migration 12416), filled in the project perspective from the pin stored at PLC approval; null reads the live definition. */
+  site_hub_pin?: { definition_version: number; lists: { key: string; en: string; ar: string; register_key?: string; field_codes?: string[]; stage_code?: string; package_code?: string }[]; fingerprint: string } | null;
   search?: PastedSearchDto;
   offset: number;
   limit: number;

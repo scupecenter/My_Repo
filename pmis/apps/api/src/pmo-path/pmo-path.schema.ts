@@ -282,6 +282,11 @@ export const plcProjectCopyPreviewSchema = z.object({
   }).strict()).max(256).optional(),
 }).strict();
 
+/** Approval of the PLC project copy (migration 12416): the preview body plus the approval reason. The Site Hub definition is never in the body: the server reads the live ui.features site_hub names, pins them into the copy and stores the pin; the approver is the signed-in actor, never a body field. */
+export const plcProjectCopyApproveSchema = plcProjectCopyPreviewSchema.extend({
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
+
 /* PLC-079..PLC-105 trigger/automation plans (carrier #3916).
    Compute-only bodies: no scope, permission, tenant or user-right
    field is accepted, so none can be forged; the caller right is

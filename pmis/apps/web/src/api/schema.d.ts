@@ -23497,6 +23497,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/plc/project-copy/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approve the PLC project copy and store its pinned Site Hub definition (0.15.12416, carrier #1156).
+         * @description The preview body plus reason. The Site Hub definition is read server-side from the live ui.features site_hub names with its version, pinned into the frozen copy and stored (definition, version, fingerprint) through plc_site_hub_pin_approve, which re-reads the definition and refuses a stale pin and a list stage_code that is not a stage of the approved copy. Needs admin.settings edit; the creator/submitter cannot approve; approval is not activation. Publishing a newer definition afterwards changes the live lists only.
+         */
+        get?: never;
+        put?: never;
+        post: operations["approvePlcProjectCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/plc/automation": {
         parameters: {
             query?: never;
@@ -46554,8 +46574,9 @@ export interface components {
             filtered: number;
             /** @description Present only in the no-assignment zero state (Site Hub slice 1): the caller holds no active assignment (an ended or not-yet-started one does not count) and is not a System Admin, so total, filtered and rows are all zero and no rows query ran. */
             assignment_status?: "none";
-            /** @description The project copy pinned Site Hub list definition (slice 1), when the rows are read in a pinned project perspective; null or absent reads the live definition. Publishing a newer definition never changes a pinned project. */
+            /** @description The project copy pinned Site Hub list definition (slice 1, stored at approval by 0.15.12416), when the rows are read in a pinned project perspective; null or absent reads the live definition. Publishing a newer definition never changes a pinned project. */
             site_hub_pin?: {
+                /** @description The ui.features version the lists came from; 0 is the seeded definition. */
                 definition_version: number;
                 lists: {
                     key: string;
@@ -46566,6 +46587,7 @@ export interface components {
                     stage_code?: string;
                     package_code?: string;
                 }[];
+                fingerprint: string;
             } | null;
             search?: components["schemas"]["PastedSearch"];
             offset: number;
@@ -113307,6 +113329,65 @@ export interface operations {
         };
         responses: {
             /** @description The project-copy preview with diff and frozen snapshot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    approvePlcProjectCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    project_id: string;
+                    /** Format: uuid */
+                    created_by: string;
+                    template: {
+                        [key: string]: unknown;
+                    };
+                    copy_stages?: {
+                        [key: string]: unknown;
+                    }[];
+                    customisation: {
+                        [key: string]: unknown;
+                    };
+                    material_reasons: {
+                        [key: string]: string;
+                    };
+                    settings: {
+                        [key: string]: unknown;
+                    }[];
+                    /** Format: uuid */
+                    submitted_by: string;
+                    submitted_at: string;
+                    migration?: {
+                        [key: string]: unknown;
+                    };
+                    scope_units?: {
+                        [key: string]: unknown;
+                    }[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The approved copy with its stored Site Hub pin (stored_pin and site_hub_pin); activated is false. */
             200: {
                 headers: {
                     [name: string]: unknown;

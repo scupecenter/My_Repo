@@ -374,13 +374,20 @@ const SITE_HUB_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$/;
  * only a new submit/approval on a newer definition version replaces the pin. A stage identifier must name a
  * stage of this copy, so a list can never bind to another project's stage.
  */
+export interface PlcSiteHubPin {
+  definition_version: number;
+  lists: PlcSiteHubList[];
+  fingerprint: string;
+}
+
 export function pinPlcSiteHubLists(input: {
   copy: PlcProjectCopy;
   lists: PlcSiteHubList[];
   definitionVersion: number;
-}): { definition_version: number; lists: PlcSiteHubList[] } {
-  if (!Number.isInteger(input.definitionVersion) || input.definitionVersion < 1) {
-    fail('site hub definition version is a positive version number');
+}): PlcSiteHubPin {
+  // 0 is the seeded definition never saved by an admin; it pins like any saved version.
+  if (!Number.isInteger(input.definitionVersion) || input.definitionVersion < 0) {
+    fail('site hub definition version is a version number (0 is the seeded definition)');
   }
   const stages = new Set(input.copy.stages.map((s) => s.code));
   const seen = new Set<string>();
@@ -396,7 +403,11 @@ export function pinPlcSiteHubLists(input: {
     if (l.package_code !== undefined && !SITE_HUB_ID.test(l.package_code)) fail(`site hub list ${l.key} package_code is a WBS package code`);
     return { ...l, ...(l.field_codes ? { field_codes: [...l.field_codes] } : {}) };
   });
-  return { definition_version: input.definitionVersion, lists };
+  return {
+    definition_version: input.definitionVersion,
+    lists,
+    fingerprint: plcFingerprint({ definition_version: input.definitionVersion, lists }),
+  };
 }
 
 export interface PlcSubmitSnapshot {
@@ -406,7 +417,7 @@ export interface PlcSubmitSnapshot {
   /** Resolved policy frozen at submit; it governs the decision. */
   policy: Record<string, PlcResolvedSetting>;
   /** Site Hub list definition pinned at submit; approval keeps exactly this copy. */
-  siteHub?: { definition_version: number; lists: PlcSiteHubList[] };
+  siteHub?: PlcSiteHubPin;
   submittedBy: string;
   submittedAt: string;
 }
@@ -448,7 +459,7 @@ export function submitPlcCopy(input: {
     fingerprint: plcFingerprint({
       copy: input.copy.fingerprint,
       policy: Object.fromEntries(Object.entries(policy).map(([k, v]) => [k, v.value])),
-      ...(siteHub ? { siteHub } : {}),
+      ...(siteHub ? { siteHub: siteHub.fingerprint } : {}),
     }),
     policy,
     ...(siteHub ? { siteHub } : {}),
