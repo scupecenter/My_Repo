@@ -43237,10 +43237,86 @@ export type webhooks = Record<string, never>;
         patch?: never;
         trace?: never;
     };
-    "/settings/backup/archiving/{domain}
-    "/settings/backup/archiving/{domain}
-    "/settings/backup/archiving/{domain}
-    "/settings/backup/archiving/{domain}
+    "/settings/backup/archiving/{domain}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change one archiving policy
+         * @description 0.15.12431. `admin.settings` edit; a reason and If-Match are required; audited `archive_policy_save`. Retention floors: notifications 30, mail 7, audit 365 days. `schedule_enabled` with `schedule_hour` makes the system run the policy once a day at or after that hour.
+         */
+        put: operations["setArchivePolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/archiving/{domain}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset one archiving policy to its disabled default
+         * @description 0.15.12430. `admin.settings` edit; a reason and If-Match are required; audited `archive_policy_reset`.
+         */
+        post: operations["resetArchivePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/archiving/{domain}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run one archiving policy now
+         * @description 0.15.12430. `admin.settings` edit; a reason is required. Archives first when the policy says so, then deletes read notifications or terminal mail (at most 5000 rows); the audit domain copies into the audit archive only. A legal hold or a disabled policy refuses.
+         */
+        post: operations["runArchivePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/archiving/{domain}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry-run one archiving policy
+         * @description 0.15.12430. `admin.settings` edit. Counts the rows due under the saved policy; nothing is changed.
+         */
+        post: operations["testArchivePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/storage": {
         parameters: {
             query?: never;
@@ -43317,8 +43393,38 @@ export type webhooks = Record<string, never>;
         patch?: never;
         trace?: never;
     };
-    "/settings/storage-driver/requests/{id}
-    "/settings/storage-driver/requests/{id}
+    "/settings/storage-driver/requests/{id}/mark-applied": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["markStorageDriverRequestApplied"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/storage-driver/requests/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdrawStorageDriverRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/storage-protection": {
         parameters: {
             query?: never;
@@ -43335,7 +43441,22 @@ export type webhooks = Record<string, never>;
         patch?: never;
         trace?: never;
     };
-    "/files/{file_id}
+    "/files/{file_id}/download-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createDownloadLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files/download": {
         parameters: {
             query?: never;
