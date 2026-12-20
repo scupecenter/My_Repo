@@ -29,3 +29,35 @@ DO $$ BEGIN
       FOREIGN KEY (project_id) REFERENCES public.projects (id) ON DELETE SET NULL;
   END IF;
 END $$;
+
+-- Data-reset delete order for the PMO cycle tables (12526/12527): 12527 classified them in
+-- data_reset_plan(), but data_reset_core also needs each delete table in its foreign-key delete
+-- order (children before parents, before the baseline rows anchor 9927 uses), and the reset role
+-- needs SELECT/DELETE on them. Without this the coverage guard refuses every reset
+-- ("tables without a place in the delete order of data_reset_core"). Patched in place here, after
+-- every later-sorting data-reset redefinition; idempotent.
+DO $$
+DECLARE r record; def text; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''pmo_request_escalations''' IN def) > 0 THEN
+      found := true;
+    ELSIF position('''baseline_entries'', ''baseline_versions'',' IN def) > 0 THEN
+      def := replace(def, '''baseline_entries'', ''baseline_versions'',',
+        '''pmo_request_escalations'', ''pmo_request_events'', ''pmo_assignment_drafts'', ''pmo_requests'', ''daily_plan_row_needs'', ''baseline_entries'', ''baseline_versions'',');
+      EXECUTE def;
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN
+    RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found';
+  END IF;
+END $$;
+
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, DELETE ON public.pmo_request_escalations, public.pmo_request_events,
+      public.pmo_assignment_drafts, public.pmo_requests, public.daily_plan_row_needs TO pmis_reset_owner;
+  END IF;
+END $$;
