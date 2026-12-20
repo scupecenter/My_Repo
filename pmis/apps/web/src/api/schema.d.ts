@@ -2589,7 +2589,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Test the Teams Graph connection (recorded) */
+        /**
+         * Test the Teams Graph connection (recorded)
+         * @description 0.15.99986. System Admin. Completeness, OAuth token, organizer and channel checks; every result is recorded.
+         */
         post: operations["teamsTestConnection"];
         delete?: never;
         options?: never;
@@ -2606,7 +2609,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Dispatch queued Teams events and automatic meetings */
+        /**
+         * Dispatch queued Teams events and automatic meetings
+         * @description 0.15.99986. System Admin. Sends queued trigger messages and creates queued automatic meetings.
+         */
         post: operations["teamsDispatch"];
         delete?: never;
         options?: never;
@@ -2621,10 +2627,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The Teams link of a Connect meeting */
+        /**
+         * The Teams link of a Connect meeting
+         * @description 0.15.99986. Participant or System Admin. Join link, recording, transcript, attendance and status.
+         */
         get: operations["teamsMeetingLink"];
         put?: never;
-        post: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2640,7 +2649,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create the Teams meeting for a Connect meeting (idempotent) */
+        /**
+         * Create the Teams meeting for a Connect meeting (idempotent)
+         * @description 0.15.99986. Organizer or System Admin. Invitees come from the meeting participants.
+         */
         post: operations["teamsMeetingCreate"];
         delete?: never;
         options?: never;
@@ -2657,7 +2669,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Push meeting changes to the Teams event */
+        /**
+         * Push meeting changes to the Teams event
+         * @description 0.15.99986. Organizer or System Admin.
+         */
         post: operations["teamsMeetingUpdate"];
         delete?: never;
         options?: never;
@@ -2674,7 +2689,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel the Teams event */
+        /**
+         * Cancel the Teams event
+         * @description 0.15.99986. Organizer or System Admin.
+         */
         post: operations["teamsMeetingCancel"];
         delete?: never;
         options?: never;
@@ -2691,7 +2709,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sync recording, transcript and attendance from Graph */
+        /**
+         * Sync recording, transcript and attendance from Graph
+         * @description 0.15.99986. Organizer or System Admin.
+         */
         post: operations["teamsMeetingSync"];
         delete?: never;
         options?: never;
@@ -81393,7 +81414,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published" | "meeting_created" | "meeting_cancelled" | "meeting_decision" | "minutes_ready" | "recording_ready" | "transcript_ready";
+                    event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published";
                     /** @enum {string} */
                     entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document";
                     local_id?: string;
@@ -81510,7 +81531,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: { id: string };
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -81535,7 +81558,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: { id: string };
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -81566,7 +81591,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: { id: string };
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -81597,7 +81624,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: { id: string };
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -81628,7 +81657,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: { id: string };
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
