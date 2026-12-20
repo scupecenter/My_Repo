@@ -542,7 +542,7 @@ export function votingBlockedError(
 /** Bridge settings that would contradict the contract are refused, never
  * silently applied: a required meeting, a wider external payload, an unknown
  * provider, or an out-of-range duration/retry window. */
-export function connectBridgeErrors(b: Partial<ConnectBridgeSettings> & Record<string, unknown>): string[] {
+export function connectBridgeErrors(b: Record<string, unknown>): string[] {
   const errors: string[] = [];
   if (b.meeting_required === true) errors.push("meeting_must_stay_optional");
   if (b.alert_payload !== undefined && b.alert_payload !== "alert_link_only") errors.push("alert_payload_must_be_alert_link_only");
@@ -637,7 +637,8 @@ export function decisionReference(decisionId: string): string {
 }
 export function parseDecisionReference(ref: string): string | null {
   const m = /^SC-([0-9a-f-]{36})$/i.exec((ref ?? "").trim());
-  return m && UUID_RE.test(m[1]) ? m[1].toLowerCase() : null;
+  const id = m?.[1];
+  return id && UUID_RE.test(id) ? id.toLowerCase() : null;
 }
 /** Conditions become exactly one task each: the effect key is the dedupe door. */
 export function conditionTaskKeys(decisionId: string, conditionCount: number): string[] {

@@ -177,9 +177,9 @@ describe("steering completion: delegation, settings, deadline, effects", () => {
       { layer: "project", config: { quorum_pct: 10 }, is_exception: true, expires_at: "2020-01-01T00:00:00Z" },
     ], "2026-12-17T00:00:00Z");
     expect(values.quorum_pct).toBe(90);
-    expect(sources.quorum_pct.layer).toBe("role");
+    expect(sources.quorum_pct?.layer).toBe("role");
     expect(values.reminder_days_before).toBe(5);
-    expect(sources.reminder_days_before.layer).toBe("party");
+    expect(sources.reminder_days_before?.layer).toBe("party");
     const parent = resolveSteeringSettings([]);
     expect(loosenedKeys(parent, { quorum_pct: 25 })).toContain("quorum_pct");
     expect(loosenedKeys(parent, { quorum_pct: 75 })).toEqual([]);
