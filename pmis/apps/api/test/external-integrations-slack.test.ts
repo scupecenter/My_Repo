@@ -13,6 +13,8 @@ beforeAll(async () => {
   db = await superDb();
 });
 afterAll(async () => {
+  // Leave the kind off: other suites assert off-by-default on the shared test database.
+  await db.query("UPDATE ext_integration_settings SET enabled = false WHERE kind = 'slack'").catch(() => undefined);
   await app.close();
   await db.end();
 });
@@ -105,3 +107,4 @@ describe('channel chat integration (9986)', () => {
     expect(inbound[0]?.status).toBe('processed');
   });
 });
+

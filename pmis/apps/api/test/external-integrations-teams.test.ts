@@ -31,6 +31,8 @@ beforeAll(async () => {
   db = await superDb();
 });
 afterAll(async () => {
+  // Leave the kind off: other suites assert off-by-default on the shared test database.
+  await db.query("UPDATE ext_integration_settings SET enabled = false WHERE kind = 'teams'").catch(() => undefined);
   await app.close();
   await db.end();
 });
@@ -319,3 +321,4 @@ describe('team chat integration (9619)', () => {
     expect(teamsGraphMissing(full, {})).toEqual(['client_secret']);
   });
 });
+

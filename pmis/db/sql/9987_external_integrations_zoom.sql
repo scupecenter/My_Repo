@@ -521,11 +521,11 @@ END $$;
 -- crashed worker never strands a meeting or a decision.
 CREATE OR REPLACE FUNCTION public.zoom_queue_claim(p_limit integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE items jsonb;
 BEGIN
   PERFORM public.ext_require_enabled('zoom');
   PERFORM public.zoom_require_write_or_job();
-  RETURN jsonb_build_object('items', COALESCE((
-    WITH picked AS (
+  WITH picked AS (
       SELECT id FROM public.zoom_sync_queue
        WHERE (status = 'queued' AND (next_attempt_at IS NULL OR next_attempt_at <= now()))
           OR (status = 'processing' AND claimed_at < now() - interval '15 minutes')
@@ -542,7 +542,9 @@ BEGIN
         'payload', c.payload, 'status', c.status, 'dedup_key', c.dedup_key,
         'attempts', c.attempts, 'created_at', c.created_at)
         ORDER BY c.created_at)
-      FROM claimed c), '[]'::jsonb));
+      INTO items
+      FROM claimed c;
+  RETURN jsonb_build_object('items', COALESCE(items, '[]'::jsonb));
 END $$;
 
 CREATE OR REPLACE FUNCTION public.zoom_queue_mark(p_id uuid, p_status text, p_note text) RETURNS jsonb
@@ -864,3 +866,4 @@ VALUES ('external_integrations_zoom_applied', 'workflow', NULL,
           'tables', jsonb_build_array('zoom_meetings', 'zoom_invites', 'zoom_artifacts', 'zoom_attendance',
             'zoom_events', 'zoom_sync_queue', 'zoom_decision_links', 'zoom_oauth_tokens', 'zoom_oauth_states')),
         'External integration kind zoom (migration 9987).');
+

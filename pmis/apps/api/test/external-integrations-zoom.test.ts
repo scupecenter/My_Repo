@@ -80,6 +80,8 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => {
+  // Leave the kind off: other suites assert off-by-default on the shared test database.
+  await db.query("UPDATE ext_integration_settings SET enabled = false WHERE kind = 'zoom'").catch(() => undefined);
   vi.unstubAllGlobals();
   await app.close();
   await db.end();
@@ -492,3 +494,4 @@ describe('zoom integration (9987)', () => {
     })).status).toBe(403);
   });
 });
+
