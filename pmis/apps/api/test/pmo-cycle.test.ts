@@ -380,10 +380,10 @@ it('rejection returns to the planner without freezing; regeneration opens exactl
     const civilReqs = list.filter((r) => r.site_id === civilSite);
     const teReqs = list.filter((r) => r.site_id === teSite);
     expect(civilReqs.map((r) => r.kind)).toEqual(['assignment']);
-    expect(civilReqs[0].discipline).toBe('civil');
-    expect(civilReqs[0].visit_reason).toBe('inspection');
+    expect((civilReqs[0] as J).discipline).toBe('civil');
+    expect((civilReqs[0] as J).visit_reason).toBe('inspection');
     expect(teReqs.map((r) => r.kind)).toEqual(['vehicle']);
-    expect(teReqs[0].discipline).toBe('te');
+    expect((teReqs[0] as J).discipline).toBe('te');
     expect([...civilReqs, ...teReqs].some((r) => r.kind === 'advance')).toBe(false);
     // close the Civil assignment through draft -> PMO approve/issue/seal -> close
     const asg = civilReqs[0] as J;
