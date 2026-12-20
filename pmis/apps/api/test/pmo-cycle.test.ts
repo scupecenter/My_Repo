@@ -93,7 +93,7 @@ describe('the PMO cycle over the Daily Plan (12527)', () => {
     expect(needs.status).toBe(200);
     expect(needs.body.project_id).toBe(projectId);
     const gen = await approver.api.call('post', `/daily-plans/${DATE}/regions/${REGION}/generate-requests`, {});
-    expect(gen.status).toBe(200);
+    expect(gen.status, JSON.stringify(gen.body)).toBe(200);
     expect(gen.body.generated).toBe(3);
     const again = await approver.api.call('post', `/daily-plans/${DATE}/regions/${REGION}/generate-requests`, {});
     expect(again.body.generated).toBe(0);
@@ -391,7 +391,7 @@ it('rejection returns to the planner without freezing; regeneration opens exactl
         engineer_user_ids: [engineer.user.id], from_date: DAY2, to_date: DAY2 });
     expect(te.status).toBe(200);
     const gen = await approver.api.call('post', `/daily-plans/${DAY2}/regions/${REGION}/generate-requests`, {});
-    expect(gen.status).toBe(200);
+    expect(gen.status, JSON.stringify(gen.body)).toBe(200);
     expect(gen.body.generated).toBe(2); // exactly the declared needs, nothing invented
     const list = (await pmo.api.call('get', '/pmo-requests')).body as J[];
     const civilReqs = list.filter((r) => r.site_id === civilSite);
