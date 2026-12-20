@@ -23,9 +23,12 @@ ALTER TABLE archive_retention_policies
   ADD COLUMN IF NOT EXISTS schedule_hour integer NOT NULL DEFAULT 3
     CHECK (schedule_hour BETWEEN 0 AND 23);
 
+-- plpgsql for the same fresh-order reason as 12430: audit_log_archive (1844) does not exist
+-- yet when this file applies on an empty database.
 CREATE OR REPLACE FUNCTION archive_policy_json(p_domain text) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('domain', t.domain, 'enabled', t.enabled,
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  RETURN (SELECT jsonb_build_object('domain', t.domain, 'enabled', t.enabled,
     'retention_days', t.retention_days, 'archive_before_delete', t.archive_before_delete,
     'legal_hold', t.legal_hold, 'schedule_enabled', t.schedule_enabled,
     'schedule_hour', t.schedule_hour, 'version', t.version, 'updated_at', t.updated_at,
@@ -33,8 +36,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'archived_total', CASE WHEN t.domain = 'audit'
       THEN (SELECT count(*) FROM public.audit_log_archive)
       ELSE (SELECT count(*) FROM public.archive_records r WHERE r.domain = t.domain) END)
-  FROM public.archive_retention_policies t WHERE t.domain = p_domain
-$$;
+  FROM public.archive_retention_policies t WHERE t.domain = p_domain);
+END $$;
 
 -- The one archiving core both entry gates share. Internal only: EXECUTE is granted to
 -- pmis_definer alone below, so no application role can call it directly; the manual

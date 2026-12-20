@@ -47,17 +47,21 @@ CREATE POLICY rls_definer ON archive_retention_policies TO pmis_definer, pmis_re
 DROP POLICY IF EXISTS rls_definer ON archive_records;
 CREATE POLICY rls_definer ON archive_records TO pmis_definer, pmis_reset_owner USING (true) WITH CHECK (true);
 
+-- plpgsql, not sql: on a fresh database the migrations apply in lexicographic order, so this
+-- file runs before 1844 creates audit_log_archive; a sql body is validated at creation and
+-- would fail there, while the plpgsql body resolves when first called, after every migration.
 CREATE OR REPLACE FUNCTION archive_policy_json(p_domain text) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('domain', t.domain, 'enabled', t.enabled,
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  RETURN (SELECT jsonb_build_object('domain', t.domain, 'enabled', t.enabled,
     'retention_days', t.retention_days, 'archive_before_delete', t.archive_before_delete,
     'legal_hold', t.legal_hold, 'version', t.version, 'updated_at', t.updated_at,
     'updated_by', t.updated_by, 'last_run', t.last_run,
     'archived_total', CASE WHEN t.domain = 'audit'
       THEN (SELECT count(*) FROM public.audit_log_archive)
       ELSE (SELECT count(*) FROM public.archive_records r WHERE r.domain = t.domain) END)
-  FROM public.archive_retention_policies t WHERE t.domain = p_domain
-$$;
+  FROM public.archive_retention_policies t WHERE t.domain = p_domain);
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_archive_policies() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -243,8 +247,13 @@ BEGIN
   GRANT SELECT, INSERT, UPDATE ON archive_retention_policies TO pmis_definer;
   GRANT SELECT, INSERT ON archive_records TO pmis_definer;
   GRANT SELECT, DELETE ON public.notifications TO pmis_definer;
-  GRANT SELECT ON public.mail_outbox, public.audit_log, public.audit_log_archive TO pmis_definer;
-  GRANT INSERT ON public.audit_log_archive TO pmis_definer;
+  GRANT SELECT ON public.mail_outbox, public.audit_log TO pmis_definer;
+  -- audit_log_archive is created by 1844, which sorts after this file on a fresh database and
+  -- itself grants SELECT, INSERT on it to pmis_definer; grant here too when it already exists
+  -- (an upgraded database), and never fail the fresh order on its absence.
+  IF to_regclass('public.audit_log_archive') IS NOT NULL THEN
+    GRANT SELECT, INSERT ON public.audit_log_archive TO pmis_definer;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION admin_archive_policies(),
       admin_save_archive_policy(text, boolean, integer, boolean, boolean, text, integer),
