@@ -86,10 +86,14 @@ export const GECOL = { pr_no: 'GP-1', request_date: '2026-01-05' };
 export const HLC = { link_received_date: '2026-01-05', fiber_status: 'Exchange' };
 export const HLC_PR = { scope: 'HLC', delivery: 'Outsourced', pr_no: 'HPR-1', pr_date: '2026-01-05', hlc_approval_date: '2026-01-12', order_status: 'Open' };
 export const PERMIT_CW = { permit_type: 'Access - CW', status: 'Approved', valid_from: '2025-12-01', valid_to: '2034-12-31' };
+/** Migration 12610: risks and change control carry the mandatory PMO linkage on every record. */
+export const PMO_LINKAGE_RISKS_CHANGE = { project_ref: 'P1', plan_item_ref: 'PLAN-1', pmo_request_ref: 'REQ-1', responsible_user: '00000000-0000-4000-8000-000000000001', due_date: '2027-01-01' };
 
 /** Creates a record as the team's entry holder and returns its body. */
 export async function createRec(t: Team, data: Record<string, unknown>, extra: Record<string, unknown> = {}): Promise<Record<string, any>> {
-  const res = await t.entry.api.call('post', recPath(t.key), { site_id: t.site.id, data, ...extra });
+  const full: Record<string, unknown> = t.key === 'risks' || t.key === 'change_control' ? { ...PMO_LINKAGE_RISKS_CHANGE, ...data } : { ...data };
+  if (full.responsible_user === '00000000-0000-4000-8000-000000000001') full.responsible_user = t.entry.user.id;
+  const res = await t.entry.api.call('post', recPath(t.key), { site_id: t.site.id, data: full, ...extra });
   if (res.status !== 201) throw new Error(`create failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body as Record<string, any>;
 }
