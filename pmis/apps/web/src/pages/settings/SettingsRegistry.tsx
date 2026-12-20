@@ -329,27 +329,29 @@ export function SettingsRegistry() {
         <span className="text-sm text-mute" data-testid="settings-registry-count">{t('setreg.count', { shown: items.length, total: q.data.items.length })}</span>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="border-b border-line bg-card2 text-mute">{(['key', 'description', 'changed', 'by', 'value'] as const).map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(`setreg.col_${c}`)}</th>)}</tr></thead>
-          <tbody data-testid="settings-registry-list">
+        <div role="table" aria-label={t('setreg.title')} className="w-full min-w-[720px] text-sm">
+          <div role="rowgroup">
+            <div role="row" className="grid grid-cols-[minmax(12rem,1.2fr)_2fr_1fr_1fr_1.5fr] border-b border-line bg-card2 text-mute">{(['key', 'description', 'changed', 'by', 'value'] as const).map((c) => <div key={c} role="columnheader" className="px-3 py-2 text-start font-semibold">{t(`setreg.col_${c}`)}</div>)}</div>
+          </div>
+          <div role="rowgroup" data-testid="settings-registry-list">
             {items.map((i) => {
               const shown = open.has(i.key);
               const raw = i.value ?? ''; const v = raw.length > SHORT ? `${raw.slice(0, SHORT)}…` : raw;
               return (
-                <tr key={i.key} className="border-b border-line align-top" data-testid={`settings-registry-${i.key}`}>
-                  <td className="mono px-3 py-2" dir="ltr">{i.key}</td>
-                  <td className="px-3 py-2">{i.description ?? <span className="text-mute">-</span>}</td>
-                  <td className="px-3 py-2">{i.updated_at ? fmtDateTime(i.updated_at, i18n.language === 'ar' ? 'ar' : 'en') : '-'}</td>
-                  <td className="px-3 py-2">{i.updated_by_name ?? '-'}</td>
-                  <td className="px-3 py-2">
+                <div role="row" key={i.key} className="grid grid-cols-[minmax(12rem,1.2fr)_2fr_1fr_1fr_1.5fr] items-start border-b border-line" data-testid={`settings-registry-${i.key}`}>
+                  <div role="cell" className="mono px-3 py-2" dir="ltr">{i.key}</div>
+                  <div role="cell" className="px-3 py-2">{i.description ?? <span className="text-mute">-</span>}</div>
+                  <div role="cell" className="px-3 py-2">{i.updated_at ? fmtDateTime(i.updated_at, i18n.language === 'ar' ? 'ar' : 'en') : '-'}</div>
+                  <div role="cell" className="px-3 py-2">{i.updated_by_name ?? '-'}</div>
+                  <div role="cell" className="px-3 py-2">
                     <button type="button" className="btn px-2 py-0.5 text-xs" aria-expanded={shown} data-testid={`settings-registry-toggle-${i.key}`} onClick={() => toggle(i.key)}>{t(shown ? 'setreg.hide' : 'setreg.show')}</button>
                     {shown && <code className="mono ms-2 break-all" dir="ltr" data-testid={`settings-registry-value-${i.key}`}>{v}</code>}
-                  </td>
-                </tr>
+                  </div>
+                </div>
               );
             })}
-          </tbody>
-        </table>
+          </div>
+        </div>
         {!items.length && <p className="p-6 text-center text-mute" data-testid="settings-registry-empty">{t('setreg.empty')}</p>}
       </div>
     </section>
