@@ -64,6 +64,9 @@ describe('portfolio rollup (N-133)', () => {
     // 8 sites: 6 in region 1 (T5 cancelled counts nowhere) and 3 in region 5.
     expect(row!.sites).toBe(8);
     expect(row!.regions.map((r) => r.region_id)).toEqual([1, 5]);
+    // 9395 (P-03): nothing is left out for an all-regions caller.
+    expect(res.body.partial).toBe(false);
+    expect(res.body.excluded).toEqual({ sites: 0, regions: 0 });
     // owner/team/go-live ride the rollup row (9647 columns); unset stays null, never invented
     expect(row!.owner).toBeNull();
     expect(row!.team_code).toBeNull();
@@ -86,6 +89,9 @@ describe('portfolio rollup (N-133)', () => {
     expect(rows[0]!.regions.map((r) => r.region_id)).toEqual([1]);
     expect(rows[0]!.sites).toBe(5);
     expect(rows[0]!.progress).not.toBeNull();
+    // 9395 (P-03): the region-5 sites (3, one region) are counted as left out, by count only.
+    expect(res.body.partial).toBe(true);
+    expect(res.body.excluded).toEqual({ sites: 3, regions: 1 });
   });
 
   it('seeds program membership, lists only member projects and saves full settings off by default', async () => {
