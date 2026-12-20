@@ -356,38 +356,38 @@ END $$;
 CREATE OR REPLACE FUNCTION public.pmo_cycle_generate(p_plan uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb := public.pmo_cycle_cfg(); n public.daily_plan_row_needs%ROWTYPE; eng uuid; req public.pmo_requests%ROWTYPE;
-  trip text; rid uuid; made int := 0; ids jsonb := '[]'::jsonb; kind text; role_code text; named uuid;
+  trip text; rid uuid; made int := 0; ids jsonb := '[]'::jsonb; req_kind text; role_code text; named uuid;
 BEGIN
   IF NOT coalesce((cfg ->> 'enabled')::boolean, true) THEN RETURN jsonb_build_object('generated', 0, 'disabled', true); END IF;
   FOR n IN SELECT * FROM public.daily_plan_row_needs WHERE plan_id = p_plan AND status IN ('planned','generated') ORDER BY created_at LOOP
     trip := gen_random_uuid()::text;
-    FOREACH kind IN ARRAY ARRAY['vehicle','advance','assignment'] LOOP
-      CONTINUE WHEN (kind = 'vehicle' AND NOT n.need_vehicle) OR (kind = 'advance' AND NOT n.need_advance)
-                 OR (kind = 'assignment' AND NOT n.need_assignment);
-      role_code := cfg -> 'routing' ->> kind;
-      named := nullif(cfg -> 'assignees' ->> kind, '')::uuid;
-      FOR eng IN SELECT CASE WHEN kind = 'advance' THEN e ELSE NULL::uuid END
+    FOREACH req_kind IN ARRAY ARRAY['vehicle','advance','assignment'] LOOP
+      CONTINUE WHEN (req_kind = 'vehicle' AND NOT n.need_vehicle) OR (req_kind = 'advance' AND NOT n.need_advance)
+                 OR (req_kind = 'assignment' AND NOT n.need_assignment);
+      role_code := cfg -> 'routing' ->> req_kind;
+      named := nullif(cfg -> 'assignees' ->> req_kind, '')::uuid;
+      FOR eng IN SELECT CASE WHEN req_kind = 'advance' THEN e ELSE NULL::uuid END
                  FROM (SELECT unnest(CASE WHEN cardinality(n.engineer_user_ids) > 0 THEN n.engineer_user_ids ELSE ARRAY[NULL::uuid] END) AS e) z
-                 WHERE kind <> 'advance' OR e IS NOT NULL OR cardinality(n.engineer_user_ids) = 0 LOOP
+                 WHERE req_kind <> 'advance' OR e IS NOT NULL OR cardinality(n.engineer_user_ids) = 0 LOOP
         -- A rejected request returns to the planner and never freezes the plan: regenerating
         -- opens exactly one new attempt; an active (non-rejected) request is never duplicated.
         CONTINUE WHEN EXISTS (SELECT 1 FROM public.pmo_requests x
-                              WHERE x.need_id = n.id AND x.kind = kind
-                                AND x.engineer_user_id IS NOT DISTINCT FROM (CASE WHEN kind = 'advance' THEN eng END)
+                              WHERE x.need_id = n.id AND x.kind = req_kind
+                                AND x.engineer_user_id IS NOT DISTINCT FROM (CASE WHEN req_kind = 'advance' THEN eng END)
                                 AND x.state <> 'returned_for_gap');
         INSERT INTO public.pmo_requests (need_id, plan_id, region_id, site_id, project_id, discipline, kind, state,
             executor_position, executor_id, engineer_user_id, requester_id, amount, visit_reason, from_date, to_date, field_trip_ref,
             reason, source_key, plan_ref)
-        VALUES (n.id, n.plan_id, n.region_id, n.site_id, n.project_id, n.discipline, kind, 'in_preparation',
-            role_code, named, CASE WHEN kind = 'advance' THEN eng END, n.created_by,
-            CASE WHEN kind = 'advance' THEN n.advance_amount END, n.visit_reason, n.from_date, n.to_date, trip,
-            coalesce(nullif(btrim(n.note), ''), 'Plan need: ' || kind),
-            'plan:' || n.id::text || ':' || kind || ':' || coalesce(eng::text, '-')
-              || CASE WHEN EXISTS (SELECT 1 FROM public.pmo_requests x WHERE x.need_id = n.id AND x.kind = kind
-                                     AND x.engineer_user_id IS NOT DISTINCT FROM (CASE WHEN kind = 'advance' THEN eng END)
+        VALUES (n.id, n.plan_id, n.region_id, n.site_id, n.project_id, n.discipline, req_kind, 'in_preparation',
+            role_code, named, CASE WHEN req_kind = 'advance' THEN eng END, n.created_by,
+            CASE WHEN req_kind = 'advance' THEN n.advance_amount END, n.visit_reason, n.from_date, n.to_date, trip,
+            coalesce(nullif(btrim(n.note), ''), 'Plan need: ' || req_kind),
+            'plan:' || n.id::text || ':' || req_kind || ':' || coalesce(eng::text, '-')
+              || CASE WHEN EXISTS (SELECT 1 FROM public.pmo_requests x WHERE x.need_id = n.id AND x.kind = req_kind
+                                     AND x.engineer_user_id IS NOT DISTINCT FROM (CASE WHEN req_kind = 'advance' THEN eng END)
                                      AND x.state = 'returned_for_gap')
-                      THEN ':r' || (SELECT count(*) FROM public.pmo_requests x WHERE x.need_id = n.id AND x.kind = kind
-                                     AND x.engineer_user_id IS NOT DISTINCT FROM (CASE WHEN kind = 'advance' THEN eng END)
+                      THEN ':r' || (SELECT count(*) FROM public.pmo_requests x WHERE x.need_id = n.id AND x.kind = req_kind
+                                     AND x.engineer_user_id IS NOT DISTINCT FROM (CASE WHEN req_kind = 'advance' THEN eng END)
                                      AND x.state = 'returned_for_gap')::text
                       ELSE '' END, n.plan_id::text)
         ON CONFLICT (source_key) DO NOTHING
@@ -396,7 +396,7 @@ BEGIN
         made := made + 1; ids := ids || to_jsonb(req.id);
         PERFORM public.pmo_cycle_event(req.id, 'received_pmo', 'in_preparation', 'generated on plan approval and routed inside the PMO');
         -- the register draft of the vehicle / advance legs, linked to the request and the project
-        IF kind = 'vehicle' THEN
+        IF req_kind = 'vehicle' THEN
           rid := public.fa_new_draft('car_dispatcher', 'booking', n.site_id, n.region_id, jsonb_build_object(
             'field_trip_ref', trip, 'visit_reason', n.visit_reason, 'site_id', n.site_id::text,
             'engineer_user_id', n.engineer_user_ids[1], 'from_date', n.from_date::text, 'to_date', n.to_date::text,
@@ -404,7 +404,7 @@ BEGIN
             'A PMO vehicle request waits for you');
           UPDATE public.pmo_requests SET register_record_id = rid,
             register_entity_id = (SELECT entity_id FROM public.register_records WHERE id = rid) WHERE id = req.id;
-        ELSIF kind = 'advance' THEN
+        ELSIF req_kind = 'advance' THEN
           rid := public.fa_new_draft('financial_advances', 'advance', n.site_id, n.region_id, jsonb_build_object(
             'field_trip_ref', trip, 'visit_reason', n.visit_reason, 'advance_scope', 'individual',
             'custodian_user_id', eng, 'period_from', n.from_date::text, 'period_to', n.to_date::text,
@@ -422,9 +422,9 @@ BEGIN
         -- assignment covering this request's project; a holder scoped to another project, an
         -- expired assignment or an inactive user is never notified. The named assignee is
         -- notified only while still eligible for this project. Capped, deterministic order.
-        PERFORM public.pmo_cycle_notify(ua.user_id, 'pmo_request', 'A PMO ' || kind || ' request waits for you', req.id::text, n.region_id)
+        PERFORM public.pmo_cycle_notify(ua.user_id, 'pmo_request', 'A PMO ' || req_kind || ' request waits for you', req.id::text, n.region_id)
         FROM (SELECT DISTINCT ua2.user_id FROM public.user_role_assignments ua2
-              WHERE public.pmo_cycle_is_specialist_for(ua2.user_id, kind, n.project_id)
+              WHERE public.pmo_cycle_is_specialist_for(ua2.user_id, req_kind, n.project_id)
               ORDER BY ua2.user_id LIMIT 20) ua;
       END LOOP;
     END LOOP;
