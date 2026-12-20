@@ -31,7 +31,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'ste
   // 0.15.1661: the AI screen (one tab per feature); opens for anyone with the ai module view right
   { key: 'ai', to: '/ai', icon: 'message', group: 'ai' },
   { key: 'sites', to: '/sites', icon: 'site', group: 'site_register' },
-  { key: 'dismantle', to: '/registers/dismantle', icon: 'dismantle', group: 'site_register' },
+  // Dismantle has no entry here: it is a Site Hub sub-menu inside Projects (project execution, like CW), reached under Site 360°, never an independent register and never PMO.
   { key: 'procurement', to: '/registers/procurement', icon: 'procurement', group: 'registers' },
   { key: 'gecol', to: '/registers/gecol', icon: 'power', group: 'registers' },
   { key: 'hlc', to: '/registers/hlc', icon: 'fiber', group: 'registers' },

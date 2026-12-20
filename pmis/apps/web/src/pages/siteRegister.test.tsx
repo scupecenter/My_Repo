@@ -70,12 +70,14 @@ describe('Site Master: streams', () => {
     await waitFor(() => expect(Number(screen.getByTestId('sites-count').textContent?.match(/\d+/)?.[0])).toBe(before + na));
   });
 
-  it('an old ?stream=DISMANTLE link lands on the Dismantle register and fetches no site list for it', async () => {
+  it('an old ?stream=DISMANTLE link lands inside the Site Hub with the dismantle scope on and fetches no site list for it', async () => {
     await signIn('pm');
     const seen: (string | null)[] = [];
     server.events.on('request:start', ({ request }) => { const u = new URL(request.url); if (u.pathname.endsWith('/sites')) seen.push(u.searchParams.get('stream')); });
-    renderApp(<Routes><Route path="/sites" element={<Sites />} /><Route path="/registers/dismantle" element={<div data-testid="at-dismantle" />} /></Routes>, { route: '/sites?stream=DISMANTLE' });
-    expect(await screen.findByTestId('at-dismantle')).toBeInTheDocument();
+    // Dismantle is the seventh Site Hub sub-menu inside Project, not an independent register: the old stream address opens the Hub, scope dismantle on.
+    renderApp(<Routes><Route path="/sites" element={<Sites />} /></Routes>, { route: '/sites?stream=DISMANTLE' });
+    expect(await screen.findByTestId('site-hub')).toBeInTheDocument();
+    expect(screen.getByTestId('site-hub-scope-dismantle')).toHaveAttribute('aria-pressed', 'true');
     expect(seen).not.toContain('DISMANTLE');
   });
 
