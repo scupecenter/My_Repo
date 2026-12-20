@@ -374,8 +374,11 @@ historical exceptions so the gate can run on any tree.
 | 9987 | pmo_cycle_registry_guard | #1399 (registry declarations for pmo.requests/pmo_cycle.settings seeded by 12526/12527; no second money ledger, custody money stays in the Financial Hub ledger #987 and vehicles in Car Dispatcher #3039; 1xxxx replays before 9639 in lexical order) |
 | 12526 | pmo_requests | #1399 (unified PMO requests register) |
 | 12527 | pmo_plan_cycle | #1399 (plan approval generates unified requests; specialist act closes, plan reflects, assignment letter in-system) |
+| 9733 | ai_doc_pdf_feature | #3804 (doc_pdf switch; late binding 9984 re-applies the union after 9735/9937/9970) |
+| 9984 | ai_doc_pdf_late_binding | #3804 (lexicographic order: 9733 replays before the later ai_cfg/admin_set_ai_config/ai_call_begin definers, so the doc_pdf union is final here) |
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9491 | pmo_unification_field_registers | #1577 (PMO register unification, Master decision 397, field registers and forms register; renumbered from 12620 on 2026-12-19 because lexicographic order replayed 12620 before 1496_field_forms and the guard silently skipped the linkage columns on a fresh database; 9491 sorts after 1496/9432/9487/9490, before 9496/9506; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
+
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
