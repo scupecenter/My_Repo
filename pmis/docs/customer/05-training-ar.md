@@ -25,7 +25,7 @@ Points the trainee must leave with:
 |---|---|
 | Project Manager | Follow-up dashboard, final closure approval, delay-recovery decisions, reports |
 | RF & Design / Acquisition | The RF & Design and Acquisition registers, study and approval dates, document upload |
-| CW Team Lead and engineers | Civil-works tasks, documents, generated CW forms, GECOL and HLC |
+| CW Team Lead and engineers | Civil-works tasks, documents, generated CW forms, Grid Power and Optical Fiber |
 | TE Team Lead and engineers | Installation and commissioning tasks, handover, As-Built |
 | Inventory Supervisor | Warehouse: receipt, issue, and serial numbers |
 | Project Support | Procurement PR, PO, and WO; assignment to teams; cash advances |
