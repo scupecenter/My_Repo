@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 /**
  * Stable client-side row identities for editable lists that can delete or
@@ -12,18 +12,37 @@ let seq = 0;
 const newRowId = () => `row-${(seq += 1)}-${Math.random().toString(36).slice(2, 8)}`;
 
 export function useRowIds(length: number) {
-  const ref = useRef<string[]>([]);
-  while (ref.current.length < length) ref.current.push(newRowId());
-  if (ref.current.length > length) ref.current.length = length;
+  const [state, setState] = useState<{ length: number; ids: string[] }>({ length: 0, ids: [] });
+  if (state.length !== length) {
+    const ids = state.ids.slice(0, length);
+    while (ids.length < length) ids.push(newRowId());
+    setState({ length, ids });
+  }
   return {
-    ids: ref.current,
-    removeAt: (i: number) => { ref.current.splice(i, 1); },
-    moveAt: (i: number, d: number) => {
-      const j = i + d;
-      if (j < 0 || j >= ref.current.length) return;
-      [ref.current[i], ref.current[j]] = [ref.current[j]!, ref.current[i]!];
+    ids: state.ids,
+    removeAt: (i: number) => {
+      setState((prev) => {
+        const ids = prev.ids.slice();
+        ids.splice(i, 1);
+        return { length: ids.length, ids };
+      });
     },
-    insertAt: (i: number) => { ref.current.splice(i, 0, newRowId()); },
+    moveAt: (i: number, d: number) => {
+      setState((prev) => {
+        const j = i + d;
+        if (j < 0 || j >= prev.ids.length) return prev;
+        const ids = prev.ids.slice();
+        [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+        return { length: ids.length, ids };
+      });
+    },
+    insertAt: (i: number) => {
+      setState((prev) => {
+        const ids = prev.ids.slice();
+        ids.splice(i, 0, newRowId());
+        return { length: ids.length, ids };
+      });
+    },
   };
 }
 
