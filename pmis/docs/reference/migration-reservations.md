@@ -200,6 +200,7 @@ migrations are documented exceptions below, not renames.
 | 10522 | data_quality_anomaly | main |
 | 10570 | milestone_weight_suggestion | #4018 (after #3931, migration 10030) |
 | 10800 | password_reset_min_timing | main |
+| 10840 | contractor_merge | #4016 |
 | 10860 | client_setup | #4024 (before #4025) |
 | 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |
 | 10930 | governance_automations | #3471 |
@@ -376,6 +377,8 @@ historical exceptions so the gate can run on any tree.
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9491 | pmo_unification_field_registers | #1577 (PMO register unification, Master decision 397, field registers and forms register; renumbered from 12620 on 2026-12-19 because lexicographic order replayed 12620 before 1496_field_forms and the guard silently skipped the linkage columns on a fresh database; 9491 sorts after 1496/9432/9487/9490, before 9496/9506; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
+| 9493 | pmo_unification_intake | #4016 (PMO unification item 13, intake register; renumbered from 12622 so it sorts after 1629_intake_staging in lexicographic order, otherwise the intake_staged half silently skips on a fresh database; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
+| 99984 | duplicate_merge_registry_guard | #4016 (repair: lexicographic replay runs 10840 before 8460/9639, so the 8460 contractor_merge_preview overwrote the similarity fields and imports.duplicate_merge was never declared in settings_registry; 99984 sorts after 8460/9639/9657 and before 9998_definer_doors_strix) |

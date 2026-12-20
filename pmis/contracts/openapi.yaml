@@ -7,6 +7,7 @@ info:
     - 0.15.9984 (2026-12-19): PDF reading for the AI document reader (migrations 9733 + 9984 late binding, mirrors `db/sql/9733_ai_doc_pdf_feature.sql` and `db/sql/9984_ai_doc_pdf_late_binding.sql`; specs `docs/spec/ai-foundation.md` and `docs/spec/ai-answer-citations.md`). `POST /ai/doc-reading` also takes `application/pdf` (same 10 MB cap, `content_base64` up to 14,000,000 characters): up to 50 pages, pages with text sent as text and scanned pages as images through the same vision path, and the answer cites file and page. New switch `doc_pdf` in `ai.config.features` (default off; works only with `doc_reading` on and the mode not off). 9733 widens the feature lists and 9984 re-applies the union after the later definers (9735/9937/9970) so a fresh install keeps `doc_pdf`; no table, grant or permission change. Every call is an `ai_calls` row with feature `doc_pdf`.
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
+    - 0.15.9493 (2026-12-19): PMO register unification intake linkage (migration 9493, mirror `db/sql/9493_pmo_unification_intake.sql`, renumbered from 12622 so it sorts after 1629_intake_staging in lexicographic order). Additive mandatory project/plan/request/responsible/due linkage columns on `intake_submissions` and `intake_staged`, one central register read from two perspectives; no new path or operation.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
@@ -17993,7 +17994,7 @@ paths:
       tags: [settings]
       operationId: getContractorMergePreview
       summary: Preview the merge of a duplicate contractor (read only)
-      description: '0.15.3151. `keep` and `duplicate` are an exact contractor name or id. Lists the tables and rows that would move, the aliases that would follow, and the conflicts that make the merge refuse. System Admin (`admin.settings` edit); 403 `action_forbidden` otherwise.'
+      description: '0.15.10840. `keep` and `duplicate` are an exact contractor name or id. Lists the tables and rows that would move, the aliases that would follow, the name similarity against the duplicate-merge thresholds, and the conflicts that make the merge refuse. The same door as the site merge (System Admin, or templates edit while `imports.merge` allows it); 403 `action_forbidden` otherwise.'
       x-db-path: contractor_merge_preview
       parameters:
       - {name: keep, in: query, required: true, schema: {type: string, maxLength: 200}}
@@ -18012,7 +18013,7 @@ paths:
       tags: [settings]
       operationId: mergeContractors
       summary: Merge a duplicate contractor into the one that stays (reason, audited)
-      description: '0.15.3151. Nothing is deleted: the duplicate is hidden and points at the contractor that stays. 422 `merge_refused` names the conflict, including a unique key both contractors hold a row for.'
+      description: '0.15.10840. The same door as the site merge. Nothing is deleted: the duplicate is hidden and points at the contractor that stays. A reason is required only while `imports.duplicate_merge` require_reason is on. 422 `merge_refused` names the conflict, including a unique key both contractors hold a row for.'
       x-db-path: admin_merge_contractors
       requestBody:
         required: true
@@ -18028,12 +18029,55 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/contractor-merge/settings:
+    get:
+      tags: [settings]
+      operationId: getContractorMergeSettings
+      summary: Duplicate-merge suggestion settings (imports.duplicate_merge, off by default)
+      description: '0.15.10840. For the people who may merge (403 `action_forbidden` otherwise). While `enabled` is off nothing is auto-suggested and the candidate floor stays 0.4; the manual merge is always available.'
+      x-db-path: duplicate_merge_settings_json
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DuplicateMergeSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setContractorMergeSettings
+      summary: Change the duplicate-merge thresholds (reason, If-Match, audited)
+      description: '0.15.10840. Thresholds are 0 to 1 and `candidate_threshold` is not above `similarity_threshold`. `require_preview` and `require_reason` govern the merge flow; the manual merge stays available regardless.'
+      x-db-path: admin_set_duplicate_merge_settings
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DuplicateMergeSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DuplicateMergeSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/contractor-merge/log:
     get:
       tags: [settings]
       operationId: getContractorMergeLog
       summary: The log of contractor merges
-      description: '0.15.3151. For the people who may merge (403 otherwise).'
+      description: '0.15.10840. For the people who may merge, the same door as the site merge (403 otherwise).'
       x-db-path: contractor_merge_log
       responses:
         '200':
@@ -29871,6 +29915,25 @@ paths:
                               href: { type: [string, 'null'] }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/{kind}/{id}/page:
+    get:
+      tags: [registers]
+      operationId: getEntityPage
+      summary: The page of any kind of record in the entity catalogue (0.15.10841)
+      description: |
+        0.15.10841 (LH-9). Read only. Needs the view right and region of the record's own module (404 otherwise). `link_groups` are the links of the link store grouped by the kind (and register) of the other end, only links whose two ends the caller can read and whose module and region the caller holds; `hidden` counts the ends left out. `related` is the same as `GET /entities/{kind}/{id}/related` and is empty for a kind that has none.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/car_dispatcher/records/{record_id}/extend:
@@ -74328,6 +74391,11 @@ components:
               column: { type: string }
               rows: { type: integer }
         aliases: { type: integer }
+        similarity: { type: number, description: 'Name similarity of the pair, 0 to 1.' }
+        duplicate_merge: { $ref: '#/components/schemas/DuplicateMergeSettings' }
+        is_candidate: { type: boolean }
+        meets_similarity_threshold: { type: boolean }
+        auto_suggested: { type: boolean, description: Enabled and at or above the similarity threshold. }
         conflicts:
           type: array
           items:
@@ -74337,10 +74405,34 @@ components:
               code: { type: string }
               table: { type: string }
               column: { type: string }
+    DuplicateMergeSettings:
+      type: object
+      description: '0.15.10840. The setting `imports.duplicate_merge`, off by default.'
+      required: [enabled, similarity_threshold, candidate_threshold, require_preview, require_reason, version]
+      properties:
+        enabled: { type: boolean }
+        similarity_threshold: { type: number, minimum: 0, maximum: 1 }
+        candidate_threshold: { type: number, minimum: 0, maximum: 1 }
+        require_preview: { type: boolean }
+        require_reason: { type: boolean }
+        version: { type: integer, description: The ETag value. }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'] }
+    DuplicateMergeSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, similarity_threshold, candidate_threshold, require_preview, require_reason, reason]
+      properties:
+        enabled: { type: boolean }
+        similarity_threshold: { type: number, minimum: 0, maximum: 1 }
+        candidate_threshold: { type: number, minimum: 0, maximum: 1 }
+        require_preview: { type: boolean }
+        require_reason: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     ContractorMergeInput:
       type: object
       additionalProperties: false
-      required: [keep, duplicate, reason]
+      required: [keep, duplicate]
       properties:
         keep: { type: string, minLength: 1, maxLength: 200, description: An exact contractor name or id. }
         duplicate: { type: string, minLength: 1, maxLength: 200 }
