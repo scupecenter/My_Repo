@@ -55,10 +55,12 @@ export function SiteHub({ projectId: projectProp }: { projectId?: string } = {})
   const lists = resolveSiteHubLists(rowsQ.data?.pages[0]?.site_hub_pin ?? null, hub?.names);
   const scopeKeys = siteHubSubmenus(lists).map((m) => m.key);
   // Settings order first, then any scope the setting does not name
+  const scopeKeysKey = scopeKeys.join(',');
   const ordered = useMemo(() => {
-    const first = (hub?.scopes ?? []).filter((k) => scopeKeys.includes(k));
-    return [...first, ...scopeKeys.filter((k) => !first.includes(k))];
-  }, [hub?.scopes]); // eslint-disable-line react-hooks/exhaustive-deps
+    const keys = scopeKeysKey ? scopeKeysKey.split(',') : [];
+    const first = (hub?.scopes ?? []).filter((k) => keys.includes(k));
+    return [...first, ...keys.filter((k) => !first.includes(k))];
+  }, [hub?.scopes, scopeKeysKey]);
   // Personal preference (URL/saved view) is separate from the definition: it only picks defined lists.
   const fromUrl = resolveSiteHubPersonalScope((sp.get('scope') ?? '').split(','), siteHubSubmenus(lists));
   const chosen = sp.has('scope') ? fromUrl : (hub?.default_scopes ?? []).filter((k) => scopeKeys.includes(k));
@@ -69,8 +71,8 @@ export function SiteHub({ projectId: projectProp }: { projectId?: string } = {})
   const chosenKey = chosen.join(',');
   const hiddenKey = (hub?.hidden_cols ?? []).join(',');
   const columns = useMemo(
-    () => siteHubScopeColumns(menus, chosen, hidden),
-    [menus, chosenKey, hiddenKey], // eslint-disable-line react-hooks/exhaustive-deps
+    () => siteHubScopeColumns(menus, chosenKey ? chosenKey.split(',') : [], new Set(hiddenKey ? hiddenKey.split(',').map(Number) : [])),
+    [menus, chosenKey, hiddenKey],
   );
   const cols: StdCol<HubRow>[] = columns.map((c, i) => {
     const text = (r: HubRow) => { const v = r.values[String(c.ord)] ?? ''; return c.value_type === 'date' && v ? fmtDate(v.slice(0, 10), i18n.language) : v; };
