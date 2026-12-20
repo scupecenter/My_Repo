@@ -484,7 +484,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // (framework vault, 9991): a partial rotation from the screen (one password
     // field filled) merges over the stored envelope, so rotating one field never
     // wipes the others. Enabling/activating names every missing field.
-    let secretToStore = b.secret;
+    let secretToStore = secretText;
     const envelopeFields = kind === 'teams'
       ? (['webhook_url', 'security_token', 'client_secret'] as const)
       : kind === 'google_meet' ? (['client_secret', 'refresh_token'] as const) : null;
