@@ -4,6 +4,58 @@
  */
 
 export interface paths {
+    "/reports/designer/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report layout designer switch, roles and templates (10280)
+         * @description C1-5 (migration 10280). Any signed-in user may read it. OFF by default; the templates carry the ready-made layouts (executive-cover).
+         */
+        get: operations["getReportDesignerSettings"];
+        /**
+         * Switch the report layout designer on or off (reason, If-Match, audited)
+         * @description C1-5 (migration 10280). A System Admin (403 `action_forbidden`). A reason is required; If-Match is checked when sent. Audited as `reports_designer_update`.
+         */
+        put: operations["setReportDesignerSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/designer/{reportKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The layout of one report - shared default and the caller's own design (10280)
+         * @description C1-5 (migration 10280). A design never widens what anyone gets - running the report still re-checks the reader's export grant, regions and field rules.
+         */
+        get: operations["getReportLayoutDesign"];
+        /**
+         * Save the layout of one report (10280)
+         * @description C1-5 (migration 10280). Saves the caller's own layout; shared true saves the shared default and is a System Admin only (403 `action_forbidden`). Elements are placed by numbered grid rows and columns (no drag-and-drop); at most 200 elements.
+         */
+        put: operations["saveReportLayoutDesign"];
+        post?: never;
+        /**
+         * Delete the layout of one report (10280)
+         * @description C1-5 (migration 10280). Deletes the caller's own layout, or the shared default (`shared=true`, System Admin only).
+         */
+        delete: operations["deleteReportLayoutDesign"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo-integration/connectors": {
         parameters: {
             query?: never;
@@ -2298,7 +2350,7 @@ export interface paths {
         get?: never;
         /**
          * Enable and configure one external integration (reason, audited)
-         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
+         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams` or `google_meet` (404 `not_found`
          *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
          *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
          */
@@ -2390,6 +2442,334 @@ export interface paths {
         get: operations["listTeamsMessages"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/google-meet/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the Google Meet connection and record the result (reason, audited)
+         * @description 0.15.99989. System Admin (403 `action_forbidden` otherwise). Works before or after activation; missing fields are named, a credential failure records ok=false and shows no meeting. `reason` 3 to 1000 characters.
+         */
+        post: operations["googleMeetTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/google-meet/meetings/{id}/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a real Google Meet conference for a Connect meeting (reason, audited)
+         * @description 0.15.99989. The meeting organizer or a System Admin. Google Meet must be enabled (403 otherwise). Creates the Calendar event with conferenceData hangoutsMeet; success writes provider google_meet and the Meet join_url on the meeting, failure records failed with the reason and no link. `reason` 3 to 1000 characters.
+         */
+        post: operations["googleMeetMeetingCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/google-meet/meetings/{id}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update the Google Calendar event behind a Meet conference (reason, audited)
+         * @description 0.15.99989. The meeting organizer or a System Admin. Google Meet must be enabled (403 otherwise). `reason` 3 to 1000 characters.
+         */
+        post: operations["googleMeetMeetingUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/google-meet/meetings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel the Google Calendar event behind a Meet conference (reason, audited)
+         * @description 0.15.99989. The meeting organizer or a System Admin. Google Meet must be enabled (403 otherwise); a provider failure records failed, never a pretend cancel. `reason` 3 to 1000 characters.
+         */
+        post: operations["googleMeetMeetingCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/google-meet/meetings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Google Meet link of a Connect meeting
+         * @description 0.15.99989. A meeting participant or a System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["googleMeetMeetingGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The generic integration connections
+         * @description 0.15.9991. System Admin (403 `action_forbidden` otherwise). Connections are off by default; secrets and tokens are vault-encrypted and never returned. `Cache-Control: no-store`.
+         */
+        get: operations["listIntegrationConnections"];
+        /**
+         * Create or save one integration connection (reason, audited)
+         * @description 0.15.9991. System Admin. `key`, `provider`, `display_name`, `enabled`, `auth_type` (api_key, oauth2, webhook or none), a `config` object (https URLs only), an optional write-only `secret` (8 to 4000 characters; leaving it out keeps the stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). Enabling a non-none connection needs `config.base_url`.
+         */
+        put: operations["saveIntegrationConnection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The event log of one integration connection
+         * @description 0.15.9991. System Admin. 404 `not_found` for an unknown key. `Cache-Control: no-store`.
+         */
+        get: operations["listIntegrationConnectionEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test one integration connection now (reason, audited)
+         * @description 0.15.9991. System Admin. Probes the configured endpoint with the stored credential and records the outcome; `reason` 3 to 1000 characters.
+         */
+        post: operations["testIntegrationConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview sample rows through the saved field map (reason, writes nothing)
+         * @description 0.15.9991. System Admin. Maps 1 to 500 sample `rows` through the connection's saved `config.field_map` and classifies each row `previewed` or `rejected` (a foreign unmapped field, or a missing required source); a duplicate source or target in the map refuses the whole preview with 422. The answer carries its `source` connector key, `mode: preview`, `writes: 0`, the `field_map`, `previewed`/`rejected` counts and per-row `items`. Nothing is written. A connection with no saved field map is 422; an unknown key is 404 `not_found`. `reason` 3 to 1000 characters.
+         */
+        post: operations["previewIntegrationConnectionFieldMap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/rotate-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rewrap the stored secret and tokens under the active vault key (reason, audited)
+         * @description 0.15.9991. System Admin. Rotation without re-entry; `reason` 3 to 1000 characters.
+         */
+        post: operations["rotateIntegrationConnectionSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/clear-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear the stored secret and stop the connection (reason, audited)
+         * @description 0.15.9991. System Admin. Drops the stored secret and OAuth tokens and disables the connection in the same audited write; an adopted main connector is cleared in its own store too. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
+         */
+        post: operations["clearIntegrationConnectionSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop the connection now (reason, audited)
+         * @description 0.15.9991. System Admin. Disables the connection at once (an adopted main connector too) and records the event; the stored secret is kept for a later re-enable. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
+         */
+        post: operations["disableIntegrationConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete the connection (reason, audited)
+         * @description 0.15.9991. System Admin. Deletes the connection row with its stored secret and OAuth tokens in one audited write; an adopted main connector is cleared and disabled in its own store too, so nothing revives it. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
+         */
+        post: operations["deleteIntegrationConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/oauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start OAuth 2.0 + PKCE for one connection (reason, audited)
+         * @description 0.15.9991. System Admin. The connection must be enabled with `auth_type` oauth2 and a complete OAuth config; answers the provider authorize URL, the single-use state expires in 600 seconds. `reason` 3 to 1000 characters.
+         */
+        post: operations["startIntegrationConnectionOauth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/oauth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh the stored OAuth access token (reason, audited)
+         * @description 0.15.9991. System Admin. A missing or refused refresh token is a clean 422; reconnect the connection. `reason` 3 to 1000 characters.
+         */
+        post: operations["refreshIntegrationConnectionOauth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OAuth browser callback for a generic connection (public, fixed redirect)
+         * @description 0.15.9991. Public. The provider redirects the browser here with `code` and the single-use hashed `state`; the code is exchanged, tokens are vault-stored, and the answer is always a 303 to the fixed in-app integrations settings page (`?oauth=connected` or `?oauth=failed`). The destination is never taken from the query and carries no code, state or secret.
+         */
+        get: operations["integrationOauthCallbackRedirect"];
+        put?: never;
+        /**
+         * OAuth callback for a generic connection (public, single-use state)
+         * @description 0.15.9991. Public. The single-use hashed `state` is the proof; the `code` is exchanged and the tokens are vault-stored, never returned.
+         */
+        post: operations["integrationOauthCallback"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3720,6 +4100,222 @@ export interface paths {
          * @description 0.15.156. Own rows only; an endpoint that is not the caller's removes nothing.
          */
         post: operations["unsubscribeMyPush"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/dashboards/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PMO dashboard templates
+         * @description PMO dashboard templates (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        get: operations["listPmoDashboardTemplates"];
+        /**
+         * Set PMO dashboard templates
+         * @description Set PMO dashboard templates (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        put: operations["setPmoDashboardTemplates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/dashboards/templates/{key}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview one PMO dashboard template
+         * @description Preview one PMO dashboard template (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        get: operations["previewPmoDashboardTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/dashboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My dashboards created from a template
+         * @description My dashboards created from a template (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        get: operations["listPmoDashboards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/dashboards/from-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create one dashboard from a template
+         * @description Create one dashboard from a template (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        post: operations["createPmoDashboardFromTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/dashboards/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My default PMO dashboard
+         * @description My default PMO dashboard (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        get: operations["getMyPmoDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/dashboards/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Default PMO dashboard per role
+         * @description Default PMO dashboard per role (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        get: operations["getPmoDashboardDefaults"];
+        /**
+         * Set the default PMO dashboard per role
+         * @description Set the default PMO dashboard per role (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        put: operations["setPmoDashboardDefaults"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/dashboards/cross-filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Boards that take part in the shared cross-filter
+         * @description Boards that take part in the shared cross-filter (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        get: operations["getPmoCrossFilterBoards"];
+        /**
+         * Set the boards that take part in the shared cross-filter
+         * @description Set the boards that take part in the shared cross-filter (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        put: operations["setPmoCrossFilterBoards"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/dashboards/prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My PMO prefs
+         * @description My PMO prefs (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        get: operations["getPmoUserPrefs"];
+        /**
+         * Save my PMO prefs
+         * @description Save my PMO prefs (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        put: operations["savePmoUserPrefs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/dashboards/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one PMO board with the shared cross-filter
+         * @description Read one PMO board with the shared cross-filter (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        get: operations["readPmoDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/dashboards/hubs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PMO hub dashboard live readings (finance, cars, requests)
+         * @description 0.15.12413. One PMO dashboard, one tab per hub: Financial Hub (committed, received, allocated by site, spent, remaining, open and overdue advances), Car Dispatcher Hub (fleet total, available, reserved, on trip, overdue return, waiting, booked days this month, expenses, by region and site) and requests (at the Financial Advisor, at the Car Dispatcher, assignment letters awaiting PMO, open field trips, closed today). Every number is a live reading of the system tables and registers; nothing is hand-written. Advance amounts follow the register visibility rule.
+         */
+        get: operations["getPmoHubDashboard"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12538,386 +13134,6 @@ export interface paths {
          * @description Settings visible to the caller (admin sees all keys)
          */
         get: operations["listSettings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/backup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the backup status
-         * @description 0.15.12422. System Admin or an all-regions delegate of `admin.settings` (view). The base-backup schedule, retention and objectives are infra-only constants; `last_success` is the one unified source (`backup_last_success()`, migration 12422: the newest of the server scripts' backup and a successful Settings activation backup, named by `source`), the same source the sales-readiness status and the `backup_missing` alert read. The Drive copy state and its server provisioning checklist name environment variables only, never values. ETag carries the version.
-         */
-        get: operations["getBackupSettings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/backup/activation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the backup activation settings
-         * @description 0.15.12422. `admin.settings` view. Destination (local disk or S3/MinIO), daily hour, retention and the last run/restore records; the S3 secret is sealed in the database and never returned (`has_secret` only). ETag carries the version.
-         */
-        get: operations["getBackupActivation"];
-        /**
-         * Change the backup activation settings
-         * @description 0.15.12422. `admin.settings` edit; a reason and If-Match are required; audited `backup_activation_update` (the audit row never carries the secret). Enabling requires a passing destination test with the exact values being saved. `secret_key` seals a new secret, `clear_secret` wipes it; enabling false disables the schedule.
-         */
-        put: operations["setBackupActivation"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/backup/activation/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Test the backup destination
-         * @description 0.15.12422. `admin.settings` edit. A real round trip to the candidate destination (local folder or S3/MinIO, with the stored sealed secret when none is typed), the `pg_dump` tool check, and the read-only scratch-database capability (`CREATEDB`) the restore drill needs. Nothing is saved.
-         */
-        post: operations["testBackupActivation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/backup/activation/run": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Run a backup now
-         * @description 0.15.12422. `admin.settings` edit; a reason is required. A real `pg_dump` custom-format backup to the activated destination, SHA-256 checksummed, retention-pruned to this system's own objects only, recorded as `last_run` (success and failure alike). Refused while activation is off or a backup is already running.
-         */
-        post: operations["runBackupActivation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/backup/restore/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Verify an uploaded backup archive
-         * @description 0.15.12422. `admin.settings` edit. Multipart `file` (a `pg_dump` custom-format archive, 2 GB at most, streamed to a private temporary file and always deleted): verified readable with `pg_restore --list`, and the scratch-database capability a drill would need is reported read-only. Nothing is restored.
-         */
-        post: operations["testRestoreArchive"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/backup/restore/run": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Run the restore drill into a scratch database
-         * @description 0.15.12422. `admin.settings` edit; a reason and the `RESTORE` confirmation are required. The uploaded archive (2 GB at most, streamed to disk) is restored into an isolated scratch database, its public tables are counted, and the scratch database is dropped; the live database is never overwritten from Settings. One drill at a time; a missing `CREATEDB` permission refuses cleanly before anything is created. The outcome is recorded as `last_restore`.
-         */
-        post: operations["runRestoreDrill"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/backup/archiving": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the archiving and retention policies
-         * @description 0.15.12431. `admin.settings` view. One policy per domain (notifications, mail, audit), disabled by default; `schedule_enabled` and `schedule_hour` carry the daily scheduled run.
-         */
-        get: operations["getArchivePolicies"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/backup/archiving/{domain}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Change one archiving policy
-         * @description 0.15.12431. `admin.settings` edit; a reason and If-Match are required; audited `archive_policy_save`. Retention floors: notifications 30, mail 7, audit 365 days. `schedule_enabled` with `schedule_hour` makes the system run the policy once a day at or after that hour.
-         */
-        put: operations["setArchivePolicy"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/backup/archiving/{domain}/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Dry-run one archiving policy
-         * @description 0.15.12430. `admin.settings` edit. Counts the rows due under the saved policy; nothing is changed.
-         */
-        post: operations["testArchivePolicy"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/backup/archiving/{domain}/run": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Run one archiving policy now
-         * @description 0.15.12430. `admin.settings` edit; a reason is required. Archives first when the policy says so, then deletes read notifications or terminal mail (at most 5000 rows); the audit domain copies into the audit archive only. A legal hold or a disabled policy refuses.
-         */
-        post: operations["runArchivePolicy"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/backup/archiving/{domain}/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reset one archiving policy to its disabled default
-         * @description 0.15.12430. `admin.settings` edit; a reason and If-Match are required; audited `archive_policy_reset`.
-         */
-        post: operations["resetArchivePolicy"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/storage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the file-storage settings
-         * @description 0.15.12322. `admin.settings` view. The S3-compatible storage entered in Settings (migration 12322), the effective driver and its source (settings or local); Settings is the only S3 source and the server environment never activates it; the secret key is sealed and never returned (`has_secret` only). ETag carries the version.
-         */
-        get: operations["getStorageSettings"];
-        /**
-         * Change the file-storage settings
-         * @description 0.15.12322. `admin.settings` edit; a reason and If-Match are required; audited in the database door. Enabling requires a passing connection test with the exact values being saved; the runtime switches without a restart and existing objects stay readable across the switch. `secret_key` seals a new secret, `clear_secret` wipes it.
-         */
-        put: operations["setStorageSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/storage/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Test the storage connection
-         * @description 0.15.12322. `admin.settings` edit. One real round trip to the candidate bucket (head, write a probe object, read it back, delete it), with the stored sealed secret when none is typed. Nothing is saved.
-         */
-        post: operations["testStorageSettings"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/storage-driver": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getStorageDriver"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/storage-driver/requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listStorageDriverRequests"];
-        put?: never;
-        post: operations["createStorageDriverRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/storage-driver/requests/{id}/withdraw": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["withdrawStorageDriverRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/storage-driver/requests/{id}/mark-applied": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["markStorageDriverRequestApplied"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/storage-protection": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getStorageProtection"];
-        put: operations["setStorageProtection"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/files/{file_id}/download-link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["createDownloadLink"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/files/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["downloadByLink"];
         put?: never;
         post?: never;
         delete?: never;
@@ -25608,6 +25824,70 @@ export interface paths {
          */
         post: operations["previewInboundSource"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/sources/{id}/framework": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link an inbound source to a framework connection and set its limits (reason, audited)
+         * @description 0.15.9996. `admin.settings` edit. Links the source to a webhook/api_key connection of the generic framework (9991; a disabled linked connection refuses pushes), sets the allowed events (empty = all, at most 40), the body cap (1024 to 1048576 bytes, over it 413) and the replay window (60 to 900 seconds); `reason` 3 to 1000 characters. Audited. A secret is never returned.
+         */
+        put: operations["saveInboundSourceFramework"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/sources/{id}/test-send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a signed test push through the receiver itself (reason, audited)
+         * @description 0.15.9996. `admin.settings` edit. Builds a signed test body with an active key scoped `inbound:test` and runs it through the same receiver in dry-run; answers the outcome status and HTTP code. The secret is never returned or logged; `reason` 3 to 1000 characters.
+         */
+        post: operations["testSendInboundSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/keys/{keyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set one inbound API key's scopes and expiry (reason, audited)
+         * @description 0.15.9996. `admin.settings` edit. Scopes are a non-empty subset of `inbound:push`, `inbound:files`, `inbound:test`; a key without the needed scope is refused by the receiver. `expires_at` null clears the expiry. The secret is never read back; `reason` 3 to 1000 characters. Audited.
+         */
+        put: operations["updateInboundKey"];
+        post?: never;
+        /**
+         * Delete a revoked or expired inbound API key (reason, audited)
+         * @description 0.15.9996. `admin.settings` edit. An active key cannot be deleted; revoke it first. `reason` 3 to 1000 characters. Audited.
+         */
+        delete: operations["deleteInboundKey"];
         options?: never;
         head?: never;
         patch?: never;
@@ -42742,6 +43022,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/dashboards/hubs/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PMO hub tab settings (enablement and positions per tab)
+         * @description PMO hub tab settings (enablement and positions per tab) (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        get: operations["getPmoHubDashboardSettings"];
+        /**
+         * Set PMO hub tab settings
+         * @description Set PMO hub tab settings (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        put: operations["setPmoHubDashboardSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/site-health": {
         parameters: {
             query?: never;
@@ -42769,384 +43073,297 @@ export interface paths {
     };
 }
 export type webhooks = Record<string, never>;
+    "/settings/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the backup status
+         * @description 0.15.12422. System Admin or an all-regions delegate of `admin.settings` (view). The base-backup schedule, retention and objectives are infra-only constants; `last_success` is the one unified source (`backup_last_success()`, migration 12422: the newest of the server scripts' backup and a successful Settings activation backup, named by `source`), the same source the sales-readiness status and the `backup_missing` alert read. The Drive copy state and its server provisioning checklist name environment variables only, never values. ETag carries the version.
+         */
+        get: operations["getBackupSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the backup activation settings
+         * @description 0.15.12422. `admin.settings` view. Destination (local disk or S3/MinIO), daily hour, retention and the last run/restore records; the S3 secret is sealed in the database and never returned (`has_secret` only). ETag carries the version.
+         */
+        get: operations["getBackupActivation"];
+        /**
+         * Change the backup activation settings
+         * @description 0.15.12422. `admin.settings` edit; a reason and If-Match are required; audited `backup_activation_update` (the audit row never carries the secret). Enabling requires a passing destination test with the exact values being saved. `secret_key` seals a new secret, `clear_secret` wipes it; enabling false disables the schedule.
+         */
+        put: operations["setBackupActivation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/activation/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the backup destination
+         * @description 0.15.12422. `admin.settings` edit. A real round trip to the candidate destination (local folder or S3/MinIO, with the stored sealed secret when none is typed), the `pg_dump` tool check, and the read-only scratch-database capability (`CREATEDB`) the restore drill needs. Nothing is saved.
+         */
+        post: operations["testBackupActivation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/activation/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a backup now
+         * @description 0.15.12422. `admin.settings` edit; a reason is required. A real `pg_dump` custom-format backup to the activated destination, SHA-256 checksummed, retention-pruned to this system's own objects only, recorded as `last_run` (success and failure alike). Refused while activation is off or a backup is already running.
+         */
+        post: operations["runBackupActivation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/restore/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify an uploaded backup archive
+         * @description 0.15.12422. `admin.settings` edit. Multipart `file` (a `pg_dump` custom-format archive, 2 GB at most, streamed to a private temporary file and always deleted): verified readable with `pg_restore --list`, and the scratch-database capability a drill would need is reported read-only. Nothing is restored.
+         */
+        post: operations["testRestoreArchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/restore/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the restore drill into a scratch database
+         * @description 0.15.12422. `admin.settings` edit; a reason and the `RESTORE` confirmation are required. The uploaded archive (2 GB at most, streamed to disk) is restored into an isolated scratch database, its public tables are counted, and the scratch database is dropped; the live database is never overwritten from Settings. One drill at a time; a missing `CREATEDB` permission refuses cleanly before anything is created. The outcome is recorded as `last_restore`.
+         */
+        post: operations["runRestoreDrill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/archiving": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the archiving and retention policies
+         * @description 0.15.12431. `admin.settings` view. One policy per domain (notifications, mail, audit), disabled by default; `schedule_enabled` and `schedule_hour` carry the daily scheduled run.
+         */
+        get: operations["getArchivePolicies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/archiving/{domain}
+    "/settings/backup/archiving/{domain}
+    "/settings/backup/archiving/{domain}
+    "/settings/backup/archiving/{domain}
+    "/settings/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the file-storage settings
+         * @description 0.15.12322. `admin.settings` view. The S3-compatible storage entered in Settings (migration 12322), the effective driver and its source (settings or local); Settings is the only S3 source and the server environment never activates it; the secret key is sealed and never returned (`has_secret` only). ETag carries the version.
+         */
+        get: operations["getStorageSettings"];
+        /**
+         * Change the file-storage settings
+         * @description 0.15.12322. `admin.settings` edit; a reason and If-Match are required; audited in the database door. Enabling requires a passing connection test with the exact values being saved; the runtime switches without a restart and existing objects stay readable across the switch. `secret_key` seals a new secret, `clear_secret` wipes it.
+         */
+        put: operations["setStorageSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/storage/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the storage connection
+         * @description 0.15.12322. `admin.settings` edit. One real round trip to the candidate bucket (head, write a probe object, read it back, delete it), with the stored sealed secret when none is typed. Nothing is saved.
+         */
+        post: operations["testStorageSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/storage-driver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getStorageDriver"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/storage-driver/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listStorageDriverRequests"];
+        put?: never;
+        post: operations["createStorageDriverRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/storage-driver/requests/{id}
+    "/settings/storage-driver/requests/{id}
+    "/settings/storage-protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getStorageProtection"];
+        put: operations["setStorageProtection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/{file_id}
+    "/files/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadByLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+
 export interface components {
     schemas: {
-        /** @description Settings > Data > Backup status (0.15.12422). Read-only: infra schedule/retention/objectives, the unified last successful backup, the Drive copy state and provisioning checklist (environment variable names only), and the backup alert rules. */
-        BackupSettings: {
-            version: number;
-            drive: {
-                enabled: boolean;
-                keep_copies: number;
-                /** Format: date-time */
-                updated_at: string | null;
-                updated_by: components["schemas"]["SettingsActor"];
-            };
-            base: {
-                schedule: {
-                    name: string;
-                    when: string;
-                    run: string;
-                    optional: boolean;
-                    /** @enum {string} */
-                    source: "infra";
-                }[];
-                retention_full: {
-                    daily: number;
-                    weekly: number;
-                    monthly: number;
-                    /** @enum {string} */
-                    source: "infra";
-                };
-                objectives: {
-                    rpo_minutes: number;
-                    rto_hours: number;
-                    wal_archive_minutes: number;
-                    /** @enum {string} */
-                    source: "infra";
-                };
-                /** @description The one unified last-successful-backup source: `infra` is the server scripts' base backup, `settings` is a successful Settings activation backup (mode `settings`, type `dump`, repos its destination). */
-                last_success: {
-                    /** Format: date-time */
-                    at: string;
-                    mode: string;
-                    type: string;
-                    repos: string;
-                    /** @enum {string} */
-                    source: "infra" | "settings";
-                } | null;
-                last_job: components["schemas"]["BackupJobRun"];
-                within_24h: boolean;
-            };
-            drive_copy: {
-                last_job: components["schemas"]["BackupJobRun"];
-                /** Format: date-time */
-                last_log_at: string | null;
-                ever_succeeded: boolean;
-                /** @enum {string} */
-                provisioning: "never_run" | "configured" | "last_run_failed";
-                required: {
-                    code: string;
-                    env: string;
-                }[];
-            };
-            alerts: {
-                missing_window_hours: number;
-                missing_rule: string;
-                late_rule: string;
-                check_every_hours: number;
-            };
-        };
-        BackupJobRun: {
-            name: string;
-            /** Format: date-time */
-            started_at: string;
-            /** Format: date-time */
-            finished_at: string | null;
-            /** @enum {string} */
-            outcome: "ok" | "failed" | "running" | "skipped";
-            error: string | null;
-        } | null;
-        SettingsActor: {
-            /** Format: uuid */
-            id: string;
-            display_name: string;
-            employee_id: string | null;
-        } | null;
-        /** @description Backup activation settings (0.15.12422). The S3 secret is sealed and never returned; `last_run` and `last_restore` are the recorded outcomes of the last backup run and restore drill, or null. */
-        ArchivePolicy: {
-            /** @enum {string} */
-            domain: "notifications" | "mail" | "audit";
+        PmoHubTabSettings: {
             enabled: boolean;
-            retention_days: number;
-            archive_before_delete: boolean;
-            legal_hold: boolean;
-            schedule_enabled: boolean;
-            schedule_hour: number;
-            version: number;
+            positions: string[];
+        };
+        PmoHubDashboardSettings: {
+            version?: number;
+            settle_warn_days?: number;
+            tabs?: {
+                finance?: components["schemas"]["PmoHubTabSettings"];
+                cars?: components["schemas"]["PmoHubTabSettings"];
+                requests?: components["schemas"]["PmoHubTabSettings"];
+            };
+            positions?: string[];
             /** Format: date-time */
             updated_at?: string | null;
             /** Format: uuid */
             updated_by?: string | null;
-            last_run?: {
-                [key: string]: unknown;
-            } | null;
-            archived_total: number;
+            can_edit?: boolean;
         };
-        ArchivePolicySave: {
-            enabled: boolean;
-            retention_days: number;
-            archive_before_delete: boolean;
-            legal_hold: boolean;
-            schedule_enabled: boolean;
-            schedule_hour: number;
-            reason: string;
-        };
-        ArchiveDryRun: {
-            /** @enum {string} */
-            domain: "notifications" | "mail" | "audit";
-            enabled: boolean;
-            legal_hold: boolean;
-            retention_days: number;
-            due: number;
-            /** @enum {boolean} */
-            dry_run: true;
-        };
-        ArchiveRunResult: {
-            /** @enum {string} */
-            domain: "notifications" | "mail" | "audit";
-            archived: number;
-            deleted: number;
-            retention_days: number;
-            /** @enum {string} */
-            trigger: "manual" | "scheduled";
-            ok: boolean;
-            /** Format: date-time */
-            at: string;
-        };
-        BackupActivation: {
-            enabled: boolean;
-            /** @enum {string} */
-            destination: "local" | "s3";
-            schedule_hour: number;
-            retention_copies: number;
-            endpoint: string;
-            bucket: string;
-            region: string;
-            access_key: string;
-            has_secret: boolean;
-            version: number;
-            /** Format: date-time */
-            updated_at: string | null;
-            /** Format: uuid */
-            updated_by: string | null;
-            last_run: {
-                [key: string]: unknown;
-            } | null;
-            last_restore: {
-                [key: string]: unknown;
-            } | null;
-            restore_drill_available: boolean;
-            restore_drill_detail: string;
-        };
-        /** @description Save the backup activation settings. `secret_key` seals a new secret; `clear_secret` wipes the stored one. Enabling requires a passing destination test with these exact values. */
-        BackupActivationSave: {
-            enabled: boolean;
-            /**
-             * @default local
-             * @enum {string}
-             */
-            destination: "local" | "s3";
-            /** @default 2 */
-            schedule_hour: number;
-            /** @default 14 */
-            retention_copies: number;
-            endpoint?: string;
-            bucket?: string;
-            region?: string;
-            access_key?: string;
-            secret_key?: string;
-            clear_secret?: boolean;
-            reason: string;
-        };
-        /** @description Candidate backup destination to test; the stored sealed secret is used when `secret_key` is omitted and `clear_secret` is not set. */
-        BackupActivationTest: {
-            /**
-             * @default local
-             * @enum {string}
-             */
-            destination: "local" | "s3";
-            schedule_hour?: number;
-            retention_copies?: number;
-            endpoint?: string;
-            bucket?: string;
-            region?: string;
-            access_key?: string;
-            secret_key?: string;
-            clear_secret?: boolean;
-        };
-        /** @description Whether the application database role may create the isolated scratch database the restore drill needs (PostgreSQL `CREATEDB`, granted by the installer), probed read-only; the live database is never touched by the probe. */
-        ScratchDatabaseCapability: {
-            can_create: boolean;
-            detail: string;
-        };
-        BackupConnectionTest: {
-            ok: boolean;
-            detail: string;
-            scratch_database: components["schemas"]["ScratchDatabaseCapability"];
-        };
-        ConnectionTestResult: {
-            ok: boolean;
-            detail: string;
-        };
-        ReasonInput: {
-            reason: string;
-        };
-        /** @description A completed Settings backup run: a real `pg_dump` archive at `location` with its SHA-256 `checksum`. */
-        BackupRunResult: {
-            /** @enum {boolean} */
-            ok: true;
-            /** Format: date-time */
-            at: string;
-            /** @enum {string} */
-            destination: "local" | "s3";
-            location: string;
-            size_bytes: number;
-            checksum: string;
-            reason: string;
-        };
-        RestoreTestResult: {
-            ok: boolean;
-            detail: string;
-            entries: number;
-            scratch_database: components["schemas"]["ScratchDatabaseCapability"];
-        };
-        /** @description A completed restore drill: the archive was restored into an isolated scratch database, `tables` public tables were counted, and the scratch database was dropped. */
-        RestoreRunResult: {
-            /** @enum {boolean} */
-            ok: true;
-            /** Format: date-time */
-            at: string;
-            tables: number;
-            reason: string;
-            detail: string;
-        };
-        /** @description File-storage settings (0.15.12322). The secret key is sealed and never returned; `effective` is the driver actually in force and where it came from. */
-        StorageSettings: {
-            enabled: boolean;
-            endpoint: string;
-            bucket: string;
-            region: string;
-            access_key: string;
-            has_secret: boolean;
-            version: number;
-            /** Format: date-time */
-            updated_at: string | null;
-            updated_by: components["schemas"]["SettingsActor"];
-            effective: {
-                /** @enum {string} */
-                driver: "s3" | "local";
-                /** @enum {string} */
-                source: "settings" | "local";
-                bucket: string | null;
-                endpoint: string | null;
+        PmoHubDashboardSettingsInput: {
+            settle_warn_days: number;
+            tabs: {
+                finance: components["schemas"]["PmoHubTabSettings"];
+                cars: components["schemas"]["PmoHubTabSettings"];
+                requests: components["schemas"]["PmoHubTabSettings"];
             };
-        };
-        /** @description Save the file-storage settings. `secret_key` seals a new secret; `clear_secret` wipes the stored one. Enabling requires a passing connection test with these exact values. */
-        StorageSettingsSave: {
-            enabled: boolean;
-            endpoint?: string;
-            bucket?: string;
-            region?: string;
-            access_key?: string;
-            secret_key?: string;
-            clear_secret?: boolean;
             reason: string;
-        };
-        /** @description Candidate storage connection to test; the stored sealed secret is used when `secret_key` is omitted and `clear_secret` is not set. */
-        StorageSettingsTest: {
-            endpoint?: string;
-            bucket?: string;
-            region?: string;
-            access_key?: string;
-            secret_key?: string;
-            clear_secret?: boolean;
         };
         /** @description One turn of an ask session (0.15.9734). */
-        StorageDriverStatus: {
-            /** @enum {string} */
-            driver: "local" | "s3";
-            /** @enum {string} */
-            variant: "local" | "minio" | "aws-s3" | "s3-compatible";
-            endpoint: string | null;
-            bucket: string | null;
-            region: string | null;
-            local_dir: string;
-            access_key_set: boolean;
-            secret_key_set: boolean;
-            /** @enum {string} */
-            configured_from: "settings" | "local";
-            switchable_at_runtime: boolean;
-            valid: boolean;
-            problems: {
-                path: string;
-                message: string;
-            }[];
-        };
-        StorageDriverRequest: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            requested_driver: "local" | "s3";
-            endpoint: string | null;
-            bucket: string | null;
-            region: string | null;
-            local_dir: string | null;
-            reason: string;
-            /** @enum {string} */
-            status: "pending" | "applied" | "withdrawn";
-            /** Format: date-time */
-            created_at: string;
-            /** Format: uuid */
-            requested_by: string;
-            requester_name: string;
-            decided_by: string | null;
-            decider_name: string | null;
-            /** Format: date-time */
-            decided_at: string | null;
-            decision_reason: string | null;
-            applied_by: string | null;
-            applier_name: string | null;
-            /** Format: date-time */
-            applied_at: string | null;
-            row_version: number;
-        };
-        StorageDriverRequestInput: {
-            /** @enum {string} */
-            driver: "local" | "s3";
-            endpoint?: string | null;
-            bucket?: string | null;
-            region?: string | null;
-            local_dir?: string | null;
-            reason: string;
-        };
-        StorageDriverRequestCreated: {
-            /** Format: uuid */
-            id: string;
-        };
-        StorageDriverRequestApplied: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            status: "applied";
-            row_version: number;
-        };
-        StorageProtection: {
-            download_link_ttl_minutes: number;
-            download_link_one_time: boolean;
-            auto_delete_enabled: boolean;
-            retention_days: number;
-            purge_batch: number;
-            version: number;
-            /** Format: date-time */
-            updated_at: string | null;
-            updated_by: components["schemas"]["SettingsActor"];
-            ranges?: {
-                [key: string]: unknown;
-            };
-        };
-        StorageProtectionSave: {
-            reason: string;
-            download_link_ttl_minutes: number;
-            download_link_one_time: boolean;
-            auto_delete_enabled: boolean;
-            retention_days: number;
-            purge_batch: number;
-        };
-        DownloadLinkCreated: {
-            url: string;
-            /** Format: date-time */
-            expires_at: string;
-        };
         AiAskTurn: {
             seq: number;
             question: string;
@@ -45920,6 +46137,128 @@ export interface components {
             /** Format: date-time */
             last_pushed_at: string | null;
         };
+        PmoTile: {
+            key?: string;
+            /** @enum {string} */
+            board?: "portfolio" | "intelligence" | "project";
+            kind?: string;
+        };
+        PmoDashboardTemplate: {
+            key?: string;
+            title_en?: string;
+            title_ar?: string;
+            /** @enum {string} */
+            base_board?: "portfolio" | "intelligence" | "project";
+            enabled?: boolean;
+            scopes?: string[];
+            tiles?: components["schemas"]["PmoTile"][];
+        };
+        PmoDashboardTemplates: {
+            version?: number;
+            templates?: components["schemas"]["PmoDashboardTemplate"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            can_edit?: boolean;
+        };
+        PmoDashboardTemplatesInput: {
+            templates: components["schemas"]["PmoDashboardTemplate"][];
+            reason: string;
+        };
+        PmoDashboard: {
+            /** Format: uuid */
+            id?: string;
+            key?: string;
+            template_key?: string;
+            scope?: string;
+            definition?: Record<string, never>;
+            /** Format: uuid */
+            owner_id?: string;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        PmoDashboardCreateInput: {
+            template_key: string;
+            key: string;
+            name: string;
+            scope?: string;
+        };
+        PmoBoardRead: {
+            key?: string;
+            /** @enum {string} */
+            kind?: "base" | "created";
+            base_board?: string;
+            template_key?: string;
+            scope?: string;
+            definition?: Record<string, never>;
+            filter?: Record<string, never>;
+            filter_applied?: boolean;
+            visible?: boolean;
+        };
+        PmoDashboardDefaults: {
+            executive?: string;
+            pmo?: string;
+            delivery?: string;
+            version?: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            can_edit?: boolean;
+        };
+        PmoDashboardDefaultsInput: {
+            executive?: string;
+            pmo?: string;
+            delivery?: string;
+            reason: string;
+        };
+        PmoCrossFilterBoards: {
+            enabled?: boolean;
+            boards?: string[];
+            version?: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            can_edit?: boolean;
+        };
+        PmoCrossFilterBoardsInput: {
+            enabled: boolean;
+            boards: string[];
+            reason: string;
+        };
+        PmoUserPrefs: {
+            favourite_dashboard?: string | null;
+            /** @enum {string} */
+            pmo_role?: "executive" | "pmo" | "delivery";
+            last_filter?: Record<string, never>;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        PmoUserPrefsInput: {
+            favourite_dashboard?: string;
+            /** @enum {string} */
+            pmo_role?: "executive" | "pmo" | "delivery";
+            last_filter?: Record<string, never>;
+        };
+        PmoHubDashboard: {
+            /** Format: date-time */
+            generated_at: string;
+            finance: {
+                [key: string]: unknown;
+            };
+            cars: {
+                [key: string]: unknown;
+            };
+            requests: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
         ExportScheduleInput: {
             /** Format: uuid */
             id?: string;
@@ -47296,6 +47635,32 @@ export interface components {
             enforce?: boolean;
             /** @description Declared and active (register_links.is_active). */
             enabled?: boolean;
+        };
+        /** @enum {string} */
+        SiteHealthBand: "green" | "amber" | "red";
+        SiteHealthItem: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            site_name: string;
+            region_id: number;
+            /**
+             * @description 0.15.9999. The worst colour of the enabled site-health contexts; null while all are off.
+             * @enum {string|null}
+             */
+            health: "green" | "amber" | "red" | "null" | null;
+        };
+        SiteHealthList: {
+            /** @description Sites after every filter, before paging. */
+            total: number;
+            counts: {
+                green: number;
+                amber: number;
+                red: number;
+                /** @description Sites with no colour. */
+                unscored: number;
+            };
+            items: components["schemas"]["SiteHealthItem"][];
         };
         RegisterLinkCatalogue: {
             links: components["schemas"]["RegisterLinkEntry"][];
@@ -72844,33 +73209,372 @@ export interface components {
             /** @description States that a person reviews and approves and the draft never approves. */
             note: string;
         };
-        /** @enum {string} */
-        SiteHealthBand: "green" | "amber" | "red";
-        SiteHealthItem: {
-            /** Format: uuid */
-            site_id: string;
-            site_code: string;
-            site_name: string;
-            region_id: number;
-            /**
-             * @description 0.15.9999. The worst colour of the enabled site-health contexts; null while all are off.
-             * @enum {string|null}
-             */
-            health: "green" | "amber" | "red" | "null" | null;
-        };
-        SiteHealthList: {
-            /** @description Sites after every filter, before paging. */
-            total: number;
-            counts: {
-                green: number;
-                amber: number;
-                red: number;
-                /** @description Sites with no colour. */
-                unscored: number;
-            };
-            items: components["schemas"]["SiteHealthItem"][];
-        };
     };
+        ArchiveDryRun: {
+            /** @enum {string} */
+            domain: "notifications" | "mail" | "audit";
+            enabled: boolean;
+            legal_hold: boolean;
+            retention_days: number;
+            due: number;
+            /** @enum {boolean} */
+            dry_run: true;
+        };
+        ArchivePolicy: {
+            /** @enum {string} */
+            domain: "notifications" | "mail" | "audit";
+            enabled: boolean;
+            retention_days: number;
+            archive_before_delete: boolean;
+            legal_hold: boolean;
+            schedule_enabled: boolean;
+            schedule_hour: number;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            last_run?: {
+                [key: string]: unknown;
+            } | null;
+            archived_total: number;
+        };
+        ArchivePolicySave: {
+            enabled: boolean;
+            retention_days: number;
+            archive_before_delete: boolean;
+            legal_hold: boolean;
+            schedule_enabled: boolean;
+            schedule_hour: number;
+            reason: string;
+        };
+        ArchiveRunResult: {
+            /** @enum {string} */
+            domain: "notifications" | "mail" | "audit";
+            archived: number;
+            deleted: number;
+            retention_days: number;
+            /** @enum {string} */
+            trigger: "manual" | "scheduled";
+            ok: boolean;
+            /** Format: date-time */
+            at: string;
+        };
+        BackupActivation: {
+            enabled: boolean;
+            /** @enum {string} */
+            destination: "local" | "s3";
+            schedule_hour: number;
+            retention_copies: number;
+            endpoint: string;
+            bucket: string;
+            region: string;
+            access_key: string;
+            has_secret: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
+            last_run: {
+                [key: string]: unknown;
+            } | null;
+            last_restore: {
+                [key: string]: unknown;
+            } | null;
+            restore_drill_available: boolean;
+            restore_drill_detail: string;
+        };
+        BackupActivationSave: {
+            enabled: boolean;
+            /**
+             * @default local
+             * @enum {string}
+             */
+            destination: "local" | "s3";
+            /** @default 2 */
+            schedule_hour: number;
+            /** @default 14 */
+            retention_copies: number;
+            endpoint?: string;
+            bucket?: string;
+            region?: string;
+            access_key?: string;
+            secret_key?: string;
+            clear_secret?: boolean;
+            reason: string;
+        };
+        BackupActivationTest: {
+            /**
+             * @default local
+             * @enum {string}
+             */
+            destination: "local" | "s3";
+            schedule_hour?: number;
+            retention_copies?: number;
+            endpoint?: string;
+            bucket?: string;
+            region?: string;
+            access_key?: string;
+            secret_key?: string;
+            clear_secret?: boolean;
+        };
+        BackupConnectionTest: {
+            ok: boolean;
+            detail: string;
+            scratch_database: components["schemas"]["ScratchDatabaseCapability"];
+        };
+        BackupJobRun: {
+            name: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** @enum {string} */
+            outcome: "ok" | "failed" | "running" | "skipped";
+            error: string | null;
+        }
+        BackupRunResult: {
+            /** @enum {boolean} */
+            ok: true;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            destination: "local" | "s3";
+            location: string;
+            size_bytes: number;
+            checksum: string;
+            reason: string;
+        };
+        BackupSettings: {
+            version: number;
+            drive: {
+                enabled: boolean;
+                keep_copies: number;
+                /** Format: date-time */
+                updated_at: string | null;
+                updated_by: components["schemas"]["SettingsActor"];
+            };
+            base: {
+                schedule: {
+                    name: string;
+                    when: string;
+                    run: string;
+                    optional: boolean;
+                    /** @enum {string} */
+                    source: "infra";
+                }[];
+                retention_full: {
+                    daily: number;
+                    weekly: number;
+                    monthly: number;
+                    /** @enum {string} */
+                    source: "infra";
+                };
+                objectives: {
+                    rpo_minutes: number;
+                    rto_hours: number;
+                    wal_archive_minutes: number;
+                    /** @enum {string} */
+                    source: "infra";
+                };
+                /** @description The one unified last-successful-backup source: `infra` is the server scripts' base backup, `settings` is a successful Settings activation backup (mode `settings`, type `dump`, repos its destination). */
+                last_success: {
+                    /** Format: date-time */
+                    at: string;
+                    mode: string;
+                    type: string;
+                    repos: string;
+                    /** @enum {string} */
+                    source: "infra" | "settings";
+                } | null;
+                last_job: components["schemas"]["BackupJobRun"];
+                within_24h: boolean;
+            };
+            drive_copy: {
+                last_job: components["schemas"]["BackupJobRun"];
+                /** Format: date-time */
+                last_log_at: string | null;
+                ever_succeeded: boolean;
+                /** @enum {string} */
+                provisioning: "never_run" | "configured" | "last_run_failed";
+                required: {
+                    code: string;
+                    env: string;
+                }[];
+            };
+            alerts: {
+                missing_window_hours: number;
+                missing_rule: string;
+                late_rule: string;
+                check_every_hours: number;
+            };
+        };
+        ConnectionTestResult: {
+            ok: boolean;
+            detail: string;
+        };
+        DownloadLinkCreated: {
+            url: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        ReasonInput: {
+            reason: string;
+        };
+        RestoreRunResult: {
+            /** @enum {boolean} */
+            ok: true;
+            /** Format: date-time */
+            at: string;
+            tables: number;
+            reason: string;
+            detail: string;
+        };
+        RestoreTestResult: {
+            ok: boolean;
+            detail: string;
+            entries: number;
+            scratch_database: components["schemas"]["ScratchDatabaseCapability"];
+        };
+        ScratchDatabaseCapability: {
+            can_create: boolean;
+            detail: string;
+        };
+        SettingsActor: {
+            /** Format: uuid */
+            id: string;
+            display_name: string;
+            employee_id: string | null;
+        }
+        StorageDriverRequest: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            requested_driver: "local" | "s3";
+            endpoint: string | null;
+            bucket: string | null;
+            region: string | null;
+            local_dir: string | null;
+            reason: string;
+            /** @enum {string} */
+            status: "pending" | "applied" | "withdrawn";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            requested_by: string;
+            requester_name: string;
+            decided_by: string | null;
+            decider_name: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+            decision_reason: string | null;
+            applied_by: string | null;
+            applier_name: string | null;
+            /** Format: date-time */
+            applied_at: string | null;
+            row_version: number;
+        };
+        StorageDriverRequestApplied: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "applied";
+            row_version: number;
+        };
+        StorageDriverRequestCreated: {
+            /** Format: uuid */
+            id: string;
+        };
+        StorageDriverRequestInput: {
+            /** @enum {string} */
+            driver: "local" | "s3";
+            endpoint?: string | null;
+            bucket?: string | null;
+            region?: string | null;
+            local_dir?: string | null;
+            reason: string;
+        };
+        StorageDriverStatus: {
+            /** @enum {string} */
+            driver: "local" | "s3";
+            /** @enum {string} */
+            variant: "local" | "minio" | "aws-s3" | "s3-compatible";
+            endpoint: string | null;
+            bucket: string | null;
+            region: string | null;
+            local_dir: string;
+            access_key_set: boolean;
+            secret_key_set: boolean;
+            /** @enum {string} */
+            configured_from: "settings" | "local";
+            switchable_at_runtime: boolean;
+            valid: boolean;
+            problems: {
+                path: string;
+                message: string;
+            }[];
+        };
+        StorageProtection: {
+            download_link_ttl_minutes: number;
+            download_link_one_time: boolean;
+            auto_delete_enabled: boolean;
+            retention_days: number;
+            purge_batch: number;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["SettingsActor"];
+            ranges?: {
+                [key: string]: unknown;
+            };
+        };
+        StorageProtectionSave: {
+            reason: string;
+            download_link_ttl_minutes: number;
+            download_link_one_time: boolean;
+            auto_delete_enabled: boolean;
+            retention_days: number;
+            purge_batch: number;
+        };
+        StorageSettings: {
+            enabled: boolean;
+            endpoint: string;
+            bucket: string;
+            region: string;
+            access_key: string;
+            has_secret: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["SettingsActor"];
+            effective: {
+                /** @enum {string} */
+                driver: "s3" | "local";
+                /** @enum {string} */
+                source: "settings" | "local";
+                bucket: string | null;
+                endpoint: string | null;
+            };
+        };
+        StorageSettingsSave: {
+            enabled: boolean;
+            endpoint?: string;
+            bucket?: string;
+            region?: string;
+            access_key?: string;
+            secret_key?: string;
+            clear_secret?: boolean;
+            reason: string;
+        };
+        StorageSettingsTest: {
+            endpoint?: string;
+            bucket?: string;
+            region?: string;
+            access_key?: string;
+            secret_key?: string;
+            clear_secret?: boolean;
+        };
     responses: {
         /** @description Malformed request. */
         BadRequest: {
@@ -76951,7 +77655,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams";
+                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams" | "google_meet";
             };
             cookie?: never;
         };
@@ -77157,6 +77861,613 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    googleMeetTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The recorded test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    googleMeetMeetingCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The Meet link (created or recorded failed). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    googleMeetMeetingUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The Meet link (created or recorded failed). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    googleMeetMeetingCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The Meet link (cancelled or recorded failed). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    googleMeetMeetingGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Meet link, or exists=false. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listIntegrationConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    key: string;
+                    provider: string;
+                    display_name: string;
+                    /** @default false */
+                    enabled?: boolean;
+                    /**
+                     * @default api_key
+                     * @enum {string}
+                     */
+                    auth_type?: "api_key" | "oauth2" | "webhook" | "none";
+                    config?: {
+                        base_url?: string;
+                        test_path?: string;
+                        field_map?: {
+                            source: string;
+                            target: string;
+                            /** @default false */
+                            required?: boolean;
+                        }[];
+                        auth_header?: string;
+                        client_id?: string;
+                        authorize_url?: string;
+                        token_url?: string;
+                        redirect_uri?: string;
+                        scopes?: string[];
+                        tenant?: string;
+                        channel?: string;
+                        team_name?: string;
+                    };
+                    secret?: string;
+                    /** @default false */
+                    clear_secret?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listIntegrationConnectionEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test outcome and the connection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewIntegrationConnectionFieldMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rows: {
+                        [key: string]: unknown;
+                    }[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The preview classification; nothing was written. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    rotateIntegrationConnectionSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Rotated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    clearIntegrationConnectionSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Cleared and stopped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    disableIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stopped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    startIntegrationConnectionOauth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The authorize URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    refreshIntegrationConnectionOauth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Refreshed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    integrationOauthCallbackRedirect: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fixed redirect to the integrations settings page. */
+            303: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    integrationOauthCallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    state: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Connected. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     teamsWebhook: {
@@ -79309,6 +80620,355 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoDashboardTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PMO dashboard templates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDashboardTemplates"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoDashboardTemplates: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoDashboardTemplatesInput"];
+            };
+        };
+        responses: {
+            /** @description PMO dashboard templates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDashboardTemplates"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    previewPmoDashboardTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Template preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        template?: components["schemas"]["PmoDashboardTemplate"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listPmoDashboards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My PMO dashboards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: components["schemas"]["PmoDashboard"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoDashboardFromTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoDashboardCreateInput"];
+            };
+        };
+        responses: {
+            /** @description Created dashboard */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDashboard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMyPmoDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My default dashboard */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        board_key?: string;
+                        /** @enum {string} */
+                        source?: "favourite" | "role" | "fallback";
+                        /** @enum {string} */
+                        role?: "executive" | "pmo" | "delivery";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPmoDashboardDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Role defaults */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDashboardDefaults"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoDashboardDefaults: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoDashboardDefaultsInput"];
+            };
+        };
+        responses: {
+            /** @description Role defaults */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDashboardDefaults"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    getPmoCrossFilterBoards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cross-filter boards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoCrossFilterBoards"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoCrossFilterBoards: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoCrossFilterBoardsInput"];
+            };
+        };
+        responses: {
+            /** @description Cross-filter boards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoCrossFilterBoards"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    getPmoUserPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My PMO prefs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoUserPrefs"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    savePmoUserPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoUserPrefsInput"];
+            };
+        };
+        responses: {
+            /** @description My PMO prefs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoUserPrefs"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    readPmoDashboard: {
+        parameters: {
+            query?: {
+                project?: string;
+                program?: string;
+                portfolio?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Board read */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoBoardRead"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPmoHubDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live hub readings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoHubDashboard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getAdminWebPush: {
@@ -93984,669 +95644,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-        };
-    };
-    getBackupSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The backup status. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BackupSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getArchivePolicies: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The archiving policies. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["ArchivePolicy"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setArchivePolicy: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path: {
-                domain: "notifications" | "mail" | "audit";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ArchivePolicySave"];
-            };
-        };
-        responses: {
-            /** @description The new policy. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ArchivePolicy"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            428: components["responses"]["PreconditionRequired"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    testArchivePolicy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                domain: "notifications" | "mail" | "audit";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The dry-run result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ArchiveDryRun"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    runArchivePolicy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                domain: "notifications" | "mail" | "audit";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReasonInput"];
-            };
-        };
-        responses: {
-            /** @description The completed archiving run. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ArchiveRunResult"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    resetArchivePolicy: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path: {
-                domain: "notifications" | "mail" | "audit";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReasonInput"];
-            };
-        };
-        responses: {
-            /** @description The reset policy. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ArchivePolicy"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            428: components["responses"]["PreconditionRequired"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getBackupActivation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The activation settings in force. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BackupActivation"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setBackupActivation: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BackupActivationSave"];
-            };
-        };
-        responses: {
-            /** @description The new activation settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BackupActivation"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            428: components["responses"]["PreconditionRequired"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    testBackupActivation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BackupActivationTest"];
-            };
-        };
-        responses: {
-            /** @description The test result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BackupConnectionTest"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    runBackupActivation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReasonInput"];
-            };
-        };
-        responses: {
-            /** @description The completed backup run. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BackupRunResult"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    testRestoreArchive: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    file: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The archive verification result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RestoreTestResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            413: components["responses"]["PayloadTooLarge"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    runRestoreDrill: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    file: string;
-                    reason: string;
-                    /** @enum {string} */
-                    confirm: "RESTORE";
-                };
-            };
-        };
-        responses: {
-            /** @description The completed restore drill. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RestoreRunResult"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            413: components["responses"]["PayloadTooLarge"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getStorageSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The storage settings in force. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StorageSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setStorageSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StorageSettingsSave"];
-            };
-        };
-        responses: {
-            /** @description The new storage settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StorageSettings"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            428: components["responses"]["PreconditionRequired"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    testStorageSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StorageSettingsTest"];
-            };
-        };
-        responses: {
-            /** @description The test result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConnectionTestResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getStorageDriver: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StorageDriverStatus"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    listStorageDriverRequests: {
-        parameters: {
-            query?: {
-                status?: "pending" | "applied" | "withdrawn" | "all";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StorageDriverRequest"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    createStorageDriverRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StorageDriverRequestInput"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StorageDriverRequestCreated"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    withdrawStorageDriverRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    reason?: string;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                    ok: true;
-                };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    markStorageDriverRequestApplied: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReasonInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StorageDriverRequestApplied"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            428: components["responses"]["PreconditionRequired"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getStorageProtection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StorageProtection"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setStorageProtection: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StorageProtectionSave"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StorageProtection"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            428: components["responses"]["PreconditionRequired"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    createDownloadLink: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DownloadLinkCreated"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    downloadByLink: {
-        parameters: {
-            query: {
-                token: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/octet-stream": string;
-                };
-            };
-            404: components["responses"]["NotFound"];
         };
     };
     getClientSetup: {
@@ -117026,6 +118023,151 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    saveInboundSourceFramework: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    connection_key?: string | null;
+                    allowed_events?: string[];
+                    /** @default 262144 */
+                    max_body_bytes?: number;
+                    /** @default 300 */
+                    replay_window_seconds?: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testSendInboundSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateInboundKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    scopes: ("inbound:push" | "inbound:files" | "inbound:test")[];
+                    /** Format: date-time */
+                    expires_at?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteInboundKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     receiveInboundFile: {
@@ -146695,6 +147837,57 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getPmoHubDashboardSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hub tab settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoHubDashboardSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoHubDashboardSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoHubDashboardSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Hub tab settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoHubDashboardSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
     listSiteHealth: {
         parameters: {
             query?: {
@@ -146725,6 +147918,669 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getBackupSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The backup status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getArchivePolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The archiving policies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ArchivePolicy"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setArchivePolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                domain: "notifications" | "mail" | "audit";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchivePolicySave"];
+            };
+        };
+        responses: {
+            /** @description The new policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivePolicy"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testArchivePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: "notifications" | "mail" | "audit";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dry-run result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveDryRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runArchivePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: "notifications" | "mail" | "audit";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The completed archiving run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveRunResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resetArchivePolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                domain: "notifications" | "mail" | "audit";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The reset policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivePolicy"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getBackupActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The activation settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupActivation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setBackupActivation: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupActivationSave"];
+            };
+        };
+        responses: {
+            /** @description The new activation settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupActivation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testBackupActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupActivationTest"];
+            };
+        };
+        responses: {
+            /** @description The test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupConnectionTest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runBackupActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The completed backup run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRunResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testRestoreArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The archive verification result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runRestoreDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    reason: string;
+                    /** @enum {string} */
+                    confirm: "RESTORE";
+                };
+            };
+        };
+        responses: {
+            /** @description The completed restore drill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreRunResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStorageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The storage settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setStorageSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageSettingsSave"];
+            };
+        };
+        responses: {
+            /** @description The new storage settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testStorageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageSettingsTest"];
+            };
+        };
+        responses: {
+            /** @description The test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStorageDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageDriverStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listStorageDriverRequests: {
+        parameters: {
+            query?: {
+                status?: "pending" | "applied" | "withdrawn" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageDriverRequest"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createStorageDriverRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageDriverRequestInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageDriverRequestCreated"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    withdrawStorageDriverRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    ok: true;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    markStorageDriverRequestApplied: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageDriverRequestApplied"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStorageProtection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageProtection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setStorageProtection: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageProtectionSave"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageProtection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createDownloadLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLinkCreated"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    downloadByLink: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
 }

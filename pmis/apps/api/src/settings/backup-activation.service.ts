@@ -48,7 +48,7 @@ export interface ArchivePolicy {
   version: number; updated_at: string | null; updated_by: string | null;
   last_run: Record<string, unknown> | null; archived_total: number;
 }
-/** What the scheduler reads each tick (system_archive_policies, 12431): no admin context, no secret. */
+/** What the scheduler reads each tick (system_archive_policies, 12433): no admin context, no secret. */
 export interface ArchiveRuntimePolicy {
   domain: ArchiveDomain; enabled: boolean; legal_hold: boolean;
   schedule_enabled: boolean; schedule_hour: number; last_run: Record<string, unknown> | null;
@@ -220,7 +220,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Scheduled archiving (12431): every policy an admin enabled and scheduled on the
+   * Scheduled archiving (12433): every policy an admin enabled and scheduled on the
    * Backup screen runs once a day at or after its hour, through the system outlet
    * (system_archive_run) with no admin context and the same core, floors, legal hold
    * and batches as the manual run. One domain failing never stops the others; the

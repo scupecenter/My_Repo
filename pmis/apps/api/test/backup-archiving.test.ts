@@ -16,8 +16,8 @@ const svc = read('apps/api/src/settings/backup-activation.service.ts');
 const ctl = read('apps/api/src/settings/backup-settings.controller.ts');
 const screen = read('apps/web/src/pages/settings/BackupSettings.tsx');
 const contract = read('contracts/openapi.yaml');
-const scheduledSql = read('db/sql/12431_archive_scheduled_run.sql');
-const scheduledMirror = read('apps/api/prisma/migrations/12431_archive_scheduled_run/migration.sql');
+const scheduledSql = read('db/sql/12433_archive_scheduled_run.sql');
+const scheduledMirror = read('apps/api/prisma/migrations/12433_archive_scheduled_run/migration.sql');
 const reservations = read('docs/reference/migration-reservations.md');
 
 describe('archiving and retention policies (12430)', () => {
@@ -81,7 +81,7 @@ describe('archiving and retention policies (12430)', () => {
     }
   });
 
-  it('the scheduled outlet (12431) shares the manual core inside the existing tick, with no parallel engine', () => {
+  it('the scheduled outlet (12433) shares the manual core inside the existing tick, with no parallel engine', () => {
     expect(scheduledMirror).toBe(scheduledSql);
     expect(scheduledSql).toContain('schedule_enabled boolean NOT NULL DEFAULT false');
     expect(scheduledSql).toContain('schedule_hour integer NOT NULL DEFAULT 3');
@@ -107,14 +107,14 @@ describe('archiving and retention policies (12430)', () => {
     expect(svc).toContain('system_archive_run');
     expect(svc).toContain('schedule_enabled');
     expect(screen).toContain('arc_schedule');
-    expect(contract).toContain('version: 0.15.12431');
+    expect(contract).toContain('version: 0.15.12433');
     expect(contract).toContain('schedule_enabled');
     expect(contract).toContain('schedule_hour');
   });
 
-  it('migration reservations carry 12322, 12422, 12430 and 12431 exactly once', () => {
+  it('migration reservations carry 12322, 12422, 12430 and 12433 exactly once', () => {
     for (const row of ['| 12322 | storage_s3_settings |', '| 12422 | backup_activation |',
-      '| 12430 | archive_retention |', '| 12431 | archive_scheduled_run |']) {
+      '| 12430 | archive_retention |', '| 12433 | archive_scheduled_run |']) {
       expect(reservations.split(row).length - 1).toBe(1);
     }
   });
