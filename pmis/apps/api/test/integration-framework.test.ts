@@ -514,14 +514,25 @@ describe('integration framework doors (9991, database)', () => {
     expect(saved.status).toBe(200);
     // A linked inbound source with live keys must not survive the delete:
     // the source is disabled in the same audited write.
-    const overview = await api.call('get', '/settings/integrations/inbound');
-    const registerKey = (overview.body.sources as { register_key?: string }[] | undefined)?.[0]?.register_key ?? 'sites';
+    // A source is created switched off (4084): it goes live only with a field
+    // map and an active key, so create it off, add the key, then enable it.
+    const reg = (await db.query(`SELECT d.register_key, f.code AS field FROM register_definitions d
+        JOIN register_fields f ON f.register_key = d.register_key AND NOT f.derived AND f.field_type = 'text'
+       WHERE d.record_types = ARRAY[]::text[] AND NOT d.site_scoped ORDER BY d.register_key, f.sort_order, f.code LIMIT 1`)).rows[0] as
+      { register_key: string; field: string };
     const srcCode = `del-${Date.now()}`;
-    const src = await api.call('post', '/settings/integrations/inbound/sources', {
-      code: srcCode, label: 'Delete link', register_key: registerKey, enabled: true, reason,
-    });
+    const srcBody = {
+      code: srcCode, label: 'Delete link', register_key: reg.register_key,
+      field_map: [{ from: 'po.number', to: reg.field }], reason,
+    };
+    const src = await api.call('post', '/settings/integrations/inbound/sources', { ...srcBody, enabled: false });
     expect(src.status).toBe(200);
     const srcRow = await db.query('SELECT id FROM inbound_sources WHERE code = $1', [srcCode]);
+    const srcKey = await api.call('post', `/settings/integrations/inbound/sources/${srcRow.rows[0].id}/keys`, { reason });
+    expect(srcKey.status).toBe(200);
+    const srcLive = await api.call('put', `/settings/integrations/inbound/sources/${srcRow.rows[0].id}`,
+      { ...srcBody, enabled: true });
+    expect(srcLive.status).toBe(200);
     const linked = await api.call('put', `/settings/integrations/inbound/sources/${srcRow.rows[0].id}/framework`, {
       connection_key: dkey, allowed_events: [], reason,
     });

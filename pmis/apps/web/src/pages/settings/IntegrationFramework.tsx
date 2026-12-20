@@ -66,9 +66,11 @@ function InboundPanel() {
     return api.del(`/settings/integrations/inbound/keys/${keyId}`, { body: { reason } });
   }, onSuccess: invalidate });
   if (!q.data) return null;
-  const setD = (s: InboundSource, k: string, v: string) => setDraft((prev) => ({ ...prev,
-    [s.id]: { conn: s.connection_key ?? '', events: (s.allowed_events ?? []).join(','), maxBody: String(s.max_body_bytes ?? 262144),
-      replay: String(s.replay_window_seconds ?? 300), reason: '', ...(prev[s.id] ?? {}), [k]: v } }));
+  const setD = (s: InboundSource, k: string, v: string) => setDraft((prev) => {
+    const cur = prev[s.id] ?? { conn: s.connection_key ?? '', events: (s.allowed_events ?? []).join(','),
+      maxBody: String(s.max_body_bytes ?? 262144), replay: String(s.replay_window_seconds ?? 300), reason: '' };
+    return { ...prev, [s.id]: { ...cur, [k]: v } };
+  });
   return (
     <div className="mt-4 rounded border border-border p-3" data-testid="inbound-framework-panel">
       <h4 className="font-semibold">{t('intfw.inbound_title')}</h4>

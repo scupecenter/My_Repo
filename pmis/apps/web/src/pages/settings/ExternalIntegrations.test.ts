@@ -3,12 +3,13 @@ import { KIND_FIELDS, pruneConfig } from './ExternalIntegrations';
 
 /** Activation-only: every kind exposes its full config surface on the settings screen. */
 describe('External integrations settings fields', () => {
+  const keys = (kind: string) => KIND_FIELDS[kind].map((f) => f.key);
+
   it('covers every kind the server knows', () => {
     expect(Object.keys(KIND_FIELDS).sort()).toEqual(['erp', 'esign', 'google_meet', 'jira', 'release', 'scim', 'teams']);
   });
 
   it('exposes the fields the server requires to enable each kind', () => {
-    const keys = (kind: string) => KIND_FIELDS[kind].map((f) => f.key);
     expect(keys('esign')).toContain('base_url');
     expect(keys('erp')).toContain('base_url');
     expect(keys('jira')).toEqual(expect.arrayContaining(['base_url', 'project_key']));

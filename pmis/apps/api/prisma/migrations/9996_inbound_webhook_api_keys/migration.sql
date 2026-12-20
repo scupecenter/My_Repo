@@ -177,22 +177,30 @@ BEGIN
   UPDATE public.inbound_keys SET last_used_at = now() WHERE key_id = p_key_id;
 END $$;
 
--- Overview with the framework link, limits and key scopes (secret never).
+-- Overview with the framework link, limits and key scopes (secret never). The
+-- 9421 System Admin gate and every field the earlier doors added stay: mode,
+-- match_field and pending_proposals (4085), the pull fields (9433) and the
+-- framework link/limits/scopes (9996) in one reader.
 CREATE OR REPLACE FUNCTION public.inbound_overview_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('sources', coalesce(jsonb_agg(jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  -- strict door rule (9421): the overview reads the sources, keys and request counts; System Admin or a delegate only
+  PERFORM public.calc_require_admin('admin.settings', true);
+  RETURN (SELECT jsonb_build_object('sources', coalesce(jsonb_agg(jsonb_build_object(
     'id', s.id, 'code', s.code, 'label', s.label, 'register_key', s.register_key, 'record_type', s.record_type, 'site_id', s.site_id, 'field_map', s.field_map,
     'enabled', s.enabled, 'dry_run', s.dry_run, 'daily_cap', s.daily_cap, 'rate_per_min', s.rate_per_min, 'ip_allowlist', to_jsonb(s.ip_allowlist),
+    'pull_url', s.pull_url, 'pull_interval_min', s.pull_interval_min, 'pull_last_at', s.pull_last_at, 'pull_token', s.pull_token_enc IS NOT NULL,
     'connection_key', s.connection_key, 'allowed_events', to_jsonb(s.allowed_events),
     'max_body_bytes', s.max_body_bytes, 'replay_window_seconds', s.replay_window_seconds,
-    'archived', s.archived_at IS NOT NULL, 'rev', s.rev,
+    'archived', s.archived_at IS NOT NULL, 'rev', s.rev, 'mode', s.mode, 'match_field', s.match_field,
+    'pending_proposals', (SELECT count(*) FROM public.inbound_proposals q WHERE q.source_id = s.id AND q.status = 'pending'),
     'keys', (SELECT coalesce(jsonb_agg(jsonb_build_object('key_id', k.key_id, 'status', k.status, 'scopes', to_jsonb(k.scopes), 'created_at', k.created_at, 'expires_at', k.expires_at, 'last_used_at', k.last_used_at) ORDER BY k.created_at), '[]'::jsonb)
                FROM public.inbound_keys k WHERE k.source_id = s.id),
     'today', (SELECT jsonb_build_object('accepted', count(*) FILTER (WHERE x.status = 'accepted'), 'dry_run', count(*) FILTER (WHERE x.status = 'dry_run'),
                 'rejected', count(*) FILTER (WHERE x.status = 'rejected'), 'retry', count(*) FILTER (WHERE x.status IN ('retry', 'dead')))
                 FROM public.inbound_requests x WHERE x.source_id = s.id AND x.received_at >= date_trunc('day', now()))
-  ) ORDER BY s.code), '[]'::jsonb)) FROM public.inbound_sources s
-$$;
+  ) ORDER BY s.code), '[]'::jsonb)) FROM public.inbound_sources s);
+END $$;
 
 -- Admin test-send material: source code + one active inbound:test key envelope.
 -- The envelope goes only to the API to sign the test body; never to a screen.

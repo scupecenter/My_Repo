@@ -434,7 +434,8 @@ BEGIN
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(jsonb_build_object('id', e.id, 'event_type', e.event_type, 'status', e.status,
         'detail', e.detail, 'created_at', e.created_at) ORDER BY e.created_at DESC)
-    FROM (SELECT * FROM public.intfw_events ev
+    FROM (SELECT ev.id, ev.event_type, ev.status, ev.detail, ev.created_at
+          FROM public.intfw_events ev
           JOIN public.intfw_connections c ON c.id = ev.connection_id
           WHERE c.key = p_key ORDER BY ev.created_at DESC LIMIT 100) e), '[]'::jsonb));
 END $$;
@@ -514,8 +515,11 @@ END $$;
 
 -- Delete order and grant for the transient OAuth states (9734 pattern): the
 -- reset owner deletes them with the notifications part, before the baselines.
+-- report_alert_pending keeps its place directly before baseline_entries
+-- (9943, restored by 9968): the states go before it, never between it and
+-- the baseline pair.
 DO $$
-DECLARE r record; def text; marker text := '''baseline_entries'', ''baseline_versions'','; found boolean := false;
+DECLARE r record; def text; marker text := '''report_alert_pending'', ''baseline_entries'', ''baseline_versions'','; found boolean := false;
 BEGIN
   FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
     def := pg_get_functiondef(r.oid);

@@ -15,6 +15,7 @@ export class InboundAdminController {
   }
 
   @Post("sources")
+  @HttpCode(200)
   create(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.saveSource(auth, undefined, null, body);
   }
@@ -31,6 +32,7 @@ export class InboundAdminController {
   }
 
   @Post("sources/:id/keys")
+  @HttpCode(200)
   addKey(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     res.setHeader("Cache-Control", "no-store");
     return this.svc.addKey(auth, id, body);
