@@ -20,7 +20,7 @@ const installer = readFileSync(join(root, 'tools', 'install', 'install-db-backup
 const backupSh = readFileSync(join(root, 'infra', 'backup', 'db-backup.sh'), 'utf8');
 const checkSh = readFileSync(join(root, 'infra', 'backup', 'db-backup-check.sh'), 'utf8');
 const missing = readFileSync(join(root, 'apps', 'api', 'prisma', 'migrations', '0240_backup_missing_alert', 'migration.sql'), 'utf8');
-const jobs = readFileSync(join(root, 'apps', 'api', 'src', 'logs', 'job-runs.service.ts'), 'utf8');
+const jobs = readFileSync(join(root, 'apps', 'api', 'src', 'jobs', 'job-runs.service.ts'), 'utf8');
 
 const sample = {
   version: 0,

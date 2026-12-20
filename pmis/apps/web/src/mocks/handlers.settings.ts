@@ -4394,6 +4394,9 @@ export const settingsHandlers = [
   http.post(`${B}/settings/backup/restore/run`, () => { const g = needAdmin(); if (g) return g;
     backupActState = { ...backupActState, last_restore: { ok: true, at: new Date().toISOString(), tables: 42, reason: 'mock drill', detail: 'Restored into a scratch database, counted 42 public tables, then dropped it. The live database was not touched.' } };
     return HttpResponse.json(backupActState.last_restore); }),
+  http.post(`${B}/settings/backup/restore/live`, () => { const g = needAdmin(); if (g) return g;
+    backupActState = { ...backupActState, last_restore: { ok: true, live: true, at: new Date().toISOString(), safety_dump: 'backups/pre-live-restore-mock.dump', reason: 'mock live restore', detail: 'Live database restored from the uploaded archive; the pre-restore safety dump is kept at backups/pre-live-restore-mock.dump.' } };
+    return HttpResponse.json(backupActState.last_restore); }),
   http.get(`${B}/settings/backup/archiving`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: archiveState }); }),
   http.put(`${B}/settings/backup/archiving/:domain`, async ({ request, params }) => { const g = needAdmin(); if (g) return g;
     const row = archiveState.find((r) => r.domain === String(params.domain)); if (!row) return problem(404, 'not_found', 'Unknown domain');

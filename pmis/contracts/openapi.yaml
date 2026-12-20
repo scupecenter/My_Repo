@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12431
+  version: 0.15.12433
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.12434 (2026-12-20, #3898): Google Drive backup destination activated from the Backup screen (folder id, service account email, sealed private key, real connection test; migration 12434) and the live restore door POST /settings/backup/restore/live (admin, typed RESTORE LIVE confirmation, safety dump first). Additive.

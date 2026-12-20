@@ -129,7 +129,7 @@ export class S3Storage implements ObjectStorage {
  * environment never activates S3. Reads fall back across the settings store and local disk so
  * objects written before a switch stay readable; remove clears both stores.
  */
-export class DynamicStorage implements ObjectStorage {
+class DynamicStorage implements ObjectStorage {
   private readonly local: LocalStorage;
   private s3Cache: { fingerprint: string; store: S3Storage } | null = null;
   constructor(private readonly env: AppConfig['storage']) { this.local = new LocalStorage(env.localDir); }

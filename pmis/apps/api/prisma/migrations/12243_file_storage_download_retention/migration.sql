@@ -142,3 +142,20 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- Data reset coverage (0152): download_links are access evidence (who minted a
+-- signed link, when it expired, whether it was redeemed), kept like api_tokens;
+-- an expired or redeemed link can never redeem again, and the file itself is
+-- quarantined with the project data. data_reset_plan() is patched in place
+-- (0361 pattern), never redefined.
+GRANT SELECT ON public.download_links TO pmis_reset_owner;
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''download_links''' IN def) = 0 THEN
+    IF position('''marketplace_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: marketplace_requests anchor was not found'; END IF;
+    def := replace(def, '''marketplace_requests''', '''marketplace_requests'', ''download_links''');
+    EXECUTE def;
+  END IF;
+END $$;

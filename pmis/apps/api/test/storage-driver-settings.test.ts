@@ -150,7 +150,7 @@ describe('withdraw and mark-applied', () => {
     const created = await admin.api.call('post', '/settings/storage-driver/requests', s3Target);
     expect(created.status).toBe(201);
     const id = created.body.id as string;
-    const own = await admin.api.call('post', `/settings/storage-driver/requests/${id}/mark-applied`, { reason: 'Switch applied' });
+    const own = await admin.api.call('post', `/settings/storage-driver/requests/${id}/mark-applied`, { reason: 'Switch applied' }, { 'If-Match': '"1"' });
     expect(own.status).toBe(409);
     expect(own.body.code).toBe('invalid_transition');
     const stale = await admin2.api.call('post', `/settings/storage-driver/requests/${id}/mark-applied`, { reason: 'Switch applied' }, { 'If-Match': '"99"' });
