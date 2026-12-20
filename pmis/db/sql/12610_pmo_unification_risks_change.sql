@@ -147,9 +147,25 @@ DO $$ BEGIN
 END $$;
 
 DROP POLICY IF EXISTS pmo_risks_change_project_isolation ON public.register_records;
-CREATE POLICY pmo_risks_change_project_isolation ON public.register_records AS RESTRICTIVE FOR ALL
-  USING (public.app_is_seeding() OR public.pmo_risks_change_linkage_visible(register_key, data ->> 'project_ref', created_by, site_id))
-  WITH CHECK (public.app_is_seeding() OR public.pmo_risks_change_linkage_visible(register_key, data ->> 'project_ref', created_by, site_id));
+DO $$
+DECLARE
+  roles text;
+BEGIN
+  -- Named roles only, never PUBLIC (9997): the list is built from pg_roles because at this
+  -- point of lexicographic migration order the sham_* spellings may not exist yet on a fresh
+  -- database (the 8853 rename keeps the OID, so a policy naming pmis_* follows it).
+  SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
+    FROM unnest(ARRAY['sham_app', 'pmis_app', 'sham_migrator', 'pmis_migrator',
+                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'pmis_definer',
+                      'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+   WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
+  IF roles IS NULL THEN
+    RAISE EXCEPTION 'no application/owner role exists; refusing to create the PMO isolation policy';
+  END IF;
+  EXECUTE format('CREATE POLICY pmo_risks_change_project_isolation ON public.register_records AS RESTRICTIVE FOR ALL TO %s
+  USING (public.app_is_seeding() OR public.pmo_risks_change_linkage_visible(register_key, data ->> ''project_ref'', created_by, site_id))
+  WITH CHECK (public.app_is_seeding() OR public.pmo_risks_change_linkage_visible(register_key, data ->> ''project_ref'', created_by, site_id))', roles);
+END $$;
 
 DROP TRIGGER IF EXISTS pmo_risks_change_linkage_fill ON public.register_records;
 CREATE TRIGGER pmo_risks_change_linkage_fill
