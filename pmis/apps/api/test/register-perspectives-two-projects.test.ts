@@ -177,10 +177,11 @@ describe('PMO perspectives: two projects, no leak (7 domains)', () => {
       expect(res.status, `${method} ${path}`).toBe(403);
       expect(res.body.code, `${method} ${path}`).toBe('action_forbidden');
     }
-    // an unknown perspective is refused, never treated as a pass
+    // an unknown perspective is refused, never treated as a pass (on real doors:
+    // there is no bare GET /companies handler, so the companies read door is compliance)
     expect((await aOnly.api.call('get', '/registers/procurement/records?perspective=sideways')).status).toBe(422);
     expect((await aOnly.api.call('post', '/registers/procurement/records?perspective=sideways', { site_id: siteA, data: {} })).status).toBe(422);
-    expect((await aOnly.api.call('get', '/companies?perspective=sideways')).status).toBe(422);
+    expect((await aOnly.api.call('get', '/companies/compliance?perspective=sideways')).status).toBe(422);
     expect((await aOnly.api.call('get', '/warehouse/stock?perspective=sideways')).status).toBe(422);
   });
 
