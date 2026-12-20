@@ -8,24 +8,24 @@ export function plc22Client(group: string) {
 export type Plc22Client = PersistedSurfaceClient;
 
 export interface InitiationUser { id: string; display_name: string; employee_id: string | null; system_roles: string[] }
-export interface InitiationDeficiency {
+interface InitiationDeficiency {
   section: string; field: string; message_en: string; message_ar: string;
   owner_role: string; link: string;
   [key: string]: unknown;
 }
-export interface SteeringMember {
+interface SteeringMember {
   user_id: string; interest: string; voting: boolean; veto?: boolean;
   deputy_user_id?: string | null; conflict_declared?: boolean;
   [key: string]: unknown;
 }
-export interface SteeringMeeting {
+interface SteeringMeeting {
   id: string; title: string; status: string; scheduled_at: string;
   agenda?: string[]; minutes?: string | null;
   attendance?: Array<{ seat_user_id: string; user_id: string; present: boolean;
     conflict_declared?: boolean }>;
   [key: string]: unknown;
 }
-export interface InitiationLinkOption {
+interface InitiationLinkOption {
   ref: string; title?: string; record_kind?: string; owner_id?: string;
   decision?: string; area?: string; register_key?: string;
   [key: string]: unknown;
@@ -42,12 +42,12 @@ export interface InitiationPolicy {
   deputyMayVote?: boolean; vetoInterests?: string[]; tolerances?: unknown;
   [key: string]: unknown;
 }
-export interface SteeringVote {
+interface SteeringVote {
   id: string; kind: string; subject_ref: string; vote: string; voter_id: string;
   [key: string]: unknown;
 }
-export interface InitiationAiDraft { id: string; status: string; diff: unknown; [key: string]: unknown }
-export interface ExceptionEscalation {
+interface InitiationAiDraft { id: string; status: string; diff: unknown; [key: string]: unknown }
+interface ExceptionEscalation {
   id: string; subject_ref: string; escalated_by: string; escalated_at: string;
   tolerance?: {
     level: string; metric: string; forecast: number; limit: number; matched_limit?: number;

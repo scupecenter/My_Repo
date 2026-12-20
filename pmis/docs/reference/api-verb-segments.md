@@ -1,6 +1,6 @@
 # API verb segments — inventory and classification
 
-Measured 2026-12-18 (SKILLS-FIX-20261218-06). Scan: `@Controller` prefixes x literal `@Get/@Post/@Put/@Patch/@Delete` paths in `pmis/apps/api/src/**/*.controller.ts` — 1886 routes; inherited and template-literal routes are outside this scan. 121 distinct action segments, 449 route occurrences (66 segments / 264 occurrences in the first inventory, plus 55 segments / 185 occurrences found by the completion audit the same day).
+Measured 2026-12-18 (SKILLS-FIX-20261218-06), re-measured 2026-12-20 on the #4060 union tree after main's integration-framework, data-reset and PMO-pack routes entered it: the grown segments (`archive`, `cancel`, `compare`, `delete`, `disable`, `download`, `grant`, `preview`, `refresh`, `resend`, `start`, `test`) keep the classification of their existing rows below — the same workflow-transition, job/operation, file-transfer and auth/switch actions on the new resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Scan: `@Controller` prefixes x literal `@Get/@Post/@Put/@Patch/@Delete` paths in `pmis/apps/api/src/**/*.controller.ts` — 1960 routes; inherited and template-literal routes are outside this scan. 121 distinct action segments, 465 route occurrences (66 segments / 264 occurrences in the first inventory, plus 55 segments / 185 occurrences found by the completion audit the same day, plus 16 occurrences on the union routes).
 
 Verdict: every segment below is a legitimate action endpoint — a workflow transition, a job, a file transfer or an auth step with no CRUD resource to rename it to. Renaming any of them would break existing clients for no functional gain, so none is renamed. Growth is frozen instead: `pmis/tools/checks/check-verb-segments.mjs` (CI, rls-coverage job) fails when a count rises or a segment from its CANDIDATE_VERBS list (common action verbs not yet in the API) appears, until this inventory classifies it and the baseline is raised in the same change. New endpoints should prefer a resource noun; an action segment needs a row here first. Ambiguous noun/verb segments (report, review, score, view, index, match, stage, register, release, health) and hyphenated compound actions (act-on-behalf, bulk-assign, assign-tags) are outside the frozen set: they read as resources or compound names, and freezing them is a separate classification decision.
 
@@ -14,7 +14,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `decide` | 13 | `POST /admin/attendance/entries/:id/decide` |
 | `apply` | 7 | `POST /contract-lifecycle/:id/amendments/:amendmentId/apply` |
 | `revoke` | 14 | `POST /dashboard/share-links/:id/revoke` |
-| `cancel` | 3 | `POST /meetings/:id/cancel` |
+| `cancel` | 4 | `POST /meetings/:id/cancel` |
 | `claim` | 5 | `DELETE /daily-plans/:date/regions/:regionId/claim` |
 | `confirm` | 5 | `POST /auth/local/2fa/enrol/confirm` |
 | `accept` | 1 | `POST /messages/external/accept` |
@@ -36,19 +36,19 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `run` | 26 | `POST /ai/design48/ask29/run` |
 | `sync` | 6 | `GET /settings/integrations/external/:kind/sync/links` |
-| `test` | 3 | `POST /admin/mail/test` |
+| `test` | 5 | `POST /admin/mail/test` |
 | `evaluate` | 3 | `POST /approval-quorum/evaluate` |
 | `generate` | 3 | `POST /library/forms/:id/generate` |
 | `scan` | 1 | `POST /media/geo/scan` |
 | `schedule` | 1 | `PUT /reports/custom/:id/schedule` |
 | `dispatch` | 1 | `POST /notifications/pmi-communications/dispatch` |
 | `retry` | 1 | `POST /admin/mail/outbox/:id/retry` |
-| `refresh` | 1 | `POST /reports/source-index/:sourceKey/refresh` |
+| `refresh` | 2 | `POST /reports/source-index/:sourceKey/refresh` |
 | `purge` | 2 | `POST /admin/voice-notes/purge` |
 | `reset` | 2 | `POST /settings/client-setup/commercial-checklist/reset` |
 | `restore` | 5 | `POST /recycle-bin/:id/restore` |
-| `archive` | 12 | `GET /audit-log/archive` |
-| `start` | 5 | `POST /auth/local/2fa/enrol/start` |
+| `archive` | 15 | `GET /audit-log/archive` |
+| `start` | 6 | `POST /auth/local/2fa/enrol/start` |
 | `stop` | 2 | `POST /presence/editing/stop` |
 
 ## File transfer
@@ -57,7 +57,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `export` | 31 | `GET /ai/design48/ask29/settings/export` |
 | `import` | 11 | `GET /engines/import/profiles` |
-| `download` | 13 | `GET /audit-log/archive/exports/:id/download` |
+| `download` | 14 | `GET /audit-log/archive/exports/:id/download` |
 | `upload` | 1 | `POST /structure-proposals/upload` |
 
 ## Auth, session and switches
@@ -70,7 +70,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `activate` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/activate` |
 | `deactivate` | 4 | `POST /saved-views/:id/deactivate` |
 | `enable` | 1 | `POST /custom-registers/:key/enable` |
-| `disable` | 1 | `POST /me/two-factor/disable` |
+| `disable` | 2 | `POST /me/two-factor/disable` |
 | `lock` | 5 | `DELETE /registers/:key/columns/:field/lock` |
 | `unlock` | 1 | `POST /daily-plans/:date/regions/:regionId/unlock` |
 
@@ -107,9 +107,9 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `bypass` | 1 | `POST /settings/new-device-code/bypass` |
 | `check` | 1 | `GET /settings/register-links/check` |
 | `commit` | 1 | `POST /pmo/allocations/:id/commit` |
-| `compare` | 2 | `POST /document-review/compare` |
+| `compare` | 3 | `POST /document-review/compare` |
 | `deindex` | 1 | `GET /knowledge-base/governance/deindex` |
-| `delete` | 6 | `POST /document-library/:doc_type_id/delete` |
+| `delete` | 7 | `POST /document-library/:doc_type_id/delete` |
 | `discard` | 1 | `POST /workflow/versions/:version/discard` |
 | `dismiss` | 1 | `POST /link-proposals/:id/dismiss` |
 | `dissolve` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/dissolve` |
@@ -120,14 +120,14 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `extract` | 1 | `POST /connect/advanced/meetings/:id/actions/extract` |
 | `follow` | 5 | `PUT /sites/:id/follow` |
 | `freeze` | 1 | `POST /reports/company-score/freeze` |
-| `grant` | 1 | `POST /reports/source-index/certifications/:reportKey/grant` |
+| `grant` | 2 | `POST /reports/source-index/certifications/:reportKey/grant` |
 | `insert` | 1 | `POST /workflow/versions/:version/tasks/insert` |
 | `instantiate` | 1 | `POST /reports/templates/:id/instantiate` |
 | `invalidate` | 1 | `POST /reports/cache/invalidate` |
 | `learn` | 1 | `POST /engines/import/column-mapping/learn` |
 | `lift` | 1 | `POST /settings/structural-freeze/lift` |
 | `notify` | 1 | `POST /settings/integrations/external/teams/notify` |
-| `preview` | 8 | `POST /settings/weight-sets/:id/preview` |
+| `preview` | 10 | `POST /settings/weight-sets/:id/preview` |
 | `prune` | 1 | `POST /reports/data-quality/snapshots/prune` |
 | `publish` | 6 | `POST /settings/weight-sets/:id/publish` |
 | `reactivate` | 3 | `POST /site-master/columns/:ord/reactivate` |
@@ -137,7 +137,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `redeliver` | 1 | `POST /pmo/plc-creation/gate-decisions/:id/redeliver` |
 | `reinspect` | 1 | `POST /registers/quality/records/:id/reinspect` |
 | `render` | 1 | `POST /engines/templates/render` |
-| `resend` | 1 | `POST /me/email-change/resend` |
+| `resend` | 2 | `POST /me/email-change/resend` |
 | `resolve` | 4 | `POST /connect/advanced/reports/:id/resolve` |
 | `retire` | 1 | `POST /library/form-templates/:id/retire` |
 | `revert` | 4 | `POST /document-overrides/:override_id/revert` |
