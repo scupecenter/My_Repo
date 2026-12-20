@@ -169,6 +169,11 @@ describe('Site Hub Excel seed retirement (9911)', () => {
        VALUES (9912, 'ZZ9912', 'REVIEW', 'Review', 'Decision probe', 'Decision probe / 9912', 'identity', ARRAY['cw'], true, 9912, 'not_tracked')
        ON CONFLICT (ord) DO NOTHING`,
     );
+    // Inserting the probe column itself writes an audit row through the master_columns
+    // audit trigger; the migration re-runs below must add none beyond the retired row.
+    const auditBefore = (await one(
+      `SELECT count(*)::text AS n FROM audit_log WHERE action <> 'site_hub_excel_seed_retired'`,
+    )).n;
     try {
       await db.query(migrationSql());
       const admin = await plainAdmin(app, db);
@@ -246,7 +251,7 @@ describe('Site Hub Excel seed retirement (9911)', () => {
       );
       expect(Number(after.columns)).toBe(Number(before.columns) + 1);
       expect(after.sites).toBe(before.sites);
-      expect(after.audit).toBe(before.audit);
+      expect(after.audit).toBe(auditBefore);
       expect((await one(`SELECT count(*)::text AS n FROM audit_log WHERE action = 'site_hub_excel_seed_retired'`)).n).toBe('1');
     } finally {
       await db.query(`DELETE FROM site_hub_structure_review WHERE master_ord = 9911`);
