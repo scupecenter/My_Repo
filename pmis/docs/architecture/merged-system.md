@@ -85,8 +85,8 @@ flowchart TB
 
 | Container | Component | Description |
 |---|---|---|
-| Web App | Pages | src/pages (887 files) |
-| Web App | API Clients | src/api (207 files) + generated schema.d.ts from OpenAPI |
+| Web App | Pages | src/pages (888 files) |
+| Web App | API Clients | src/api (208 files) + generated schema.d.ts from OpenAPI |
 | Web App | Mocks | src/mocks (85 files) - dev/test only, must not ship as behaviour |
 | Connect Mobile Library | Offline Sync | src/sync.ts, offline.ts, offline-store.ts |
 | Connect Mobile Library | Push | src/push.ts |
@@ -107,7 +107,7 @@ flowchart TB
 | Worker | - | Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts) |
 | Database | - | PostgreSQL 16, RLS, definer functions, audit; 237 Prisma models, 35 enums; 1004 migrations + 1003 numbered db/sql mirrors |
 | Object Storage | - | Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps |
-| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2127 paths, 2674 operations, 5.35 MB |
+| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2136 paths, 2684 operations, 5.38 MB |
 | Shared Contracts Package | - | pmis/packages/contracts: 16 files, src/index.ts 11 KB |
 
 ## Relationships

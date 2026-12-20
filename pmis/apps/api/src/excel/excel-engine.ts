@@ -25,6 +25,19 @@ export const explainUnreadableWorkbook = explainUnreadable;
 
 type ExcelScalar = string | number | boolean | Date | null;
 
+export interface ExcelModelHeaderFooter {
+  oddHeader?: string; oddFooter?: string; evenHeader?: string; evenFooter?: string;
+  firstHeader?: string; firstFooter?: string; differentFirst?: boolean; differentOddEven?: boolean;
+}
+export interface ExcelModelProtectOptions {
+  selectLockedCells?: boolean; selectUnlockedCells?: boolean;
+  formatCells?: boolean; formatColumns?: boolean; formatRows?: boolean;
+  insertColumns?: boolean; insertRows?: boolean; insertHyperlinks?: boolean;
+  deleteColumns?: boolean; deleteRows?: boolean; sort?: boolean; autoFilter?: boolean;
+  pivotTables?: boolean; editObjects?: boolean; editScenarios?: boolean;
+}
+
+
 export interface ExcelFont {
   name?: string;
   /** Complex-script (Arabic) typeface for rich-text runs. */
@@ -265,12 +278,12 @@ export class ExcelEngineError extends Error {
   }
 }
 
-const invalid = (message: string): never => {
+export const invalid = (message: string): never => {
   throw new ExcelEngineError('invalid_input', message);
 };
 
-const MAX_ROW = 1048576;
-const MAX_COL = 16384;
+export const MAX_ROW = 1048576;
+export const MAX_COL = 16384;
 const MAX_CELL_TEXT = 32767;
 
 export const colIndex = (letters: string): number =>
@@ -282,9 +295,9 @@ export const colLetter = (index: number): string => {
   return s;
 };
 
-const cellRef = (row: number, col: number): string => `${colLetter(col)}${row}`;
+export const cellRef = (row: number, col: number): string => `${colLetter(col)}${row}`;
 
-function parseCellRef(ref: string): { row: number; col: number } {
+export function parseCellRef(ref: string): { row: number; col: number } {
   const m = /^\$?([A-Za-z]{1,3})\$?(\d+)$/.exec(ref.trim());
   if (!m) return invalid(`invalid cell reference "${ref}"`);
   const col = colIndex(m[1] as string);
@@ -293,7 +306,7 @@ function parseCellRef(ref: string): { row: number; col: number } {
   return { row, col };
 }
 
-function parseRange(range: string): { from: { row: number; col: number }; to: { row: number; col: number } } {
+export function parseRange(range: string): { from: { row: number; col: number }; to: { row: number; col: number } } {
   const parts = range.trim().split(':');
   if (parts.length === 1) {
     const at = parseCellRef(parts[0] as string);
@@ -355,7 +368,7 @@ const BUILTIN_NUM_FMTS = new Map<string, number>([
   ['#,##0.00;[Red](#,##0.00)', 40], ['mm:ss', 45], ['[h]:mm:ss', 46], ['mmss.0', 47], ['##0.0E+0', 48], ['@', 49],
 ]);
 
-class StyleBook {
+export class StyleBook {
   private fonts: string[] = [];
   private fontIds = new Map<string, number>();
   private fills: string[] = [];
@@ -536,7 +549,7 @@ const MAIN_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PKG_REL_NS = 'http://schemas.openxmlformats.org/package/2006/relationships';
 
-function checkSheetName(name: string): string {
+export function checkSheetName(name: string): string {
   checkText(name, 'sheet name');
   if (!name || name.length > 31 || /[[\]:*?/\\]/.test(name) || name.startsWith("'") || name.endsWith("'") || name.toLowerCase() === 'history') {
     invalid(`invalid sheet name "${name}"`);
@@ -578,7 +591,7 @@ function sheetProtectionXml(p: ExcelSheetProtection, precomputedPasswordAttrs?: 
   return `<sheetProtection sheet="1" objects="${p.allowEditObjects ? 0 : 1}" scenarios="${p.allowEditScenarios ? 0 : 1}" ${attrs}${precomputedPasswordAttrs ?? passwordAttrs(p.password)}/>`;
 }
 
-class SharedStrings {
+export class SharedStrings {
   private ids = new Map<string, number>();
   private items: string[] = [];
   count = 0;
@@ -624,7 +637,7 @@ function richRunXml(run: ExcelRichRun): string {
 const plainTextXml = (text: string): string =>
   `<si><t${/^\s|\s$/.test(text) ? ' xml:space="preserve"' : ''}>${escText(text)}</t></si>`;
 
-interface PreparedSheet {
+export interface PreparedSheet {
   sheet: ExcelSheet;
   rows: ExcelRow[];
   hyperlinks: { ref: string; target?: string; location?: string; tooltip?: string }[];
@@ -788,7 +801,7 @@ function prepareSheets(input: ExcelWorkbookInput): PreparedSheet[] {
   });
 }
 
-function cellXml(
+export function cellXml(
   cell: ExcelCellInput, row: number, col: number, styles: StyleBook, shared: SharedStrings, inline: boolean,
 ): string {
   if (cell === undefined || cell === null) return '';
@@ -843,7 +856,7 @@ function validationXml(v: ExcelValidation): string {
   return `<dataValidation ${attrs.join(' ')} sqref="${esc(v.range)}"><formula1>${esc(formula1)}</formula1>${formula2}</dataValidation>`;
 }
 
-function sheetXml(p: PreparedSheet, styles: StyleBook, shared: SharedStrings, inline: boolean, protectDefault: boolean, password: string | undefined, workbookPasswordAttrs: string): string {
+export function sheetXml(p: PreparedSheet, styles: StyleBook, shared: SharedStrings, inline: boolean, protectDefault: boolean, password: string | undefined, workbookPasswordAttrs: string): string {
   const { sheet } = p;
   const tab = argb(sheet.tabColor);
   const print = sheet.print ?? {};
@@ -973,7 +986,7 @@ interface AssembleOptions {
 
 /** Assembles the .xlsx package from built sheet parts: the one packaging path of the buffered and
  *  the streaming writer, so both produce the same package shape. */
-function assembleWorkbookPackage(opts: AssembleOptions): Buffer {
+export function assembleWorkbookPackage(opts: AssembleOptions): Buffer {
   const definedNames = opts.definedNames;
   const workbookXml = `${XML_DECL}<workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}">` +
     '<workbookPr/>' +

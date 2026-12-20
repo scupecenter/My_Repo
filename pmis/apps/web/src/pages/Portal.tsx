@@ -7,7 +7,6 @@ import { useLogout } from '@/api/hooks';
 import type { CountedPage, Me, Region, SiteListItem } from '@/api/types';
 import { guestAssignment } from '@/lib/guestAssignment';
 
-export { guestAssignment } from '@/lib/guestAssignment';
 
 type RegisterListItem = { register_key: string; name_en: string; name_ar?: string | null; record_count?: number };
 

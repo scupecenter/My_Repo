@@ -106,7 +106,7 @@ function segmentMatches(pattern: string, value: string): boolean {
 }
 
 /** Does a registered route pattern match this request path? */
-export function routePatternMatches(pattern: string, path: string): boolean {
+function routePatternMatches(pattern: string, path: string): boolean {
   const wanted = segments(pattern);
   const given = segments(path);
   for (let i = 0; i < wanted.length; i += 1) {
@@ -145,7 +145,7 @@ function safeMatch(match: (path: string) => boolean, path: string): boolean {
 }
 
 /** The Allow header value for a known path: registered methods, plus HEAD with GET and the router's own OPTIONS. */
-export function allowHeaderValue(allowed: string[]): string {
+function allowHeaderValue(allowed: string[]): string {
   const set = new Set(allowed.filter((m) => m !== 'ALL'));
   if (set.has('GET')) set.add('HEAD');
   set.add('OPTIONS');

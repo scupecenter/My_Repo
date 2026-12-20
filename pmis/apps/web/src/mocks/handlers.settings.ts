@@ -1,12 +1,11 @@
 import { threadCfg } from './commentThreads';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { isFooterContactEmail } from '@/lib/systemFooter';
-import { sblock } from './signinBlock';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLogEntry, SlaTaskRule, TeamScopeMatch, TeamScopeMatchInput } from '@/api/types';
 import { tripoliToday } from '@/lib/today';
-import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, aiSemantic, aiSemanticState, aiVisual, aiVisualRows, type AiAskSessionRec, type FieldFormQcPointRec, type FieldFormRow } from './db';
+import { sblock, accountKeyOf, capacityPlan, fieldFormRows, fieldForms, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, aiSemantic, aiSemanticState, aiVisual, aiVisualRows, type AiAskSessionRec, type FieldFormQcPointRec, type FieldFormRow } from './db';
 import { isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
@@ -137,6 +136,7 @@ import {
   OPS_CATALOGUE,
   opsLimits,
   opsView,
+  training,
   trainingView,
   whLots,
   whLotsView,

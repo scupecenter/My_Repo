@@ -11,7 +11,7 @@ import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
 
 // The public signed-out reads live in ./publicSettings (entry-chunk weight, SKILLS-FIX-20261218-18); re-exported so signed-in imports are unchanged.
-export { useLoginPagePublic, useSigninBlockPublic, useUiProductName, useUiPublicIdentity, type UiProductName } from './publicSettings';
+export { useLoginPagePublic, useUiProductName, type UiProductName } from './publicSettings';
 import type { UiProductName } from './publicSettings';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));

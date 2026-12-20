@@ -2897,6 +2897,140 @@ paths:
         '200': {description: The pack run., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /reports/packs/versions:
+    get:
+      tags: [reports]
+      operationId: listReportPackVersions
+      summary: Scheduled PMO pack version register (0.15.10300)
+      description: 0.15.10300. The recorded versions of one scheduled PMO pack, newest first.
+      parameters:
+      - {name: pack_key, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The versions., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [reports]
+      operationId: recordReportPackVersion
+      summary: Record a scheduled PMO pack version (0.15.10300)
+      description: 0.15.10300. Records one issued pack version with its snapshot in the version register and archive.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The recorded version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/packs/versions/{packKey}/{version}:
+    get:
+      tags: [reports]
+      operationId: getReportPackVersion
+      summary: One scheduled PMO pack version (0.15.10300)
+      description: 0.15.10300. One recorded pack version with its preserved snapshot.
+      parameters:
+      - {name: packKey, in: path, required: true, schema: {type: string}}
+      - {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/packs/compare:
+    get:
+      tags: [reports]
+      operationId: compareReportPackVersions
+      summary: Compare two scheduled PMO pack versions (0.15.10300)
+      description: 0.15.10300. The numeric changes between two recorded versions of one pack, major changes flagged.
+      parameters:
+      - {name: pack_key, in: query, required: true, schema: {type: string}}
+      - {name: a, in: query, required: true, schema: {type: integer, minimum: 1}}
+      - {name: b, in: query, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: The comparison., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/packs/archive:
+    get:
+      tags: [reports]
+      operationId: listReportPackArchive
+      summary: Scheduled PMO pack archive (0.15.10300)
+      description: 0.15.10300. The archived pack versions the caller may read, filtered by scope, kind, date and search.
+      parameters:
+      - {name: scope, in: query, required: false, schema: {type: string}}
+      - {name: kind, in: query, required: false, schema: {type: string}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      - {name: search, in: query, required: false, schema: {type: string}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1}}
+      - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0}}
+      responses:
+        '200': {description: The archive page., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/packs/archive/{id}/download:
+    get:
+      tags: [reports]
+      operationId: downloadReportPackArchive
+      summary: Download an archived pack snapshot (0.15.10300)
+      description: 0.15.10300. The preserved snapshot of one archived pack version as a JSON download; the file in its original format is re-issued by re-sending the pack.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The snapshot., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/packs/archive/{id}/resend:
+    post:
+      tags: [reports]
+      operationId: resendReportPackArchive
+      summary: Re-send an archived pack (0.15.10300)
+      description: 0.15.10300. Re-issues one archived pack version in its original format, with the caller's reason audited.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The re-send job., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/reports/where-used:
+    get:
+      tags: [reports]
+      operationId: getReportSettingWhereUsed
+      summary: Where one report setting is used (0.15.10301)
+      description: 0.15.10301. Read-only. Every use of one report setting with deep links; uses the reader may not see are hidden and counted.
+      parameters:
+      - {name: key, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The uses., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/reports/impact-preview:
+    post:
+      tags: [reports]
+      operationId: previewReportSettingImpact
+      summary: Preview the impact of a report setting value (0.15.10301)
+      description: 0.15.10301. Read-only. The impact of a proposed report setting value before saving; high-impact changes are marked and need an explicit confirmation.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The impact preview., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/reports/header-preview:
+    post:
+      tags: [reports]
+      operationId: previewReportHeader
+      summary: Preview the report header and logo (0.15.10301)
+      description: 0.15.10301. Read-only. The A4 report header as the export prints it, with the workspace logo from Identity.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The header preview., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/performance:
     get:
       tags: [reports]
@@ -61282,6 +61416,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48Ask29Records
       summary: "Read ai design48 ask29 records (records)"
+      description: "Read ai design48 ask29 records (records)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61295,6 +61430,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Ask29Records
       summary: "Create or run ai design48 ask29 records (createRecord)"
+      description: "Create or run ai design48 ask29 records (createRecord)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61309,6 +61445,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Ask29RecordsByIdTransition
       summary: "Create or run ai design48 ask29 records by id transition (transition)"
+      description: "Create or run ai design48 ask29 records by id transition (transition)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -61325,6 +61462,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Ask29Run
       summary: "Create or run ai design48 ask29 run (run)"
+      description: "Create or run ai design48 ask29 run (run)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61339,6 +61477,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48Ask29Settings
       summary: "Read ai design48 ask29 settings (settings)"
+      description: "Read ai design48 ask29 settings (settings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61352,6 +61491,7 @@ paths:
       tags: [AI]
       operationId: putAiDesign48Ask29Settings
       summary: "Save ai design48 ask29 settings (saveSettings)"
+      description: "Save ai design48 ask29 settings (saveSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61366,6 +61506,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48Ask29SettingsExport
       summary: "Read ai design48 ask29 settings export (exportSettings)"
+      description: "Read ai design48 ask29 settings export (exportSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61380,6 +61521,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Ask29SettingsRollback
       summary: "Create or run ai design48 ask29 settings rollback (rollback)"
+      description: "Create or run ai design48 ask29 settings rollback (rollback)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61394,6 +61536,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48Ask29Surface
       summary: "Read ai design48 ask29 surface (surface)"
+      description: "Read ai design48 ask29 surface (surface)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61408,6 +61551,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Ask29Tick
       summary: "Create or run ai design48 ask29 tick (tick)"
+      description: "Create or run ai design48 ask29 tick (tick)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61422,6 +61566,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48AutomationRecords
       summary: "Read ai design48 automation records (records)"
+      description: "Read ai design48 automation records (records)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61435,6 +61580,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48AutomationRecords
       summary: "Create or run ai design48 automation records (createRecord)"
+      description: "Create or run ai design48 automation records (createRecord)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61449,6 +61595,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48AutomationRecordsByIdTransition
       summary: "Create or run ai design48 automation records by id transition (transition)"
+      description: "Create or run ai design48 automation records by id transition (transition)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -61465,6 +61612,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48AutomationRun
       summary: "Create or run ai design48 automation run (run)"
+      description: "Create or run ai design48 automation run (run)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61479,6 +61627,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48AutomationSettings
       summary: "Read ai design48 automation settings (settings)"
+      description: "Read ai design48 automation settings (settings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61492,6 +61641,7 @@ paths:
       tags: [AI]
       operationId: putAiDesign48AutomationSettings
       summary: "Save ai design48 automation settings (saveSettings)"
+      description: "Save ai design48 automation settings (saveSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61506,6 +61656,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48AutomationSettingsExport
       summary: "Read ai design48 automation settings export (exportSettings)"
+      description: "Read ai design48 automation settings export (exportSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61520,6 +61671,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48AutomationSettingsRollback
       summary: "Create or run ai design48 automation settings rollback (rollback)"
+      description: "Create or run ai design48 automation settings rollback (rollback)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61534,6 +61686,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48AutomationSurface
       summary: "Read ai design48 automation surface (surface)"
+      description: "Read ai design48 automation surface (surface)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61548,6 +61701,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48AutomationTick
       summary: "Create or run ai design48 automation tick (tick)"
+      description: "Create or run ai design48 automation tick (tick)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61562,6 +61716,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48ConnectRecords
       summary: "Read ai design48 connect records (records)"
+      description: "Read ai design48 connect records (records)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61575,6 +61730,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48ConnectRecords
       summary: "Create or run ai design48 connect records (createRecord)"
+      description: "Create or run ai design48 connect records (createRecord)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61589,6 +61745,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48ConnectRecordsByIdTransition
       summary: "Create or run ai design48 connect records by id transition (transition)"
+      description: "Create or run ai design48 connect records by id transition (transition)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -61605,6 +61762,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48ConnectRun
       summary: "Create or run ai design48 connect run (run)"
+      description: "Create or run ai design48 connect run (run)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61619,6 +61777,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48ConnectSettings
       summary: "Read ai design48 connect settings (settings)"
+      description: "Read ai design48 connect settings (settings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61632,6 +61791,7 @@ paths:
       tags: [AI]
       operationId: putAiDesign48ConnectSettings
       summary: "Save ai design48 connect settings (saveSettings)"
+      description: "Save ai design48 connect settings (saveSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61646,6 +61806,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48ConnectSettingsExport
       summary: "Read ai design48 connect settings export (exportSettings)"
+      description: "Read ai design48 connect settings export (exportSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61660,6 +61821,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48ConnectSettingsRollback
       summary: "Create or run ai design48 connect settings rollback (rollback)"
+      description: "Create or run ai design48 connect settings rollback (rollback)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61674,6 +61836,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48ConnectSurface
       summary: "Read ai design48 connect surface (surface)"
+      description: "Read ai design48 connect surface (surface)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61688,6 +61851,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48ConnectTick
       summary: "Create or run ai design48 connect tick (tick)"
+      description: "Create or run ai design48 connect tick (tick)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61702,6 +61866,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48DomainRecords
       summary: "Read ai design48 domain records (records)"
+      description: "Read ai design48 domain records (records)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61715,6 +61880,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48DomainRecords
       summary: "Create or run ai design48 domain records (createRecord)"
+      description: "Create or run ai design48 domain records (createRecord)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61729,6 +61895,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48DomainRecordsByIdTransition
       summary: "Create or run ai design48 domain records by id transition (transition)"
+      description: "Create or run ai design48 domain records by id transition (transition)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -61745,6 +61912,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48DomainRun
       summary: "Create or run ai design48 domain run (run)"
+      description: "Create or run ai design48 domain run (run)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61759,6 +61927,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48DomainSettings
       summary: "Read ai design48 domain settings (settings)"
+      description: "Read ai design48 domain settings (settings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61772,6 +61941,7 @@ paths:
       tags: [AI]
       operationId: putAiDesign48DomainSettings
       summary: "Save ai design48 domain settings (saveSettings)"
+      description: "Save ai design48 domain settings (saveSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61786,6 +61956,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48DomainSettingsExport
       summary: "Read ai design48 domain settings export (exportSettings)"
+      description: "Read ai design48 domain settings export (exportSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61800,6 +61971,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48DomainSettingsRollback
       summary: "Create or run ai design48 domain settings rollback (rollback)"
+      description: "Create or run ai design48 domain settings rollback (rollback)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61814,6 +61986,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48DomainSurface
       summary: "Read ai design48 domain surface (surface)"
+      description: "Read ai design48 domain surface (surface)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61828,6 +62001,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48DomainTick
       summary: "Create or run ai design48 domain tick (tick)"
+      description: "Create or run ai design48 domain tick (tick)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61842,6 +62016,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48FoundationRecords
       summary: "Read ai design48 foundation records (records)"
+      description: "Read ai design48 foundation records (records)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61855,6 +62030,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48FoundationRecords
       summary: "Create or run ai design48 foundation records (createRecord)"
+      description: "Create or run ai design48 foundation records (createRecord)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61869,6 +62045,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48FoundationRecordsByIdTransition
       summary: "Create or run ai design48 foundation records by id transition (transition)"
+      description: "Create or run ai design48 foundation records by id transition (transition)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -61885,6 +62062,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48FoundationRun
       summary: "Create or run ai design48 foundation run (run)"
+      description: "Create or run ai design48 foundation run (run)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61899,6 +62077,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48FoundationSettings
       summary: "Read ai design48 foundation settings (settings)"
+      description: "Read ai design48 foundation settings (settings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61912,6 +62091,7 @@ paths:
       tags: [AI]
       operationId: putAiDesign48FoundationSettings
       summary: "Save ai design48 foundation settings (saveSettings)"
+      description: "Save ai design48 foundation settings (saveSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61926,6 +62106,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48FoundationSettingsExport
       summary: "Read ai design48 foundation settings export (exportSettings)"
+      description: "Read ai design48 foundation settings export (exportSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61940,6 +62121,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48FoundationSettingsRollback
       summary: "Create or run ai design48 foundation settings rollback (rollback)"
+      description: "Create or run ai design48 foundation settings rollback (rollback)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61954,6 +62136,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48FoundationSurface
       summary: "Read ai design48 foundation surface (surface)"
+      description: "Read ai design48 foundation surface (surface)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61968,6 +62151,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48FoundationTick
       summary: "Create or run ai design48 foundation tick (tick)"
+      description: "Create or run ai design48 foundation tick (tick)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61982,6 +62166,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48PlcExternal9Records
       summary: "Read ai design48 plc external9 records (records)"
+      description: "Read ai design48 plc external9 records (records)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -61995,6 +62180,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48PlcExternal9Records
       summary: "Create or run ai design48 plc external9 records (createRecord)"
+      description: "Create or run ai design48 plc external9 records (createRecord)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62009,6 +62195,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48PlcExternal9RecordsByIdTransition
       summary: "Create or run ai design48 plc external9 records by id transition (transition)"
+      description: "Create or run ai design48 plc external9 records by id transition (transition)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -62025,6 +62212,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48PlcExternal9Run
       summary: "Create or run ai design48 plc external9 run (run)"
+      description: "Create or run ai design48 plc external9 run (run)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62039,6 +62227,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48PlcExternal9Settings
       summary: "Read ai design48 plc external9 settings (settings)"
+      description: "Read ai design48 plc external9 settings (settings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62052,6 +62241,7 @@ paths:
       tags: [AI]
       operationId: putAiDesign48PlcExternal9Settings
       summary: "Save ai design48 plc external9 settings (saveSettings)"
+      description: "Save ai design48 plc external9 settings (saveSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62066,6 +62256,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48PlcExternal9SettingsExport
       summary: "Read ai design48 plc external9 settings export (exportSettings)"
+      description: "Read ai design48 plc external9 settings export (exportSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62080,6 +62271,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48PlcExternal9SettingsRollback
       summary: "Create or run ai design48 plc external9 settings rollback (rollback)"
+      description: "Create or run ai design48 plc external9 settings rollback (rollback)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62094,6 +62286,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48PlcExternal9Surface
       summary: "Read ai design48 plc external9 surface (surface)"
+      description: "Read ai design48 plc external9 surface (surface)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62108,6 +62301,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48PlcExternal9Tick
       summary: "Create or run ai design48 plc external9 tick (tick)"
+      description: "Create or run ai design48 plc external9 tick (tick)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62122,6 +62316,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48Plcask11Records
       summary: "Read ai design48 plcask11 records (records)"
+      description: "Read ai design48 plcask11 records (records)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62135,6 +62330,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Plcask11Records
       summary: "Create or run ai design48 plcask11 records (createRecord)"
+      description: "Create or run ai design48 plcask11 records (createRecord)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62149,6 +62345,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Plcask11RecordsByIdTransition
       summary: "Create or run ai design48 plcask11 records by id transition (transition)"
+      description: "Create or run ai design48 plcask11 records by id transition (transition)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -62165,6 +62362,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Plcask11Run
       summary: "Create or run ai design48 plcask11 run (run)"
+      description: "Create or run ai design48 plcask11 run (run)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62179,6 +62377,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48Plcask11Settings
       summary: "Read ai design48 plcask11 settings (settings)"
+      description: "Read ai design48 plcask11 settings (settings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62192,6 +62391,7 @@ paths:
       tags: [AI]
       operationId: putAiDesign48Plcask11Settings
       summary: "Save ai design48 plcask11 settings (saveSettings)"
+      description: "Save ai design48 plcask11 settings (saveSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62206,6 +62406,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48Plcask11SettingsExport
       summary: "Read ai design48 plcask11 settings export (exportSettings)"
+      description: "Read ai design48 plcask11 settings export (exportSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62220,6 +62421,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Plcask11SettingsRollback
       summary: "Create or run ai design48 plcask11 settings rollback (rollback)"
+      description: "Create or run ai design48 plcask11 settings rollback (rollback)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62234,6 +62436,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48Plcask11Surface
       summary: "Read ai design48 plcask11 surface (surface)"
+      description: "Read ai design48 plcask11 surface (surface)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62248,6 +62451,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Plcask11Tick
       summary: "Create or run ai design48 plcask11 tick (tick)"
+      description: "Create or run ai design48 plcask11 tick (tick)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62262,6 +62466,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48ReportQalRecords
       summary: "Read ai design48 report qal records (records)"
+      description: "Read ai design48 report qal records (records)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62275,6 +62480,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48ReportQalRecords
       summary: "Create or run ai design48 report qal records (createRecord)"
+      description: "Create or run ai design48 report qal records (createRecord)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62289,6 +62495,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48ReportQalRecordsByIdTransition
       summary: "Create or run ai design48 report qal records by id transition (transition)"
+      description: "Create or run ai design48 report qal records by id transition (transition)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -62305,6 +62512,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48ReportQalRun
       summary: "Create or run ai design48 report qal run (run)"
+      description: "Create or run ai design48 report qal run (run)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62319,6 +62527,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48ReportQalSettings
       summary: "Read ai design48 report qal settings (settings)"
+      description: "Read ai design48 report qal settings (settings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62332,6 +62541,7 @@ paths:
       tags: [AI]
       operationId: putAiDesign48ReportQalSettings
       summary: "Save ai design48 report qal settings (saveSettings)"
+      description: "Save ai design48 report qal settings (saveSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62346,6 +62556,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48ReportQalSettingsExport
       summary: "Read ai design48 report qal settings export (exportSettings)"
+      description: "Read ai design48 report qal settings export (exportSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62360,6 +62571,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48ReportQalSettingsRollback
       summary: "Create or run ai design48 report qal settings rollback (rollback)"
+      description: "Create or run ai design48 report qal settings rollback (rollback)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62374,6 +62586,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48ReportQalSurface
       summary: "Read ai design48 report qal surface (surface)"
+      description: "Read ai design48 report qal surface (surface)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62388,6 +62601,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48ReportQalTick
       summary: "Create or run ai design48 report qal tick (tick)"
+      description: "Create or run ai design48 report qal tick (tick)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62402,6 +62616,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48Search14Records
       summary: "Read ai design48 search14 records (records)"
+      description: "Read ai design48 search14 records (records)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62415,6 +62630,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Search14Records
       summary: "Create or run ai design48 search14 records (createRecord)"
+      description: "Create or run ai design48 search14 records (createRecord)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62429,6 +62645,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Search14RecordsByIdTransition
       summary: "Create or run ai design48 search14 records by id transition (transition)"
+      description: "Create or run ai design48 search14 records by id transition (transition)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -62445,6 +62662,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Search14Run
       summary: "Create or run ai design48 search14 run (run)"
+      description: "Create or run ai design48 search14 run (run)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62459,6 +62677,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48Search14Settings
       summary: "Read ai design48 search14 settings (settings)"
+      description: "Read ai design48 search14 settings (settings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62472,6 +62691,7 @@ paths:
       tags: [AI]
       operationId: putAiDesign48Search14Settings
       summary: "Save ai design48 search14 settings (saveSettings)"
+      description: "Save ai design48 search14 settings (saveSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62486,6 +62706,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48Search14SettingsExport
       summary: "Read ai design48 search14 settings export (exportSettings)"
+      description: "Read ai design48 search14 settings export (exportSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62500,6 +62721,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Search14SettingsRollback
       summary: "Create or run ai design48 search14 settings rollback (rollback)"
+      description: "Create or run ai design48 search14 settings rollback (rollback)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62514,6 +62736,7 @@ paths:
       tags: [AI]
       operationId: getAiDesign48Search14Surface
       summary: "Read ai design48 search14 surface (surface)"
+      description: "Read ai design48 search14 surface (surface)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62528,6 +62751,7 @@ paths:
       tags: [AI]
       operationId: postAiDesign48Search14Tick
       summary: "Create or run ai design48 search14 tick (tick)"
+      description: "Create or run ai design48 search14 tick (tick)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62542,6 +62766,7 @@ paths:
       tags: [AI]
       operationId: getAiGovernanceRecords
       summary: "Read ai governance records (records)"
+      description: "Read ai governance records (records)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62555,6 +62780,7 @@ paths:
       tags: [AI]
       operationId: postAiGovernanceRecords
       summary: "Create or run ai governance records (createRecord)"
+      description: "Create or run ai governance records (createRecord)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62569,6 +62795,7 @@ paths:
       tags: [AI]
       operationId: postAiGovernanceRecordsByIdTransition
       summary: "Create or run ai governance records by id transition (transition)"
+      description: "Create or run ai governance records by id transition (transition)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -62585,6 +62812,7 @@ paths:
       tags: [AI]
       operationId: postAiGovernanceRun
       summary: "Create or run ai governance run (run)"
+      description: "Create or run ai governance run (run)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62599,6 +62827,7 @@ paths:
       tags: [AI]
       operationId: getAiGovernanceSettings
       summary: "Read ai governance settings (settings)"
+      description: "Read ai governance settings (settings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62612,6 +62841,7 @@ paths:
       tags: [AI]
       operationId: putAiGovernanceSettings
       summary: "Save ai governance settings (saveSettings)"
+      description: "Save ai governance settings (saveSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62626,6 +62856,7 @@ paths:
       tags: [AI]
       operationId: getAiGovernanceSettingsExport
       summary: "Read ai governance settings export (exportSettings)"
+      description: "Read ai governance settings export (exportSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62640,6 +62871,7 @@ paths:
       tags: [AI]
       operationId: postAiGovernanceSettingsRollback
       summary: "Create or run ai governance settings rollback (rollback)"
+      description: "Create or run ai governance settings rollback (rollback)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62654,6 +62886,7 @@ paths:
       tags: [AI]
       operationId: getAiGovernanceSurface
       summary: "Read ai governance surface (surface)"
+      description: "Read ai governance surface (surface)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62668,6 +62901,7 @@ paths:
       tags: [AI]
       operationId: postAiGovernanceTick
       summary: "Create or run ai governance tick (tick)"
+      description: "Create or run ai governance tick (tick)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62682,6 +62916,7 @@ paths:
       tags: [AI]
       operationId: getAiQalRecords
       summary: "Read ai qal records (records)"
+      description: "Read ai qal records (records)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62695,6 +62930,7 @@ paths:
       tags: [AI]
       operationId: postAiQalRecords
       summary: "Create or run ai qal records (createRecord)"
+      description: "Create or run ai qal records (createRecord)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62709,6 +62945,7 @@ paths:
       tags: [AI]
       operationId: postAiQalRecordsByIdTransition
       summary: "Create or run ai qal records by id transition (transition)"
+      description: "Create or run ai qal records by id transition (transition)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -62725,6 +62962,7 @@ paths:
       tags: [AI]
       operationId: postAiQalRun
       summary: "Create or run ai qal run (run)"
+      description: "Create or run ai qal run (run)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62739,6 +62977,7 @@ paths:
       tags: [AI]
       operationId: getAiQalSettings
       summary: "Read ai qal settings (settings)"
+      description: "Read ai qal settings (settings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62752,6 +62991,7 @@ paths:
       tags: [AI]
       operationId: putAiQalSettings
       summary: "Save ai qal settings (saveSettings)"
+      description: "Save ai qal settings (saveSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62766,6 +63006,7 @@ paths:
       tags: [AI]
       operationId: getAiQalSettingsExport
       summary: "Read ai qal settings export (exportSettings)"
+      description: "Read ai qal settings export (exportSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62780,6 +63021,7 @@ paths:
       tags: [AI]
       operationId: postAiQalSettingsRollback
       summary: "Create or run ai qal settings rollback (rollback)"
+      description: "Create or run ai qal settings rollback (rollback)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62794,6 +63036,7 @@ paths:
       tags: [AI]
       operationId: getAiQalSurface
       summary: "Read ai qal surface (surface)"
+      description: "Read ai qal surface (surface)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62808,6 +63051,7 @@ paths:
       tags: [AI]
       operationId: postAiQalTick
       summary: "Create or run ai qal tick (tick)"
+      description: "Create or run ai qal tick (tick)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62822,6 +63066,7 @@ paths:
       tags: [AI]
       operationId: postAiWriteMeetingMailAssess
       summary: "Create or run ai write meeting mail assess (meetingMailAssess)"
+      description: "Create or run ai write meeting mail assess (meetingMailAssess)."
       requestBody:
         required: true
         content:
@@ -62841,6 +63086,7 @@ paths:
       tags: [AI]
       operationId: postAiWriteWritingAssess
       summary: "Create or run ai write writing assess (writingAssess)"
+      description: "Create or run ai write writing assess (writingAssess)."
       requestBody:
         required: true
         content:
@@ -62860,6 +63106,7 @@ paths:
       tags: [contract-lifecycle]
       operationId: postConstructionAssess
       summary: "Create or run construction assess (constructionAssess)"
+      description: "Create or run construction assess (constructionAssess)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62874,6 +63121,7 @@ paths:
       tags: [lists]
       operationId: postListCataloguesByCodeValuesImport
       summary: "Create or run list catalogues by code values import (importValues)"
+      description: "Create or run list catalogues by code values import (importValues)."
       parameters:
       - {name: code, in: path, required: true, schema: {type: string}}
       responses:
@@ -62890,6 +63138,7 @@ paths:
       tags: [me]
       operationId: postMePresenceTouch
       summary: "Create or run me presence touch (touchPresence)"
+      description: "Create or run me presence touch (touchPresence)."
       responses:
         '204':
           description: Done; no body.
@@ -62901,6 +63150,7 @@ paths:
       tags: [pmo]
       operationId: postPmoFeaturesAiSchedulingAssess
       summary: "Create or run pmo features ai scheduling assess (assessAiScheduling)"
+      description: "Create or run pmo features ai scheduling assess (assessAiScheduling)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62915,6 +63165,7 @@ paths:
       tags: [pmo]
       operationId: postPmoFeaturesAiSectorAssess
       summary: "Create or run pmo features ai sector assess (assessAiSector)"
+      description: "Create or run pmo features ai sector assess (assessAiSector)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62929,6 +63180,7 @@ paths:
       tags: [pmo]
       operationId: postPmoFeaturesGovernanceAssess
       summary: "Create or run pmo features governance assess (assessGovernanceRules)"
+      description: "Create or run pmo features governance assess (assessGovernanceRules)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62943,6 +63195,7 @@ paths:
       tags: [pmo]
       operationId: getPmoFeaturesPlcChangeSettings
       summary: "Read pmo features plc change settings (plcChangeSettings)"
+      description: "Read pmo features plc change settings (plcChangeSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62957,6 +63210,7 @@ paths:
       tags: [pmo]
       operationId: postPmoFeaturesSettingsDefaultsAssess
       summary: "Create or run pmo features settings defaults assess (assessSettingsDefaults)"
+      description: "Create or run pmo features settings defaults assess (assessSettingsDefaults)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62971,6 +63225,7 @@ paths:
       tags: [pmo]
       operationId: postPmoFeaturesValueControlAssess
       summary: "Create or run pmo features value control assess (assessValueControl)"
+      description: "Create or run pmo features value control assess (assessValueControl)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -62985,6 +63240,7 @@ paths:
       tags: [pmo]
       operationId: postPmoWbsBySitePlcLaunchScenarioPreview
       summary: "Create or run pmo wbs by site plc launch scenario preview (launchScenarioPreview)"
+      description: "Create or run pmo wbs by site plc launch scenario preview (launchScenarioPreview)."
       parameters:
       - {name: site, in: path, required: true, schema: {type: string}}
       responses:
@@ -63001,6 +63257,7 @@ paths:
       tags: [pmo]
       operationId: getPmoInitiationResourceDraftsInitiationAiDrafts
       summary: "Read pmo initiation resource drafts initiation ai drafts (initiationDraftList)"
+      description: "Read pmo initiation resource drafts initiation ai drafts (initiationDraftList)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63014,6 +63271,7 @@ paths:
       tags: [pmo]
       operationId: postPmoInitiationResourceDraftsInitiationAiDrafts
       summary: "Create or run pmo initiation resource drafts initiation ai drafts (initiationDraftCreate)"
+      description: "Create or run pmo initiation resource drafts initiation ai drafts (initiationDraftCreate)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63028,6 +63286,7 @@ paths:
       tags: [pmo]
       operationId: getPmoInitiationResourceDraftsInitiationAiDraftsById
       summary: "Read pmo initiation resource drafts initiation ai drafts by id (initiationDraftGet)"
+      description: "Read pmo initiation resource drafts initiation ai drafts by id (initiationDraftGet)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -63044,6 +63303,7 @@ paths:
       tags: [pmo]
       operationId: postPmoInitiationResourceDraftsInitiationAiDraftsByIdTransition
       summary: "Create or run pmo initiation resource drafts initiation ai drafts by id transition (initiationDraftTransition)"
+      description: "Create or run pmo initiation resource drafts initiation ai drafts by id transition (initiationDraftTransition)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -63060,6 +63320,7 @@ paths:
       tags: [pmo]
       operationId: postPmoMetricsTelecomAssess
       summary: "Create or run pmo metrics telecom assess (telecomMetricsAssess)"
+      description: "Create or run pmo metrics telecom assess (telecomMetricsAssess)."
       responses:
         '201':
           description: The answer of the door, in the shape the surface returns.
@@ -63074,6 +63335,7 @@ paths:
       tags: [pmo]
       operationId: getPmoSettingsPerf57Records
       summary: "Read pmo settings perf57 records (records)"
+      description: "Read pmo settings perf57 records (records)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63087,6 +63349,7 @@ paths:
       tags: [pmo]
       operationId: postPmoSettingsPerf57Records
       summary: "Create or run pmo settings perf57 records (createRecord)"
+      description: "Create or run pmo settings perf57 records (createRecord)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63101,6 +63364,7 @@ paths:
       tags: [pmo]
       operationId: postPmoSettingsPerf57RecordsByIdTransition
       summary: "Create or run pmo settings perf57 records by id transition (transition)"
+      description: "Create or run pmo settings perf57 records by id transition (transition)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -63117,6 +63381,7 @@ paths:
       tags: [pmo]
       operationId: postPmoSettingsPerf57Run
       summary: "Create or run pmo settings perf57 run (run)"
+      description: "Create or run pmo settings perf57 run (run)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63131,6 +63396,7 @@ paths:
       tags: [pmo]
       operationId: getPmoSettingsPerf57Settings
       summary: "Read pmo settings perf57 settings (settings)"
+      description: "Read pmo settings perf57 settings (settings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63144,6 +63410,7 @@ paths:
       tags: [pmo]
       operationId: putPmoSettingsPerf57Settings
       summary: "Save pmo settings perf57 settings (saveSettings)"
+      description: "Save pmo settings perf57 settings (saveSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63158,6 +63425,7 @@ paths:
       tags: [pmo]
       operationId: getPmoSettingsPerf57SettingsExport
       summary: "Read pmo settings perf57 settings export (exportSettings)"
+      description: "Read pmo settings perf57 settings export (exportSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63172,6 +63440,7 @@ paths:
       tags: [pmo]
       operationId: postPmoSettingsPerf57SettingsRollback
       summary: "Create or run pmo settings perf57 settings rollback (rollback)"
+      description: "Create or run pmo settings perf57 settings rollback (rollback)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63186,6 +63455,7 @@ paths:
       tags: [pmo]
       operationId: getPmoSettingsPerf57Surface
       summary: "Read pmo settings perf57 surface (surface)"
+      description: "Read pmo settings perf57 surface (surface)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63200,6 +63470,7 @@ paths:
       tags: [pmo]
       operationId: postPmoSettingsPerf57Tick
       summary: "Create or run pmo settings perf57 tick (tick)"
+      description: "Create or run pmo settings perf57 tick (tick)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63214,6 +63485,7 @@ paths:
       tags: [portfolios]
       operationId: postPortfolioInsightAssess
       summary: "Create or run portfolio insight assess (assess)"
+      description: "Create or run portfolio insight assess (assess)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63228,6 +63500,7 @@ paths:
       tags: [reports]
       operationId: getReportsSourceIndex
       summary: "Read reports source index (index)"
+      description: "Read reports source index (index)."
       parameters:
       - {name: keys, in: query, required: false, schema: {type: string}}
       responses:
@@ -63244,6 +63517,7 @@ paths:
       tags: [reports]
       operationId: postReportsSourceIndexCertificationsExpireCheck
       summary: "Create or run reports source index certifications expire check (expireCheck)"
+      description: "Create or run reports source index certifications expire check (expireCheck)."
       responses:
         '201':
           description: The answer of the door, in the shape the surface returns.
@@ -63258,6 +63532,7 @@ paths:
       tags: [reports]
       operationId: getReportsSourceIndexCertificationsByReportKey
       summary: "Read reports source index certifications by reportKey (getCertification)"
+      description: "Read reports source index certifications by reportKey (getCertification)."
       parameters:
       - {name: reportKey, in: path, required: true, schema: {type: string}}
       responses:
@@ -63274,6 +63549,7 @@ paths:
       tags: [reports]
       operationId: postReportsSourceIndexCertificationsByReportKeyGrant
       summary: "Create or run reports source index certifications by reportKey grant (grantCertification)"
+      description: "Create or run reports source index certifications by reportKey grant (grantCertification)."
       parameters:
       - {name: reportKey, in: path, required: true, schema: {type: string}}
       responses:
@@ -63290,6 +63566,7 @@ paths:
       tags: [reports]
       operationId: postReportsSourceIndexCertificationsByReportKeyRequest
       summary: "Create or run reports source index certifications by reportKey request (requestCertification)"
+      description: "Create or run reports source index certifications by reportKey request (requestCertification)."
       parameters:
       - {name: reportKey, in: path, required: true, schema: {type: string}}
       responses:
@@ -63306,6 +63583,7 @@ paths:
       tags: [reports]
       operationId: postReportsSourceIndexCertificationsByReportKeyRevoke
       summary: "Create or run reports source index certifications by reportKey revoke (revokeCertification)"
+      description: "Create or run reports source index certifications by reportKey revoke (revokeCertification)."
       parameters:
       - {name: reportKey, in: path, required: true, schema: {type: string}}
       responses:
@@ -63322,6 +63600,7 @@ paths:
       tags: [reports]
       operationId: getReportsSourceIndexLineageByReportKey
       summary: "Read reports source index lineage by reportKey (lineage)"
+      description: "Read reports source index lineage by reportKey (lineage)."
       parameters:
       - {name: reportKey, in: path, required: true, schema: {type: string}}
       responses:
@@ -63338,6 +63617,7 @@ paths:
       tags: [reports]
       operationId: postReportsSourceIndexLineageByReportKeySnapshot
       summary: "Create or run reports source index lineage by reportKey snapshot (saveLineageSnapshot)"
+      description: "Create or run reports source index lineage by reportKey snapshot (saveLineageSnapshot)."
       parameters:
       - {name: reportKey, in: path, required: true, schema: {type: string}}
       responses:
@@ -63354,6 +63634,7 @@ paths:
       tags: [reports]
       operationId: getReportsSourceIndexSettings
       summary: "Read reports source index settings (getSettings)"
+      description: "Read reports source index settings (getSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63367,6 +63648,7 @@ paths:
       tags: [reports]
       operationId: putReportsSourceIndexSettings
       summary: "Save reports source index settings (setSettings)"
+      description: "Save reports source index settings (setSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63381,6 +63663,7 @@ paths:
       tags: [reports]
       operationId: postReportsSourceIndexBySourceKeyQuality
       summary: "Create or run reports source index by sourceKey quality (setQuality)"
+      description: "Create or run reports source index by sourceKey quality (setQuality)."
       parameters:
       - {name: sourceKey, in: path, required: true, schema: {type: string}}
       responses:
@@ -63397,6 +63680,7 @@ paths:
       tags: [reports]
       operationId: postReportsSourceIndexBySourceKeyRefresh
       summary: "Create or run reports source index by sourceKey refresh (refresh)"
+      description: "Create or run reports source index by sourceKey refresh (refresh)."
       parameters:
       - {name: sourceKey, in: path, required: true, schema: {type: string}}
       responses:
@@ -63413,6 +63697,7 @@ paths:
       tags: [settings]
       operationId: postSettingsConnectMobileSigningKeyExport
       summary: "Create or run settings connect mobile signing key export (exportSigningKey)"
+      description: "Create or run settings connect mobile signing key export (exportSigningKey)."
       responses:
         '201':
           description: The answer of the door, in the shape the surface returns.
@@ -63427,6 +63712,7 @@ paths:
       tags: [settings]
       operationId: postSettingsConnectMobileSigningKeyGenerate
       summary: "Create or run settings connect mobile signing key generate (generateSigningKey)"
+      description: "Create or run settings connect mobile signing key generate (generateSigningKey)."
       responses:
         '201':
           description: The answer of the door, in the shape the surface returns.
@@ -63441,6 +63727,7 @@ paths:
       tags: [settings]
       operationId: postSettingsConnectMobileSigningKeyImport
       summary: "Create or run settings connect mobile signing key import (importSigningKey)"
+      description: "Create or run settings connect mobile signing key import (importSigningKey)."
       responses:
         '201':
           description: The answer of the door, in the shape the surface returns.
@@ -63455,6 +63742,7 @@ paths:
       tags: [settings]
       operationId: getSettingsConnectMobileSigningKeyState
       summary: "Read settings connect mobile signing key state (signingKeyState)"
+      description: "Read settings connect mobile signing key state (signingKeyState)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63469,6 +63757,7 @@ paths:
       tags: [settings]
       operationId: getSettingsEnginesHubRecords
       summary: "Read settings engines hub records (records)"
+      description: "Read settings engines hub records (records)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63482,6 +63771,7 @@ paths:
       tags: [settings]
       operationId: postSettingsEnginesHubRecords
       summary: "Create or run settings engines hub records (createRecord)"
+      description: "Create or run settings engines hub records (createRecord)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63496,6 +63786,7 @@ paths:
       tags: [settings]
       operationId: postSettingsEnginesHubRecordsByIdTransition
       summary: "Create or run settings engines hub records by id transition (transition)"
+      description: "Create or run settings engines hub records by id transition (transition)."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       responses:
@@ -63512,6 +63803,7 @@ paths:
       tags: [settings]
       operationId: getSettingsEnginesHubSettingsExport
       summary: "Read settings engines hub settings export (exportSettings)"
+      description: "Read settings engines hub settings export (exportSettings)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63526,6 +63818,7 @@ paths:
       tags: [settings]
       operationId: postSettingsEnginesHubSettingsRollback
       summary: "Create or run settings engines hub settings rollback (rollback)"
+      description: "Create or run settings engines hub settings rollback (rollback)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63540,6 +63833,7 @@ paths:
       tags: [settings]
       operationId: postSettingsEnginesHubTick
       summary: "Create or run settings engines hub tick (tick)"
+      description: "Create or run settings engines hub tick (tick)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63554,6 +63848,7 @@ paths:
       tags: [contract-lifecycle]
       operationId: postSiteEsgAssetAssess
       summary: "Create or run site esg asset assess (siteEsgAssetAssess)"
+      description: "Create or run site esg asset assess (siteEsgAssetAssess)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63568,6 +63863,7 @@ paths:
       tags: [sites]
       operationId: getSite360Columns
       summary: "Read site360 columns (list)"
+      description: "Read site360 columns (list)."
       responses:
         '201':
           description: The answer of the door, in the shape the surface returns.
@@ -63581,6 +63877,7 @@ paths:
       tags: [sites]
       operationId: postSite360Columns
       summary: "Create or run site360 columns (create)"
+      description: "Create or run site360 columns (create)."
       responses:
         '201':
           description: The answer of the door, in the shape the surface returns.
@@ -63595,6 +63892,7 @@ paths:
       tags: [sites]
       operationId: getSite360ColumnsByOrd
       summary: "Read site360 columns by ord (get)"
+      description: "Read site360 columns by ord (get)."
       parameters:
       - {name: ord, in: path, required: true, schema: {type: string}}
       responses:
@@ -63610,6 +63908,7 @@ paths:
       tags: [sites]
       operationId: patchSite360ColumnsByOrd
       summary: "Update site360 columns by ord (update)"
+      description: "Update site360 columns by ord (update)."
       parameters:
       - {name: ord, in: path, required: true, schema: {type: string}}
       responses:
@@ -63625,6 +63924,7 @@ paths:
       tags: [sites]
       operationId: deleteSite360ColumnsByOrd
       summary: "Delete site360 columns by ord (remove)"
+      description: "Delete site360 columns by ord (remove)."
       parameters:
       - {name: ord, in: path, required: true, schema: {type: string}}
       responses:
@@ -63641,6 +63941,7 @@ paths:
       tags: [sites]
       operationId: postSite360ColumnsByOrdDeactivate
       summary: "Create or run site360 columns by ord deactivate (deactivate)"
+      description: "Create or run site360 columns by ord deactivate (deactivate)."
       parameters:
       - {name: ord, in: path, required: true, schema: {type: string}}
       responses:
@@ -63657,6 +63958,7 @@ paths:
       tags: [sites]
       operationId: postSite360ColumnsByOrdReactivate
       summary: "Create or run site360 columns by ord reactivate (reactivate)"
+      description: "Create or run site360 columns by ord reactivate (reactivate)."
       parameters:
       - {name: ord, in: path, required: true, schema: {type: string}}
       responses:
@@ -63673,6 +63975,7 @@ paths:
       tags: [sites]
       operationId: patchSite360ColumnsByOrdSections
       summary: "Update site360 columns by ord sections (setSections)"
+      description: "Update site360 columns by ord sections (setSections)."
       parameters:
       - {name: ord, in: path, required: true, schema: {type: string}}
       responses:
@@ -63689,6 +63992,7 @@ paths:
       tags: [sites]
       operationId: postSite360ColumnsByOrdTypePreview
       summary: "Create or run site360 columns by ord type preview (preview)"
+      description: "Create or run site360 columns by ord type preview (preview)."
       parameters:
       - {name: ord, in: path, required: true, schema: {type: string}}
       responses:
@@ -63705,6 +64009,7 @@ paths:
       tags: [sites]
       operationId: getSite360Sections
       summary: "Read site360 sections (sections)"
+      description: "Read site360 sections (sections)."
       responses:
         '200':
           description: The answer of the door, in the shape the surface returns.
@@ -63719,6 +64024,7 @@ paths:
       tags: [sites]
       operationId: getSite360SitesBySiteIdSources
       summary: "Read site360 sites by siteId sources (sources)"
+      description: "Read site360 sites by siteId sources (sources)."
       parameters:
       - {name: siteId, in: path, required: true, schema: {type: string}}
       responses:
@@ -63735,6 +64041,7 @@ paths:
       tags: [sites]
       operationId: getSite360ByMenuRows
       summary: "Read site360 by menu rows (rows)"
+      description: "Read site360 by menu rows (rows)."
       parameters:
       - {name: menu, in: path, required: true, schema: {type: string}}
       responses:

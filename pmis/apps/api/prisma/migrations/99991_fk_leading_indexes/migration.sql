@@ -1,4 +1,4 @@
--- 9981: leading indexes for the 42 foreign-key columns that had none
+-- 99991: leading indexes for the 42 foreign-key columns that had none
 -- (SKILLS-FIX-20261218-08), plus the 3 columns schema.prisma declared
 -- but no migration created (SKILLS-FIX-20261218-07, found by the new
 -- check-schema-drift gate). Additive and idempotent; index builds run

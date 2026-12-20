@@ -4,11 +4,17 @@
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
-  colIndex, colLetter, readExcelWorkbook, writeExcelWorkbook,
+  assembleWorkbookPackage, cellRef, cellXml, checkSheetName, colIndex, colLetter,
+  invalid, MAX_COL, MAX_ROW, parseCellRef, parseRange, readExcelWorkbook, SharedStrings,
+  sheetXml, StyleBook, writeExcelWorkbook,
   type ExcelAlignment, type ExcelBorderSide, type ExcelCellInput, type ExcelFill,
-  type ExcelFont, type ExcelPrintSetup, type ExcelReadOptions, type ExcelReadWorkbook,
+  type ExcelFont, type ExcelModelHeaderFooter, type ExcelModelProtectOptions,
+  type ExcelPrintSetup, type ExcelReadOptions, type ExcelReadWorkbook,
   type ExcelRowInput, type ExcelSheet, type ExcelStyle, type ExcelValidation,
+  type PreparedSheet,
 } from './excel-engine';
+
+export type { ExcelModelHeaderFooter, ExcelModelProtectOptions };
 
 /* ------------------------------------------------------------------ workbook model
  *
@@ -71,17 +77,6 @@ export interface ExcelModelPageSetup {
   printArea?: string; printTitlesRow?: string; printTitlesColumn?: string;
   horizontalCentered?: boolean; verticalCentered?: boolean; gridLines?: boolean; headings?: boolean;
   margins?: ExcelPrintSetup['margins'];
-}
-export interface ExcelModelHeaderFooter {
-  oddHeader?: string; oddFooter?: string; evenHeader?: string; evenFooter?: string;
-  firstHeader?: string; firstFooter?: string; differentFirst?: boolean; differentOddEven?: boolean;
-}
-export interface ExcelModelProtectOptions {
-  selectLockedCells?: boolean; selectUnlockedCells?: boolean;
-  formatCells?: boolean; formatColumns?: boolean; formatRows?: boolean;
-  insertColumns?: boolean; insertRows?: boolean; insertHyperlinks?: boolean;
-  deleteColumns?: boolean; deleteRows?: boolean; sort?: boolean; autoFilter?: boolean;
-  pivotTables?: boolean; editObjects?: boolean; editScenarios?: boolean;
 }
 export interface ExcelModelColumnDef {
   header?: string; key?: string; width?: number; hidden?: boolean; outlineLevel?: number;

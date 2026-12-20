@@ -56,7 +56,7 @@ export function MailKinds() {
           </li>
         ))}
       </ul>
-      {Object.keys(errs).filter((p) => p.startsWith('/kinds')).map((p) => <p key={p} role="alert" id={fieldErrorId(p)} id={fieldErrorId(p)} className="text-xs text-lateInk" data-testid={`err${p.replace(/\//g, '-')}`}>{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p>)}
+      {Object.keys(errs).filter((p) => p.startsWith('/kinds')).map((p) => <p key={p} role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk" data-testid={`err${p.replace(/\//g, '-')}`}>{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p>)}
       <button className="btn btn-accent" data-testid="mail-kinds-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, kinds: sel, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (

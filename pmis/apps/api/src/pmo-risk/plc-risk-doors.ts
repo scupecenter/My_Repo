@@ -177,7 +177,7 @@ export const PLC_RISK_DOORS: readonly PlcRiskDoorDef[] = [
   },
 ] as const;
 
-export function plcRiskDoor(key: PlcRiskDoorKey): PlcRiskDoorDef {
+function plcRiskDoor(key: PlcRiskDoorKey): PlcRiskDoorDef {
   const def = PLC_RISK_DOORS.find((d) => d.key === key);
   if (!def) fail(`unknown door ${String(key)}`);
   return def;

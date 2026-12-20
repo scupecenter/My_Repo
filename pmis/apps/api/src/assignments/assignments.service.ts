@@ -99,7 +99,7 @@ export interface BulkResultDto {
   partial: boolean;
 }
 
-export const bulkCounts = (r: Pick<BulkResultDto, 'done' | 'skipped' | 'failed'>): BulkResultDto['counts'] => ({
+const bulkCounts = (r: Pick<BulkResultDto, 'done' | 'skipped' | 'failed'>): BulkResultDto['counts'] => ({
   done: r.done.length, skipped: r.skipped.length, failed: r.failed.length,
   total: r.done.length + r.skipped.length + r.failed.length,
 });

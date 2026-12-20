@@ -23,7 +23,7 @@ export function normalisePath(path) {
     .join('/');
 }
 
-export function parseRealApi(text) {
+function parseRealApi(text) {
   const entries = [];
   const entryRe = new RegExp(`\\[\\s*'(${METHODS.join('|')})'\\s*,\\s*'([^']+)'\\s*\\]`, 'g');
   for (const m of text.matchAll(entryRe)) entries.push({ method: m[1], path: m[2] });
@@ -33,7 +33,7 @@ export function parseRealApi(text) {
   return { entries, unparseable: shaped.length - entries.length };
 }
 
-export function parseOpenApi(text) {
+function parseOpenApi(text) {
   const operations = new Set();
   let inPaths = false;
   let currentPath = null;

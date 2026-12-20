@@ -601,7 +601,7 @@ export function orderBlocks(
 }
 
 /** Decision 36 item 5: the collapsed blocks of one user, remembered in this browser per user (view preference only). */
-const collapsedKey = (userId: string | undefined) => `dash.collapsed.${userId ?? "anon"}`;
+export const collapsedKey = (userId: string | undefined) => `dash.collapsed.${userId ?? "anon"}`;
 
 export type DashStream = NonNullable<Dash["streams"]["items"][number]["counts"]>;
 export type DelayItem = Dash["delay"]["items"][number];

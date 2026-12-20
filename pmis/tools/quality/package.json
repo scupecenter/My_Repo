@@ -19,7 +19,11 @@
     "check:ratchet": "node check-ratchet.mjs",
     "test:ratchet": "node --test check-ratchet.test.mjs",
     "check:lockfile-identity": "node check-lockfile-identity.mjs",
-    "test:lockfile-identity": "node --test check-lockfile-identity.test.mjs"
+    "test:lockfile-identity": "node --test check-lockfile-identity.test.mjs",
+    "check:derived-files": "node check-derived-files.mjs",
+    "check:doc-snapshots": "node check-doc-snapshots.mjs",
+    "check:realapi-contract": "node check-realapi-contract.mjs",
+    "test:realapi-contract": "node --test check-realapi-contract.test.mjs"
   },
   "devDependencies": {
     "@stoplight/spectral-cli": "6.17.1",

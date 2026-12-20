@@ -2,14 +2,13 @@
 // (SKILLS-FIX-20261218-26). No behaviour change: the handlers import them back.
 import type { FlowSettings } from '@/api/dashboardFlow';
 import { DEFAULT_DISPLAY_NAME, SYSTEM_IDENTIFIER } from '@/lib/engines';
-import { sblock } from './signinBlock';
 import { HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { Holiday, NotificationPolicyInput, SlaPublishPreview, SlaRuleSet, SlaTaskRule, TeamScopeMatchInput, TeamSpecialization, WeightSet } from '@/api/types';
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { fieldForms, CARD_KEYS, db, identity, loginBgSlots, loginPage, save, viewer, type FieldFormQcPointRec, type FieldFormRow } from './db';
+import { sblock, fieldForms, CARD_KEYS, db, identity, loginBgSlots, loginPage, save, viewer, type FieldFormQcPointRec, type FieldFormRow } from './db';
 import { BRANDS } from '@/lib/brands';
 import { guard, page, problem } from './handlers';
 import { byId, staffRef, uid } from './ids';
@@ -576,7 +575,7 @@ export const opsView = () => ({
   updated_at: opsLimits.updated_at, updated_by: opsLimits.updated_by, version: opsLimits.version, can_edit: isAdmin(),
 });
 /** 0.15.829: the training mode banner, in memory, off by default. */
-const training: { on: boolean; text_en: string; text_ar: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+export const training: { on: boolean; text_en: string; text_ar: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
 export const trainingView = () => ({ ...training, can_edit: isAdmin() });
 /** 0.15.3822: the warehouse lots option, in memory, off by default. The warehouse mock reads it (`whLotsEnabled`). */
@@ -836,6 +835,7 @@ const DASH_CATALOGUE = {
     { code: 'sla', label_en: 'SLA per stage and top late tasks', label_ar: 'SLA لكل مرحلة' },
     { code: 'gates_issues_delay', label_en: 'Blocked gates, issues and delay attribution', label_ar: 'البوابات المعطلة والقضايا والتأخير' },
     { code: 'goals', label_en: 'Goals', label_ar: 'الأهداف' },
+    { code: 'site_health', label_en: 'Site health: one colour per site', label_ar: 'صحة المواقع: لون لكل موقع' },
     { code: 'regions', label_en: 'Regions', label_ar: 'المناطق' },
     { code: 'ps_detail', label_en: 'Project Status detail: activities A1..A8 with their items', label_ar: 'تفصيل حالة المشروع: الأنشطة A1..A8 وبنودها' },
     { code: 'region_health', label_en: 'Region health', label_ar: 'صحة المناطق' },

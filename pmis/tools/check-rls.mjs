@@ -201,5 +201,5 @@ if (stale.length) {
   console.error(`RLS coverage: ${stale.length} allowlist entr(ies) name a table that no longer exists: ${stale.join(', ')}`);
 }
 const withRls = [...tables.values()].filter((t) => t.rls).length;
-if (offenders.length || stale.length) process.exit(1);
+if (offenders.length || stale.length || publicPolicyOffenders.length) process.exit(1);
 console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security enabled and forced (policy or deny-all), ${allow.size} allow-listed with a reason, ${identityNoRls.size} identity tables classified no-RLS by design, 0 unclassified.`);
