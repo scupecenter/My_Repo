@@ -44,7 +44,7 @@ export function Assignments() {
   // narrowing alone never does.
   const widening = !!editRow && (editProj === 'all'
     ? editRow.project_ids !== 'all'
-    : editRow.project_ids !== 'all' && editProj.some((id) => !(editRow.project_ids as string[]).includes(id)));
+    : editRow.project_ids !== 'all' && editProj.some((id) => !((editRow.project_ids ?? []) as string[]).includes(id)));
   const total = list.data?.pages[0]?.page.total ?? 0;
   const rname = (r: { name_en: string; name_ar?: string | null }) => (ar && r.name_ar) || r.name_en;
   const regionName = (id: number) => { const r = regions.data?.find((x) => x.id === id); return r ? rname(r) : String(id); };
@@ -92,11 +92,11 @@ export function Assignments() {
               <td className="p-2">{rname(a.role)}</td>
               <td className="p-2">{t(`level_name.${a.permission_level}`)} · {t(`team.${a.team ?? 'none'}`)}</td>
               <td className="p-2">{a.region_ids === 'all' ? t('common.all') : a.region_ids.map(regionName).join(', ')}</td>
-              <td className="p-2" data-testid={`assignment-projects-${a.user.employee_id}-${a.role.code}`}>{a.project_ids === 'all' ? t('common.all') : a.project_ids.length ? a.project_ids.map(projectName).join(', ') : t('assign.no_projects')}</td>
+              <td className="p-2" data-testid={`assignment-projects-${a.user.employee_id}-${a.role.code}`}>{a.project_ids === 'all' ? t('common.all') : (a.project_ids ?? []).length ? (a.project_ids ?? []).map(projectName).join(', ') : t('assign.no_projects')}</td>
               <td className="p-2">{a.module_keys === 'all' ? t('common.all') : t('deleg.n_modules', { count: a.module_keys.length })}</td>
               <td className="mono p-2 text-xs">{a.valid_from.slice(0, 10)} → {a.valid_to ? a.valid_to.slice(0, 10) : t('assign.open_ended')}</td>
               <td className="p-2"><span className={`chip ${a.is_active_now ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{a.is_active_now ? t('assign.status_active') : t('assign.status_ended')}</span></td>
-              <td className="p-2">{a.is_active_now && <button type="button" className="btn" data-testid={`assignment-edit-projects-${a.user.employee_id}-${a.role.code}`} onClick={() => { setEditRow(a); setEditProj(a.project_ids); setWidenOk(false); edit.reset(); }}>{t('assign.edit_projects')}</button>}</td>
+              <td className="p-2">{a.is_active_now && <button type="button" className="btn" data-testid={`assignment-edit-projects-${a.user.employee_id}-${a.role.code}`} onClick={() => { setEditRow(a); setEditProj(a.project_ids ?? []); setWidenOk(false); edit.reset(); }}>{t('assign.edit_projects')}</button>}</td>
             </tr>
           ))}
           {list.isSuccess && !rows.length && <tr><td colSpan={10} className="p-6 text-center text-mute" data-testid="assignments-empty">{t('assign.empty')}</td></tr>}
