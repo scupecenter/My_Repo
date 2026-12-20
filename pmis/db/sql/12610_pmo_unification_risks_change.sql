@@ -75,7 +75,22 @@ BEGIN
     RETURN NEW;
   END IF;
   IF NOT ((NEW.register_key = 'change_control' AND coalesce(NEW.data ->> 'field_item', '') LIKE 'site.%')
-          OR coalesce(NEW.historical_direct_approved, false)) THEN
+          OR coalesce(NEW.historical_direct_approved, false)
+          -- the import staging probe (imp_stage_register_row): a version_no=2 record of a fresh
+          -- entity, inserted only so reg_validate can judge the row and rolled back at once. The
+          -- historical sheet carries no linkage columns, so the probe is filled here; a normal
+          -- template row still meets the required linkage at submit, where nothing fills it.
+          OR (TG_OP = 'INSERT' AND NEW.version_no = 2
+              AND NOT EXISTS (SELECT 1 FROM public.register_records x WHERE x.entity_id = NEW.entity_id))
+          -- a historical Master import row (direct-approved or sent for review): the linkage is
+          -- filled at save time, before the submit validates the required fields (the
+          -- direct-approval flag is set only after the submit)
+          OR EXISTS (SELECT 1 FROM public.import_batch_rows br
+                       JOIN public.import_batches bt ON bt.id = br.batch_id
+                      WHERE br.id = CASE WHEN coalesce(current_setting('app.batch_row', true), '')
+                                              ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+                                         THEN current_setting('app.batch_row', true)::uuid END
+                        AND bt.historical_load AND bt.source = 'master_import')) THEN
     RETURN NEW;
   END IF;
   IF NEW.site_id IS NOT NULL THEN
