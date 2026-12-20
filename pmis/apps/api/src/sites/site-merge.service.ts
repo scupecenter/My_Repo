@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
@@ -15,7 +14,8 @@ const resolutions = z.array(choice).max(5000);
 const pair = z.object({ keep: uuid, duplicate: uuid, resolutions: z.string().max(400000).optional() }).strict();
 const named = z.string().trim().min(1).max(200);
 const cpair = z.object({ keep: named, duplicate: named }).strict();
-const cbody = z.object({ keep: named, duplicate: named, reason: z.string().trim().min(3).max(1000) }).strict();
+// The reason is required only while imports.duplicate_merge require_reason is on (10840); the database door enforces it, so the API passes an empty reason through.
+const cbody = z.object({ keep: named, duplicate: named, reason: z.string().trim().max(1000).optional().default('') }).strict();
 const body = z.object({ keep: uuid, duplicate: uuid, reason: z.string().trim().min(3).max(1000), resolutions: resolutions.optional() }).strict();
 
 /** The preview carries the resolutions as a JSON string in the query. */
@@ -43,7 +43,7 @@ function parseIfMatch(ifMatch: string | undefined): number {
 }
 @Injectable()
 export class SiteMergeService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbService) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
     await this.db.tx.$executeRaw`SAVEPOINT site_merge`;
@@ -98,16 +98,16 @@ export class SiteMergeService {
     return [ra as unknown as string, rb as unknown as string];
   }
 
-  /** 8460: the same door (System Admin) for contractors. The preview is read only; the merge repoints the references, hides the duplicate and audits the counts. */
+  /** 10840: the same door as the site merge for contractors (merge_allowed: System Admin, or templates edit while imports.merge allows it). The preview is read only; the merge repoints the references, hides the duplicate and audits the counts. */
   async contractorPreview(q: unknown): Promise<Json> {
-    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.allow();
     const b = parse(cpair, q);
     const [keep, duplicate] = await this.pick(b.keep, b.duplicate);
     return this.door(Prisma.sql`SELECT contractor_merge_preview(${keep}::uuid, ${duplicate}::uuid) AS r`);
   }
 
   async contractorMerge(raw: unknown): Promise<Json> {
-    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.allow();
     const b = parse(cbody, raw);
     const [keep, duplicate] = await this.pick(b.keep, b.duplicate);
     return this.door(Prisma.sql`SELECT admin_merge_contractors(${keep}::uuid, ${duplicate}::uuid, ${b.reason}::text) AS r`);
@@ -127,7 +127,7 @@ export class SiteMergeService {
   }
 
   async contractorLog(): Promise<Json> {
-    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.allow();
     return this.door(Prisma.sql`SELECT contractor_merge_log(50) AS r`);
   }
 }
