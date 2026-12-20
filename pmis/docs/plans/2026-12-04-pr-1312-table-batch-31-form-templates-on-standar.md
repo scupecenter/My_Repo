@@ -12,4 +12,4 @@ Extracted from the diff against `feat/table-batch-30`. It adds no scope. Spec no
 Revert the PR. No migration is involved.
 
 ## Status
-Draft PR. This note does not merge anything.
+Open PR, stacked on #1311 (`feat/table-batch-30`); #1313 stacks on this PR. This note does not merge anything.

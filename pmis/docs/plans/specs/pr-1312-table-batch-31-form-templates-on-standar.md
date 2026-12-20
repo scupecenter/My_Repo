@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Table batch 31: form templates on StandardTable
 - Base branch: `feat/table-batch-30`
-- Size: 6 files changed, 73 insertions(+), 26 deletions(-)
+- Size: 7 files changed, 145 insertions(+), 25 deletions(-)
 - Class: Behavior-changing: touches apps/web
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
@@ -46,10 +46,12 @@ No separate spec document covers this slice; this note is its spec.
 
 ## Files
 Code:
-- `HANDOVER.md`
-- `apps/web/src/components/CardModesEditor.tsx`
+- `apps/web/src/components/StandardTable.tsx`
 - `apps/web/src/pages/settings/FormTemplates.tsx`
 Tests:
 - `apps/web/src/pages/tableBatch31.test.ts`
 Docs:
 - `docs/changelog-fragments/2026-11-30-table-batch-31.md`
+- `docs/plans/2026-11-30-table-batch-31.md`
+- `docs/plans/2026-12-04-pr-1312-table-batch-31-form-templates-on-standar.md`
+- `docs/plans/specs/pr-1312-table-batch-31-form-templates-on-standar.md`
