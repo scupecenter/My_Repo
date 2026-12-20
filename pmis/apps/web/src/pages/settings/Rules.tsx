@@ -26,11 +26,11 @@ export function Dlp() {
   const errs = fieldErrors(pub.error);
   const bad = ![v.cw, v.te].every((x) => x !== '' && Number.isInteger(Number(x)) && Number(x) >= 0 && Number(x) <= 120) || !v.from;
   const vcols: StdCol<NonNullable<typeof q.data>['history'][number]>[] = [
-    { id: 'version', label: t('rules.col_version'), w: 160, pinned: true, card: 'title', text: (h) => `v${h.version}`, cell: (h) => <>v{h.version}{h.version === cur?.version && <span className="chip ms-2 bg-doneBg text-doneInk">{t('rules.current')}</span>}</> },
-    { id: 'cw', label: 'CW', w: 80, card: 'line', num: (h) => h.cw_months, text: (h) => String(h.cw_months), cell: (h) => <>{h.cw_months}</> },
-    { id: 'te', label: 'TE', w: 80, card: 'line', num: (h) => h.te_months, text: (h) => String(h.te_months), cell: (h) => <>{h.te_months}</> },
-    { id: 'from', label: t('rules.effective_from'), w: 140, card: 'line', text: (h) => h.effective_from, cell: (h) => <span className="mono text-xs">{h.effective_from}</span> },
-    { id: 'reason', label: t('common.reason'), w: 260, card: 'line', text: (h) => h.reason ?? '', cell: (h) => <span className="text-mute">{h.reason}</span> },
+    { id: 'version', label: t('rules.col_version'), w: 160, pinned: true, text: (h) => `v${h.version}`, cell: (h) => <>v{h.version}{h.version === cur?.version && <span className="chip ms-2 bg-doneBg text-doneInk">{t('rules.current')}</span>}</> },
+    { id: 'cw', label: 'CW', w: 80, text: (h) => String(h.cw_months), cell: (h) => <>{h.cw_months}</> },
+    { id: 'te', label: 'TE', w: 80, text: (h) => String(h.te_months), cell: (h) => <>{h.te_months}</> },
+    { id: 'from', label: t('rules.effective_from'), w: 140, text: (h) => h.effective_from, cell: (h) => <span className="mono text-xs">{h.effective_from}</span> },
+    { id: 'reason', label: t('common.reason'), w: 260, text: (h) => h.reason ?? '', cell: (h) => <span className="text-mute">{h.reason}</span> },
   ];
   return (
     <div className="space-y-4" data-testid="page-dlp">
