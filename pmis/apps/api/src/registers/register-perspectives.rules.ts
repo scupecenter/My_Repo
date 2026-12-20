@@ -21,7 +21,7 @@
  * the authorized portfolio from that door and never writes, and Dashboard
  * and Report summarise that same scope.
  */
-export interface RegisterPerspective {
+interface RegisterPerspective {
   /** pmo = portfolio rollup (read only); pmis = project/site records. */
   perspective: 'pmo' | 'pmis';
   scope: 'portfolio' | 'project-site';
@@ -31,7 +31,7 @@ export interface RegisterPerspective {
 }
 
 /** Exactly two perspectives per register: PMO first, PMIS second — never more, never fewer. */
-export type RegisterPerspectives = [RegisterPerspective, RegisterPerspective];
+type RegisterPerspectives = [RegisterPerspective, RegisterPerspective];
 
 export interface RegisterPerspectiveDomain {
   domain: string;
@@ -146,7 +146,7 @@ export function isPmoDomainDoor(path: string): boolean {
 }
 
 /** One classification per register, derived from its single definition — never a copy. */
-export type RegisterClass = 'pmo-central' | 'project-site' | 'global-master';
+type RegisterClass = 'pmo-central' | 'project-site' | 'global-master';
 export interface RegisterDefinitionLike {
   register_key: string;
   module_key: string;
