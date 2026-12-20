@@ -11,7 +11,8 @@ RUN VITE_USE_MOCKS=false VITE_API_BASE_URL=/api/v1 npm run build \
  && if grep -rlE 'setupWorker|mockServiceWorker' dist >/dev/null 2>&1; then echo "The web build contains the mock worker." >&2; exit 1; fi
 
 FROM nginx:1.27.5-bookworm@sha256:6784fb0834aa7dbbe12e3d7471e69c290df3e6ba810dc38b34ae33d3c1c05f7d
-# hadolint ignore=DL3008 -- apt versions float with bookworm security updates; the base image itself is digest-pinned above.
+# apt versions float with bookworm security updates; the base image itself is digest-pinned above.
+# hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends python3 openssl && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/apps/web/dist /var/www/sham
 COPY infra/templates/nginx-site.conf.tpl infra/templates/nginx-tiles.location.tpl /opt/sham/templates/
@@ -26,6 +27,6 @@ USER 101
 EXPOSE 8080 8443
 # TEST2-20261218-54 (A18): TCP health on the HTTP listener (HTTPS uses a site certificate).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD python3 -c "import socket; socket.create_connection(('127.0.0.1',8080),3).close()"
+  CMD ["python3", "-c", "import socket; socket.create_connection(('127.0.0.1',8080),3).close()"]
 ENTRYPOINT ["bash", "/opt/sham/web-entrypoint.sh"]
 CMD ["nginx", "-g", "daemon off;"]
