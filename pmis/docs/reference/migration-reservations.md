@@ -392,5 +392,5 @@ historical exceptions so the gate can run on any tree.
 | 12429 | fleet_pmo_central | #3039 (PMO-central fleet report by project, utilisation and overdue returns; renumbered from 12430 on 2026-12-19 because 12430 is archive_retention on #3898 — 12429 sorts before 12431, sequence preserved) |
 | 12431 | pmo_assignment_letter | #3039 (PMO assignment in the system: choose executor, draft, issue, stamp, upload, close; printed letter copy only) |
 | 12432 | pmo_assignment_hub | #3039 (Assignment Hub operational unit beside Financial/Car hubs; own inbox and screen, dashboard display-only) |
-| 9997 | pmo_assignment_registry_guard | #3039 (registry declarations for pmo.assignment.settings and pmo.assignment.hub.settings seeded by 12431/12432, which replay before 9640 creates settings_registry in lexical order) |
+| 9995 | pmo_assignment_registry_guard | #3039 (registry declarations for pmo.assignment.settings and pmo.assignment.hub.settings seeded by 12431/12432, which replay before 9640 creates settings_registry in lexical order) |
 | 12528 | pmo_assignment_link | #3039 (explicit idempotent link unified assignment request pmo_requests 12526/12527 <-> the one Assignment Hub assignment_letter record 12431/12432; hub act closes the request, reflects on the plan, notifies the engineer; sorts after 12527 in lexical order) |
