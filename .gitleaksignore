@@ -107,8 +107,8 @@ c52a8eb85a194059d947434726335bf0cbba6c5a:.github/semgrep/p-default.yml:private-k
 # #4060 union: verified false positives by fingerprint only — a settings key name in the
 # 9990 migration and its mirror, entries of the common-password deny list, the PMO14
 # settings key name, and a spec sentence. None is credential material.
-pmis/apps/api/prisma/migrations/9990_test2_transport_activation_pmo14/migration.sql:generic-api-key:80
-pmis/db/sql/9990_test2_transport_activation_pmo14.sql:generic-api-key:80
+pmis/apps/api/prisma/migrations/99901_test2_transport_activation_pmo14/migration.sql:generic-api-key:80
+pmis/db/sql/99901_test2_transport_activation_pmo14.sql:generic-api-key:80
 pmis/apps/api/src/auth/common-passwords.ts:generic-api-key:222
 pmis/apps/api/src/auth/common-passwords.ts:generic-api-key:265
 pmis/apps/api/src/auth/common-passwords.ts:generic-api-key:391
@@ -122,3 +122,6 @@ d2928bde0b7230a00d835bdadbc6eefc75d9555c:pmis/db/sql/9990_test2_transport_activa
 d2928bde0b7230a00d835bdadbc6eefc75d9555c:pmis/db/sql/9990_test2_transport_activation_pmo14.sql:generic-api-key:80
 d2928bde0b7230a00d835bdadbc6eefc75d9555c:pmis/db/sql/9990_test2_transport_activation_pmo14.sql:generic-api-key:84
 005ab53436b8efd0dbff44b9ec1fd7fa6bc52965:pmis/apps/api/src/pmo14/pmo14.service.ts:generic-api-key:8
+# Union merge commit 0061da9f renumbered the migration; history-scan fingerprints:
+0061da9fb593118d1ef061a0746e04bc287e7b68:pmis/apps/api/prisma/migrations/99901_test2_transport_activation_pmo14/migration.sql:generic-api-key:80
+0061da9fb593118d1ef061a0746e04bc287e7b68:pmis/db/sql/99901_test2_transport_activation_pmo14.sql:generic-api-key:80
