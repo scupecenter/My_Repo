@@ -49,7 +49,7 @@ describe('delegation policy (12431)', () => {
     expect(sql).toContain('only the delegator can notify');
     expect(sql).toContain("RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'");
     expect(sql).toContain("RAISE EXCEPTION 'data_reset_plan: the configuration keep-list anchor was not found'");
-    expect(sql.match(/no signed-in actor/g)?.length).toBe(2);
+    expect(sql.match(/RAISE EXCEPTION 'no signed-in actor'/g)?.length).toBe(2);
     expect(sql).toContain('WHERE id = 1 FOR SHARE');
     expect(sql).toContain('REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM sham_app, pmis_app;');
     expect(sql).toContain('REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM sham_app;');
