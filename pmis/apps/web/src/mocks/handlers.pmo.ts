@@ -157,7 +157,7 @@ const steeringEvent = (s: SteeringRow, event: string, detail: SteeringRow) => {
   (s.events as SteeringRow[]).push({ event, actor_id: null, detail, created_at: steeringNow() });
 };
 const steeringDoor = (fn: (s: SteeringRow, b: SteeringRow) => void, status = 200) =>
-  async ({ params, request }: { params: { id: string }; request: Request }) => {
+  async ({ params, request }: { params: Record<string, string | readonly string[]>; request: Request }) => {
     const s = steeringFind(String(params.id));
     if (!s) return problem(404, "not_found", "No such submission");
     const b = (await request.json().catch(() => ({}))) as SteeringRow;
@@ -532,3 +532,4 @@ export const pmoHandlers = [
       note: "Committee settings cleared; historical submissions, decisions and evidence are kept." });
   }),
 ];
+

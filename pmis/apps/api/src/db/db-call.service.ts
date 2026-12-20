@@ -15,6 +15,11 @@ import { DbService } from './db.service';
 export class DbCallService {
   constructor(private readonly db: DbService) {}
 
+  /** Row-returning read through the same door, for definer functions that return a set of rows instead of one result value. */
+  async rows<T>(sql: Prisma.Sql): Promise<T[]> {
+    return this.db.tx.$queryRaw<T[]>(sql);
+  }
+
   async call<T>(auth: AuthContext, sql: Prisma.Sql, claimedRef?: (id: string) => Promise<unknown>): Promise<T> {
     await this.db.tx.$executeRaw`SAVEPOINT reg_call`;
     try {

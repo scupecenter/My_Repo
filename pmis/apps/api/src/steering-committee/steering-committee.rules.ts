@@ -12,7 +12,6 @@ import { createHash } from "node:crypto";
 export const MEMBER_ROLES = ["chair", "vice_chair", "member", "sponsor", "pmo_secretary", "presenter", "observer"] as const;
 type MemberRole = (typeof MEMBER_ROLES)[number];
 export const SUBMISSION_KINDS = ["business_case", "charter", "plan", "report", "risk", "change", "gate_pmbok", "gate_prince2", "document", "other"] as const;
-type SubmissionKind = (typeof SUBMISSION_KINDS)[number];
 export const EVIDENCE_KINDS = ["business_case", "charter", "plan", "report", "risk", "change", "gate", "document", "other"] as const;
 type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 export const VOTE_CHOICES = ["approve", "reject", "veto", "advice", "abstain", "recuse"] as const;
@@ -522,7 +521,8 @@ export function outcomeBinding(outcome: DecisionOutcome): boolean {
   return outcome === "approved" || outcome === "approved_with_conditions" || outcome === "rejected";
 }
 /** Responses are registered and notified only: no quorum, no activation. */
-export function responseActivates(_kind: ResponseKind): boolean {
+export function responseActivates(kind: ResponseKind): boolean {
+  void kind;
   return false;
 }
 export interface Completeness { evidence_pinned: boolean; deviation_summary: boolean; risks: boolean; options: boolean; recommendation: boolean }
@@ -645,3 +645,4 @@ export function conditionTaskKeys(decisionId: string, conditionCount: number): s
   if (!Number.isInteger(conditionCount) || conditionCount < 0) throw new Error("condition count");
   return Array.from({ length: conditionCount }, (_, i) => `${decisionReference(decisionId)}:${conditionEffectKind("condition", i)}`);
 }
+
