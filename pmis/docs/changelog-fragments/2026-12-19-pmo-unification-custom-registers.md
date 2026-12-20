@@ -1,0 +1,1 @@
+- PMO register unification (decision 397): every custom register is born PMO-owned, one central register read from two perspectives, with no per-project copy (migration 12637).
