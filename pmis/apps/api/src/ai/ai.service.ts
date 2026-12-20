@@ -28,7 +28,7 @@ import { visualSettingsBody } from "./ai-visual";
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
 // every switch lives in ai.config.features, off by default, and no carrier's save may drop another's.
-const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask", "ask_memory", "semantic_index", "visual_inspection", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
+const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "doc_pdf", "ask", "ask_memory", "semantic_index", "visual_inspection", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
 
 /** The AI Ask settings defaults (9937): today's behaviour until an admin changes them in Settings > AI. */
 const AI_ASK_DEFAULTS = {
@@ -596,6 +596,19 @@ export class AiService {
     }
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
     throw new ProblemException(502, 'internal_error', { detail: `The embeddings model could not be reached (${lastCode}).` });
+  }
+
+  /**
+   * The cheap door check before any heavy work (a PDF is parsed only after it): the same refusals as ai_call_begin, which stays the
+   * authority and checks again when the call is audited. doc_pdf needs doc_reading on as well. Throws the door's problem on a refusal.
+   */
+  async assertFeatureOn(feature: AiFeature): Promise<void> {
+    const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
+    if (cfg.access === "off") throw problems.forbidden("action_forbidden", "AI is switched off.");
+    const on = (f: string) => cfg.features?.[f] === true;
+    if (!on(feature) || (feature === "doc_pdf" && !on("doc_reading"))) throw problems.forbidden("action_forbidden", "This AI feature is switched off.");
+    const can = await this.one<boolean>(Prisma.sql`SELECT app_has_permission(app_actor(), 'ai', 'view') AS r`);
+    if (!can) throw problems.forbidden("action_forbidden", "No right to use AI features.");
   }
 
   /**
