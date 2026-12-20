@@ -13,6 +13,7 @@ import {
 import { startApp, superDb } from "./helpers";
 import {
   G,
+  PMO_LINKAGE_RISKS_CHANGE,
   Team,
   approveFlex,
   otherSite,
@@ -110,7 +111,7 @@ interface Spec {
   data: (t: Team) => Record<string, unknown>;
   bad: {
     type?: string;
-    data: Record<string, unknown>;
+    data: Record<string, unknown> | ((t: Team) => Record<string, unknown>);
     path: string;
     code: string;
   };
@@ -185,7 +186,9 @@ const SPECS: Spec[] = [
     module: "risks",
     global: true,
     fieldsInclude: ["risk_id", "risk_statement", "probability", "impact"],
-    data: () => ({
+    data: (t) => ({
+      ...PMO_LINKAGE_RISKS_CHANGE,
+      responsible_user: t.entry.user.id,
       risk_id: `RSK-${U}`,
       risk_statement: "Late fiber",
       category: "Schedule",
@@ -193,7 +196,7 @@ const SPECS: Spec[] = [
       impact: 4,
     }),
     bad: {
-      data: { risk_id: `RSK-bad-${U}` },
+      data: (t) => ({ ...PMO_LINKAGE_RISKS_CHANGE, responsible_user: t.entry.user.id, risk_id: `RSK-bad-${U}` }),
       path: "/data/risk_statement",
       code: "required",
     },
@@ -202,14 +205,16 @@ const SPECS: Spec[] = [
     key: "change_control",
     module: "change_control",
     fieldsInclude: ["change_id", "change_type", "old_value", "approval_date"],
-    data: () => ({
+    data: (t) => ({
+      ...PMO_LINKAGE_RISKS_CHANGE,
+      responsible_user: t.entry.user.id,
       change_id: `CHG-${U}`,
       change_type: "Suspension",
       request_date: "2026-01-06",
       reason: "Access denied by the owner",
     }),
     bad: {
-      data: { change_id: `CHG-bad-${U}` },
+      data: (t) => ({ ...PMO_LINKAGE_RISKS_CHANGE, responsible_user: t.entry.user.id, change_id: `CHG-bad-${U}` }),
       path: "/data/change_type",
       code: "required",
     },
@@ -369,7 +374,7 @@ describe.each(SPECS)("$key register", (s) => {
     const b = await t2.entry.api.call(
       "post",
       recPath(s.key),
-      body(s, t2, s.bad.data, s.bad.type ?? s.type),
+      body(s, t2, typeof s.bad.data === "function" ? s.bad.data(t2) : s.bad.data, s.bad.type ?? s.type),
     );
     expect(b.status, JSON.stringify(b.body)).toBe(201);
     const sub = await post(
@@ -562,6 +567,8 @@ describe("rules of the spec", () => {
     const c = await t.entry.api.call("post", recPath("change_control"), {
       site_id: t.site.id,
       data: {
+        ...PMO_LINKAGE_RISKS_CHANGE,
+        responsible_user: t.entry.user.id,
         change_id: `CHG-S-${U}`,
         change_type: "Suspension",
         request_date: "2026-01-06",
@@ -582,7 +589,7 @@ describe("rules of the spec", () => {
     });
     const resume = await t.entry.api.call("post", recPath("change_control"), {
       site_id: t.site.id,
-      data: { change_id: `CHG-R-${U}`, change_type: "Resumption" },
+      data: { ...PMO_LINKAGE_RISKS_CHANGE, responsible_user: t.entry.user.id, change_id: `CHG-R-${U}`, change_type: "Resumption" },
     });
     expect(
       (
@@ -597,7 +604,7 @@ describe("rules of the spec", () => {
     ).toMatchObject({ code: "no_suspension" });
     const scope = await t.entry.api.call("post", recPath("change_control"), {
       site_id: t.site.id,
-      data: { change_id: `CHG-X-${U}`, change_type: "Scope Change" },
+      data: { ...PMO_LINKAGE_RISKS_CHANGE, responsible_user: t.entry.user.id, change_id: `CHG-X-${U}`, change_type: "Scope Change" },
     });
     const errs = (
       await post(
@@ -811,6 +818,8 @@ describe("rules of the spec", () => {
     const r = await globalTeam("risks", "risks");
     const rk = await r.entry.api.call("post", recPath("risks"), {
       data: {
+        ...PMO_LINKAGE_RISKS_CHANGE,
+        responsible_user: r.entry.user.id,
         risk_id: `RSK-X-${U}`,
         risk_statement: "s",
         probability: 7,
