@@ -349,7 +349,7 @@ const buildInventoryBody = z.object({
 }).strict();
 
 /** Audience the build workflows request their OIDC token for; verified on every exchange. */
-export const BUILD_OIDC_AUDIENCE = 'sham-connect-mobile-build';
+const BUILD_OIDC_AUDIENCE = 'sham-connect-mobile-build';
 
 export interface BuildOidcClaims {
   repository: string;
