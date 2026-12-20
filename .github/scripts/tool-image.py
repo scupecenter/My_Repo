@@ -18,6 +18,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PINS = json.load(open(os.path.join(ROOT, ".github", "tool-pins.json")))
@@ -27,6 +28,30 @@ IMAGES = {im["name"]: im for im in PINS["images"]}
 def run(*args):
     print("+", " ".join(args), flush=True)
     subprocess.run(args, check=True)
+
+
+def pull(ref, attempts=3):
+    """Pull a digest-pinned image, retrying transient registry failures.
+
+    A registry timeout (e.g. Docker Hub "context deadline exceeded") must
+    not fail the gate before the scan even runs; the pinned digest is
+    still verified by verify() after a successful pull, and exhausting
+    the attempts re-raises, so the job still fails closed.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            run("docker", "pull", ref)
+            return
+        except subprocess.CalledProcessError:
+            if attempt == attempts:
+                raise
+            delay = 10 * attempt
+            print(
+                f"docker pull {ref}: attempt {attempt}/{attempts} failed; "
+                f"retrying in {delay}s",
+                flush=True,
+            )
+            time.sleep(delay)
 
 
 def inspect(ref):
@@ -67,7 +92,7 @@ def ensure(name):
         verify(im, f"{im['repository']}:{im['tag']}", require_repo_digest=False)
         print(f"tool image {name}: loaded from cache tar {im['cache_path']}")
     else:
-        run("docker", "pull", im["ref"])
+        pull(im["ref"])
         verify(im, im["ref"], require_repo_digest=True)
         print(f"tool image {name}: pulled by pinned digest (no cache tar)")
 
@@ -76,7 +101,7 @@ def warm(name):
     im = IMAGES[name]
     tar = os.path.join(ROOT, im["cache_path"])
     os.makedirs(os.path.dirname(tar), exist_ok=True)
-    run("docker", "pull", im["ref"])
+    pull(im["ref"])
     verify(im, im["ref"], require_repo_digest=True)
     run("docker", "save", "-o", tar, f"{im['repository']}:{im['tag']}")
     print(f"tool image {name}: saved {tar} ({os.path.getsize(tar)} bytes)")
