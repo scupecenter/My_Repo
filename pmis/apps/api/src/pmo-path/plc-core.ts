@@ -374,13 +374,13 @@ const SITE_HUB_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$/;
  * only a new submit/approval on a newer definition version replaces the pin. A stage identifier must name a
  * stage of this copy, so a list can never bind to another project's stage.
  */
-export interface PlcSiteHubPin {
+interface PlcSiteHubPin {
   definition_version: number;
   lists: PlcSiteHubList[];
   fingerprint: string;
 }
 
-export function pinPlcSiteHubLists(input: {
+function pinPlcSiteHubLists(input: {
   copy: PlcProjectCopy;
   lists: PlcSiteHubList[];
   definitionVersion: number;

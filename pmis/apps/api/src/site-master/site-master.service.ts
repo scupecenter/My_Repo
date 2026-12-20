@@ -597,13 +597,13 @@ const SORT_FIELDS: Record<string, string> = {
 };
 
 /** True when the caller may view the register in this region (null regions = every region; missing/empty = nowhere). */
-export function registerVisibleIn(visible: Map<string, number[] | null>, key: string, regionId: number): boolean {
+function registerVisibleIn(visible: Map<string, number[] | null>, key: string, regionId: number): boolean {
   const r = visible.get(key);
   return r === null || (!!r && r.includes(regionId));
 }
 
 /** The original source of one linked Master value in a rows page: open the register record, the task, or the site itself. */
-export interface RowSource {
+interface RowSource {
   kind: SiteMasterSourceKind;
   register_key?: string;
   record_id?: string;

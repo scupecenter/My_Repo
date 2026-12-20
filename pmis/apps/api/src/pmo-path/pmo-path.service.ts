@@ -536,7 +536,8 @@ export class PmoPathService extends PmoJsonDoorService {
         progressDiffersWithinStage: u.progress_differs_within_stage,
         settingsAllowDivergentProgress: u.settings_allow_divergent_progress,
         gatesRespected: u.gates_respected,
-      })),;
+      })),
+    };
   }
 
   /** POST /pmo/plc/project-copy/preview — PLC-010..PLC-016, no write. */

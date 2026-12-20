@@ -32,7 +32,7 @@
  *   issued once as 'created' and again as 'updated'.
  */
 
-export const SITE_HUB_LIST_ACTIONS = [
+const SITE_HUB_LIST_ACTIONS = [
   'open_list',
   'rename_list',
   'reorder_list',
@@ -43,7 +43,7 @@ export type SiteHubAction =
   | 'source_write'
   | 'generation';
 
-export type SiteHubBlocker =
+type SiteHubBlocker =
   | 'automation_disabled'
   | 'flow_disabled'
   | 'project_not_activated'
