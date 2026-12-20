@@ -43792,6 +43792,7 @@ export interface components {
             source: string | null;
             /** @description The layout definition version (migration 10101); null when none is saved. */
             definition_version: number | null;
+        };
         ReportDesign: {
             /** Format: uuid */
             id: string;
