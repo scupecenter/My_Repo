@@ -7,15 +7,17 @@ import { ApiError } from '@/api/client';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
 import { fmtDateTime } from '@/lib/time';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const OUTCOME_TONE: Record<string, string> = { ok: 'bg-okSoft text-okText', failed: 'bg-dangerSoft text-dangerText', running: 'bg-warnSoft text-warnText', skipped: 'bg-card2 text-mute' };
 
 /**
- * Settings > Data > Backup (settings-completeness audit P14, gap 12). A read-only status page for a System Admin:
- * the base backup (pgBackRest) schedule, retention and last run, the optional Drive copy and its server
- * provisioning, and the backup alerts. Nothing runs from here and nothing is changed here: the two Drive settings
- * are edited in Settings > Data > System values, the schedule and the retention live on the server, and the folder
- * id and the two key files live on the server only — the page names them, it never shows them.
+ * Settings > Data > Backup (settings-completeness audit P14, gap 12). The base backup (pgBackRest) schedule,
+ * retention and last run, the optional Drive copy and its server provisioning, and the backup alerts are status
+ * only: the two Drive settings are edited in Settings > Data > System values, the schedule and the retention live
+ * on the server, and the folder id and the two key files live on the server only — the page names them, it never
+ * shows them. Below the status, the storage, backup activation, restore drill and archiving sections are the
+ * direct-activation doors (enter, test, activate from Settings); each edit draft registers the unsaved guard.
  */
 export function BackupSettings() {
   const { t, i18n } = useTranslation();
@@ -54,19 +56,17 @@ export function BackupSettings() {
         </div>
         <div>
           <p className="mb-1 text-sm font-semibold">{t('backupSettings.schedule')}</p>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="backup-schedule">
-              <thead><tr className="text-start text-xs text-mute"><th className="p-1 text-start">{t('backupSettings.schedule_name')}</th><th className="p-1 text-start">{t('backupSettings.schedule_when')}</th><th className="p-1 text-start">{t('backupSettings.schedule_run')}</th></tr></thead>
-              <tbody>
-                {s.base.schedule.map((r) => (
-                  <tr key={r.name} className="border-t border-line" data-testid={`backup-schedule-${r.name}`}>
-                    <td className="p-1 font-mono text-xs">{r.name}{r.optional && <span className="chip ms-2 bg-card2 text-mute">{t('backupSettings.optional')}</span>}</td>
-                    <td className="p-1">{r.when}</td>
-                    <td className="p-1 font-mono text-xs">{r.run}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="overflow-x-auto text-sm" data-testid="backup-schedule">
+            <p className="grid grid-cols-3 gap-2 text-start text-xs text-mute"><span className="p-1">{t('backupSettings.schedule_name')}</span><span className="p-1">{t('backupSettings.schedule_when')}</span><span className="p-1">{t('backupSettings.schedule_run')}</span></p>
+            <ul>
+              {s.base.schedule.map((r) => (
+                <li key={r.name} className="grid grid-cols-3 gap-2 border-t border-line" data-testid={`backup-schedule-${r.name}`}>
+                  <span className="p-1 font-mono text-xs">{r.name}{r.optional && <span className="chip ms-2 bg-card2 text-mute">{t('backupSettings.optional')}</span>}</span>
+                  <span className="p-1">{r.when}</span>
+                  <span className="p-1 font-mono text-xs">{r.run}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
         <div data-testid="backup-retention">
@@ -187,6 +187,11 @@ function StorageSection() {
   );
   return (
     <div className="space-y-3 rounded-md border border-line p-3" data-testid="storage-settings">
+      <UnsavedGuard scope="settings" dirty={form !== null || enabled !== null} needsReason label={t('ui.guard_settings')}
+        onSave={(reason) => new Promise<boolean>((res) => save.mutate({ ...body, enabled: on, reason, version: cur.version }, {
+          onSuccess: () => { setReason(''); setForm(null); setEnabled(null); toast(t('backupSettings.storage_saved')); res(true); },
+          onError: (e) => { toast(e.problem.detail ?? e.problem.code); res(false); },
+        }))} />
       <div>
         <h3 className="font-semibold">{t('backupSettings.storage_title')}</h3>
         <p className="text-sm text-mute">{t('backupSettings.storage_note')}</p>
@@ -264,6 +269,11 @@ function ActivationSection() {
   const done = (msg: string) => { setReason(''); setForm(null); setEnabled(null); toast(t(msg)); };
   return (
     <div className="space-y-3 rounded-md border border-line p-3" data-testid="backup-activation">
+      <UnsavedGuard scope="settings" dirty={form !== null || enabled !== null} needsReason label={t('ui.guard_settings')}
+        onSave={(reason) => new Promise<boolean>((res) => save.mutate({ ...body, enabled: on, reason, version: cur.version }, {
+          onSuccess: () => { done('backupSettings.act_saved'); res(true); },
+          onError: (e) => { toast(e.problem.detail ?? e.problem.code); res(false); },
+        }))} />
       <div><h3 className="font-semibold">{t('backupSettings.act_title')}</h3>
       <p className="text-sm text-mute">{t('backupSettings.act_note')}</p></div>
       <label className="flex items-center gap-2 text-sm">
@@ -368,6 +378,20 @@ function ArchivingSection() {
   const err = (e: ApiError) => toast(e.problem.detail ?? e.problem.code);
   return (
     <div className="space-y-3 rounded-md border border-line p-3" data-testid="backup-archiving">
+      <UnsavedGuard scope="settings" dirty={Object.values(draft).some((d) => Object.keys(d).length > 0)} needsReason label={t('ui.guard_settings')}
+        onSave={(reason) => new Promise<boolean>((res) => {
+          const step = (rest: ArchivePolicy[]): void => {
+            const [p, ...tail] = rest;
+            if (!p) { toast(t('backupSettings.arc_saved')); res(true); return; }
+            const v = val(p);
+            save.mutate({ domain: p.domain, enabled: v.enabled, retention_days: v.retention_days,
+              archive_before_delete: v.archive_before_delete, legal_hold: v.legal_hold,
+              schedule_enabled: v.schedule_enabled, schedule_hour: v.schedule_hour, reason, version: p.version },
+              { onSuccess: () => { setDraft((d) => ({ ...d, [p.domain]: {} })); step(tail); },
+                onError: (e) => { err(e); res(false); } });
+          };
+          step(q.data.items.filter((x) => Object.keys(draft[x.domain] ?? {}).length > 0));
+        })} />
       <div><h3 className="font-semibold">{t('backupSettings.arc_title')}</h3>
       <p className="text-sm text-mute">{t('backupSettings.arc_note')}</p></div>
       <label className="block text-sm">{t('backupSettings.arc_reason')}

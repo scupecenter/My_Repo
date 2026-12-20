@@ -89,7 +89,7 @@ export function storageDriverProblems(t: StorageDriverTarget): { path: string; m
 /** The flavour of an S3 endpoint, for display only. */
 export function resolveStorageVariant(endpoint: string | null): 'local' | 'minio' | 'aws-s3' | 's3-compatible' {
   if (!endpoint) return 'local';
-  let host = '';
+  let host: string;
   try { host = new URL(endpoint).hostname.toLowerCase(); } catch { return 's3-compatible'; }
   if (host.includes('minio')) return 'minio';
   if (host.endsWith('.amazonaws.com') || host.includes('.s3.') || host.startsWith('s3.')) return 'aws-s3';
