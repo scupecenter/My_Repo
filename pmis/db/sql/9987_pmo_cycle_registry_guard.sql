@@ -11,3 +11,21 @@ INSERT INTO public.settings_registry
   ('pmo_cycle.settings', 'pmo', 'object', '{"version": 0}'::jsonb, 'admin_save_setting', '/settings/pmo/cycle', 'PMO cycle routing (12527): specialist roles, named assignees, PMO approver.', 'pmo plan cycle (12527): key written by its door, declared with its screen', now(), ARRAY['global'], '{"required_keys":["version"]}'::jsonb, '{"control":"json","section":"pmo/cycle","label_en":"PMO plan cycle routing","label_ar":"توجيه دورة خطة PMO","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/pmo/cycle","en":"PMO cycle settings","ar":"إعدادات دورة PMO"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
+
+-- Late binding of the 12527 project foreign keys: projects (2640/9643) sorts
+-- after 12527 in lexical order, so on a fresh install 12527 leaves
+-- daily_plan_rows.project_id and daily_plan_row_needs.project_id as plain
+-- uuid columns; bind them here, after projects exists. On an upgraded
+-- database 12527 already bound them and this is a no-op.
+DO $$ BEGIN
+  IF to_regclass('public.projects') IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM pg_constraint WHERE conname = 'daily_plan_rows_project_id_fk') THEN
+    ALTER TABLE public.daily_plan_rows ADD CONSTRAINT daily_plan_rows_project_id_fk
+      FOREIGN KEY (project_id) REFERENCES public.projects (id) ON DELETE SET NULL;
+  END IF;
+  IF to_regclass('public.projects') IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM pg_constraint WHERE conname = 'daily_plan_row_needs_project_id_fk') THEN
+    ALTER TABLE public.daily_plan_row_needs ADD CONSTRAINT daily_plan_row_needs_project_id_fk
+      FOREIGN KEY (project_id) REFERENCES public.projects (id) ON DELETE SET NULL;
+  END IF;
+END $$;

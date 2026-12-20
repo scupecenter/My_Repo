@@ -909,6 +909,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_request_events | The state history of a unified PMO request (migration 12526), deleted with the sites part. |
 | daily_plan_row_needs | What a Daily Plan row needs from the PMO cycle (migration 12527), deleted with the sites part. |
 | pmo_assignment_drafts | Assignment letter drafts of the PMO cycle (migration 12527), deleted with the sites part. |
+| pmo_request_escalations | The escalation link of a PMO assignment request to its one Issue (migration 12527), deleted with the sites part. |
 
 Outside the `public` schema nothing is touched (`sham_admin.migrations`, the installer's record of applied migrations, stays).
 

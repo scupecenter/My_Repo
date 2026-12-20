@@ -28,7 +28,8 @@ SELECT set_config('app.region_ids', '*', true);
 
 -- ------------------------------------------------------------------ 1. tables
 ALTER TABLE public.daily_plans ADD COLUMN IF NOT EXISTS cycle_completed_at timestamptz(6);
-ALTER TABLE public.daily_plan_rows ADD COLUMN IF NOT EXISTS project_id uuid REFERENCES public.projects (id) ON DELETE SET NULL;
+-- project_id stays a plain uuid here: projects sorts after 12527 on a fresh install (see the binding below / 9987).
+ALTER TABLE public.daily_plan_rows ADD COLUMN IF NOT EXISTS project_id uuid;
 ALTER TABLE public.daily_plan_rows ADD COLUMN IF NOT EXISTS requests_state text
   CHECK (requests_state IS NULL OR requests_state IN ('planned','generated','in_progress','closed','rejected'));
 
@@ -38,7 +39,7 @@ CREATE TABLE IF NOT EXISTS public.daily_plan_row_needs (
   plan_row_id uuid REFERENCES public.daily_plan_rows (id) ON DELETE SET NULL,
   region_id integer NOT NULL REFERENCES public.regions (id),
   site_id uuid NOT NULL REFERENCES public.sites (id) ON DELETE CASCADE,
-  project_id uuid REFERENCES public.projects (id) ON DELETE SET NULL,
+  project_id uuid,
   need_vehicle boolean NOT NULL DEFAULT false,
   need_advance boolean NOT NULL DEFAULT false,
   need_assignment boolean NOT NULL DEFAULT false,
@@ -113,6 +114,23 @@ CREATE TABLE IF NOT EXISTS public.pmo_request_escalations (
   created_at timestamptz(6) NOT NULL DEFAULT now(),
   CONSTRAINT pmo_request_escalations_one_issue UNIQUE (request_id, escalation_key)
 );
+
+-- projects is created by later-sorting migrations (2640/9643), so on a fresh
+-- install the project foreign keys bind only where the table already exists;
+-- 9987_pmo_cycle_registry_guard binds them after projects exists, so a fresh
+-- install ends with the same keys an upgraded database gets here directly.
+DO $$ BEGIN
+  IF to_regclass('public.projects') IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM pg_constraint WHERE conname = 'daily_plan_rows_project_id_fk') THEN
+    ALTER TABLE public.daily_plan_rows ADD CONSTRAINT daily_plan_rows_project_id_fk
+      FOREIGN KEY (project_id) REFERENCES public.projects (id) ON DELETE SET NULL;
+  END IF;
+  IF to_regclass('public.projects') IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM pg_constraint WHERE conname = 'daily_plan_row_needs_project_id_fk') THEN
+    ALTER TABLE public.daily_plan_row_needs ADD CONSTRAINT daily_plan_row_needs_project_id_fk
+      FOREIGN KEY (project_id) REFERENCES public.projects (id) ON DELETE SET NULL;
+  END IF;
+END $$;
 
 DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['daily_plan_row_needs','pmo_assignment_drafts','pmo_request_escalations'] LOOP
