@@ -930,7 +930,7 @@ export function SteeringCommittee() {
             })()}
             {(sel.connect_bridge?.decision_alerts ?? []).length > 0 && (
               <ul className="text-xs text-mute" data-testid="steering-decision-alerts">
-                {sel.connect_bridge.decision_alerts.map((al) => (
+                {(sel.connect_bridge?.decision_alerts ?? []).map((al) => (
                   <li key={`${al.decision_id}-${al.event_kind}`}>
                     {L('Decision alert', 'تنبيه القرار')}: {al.outcome} · {al.status}
                     {' · '}{L('framework deliveries', 'تسليمات الإطار')} {al.deliveries}
