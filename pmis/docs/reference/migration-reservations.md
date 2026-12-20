@@ -368,6 +368,7 @@ historical exceptions so the gate can run on any tree.
 | 99989 | google_meet | #4054 (PLAN14-11: Google Meet real conference creation on the Connect framework, admin activation only) |
 | 99986 | teams_graph_complete | #4055 (renumbered from 9985 on 2026-12-19: 9985 keeper is connect_mobile_activation in #4066; 99986 verified free on main and reserved here before the renumber; sorts after 9619 teams kind) |
 | 10600 | role_responsibilities_one_click_grant | #3926 |
+| 10101 | report_drill_layouts | #3990 (restack onto main 32c390aa7ed8 after #3669; number free on main, row added in carrier so migration 10101 is reserved in the one ledger) |
 | 12310 | permission_comment_recommend_actions | #3926 (positions catalogue, decision 362) |
 | 12311 | positions_catalogue | #3926 (positions catalogue, decision 362) |
 | 9974 | one_click_grant_registry_guard | #3926 (lexical order after the settings registry 9639: declares access_request.one_click_grant on a fresh install) |
@@ -381,6 +382,10 @@ historical exceptions so the gate can run on any tree.
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9491 | pmo_unification_field_registers | #1577 (PMO register unification, Master decision 397, field registers and forms register; renumbered from 12620 on 2026-12-19 because lexicographic order replayed 12620 before 1496_field_forms and the guard silently skipped the linkage columns on a fresh database; 9491 sorts after 1496/9432/9487/9490, before 9496/9506; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
+| 9995 | deviation_alerts | #3990 (DIRECT-ACT-49: explicit project scope, exception-report link, central notification-matrix type, test record and audited delete on alert_rules; no parallel engine) |
+| 10102 | report_external_sources | #3990 (DIRECT-ACT-47: external https data sources for Report Center dashboards; screen settings, sealed secret, connection test, activate/deactivate/delete, scope-checked live read; no parallel engine) |
+| 99975 | report_export_pdf_activation | #3990 (DIRECT-ACT-48: PDF engine activation in the pmo_exports setting — enabled, admin-entered Chromium path, sandbox switch, test and clear from Settings > PMO export; pdf_engine_cfg() is the no-session central reader for the PMO export, the weekly pack and the health check; no server environment; sorts after 9630/9959 and before 9998) |
+
 | 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
 
 | 10285 | pmo_dashboard_templates | #3977 (PMO dashboard templates) |
