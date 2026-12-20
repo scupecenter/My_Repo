@@ -130,8 +130,13 @@ describe("project scope in the database (12312)", () => {
   });
 
   it("crossed projects, explicit portfolio bound, tuple-bound resolve, ended stays ended", async () => {
-    const role = (await db.query(`SELECT id FROM roles WHERE is_active ORDER BY code LIMIT 1`)).rows[0]?.id;
-    if (!role) return;
+    const roleRows = (await db.query(`SELECT id FROM roles WHERE is_active ORDER BY code LIMIT 2`)).rows;
+    const role = roleRows[0]?.id;
+    // A second role for the all-projects row: named-A and all-projects under the SAME role
+    // genuinely overlap in the project dimension (all includes A), so the overlap trigger
+    // rightly refuses them as one role; independent rights per project are separate rows.
+    const role2 = roleRows[1]?.id;
+    if (!role || !role2) return;
     const person = await makeUser(db, { assigned: false, status: "active" });
     const tag = Date.now().toString(36).toUpperCase();
     const projA = (await db.query(`INSERT INTO projects (code, name_en, region_id) VALUES ($1, 'scope A', 1) RETURNING id`, [`XA${tag}`])).rows[0].id;
@@ -139,17 +144,23 @@ describe("project scope in the database (12312)", () => {
     const portfolio = (await db.query(`INSERT INTO pmo_portfolios (code, name_en) VALUES ($1, 'scope portfolio') RETURNING id`, [`PF${tag}`])).rows[0].id;
     const profile = (await db.query(`INSERT INTO permission_profiles (code, name_en) VALUES ($1, $1) RETURNING id`, [`PS_${tag}`])).rows[0].id;
     await db.query(`INSERT INTO permission_grants (profile_id, module_key, action) VALUES ($1, 'procurement', 'edit'), ($1, 'procurement', 'view')`, [profile]);
-    const mk = async (allProjects: boolean, projects: string[], validTo: string | null = null) => {
+    const mk = async (allProjects: boolean, projects: string[], validTo: string | null = null, roleId: string = role) => {
       await db.query("BEGIN");
-      const aid = (await db.query(
-        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, all_modules, all_projects, project_scope_enforced, valid_from, valid_to)
-         VALUES ($1, $2, 'view', true, true, $3, true, now() - interval '1 day', $4) RETURNING id`,
-        [person.id, role, allProjects, validTo],
-      )).rows[0].id;
-      await db.query(`INSERT INTO user_role_assignment_profiles (assignment_id, profile_id) VALUES ($1, $2)`, [aid, profile]);
-      for (const pr of projects) await db.query(`INSERT INTO user_role_assignment_projects (assignment_id, project_id) VALUES ($1, $2)`, [aid, pr]);
-      await db.query("COMMIT");
-      return aid;
+      try {
+        const aid = (await db.query(
+          `INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, all_modules, all_projects, project_scope_enforced, valid_from, valid_to)
+           VALUES ($1, $2, 'view', true, true, $3, true, now() - interval '1 day', $4) RETURNING id`,
+          [person.id, roleId, allProjects, validTo],
+        )).rows[0].id;
+        await db.query(`INSERT INTO user_role_assignment_profiles (assignment_id, profile_id) VALUES ($1, $2)`, [aid, profile]);
+        for (const pr of projects) await db.query(`INSERT INTO user_role_assignment_projects (assignment_id, project_id) VALUES ($1, $2)`, [aid, pr]);
+        await db.query("COMMIT");
+        return aid;
+      } catch (e) {
+        // Never leave an aborted transaction holding locks into the parallel suite.
+        await db.query("ROLLBACK").catch(() => undefined);
+        throw e;
+      }
     };
     try {
       // No portfolio delegation yet: all_projects is refused for this person whatever the role name.
@@ -175,7 +186,7 @@ describe("project scope in the database (12312)", () => {
       await db.query(`INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2)`, [portfolio, projB]);
       await db.query(`INSERT INTO pmo_portfolio_members (portfolio_id, user_id, level) VALUES ($1, $2, 'pmo')`, [portfolio, person.id]);
       await db.query(`SELECT app_assert_all_projects_portfolio($1::uuid, true)`, [person.id]); // now allowed
-      await mk(true, []);
+      await mk(true, [], null, role2); // separate role: all-projects would overlap named-A under one role
       const f2 = (await db.query(`SELECT app_actor_project_filter('procurement', 'edit') AS f`)).rows[0].f as string[];
       expect(new Set(f2)).toEqual(new Set([projA, projB])); // A by membership+name, B by portfolio; nothing else, never null
       // Ending the named assignment withdraws A at once; the row and its history stay.
@@ -293,12 +304,14 @@ describe("gap repair: app.project_ids stamp, write doors, notification fill, inv
       await db.query("BEGIN");
       // Lock the site row for the transaction: a parallel file deleting it between the
       // pick and the record insert would break the register_records site foreign key.
-      const site = (await db.query(`SELECT id FROM sites ORDER BY created_at LIMIT 1 FOR UPDATE`)).rows[0]?.id;
-      if (!site) { await db.query("ROLLBACK"); return; }
-      await db.query(`UPDATE sites SET project_id = $1 WHERE id = $2`, [proj, site]);
+      const siteRow = (await db.query(`SELECT id, region_id FROM sites ORDER BY created_at LIMIT 1 FOR UPDATE`)).rows[0];
+      if (!siteRow) { await db.query("ROLLBACK"); return; }
+      await db.query(`UPDATE sites SET project_id = $1 WHERE id = $2`, [proj, siteRow.id]);
+      // register_records carries the composite (site_id, region_id) foreign key: the
+      // record must name the site's own region, never a guessed one.
       const rec = (await db.query(
-        `INSERT INTO register_records (entity_id, register_key, site_id, region_id) VALUES (gen_random_uuid(), 'quality', $1, 1) RETURNING id`,
-        [site],
+        `INSERT INTO register_records (entity_id, register_key, site_id, region_id) VALUES (gen_random_uuid(), 'quality', $1, $2) RETURNING id`,
+        [siteRow.id, siteRow.region_id],
       )).rows[0].id;
       const linked = (await db.query(
         `INSERT INTO notifications (user_id, kind, title, link) VALUES ($1, 'mention', 'scoped', $2) RETURNING project_id, module_key`,

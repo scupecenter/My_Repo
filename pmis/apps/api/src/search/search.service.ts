@@ -255,14 +255,25 @@ export class SearchService {
   /** The OR-clauses that say which register records the caller may read (module right, region and project, per register), or null when none; `alias` is the table alias. */
   private async registerReach(only: string | null, alias = 'r'): Promise<Prisma.Sql[] | null> {
     const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(
-      Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE is_active`);
+      only
+        ? Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE is_active AND register_key = ${only}`
+        : Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE is_active`);
     const col = (c: string) => Prisma.raw(`${alias}.${c}`);
     const clauses: Prisma.Sql[] = [];
+    // Registers sharing a module share its (regions, projects) reach: resolve each module
+    // once per call instead of two sequential access queries per register definition.
+    const byModule = new Map<string, { regions: number[] | null; projs: string[] | null } | null>();
     for (const d of defs) {
-      if (only && d.register_key !== only) continue;
-      const regions = await this.access.regions(d.module_key, 'view');
-      if (regions !== null && regions.length === 0) continue;
-      const projs = await this.access.projects(d.module_key, 'view');
+      let reach = byModule.get(d.module_key);
+      if (reach === undefined) {
+        const regions = await this.access.regions(d.module_key, 'view');
+        reach = regions !== null && regions.length === 0
+          ? null
+          : { regions, projs: await this.access.projects(d.module_key, 'view') };
+        byModule.set(d.module_key, reach);
+      }
+      if (reach === null) continue;
+      const { regions, projs } = reach;
       const project = projs === null ? Prisma.sql`true`
         : Prisma.sql`(${col('site_id')} IS NULL OR NOT EXISTS (SELECT 1 FROM sites ps WHERE ps.id = ${col('site_id')} AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
       clauses.push(regions === null
