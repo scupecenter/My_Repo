@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Req, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth, Public } from "../auth/decorators";
@@ -15,6 +15,7 @@ export class InboundAdminController {
   }
 
   @Post("sources")
+  @HttpCode(200)
   create(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.saveSource(auth, undefined, null, body);
   }
@@ -31,6 +32,7 @@ export class InboundAdminController {
   }
 
   @Post("sources/:id/keys")
+  @HttpCode(200)
   addKey(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     res.setHeader("Cache-Control", "no-store");
     return this.svc.addKey(auth, id, body);
@@ -88,6 +90,27 @@ export class InboundAdminController {
   @HttpCode(200)
   discard(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.discardFile(auth, id, body);
+  }
+
+  @Put("sources/:id/framework")
+  saveFramework(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.saveFramework(auth, id, body);
+  }
+
+  @Put("keys/:keyId")
+  updateKey(@Auth() auth: AuthContext, @Param("keyId") keyId: string, @Body() body: unknown) {
+    return this.svc.updateKey(auth, keyId, body);
+  }
+
+  @Delete("keys/:keyId")
+  deleteKey(@Auth() auth: AuthContext, @Param("keyId") keyId: string, @Body() body: unknown) {
+    return this.svc.deleteKey(auth, keyId, body);
+  }
+
+  @Post("sources/:id/test-send")
+  @HttpCode(200)
+  testSend(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.testSend(auth, id, body);
   }
 
   @Post("sources/:id/preview")
