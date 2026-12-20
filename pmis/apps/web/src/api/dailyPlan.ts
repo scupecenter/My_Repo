@@ -75,7 +75,7 @@ export function usePmoCycleOps() {
 }
 
 /** Settings > PMO > PMO cycle (12527): the specialist routing of the unified PMO request. */
-export type PmoCycleSettings = {
+type PmoCycleSettings = {
   version: number;
   enabled: boolean;
   routing: { vehicle: string; advance: string; assignment: string };
