@@ -127,14 +127,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION public.google_meet_meeting_actor_ok(p_meeting uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT EXISTS (SELECT 1 FROM public.connect_meetings m
                   WHERE m.id = p_meeting AND m.created_by = public.app_actor())
       OR public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")
 $$;
 
 CREATE OR REPLACE FUNCTION public.google_meet_meeting_begin(p_meeting uuid, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE m public.connect_meetings%ROWTYPE; link public.google_meet_meeting_links%ROWTYPE;
 BEGIN
   PERFORM public.ext_require_enabled('google_meet');
@@ -159,7 +159,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.google_meet_meeting_mark(p_meeting uuid, p_json jsonb, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE link public.google_meet_meeting_links%ROWTYPE; v_status text := COALESCE(p_json ->> 'status', '');
 BEGIN
   PERFORM public.calc_require_reason(p_reason);
@@ -185,7 +185,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.google_meet_meeting_get(p_meeting uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE link public.google_meet_meeting_links%ROWTYPE;
 BEGIN
   IF NOT (public.meeting_is_participant(p_meeting)
@@ -199,7 +199,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.google_meet_connection_record(p_json jsonb, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE row public.google_meet_connection_tests%ROWTYPE;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
