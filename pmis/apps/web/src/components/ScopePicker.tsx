@@ -21,7 +21,7 @@ export function ScopePicker<T extends string | number>({ id, label, options, val
   );
 }
 
-const MODULES = ['sites', 'approvals', 'my_work', 'dashboard', 'procurement', 'warehouse', 'quality', 'issues', 'risks', 'reports'];
+export const MODULES = ['sites', 'approvals', 'my_work', 'dashboard', 'procurement', 'warehouse', 'quality', 'issues', 'risks', 'reports'];
 
 /** Module choices for assignments and role defaults: the top-level modules of the server catalogue, named from the locale file when it has the key. */
 export function useModuleOptions(): [string, string][] {

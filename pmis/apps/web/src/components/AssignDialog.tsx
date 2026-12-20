@@ -12,8 +12,8 @@ import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 import { AssignTemplates, dateAfter, daysFromToday } from './AssignTemplates';
 
-const LEVELS = ['view', 'entry', 'review', 'approve', 'admin'] as const;
-const TEAMS = ['cw', 'te', 'both', 'none'] as const;
+export const LEVELS = ['view', 'entry', 'review', 'approve', 'admin'] as const;
+export const TEAMS = ['cw', 'te', 'both', 'none'] as const;
 
 /** Assign by role (one role, many people) or by person (one person, many roles). Each created row carries its own level, regions, modules, validity and profile. */
 export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 'role', initialRoleIds = [] }: { open: boolean; onClose: () => void; initialPeople?: UserPickerItem[]; initialMode?: 'role' | 'person'; initialRoleIds?: string[] }) {
