@@ -33,10 +33,10 @@ Menu names and places:
 
 | Item | English | Arabic | Place |
 |------|---------|--------|-------|
-| New main menu | Library | المكتبة | Sidebar, after Data entry and before Administration |
-| Its first page (approved forms) | Forms | النماذج | Library > Forms |
-| Its second page (site document archive) | Archive | الأرشيف | Library > Archive |
-| Daily progress and plan | Daily Plan | الخطة اليومية | My Work > Daily Plan, with two tabs: Progress (الإنجاز) and Tomorrow (خطة الغد) |
+| New main menu | Library | Library | Sidebar, after Data entry and before Administration |
+| Its first page (approved forms) | Forms | Forms | Library > Forms |
+| Its second page (site document archive) | Archive | Archive | Library > Archive |
+| Daily progress and plan | Daily Plan | Daily Plan | My Work > Daily Plan, with two tabs: Progress and Tomorrow |
 
 W5 decisions (Library: Forms and Archive):
 1. **Who generates a filled document for a site:** the L1 holder of the task that the document belongs to, plus anyone the Responsibility Matrix or the permission grid gives "Documents: generate" for that region. The L2 holder approves the signed upload, as today.
@@ -141,7 +141,7 @@ Acceptance: every register in Registers & Logs offers the same view switcher as 
 Result (2026-11-24, branch `agent/w2-register-views`, on top of W8). Choices made under the House rules:
 - **One wide table.** `components/WideTable.tsx` is the wide table of Site Master generalised (columns, rows, a cell adapter and an `onSave` adapter); `SitesWideTable.tsx` is now a thin adapter over it with the same behaviour and test ids. The register adapter (`components/RegisterViews.tsx`, `RegisterWide`) shows every field of the register the caller may see (the catalogue never lists a hidden field), in the register's order, under its form section (header row 1; "Record" and "Workflow" for region, type, state and ball in court), with # and Site ID frozen (a register without sites shows "Record" there and a "-" code). LTR table and scroller in both locales.
 - **Inline edit = the register grid's rule** (owner decision W2): an inline type (text, number, date, list; a list with no fixed values or that allows other values is typed as text), not `read_only` for the caller, the column and the record not locked unless a System Admin, and `edit` in the record's `allowed_actions`; plus the form's own "does not apply" rules (`isHidden`, `typeHides`). The save is `useUpdateRecord` (PATCH with If-Match the record version); a refusal keeps the editor open with the register's own error text. Every read-only cell says why in its tooltip.
-- **One board.** `components/Board.tsx` (`BoardGrid`) is the grid of the Site Master board (columns with counts and WIP note, swimlanes, cells, "N more"); `SitesBoard.tsx` uses it unchanged. The register board's columns follow the register's status field (owner decision W2): its single-value field named `status`, `..._status` or `stage` (Procurement Order Status, Permit Status, HLC Fiber Status, Issue Status, Quality Stage, ...), the first one shown in the list by default; columns are the list values in order, then values found outside the list, then "Not set". The approval state (entry, in review, in approval, approved, voided) is always offered and is the default where the register has no status field (so Board applies to every register). Swimlanes: none, region, record type. Read only like the Site Master board: a card opens the record drawer.
+- **One board.** `components/Board.tsx` (`BoardGrid`) is the grid of the Site Master board (columns with counts and WIP note, swimlanes, cells, "N more"); `SitesBoard.tsx` uses it unchanged. The register board's columns follow the register's status field (owner decision W2): its single-value field named `status`, `..._status` or `stage` (Procurement Order Status, Permit Status, Optical Fiber Status, Issue Status, Quality Stage, ...), the first one shown in the list by default; columns are the list values in order, then values found outside the list, then "Not set". The approval state (entry, in review, in approval, approved, voided) is always offered and is the default where the register has no status field (so Board applies to every register). Swimlanes: none, region, record type. Read only like the Site Master board: a card opens the record drawer.
 - **One map.** The register map is the Site Master `SiteMap` with a new outer scope `site_codes`: the sites of the records of the current filters. Only a register with `site_scoped` offers it. It reads the sites the caller may see (`GET /dashboard/site-map`), so a record's site outside them is never drawn.
 - The board and the map load every record of the filters (pages of 100, up to 2000), so their counts match the server count; above it they say "Showing the first 2000 of N".
 - Saved views of `register-<key>` keep `layout`, `board_by` and `lane` as quick parameters of `filters` (contract 0.15.69, documentation only: the server already stores quick parameters as given). No API, migration, setting or permission change; no new table.
@@ -153,8 +153,8 @@ Register list (W2):
 |---|---|---|---|---|---|
 | Procurement (PR / PO / WO) | /registers/procurement | done | done | done (Order Status) | done |
 | Contractors | /registers/contractors | done | done | done (Status of the company; Contract Status and Team Status on demand) | not applicable: companies, teams and contracts have no site |
-| GECOL Power | /registers/gecol | done | done | done (approval state; its status field if the catalogue has one) | done |
-| HLC Fiber | /registers/hlc | done | done | done (Fiber Status) | done |
+| Grid Power | /registers/gecol | done | done | done (approval state; its status field if the catalogue has one) | done |
+| Optical Fiber | /registers/hlc | done | done | done (Fiber Status) | done |
 | Permits & HSE | /registers/permits_hse | done | done | done (Status) | done |
 | Warehouse | /registers/warehouse | done | done | done (Transaction Status) | not applicable: stock movements are not site records (`site_scoped` false) |
 | Quality Control | /registers/quality | done | done | done (Stage) | done |
@@ -232,7 +232,7 @@ Settings (tabs and sections):
 | Weights | works | looked empty: "no versions" (403 on `/settings/weight-sets`) | a failed list read looked like an empty list | this PR: "no access" |
 | Registers > Columns | works | says "Something went wrong" (403 on a register's fields) | | |
 | Registers > Contractors | works | showed an empty form as if it were the saved rules (403) | the form rendered without data | this PR: "no access" |
-| Registers > GECOL | works | **stuck** on "…" (403 on `/settings/gecol-order-warnings`) | no error branch | this PR |
+| Registers > Grid Power | works | **stuck** on "…" (403 on `/settings/gecol-order-warnings`) | no error branch | this PR |
 | Registers > Team / scope | works | **stuck** on "…" (403 on `/settings/team-scope-match`); the same component on Reports > Contractors | no error branch | this PR |
 | DDL | works | works | | |
 | Documents > Document types | works | says "not allowed" (403) | | |
@@ -251,12 +251,12 @@ Menu items (sidebar). As a System Admin every entry works with the real API. The
 |--------|-------|-------|--------|
 | My Work, Inbox, Approvals, Workload, Status updates, Dashboard, Messages, Absence & cover | works | | |
 | Site Master and its six menus (Design & Acquisition, SOW, CW, TE, HOTO, O&M) | works | | |
-| Registers & Logs: Dismantle, Procurement, GECOL Power, HLC Fiber, Permits & HSE, Warehouse, Quality Control, Issue Log, Risk Register, Change Control Log, Readiness & Handover, As-Built, Meetings, RF & Design, Acquisition, Contractors, Car Dispatcher, Financial Advances, Contractor reports | works | | Contractor reports: this PR (its team / scope table could hang) |
+| Registers & Logs: Dismantle, Procurement, Grid Power, Optical Fiber, Permits & HSE, Warehouse, Quality Control, Issue Log, Risk Register, Change Control Log, Readiness & Handover, As-Built, Meetings, RF & Design, Acquisition, Contractors, Car Dispatcher, Financial Advances, Contractor reports | works | | Contractor reports: this PR (its team / scope table could hang) |
 | Data entry > Templates | works | | |
 | Administration: Users & Roles (users, assignments, roles, permission profiles, groups, delegation, Responsibility Matrix), Online now, Announcements, Settings | works | | |
 | Logs: Audit Log, Field changes, Security log, System Log, Online sessions, Security alerts, Job runs, Deployments, Monthly activity report, Integrity checks, Mail delivery | works | | |
 
-Guard: `src/pages/settingsNoEndlessLoading.test.tsx` renders every tab and section of `SETTINGS_TABS` (a new one is covered at once) three times: with the served data, with every read answering 403, and with every read answering 501 `not_available` as the hybrid build does for a route with no API. It fails if "Loading..." (en or ar), a busy marker or a lone "…" is still on screen once the queries have settled. On the code before this PR it fails for Registers > GECOL and Team / scope, Documents > Mail, Alerts, both Security sections and Dashboard.
+Guard: `src/pages/settingsNoEndlessLoading.test.tsx` renders every tab and section of `SETTINGS_TABS` (a new one is covered at once) three times: with the served data, with every read answering 403, and with every read answering 501 `not_available` as the hybrid build does for a route with no API. It fails if "Loading..." (en or ar), a busy marker or a lone "…" is still on screen once the queries have settled. On the code before this PR it fails for Registers > Grid Power and Team / scope, Documents > Mail, Alerts, both Security sections and Dashboard.
 
 ## W5. Library (Forms and Archive) (owner image 7 and request)
 
@@ -267,9 +267,9 @@ Today "Data entry > Templates" (pages/Templates.tsx, "Templates and uploads") mi
 The owner wants this clear:
 
 1. **Data entry > Templates stays exactly as it is** (name, route and content), owner decision 2026-11-23: it may be removed later. Do not rename or move it. Only the document forms (the uploaded SoF and CW forms) move from it to Library > Forms, if they are listed there today.
-2. **Library** (new main menu, المكتبة) has two cards:
-   - **Forms (النماذج)**: every approved document form (the uploaded project forms and future HTML forms), with version, owner, the document type it produces and the stage or task that triggers it. From here, a user with the right can generate a filled document for a site: auto-fill, preview, download or print. For admins, the page links to Settings > Documents (Document types and Form templates), where forms are uploaded, versioned and approved.
-   - **Archive (الأرشيف)**: one card per document type, for example Site Survey Report or Handover Certificate, with a count. Opening a card lists every document of that type for all sites in a list with + Filter, saved views and Export: site, version, status (generated / signed and uploaded / approved), uploaded by, date, file. Each row opens the file and the site's Documents tab.
+2. **Library** (new main menu) has two cards:
+   - **Forms**: every approved document form (the uploaded project forms and future HTML forms), with version, owner, the document type it produces and the stage or task that triggers it. From here, a user with the right can generate a filled document for a site: auto-fill, preview, download or print. For admins, the page links to Settings > Documents (Document types and Form templates), where forms are uploaded, versioned and approved.
+   - **Archive**: one card per document type, for example Site Survey Report or Handover Certificate, with a count. Opening a card lists every document of that type for all sites in a list with + Filter, saved views and Export: site, version, status (generated / signed and uploaded / approved), uploaded by, date, file. Each row opens the file and the site's Documents tab.
 3. The document lifecycle is visible:
    - **Due:** a task reaches the stage that needs the document.
    - **Generated:** auto-filled from site data.
@@ -285,7 +285,7 @@ The owner wants this clear:
 Acceptance: Data entry > Templates is unchanged except that document forms no longer appear in it; a user finds approved forms in one place and every uploaded site document by type in one place; the lifecycle state is visible.
 
 Result (2026-11-24, branch `agent/w5-library`). What was built, and the choices made where this section was silent:
-- **Menu.** Library (المكتبة) sits between Data entry and Administration with Forms (`/library/forms`) and Archive (`/library/archive`, a list per type at `/library/archive/:docCode`). It shows for anyone with `sites.documents` view. A shared menu layout saved before W5 gets the Library heading right after the heading that holds Templates.
+- **Menu.** Library sits between Data entry and Administration with Forms (`/library/forms`) and Archive (`/library/archive`, a list per type at `/library/archive/:docCode`). It shows for anyone with `sites.documents` view. A shared menu layout saved before W5 gets the Library heading right after the heading that holds Templates.
 - **Data entry > Templates** was checked: it never listed document forms (it lists the register, stream, Master, New sites, list and holiday templates only). It is unchanged; a test asserts that no document form appears there.
 - **Forms.** The approved form templates (one per code, the version in force) plus the Document Library types with an uploaded blank form (download only). A form template is HTML with the placeholder language of the CW forms (`design/forms/bindings.md`), bound to one document type and one triggering task, with a numbering pattern of the existing numbering service (`doc_sequences`, migration 0053; a new column `form_code`). Generation (L1 of the task, or the grant `library.forms` create = "Documents: generate" for the region, or a System Admin; the task open) numbers the copy, keeps it and audits it; the copy is "generated" in the Archive. Print and download are the stored HTML (a PDF through headless Chromium is still open). The signed scan is uploaded into the task's own slot (the existing upload) and the L2 holder approves it with the task.
 - **Archive.** Cards per Document Library type with at least one file or one generated copy, grouped by the stream of the task the type is placed on; a task of a work view that is not a stream (O&M) groups under that view; register placements group under Dismantle or Registers. Counts per card: approved, waiting review (uploaded or in review), missing (due, generated or rejected). The list has one row per document slot (superseded file versions on request) with the lifecycle status, the columns of W5-3, the W8 toolbar, preview, version history (`GET /documents?file_group_id=`), the bulk zip by filter (the existing zip export, limit of the setting), and a link to the site's Documents tab, which shows the same lifecycle.
@@ -364,7 +364,7 @@ Do:
    - The list footer beside "Load more" shows "Showing 50 of 120". It disappears when everything is loaded.
    - Selected rows add "· 3 selected".
    - Total = every site the user may see on that screen (region scope applies). Filtered = rows matching the current filters and search, server-side. Shown = rows loaded on the page.
-   - Arabic: "120 من 469 موقعًا" and "يُعرض 50 من 120".
+   - Arabic: "120 of 469 sites" and "Showing 50 of 120".
    - The numbers come from the server (a total and a filtered count in the list response; add them to the contract where missing), never from the loaded rows. Export uses the filtered set.
    - The same component appears on every screen in item 4's scope, with no exception: Site Master and every sub-menu (list and wide table), the site Tasks table, every register and log that lists sites, My Work, Approvals, the Daily Plan, the Archive lists and the dashboard drill-downs that list sites. Registers use their own noun ("records", "issues") with the same pattern; the site Tasks table counts tasks ("12 of 45 tasks").
    - The count is part of the shared toolbar of item 4, so the item 4 guard test also fails when a site-data screen renders without it, and the PR's screen list shows the count state of each screen.
@@ -437,13 +437,13 @@ Total: roughly 7 PRs and several CI cycles each. This does not fit in one short 
   - Export and Copy for email always use the exact column order of the owner's sheet; the visible-column setting shapes the screen only. Both follow the current filters (region, contractor, AAT SE, SOW, search).
   - Table standard: the screen uses the list pieces already on main (unified + Filter with page extras, saved views, search, count, density, columns, Export) and a plain `<table>`, so the shared table toolbar of W8 (row numbers, counts, Display menu) can wrap it later without a rewrite. `UnifiedFilter` now renders for a screen without server filter fields (its extras only).
 - 2026-11-24: W8 done on branch `agent/w8-table-standard` (contract 0.15.68, migration 0148 with mirror `db/sql/147_table_display_settings.sql`, CHANGELOG 201), in five commits: (a) shared toolbar, `#`, server counts and the pasted-list search; (b) three header levels; (c) the site Tasks list with Timeline; (d) the Display menu and Settings > Display; (e) registers, My Work, Approvals, the guard test and the screen list above. Cluster ID codes of the owner's Excel file are still to be loaded by the owner (Master upload or admin edit); no code needed.
-- 2026-11-24: W4 done. Alerts and Security render with the real API since #188-#194; they (and Registers > GECOL and Team / scope, Dashboard, Documents > Mail) still hung on "Loading..." when a read failed (403 for a delegate, 501 in hybrid mode). One shared fallback (`QueryFallback`) shows "no access", "not available" or the error instead; the notification catalogue no longer shares a query key with the permission catalogue. Audit table and guard test in the W4 section. No migration, no contract change. CHANGELOG 199.
-- 2026-11-24: W3 done: the Settings tab Site360 is removed; its Master column menus moved to Settings > Workflow > Columns (same API, same right); old `site360` and `site360-columns` links redirect there; user-visible "Site Master" and "Site360" in i18n now read "Site Master" (en) and "ماستر المواقع" (ar). No migration, no contract change. CHANGELOG 202.
+- 2026-11-24: W4 done. Alerts and Security render with the real API since #188-#194; they (and Registers > Grid Power and Team / scope, Dashboard, Documents > Mail) still hung on "Loading..." when a read failed (403 for a delegate, 501 in hybrid mode). One shared fallback (`QueryFallback`) shows "no access", "not available" or the error instead; the notification catalogue no longer shares a query key with the permission catalogue. Audit table and guard test in the W4 section. No migration, no contract change. CHANGELOG 199.
+- 2026-11-24: W3 done: the Settings tab Site360 is removed; its Master column menus moved to Settings > Workflow > Columns (same API, same right); old `site360` and `site360-columns` links redirect there; user-visible "Site Master" and "Site360" in i18n now read "Site Master" (en) and "Site Master" (ar). No migration, no contract change. CHANGELOG 202.
 - 2026-11-24: W1 done. The site page has one phase row, built from the streams and views of the site's published workflow version. Row A was the stream row in pages/Site.tsx, not a component; Row B was ViewTabs (see the W1 finding). Front end only; no contract change. CHANGELOG 200.
 - 2026-11-24: W8 item 6: total / filtered / shown counts on every site-data screen.
 - 2026-11-23: W8 item 5: search by a pasted list of Site IDs.
 - 2026-11-23: W8 added (row numbers, three-level headers, task list layout, one full table standard on every screen of site data).
-- 2026-11-23: the new main menu is named Library (المكتبة) with Forms (النماذج) and Archive (الأرشيف); Settings > Documents > Library is renamed Document types.
+- 2026-11-23: the new main menu is named Library with Forms and Archive; Settings > Documents > Library is renamed Document types.
 - 2026-11-23: Data entry > Templates stays as it is (no rename), it may be removed later.
 - 2026-11-23: owner decisions added (names, places, permissions via the matrix, settings in general Settings, Daily Plan under My Work, copy-paste email).
 - 2026-11-23: plan written after #183-#187 (unified filter, wide view, saved views, bulk edit, dependent lists). Nothing in W1-W6 started.

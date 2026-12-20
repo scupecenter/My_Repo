@@ -1,8 +1,8 @@
-## 2026-12-12 (SettingsUI-5): شاشات خارج الإعدادات، تراجع عن التسميات، ولافتات التنبيه
-**إضافة.** عند وضع تسمية شخصية على سجل أو إزالتها تظهر رسالة تذكر ما حدث مع زر «تراجع» ينفّذ العكس على السجل نفسه. فتحة الإجراء في التنبيهات موجودة أصلًا في النظام، فلا تغيير فيها.
+## 2026-12-12 (SettingsUI-5): Screens outside Settings, label undo, and alert banners
+**Added.** When a personal label is put on a record or removed from it, a message appears stating what happened with an "Undo" button that performs the opposite on the same record. The action slot in notifications already exists in the system, so there is no change to it.
 
-**تغيير.** ملاحظة الحقول التي يملكها المسؤول في «ملفي» وتحذير «الاعتماد المباشر» في استيراد البيانات التاريخية صارا لافتة موحّدة (`InfoBanner`) بنبرة التنبيه الأصفر مع أيقونة، بالنص نفسه. شريط الحفظ (`SaveBar`) ومسجّل التغييرات والنجوم والعدّ التنازلي للتأكيدات عالية الخطورة (5 ثوانٍ افتراضيًا، تُقرأ من تفضيل العدّ التنازلي على الخادم عند وصوله في S2-5) صارت مكوّنات مشتركة.
+**Changed.** The note about admin-owned fields in "My profile" and the "direct approval" warning in historical-data import became a unified banner (`InfoBanner`) in the yellow alert tone with an icon, with the same text. The save bar (`SaveBar`), the change recorder, the stars, and the countdown for high-risk confirmations (5 seconds by default, read from the server countdown preference when it arrives in S2-5) became shared components.
 
-**مستثنى بسبب.**
-- زر «تراجع» على الاعتماد والرفض: لا توجد عملية عكسية في الخادم (الاعتماد ينقل السجل إلى حالة لا يغادرها)، وتأخير التنفيذ للتراجع يغيّر معنى الاعتماد، فلا يصلح.
-- رسالة الصيانة وشاشة التجميد: جزء من شاشة الدخول، وآلية الدخول خارج هذا التغيير.
+**Excluded, with reason.**
+- An "Undo" button on approval and rejection: there is no reverse operation on the server (approval moves the record to a state it does not leave), and delaying execution for undo changes the meaning of approval, so it does not work.
+- The maintenance message and freeze screen: part of the sign-in screen, and the sign-in mechanism is outside this change.

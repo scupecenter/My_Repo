@@ -1,4 +1,4 @@
-## 2026-12-03: محرك تعليقات مشترك (ENG-27)
+## 2026-12-03: Shared comment engine (ENG-27)
 
-### إضافة
-- تدقيق للقراءة فقط لكل تنفيذات التعليقات الحالية، وباب واحد `comment_post` للمهام وسجلات السجلات، ومفتاح `comment_engine` في `ui.features` مغلق افتراضيا. وهو مغلق يستدعي البابين القديمين كما هما (السلوك كما اليوم). الترحيلات 3120 و3121 و3122، العقد 0.15.3121.
+### Added
+- A read-only audit of all current comment implementations, one `comment_post` door for tasks and register records, and a `comment_engine` switch in `ui.features`, closed by default. While closed it calls the two old doors as they are (behaviour as today). Migrations 3120, 3121 and 3122, contract 0.15.3121.

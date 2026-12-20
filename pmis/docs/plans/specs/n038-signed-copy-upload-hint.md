@@ -12,7 +12,6 @@ No API, migration, contract or permission change. The upload checks are unchange
 ## Tests
 `pages/library.test.tsx`: the hint is shown after generating and names the types and the size. EN and AR strings (`lib.upload_hint`, `lib.signed_needed`); the i18n parity test covers them.
 
-القيود قبل الرفع: يعرض مربع إنشاء المستند الأنواع المسموحة والحد الأقصى للحجم بجانب رفع النسخة الموقعة، وعندما يتطلب نوع المستند نسخة موقعة يذكر ذلك. لا تغيير في الواجهة البرمجية ولا في الصلاحيات.
 
 ## Done (verified 2026-12-09)
 

@@ -1,5 +1,5 @@
-## 2026-12-07 (GAP2-07): قائمة مراقبة المقاولين
+## 2026-12-07 (GAP2-07): Contractor watch list
 
-### إضافة
-- في تقارير المقاولين قائمة بالشركات التي تحتاج إلى انتباه، من امتثال المستندات ودرجة الشركة. لا جدول جديد ولا نقطة نهاية جديدة.
-- قسم `contractor_watch` في `ui.features` (الترحيل 8905، إضافي): تفعيل، تضمين المستندات القريبة الانتهاء والناقصة، حد الدرجة، حد المهام المتأخرة، إدراج الشركات بلا تنبيه.
+### Added
+- In the contractor reports, a list of the companies that need attention, from document compliance and the company score. No new table and no new endpoint.
+- A `contractor_watch` section in `ui.features` (migration 8905, additive): activation, including near-expiry and missing documents, a score limit, a late-task limit, and including companies with no alert.

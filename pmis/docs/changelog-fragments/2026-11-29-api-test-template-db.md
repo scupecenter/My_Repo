@@ -1,5 +1,5 @@
 ## API test setup: one template database (2026-11-29)
 
-### تعديل
-- `apps/api/test/global-setup.ts`: تُبنى قاعدة قالب واحدة (`<TEST_DB_NAME>_tpl`) بتشغيل كل الـ migrations ثم `app_grants.sql` وبذرة المناطق مرة واحدة، وتُنسخ لكل قاعدة اختبار بـ `CREATE DATABASE ... TEMPLATE` (النسخ واحدة بعد الأخرى). خطوات كل قاعدة (إيقاف مكتبة المستندات، مفتاح السياق، مدير البداية) بقيت لكل نسخة وبنفس ترتيبها. تُحذف القاعدة القالب مع الباقي في نهاية التشغيل. لا تغيير في المنتج ولا في الصلاحيات ولا في الاختبارات نفسها.
-- تحديث `apps/api/README.md` و`infra/README.md` و`db/README.md`.
+### Changed
+- `apps/api/test/global-setup.ts`: one template database (`<TEST_DB_NAME>_tpl`) is built by running all the migrations, then `app_grants.sql` and the region seed once, and copied for each test database with `CREATE DATABASE ... TEMPLATE` (copies one after another). The per-database steps (document-library off, context key, bootstrap admin) stayed per copy and in their same order. The template database is deleted with the rest at the end of the run. No change to the product, the rights, or the tests themselves.
+- Updated `apps/api/README.md`, `infra/README.md`, and `db/README.md`.

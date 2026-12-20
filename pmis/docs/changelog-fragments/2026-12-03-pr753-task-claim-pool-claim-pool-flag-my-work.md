@@ -1,4 +1,4 @@
-## مجمّع المهام القابلة للاستلام
+## Claimable-task pool
 
-**إضافة**
-- علامة claim_pool على تعريف المهمة تُضبط من محرر سير العمل، وخانة جديدة «المجمّع» في مهامي (N-097، الهجرة 0836).
+**Added**
+- A claim_pool flag on the task definition, set from the workflow editor, and a new "Pool" tab in My Work (N-097, migration 0836).
