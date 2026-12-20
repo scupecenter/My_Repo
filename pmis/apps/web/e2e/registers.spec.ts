@@ -3,8 +3,8 @@ import { login, withStepUp } from './helpers';
 
 // Registers: manual entry create -> submit (L1) -> approve (L2), and a Responsibility Matrix edit. EN/light and AR/dark (RTL, dark tokens).
 const CASES = [
-  { locale: 'en', theme: 'light', group: 'Registers', proc: 'Procurement', approved: 'Approved', matrix: 'Responsibility Matrix' },
-  { locale: 'ar', theme: 'dark', group: 'السجلات', proc: 'المشتريات', approved: 'معتمد', matrix: 'مصفوفة المسؤوليات' },
+  { locale: 'en', theme: 'light', group: 'PMO', proc: 'Procurement', approved: 'Approved', matrix: 'Responsibility Matrix' },
+  { locale: 'ar', theme: 'dark', group: 'مكتب إدارة المشاريع (PMO)', proc: 'المشتريات', approved: 'معتمد', matrix: 'مصفوفة المسؤوليات' },
 ] as const;
 
 for (const c of CASES) {

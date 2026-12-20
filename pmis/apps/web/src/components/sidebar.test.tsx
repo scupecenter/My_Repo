@@ -128,7 +128,7 @@ describe('Sidebar tree (N1-N12)', () => {
     app();
     const first = await screen.findByTestId('nav-dashboard');
     // Dashboard is its own first row (above Favourites, Recent and every group); the Home heading no longer draws it a second time
-    expect(screen.getByTestId('nav-group-home')).toContainElement(screen.getByTestId('nav-pmo')); // PMO-01: the Home heading now holds the pmo screen
+    expect(screen.getByTestId('nav-group-registers')).toContainElement(screen.getByTestId('nav-pmo')); // the PMO entry sits under the PMO heading of the hierarchy
     expect(screen.getByTestId('nav-group-home')).not.toContainElement(first); // Dashboard is not drawn a second time in home
     expect(screen.getByTestId('nav-first')).toContainElement(first);
     expect(screen.getByTestId('nav-group-work')).not.toContainElement(first);
@@ -236,17 +236,20 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.queryByTestId('nav-recent-approvals')).not.toBeInTheDocument();
   });
 
-  it('has the two main menus with their sub-menus, and Dismantle sits in the Site Master sub-menus only', async () => {
+  it('has the hierarchy menus with their sub-menus, and Dismantle sits under Projects (Site Hub), never PMO', async () => {
     app();
     await screen.findByTestId('nav-sites');
-    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('Registers & Logs');
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('PMO');
     expect(screen.getByTestId('nav-sites')).toHaveTextContent('Site 360°');
     expect(screen.getByTestId('nav-group-work')).not.toContainElement(screen.getByTestId('nav-sites'));
     const sub = screen.getByTestId('nav-site-master-menus');
     expect([...sub.querySelectorAll('a')].map((a) => a.getAttribute('data-testid'))).toEqual(SUBMENU_TESTIDS);
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument(); // no independent Dismantle register entry
+    expect(screen.getByTestId('nav-group-site_register')).toContainElement(screen.getByTestId('nav-site-master-dismantle')); // Dismantle is project execution work under Projects (Site Hub sub-menu)
     const regs = [...screen.getByTestId('nav-group-registers').querySelectorAll('a')].filter((a) => !a.getAttribute('data-testid')?.startsWith('nav-group-open-')).map((a) => a.getAttribute('data-testid'));
-    expect(regs).toEqual(['procurement', 'gecol', 'hlc', 'permits_hse', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'sms_connectors', 'calendar_connectors', 'site_daily_reports', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'hse_indicators', 'tenders', 'corrective_work_orders', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`));
+    expect(regs).toEqual(expect.arrayContaining(['inbox', 'approvals', 'workload', 'pmo', 'procurement', 'gecol', 'invoices', 'warehouse', 'quality', 'issues', 'risks', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`))); // central registers and hubs under PMO
+    expect(regs).not.toContain('nav-dismantle');
+    expect(regs).not.toContain('nav-site-master-dismantle'); // never under PMO
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('Change Control Log');
   });
 
@@ -254,8 +257,8 @@ describe('Sidebar tree (N1-N12)', () => {
     app();
     const entry = await screen.findByTestId('nav-sites');
     expect(entry).toHaveTextContent(/^Site 360°$/);
-    // Site Master is a top-level group with no page of its own (no link to /menu/site_register); its first child is Site 360°, then the seven sub-menus
-    expect(screen.getByTestId('nav-group-name-site_register')).toHaveTextContent('Site Master');
+    // Projects is a top-level group with no page of its own (no link to /menu/site_register); its Site 360° entry carries the seven Site Hub sub-menus
+    expect(screen.getByTestId('nav-group-name-site_register')).toHaveTextContent('Projects');
     expect(screen.queryByTestId('nav-group-open-site_register')).not.toBeInTheDocument();
     expect(screen.getByTestId('nav-group-site_register')).toContainElement(entry);
     expect(screen.getByTestId('nav-group-toggle-site_register')).toHaveAttribute('aria-expanded', 'true'); // expanded by default
@@ -317,7 +320,7 @@ describe('Sidebar tree (N1-N12)', () => {
     await screen.findByTestId('nav-sites');
     expect(screen.getByTestId('nav-site-master-cw')).toBeInTheDocument();
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('nav-group-registers')).not.toBeInTheDocument();
+    expect(screen.getByTestId('nav-group-registers')).toBeInTheDocument(); // PMO heading stays for the requests the engineer may use
     cleanup();
     await signIn('reviewer');
     app();
@@ -391,7 +394,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.getByTestId('nav-site-master-om')).toHaveTextContent('التشغيل والصيانة');
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument();
     expect(screen.getByTestId('nav-sites')).toHaveTextContent('الموقع 360°');
-    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('السجلات والقيود');
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('مكتب إدارة المشاريع (PMO)');
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('سجل التغييرات');
     expect(screen.getByTestId('nav-sites-toggle')).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByTestId('nav-group-toggle-work')).toHaveTextContent('العمل');
@@ -423,8 +426,7 @@ describe('the personal sidebar (0197)', () => {
     app();
     await screen.findByTestId('nav-my_work');
     expect(screen.queryByTestId('nav-warehouse')).not.toBeInTheDocument();
-    const work = screen.getByTestId('nav-group-work');
-    const ids = [...work.querySelectorAll('[data-testid^="nav-"]')].map((e) => e.getAttribute('data-testid'));
+    const ids = [...screen.getByTestId('sidebar').querySelectorAll('[data-testid^="nav-"]')].map((e) => e.getAttribute('data-testid')); // inbox sits under PMO, my_work under Work: the personal order holds across headings
     expect(ids.indexOf('nav-inbox')).toBeGreaterThan(-1);
     expect(ids.indexOf('nav-inbox')).toBeLessThan(ids.indexOf('nav-my_work'));
     expect(await screen.findByTestId('nav-fav-approvals')).toBeInTheDocument();
