@@ -43019,7 +43019,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-"/me/pending-decisions": {
+    "/me/pending-decisions": {
         parameters: {
             query?: never;
             header?: never;
@@ -43040,7 +43040,8 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
-    }; "/documents/signoffs": {
+    };
+    "/documents/signoffs": {
         parameters: {
             query?: never;
             header?: never;
