@@ -76,3 +76,32 @@ DO $$ BEGIN
     $q$;
   END IF;
 END $$;
+
+-- Identity RLS (12315 pattern, union with #4065): user_role_assignment_projects
+-- is the eleventh identity/assignment table; 12315 named the other ten before
+-- this carrier added it, so it gets the same enabled+forced RLS here: SELECT
+-- for the named roles (read behaviour unchanged), writes only while seeding
+-- (real writes go through the BYPASSRLS identity owner / idm_* doors).
+ALTER TABLE public.user_role_assignment_projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_role_assignment_projects FORCE ROW LEVEL SECURITY;
+DO $$
+DECLARE
+  roles text;
+BEGIN
+  SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
+    FROM unnest(ARRAY['sham_app', 'pmis_app', 'sham_migrator', 'pmis_migrator',
+                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'pmis_definer',
+                      'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+   WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
+  IF roles IS NULL THEN
+    RAISE EXCEPTION '9997: no application/owner role exists; refusing to create identity policies';
+  END IF;
+  EXECUTE format('DROP POLICY IF EXISTS rls_identity_select ON public.user_role_assignment_projects');
+  EXECUTE format('CREATE POLICY rls_identity_select ON public.user_role_assignment_projects FOR SELECT TO %s USING (true)', roles);
+  EXECUTE format('DROP POLICY IF EXISTS rls_identity_insert ON public.user_role_assignment_projects');
+  EXECUTE format('CREATE POLICY rls_identity_insert ON public.user_role_assignment_projects FOR INSERT TO %s WITH CHECK (public.app_is_seeding())', roles);
+  EXECUTE format('DROP POLICY IF EXISTS rls_identity_update ON public.user_role_assignment_projects');
+  EXECUTE format('CREATE POLICY rls_identity_update ON public.user_role_assignment_projects FOR UPDATE TO %s USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', roles);
+  EXECUTE format('DROP POLICY IF EXISTS rls_identity_delete ON public.user_role_assignment_projects');
+  EXECUTE format('CREATE POLICY rls_identity_delete ON public.user_role_assignment_projects FOR DELETE TO %s USING (public.app_is_seeding())', roles);
+END $$;

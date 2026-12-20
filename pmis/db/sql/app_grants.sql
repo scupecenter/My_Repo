@@ -8,6 +8,12 @@
 DO $$ BEGIN
   IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF;
 END $$;
+-- 9997: no RLS policy applies to PUBLIC. A later carrier that still writes CREATE POLICY
+-- without TO is re-pointed at the named application/migrator/reset/door-owner roles here,
+-- before the blanket grants, on every deployment. Idempotent.
+DO $$ BEGIN
+  IF to_regprocedure('public.rls_policy_roles_sweep()') IS NOT NULL THEN PERFORM public.rls_policy_roles_sweep(); END IF;
+END $$;
 GRANT USAGE ON SCHEMA public TO sham_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sham_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO sham_app;
