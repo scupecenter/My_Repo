@@ -1483,7 +1483,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   // activation-only: meetings are created through the Zoom API, invites are registered, recordings
   // and transcripts sync back to the meeting minutes, and decisions stay linked through the
   // framework (connect_meeting_id / entity_type + local_id), never through a Zoom-only copy.
-  private zoomTokenCache: { token: string; expiresAt: number } | null = null;
+  private zoomTokenCache: { token: string; expiresAt: number; key: string } | null = null;
 
   private zoomConfig(s: { config: Json }): {
     authMode: string; accountId: string; clientId: string; hostEmail: string;
@@ -1521,10 +1521,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   private async zoomAccessToken(s: { enabled: boolean; config: Json; secret: string | null }, job = false): Promise<string> {
-    if (this.zoomTokenCache && this.zoomTokenCache.expiresAt > Date.now() + 60_000) {
+    const cfg = this.zoomConfig(s);
+    const cacheKey = `${cfg.authMode}:${cfg.clientId}:${cfg.accountId}`;
+    if (this.zoomTokenCache && this.zoomTokenCache.key === cacheKey
+      && this.zoomTokenCache.expiresAt > Date.now() + 60_000) {
       return this.zoomTokenCache.token;
     }
-    const cfg = this.zoomConfig(s);
     const env = this.secretEnvelope(s.secret);
     const clientSecret = typeof env.client_secret === 'string' ? env.client_secret : '';
     if (!cfg.clientId || !clientSecret) {
@@ -1541,7 +1543,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         const parsed = JSON.parse(decryptSecret(this.encKey(), 'ext:zoom:oauth', enc).toString('utf8')) as Json;
         if (typeof parsed.access_token === 'string' && typeof parsed.expires_at === 'number'
           && parsed.expires_at > Date.now() + 60_000) {
-          this.zoomTokenCache = { token: parsed.access_token, expiresAt: parsed.expires_at };
+          this.zoomTokenCache = { token: parsed.access_token, expiresAt: parsed.expires_at, key: cacheKey };
           return parsed.access_token;
         }
         refresh = typeof parsed.refresh_token === 'string' ? parsed.refresh_token : '';
@@ -1566,7 +1568,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const token = typeof data.access_token === 'string' ? data.access_token : '';
     if (!token) throw new ProblemException(502, 'service_unavailable', { detail: 'Zoom OAuth returned no access token.' });
     const expiresAt = Date.now() + (typeof data.expires_in === 'number' ? data.expires_in : 3600) * 1000;
-    this.zoomTokenCache = { token, expiresAt };
+    this.zoomTokenCache = { token, expiresAt, key: cacheKey };
     if (cfg.authMode === 'oauth' && typeof data.refresh_token === 'string') {
       const enc = encryptSecret(this.encKey(), 'ext:zoom:oauth', Buffer.from(JSON.stringify({
         access_token: token, refresh_token: data.refresh_token, expires_at: expiresAt, scope: data.scope,
@@ -1931,8 +1933,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           const duration = Number.isFinite(ends)
             ? Math.max(1, Math.min(1440, Math.round((ends - Date.parse(starts)) / 60_000))) : 60;
           const made = await this.zoomCreateMeeting({
-            connect_meeting_id: q.connect_meeting_id, entity_type: 'meeting',
-            local_id: q.connect_meeting_id, topic: String(payload.topic ?? 'Meeting'),
+            connect_meeting_id: typeof q.connect_meeting_id === 'string' ? q.connect_meeting_id : undefined, entity_type: 'meeting',
+            local_id: typeof q.connect_meeting_id === 'string' ? q.connect_meeting_id : undefined, topic: String(payload.topic ?? 'Meeting'),
             agenda: String(payload.agenda ?? ''), starts_at: starts, duration_minutes: duration,
             invites: [],
             dedup_key: typeof q.connect_meeting_id === 'string' && q.connect_meeting_id
@@ -2220,3 +2222,4 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT release_item_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
   }
 }
+
