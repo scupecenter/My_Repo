@@ -32,6 +32,9 @@ const REASON = "pmo termination release test";
 describe("pmo termination release (9972)", () => {
   it("releases funding, allocations and the linked demand when the project is terminated", async () => {
     const admin = await plainAdmin(app, db);
+    // The demand requester is a second admin: the requester may not decide an own demand (9612/9670),
+    // so the fixture's accepted demands are requested by one user and decided by the other.
+    const requester = await plainAdmin(app, db);
     const stamp = Date.now().toString(36).toUpperCase();
     const site = await makeSite(db, 5, { prefix: "PMOT27" });
     const otherSite = await makeSite(db, 5, { prefix: "PMOT27X" });
@@ -81,7 +84,7 @@ describe("pmo termination release (9972)", () => {
       const id = (await db.query(
         `INSERT INTO pmo_demands (code, title, site_id, requested_by, requested_amount, status, total_score)
          VALUES ($1, $2, $3, $4, 1000, $5, CASE WHEN $5 = 'submitted' THEN NULL ELSE 4.50 END) RETURNING id`,
-        [code, `T27 demand ${code}`, siteId, admin.user.id, status === "accepted" ? "scored" : status])).rows[0].id as string;
+        [code, `T27 demand ${code}`, siteId, requester.user.id, status === "accepted" ? "scored" : status])).rows[0].id as string;
       if (linkProject) {
         await db.query(`INSERT INTO pmo_demand_projects (demand_id, project_id, created_by) VALUES ($1, $2, $3)`,
           [id, linkProject, admin.user.id]);

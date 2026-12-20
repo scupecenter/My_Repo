@@ -13,20 +13,23 @@ import { actor, makeSite, plainAdmin, type Actor } from './wf-helpers';
  * is on this stack, so the metric-grounded paths answer from system data (cited summary, band scan,
  * variance explanation). The suite puts both settings back.
  */
-let app: NestExpressApplication;
-let db: PgClient;
-let server: Server;
+// Undefined until beforeAll assigns them: if beforeAll fails, afterAll must not mask the root cause
+// with a TypeError on an unassigned handle (the AIR database was never registered in global-setup,
+// so startApp/superDbFor('AIR') failed and afterAll threw reading 'query' of undefined).
+let app: NestExpressApplication | undefined;
+let db: PgClient | undefined;
+let server: Server | undefined;
 
 const AI_OFF = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, report_summary: false, report_anomaly: false, report_variance: false, report_nl_query: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
 const REPORT_AI_OFF = { kill_switch: false, require_confirmation: true, summary_max_chars: 4000, anomaly_bands: {} };
 
 const setAiCfg = (cfg: unknown) =>
-  db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(cfg)]);
+  db!.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(cfg)]);
 const setReportAiCfg = (cfg: unknown) =>
-  db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'reports.ai'`, [JSON.stringify(cfg)]);
+  db!.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'reports.ai'`, [JSON.stringify(cfg)]);
 
 const makeView = async (ownerId: string, name: string): Promise<string> => {
-  const view = await db.query(
+  const view = await db!.query(
     `INSERT INTO saved_views (owner_id, screen_key, name, filters, columns, created_by, updated_by)
      VALUES ($1, 'register-issues', $2, '{}'::jsonb, '{}'::jsonb, $1, $1) RETURNING id`,
     [ownerId, name],
@@ -39,8 +42,8 @@ const makeView = async (ownerId: string, name: string): Promise<string> => {
 // separate reports draft permission; the anomaly scan and the settings door are
 // System Admin / delegation doors (calc_require_admin), so the admin is a plain admin.
 const aiUser = async (regions: number[] = [5]): Promise<Actor> =>
-  actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('reports', 'view', 'draft'), ...G('sites', 'view'), ...G('dashboard', 'view'), ...G('issues', 'view'), ...G('quality', 'view')], regions, modules: null });
-const aiAdmin = async (): Promise<Actor> => plainAdmin(app, db);
+  actor(app!, db!, { level: 'view', grants: [...G('ai', 'view'), ...G('reports', 'view', 'draft'), ...G('sites', 'view'), ...G('dashboard', 'view'), ...G('issues', 'view'), ...G('quality', 'view')], regions, modules: null });
+const aiAdmin = async (): Promise<Actor> => plainAdmin(app!, db!);
 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AIR as string });
@@ -60,17 +63,21 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await db.query(`DELETE FROM report_conversation_turns`).catch(() => undefined);
-  await db.query(`DELETE FROM report_conversations`).catch(() => undefined);
-  await db.query(`DELETE FROM report_ai_anomalies`).catch(() => undefined);
-  await db.query(`DELETE FROM report_ai_outputs`).catch(() => undefined);
-  await db.query(`DELETE FROM ai_calls`).catch(() => undefined);
-  await db.query(`DELETE FROM saved_views WHERE screen_key = 'register-issues' AND name LIKE 'Report AI test%'`).catch(() => undefined);
-  await setAiCfg(AI_OFF).catch(() => undefined);
-  await setReportAiCfg(REPORT_AI_OFF).catch(() => undefined);
-  await new Promise((r) => server.close(r));
-  await db.end();
-  await app.close();
+  // Each handle is guarded on its own: a beforeAll failure part-way through still cleans up what was
+  // opened and never replaces the real beforeAll error with an afterAll TypeError.
+  if (db) {
+    await db.query(`DELETE FROM report_conversation_turns`).catch(() => undefined);
+    await db.query(`DELETE FROM report_conversations`).catch(() => undefined);
+    await db.query(`DELETE FROM report_ai_anomalies`).catch(() => undefined);
+    await db.query(`DELETE FROM report_ai_outputs`).catch(() => undefined);
+    await db.query(`DELETE FROM ai_calls`).catch(() => undefined);
+    await db.query(`DELETE FROM saved_views WHERE screen_key = 'register-issues' AND name LIKE 'Report AI test%'`).catch(() => undefined);
+    await setAiCfg(AI_OFF).catch(() => undefined);
+    await setReportAiCfg(REPORT_AI_OFF).catch(() => undefined);
+  }
+  if (server) await new Promise((r) => server!.close(r));
+  if (db) await db.end().catch(() => undefined);
+  if (app) await app.close();
 });
 
 describe('report AI and conversation (11721)', () => {
@@ -220,8 +227,8 @@ describe('report AI and conversation (11721)', () => {
       };
       const base5 = await gate(5, asOf);
       const base6 = await gate(6, asOf);
-      for (let i = 0; i < 2; i += 1) seeded.push((await makeSite(db, 5)).id);
-      for (let i = 0; i < 3; i += 1) seeded.push((await makeSite(db, 6)).id);
+      for (let i = 0; i < 2; i += 1) seeded.push((await makeSite(db!, 5)).id);
+      for (let i = 0; i < 3; i += 1) seeded.push((await makeSite(db!, 6)).id);
       const after5 = await gate(5, asOf);
       const after6 = await gate(6, asOf);
       expect(after5).toMatchObject({ key: 'sites_active', value: base5.value + 2, denominator: base5.denominator + 2, as_of: asOf });
@@ -257,7 +264,7 @@ describe('report AI and conversation (11721)', () => {
     } finally {
       await gateDb.query('ROLLBACK').catch(() => undefined);
       await gateDb.end().catch(() => undefined);
-      if (seeded.length) await db.query('DELETE FROM sites WHERE id = ANY($1::uuid[])', [seeded]).catch(() => undefined);
+      if (seeded.length) await db!.query('DELETE FROM sites WHERE id = ANY($1::uuid[])', [seeded]).catch(() => undefined);
     }
   });
 

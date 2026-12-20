@@ -457,6 +457,14 @@ async function setupInner(): Promise<() => Promise<void>> {
   const aifDb = await buildDatabase(adminUrl, aif, appPassword);
   process.env.TEST_DATABASE_URL_AIF = aifDb.appUrl;
   process.env.TEST_SUPER_URL_AIF = aifDb.superUrl;
+  // The report-AI database (migrations 1670/11724): the suite rewrites ai.config and reports.ai and
+  // deletes ai_calls and the report-AI tables; on the AI/AIF databases it would switch the foundation
+  // and features suites off mid-test, so it shares no database. It was missing here, which left
+  // TEST_DATABASE_URL_AIR/TEST_SUPER_URL_AIR undefined and failed the suite in beforeAll.
+  const air = `${dbName}_air`;
+  const airDb = await buildDatabase(adminUrl, air, appPassword);
+  process.env.TEST_DATABASE_URL_AIR = airDb.appUrl;
+  process.env.TEST_SUPER_URL_AIR = airDb.superUrl;
   // The client-setup database (migration 10860): the suite enables an expired trial with block_signin, a global
   // setting that refuses every non-admin sign-in; on the shared database a parallel suite's test setup meets
   // 403 trial_expired while that window is open (the site-master-rows red of 2026-12-16). It shares no database.
@@ -550,6 +558,7 @@ process.env.TEST_DATABASE_URL_PWRESET = pwresetDb.appUrl;
     await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${ai} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${aif} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${air} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${csetup} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${pwreset} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${audret} WITH (FORCE)`);
