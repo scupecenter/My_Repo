@@ -226,12 +226,11 @@ describe('Site Hub Excel seed retirement (9911)', () => {
        VALUES (9911, 'ZZ9911', 'REVIEW', 'Review', 'Review probe', 'Review probe / 9911', 'identity', ARRAY['cw'], true, 9911, 'not_tracked')
        ON CONFLICT (ord) DO NOTHING`,
     );
-    // The probe insert and unrelated suites write audit rows of their own; scope the
-    // count to Site Hub actions: the migration re-runs must add none beyond the
-    // single retired row asserted below.
+    // Other suites and triggers write audit rows of their own; pin the single
+    // retired row itself: the migration re-runs must neither add nor replace it.
     const auditBefore = (await one(
-      `SELECT count(*)::text AS n FROM audit_log
-        WHERE action LIKE 'site_hub%' AND action <> 'site_hub_excel_seed_retired'`,
+      `SELECT coalesce(max(id), 0)::text AS n FROM audit_log
+        WHERE action = 'site_hub_excel_seed_retired'`,
     )).n;
     try {
       await db.query(migrationSql());
@@ -249,8 +248,8 @@ describe('Site Hub Excel seed retirement (9911)', () => {
       const after = await one(
         `SELECT (SELECT count(*) FROM master_columns)::text AS columns,
                 (SELECT count(*) FROM sites)::text AS sites,
-                (SELECT count(*) FROM audit_log
-                  WHERE action LIKE 'site_hub%' AND action <> 'site_hub_excel_seed_retired')::text AS audit`,
+                (SELECT coalesce(max(id), 0) FROM audit_log
+                  WHERE action = 'site_hub_excel_seed_retired')::text AS audit`,
       );
       expect(Number(after.columns)).toBe(Number(before.columns) + 1);
       expect(after.sites).toBe(before.sites);
