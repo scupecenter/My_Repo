@@ -14,6 +14,7 @@ import { Pipeline } from "@/components/Pipeline";
 import { cellClass, orderedVisible, type TabLayout } from "./dashboardLayout";
 import { Card } from "./dashboardBits";
 import { LoadingSkeleton } from '@/components/States';
+import { Table } from '@/components/Table';
 
 export type DashMilestone = Dash["pipeline"]["nodes"][number];
 export const STATUSES = [
@@ -123,7 +124,7 @@ export function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
       )}
       {stages.length > 0 && (
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-sm" data-testid="dash-counters-stages">
+          <Table className="w-full text-sm" data-testid="dash-counters-stages">
             <caption className="sr-only">
               {t("dash.counters.stage_caption")}
             </caption>
@@ -162,7 +163,7 @@ export function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
       {c.pending_kpis && c.pending_kpis.length > 0 && (
@@ -219,7 +220,7 @@ export function F13Panel({
           <>
             <p className="mb-2 text-xs text-mute">{t("dash.f13.risk_hint")}</p>
             <div className="overflow-x-auto">
-            <table
+            <Table
               className="w-full min-w-[18rem] table-fixed text-center text-sm"
               data-testid="dash-risk-grid"
             >
@@ -259,7 +260,7 @@ export function F13Panel({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
             </div>
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
               {(rm.bands ?? []).map((b) => (
@@ -419,7 +420,7 @@ export function F13Panel({
         ) : (
           <>
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("dash.f13.sw_title")}>
-            <table className="w-full text-sm" data-testid="dash-swap-table">
+            <Table className="w-full text-sm" data-testid="dash-swap-table">
               <caption className="sr-only">{t("dash.f13.sw_title")}</caption>
               <thead>
                 <tr className="text-start text-mute">
@@ -469,7 +470,7 @@ export function F13Panel({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
             </div>
             {(sw.unscenarioed ?? 0) > 0 && (
               <p className="mt-2 text-xs text-waitInk">

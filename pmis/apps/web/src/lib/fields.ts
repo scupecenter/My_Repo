@@ -8,7 +8,7 @@ export function fieldErrors(e: unknown): Record<string, string> {
 
 /** DOM id of the error element for one field path (SKILLS-FIX-20261218-14). */
 export function fieldErrorId(path: string): string {
-  return `field-error${path.replace(/[^a-zA-Z0-9]+/g, '-')}`;
+  return `field-error${path.replace(/[^a-zA-Z0-9_]+/g, '-')}`;
 }
 
 /**

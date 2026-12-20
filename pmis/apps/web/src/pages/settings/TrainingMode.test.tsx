@@ -33,7 +33,7 @@ describe('Training mode', () => {
     await api.post('/__mock/step-up');
     const before = await api.get<TrainingMode>('/settings/training-mode');
     await api.put('/settings/training-mode', { version: before.version, body: { on: true, text_en: 'Please train here', text_ar: '', reason: 'Owner request 2026-11-29' } });
-    renderApp(<App />, { route: '/dashboard' });
+    renderApp(<App />, { route: '/sites' });
     expect(await screen.findByTestId('training-banner')).toHaveTextContent('Please train here');
     const now = await api.get<TrainingMode>('/settings/training-mode');
     await api.put('/settings/training-mode', { version: now.version, body: { on: false, text_en: '', text_ar: '', reason: 'Owner request 2026-11-29' } });
@@ -44,7 +44,7 @@ describe('Training mode', () => {
     await api.post('/__mock/step-up');
     const before = await api.get<TrainingMode>('/settings/training-mode');
     await api.put('/settings/training-mode', { version: before.version, body: { on: true, text_en: '', text_ar: '', reason: 'Owner request 2026-11-29' } });
-    renderApp(<App />, { route: '/dashboard' });
+    renderApp(<App />, { route: '/sites' });
     const banner = await screen.findByTestId('training-banner');
     expect(banner).toHaveTextContent('live system');
     expect(banner).toHaveTextContent('real data');
