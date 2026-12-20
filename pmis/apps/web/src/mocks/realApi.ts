@@ -1873,6 +1873,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/inbound/sources'],
   ['post', '/settings/integrations/inbound/sources/:id/archive'],
   ['put', '/settings/integrations/inbound/sources/:id/pull'],
+  ['put', '/settings/integrations/inbound/sources/:id/retry-policy'],
   ['post', '/settings/integrations/inbound/sources/:id/keys'],
   ['post', '/settings/integrations/inbound/sources/:id/preview'],
   ['get', '/settings/integrations/inbound/sources/:id/requests'],
@@ -1892,6 +1893,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/:kind/sync/links'],
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
+  ['post', '/settings/integrations/external/:kind/sync/run'],
   // Team chat (migration 9619).
   ['post', '/settings/integrations/external/teams/notify'],
   ['get', '/settings/integrations/external/teams/messages'],
