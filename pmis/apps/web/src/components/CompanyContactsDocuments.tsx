@@ -8,7 +8,7 @@ import {
 import { QueryFallback } from './States';
 import { errText } from './FormDialog';
 import { useToast } from './Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria, fieldErrorId } from '@/lib/fields';
 
 const chip: Record<string, string> = { expired: 'bg-lateBg text-lateInk', expiring: 'bg-waitBg text-waitInk', missing: 'bg-lateBg text-lateInk', valid: 'bg-doneBg text-doneInk', ok: 'bg-doneBg text-doneInk', no_expiry: 'bg-doneBg text-doneInk' };
 
@@ -56,12 +56,12 @@ function Contacts({ party, canEdit }: { party: string; canEdit: boolean }) {
       </ul>
       {canEdit && (
         <form className="grid gap-2 sm:grid-cols-5" onSubmit={(e) => { e.preventDefault(); add(); }} data-testid="company-contact-form">
-          <label className="text-sm font-semibold">{t('companyDocs.name')}<input className="input mt-1 font-normal" data-testid="cc-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-            {errs['/name'] && <span role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/name']}`, { defaultValue: errs['/name'] })}</span>}</label>
+          <label className="text-sm font-semibold">{t('companyDocs.name')}<input className="input mt-1 font-normal" data-testid="cc-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })}  {...fieldAria(errs, '/name')}/>
+            {errs['/name'] && <span role="alert" id={fieldErrorId('/name')} className="text-xs text-lateInk">{t(`fieldError.${errs['/name']}`, { defaultValue: errs['/name'] })}</span>}</label>
           <label className="text-sm font-semibold">{t('companyDocs.role')}<input className="input mt-1 font-normal" data-testid="cc-role" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} /></label>
           <label className="text-sm font-semibold">{t('companyDocs.phone')}<input className="input mt-1 font-normal" data-testid="cc-phone" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
-          <label className="text-sm font-semibold">{t('companyDocs.email')}<input className="input mt-1 font-normal" data-testid="cc-email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-            {errs['/email'] && <span role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/email']}`, { defaultValue: errs['/email'] })}</span>}</label>
+          <label className="text-sm font-semibold">{t('companyDocs.email')}<input className="input mt-1 font-normal" data-testid="cc-email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })}  {...fieldAria(errs, '/email')}/>
+            {errs['/email'] && <span role="alert" id={fieldErrorId('/email')} className="text-xs text-lateInk">{t(`fieldError.${errs['/email']}`, { defaultValue: errs['/email'] })}</span>}</label>
           <div className="flex items-end gap-2">
             <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="cc-primary" checked={f.is_primary} onChange={(e) => setF({ ...f, is_primary: e.target.checked })} />{t('companyDocs.primary')}</label>
             <button type="submit" className="btn btn-accent" data-testid="cc-add" disabled={!f.name.trim() || save.isPending}>{t('companyDocs.add')}</button>
@@ -107,15 +107,15 @@ function Documents({ party, canEdit }: { party: string; canEdit: boolean }) {
       {canEdit && (
         <form className="grid gap-2 sm:grid-cols-6" onSubmit={(e) => { e.preventDefault(); add(); }} data-testid="company-doc-form">
           <label className="text-sm font-semibold">{t('companyDocs.type')}
-            <select className="input mt-1 font-normal" data-testid="cd-type" value={f.type_code} onChange={(e) => setF({ ...f, type_code: e.target.value })}>
+            <select className="input mt-1 font-normal" data-testid="cd-type" value={f.type_code} onChange={(e) => setF({ ...f, type_code: e.target.value })} {...fieldAria(errs, '/type_code')}>
               <option value="" />
               {(types.data?.types ?? []).filter((x) => x.is_active).map((x) => <option key={x.code} value={x.code}>{(ar ? x.label_ar : null) ?? x.label_en}</option>)}
             </select>
-            {errs['/type_code'] && <span role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/type_code']}`, { defaultValue: errs['/type_code'] })}</span>}</label>
+            {errs['/type_code'] && <span role="alert" id={fieldErrorId('/type_code')} className="text-xs text-lateInk">{t(`fieldError.${errs['/type_code']}`, { defaultValue: errs['/type_code'] })}</span>}</label>
           <label className="text-sm font-semibold">{t('companyDocs.number')}<input className="input mt-1 font-normal" data-testid="cd-number" value={f.doc_number} onChange={(e) => setF({ ...f, doc_number: e.target.value })} /></label>
           <label className="text-sm font-semibold">{t('companyDocs.issued')}<input type="date" className="input mt-1 font-normal" data-testid="cd-issued" value={f.issued_on} onChange={(e) => setF({ ...f, issued_on: e.target.value })} /></label>
-          <label className="text-sm font-semibold">{t('companyDocs.expiry')}<input type="date" className="input mt-1 font-normal" data-testid="cd-expiry" value={f.expires_on} onChange={(e) => setF({ ...f, expires_on: e.target.value })} />
-            {errs['/expires_on'] && <span role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/expires_on']}`, { defaultValue: errs['/expires_on'] })}</span>}</label>
+          <label className="text-sm font-semibold">{t('companyDocs.expiry')}<input type="date" className="input mt-1 font-normal" data-testid="cd-expiry" value={f.expires_on} onChange={(e) => setF({ ...f, expires_on: e.target.value })}  {...fieldAria(errs, '/expires_on')}/>
+            {errs['/expires_on'] && <span role="alert" id={fieldErrorId('/expires_on')} className="text-xs text-lateInk">{t(`fieldError.${errs['/expires_on']}`, { defaultValue: errs['/expires_on'] })}</span>}</label>
           <label className="text-sm font-semibold">{t('companyDocs.file')}<input type="file" className="mt-1 block w-full text-sm font-normal" data-testid="cd-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
           <div className="flex items-end"><button type="submit" className="btn btn-accent" data-testid="cd-add" disabled={!f.type_code || save.isPending}>{t('companyDocs.add')}</button></div>
         </form>

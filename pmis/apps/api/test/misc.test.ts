@@ -55,6 +55,17 @@ describe('problem+json, request ids, unknown routes', () => {
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['x-powered-by']).toBeUndefined();
+    expect(res.headers['content-security-policy']).toContain("default-src 'none'");
+  });
+
+  it('the bare root answers problem+json 404 with CSP and no framework fingerprint', async () => {
+    const res = await request(app.getHttpServer()).get('/');
+    expect(res.status).toBe(404);
+    expect(res.headers['content-type']).toMatch(/application\/problem\+json/);
+    expect(res.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(res.headers['x-powered-by']).toBeUndefined();
+    expect(res.body).toMatchObject({ status: 404, code: 'not_found' });
+    expect(JSON.stringify(res.body)).not.toMatch(/express|cannot get/i);
   });
 
   it('unexpected failures answer 500 internal_error with a request id and no internals', async () => {

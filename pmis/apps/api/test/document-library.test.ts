@@ -194,6 +194,9 @@ describe('who may write the library', () => {
     expect((await plain.api.call('post', `/document-library/${target.id}/blank-form`, undefined, ifm(g)).attach('file', PDF, 'f.pdf')).status).toBe(403);
     expect((await plain.api.call('get', '/document-library')).status).toBe(403);
     expect((await plain.api.call('get', `/document-library/${target.id}/blank-form`)).status).toBe(403);
+    // The download gate runs before the id lookup: a nonexistent id is also 403, never an
+    // enumeration oracle distinguishing existing from missing document types.
+    expect((await plain.api.call('get', '/document-library/00000000-0000-4000-8000-0000000000ff/blank-form')).status).toBe(403);
     expect((await plain.api.call('get', `/document-library/${target.id}/versions`)).status).toBe(403);
     expect((await q('SELECT name_en FROM document_types WHERE id = $1', [target.id]))[0]!.name_en).not.toBe('Hacked');
 

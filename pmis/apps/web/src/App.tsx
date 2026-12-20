@@ -4,19 +4,12 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { setPasswordChangeHandler } from '@/api/client';
+import { currentLocale, ensureLocale } from '@/i18n';
 import { loadPerfSettingsOnce } from '@/api/perfSettings';
 import { useMe, useSession } from '@/api/hooks';
 import type { Session } from '@/api/types';
-import { AnnouncementPopup } from '@/components/AnnouncementPopup';
-import { Shell } from '@/components/Shell';
 import { safeNext } from '@/lib/nextPath';
-import { Home } from '@/components/Home';
-import { Portal, guestAssignment } from '@/pages/Portal';
-import { EnginesHubPage } from '@/pages/EnginesHubPage';
-import { ChangePassword } from '@/pages/ChangePassword';
-import { InviteAccept } from '@/pages/InviteAccept';
-import { ConnectExternalAccept } from '@/pages/ConnectExternalAccept';
-import { EmployeeId } from '@/pages/EmployeeId';
+import { guestAssignment } from '@/lib/guestAssignment';
 import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
@@ -30,7 +23,30 @@ import { FaviconSync } from '@/components/PublicLogo';
 import { ConnectManifestSync } from '@/components/ConnectManifestSync';
 import { RouteErrorBoundary, ScreenSkeleton } from '@/components/States';
 
-/* Non-critical routes load as their own chunk when opened; the boot/session-gate screens above stay in the entry chunk (never lazy). */
+/* SKILLS-FIX-20261218-18 (LCP): only Login stays in the entry chunk. Every other screen below —
+   Home, Portal, the session gates (ChangePassword/EmployeeId/Pending), the signed-out screens
+   (ForgotPassword/ResetPassword/InviteAccept/ConnectExternalAccept) and AnnouncementPopup — loads
+   as its own chunk when first opened, inside the Suspense boundaries that already wrap every
+   Routes block (Gate itself renders inside the App-level boundary), so a /login visitor no longer
+   downloads nine screens they never see. Non-critical routes likewise load when opened. */
+const StepUpProvider = lazy(() => import('@/components/StepUp').then((m) => ({ default: m.StepUpProvider })));
+const ChangePreviewProvider = lazy(() => import('@/components/ChangePreview').then((m) => ({ default: m.ChangePreviewProvider })));
+const AnnouncementPopup = lazy(() => import('@/components/AnnouncementPopup').then((m) => ({ default: m.AnnouncementPopup })));
+const Home = lazy(() => import('@/components/Home').then((m) => ({ default: m.Home })));
+const Portal = lazy(() => import('@/pages/Portal').then((m) => ({ default: m.Portal })));
+const ChangePassword = lazy(() => import('@/pages/ChangePassword').then((m) => ({ default: m.ChangePassword })));
+const InviteAccept = lazy(() => import('@/pages/InviteAccept').then((m) => ({ default: m.InviteAccept })));
+const ConnectExternalAccept = lazy(() => import('@/pages/ConnectExternalAccept').then((m) => ({ default: m.ConnectExternalAccept })));
+const EmployeeId = lazy(() => import('@/pages/EmployeeId').then((m) => ({ default: m.EmployeeId })));
+const ForgotPassword = lazy(() => import('@/pages/ForgotPassword').then((m) => ({ default: m.ForgotPassword })));
+const ResetPassword = lazy(() => import('@/pages/ResetPassword').then((m) => ({ default: m.ResetPassword })));
+const Pending = lazy(() => import('@/pages/Pending').then((m) => ({ default: m.Pending })));
+// The signed-in shell (and its palette/panels/sidebar) loads only after sign-in, never on /login.
+const Shell = lazy(() => import('@/components/Shell').then((m) => ({ default: m.Shell })));
+const EnginesHubPage = lazy(() => import('@/pages/EnginesHubPage').then((m) => ({ default: m.EnginesHubPage })));
+const MockM365 = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.MockM365 })));
+const MockStepUp = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.MockStepUp })));
+const StepUpDone = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.StepUpDone })));
 const AiDesign48Domain = lazy(() => import('@/pages/AiDesign48Domain').then((m) => ({ default: m.AiDesign48Domain })));
 const Pmo14Page = lazy(() => import('@/pages/Pmo14Page').then((m) => ({ default: m.Pmo14Page })));
 const PmoInitiation = lazy(() => import('@/pages/PmoInitiation').then((m) => ({ default: m.PmoInitiation })));
@@ -178,13 +194,23 @@ function shareLoginTarget(loc: { pathname: string; search: string; hash: string 
 }
 
 function Gate() {
+  // SKILLS-FIX-20261218-18: entering the signed-in area is when the full language catalogue is
+  // needed; load it now (the core painted /login already). Fire-and-forget: screens re-render
+  // with the full strings the moment the chunk lands.
+  useEffect(() => { void ensureLocale(currentLocale()).catch(() => undefined); }, []);
   const s = useSession();
   if (s.isLoading) return <ScreenSkeleton testid="gate-loading" />;
   const session = s.data;
   // an authenticated share link: after sign-in the person lands on the same page (their own role and permissions still apply)
   if (!session?.authenticated) return <Navigate to={shareLoginTarget(window.location)} replace />;
   // The announcement pop-up (ADR 0013) shows for every signed-in person, also on the screens below that stand alone.
-  return <><AnnouncementPopup />{gated(session)}</>;
+  // Step-up and change-preview mount here, signed-in only and lazy (SKILLS-FIX-20261218-18): their
+  // dialog/two-factor code is not part of what a /login visitor downloads.
+  return (
+    <Suspense fallback={<ScreenSkeleton testid="gate-loading" />}>
+      <StepUpProvider><ChangePreviewProvider><AnnouncementPopup />{gated(session)}</ChangePreviewProvider></StepUpProvider>
+    </Suspense>
+  );
 }
 
 function gated(session: Session) {

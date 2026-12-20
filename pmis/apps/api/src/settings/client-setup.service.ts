@@ -22,7 +22,7 @@ import { SYSTEM_IDENTIFIER, type SystemIdentifier } from './system-identifier';
  * stay ui.identity (0130). Writes need a System Admin or an all-regions delegate of `settings` edit, a reason, a step-up and If-Match;
  * the database checks the right again, validates, and writes the audit row.
  */
-export interface ClientBrandingDto {
+interface ClientBrandingDto {
   enabled: boolean;
   client_name: string;
   short_name: string;
@@ -41,9 +41,9 @@ export interface ClientBrandingDto {
   version: number;
 }
 
-export type TrialDemoData = 'none' | 'sample' | 'full';
-export type TrialExpiryBehaviour = 'notify_only' | 'read_only' | 'block_signin';
-export type TrialStatus = 'disabled' | 'not_started' | 'active' | 'expiring' | 'expired';
+type TrialDemoData = 'none' | 'sample' | 'full';
+type TrialExpiryBehaviour = 'notify_only' | 'read_only' | 'block_signin';
+type TrialStatus = 'disabled' | 'not_started' | 'active' | 'expiring' | 'expired';
 
 export interface ClientTrialDto {
   enabled: boolean;
@@ -88,10 +88,10 @@ export interface ClientBrandingPublicDto {
   version: number;
 }
 
-export const SYSTEM_FOOTER_LINK_KEYS = ['terms', 'privacy', 'security', 'support', 'documentation', 'status', 'cookies', 'do_not_share'] as const;
-export type SystemFooterLinkKey = (typeof SYSTEM_FOOTER_LINK_KEYS)[number];
+const SYSTEM_FOOTER_LINK_KEYS = ['terms', 'privacy', 'security', 'support', 'documentation', 'status', 'cookies', 'do_not_share'] as const;
+type SystemFooterLinkKey = (typeof SYSTEM_FOOTER_LINK_KEYS)[number];
 
-export interface SystemFooterLinkDto {
+interface SystemFooterLinkDto {
   visible: boolean;
   url: string;
   title_en: string;
