@@ -38,7 +38,7 @@ type AttendanceReason = 'pending_decision' | 'out_of_range' | 'missing_clock_out
 export interface AttendanceExceptionItem extends AttendanceEntry { reasons: AttendanceReason[] }
 export const useAttendanceExceptions = (from: string, to: string) => useQuery({ queryKey: ['attendance', 'exceptions', from, to], queryFn: () => api.get<{ from: string; to: string; items: AttendanceExceptionItem[] }>('/admin/attendance/exceptions', { query: { from, to } }) });
 export interface AttendancePmoLinkage { project_ref: string | null; plan_item_ref: string | null; pmo_request_ref: string | null; responsible_ref: string | null; due_date: string | null }
-export interface AttendanceRegisterItem extends AttendanceEntry { display_name?: string; project_id: string | null; project_code: string | null; state: string; linkage: AttendancePmoLinkage }
+interface AttendanceRegisterItem extends AttendanceEntry { display_name?: string; project_id: string | null; project_code: string | null; state: string; linkage: AttendancePmoLinkage }
 export interface AttendanceRegister {
   perspective: 'pmo' | 'project'; project_id: string | null; from: string; to: string;
   totals: { entries: number; open: number; pending: number; approved: number; rejected: number; on_site: number; people: number; linked: number };
