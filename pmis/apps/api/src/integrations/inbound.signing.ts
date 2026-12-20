@@ -17,9 +17,10 @@ export function verifyInbound(secret: string, timestamp: string, nonce: string, 
 }
 
 /** True when the unix-seconds timestamp is a plain integer within the skew of `nowMs`. */
-export function timestampFresh(timestamp: string | undefined, nowMs: number): boolean {
+export function timestampFresh(timestamp: string | undefined, nowMs: number, windowSeconds: number = INBOUND_SKEW_SECONDS): boolean {
   if (!timestamp || !/^[0-9]{9,12}$/.test(timestamp)) return false;
-  return Math.abs(nowMs / 1000 - Number(timestamp)) <= INBOUND_SKEW_SECONDS;
+  const w = Number.isFinite(windowSeconds) && windowSeconds >= 60 && windowSeconds <= 900 ? windowSeconds : INBOUND_SKEW_SECONDS;
+  return Math.abs(nowMs / 1000 - Number(timestamp)) <= w;
 }
 
 export const bodySha256 = (rawBody: string): string => createHash("sha256").update(rawBody).digest("hex");
