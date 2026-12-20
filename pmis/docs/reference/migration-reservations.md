@@ -377,6 +377,8 @@ historical exceptions so the gate can run on any tree.
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9491 | pmo_unification_field_registers | #1577 (PMO register unification, Master decision 397, field registers and forms register; renumbered from 12620 on 2026-12-19 because lexicographic order replayed 12620 before 1496_field_forms and the guard silently skipped the linkage columns on a fresh database; 9491 sorts after 1496/9432/9487/9490, before 9496/9506; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
+| 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
+
 | 10285 | pmo_dashboard_templates | #3977 (PMO dashboard templates) |
 | 10286 | pmo_cross_filter_defaults | #3977 (cross-filter and defaults per role) |
 | 12413 | pmo_hub_dashboard | #3977 (one PMO dashboard, one tab per hub, live readings) |
@@ -385,3 +387,5 @@ historical exceptions so the gate can run on any tree.
 | 12611 | pmo_unification_issues | #3031 (PMO register unification, Master decision 397, issues register) |
 | 9490 | pmo_unification_attendance | #2499 (PMO register unification, decision 397 item 23; renumbered from 12638 so it sorts lexicographically after its dependencies 1452/9416/9432 on a fresh database, and from 12632 before that, keeper contractor-evaluation #2191) |
 | 12610 | pmo_unification_risks_change | #3032 (PMO register unification decision 397, items 13+15 risks and change control) |
+| 12313 | daily_plan_photo_read_doors | #4065 (Strix: Daily Plan photo read doors doc_dp_photo_owner/doc_dp_photo_row_ids owned by sham_definer; renumbered from 12311 on the TEST2 item 10 restack because 12311 is positions_catalogue on main) |
+| 12315 | identity_rls | #4065 (TEST2-20261218-55: the ten identity/assignment tables enable and force RLS with named-role policies; renumbered 2026-12-19 from 12312, trust_core keeper in #1536, after 12313 daily_plan_photo_read_doors here and 12314 esign_envelope_lifecycle in #3901; still sorts before the 8853 role rename whose OID-preserving rename carries the policies to the sham_* spellings) |
