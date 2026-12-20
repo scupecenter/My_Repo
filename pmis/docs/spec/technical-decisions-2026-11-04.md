@@ -75,7 +75,7 @@ The questions are in [`open-questions.md`](open-questions.md). This file gives o
 | Q255 | Confirmed: 10 free failures in 15 minutes, a doubling wait, capped at 60 seconds. |
 | Q256 | The refusal with the row count is enough. No automatic split. |
 | Q257 | **Change:** the nightly file backup copies `LOG_ANCHOR_DIR` off the server, and every finished check mails the head hash to the System Admins. The anchor then exists in two places the database cannot rewrite. |
-| Q258 | Confirmed: System Admin only. The GECOL and Fiber leads get `team_lead` when their roles exist. |
+| Q258 | Confirmed: System Admin only. The Grid Power and Fiber leads get `team_lead` when their roles exist. |
 | Q259 | Confirmed as built. Rejections are normal workflow, not exceptions. |
 
 ## P6: documents, QC snags, storage (Q260 to Q268)
@@ -98,7 +98,7 @@ The questions are in [`open-questions.md`](open-questions.md). This file gives o
 |---|---|
 | Q290 | The minutes file stays optional (Q12: only the date and title are mandatory). When it is given, it must be an uploaded file of the record. |
 | Q291 | **Change:** add an optional free-text field "external attendees" beside `attendee_users` for vendors, GECOL, HLC and landlords. No links to Contractors. |
-| Q292 | Groups: Tower RT, Tower GF and Adaption = CW; TE = TE; Dismantle = CW and TE; GECOL, Fiber and Survey = no group. Old teams with the text `CW` are not converted (see Q320). **Change:** P4b's `team_specializations` table is the single source; P5's `TeamSpecialization` list mirrors it and is never edited on its own. |
+| Q292 | Groups: Tower RT, Tower GF and Adaption = CW; TE = TE; Dismantle = CW and TE; Grid Power, Fiber and Survey = no group. Old teams with the text `CW` are not converted (see Q320). **Change:** P4b's `team_specializations` table is the single source; P5's `TeamSpecialization` list mirrors it and is never edited on its own. |
 | Q293 | **Owner data:** the values of the pending lists. The seeded values are used and stay `pending` (draft badge) until confirmed in Settings, Lists. |
 | Q294 | The critical set is confirmed. **Change:** CoStatus Suspended and Blacklisted also deactivate the external party, like Terminated. A blacklisted company must not receive orders. |
 | Q295 | Confirmed: Open and In Progress are open; Done and Cancelled are closed. |
@@ -184,7 +184,7 @@ The questions are in [`open-questions.md`](open-questions.md). This file gives o
 | Q390 | Confirmed. The RF & Design cluster ID does not move the site to another cluster; a cluster change is an admin act. |
 | Q391 | Confirmed: a risk without probability and impact is shown as "not assessed" and has no score. |
 
-## P4c: procurement, HLC, GECOL, Dismantle (Q360 to Q368)
+## P4c: procurement, Optical Fiber, Grid Power, Dismantle (Q360 to Q368)
 
 | # | Decision |
 |---|---|
@@ -192,10 +192,10 @@ The questions are in [`open-questions.md`](open-questions.md). This file gives o
 | Q361 | Confirmed as built. **Owner data:** the ProcStatus list and its cancelled value(s). |
 | Q362 | Confirmed: C3 closes on the data, audited. |
 | Q363 | Confirmed: installation, TX link test and in-service dates. |
-| Q364 | Confirmed: `administer` on HLC in the region, or a System Admin, with the normal L2 approval and step-up. |
+| Q364 | Confirmed: `administer` on Optical Fiber in the region, or a System Admin, with the normal L2 approval and step-up. |
 | Q365 | Allowed with a warning at first. **Change (once the Master is retired):** the mode becomes required at submit. |
 | Q366 | Confirmed as built. |
-| Q367 | The warnings stay off. **Owner data:** the GECOL chain and the billing event, from the GECOL team. |
+| Q367 | The warnings stay off. **Owner data:** the Grid Power chain and the billing event, from the Grid Power team. |
 | Q368 | Confirmed. The migration is run once, before go-live. |
 
 ## P10: saved views and drafts (Q420 to Q427)
@@ -424,5 +424,5 @@ These are facts, not decisions. The default stays in force until each is given:
 - The CW and TE snag type catalogue (Q261).
 - The values of the pending lists, the Procurement Order Status list and its cancelled values, and the Company Type values of the Master (Q293, Q331, Q332, Q361).
 - The role mapping of the Master (Q356).
-- The GECOL chain and billing event (Q367).
+- The Grid Power chain and billing event (Q367).
 - From the earlier C list: the official holiday calendar, and the SLA rules of C-3 and C-4.
