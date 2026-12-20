@@ -44,8 +44,13 @@ describe('PMO assignment in the system (12431)', () => {
     expect(s.rows[0].value.executor_position_codes).toEqual(
       expect.arrayContaining(['PMO_COORDINATOR', 'PMO_ANALYST', 'PROJ_SUPPORT']));
     const reg = await db.query(
-      `SELECT key FROM settings_registry WHERE key = 'pmo.assignment.settings'`).catch(() => null);
-    if (reg) expect(reg.rows).toHaveLength(1);
+      `SELECT key, default_value, validation FROM settings_registry WHERE key = 'pmo.assignment.settings'`).catch(() => null);
+    if (reg) {
+      expect(reg.rows).toHaveLength(1);
+      // 9997 declares the exact seed default on a fresh install, link included (12528).
+      expect(reg.rows[0].default_value.link_unified_request).toBe(true);
+      expect(reg.rows[0].validation.required_keys).toContain('link_unified_request');
+    }
     const fields = await db.query(
       `SELECT code FROM register_fields WHERE register_key = 'permits_hse' AND code LIKE 'assignment_%'`);
     expect(fields.rows.map((r: { code: string }) => r.code)).toEqual(expect.arrayContaining([
@@ -105,6 +110,27 @@ describe('PMO assignment in the system (12431)', () => {
          '{"request_kind": "assignment_letter", "assignment_state": "closed"}'::jsonb, $3, now())`,
       [site.id, R, outsider.user.id],
     )).rejects.toThrow();
+    // Born drafting with a forged executor/draft is refused: born requested only,
+    // PMO chooses the executor through its door.
+    await expect(db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, levels_required, data, created_by, level_opened_at)
+       VALUES (gen_random_uuid(), 'permits_hse', NULL, $1, $2, false, 2,
+         '{"request_kind": "assignment_letter", "assignment_state": "drafting",
+           "assignment_executor_user_id": "00000000-0000-4000-8000-000000000098",
+           "assignment_draft_text": "forged"}'::jsonb, $3, now())`,
+      [site.id, R, outsider.user.id],
+    )).rejects.toThrow();
+    await expect(db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, levels_required, data, created_by, level_opened_at)
+       VALUES (gen_random_uuid(), 'permits_hse', NULL, $1, $2, false, 2,
+         '{"request_kind": "assignment_letter", "assignment_state": "requested",
+           "assignment_draft_text": "forged"}'::jsonb, $3, now())`,
+      [site.id, R, outsider.user.id],
+    )).rejects.toThrow();
+    // The doors refuse a non-uuid id with 422, never a cast error.
+    for (const door of ['choose-executor', 'draft', 'issue', 'close']) {
+      expect((await pmo.api.call('post', `/field-trips/assignment/not-a-uuid/${door}`, {})).status).toBe(422);
+    }
     await expect(db.query(
       `UPDATE register_records SET data = data || '{"pmo_request_id": "00000000-0000-4000-8000-000000000099"}'::jsonb
        WHERE id = $1`, [recordId],
@@ -277,6 +303,7 @@ describe('PMO assignment in the system (12431)', () => {
       assignment_draft_text: 'Engineer assignment (synthetic).',
     });
     expect(rec2.rows[0].data.assignment_stamp.fingerprint).toBeTruthy();
+    expect(rec2.rows[0].data.assignment_stamp.issuer_position).toBe('PMO_MANAGER');
     expect(rec2.rows[0].data.assignment_returned_to_plan_at).toBeTruthy();
   });
 });

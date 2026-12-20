@@ -147,11 +147,25 @@ BEGIN
      AND EXISTS (SELECT 1 FROM public.user_role_assignments ua JOIN public.roles r ON r.id = ua.role_id
                  WHERE ua.user_id = public.app_actor() AND r.code = 'FLEET_DISPATCHER' AND r.is_active
                    AND ua.valid_from <= now() AND (ua.valid_to IS NULL OR ua.valid_to > now())) THEN
-    DECLARE req_state text;
+    DECLARE req jsonb;
     BEGIN
-      EXECUTE 'SELECT state FROM public.pmo_requests WHERE id = $1 AND kind = ''vehicle'''
-        INTO req_state USING (NEW.data ->> 'pmo_request_id')::uuid;
-      IF req_state = 'in_preparation' THEN
+      EXECUTE 'SELECT to_jsonb(r) FROM public.pmo_requests r WHERE id = $1 AND kind = ''vehicle'''
+        INTO req USING (NEW.data ->> 'pmo_request_id')::uuid;
+      -- Completion is verified, never assumed: the booking carries its site
+      -- and project, they are the request's own where the request names them,
+      -- and the allocated vehicle is a real, non-voided fleet vehicle.
+      IF req ->> 'state' = 'in_preparation'
+         AND nullif(NEW.data ->> 'site_id', '') IS NOT NULL
+         AND nullif(NEW.data ->> 'project_id', '') IS NOT NULL
+         AND (nullif(req ->> 'site_id', '') IS NULL
+              OR NEW.data ->> 'site_id' = req ->> 'site_id')
+         AND (nullif(req ->> 'project_id', '') IS NULL
+              OR NEW.data ->> 'project_id' = req ->> 'project_id')
+         AND EXISTS (SELECT 1 FROM public.register_records v
+                     WHERE v.register_key = 'car_dispatcher' AND v.record_type = 'vehicle'
+                       AND v.state <> 'voided'
+                       AND (v.entity_id::text = NEW.data ->> 'vehicle_id'
+                            OR v.id::text = NEW.data ->> 'vehicle_id')) THEN
         EXECUTE 'SELECT public.pmo_request_transition($1, ''complete'', $2, NULL)'
           USING (NEW.data ->> 'pmo_request_id')::uuid, 'Vehicle allocated by the PMO Car Dispatcher';
       END IF;

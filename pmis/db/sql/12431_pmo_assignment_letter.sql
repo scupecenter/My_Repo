@@ -471,9 +471,11 @@ BEGIN
   -- and link as its predecessor is versioning, not a birth.
   SELECT * INTO prev FROM public.register_records
   WHERE entity_id = NEW.entity_id AND register_key = 'permits_hse'
-    AND data ->> 'request_kind' = 'assignment_letter'
+    AND data ->> 'request_kind' = 'assignment_letter' AND state <> 'voided'
   ORDER BY version_no DESC LIMIT 1;
   IF FOUND
+     AND prev.site_id IS NOT DISTINCT FROM NEW.site_id
+     AND prev.region_id IS NOT DISTINCT FROM NEW.region_id
      AND coalesce(nullif(prev.data ->> 'assignment_state', ''), 'requested')
          = coalesce(nullif(NEW.data ->> 'assignment_state', ''), 'requested')
      AND nullif(prev.data ->> 'pmo_request_id', '')
@@ -500,11 +502,20 @@ BEGIN
      AND (prev.data -> 'pmo_request_state') IS NOT DISTINCT FROM (NEW.data -> 'pmo_request_state') THEN
     RETURN NEW;
   END IF;
-  IF coalesce(nullif(NEW.data ->> 'assignment_state', ''), 'requested')
-       NOT IN ('requested', 'drafting')
+  IF coalesce(nullif(NEW.data ->> 'assignment_state', ''), 'requested') <> 'requested'
      OR NEW.data ? 'assignment_stamp'
+     OR nullif(NEW.data ->> 'assignment_executor_user_id', '') IS NOT NULL
+     OR nullif(NEW.data ->> 'assignment_executor_position', '') IS NOT NULL
+     OR nullif(NEW.data ->> 'assignment_draft_text', '') IS NOT NULL
+     OR nullif(NEW.data ->> 'assignment_draft_at', '') IS NOT NULL
+     OR nullif(NEW.data ->> 'assignment_chosen_by_user_id', '') IS NOT NULL
+     OR nullif(NEW.data ->> 'assignment_chosen_at', '') IS NOT NULL
      OR nullif(NEW.data ->> 'assignment_issued_by_user_id', '') IS NOT NULL
+     OR nullif(NEW.data ->> 'assignment_issued_at', '') IS NOT NULL
+     OR nullif(NEW.data ->> 'assignment_uploaded_by_user_id', '') IS NOT NULL
+     OR nullif(NEW.data ->> 'assignment_uploaded_at', '') IS NOT NULL
      OR nullif(NEW.data ->> 'assignment_closed_by_user_id', '') IS NOT NULL
+     OR nullif(NEW.data ->> 'assignment_closed_at', '') IS NOT NULL
      OR nullif(NEW.data ->> 'assignment_returned_to_plan_at', '') IS NOT NULL THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
       'The PMO assignment is born requested and changes only through its doors: PMO chooses the executor, the executor drafts, PMO issues/uploads and closes.'));

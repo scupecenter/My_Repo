@@ -151,6 +151,8 @@ export class FleetService {
 
   /** POST /field-trips/assignment/{id}/choose-executor : PMO chooses the executor from its agreed positions (12431). */
   async pmoAssignmentChoose(auth: AuthContext, id: string, raw: unknown): Promise<unknown> {
+    if (!z.string().uuid().safeParse(id).success)
+      throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
     const body = parse(z.object({ executor_user_id: z.string().uuid(), position_code: z.string().min(1).max(64) }).strict(), raw);
     return this.registers.call<unknown>(auth, Prisma.sql`
       SELECT pmo_assignment_choose_executor(${id}::uuid, ${body.executor_user_id}::uuid, ${body.position_code}::text) AS r`);
@@ -158,6 +160,8 @@ export class FleetService {
 
   /** POST /field-trips/assignment/{id}/draft : the chosen executor drafts inside the system (12431). */
   async pmoAssignmentDraft(auth: AuthContext, id: string, raw: unknown): Promise<unknown> {
+    if (!z.string().uuid().safeParse(id).success)
+      throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
     const body = parse(z.object({ draft_text: z.string().min(1).max(10000) }).strict(), raw);
     return this.registers.call<unknown>(auth, Prisma.sql`
       SELECT pmo_assignment_save_draft(${id}::uuid, ${body.draft_text}::text) AS r`);
@@ -165,12 +169,16 @@ export class FleetService {
 
   /** POST /field-trips/assignment/{id}/issue : PMO issues and uploads the assignment in the system (12431). Step-up. */
   async pmoAssignmentIssue(auth: AuthContext, id: string): Promise<unknown> {
+    if (!z.string().uuid().safeParse(id).success)
+      throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
     await this.stepUp.require(auth);
     return this.registers.call<unknown>(auth, Prisma.sql`SELECT pmo_assignment_issue(${id}::uuid) AS r`);
   }
 
   /** POST /field-trips/assignment/{id}/close : PMO closes the request after issue and the uploaded copy (12431). Step-up. */
   async pmoAssignmentClose(auth: AuthContext, id: string): Promise<unknown> {
+    if (!z.string().uuid().safeParse(id).success)
+      throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
     await this.stepUp.require(auth);
     return this.registers.call<unknown>(auth, Prisma.sql`SELECT pmo_assignment_close(${id}::uuid) AS r`);
   }

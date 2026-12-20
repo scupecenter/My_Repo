@@ -335,7 +335,7 @@ CREATE OR REPLACE FUNCTION public.pmo_assignment_sync_from_request() RETURNS tri
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   rec public.register_records%ROWTYPE; draft_body text; cfg jsonb := public.pmo_assignment_settings();
-  patch jsonb; rank_old int; rank_new int;
+  patch jsonb; rank_old int; rank_new int; issuer_pos text;
 BEGIN
   IF public.app_is_seeding() OR NOT public.pmo_assignment_link_enabled()
      OR coalesce(current_setting('pmo.assignment_link_sync', true), '') = '1' THEN
@@ -369,6 +369,8 @@ BEGIN
   rank_new := CASE NEW.state
     WHEN 'in_preparation' THEN 0 WHEN 'ready_to_issue' THEN 2
     WHEN 'issued' THEN 3 WHEN 'closed_pmo' THEN 5 ELSE rank_old END;
+  SELECT c INTO issuer_pos FROM unnest(public.pmo_position_codes(NEW.issued_by)) c
+  WHERE cfg -> 'issuer_position_codes' @> to_jsonb(c) LIMIT 1;
   patch := jsonb_strip_nulls(jsonb_build_object(
     'pmo_request_state', NEW.state, 'project_id', NEW.project_id::text));
   IF NEW.state = 'returned_for_gap' THEN
@@ -389,7 +391,7 @@ BEGIN
         THEN to_char(coalesce(NEW.closed_at, now()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END,
       'assignment_stamp', CASE WHEN NEW.state IN ('issued', 'closed_pmo') THEN jsonb_build_object(
         'text_en', cfg ->> 'stamp_text_en', 'text_ar', cfg ->> 'stamp_text_ar',
-        'issuer_user_id', NEW.issued_by::text, 'issuer_position', NEW.executor_position,
+        'issuer_user_id', NEW.issued_by::text, 'issuer_position', issuer_pos,
         'issued_at', to_char(coalesce(NEW.issued_at, now()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
         'fingerprint', md5(coalesce(draft_body, '') || '|' || rec.entity_id::text || '|' || NEW.id::text)) END));
   END IF;
