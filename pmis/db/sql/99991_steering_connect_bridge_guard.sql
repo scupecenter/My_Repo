@@ -50,8 +50,7 @@ INSERT INTO public.settings_registry
    'steering connect bridge guard (99991): key seeded by 12340 before the settings registry, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled","quorum_pct","quorum_min","delegation","automation","connect_bridge","version"]}'::jsonb, '{"control":"json","section":"steering","label_en":"Steering committee","label_ar":"اللجنة العليا","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/steering-committee","en":"Steering committee screen","ar":"شاشة اللجنة العليا"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
-INSERT INTO public.job_registry (code, label_en, label_ar, cadence)
-VALUES ('steering_committee', 'Steering committee automation (deadlines, reminders, effect retry)', 'أتمتة اللجنة العليا (مهل وتذكير وإعادة إيصال الأثر)', 'hourly')
+INSERT INTO public.job_registry (code, label_en, label_ar, cadence) VALUES ('steering_committee', 'Steering committee automation (deadlines, reminders, effect retry)', 'أتمتة اللجنة العليا (مهل وتذكير وإعادة إيصال الأثر)', 'hourly')
 ON CONFLICT (code) DO NOTHING;
 
 DO $$ DECLARE t text; r text; BEGIN
