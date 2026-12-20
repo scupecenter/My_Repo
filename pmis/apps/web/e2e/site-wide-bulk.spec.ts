@@ -49,7 +49,8 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark'], ['en', 'dark'], 
     const input = page.getByTestId('wide-input-S360-001-78');
     // type over the stored date as a person does: fill() leaves this editor empty on the Carbon app scope
     await input.selectText();
-    await input.pressSequentially('2026-06-15');
+    await expect(input).toBeFocused();
+    await input.pressSequentially('2026-06-15', { delay: 50 });
     await expect(input).toHaveValue('2026-06-15');
     await shot('wide-cell-edit');
     await page.getByTestId('wide-save-S360-001-78').click();

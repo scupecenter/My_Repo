@@ -246,7 +246,9 @@ describe('Site Hub Excel seed retirement (9911)', () => {
       );
       expect(Number(after.columns)).toBe(Number(before.columns) + 1);
       expect(after.sites).toBe(before.sites);
-      expect(after.audit).toBe(before.audit);
+      // queueing the probe column and moving its origin to review each write one audit row;
+      // the retirement row itself is excluded above and was already counted in `before`
+      expect(Number(after.audit)).toBe(Number(before.audit) + 1);
       expect((await one(`SELECT count(*)::text AS n FROM audit_log WHERE action = 'site_hub_excel_seed_retired'`)).n).toBe('1');
     } finally {
       await db.query(`DELETE FROM site_hub_structure_review WHERE master_ord = 9911`);
