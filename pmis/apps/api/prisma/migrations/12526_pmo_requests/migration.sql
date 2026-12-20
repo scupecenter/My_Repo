@@ -38,8 +38,16 @@ CREATE TABLE IF NOT EXISTS pmo_request_events (
 COMMENT ON TABLE pmo_request_events IS 'Append-only tracking of every PMO request transition with actor and time.';
 
 DO $$
-DECLARE t text;
+DECLARE t text; roles text;
 BEGIN
+  SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
+    FROM unnest(ARRAY['sham_app', 'pmis_app', 'sham_migrator', 'pmis_migrator',
+                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'pmis_definer',
+                      'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+   WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
+  IF roles IS NULL THEN
+    RAISE EXCEPTION 'no application/owner role exists; refusing to create RLS policies without a TO clause';
+  END IF;
   FOREACH t IN ARRAY ARRAY['pmo_requests', 'pmo_request_events'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
@@ -48,11 +56,11 @@ BEGIN
     EXECUTE format('DROP POLICY IF EXISTS rls_select ON %I', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_insert ON %I', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_update ON %I', t);
-    EXECUTE format('CREATE POLICY rls_seed_write ON %I FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t);
+    EXECUTE format('CREATE POLICY rls_seed_write ON %I FOR ALL TO %s USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t, roles);
     EXECUTE format('CREATE POLICY rls_definer ON %I FOR ALL TO pmis_definer USING (true) WITH CHECK (true)', t);
-    EXECUTE format('CREATE POLICY rls_select ON %I FOR SELECT USING (app_actor() IS NOT NULL)', t);
-    EXECUTE format('CREATE POLICY rls_insert ON %I FOR INSERT WITH CHECK (app_actor() IS NOT NULL)', t);
-    EXECUTE format('CREATE POLICY rls_update ON %I FOR UPDATE USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL)', t);
+    EXECUTE format('CREATE POLICY rls_select ON %I FOR SELECT TO %s USING (app_actor() IS NOT NULL)', t, roles);
+    EXECUTE format('CREATE POLICY rls_insert ON %I FOR INSERT TO %s WITH CHECK (app_actor() IS NOT NULL)', t, roles);
+    EXECUTE format('CREATE POLICY rls_update ON %I FOR UPDATE TO %s USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL)', t, roles);
     EXECUTE format('REVOKE ALL ON %I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO pmis_definer', t);
     -- no direct app-role access: reads/writes go through the checked SECURITY
