@@ -500,6 +500,7 @@ function StockLots() {
       <h2 className="mb-1 font-semibold" title={t('whlots.stock_hint')}>{t('whlots.stock_title')}</h2>
       <p className="mb-2 text-xs text-mute">{t('whlots.stock_note')}</p>
       <div className="overflow-x-auto"><table className="w-full text-sm">
+  <caption className="sr-only">{t('whlots.stock_title')}</caption>
         <thead><tr className="text-start text-mute"><th className="text-start">{t('wh.code')}</th><th className="text-start">{t('whlots.lot')}</th><th className="text-start">{t('whlots.expiry')}</th><th className="text-end">{t('wh.on_hand')}</th><th className="text-end">{t('wh.reserved')}</th><th className="text-end">{t('wh.available')}</th></tr></thead>
         <tbody>{d.items.map((l) => (
           <tr key={`${l.item_id}|${l.lot_no}|${l.expiry_date ?? ''}`} data-testid={`wh-lot-${l.item_code}-${l.lot_no}`}>
@@ -560,7 +561,8 @@ function RegionVendors({ rn }: { rn: (id: number) => string }) {
   return (
     <section className="card p-3 md:col-span-2" data-testid="wh-gaps-vendor">
       <h2 className="mb-2 font-semibold">{t('wh.gaps_vendor')} <span className="text-mute">({missing})</span></h2>
-      <table className="w-full text-sm"><tbody>
+      <table className="w-full text-sm">
+        <caption className="sr-only">{t('wh.gaps_vendor')}</caption><tbody>
         {rows.map((r) => (
           <tr key={r.region_id} className="border-b border-line last:border-0" data-testid={`wh-vendor-row-${r.region_id}`}>
             <td className="px-2 py-1">{rn(r.region_id)}</td>
@@ -627,6 +629,7 @@ function GateLog() {
       <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-gate-more" />
       {list.isLoading ? <LoadingSkeleton rows={3} /> : list.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(list.error, t)}</p> : (
         <table className="w-full text-sm" data-testid="wh-gate-table">
+        <caption className="sr-only">{t('wh.title')}</caption>
           <thead><tr className="border-b border-line text-start text-xs text-mute"><th className="py-1 text-start">{t('wh.gate_when')}</th><th className="text-start">{t('wh.doc_no')}</th><th className="text-start">{t('wh.site')}</th><th className="text-start">{t('wh.gate_direction')}</th><th className="text-start">{t('wh.gate_vehicle')}</th><th className="text-start">{t('wh.gate_driver')}</th></tr></thead>
           <tbody>
             {(list.data?.items ?? []).map((g) => (
@@ -682,6 +685,7 @@ function Demand() {
         <>
           <p className="text-sm" data-testid="wh-demand-sites">{t('wh.demand_sites', { count: q.data!.planned_sites })}</p>
           <table className="w-full text-sm" data-testid="wh-demand-table">
+        <caption className="sr-only">{t('wh.title')}</caption>
             <thead><tr className="border-b border-line text-xs text-mute"><th className="py-1 text-start">{t('wh.demand_unit')}</th><th className="text-start">{t('wh.demand_item')}</th><th className="text-end">{t('wh.demand_needed')}</th><th className="text-end">{t('wh.demand_short')}</th><th className="text-end">{t('wh.demand_sites_col')}</th></tr></thead>
             <tbody>
               {q.data!.items.map((g) => (

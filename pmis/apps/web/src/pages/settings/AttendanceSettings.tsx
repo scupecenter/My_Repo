@@ -115,7 +115,8 @@ function DailyCard() {
           <p className="text-sm text-mute" data-testid="atts-day-kind">{q.data.holiday ? t('atts.holiday', { name: (isAr && q.data.holiday_ar) || q.data.holiday }) + (q.data.holiday_kind ? ` (${q.data.holiday_kind})` : '') : q.data.is_workday ? t('atts.workday') : t('atts.weekend')}</p>
           {(q.data.not_punched?.length ?? 0) > 0 && <p className="text-sm" data-testid="atts-not-punched">{t('atts.not_punched', { names: q.data.not_punched!.map((x) => x.display_name).join(', ') })}</p>}
           {q.data.rows.length === 0 ? <p className="text-sm text-mute" data-testid="atts-daily-empty">{t('atts.daily_empty')}</p> : (
-            <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="text-start">{t('atts.person')}</th><th>{t('atts.site')}</th><th>{t('atts.in')}</th><th>{t('atts.out')}</th><th>{t('atts.late')}</th><th /></tr></thead>
+            <div className="overflow-x-auto"><table className="w-full text-sm">
+  <caption className="sr-only">{t('atts.daily')}</caption><thead><tr><th className="text-start">{t('atts.person')}</th><th>{t('atts.site')}</th><th>{t('atts.in')}</th><th>{t('atts.out')}</th><th>{t('atts.late')}</th><th /></tr></thead>
               <tbody>{q.data.rows.map((r) => (
                 <tr key={r.id} data-testid={`atts-row-${r.id}`}>
                   <td>{r.display_name}</td><td>{r.site_code}</td><td>{new Date(r.in_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
