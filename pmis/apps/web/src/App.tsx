@@ -21,6 +21,8 @@ import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
 import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
+import { ReportSettingsInsightsPage } from '@/pages/reports/ReportSettingsInsights';
+import { ReportDesignerPage } from '@/pages/ReportDesigner';
 import { PackArchivePage } from '@/pages/reports/PackArchive';
 import { Pending } from '@/pages/Pending';
 import { FaviconSync } from '@/components/PublicLogo';
@@ -94,6 +96,7 @@ const RegisterBatch = lazy(() => import('@/pages/RegisterBatch').then((m) => ({ 
 const DataHubPage = lazy(() => import('@/pages/DataHub').then((m) => ({ default: m.DataHubPage })));
 const ReportBuilderPage = lazy(() => import('@/pages/ReportBuilder').then((m) => ({ default: m.ReportBuilderPage })));
 const FinanceHubPage = lazy(() => import('@/pages/FinanceHub').then((m) => ({ default: m.FinanceHubPage })));
+const PmoDashboardsPage = lazy(() => import('@/pages/PmoDashboards').then((m) => ({ default: m.PmoDashboardsPage })));
 const ContractLifecycle = lazy(() => import('@/pages/ContractLifecycle').then((m) => ({ default: m.ContractLifecycle })));
 const CustomRegistersHub = lazy(() => import('./pages/CustomRegistersHub').then((m) => ({ default: m.CustomRegistersHub })));
 const TemplatesPage = lazy(() => import('@/pages/Templates').then((m) => ({ default: m.TemplatesPage })));
@@ -261,6 +264,7 @@ function staffRoutes() {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="pmo/dashboards" element={<PmoDashboardsPage />} />
         <Route path="pmo/risks" element={<PmoRiskPage />} />
         <Route path="ask" element={<Ask />} />
         <Route path="ai/governance" element={<AiGovernance52 />} />
@@ -300,6 +304,8 @@ function staffRoutes() {
         <Route path="reports" element={<ReportBuilderPage />} />
         <Route path="reports/center" element={<ReportCenter />} />
         <Route path="reports/ai-report22" element={<AiDesign48Report22 />} />
+        <Route path="reports/settings-insights" element={<ReportSettingsInsightsPage />} />
+        <Route path="reports/designer/:reportKey" element={<ReportDesignerPage />} />
         <Route path="reports/packs" element={<PackArchivePage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="contract-lifecycle" element={<ContractLifecycle />} />
