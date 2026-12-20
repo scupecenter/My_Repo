@@ -5,6 +5,7 @@ import { type UserInvitation, useInvitationAction, useInvitationDomains, useInvi
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const TONE: Record<string, string> = { pending: 'bg-waitBg text-waitInk', accepted: 'bg-doneBg text-doneInk', revoked: 'bg-lockBg text-lockInk', expired: 'bg-lateBg text-lateInk' };
 
@@ -40,6 +41,8 @@ function DomainsSection() {
   const dirty = draft !== null && domains.join(',') !== s.domains.join(',');
   return (
     <section className="card mb-3 space-y-2 p-4" data-testid="invitation-domains">
+      {/* dirty-only: saving needs the reason + step-up FormDialog below, never the guard bar */}
+      <UnsavedGuard scope="settings" dirty={dirty} label={t('invite.domains_title')} />
       <div>
         <h3 className="font-semibold">{t('invite.domains_title')}</h3>
         <p className="text-sm text-mute">{t('invite.domains_note')}</p>

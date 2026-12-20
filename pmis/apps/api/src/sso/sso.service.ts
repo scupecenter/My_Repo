@@ -253,12 +253,12 @@ export class SsoService {
 
   /** The stored configuration with its encrypted secrets (server only): a signed job, or a System Admin in person. */
   private async settingsForJob(job: 'sso_login' | 'sso_callback' | 'sso_verify'): Promise<SsoStored> {
-    return (await this.doorJob(Prisma.sql`SELECT sso_settings_for() AS r`, job)) as SsoStored;
+    return (await this.doorJob(Prisma.sql`SELECT sso_settings_for() AS r`, job)) as unknown as SsoStored;
   }
 
   private async settingsForActor(): Promise<SsoStored> {
     const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT sso_settings_for() AS r`);
-    return (rows[0]?.r ?? {}) as SsoStored;
+    return (rows[0]?.r ?? {}) as unknown as SsoStored;
   }
 
   private redirectUris(): Record<string, string> | null {
@@ -679,7 +679,7 @@ export class SsoService {
     } catch {
       return fail('token_failed');
     }
-    let tokenJson: Json;
+    let tokenJson: Json | null;
     try {
       // strix-ssrf: token_endpoint comes from verified discovery (Entra host-pinned or generic https
       // public) and the exchange itself is pinned HTTPS (resolved once, public addresses only, no

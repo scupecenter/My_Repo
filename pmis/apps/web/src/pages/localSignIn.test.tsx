@@ -1057,6 +1057,12 @@ describe('hybrid mode list', () => {
       'GET /settings/client-setup/commercial-checklist', 'PUT /settings/client-setup/commercial-checklist', 'GET /settings/client-setup/commercial-checklist/items',
       'POST /settings/client-setup/commercial-checklist/items', 'PATCH /settings/client-setup/commercial-checklist/items/:id', 'POST /settings/client-setup/commercial-checklist/reset',
       'GET /settings/imports/excel-security', 'PUT /settings/imports/excel-security',
+      'GET /pmo/dashboards/hubs', 'GET /pmo/dashboards/hubs/settings', 'PUT /pmo/dashboards/hubs/settings',
+      'GET /pmo/dashboards/templates', 'PUT /pmo/dashboards/templates', 'GET /pmo/dashboards/templates/:key/preview',
+      'GET /pmo/dashboards', 'POST /pmo/dashboards/from-template', 'GET /pmo/dashboards/mine',
+      'GET /pmo/dashboards/defaults', 'PUT /pmo/dashboards/defaults', 'GET /pmo/dashboards/cross-filter',
+      'PUT /pmo/dashboards/cross-filter', 'GET /pmo/dashboards/prefs', 'PUT /pmo/dashboards/prefs',
+      'GET /pmo/dashboards/:key',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

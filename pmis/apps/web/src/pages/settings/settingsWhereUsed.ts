@@ -134,6 +134,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'security/newdevice': { en: 'The code asked when someone signs in from a new device.', ar: 'الرمز المطلوب عند تسجيل الدخول من جهاز جديد.' },
   'security/passkeys': { en: 'Whether people may sign in with passkeys.', ar: 'هل يستطيع الناس تسجيل الدخول بمفاتيح المرور.' },
   'security/signinblock': { en: 'Pauses sign-in for everyone except System Admins, for example during an incident.', ar: 'إيقاف تسجيل الدخول مؤقتاً للجميع باستثناء مديري النظام، مثلاً أثناء حادث.' },
+  'security/sso': { en: 'Single sign-on through the company identity provider (OIDC, SAML, LDAP) and SCIM provisioning of users and groups; off until an admin enters the provider data and activates it.', ar: 'تسجيل الدخول الموحّد عبر مزود هوية الشركة (OIDC وSAML وLDAP) وتوفير المستخدمين والمجموعات عبر SCIM؛ مطفأ حتى يدخل المسؤول بيانات المزود ويفعّله.' },
   'security/explain': { en: 'Who may ask why a person can see a record, and whether each look at a record is logged.', ar: 'من يستطيع أن يسأل لماذا يرى شخص ما سجلاً، وهل يُسجَّل كل اطلاع على سجل.' },
   'security/review': { en: 'Which people hold access that should be looked at again, and the record of each review.', ar: 'من يملك صلاحيات تحتاج إلى مراجعة جديدة، وسجل كل مراجعة.' },
   'security/viewlog': { en: 'Who looked at which record and when: the log behind "who viewed this".', ar: 'من اطلع على أي سجل ومتى: السجل الذي تقوم عليه خاصية "من اطلع على هذا".' },

@@ -229,7 +229,7 @@ export function parseXml(input: string): XmlElement {
       if (src.startsWith('<?', i)) err('A processing instruction is not allowed inside an element.');
       if (src.startsWith('<!', i)) err('A DOCTYPE or declaration is not allowed.');
       if (src[i] === '<') {
-        nodes.push(parseElement(ns));
+        nodes.push(parseElement(ns()));
         continue;
       }
       const next = src.indexOf('<', i);
