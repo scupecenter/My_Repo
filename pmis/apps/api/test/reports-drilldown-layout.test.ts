@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
-import { actor, plainAdmin } from './wf-helpers';
+import { actor, makeSite, plainAdmin } from './wf-helpers';
 import { printLayoutKeyForSection, resolvePrintColumns } from '../src/exports/report-print-columns';
 
 /** Contract 0.15.9908 (migration 10101): drill-down and per-user report layouts. */
@@ -77,8 +77,9 @@ describe('drill-down (10101)', () => {
     const iss = await db.query(`SELECT register_key FROM register_definitions WHERE is_active AND register_key = 'issues'`);
     const key = iss.rows.length ? 'issues' : ((await db.query(`SELECT register_key FROM register_definitions WHERE is_active ORDER BY register_key LIMIT 1`)).rows[0] as { register_key: string }).register_key;
     const entity = randomUUID();
-    await db.query(`INSERT INTO public.register_records (register_key, entity_id, region_id, state, data, is_current, updated_at)
-      VALUES ($1, $2, (SELECT id FROM public.regions ORDER BY id LIMIT 1), 'entry', '{"code":"R14-DRILL","name":"Drill test record"}'::jsonb, true, now())`, [key, entity]);
+    const site = await makeSite(db, 5, { prefix: 'DRILL' });
+    await db.query(`INSERT INTO public.register_records (register_key, entity_id, site_id, region_id, is_global, state, data, is_current, updated_at)
+      VALUES ($1, $2, $3, $4, false, 'entry', '{"code":"R14-DRILL","name":"Drill test record"}'::jsonb, true, now())`, [key, entity, site.id, site.region]);
     try {
       const res = await a.api.call('get', `/exports/drill/${key}/${entity}`);
       expect(res.status).toBe(200);

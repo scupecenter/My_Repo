@@ -614,6 +614,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_responses | KEEP | Answers (append-only). |
 | email_in_drafts | KEEP | Inbound mail staged for review (0901). Discarding one is a review decision, not a reset. |
 | saved_views | KEEP | Saved views (user preferences). |
+| report_layouts | KEEP | Per-user report layouts (migration 10101): column order/width and the separate print layout, per-user view state like saved views. |
+| report_external_sources | KEEP | Report Center external data sources (migration 10102): admin configuration (endpoint, explicit project/region scope, sealed secret, refresh cadence), like `ai_provider` and `outbound_channels`; the secret stays sealed and is never deleted by a reset. |
 | portfolios | KEEP | FT-02 (migration 4253): named groupings of sites for leadership roll-up; owned by users, who are deactivated, never deleted. |
 | portfolio_sites | KEEP | FT-02 (migration 4253): the sites of a portfolio with their priority and owner; a row still goes with its site by the cascade. |
 | portfolio_status_updates | KEEP | FT-02 (migration 4253): weekly status updates posted on a portfolio (audit evidence). |

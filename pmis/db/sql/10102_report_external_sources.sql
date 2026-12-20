@@ -280,6 +280,22 @@ BEGIN
     'last_read_at', r.last_read_at, 'last_read_status', r.last_read_status);
 END $$;
 
+-- Data reset: external source definitions are admin configuration (endpoint,
+-- scope, sealed secret), like ai_provider / outbound_channels — KEEP.
+DO $$
+DECLARE def text; a text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''report_external_sources''' IN def) = 0 THEN
+    a := '''saved_views'',';
+    IF (length(def) - length(replace(def, a, ''))) / length(a) <> 1 THEN
+      RAISE EXCEPTION 'data_reset_plan: the saved_views keep anchor was not found exactly once';
+    END IF;
+    def := replace(def, a, '''saved_views'', ''report_external_sources'',');
+    EXECUTE def;
+  END IF;
+END $$;
+
 ALTER TABLE public.report_external_sources OWNER TO pmis_definer;
 REVOKE ALL ON public.report_external_sources FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.report_external_sources TO pmis_definer;

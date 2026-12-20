@@ -201,12 +201,21 @@ describe('alert-rules routes (0342)', () => {
     const gateB = await mk(`dev49-gate-b-${tag}`, 'pmo_gate_due', gate, projB);
     const gateNone = await mk(`dev49-gate-none-${tag}`, 'pmo_gate_due', gate, null);
 
-    // benefits: one due review on a site of project A only
+    // benefits: one due review on a site of project A only (the review links
+    // to a real current benefit of the same site, as 9628 requires)
+    const benefit = (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'benefits_realization', NULL, $1, 5, false, true, 'entry', 1, 2, 0, $2, $3::jsonb) RETURNING entity_id`,
+      [siteA1.id, admin.user.id, JSON.stringify({
+        benefit_code: `D49-${tag}`, title: 'Deviation benefit', business_owner: admin.user.id,
+        next_review_date: new Date().toISOString().slice(0, 10),
+      })],
+    )).rows[0].entity_id as string;
     await db.query(
       `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
        VALUES (gen_random_uuid(), 'benefit_reviews', NULL, $1, 5, false, true, 'entry', 1, 2, 0, $2, $3::jsonb)`,
       [siteA1.id, admin.user.id, JSON.stringify({
-        benefit_id: '00000000-0000-4000-8000-000000000049', review_date: new Date().toISOString().slice(0, 10),
+        benefit_id: benefit, review_date: new Date().toISOString().slice(0, 10),
         next_review_date: new Date().toISOString().slice(0, 10), review_outcome: 'OnTrack', realized_value: 1,
       })],
     );

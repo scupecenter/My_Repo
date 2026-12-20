@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { AlertRulesService } from './alert-rules.service';
 import { RulesController } from './rules.controller';
 
@@ -26,6 +26,7 @@ export class AlertRulesController extends RulesController<AlertRulesService> {
   saveDeviationScope(@Param('id') id: string, @Body() body: unknown) { return this.svc.saveDeviationScope(id, body); }
 
   @Post(':id/test-alert')
+  @HttpCode(200)
   testAlert(@Param('id') id: string, @Body() body: unknown) { return this.svc.testAlert(id, body); }
 
   @Delete(':id')

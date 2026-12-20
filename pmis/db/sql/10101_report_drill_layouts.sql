@@ -364,7 +364,7 @@ BEGIN
   ELSE
     FOR i IN 0..jsonb_array_length(cols) - 1 LOOP
       c := cols -> i;
-      IF jsonb_typeof(c) <> 'object' OR (SELECT count(*) FROM jsonb_object_keys(c) k WHERE k NOT IN ('code', 'width')) > 0 THEN
+      IF jsonb_typeof(c) <> 'object' OR (SELECT count(*) FROM jsonb_object_keys(c) AS kk(key) WHERE kk.key NOT IN ('code', 'width')) > 0 THEN
         errs := errs || public.reg_err_item('/layout/columns/' || i, 'invalid', 'A column is {code, width}.');
       ELSE
         IF coalesce(c ->> 'code', '') !~ '^[a-zA-Z0-9_.-]{1,80}$' THEN
