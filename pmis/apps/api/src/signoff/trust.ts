@@ -40,7 +40,7 @@ export interface ResolvedPolicy {
   specificity: number;
 }
 
-export const DEFAULT_POLICY: TrustPolicy = {
+const DEFAULT_POLICY: TrustPolicy = {
   id: 'default', enabled: true, requirement: 'optional', assurance: 1,
   allow_exception: false, allow_override: false, exception_max_days: 30,
   second_approver_required: true, settings: {}, seq: 0,
@@ -178,7 +178,7 @@ export interface EvidenceEntry {
 
 export const GENESIS_HASH = '0'.repeat(64);
 
-export function canonicalEntry(e: Omit<EvidenceEntry, 'entry_hash'>): string {
+function canonicalEntry(e: Omit<EvidenceEntry, 'entry_hash'>): string {
   const payload = e.payload_text ?? JSON.stringify(e.payload, Object.keys(e.payload).sort());
   return [e.prev_hash, e.seq, e.event_type, e.subject, e.actor_id ?? '', e.source_sha256 ?? '', e.copy_sha256 ?? '', payload].join('|');
 }
