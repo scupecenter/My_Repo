@@ -986,6 +986,14 @@ export const useSaveExternalIntegration = () => {
 };
 
 /** Team chat (migration 9619): message log + post a notification now. */
+export const useGoogleMeetTest = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { reason: string }) =>
+      api.post<{ ok: boolean; missing: string[]; enabled: boolean }>('/settings/integrations/external/google-meet/test-connection', { body }),
+    onSettled: () => refresh(qc, 'external-integrations'),
+  });
+};
 export const useTeamsMessages = () => useQuery({ queryKey: ['teams-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/teams/messages') });
 export const useTeamsNotify = () => {
   const qc = useQueryClient();

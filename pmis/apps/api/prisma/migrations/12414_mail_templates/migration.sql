@@ -1,5 +1,5 @@
--- 12413_mail_templates (contract 0.15.12413): editable email templates, one per mail kind, inside the
--- central notification unit's mail channel. Mirror: db/sql/12413_mail_templates.sql (kept byte-identical).
+-- 12414_mail_templates (contract 0.15.12414): editable email templates, one per mail kind, inside the
+-- central notification unit's mail channel. Mirror: db/sql/12414_mail_templates.sql (kept byte-identical).
 --
 -- A template wraps the subject and body the sending module composed: {{subject}}, {{body}}, {{kind}} and
 -- {{app_url}} are the placeholders (the one template engine, migration 10900). Every seeded template is

@@ -194,7 +194,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
       return { outcome: 'logged', error: null, messageId: null };
     }
     try {
-      // Email templates (12413): the enabled template of this kind wraps the composed subject and body
+      // Email templates (12414): the enabled template of this kind wraps the composed subject and body
       // ({{subject}}, {{body}}, {{kind}}, {{app_url}}); the seeded default is exactly {{subject}} / {{body}},
       // so nothing changes until an admin edits a template in Settings. A lookup failure never blocks mail.
       let subject = m.subject;
@@ -261,7 +261,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   transport() { return getTransport(this.db, 'smtp'); }
   saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'smtp', raw); }
 
-  /** Email templates (migration 12413): one per mail kind, edited in Settings; admin.settings, reason, audited in the database. */
+  /** Email templates (migration 12414): one per mail kind, edited in Settings; admin.settings, reason, audited in the database. */
   async templates() {
     const r = await this.db.tx.$queryRaw<{ j: { items: unknown[] } }[]>(Prisma.sql`SELECT admin_mail_templates() AS j`);
     return { ...r[0]!.j, placeholders: ['subject', 'body', 'kind', 'app_url'] };
@@ -292,7 +292,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     // The display name is the manager-editable setting ui.product_name (default from the one
     // identity registry), never a typed-in name: renaming the system renames this mail too.
     const nameRows = await this.db.tx.$queryRaw<{ r: { name?: string } }[]>(Prisma.sql`SELECT ui_product_name_public() AS r`);
-    const displayName = (nameRows[0]?.r?.name ?? '').replace(/[\r\n\[\]]/g, '').trim() || DEFAULT_DISPLAY_NAME;
+    const displayName = (nameRows[0]?.r?.name ?? '').replace(/[\r\n[\]]/g, '').trim() || DEFAULT_DISPLAY_NAME;
     const subject = `[${displayName}] Test mail / رسالة اختبار`;
     const text = `This is a test mail of ${displayName}, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام ${displayName}.\n\nServer: ${cfg.host}:${cfg.port} (${cfg.tls})\nTime: ${new Date().toISOString()}`;
     const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.fingerprint(cfg)}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
