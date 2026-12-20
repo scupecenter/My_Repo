@@ -45,8 +45,9 @@ const cr = async (entityId: string) =>
     register_record_id, withdrawn, effective_from_approval, change_type, applied FROM change_requests WHERE id = $1`, [entityId]))[0];
 
 async function create(t: Team, key: string, data: Record<string, unknown>, extra: Record<string, unknown> = {}): Promise<Record<string, any>> {
-  const full = key === 'issues' || key === 'quality' ? { ...PMO_LINKAGE, ...data }
-    : key === 'risks' || key === 'change_control' ? { ...PMO_LINKAGE_RISKS_CHANGE, ...data } : data;
+  const full: Record<string, unknown> = key === 'issues' || key === 'quality' ? { ...PMO_LINKAGE, ...data }
+    : key === 'risks' || key === 'change_control' ? { ...PMO_LINKAGE_RISKS_CHANGE, ...data } : { ...data };
+  if (full.responsible_user === '00000000-0000-4000-8000-000000000001') full.responsible_user = t.entry.user.id;
   const res = await t.entry.api.call('post', recPath(key), { site_id: t.site.id, data: full, ...extra });
   if (res.status !== 201) throw new Error(`create failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body as Record<string, any>;

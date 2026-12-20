@@ -93,8 +93,9 @@ export const PMO_LINKAGE = { project_ref: 'P1', plan_item_ref: 'PLAN-1', pmo_req
 
 /** Creates a record as the team's entry holder and returns its body. */
 export async function createRec(t: Team, data: Record<string, unknown>, extra: Record<string, unknown> = {}): Promise<Record<string, any>> {
-  const full = t.key === 'issues' || t.key === 'quality' ? { ...PMO_LINKAGE, ...data }
-    : t.key === 'risks' || t.key === 'change_control' ? { ...PMO_LINKAGE_RISKS_CHANGE, ...data } : data;
+  const full: Record<string, unknown> = t.key === 'issues' || t.key === 'quality' ? { ...PMO_LINKAGE, ...data }
+    : t.key === 'risks' || t.key === 'change_control' ? { ...PMO_LINKAGE_RISKS_CHANGE, ...data } : { ...data };
+  if (full.responsible_user === '00000000-0000-4000-8000-000000000001') full.responsible_user = t.entry.user.id;
   const res = await t.entry.api.call('post', recPath(t.key), { site_id: t.site.id, data: full, ...extra });
   if (res.status !== 201) throw new Error(`create failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body as Record<string, any>;
