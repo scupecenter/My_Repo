@@ -535,11 +535,15 @@ describe('connect mobile server (9732)', () => {
       .find((r) => r.card_key === 'mobile:connect-mobile-android');
     expect(android).toMatchObject({ enabled: true, scan_status: 'scan_pass' });
     expect(String(android?.changelog_en)).toContain('/api/v1/connect-mobile/app-releases/android/download');
-    const dl = await svc.appReleaseDownload('android');
-    const chunks: Buffer[] = [];
-    for await (const c of dl.stream as AsyncIterable<Buffer>) chunks.push(Buffer.from(c));
-    expect(Buffer.concat(chunks).equals(apk)).toBe(true);
-    expect(dl.sha256).toMatch(/^[0-9a-f]{64}$/);
+    const dl = await admin.api.call('get', '/connect-mobile/app-releases/android/download')
+      .buffer(true).parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(dl.status).toBe(200);
+    expect(Buffer.isBuffer(dl.body) && (dl.body as Buffer).equals(apk)).toBe(true);
+    expect(String(dl.headers['x-file-sha256'] ?? '')).toMatch(/^[0-9a-f]{64}$/);
     // Deleting the signing key removes the sealed store; the test then fails closed.
     await db.query(
       `INSERT INTO connect_mobile_signing_secret (id, sealed, alias, fingerprint, serial, source)
