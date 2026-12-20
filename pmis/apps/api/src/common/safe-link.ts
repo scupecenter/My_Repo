@@ -13,7 +13,11 @@ export function isSafeLink(value: string): boolean {
   if (v === '') return true;
   // No whitespace or control characters anywhere: browsers strip some of them before parsing the
   // scheme, which is how "java\tscript:" and friends slip past a naive prefix check.
-  if (/[\s\u0000-\u001f\u007f]/.test(v)) return false;
+  if (/\s/.test(v)) return false;
+  for (let i = 0; i < v.length; i += 1) {
+    const code = v.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return false;
+  }
   if (v.includes('\\')) return false;
   if (v.startsWith('/')) {
     // Internal absolute path only: "//host" is protocol-relative and leaves the system.

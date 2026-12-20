@@ -158,8 +158,7 @@ export function clampTopRisks(n: number): number {
 }
 
 // --- Risk appetite and reserve (9924) ---
-const APPETITE_LEVELS = ['averse', 'minimal', 'cautious', 'moderate', 'open', 'hungry'] as const;
-export type AppetiteLevel = (typeof APPETITE_LEVELS)[number];
+export type AppetiteLevel = 'averse' | 'minimal' | 'cautious' | 'moderate' | 'open' | 'hungry';
 
 export interface EmvRisk { probability_pct: number; impact_amount: number }
 export function expectedMonetaryValue(risks: EmvRisk[]): number {

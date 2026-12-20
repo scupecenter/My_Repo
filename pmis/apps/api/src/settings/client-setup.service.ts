@@ -88,8 +88,15 @@ export interface ClientBrandingPublicDto {
   version: number;
 }
 
-const SYSTEM_FOOTER_LINK_KEYS = ['terms', 'privacy', 'security', 'support', 'documentation', 'status', 'cookies', 'do_not_share'] as const;
-type SystemFooterLinkKey = (typeof SYSTEM_FOOTER_LINK_KEYS)[number];
+type SystemFooterLinkKey =
+  | 'terms'
+  | 'privacy'
+  | 'security'
+  | 'support'
+  | 'documentation'
+  | 'status'
+  | 'cookies'
+  | 'do_not_share';
 
 interface SystemFooterLinkDto {
   visible: boolean;
