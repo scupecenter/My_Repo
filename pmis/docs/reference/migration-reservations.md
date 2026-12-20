@@ -388,3 +388,4 @@ historical exceptions so the gate can run on any tree.
 | 12312 | trust_core | #1536 (trust sequence before #3901) |
 | 12313 | daily_plan_photo_read_doors | #4065 (Strix: Daily Plan photo read doors doc_dp_photo_owner/doc_dp_photo_row_ids owned by sham_definer; renumbered from 12311 on the TEST2 item 10 restack because 12311 is positions_catalogue on main) |
 | 12315 | identity_rls | #4065 (TEST2-20261218-55: the ten identity/assignment tables enable and force RLS with named-role policies; renumbered 2026-12-19 from 12312, trust_core keeper in #1536, after 12313 daily_plan_photo_read_doors here and 12314 esign_envelope_lifecycle in #3901; still sorts before the 8853 role rename whose OID-preserving rename carries the policies to the sham_* spellings) |
+| 9994 | signoff_trust_registry_guard | #1536 (registry declarations for docs.signoff seeded by 1453 and trust.settings seeded by 12312; both replay before the settings registry 9639 in lexical order) |

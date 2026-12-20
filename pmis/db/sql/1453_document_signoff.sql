@@ -662,8 +662,13 @@ GRANT SELECT, UPDATE ON public.document_signoffs TO pmis_reset_owner;
 -- Settings registry (9640): docs.signoff declared once with its seed default, owner door, screen and consumers,
 -- so the registry completeness check stays empty and an admin edits it in one place.
 SELECT set_config('app.region_ids', '*', true);
-INSERT INTO public.settings_registry
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('docs.signoff', 'documents', 'object', '{"version": 0, "enabled": false, "steps": 2, "corner": "bottom_right", "page": "last"}'::jsonb, 'admin_save_signoff_settings', '/settings/documents/signoff', 'Document sign-off (migration 1453): enabled, steps, stamp corner and page. Off by default; nobody can sign while disabled.',
    'document signoff (1453): key seeded by this migration, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["version","enabled","steps","corner","page"]}'::jsonb, '{"control":"json","section":"documents/signoff","label_en":"Document sign-off","label_ar":"توقيع المستندات","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/documents/signoff","en":"Document sign-off settings screen","ar":"شاشة إعدادات توقيع المستندات"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;
