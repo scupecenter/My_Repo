@@ -63,8 +63,8 @@ erDiagram
   SITES ||--o| RF_DESIGN_RECORDS : rf
   SITES ||--o{ ACQUISITION_CANDIDATES : candidates
   SITES ||--o{ PROCUREMENT_RECORDS : pr_po_wo
-  SITES ||--o| GECOL_RECORDS : power
-  SITES ||--o| HLC_RECORDS : fiber
+  SITES ||--o| Grid Power_RECORDS : power
+  SITES ||--o| Optical Fiber_RECORDS : fiber
   SITES ||--o{ PERMIT_RECORDS : permits
   SITES ||--o{ QUALITY_INSPECTIONS : quality
   SITES ||--o{ ISSUES : issues

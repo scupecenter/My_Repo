@@ -58,7 +58,7 @@ Built or planned, in order:
 4. Schedule, email and delivery log on the scheduled export engine (#568); server PDF through a headless browser with hard limits (one render at a time, time limit, row cap, no network access, our own HTML only); respects the export lock and the user's rights.
 5. Settings: logo and header, allowed formats per role, row limit, hide a library report, favourites, default recipients per team, delivery log retention.
 
-Arabic labels for outputs: عرض، تنزيل، طباعة، إرسال بالبريد (grouped in one menu).
+Arabic labels for outputs: View, Download, Print, Send by email (grouped in one menu).
 
 ### Decided against
 - No link to an external BI tool and no CSV or JSON feed for one.

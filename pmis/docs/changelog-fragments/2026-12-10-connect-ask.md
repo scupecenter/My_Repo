@@ -1,7 +1,7 @@
-# مساعد «اسأل» في كونكت
+# The "Ask" assistant in Connect
 
-- زر «اسأل» في الشريط العلوي يفتح لوحة محادثة: تسأل بالعربية أو الإنجليزية عن بيانات المشروع، ويجيب المساعد مع رقاقة استشهاد تحت كل إجابة، كل رقاقة تفتح الشاشة الحقيقية بصلاحيات السائل نفسه؛ بلا استشهاد لا ادعاء.
-- محادثاتك خاصة بك وحدك: قائمة محادثاتك، متابعة السؤال في السياق نفسه، وحذف أي محادثة يمحوها نهائيًا بعد المهلة التي يضبطها المدير، وكل سؤال وجواب سطر تدقيق.
-- مشاركة إجابة إلى محادثة كونكت بضغطة واحدة: تُلصق الإجابة ردًا عاديًا باسمك مع الاستشهادات روابط، ويمر الإرسال بفحوص الرد المعتادة.
-- لا يقرأ المساعد إلا ما تملك أنت صلاحية «عرض» عليه: سؤال خارج صلاحيتك يُرفض بجملة واضحة، لا بفشل خفي، ونطاق الوحدات المسموح بها يضبطه المدير.
-- كل ذلك خلف مفتاح جديد في الإعدادات > كونكت > اسأل، معطّل افتراضيًا: التفعيل، سقف الأسئلة اليومي لكل مستخدم، مدة احتفاظ المحادثات، السماح بمشاركة الإجابات إلى المحادثات، والوحدات في النطاق. كل تغيير موثّق مع السبب.
+- An "Ask" button in the top bar opens a conversation panel: you ask in Arabic or English about project data, and the assistant answers with a citation chip under each answer, each chip opening the real screen with the asker's own permissions; no citation, no claim.
+- Your conversations are yours alone: your conversation list, following up a question in the same context, and deleting any conversation erases it permanently after the period the admin sets, and every question and answer is an audit line.
+- Sharing an answer to a Connect conversation in one click: the answer is pasted as a normal reply in your name with the citations as links, and sending passes through the usual reply checks.
+- The assistant reads only what you yourself hold "view" permission on: a question outside your permission is refused with a clear sentence, not a hidden failure, and the scope of allowed units is set by the admin.
+- All of this behind a new switch in Settings > Connect > Ask, disabled by default: enablement, the daily question cap per user, conversation retention period, allowing answers to be shared to conversations, and the units in scope. Every change is documented with its reason.

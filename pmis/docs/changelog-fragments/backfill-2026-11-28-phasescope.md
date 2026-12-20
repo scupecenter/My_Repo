@@ -1,2 +1,2 @@
-## 2026-11-28 (PhaseScope): بطاقة «نطاق المرحلة»: المواقع لكل مرحلة مشروع (العقد 0.15.367، الترحيل 0524)
-**إضافة.** الجزء 1 من 3 لبطاقة «نطاق المرحلة» (`ops_phase`، تُدار من الإعدادات > الداشبورد إظهارًا وإخفاءً وترتيبًا): المواقع المسجلة غير الملغاة لكل مرحلة مشروع (`sites.project_phase`؛ وبلا مرحلة صف واحد أخير): المواقع، وعلى الهواء (مهمة On-Air معتمدة MS6، قاعدة العد الشهري نفسها)، والتقدم (على الهواء / المواقع)، والهدف المشتق. قراءة فقط؛ لا تغيير في الصلاحيات.
+## 2026-11-28 (PhaseScope): "Phase scope" card: sites per project phase (contract 0.15.367, migration 0524)
+**Added.** Part 1 of 3 of the "Phase scope" card (`ops_phase`, managed from Settings > Dashboard for show/hide and order): registered non-cancelled sites per project phase (`sites.project_phase`; and with no phase, one final row): sites, on air (an approved On-Air MS6 task, the same monthly counting rule), progress (on air / sites), and the derived target. Read-only; no permission change.

@@ -1,3 +1,3 @@
-## تواصل: الدردشة (CON-1)
+## Connect: chat (CON-1)
 
-- ذِكر الأشخاص في رسائل الدردشة بكتابة @ ثم اختيار الاسم من قائمة جهات المراسلة وأطراف المحادثة؛ يظهر الاسم المذكور شارة مميّزة عند القراءة. النص يبقى نصًا عاديًا ولا يُفسَّر كترميز. لا هجرة ولا جدول ولا مفتاح صلاحية، وإشعار المذكور غير مشمول في هذه الخطوة.
+- Mentioning people in chat messages by typing @ then choosing the name from a list of messaging contacts and conversation parties; the mentioned name shows as a distinct chip when reading. The text remains plain text and is not interpreted as markup. No migration, table or permission key, and notifying the mentioned person is not included in this step.

@@ -1,1 +1,1 @@
-- أمان: اختبار يثبت أن محدّد معدّل الطلبات في webhook جيت‌هب يجيب 429 قبل فحص التوقيع أصلًا، فيحمي نقطة الاستقبال العامة من إغراق يستنزف التحقق (P-L28).
+- Security: a test proving that the request rate limiter in the GitHub webhook answers 429 before signature checking at all, protecting the public receiving endpoint from a flood that exhausts verification (P-L28).

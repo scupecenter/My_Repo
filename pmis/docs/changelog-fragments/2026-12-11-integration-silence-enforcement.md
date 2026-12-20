@@ -1,9 +1,9 @@
-## 2026-12-11: كتم تنبيهات وصلة التكامل يُحترم في الصحة والرادار (PMO-08)
+## 2026-12-11: Silencing an integration link alerts is honoured in health and radar (PMO-08)
 
-### إضافة
-- قراءة الصحة الحية تحمل `silenced` و`silenced_until` للوصلة المكتومة حتى وقتها؛ قراءة مهمة الصحة الموقّعة تحفظ الشكل الأصلي بلا المفتاحين (نفس حد 9788).
-- رادار انتهاء الاعتمادات يستثني هويات الوصلات المكتومة ومفاتيح المصادر المربوطة بها حتى انتهاء الكتم، فلا يظهر تنبيه انتهاء لوصلة مكتومة؛ وتعود الاعتمادات للقائمة بانتهاء الكتم.
-- اختبار `integration-erp-silence.test.ts`: رفض الكتم الماضي، قراءة الصحة الحية والمهمة، الرادار قبل الكتم وبعده وعزل الوصلات، وسطر التدقيق.
+### Added
+- The live health read carries `silenced` and `silenced_until` for a silenced link until its time; the signed health-job read keeps the original shape without the two keys (same 9788 limit).
+- The credential-expiry radar excludes silenced link identities and the source keys bound to them until the silence ends, so no expiry alert shows for a silenced link; credentials return to the list when the silence ends.
+- Test `integration-erp-silence.test.ts`: refusing a past silence, live and job health reads, the radar before and after silencing and link isolation, and the audit line.
 
-### أمان
-- لا تغيير في الأبواب ولا في المنح؛ الكتم نفسه بلا تغيير (يتطلب تعديلا وسببا ويرفض الماضي). التغيير قراءة فقط في مخرجات قراءة الصحة وقائمة الرادار.
+### Security
+- No change to doors or grants; silencing itself is unchanged (requires an edit and a reason and refuses the past). The change is read-only in the health-read outputs and the radar list.
