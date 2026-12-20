@@ -5,7 +5,8 @@
     "architecture/generate-diagrams.mjs"
   ],
   "project": [
-    "*.mjs"
+    "*.mjs",
+    "architecture/*.mjs"
   ],
   "workspaces": {
     "../../apps/api": {
