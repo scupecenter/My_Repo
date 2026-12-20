@@ -20,6 +20,7 @@ import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
 import { TaskSourceRules } from './TaskSourceRules';
 import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
+import { SiteMasterColumns } from './SiteMasterColumns';
 import { LoadingSkeleton } from '@/components/States';
 
 type Dlg =
@@ -110,6 +111,10 @@ function StreamPage({ menu }: { menu: StreamMenu }) {
         <h2 className="font-bold">{t('regcols.title')}</h2>
         <ColumnsPicker value={STREAM_PREFIX + menu} onChange={(k) => setSp({ register: k }, { replace: true })} />
         <StreamColumns menu={menu} />
+      </div>
+      {/* The Master column menus (formerly Workflow > Columns) live in this one register editor. */}
+      <div className="card space-y-3 p-4">
+        <SiteMasterColumns />
       </div>
     </section>
   );
