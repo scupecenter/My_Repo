@@ -98,16 +98,16 @@ flowchart TB
 | API | Settings Engine | settings (81 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard |
 | API | Central Notifications | notifications (15): notification-center.service is the 1 writer; channel-registry; escalation; dedupe |
 | API | Report Center | reports (24) + pmo-reports (6) + bi (12) + dashboard (84) + exports (12) + insights |
-| API | AI / Ask | ai (29) + ask (9) + connect-ask (3) + ai-design48 (45) + ai-governance52 + ai-qal22 |
+| API | AI / Ask | ai (30) + ask (9) + connect-ask (3) + ai-design48 (45) + ai-governance52 + ai-qal22 |
 | API | Documents & Media | documents (27), library, media, file-limits |
 | API | Integrations | integrations (20): ERP, GitHub, inbound/outbound, channels |
 | API | Jobs & Automation | jobs (10): in-process timers, hourly policy tick; no Redis/BullMQ on main |
 | API | DB Access | db (9): DbService ratchet baseline 331 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup and the trial gate go through the platform DbDoorService), $queryRaw ratchet baseline 271 files, DbCallService gateway in 5 files |
 | API | Connect Mobile API | connect-mobile (6), push, connect-advanced, connect-ask |
 | Worker | - | Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts) |
-| Database | - | PostgreSQL 16, RLS, definer functions, audit; 237 Prisma models, 35 enums; 996 migrations + 995 numbered db/sql mirrors |
+| Database | - | PostgreSQL 16, RLS, definer functions, audit; 237 Prisma models, 35 enums; 998 migrations + 997 numbered db/sql mirrors |
 | Object Storage | - | Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps |
-| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 1962 paths, 2471 operations, 5.24 MB |
+| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 1963 paths, 2472 operations, 5.27 MB |
 | Shared Contracts Package | - | pmis/packages/contracts: 16 files, src/index.ts 11 KB |
 
 ## Relationships
