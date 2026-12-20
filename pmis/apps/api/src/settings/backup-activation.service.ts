@@ -202,7 +202,7 @@ async function driveApi(token: string, path: string, init: RequestInit = {}): Pr
   });
 }
 /** Real Drive round trip: folder readable, probe file created in it, read back, deleted. */
-export async function testDriveConnection(folderId: string, email: string, privateKeyPem: string): Promise<{ ok: boolean; detail: string }> {
+async function testDriveConnection(folderId: string, email: string, privateKeyPem: string): Promise<{ ok: boolean; detail: string }> {
   try {
     const token = await driveToken(email, privateKeyPem);
     const meta = await driveApi(token, `/drive/v3/files/${encodeURIComponent(folderId)}?fields=id,name,mimeType,capabilities(canAddChildren)`);
