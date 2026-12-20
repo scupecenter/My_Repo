@@ -82,7 +82,11 @@ beforeAll(async () => {
     [`${PREFIX}-P1`, 'Site Hub pin project', 'draft'],
   );
   projectId = proj.rows[0].id as string;
-  await db.query("UPDATE projects SET status = 'active' WHERE id = $1", [projectId]);
+  // Activation contract (12085): the general edit cannot activate, so the
+  // fixture activates through the same flag the activation decision sets.
+  await db.query(`SELECT set_config('app.project_activation', '1', false)`);
+  await db.query("UPDATE projects SET status = 'active', is_active = true WHERE id = $1", [projectId]);
+  await db.query(`SELECT set_config('app.project_activation', '', false)`);
   const site = await makeSite(db, 1, { prefix: PREFIX });
   siteCode = site.code;
   await db.query('UPDATE sites SET project_id = $1 WHERE id = $2', [projectId, site.id]);

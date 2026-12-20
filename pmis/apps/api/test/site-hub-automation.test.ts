@@ -306,7 +306,11 @@ describe('site hub automation guard (doors and database)', () => {
       const kept = await db.query('SELECT status FROM rollout_plans WHERE id = $1', [planId]);
       expect(kept.rows[0].status).toBe('approved');
 
-      await db.query("UPDATE projects SET status = 'active' WHERE id = $1", [projectId]);
+      // Activation contract (12085): the general edit cannot activate, so
+      // the fixture activates through the same flag the activation decision sets.
+      await db.query(`SELECT set_config('app.project_activation', '1', false)`);
+      await db.query("UPDATE projects SET status = 'active', is_active = true WHERE id = $1", [projectId]);
+      await db.query(`SELECT set_config('app.project_activation', '', false)`);
       await db.query(
         `INSERT INTO pmo_stage_gate_decisions
            (gate_key, subject_kind, subject_id, round, decision, decided_by, note)

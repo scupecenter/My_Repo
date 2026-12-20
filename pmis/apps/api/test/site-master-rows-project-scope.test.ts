@@ -34,7 +34,11 @@ const makeProject = async (suffix: string, members: { userId: string; level: str
   // a project is created as a draft; activation is the separate step after it
   const project = (await db.query(
     `INSERT INTO projects (code, name_en, status) VALUES ($1, $1, 'draft') RETURNING id`, [uniq])).rows[0].id as string;
-  await db.query(`UPDATE projects SET status = 'active' WHERE id = $1`, [project]);
+  // Activation contract (12085): the general edit cannot activate, so the
+  // fixture activates through the same flag the activation decision sets.
+  await db.query(`SELECT set_config('app.project_activation', '1', false)`);
+  await db.query(`UPDATE projects SET status = 'active', is_active = true WHERE id = $1`, [project]);
+  await db.query(`SELECT set_config('app.project_activation', '', false)`);
   const portfolio = (await db.query(
     `INSERT INTO pmo_portfolios (code, name_en) VALUES ($1, $1) RETURNING id`, [`${uniq}-PF`])).rows[0].id as string;
   await db.query(`INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2)`, [portfolio, project]);
