@@ -1,3 +1,3 @@
-## 2026-12-02: لوحة المؤشرات: أقسام قابلة للطي
-**إضافة**
-- لوحة المؤشرات: كل بطاقة لها شريط عنوان قابل للطي مع «طيّ الكل» و«فتح الكل»، وتُحفظ الحالة لكل مستخدم؛ وتُطبع الأقسام كلها مفتوحة.
+## 2026-12-02: indicators board: collapsible sections
+**Addition**
+- Indicators board: each card has a collapsible title bar with "Collapse all" and "Expand all", and the state is saved per user; sections all print open.

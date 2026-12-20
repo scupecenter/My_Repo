@@ -12,7 +12,7 @@ Reports exist as separate screens and exports. Users ask for one place to find a
 1. **One shared A4 print layout** (header, logo, table, footer) comes first. Every report, export and print uses it.
 2. **A library of reports** with parameters, grouping and subtotals. Display options: table, cards, grouped, charts. Preview, send now by email and sort sit on top of the library.
 3. **Schedule and delivery log.** A report can be scheduled; every delivery is logged with who, when, format and result. A report shows an "as of" stamp.
-4. **Output menu.** One menu groups the output actions. Arabic labels: عرض، تنزيل، طباعة، إرسال بالبريد.
+4. **Output menu.** One menu groups the output actions. Arabic labels: View, Download, Print, Send by email.
 5. **PDF on the server** uses a headless Chromium (option B), under hard limits: one render at a time, about 30 seconds timeout, a row cap taken from Settings, no network from the renderer, only our own generated HTML, the shared A4 layout, and the same rights and `disable_export` checks as any export. The new dependency and the image size change are recorded in the pull request and in `THIRD_PARTY_NOTICES.md`.
 6. **Settings:** logo and header, allowed formats per role, row limit, hiding a library report, favourites, default recipients per team, and retention of delivery logs.
 7. **Rejected, for good:** a link to an external BI tool and a CSV or JSON feed for BI, public report links, a drag-and-drop report designer, free computed fields, per-recipient copies, definition templates, folders and tags.

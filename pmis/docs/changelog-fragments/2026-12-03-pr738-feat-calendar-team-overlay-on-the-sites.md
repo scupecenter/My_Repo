@@ -1,4 +1,4 @@
-## عرض الفريق على تقويم المواقع
+## Team view on the sites calendar
 
-**إضافة**
-- زر في تقويم المواقع يعرض مهام الفريق بلون لكل شخص، مع «غير مستلمة» للمهام بلا مالك (N-087). ضمن مناطق المستخدم فقط.
+**Added**
+- A button in the sites calendar showing the team's tasks with a colour per person, with "unclaimed" for tasks with no owner (N-087). Within the user's regions only.

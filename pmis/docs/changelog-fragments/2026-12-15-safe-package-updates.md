@@ -1,6 +1,6 @@
-## 2026-12-15: تحديثات حزم آمنة (18 حزمة) — API والويب وأدوات الفحص
-- API (8): `@aws-sdk/client-s3` إلى 3.1190.0، وحزم NestJS الثلاث (`@nestjs/common` و`@nestjs/core` و`@nestjs/platform-express`) إلى 12.7.0، و`@simplewebauthn/server` إلى 14.2.1، و`argon2` إلى 0.45.3، و`@swc/core` إلى 1.16.31، و`tsx` إلى 4.23.16.
-- الويب (8): `i18next` إلى 27.2.13، و`lucide-react` إلى 1.92.0، و`@playwright/test` إلى 1.66.0، و`jsdom` إلى 31.3.0، و`vite` إلى 8.4.4، و`@testing-library/user-event` إلى 14.6.15، و`msw` إلى 3.0.11، و`postcss` إلى 8.5.35.
-- أدوات (2، في API والويب معًا): `eslint` إلى 10.17.0 و`typescript-eslint` إلى 8.76.0.
-- تحديثات minor/patch آمنة فقط، مع إعادة توليد `package-lock.json` في التطبيقين؛ لا ترقية رئيسية كاسرة في هذا الطلب، والترقيات الكاسرة تأتي كل واحدة في حاملتها المستقلة.
-- إصلاح مرافق في إعداد اختبارات الويب فقط: jsdom 31.3 غيّر بنية Blob فصار Vitest لا يقرأ بايتاته عند إنشاء رابط التنزيل، فأضيف بديل بسيط لرابط الكائن في إعداد الاختبارات؛ سلوك المتصفح والإنتاج بلا تغيير.
+## 2026-12-15: Safe package updates (18 packages) — API, web and lint tools
+- API (8): `@aws-sdk/client-s3` to 3.1190.0, the three NestJS packages (`@nestjs/common`, `@nestjs/core` and `@nestjs/platform-express`) to 12.7.0, `@simplewebauthn/server` to 14.2.1, `argon2` to 0.45.3, `@swc/core` to 1.16.31, and `tsx` to 4.23.16.
+- Web (8): `i18next` to 27.2.13, `lucide-react` to 1.92.0, `@playwright/test` to 1.66.0, `jsdom` to 31.3.0, `vite` to 8.4.4, `@testing-library/user-event` to 14.6.15, `msw` to 3.0.11, and `postcss` to 8.5.35.
+- Tools (2, in API and web together): `eslint` to 10.17.0 and `typescript-eslint` to 8.76.0.
+- Safe minor/patch updates only, with `package-lock.json` regenerated in both apps; no breaking major upgrade in this request, and breaking upgrades each come in their own carrier.
+- Accompanying fix in the web test setup only: jsdom 31.3 changed the Blob structure so Vitest could no longer read its bytes when creating the download link, so a simple object-URL stub was added in the test setup; browser and production behaviour are unchanged.

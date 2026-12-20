@@ -1,4 +1,4 @@
-## 2026-12-08: شاشة تغطية الإعدادات تتطلب مدير النظام
-**أمان**
-- مساران في `settings/coverage` (قراءة التغطية وتسجيل الأبواب الخلفية) كانا يقبلان أي مستخدم مسجّل. الآن القراءة تتطلب `admin.settings` عرض، والتسجيل يتطلب `admin.settings` تعديل (مدير النظام أو مفوَّض). غير المدير يُرفض قبل محدّد الطلبات وقبل أي باب قاعدة بيانات.
-- لا صلاحيات ولا مفاتيح ولا أدوار جديدة؛ تشديد فقط.
+## 2026-12-08: The settings-coverage screen requires a System Admin
+**Security**
+- Two routes in `settings/coverage` (reading coverage and registering back doors) accepted any signed-in user. Now reading requires `admin.settings` view, and registering requires `admin.settings` edit (System Admin or delegate). A non-admin is rejected before the request rate limiter and before any database door.
+- No new permissions, keys or roles; tightening only.

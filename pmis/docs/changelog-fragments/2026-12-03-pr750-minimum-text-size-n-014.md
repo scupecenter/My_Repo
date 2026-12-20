@@ -1,4 +1,4 @@
-## حد أدنى لحجم النص
+## Minimum text size
 
-**إضافة**
-- لا يقل حجم النص عن 12 بكسل (N-014). دون تغيير في النصوص.
+**Added**
+- Text size is no less than 12 pixels (N-014). No change to the texts.
