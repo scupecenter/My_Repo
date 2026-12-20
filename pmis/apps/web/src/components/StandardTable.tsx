@@ -31,9 +31,11 @@ export type StdCol<T> = {
   multi?: boolean;
   /** TA-9: the cell is an edit control (input, select, checkbox): not cut to one line, and `text` is its current value for search and export */
   edit?: boolean;
+  /** phone-card role of the column: the card title, a status chip line, or a plain line */
+  card?: 'title' | 'status' | 'line';
 };
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, filteredTotal, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -68,8 +70,10 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   hasMore?: boolean;
   onMore?: () => void;
   loadingMore?: boolean;
-  /** the server total when only a page is loaded */
+  /** the unfiltered total when only a page or a filtered subset is loaded */
   total?: number;
+  /** the filtered count when the screen owns filtering and passes only matching rows */
+  filteredTotal?: number;
   /** content under the toolbar (summaries) */
   children?: ReactNode;
 }) {
@@ -91,7 +95,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       filter={filter}
       search={<SearchBox value={q} onChange={setQ} testid={searchTestId ?? `${testid}-search`} placeholder={t('tstd.search_table')} />}
       extra={extra}
-      count={<TableCount testid={`${testid}-count`} noun={noun} total={total ?? rows.length} filtered={needle ? shown.length : total ?? rows.length} active={!!q.trim()} onClear={() => setQ('')} />}
+      count={<TableCount testid={`${testid}-count`} noun={noun} total={total ?? rows.length} filtered={filteredTotal ?? (needle ? shown.length : total ?? rows.length)} active={!!q.trim()} onClear={() => setQ('')} />}
       primary={primary}
       layout={<LayoutPanel testid={`${testid}-layout`} table={tbl} />}
       columns={<ColumnMenu density={false} api={tbl} label={label} />}
