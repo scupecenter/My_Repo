@@ -7888,7 +7888,7 @@
     },
     "siteHealth": {
       "title": "Site health",
-      "hint": "One colour per site, worst first: the worst colour of the enabled site-health figures in Settings > RAG thresholds (late tasks, open snags, missing documents, SLA breaches).",
+      "hint": "One colour per site, worst first: the worst colour of the enabled site-health figures in Settings > RAG thresholds (late tasks, open snags, missing documents, SLA breaches). Click a site for its four-factor score detail.",
       "filter_hint": "Show only {{band}} sites. Click again to clear.",
       "unscored": "{{n}} not scored",
       "unscored_hint": "Sites with no colour: every site-health figure is off in Settings > RAG thresholds, or nothing colours the site yet.",
@@ -7897,7 +7897,22 @@
       "col_site": "Site",
       "col_health": "Health",
       "none": "No colour",
-      "shown": "Showing {{n}} of {{total}}"
+      "shown": "Showing {{n}} of {{total}}",
+      "col_score": "Score",
+      "excluded": "no data, weight shared",
+      "weight_count": "weight {{w}}, {{n}} items",
+      "factor": {
+        "tasks": "Tasks",
+        "docs": "Documents",
+        "snags": "Snags",
+        "delay": "Delay"
+      },
+      "factor_hint": {
+        "tasks": "Share of task SLA clocks inside the limit: finished on time plus open tasks not past their due date.",
+        "docs": "Share of mandatory document slots of approved tasks that are approved.",
+        "snags": "100 minus 30 per open critical snag, 15 per open major and 5 per other open snag.",
+        "delay": "100 minus 10 per delay-period day in the last 30 days."
+      }
     }
   },
   "docs": {
@@ -15635,7 +15650,9 @@
     "panel_tabs": "Show the tabs (All, Unread, Priority) in the panel",
     "ce_title": "Shared comment engine",
     "ce_note": "Task comments and register record comments are written by one shared code path. Off, the two original paths run exactly as before. Turn it on to use the shared path; nothing a person may see or do changes.",
-    "ce_enabled": "Use the shared comment engine"
+    "ce_enabled": "Use the shared comment engine",
+    "extra_health_chip": "Health score chip",
+    "extra_health_chip_hint": "Shows the site's health score and colour as a small chip beside the site name. Hover for the four factors."
   },
   "scan": {
     "button": "Scan",
@@ -16013,7 +16030,22 @@
     "channels": "Channel",
     "channels_in_app": "In-app",
     "channels_mail": "Mail",
-    "channels_both": "Both"
+    "channels_both": "Both",
+    "deviation_title": "Deviation scope and exception report",
+    "deviation_note": "One explicit project, the exception report link, and the central notification-matrix type. Channels and their sealed credentials live only in the central matrix.",
+    "deviation_project": "Project (id)",
+    "deviation_project_hint": "Project UUID",
+    "deviation_report": "Exception report key",
+    "deviation_type": "Notification type",
+    "deviation_reason": "Reason",
+    "deviation_open_report": "Open the exception report",
+    "deviation_last_test": "Last test: {{status}}",
+    "deviation_save": "Save scope",
+    "deviation_test": "Test alert",
+    "deviation_test_done": "Test alert: {{status}}",
+    "deviation_delete": "Delete rule",
+    "deviation_delete_confirm": "Delete this alert rule? It will never fire again.",
+    "deviation_deleted": "Rule deleted"
   },
   "rel": {
     "today": "today",
@@ -17156,7 +17188,22 @@
     "insights_title": "Report settings insights",
     "setting_key": "Setting",
     "where_used_title": "Where is this setting used",
-    "where_used_total": "{{total}} use(s), {{hidden}} hidden from you"
+    "where_used_total": "{{total}} use(s), {{hidden}} hidden from you",
+    "drill_title": "Drill down",
+    "drill_missing": "This target could not be resolved.",
+    "drill_back": "Back to report",
+    "drill_open": "Open record",
+    "drill_trail": "Trail",
+    "layout_title": "Layout",
+    "layout_note": "Column order and width for this report, saved for you. The print layout is used when the report is printed.",
+    "layout_screen": "Screen layout",
+    "layout_print": "Print layout",
+    "layout_print_separate": "Separate print layout",
+    "layout_width": "Width of {{column}}",
+    "layout_save": "Save layout",
+    "layout_reset": "Reset to default",
+    "layout_saved": "Layout saved.",
+    "layout_reset_done": "Layout reset to default."
   },
   "health": {
     "title": "System health",
@@ -20071,7 +20118,18 @@
     "include_cover": "Include cover page",
     "include_cover_hint": "On by default: each package starts with a cover page.",
     "notify_on_done": "Notify when export is ready",
-    "notify_on_done_hint": "Off by default."
+    "notify_on_done_hint": "Off by default.",
+    "pdf_engine_enabled": "PDF engine active",
+    "pdf_engine_enabled_hint": "On by default. Switch off to stop PDF and picture exports; spreadsheet and document exports keep working.",
+    "pdf_chromium_path": "PDF engine path on the server",
+    "pdf_chromium_path_hint": "Leave empty to auto-detect the usual paths. Enter a standard server location only when Chromium is installed elsewhere (for example /opt/chromium/chrome); no server environment is needed.",
+    "pdf_no_sandbox": "PDF engine without sandbox",
+    "pdf_no_sandbox_hint": "Off by default. Switch on only on a host that runs the system as root.",
+    "pdf_test": "Test PDF engine",
+    "pdf_test_ok": "PDF engine works ({{bytes}} bytes).",
+    "pdf_test_failed": "PDF engine test failed.",
+    "pdf_clear": "Clear PDF engine",
+    "pdf_clear_confirm": "Deactivate the PDF engine, clear the entered path and switch the sandbox back on? The other export rules are kept."
   },
   "gis": {
     "title": "GIS network layer",
@@ -20222,6 +20280,36 @@
     "join_inner": "Matches only",
     "join_add": "Join",
     "join_active": "Joined with {{source}} on {{left}} = {{right}} ({{type}})"
+  },
+  "reportExternal": {
+      "title": "External data sources",
+      "note": "Live readings from external https sources configured in system settings. A deactivated or out-of-scope source is never shown.",
+      "refresh": "Refresh every {{minutes}} minutes",
+      "last_read": "last read {{when}} ({{status}})",
+      "read_now": "Read now",
+      "settings": "Source settings (System Admin)",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "secret_set": "secret stored sealed",
+      "secret_none": "no secret",
+      "last_test": "last test {{status}}",
+      "edit": "Edit",
+      "test": "Test connection",
+      "delete": "Delete",
+      "code": "Code",
+      "name_en": "Name (English)",
+      "name_ar": "Name (Arabic)",
+      "project_id": "Project id (optional)",
+      "region_id": "Region id (optional)",
+      "endpoint": "Https endpoint link",
+      "auth_header": "Auth header",
+      "secret": "Secret (entered once, never shown back)",
+      "refresh_minutes": "Refresh minutes",
+      "reason": "Reason",
+      "clear_secret": "Clear stored secret",
+      "save": "Save source",
+      "new": "New source",
+      "failed": "The source could not be saved, tested or deleted."
   },
   "reportAdvanced": {
     "title": "Advanced: calculated fields, layout, comparison, packs",
@@ -20581,5 +20669,15 @@
     "hub_open_finance": "Open Financial Hub",
     "hub_open_cars": "Open Car Hub",
     "hub_open_assignment": "Open Assignment Hub"
+  },
+  "siteHealthWeights": {
+    "title": "Site health weights",
+    "note": "How much the four factors count in a site's health score. A factor with no data for a site is left out and its weight is shared by the others. The colours use the health index bands above. Own save, reason and audit row; the score is live, so a change applies at once.",
+    "invalid": "Each weight is a whole number from 0 to 100 and at least one must be above 0."
+  },
+  "health_chip": {
+    "title": "Health",
+    "hint": "Health score {{score}} ({{band}})",
+    "label": "Site health score {{score}}, {{band}}"
   }
 }

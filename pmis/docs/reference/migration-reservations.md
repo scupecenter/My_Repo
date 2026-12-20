@@ -367,6 +367,7 @@ historical exceptions so the gate can run on any tree.
 | 9996 | inbound_webhook_api_keys | #4054 (DIRECT-ACT-43: inbound source linked to framework connection, allowed events, body/replay limits, scoped keys) |
 | 99989 | google_meet | #4054 (PLAN14-11: Google Meet real conference creation on the Connect framework, admin activation only) |
 | 10600 | role_responsibilities_one_click_grant | #3926 |
+| 10101 | report_drill_layouts | #3990 (restack onto main 32c390aa7ed8 after #3669; number free on main, row added in carrier so migration 10101 is reserved in the one ledger) |
 | 12310 | permission_comment_recommend_actions | #3926 (positions catalogue, decision 362) |
 | 12311 | positions_catalogue | #3926 (positions catalogue, decision 362) |
 | 9974 | one_click_grant_registry_guard | #3926 (lexical order after the settings registry 9639: declares access_request.one_click_grant on a fresh install) |
@@ -380,6 +381,10 @@ historical exceptions so the gate can run on any tree.
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9491 | pmo_unification_field_registers | #1577 (PMO register unification, Master decision 397, field registers and forms register; renumbered from 12620 on 2026-12-19 because lexicographic order replayed 12620 before 1496_field_forms and the guard silently skipped the linkage columns on a fresh database; 9491 sorts after 1496/9432/9487/9490, before 9496/9506; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
+| 9995 | deviation_alerts | #3990 (DIRECT-ACT-49: explicit project scope, exception-report link, central notification-matrix type, test record and audited delete on alert_rules; no parallel engine) |
+| 10102 | report_external_sources | #3990 (DIRECT-ACT-47: external https data sources for Report Center dashboards; screen settings, sealed secret, connection test, activate/deactivate/delete, scope-checked live read; no parallel engine) |
+| 99975 | report_export_pdf_activation | #3990 (DIRECT-ACT-48: PDF engine activation in the pmo_exports setting — enabled, admin-entered Chromium path, sandbox switch, test and clear from Settings > PMO export; pdf_engine_cfg() is the no-session central reader for the PMO export, the weekly pack and the health check; no server environment; sorts after 9630/9959 and before 9998) |
+
 | 9981 | ai_key_clear_test_audit | this PR (clear a provider key + audit the AI connection test; sorts after 1661/9970 so ai_provider/ai_state exist; extracted from the stacked carriers, stacks not merged) |
 | 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
 
@@ -388,6 +393,9 @@ historical exceptions so the gate can run on any tree.
 | 12413 | pmo_hub_dashboard | #3977 (one PMO dashboard, one tab per hub, live readings) |
 | 9992 | pmo_dashboards_registry_guard | #3977 (registry declarations for the four pmo dashboard settings keys seeded by 10285/10286/12413 and data-reset KEEP classification of pmo_dashboards/pmo_user_prefs, moved out of 12413; 1xxxx replays before 9639 in lexical order; 9984 taken by #4053, 9985 by #4066; renumbered from 9986, ai_cost_ledger in #4059 is the keeper) |
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
+| 0884 | site_health_score | #2476 (site health score detail and weights, the second reading beside the 9999 list colour; mirrors 0884 and 884 byte-identical; catalogue block removed, 9999 owns the card) |
+| 9990 | site_health_weights_registry_guard | #2476 (registry declaration for dashboard.site_health_weights seeded by 0884; 0884 replays before the settings registry 9639 in lexical order; renumbered 2026-12-20 from 9997, rls_policy_roles in #4065 merged on main 16a3ed7f is the keeper; 9991/9996 taken by #4054, 9993 by calendar #3847/#3884, 9994 planned for maps #3453, 9995 by #3990; 9990 sorts after 9639 and defines no function, policy or table, so the 9997 policy sweep and 9998 definer patch stay final) |
+| 12611 | pmo_unification_issues | #3031 (PMO register unification, Master decision 397, issues register) |
 | 12610 | pmo_unification_risks_change | #3032 (PMO register unification decision 397, items 13+15 risks and change control) |
 | 12313 | daily_plan_photo_read_doors | #4065 (Strix: Daily Plan photo read doors doc_dp_photo_owner/doc_dp_photo_row_ids owned by sham_definer; renumbered from 12311 on the TEST2 item 10 restack because 12311 is positions_catalogue on main) |
 | 12315 | identity_rls | #4065 (TEST2-20261218-55: the ten identity/assignment tables enable and force RLS with named-role policies; renumbered 2026-12-19 from 12312, trust_core keeper in #1536, after 12313 daily_plan_photo_read_doors here and 12314 esign_envelope_lifecycle in #3901; still sorts before the 8853 role rename whose OID-preserving rename carries the policies to the sham_* spellings) |
