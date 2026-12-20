@@ -1,6 +1,6 @@
 # Project Master Rebuild — Decision Log
 
-Status (checked against main 2026-12-04): historical decision log from the rebuild from the Excel workbook. It makes no build claim; the code is the current truth.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 ## References
 - Master: the Master sheet in `GSDN_Master_Rebuilt.xlsx` (copied literally: form, division, colours, font, merging, freezing, filter).

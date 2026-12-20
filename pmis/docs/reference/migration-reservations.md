@@ -363,6 +363,8 @@ historical exceptions so the gate can run on any tree.
 | 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
+| 9981 | fk_leading_indexes | #4060 (SKILLS-FIX-20261218-07/08: 42 FK leading indexes + 3 schema-declared columns no migration created; 9980 name_text_sweep is in #3905) |
+| 9990 | test2_transport_activation_pmo14 | #4060 (TEST2-20261218-28/29/31; renumbered from 9982 on union with main, 9982 is ui_brand_carbon keeper) |
 | 9991 | integration_framework | #4054 (renumbered from 9981; keeper is ai_key_clear_test_audit in #4057) |
 | 9996 | inbound_webhook_api_keys | #4054 (DIRECT-ACT-43: inbound source linked to framework connection, allowed events, body/replay limits, scoped keys) |
 | 99989 | google_meet | #4054 (PLAN14-11: Google Meet real conference creation on the Connect framework, admin activation only) |
