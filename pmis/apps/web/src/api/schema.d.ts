@@ -1188,6 +1188,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exports/drill/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drill down from a report row to its record (0.15.9908)
+         * @description 0.15.9908. Resolves the target and re-checks the caller's grants on open (the module view grant and the region). A target the caller may no longer read is 403; a kind whose backing content has not landed is 404 with the dependency named. The trail is the live ancestry; each step is a drill-down of its own.
+         */
+        get: operations["drillDown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/layouts/by-key/{report_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's saved layout for a report (0.15.9908)
+         * @description 0.15.9908. The layout, or null when none is saved. The key travels URL-encoded.
+         */
+        get: operations["getReportLayout"];
+        /**
+         * Save the caller's layout for a report (0.15.9908)
+         * @description 0.15.9908. Columns in order with a width each (40 to 600); print_columns is the separate print layout, or null for print-like-screen.
+         */
+        put: operations["saveReportLayout"];
+        post?: never;
+        /**
+         * Delete the caller's layout for a report (0.15.9908)
+         * @description 0.15.9908. Back to the screen default.
+         */
+        delete: operations["deleteReportLayout"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/external-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * External data sources of the Report Center (10102)
+         * @description DIRECT-ACT-47 (migration 10102): external data sources for the Report Center dashboards; the sealed secret is never returned.
+         */
+        get: operations["listReportExternalSources"];
+        /**
+         * Create or update one external report source from the screen (10102)
+         * @description DIRECT-ACT-47 (migration 10102): external data sources for the Report Center dashboards; the sealed secret is never returned.
+         */
+        put: operations["saveReportExternalSource"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/external-sources/visible": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Enabled external sources inside the caller scope (10102)
+         * @description DIRECT-ACT-47 (migration 10102): external data sources for the Report Center dashboards; the sealed secret is never returned.
+         */
+        get: operations["listVisibleReportExternalSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/external-sources/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Test one external source connection (10102)
+         * @description DIRECT-ACT-47 (migration 10102): external data sources for the Report Center dashboards; the sealed secret is never returned.
+         */
+        post: operations["testReportExternalSource"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/external-sources/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live-read one external source for the dashboard (10102)
+         * @description DIRECT-ACT-47 (migration 10102): external data sources for the Report Center dashboards; the sealed secret is never returned.
+         */
+        get: operations["readReportExternalSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/external-sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delete one external source with its sealed secret (10102)
+         * @description DIRECT-ACT-47 (migration 10102): external data sources for the Report Center dashboards; the sealed secret is never returned.
+         */
+        delete: operations["deleteReportExternalSource"];
+        get?: never;
+        put?: never;
+        post?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports/calendar/settings": {
         parameters: {
             query?: never;
@@ -14589,6 +14741,46 @@ export interface paths {
         get: operations["getAlertRuleDryRun"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/alert-rules/{id}/deviation-scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deviation scope, exception link and matrix type of one rule (9995)
+         * @description DIRECT-ACT-49 (migration 9995): System Admin. Explicit project scope, exception-report key/link, central notification-matrix type and last test outcome.
+         */
+        get: operations["getDeviationAlertScope"];
+        put: operations["saveDeviationAlertScope"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/alert-rules/{id}/test-alert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Send one test deviation alert through the central matrix (9995)
+         * @description DIRECT-ACT-49 (migration 9995): System Admin, reason. Routes only through the central notification matrix to the requesting admin and records ok/blocked
+         */
+        get?: never;
+        put?: never;
+        post: operations["testDeviationAlert"];
         delete?: never;
         options?: never;
         head?: never;
@@ -42000,6 +42192,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/pmo-exports/pdf-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the PDF engine activation before saving it (DIRECT-ACT-48, migration 99975)
+         * @description 0.15.99975. System Admin, or a delegation of `settings` edit for all regions. Renders one small test page through the same PDF engine and config (the saved `pmo_exports` settings, or the draft `pdf_engine_enabled` / `pdf_chromium_path` / `pdf_no_sandbox` sent with the test) and answers `ok` with the byte count, or `ok: false` with the reason. Saves nothing, returns no file and no path. The engine needs no server environment: an empty path auto-detects the usual server paths.
+         */
+        post: operations["testPmoPdfEngine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/pmo-exports/pdf-engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Clear the PDF engine activation (reason, If-Match, audited)
+         * @description 0.15.99975. Deactivates the PDF engine, clears the admin-entered Chromium path and switches the sandbox back on, through the same audited `admin_save_pmo_export_settings` door. The other export rules are kept exactly as they are.
+         */
+        delete: operations["clearPmoPdfEngine"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/exports/site-package": {
         parameters: {
             query?: never;
@@ -44254,6 +44486,54 @@ export interface components {
             };
         } & {
             [key: string]: unknown;
+        };
+        DrillTrailStep: {
+            label: string;
+            path: string;
+        };
+        DrillDownResult: {
+            kind: string;
+            id: string;
+            /** @description The record page, or the drill-down itself for a PMO target with no record page. */
+            path: string;
+            title: string;
+            summary: string;
+            trail: components["schemas"]["DrillTrailStep"][];
+            /** @description PLAN14-07: the one source, definition and authority stamped on the drill-down; grants were re-checked on open, so an excluded record is refused and never leaks here. */
+            provenance: {
+                /** @description The resolving source, report_drill_resolve. */
+                source: string;
+                /** @description The drill-down definition version (migration 10101). */
+                definition_version: number;
+                /** @description The authority re-checked on open: the reports module view grant and the register/site region. */
+                authority: string;
+                /** Format: date-time */
+                generated_at: string;
+            };
+        };
+        ReportLayoutColumn: {
+            code: string;
+            width: number;
+        };
+        ReportLayoutInput: {
+            columns: components["schemas"]["ReportLayoutColumn"][];
+            /** @description The separate print layout, or null for print-like-screen. */
+            print_columns?: components["schemas"]["ReportLayoutColumn"][] | null;
+        };
+        ReportLayoutResult: {
+            /** @description The saved layout, or null when none is saved (or after delete). */
+            layout: components["schemas"]["ReportLayoutInput"] | null;
+            /** @description PLAN14-07: the saved layout version from the one stored row; null when none is saved. */
+            version: number | null;
+            /**
+             * Format: date-time
+             * @description When the layout was saved; null when none is saved.
+             */
+            saved_at: string | null;
+            /** @description The source that saved the layout; null when none is saved. */
+            source: string | null;
+            /** @description The layout definition version (migration 10101); null when none is saved. */
+            definition_version: number | null;
         };
         ReportDesign: {
             /** Format: uuid */
@@ -66990,6 +67270,9 @@ export interface components {
             bulk_max_sites: number;
             include_cover: boolean;
             notify_on_done: boolean;
+            pdf_engine_enabled: boolean;
+            pdf_chromium_path: string | null;
+            pdf_no_sandbox: boolean;
             /** Format: date-time */
             updated_at: string | null;
             updated_by: components["schemas"]["UserRef"] | null;
@@ -67005,6 +67288,22 @@ export interface components {
             bulk_max_sites: number;
             include_cover: boolean;
             notify_on_done: boolean;
+            pdf_engine_enabled?: boolean;
+            pdf_chromium_path?: string | null;
+            pdf_no_sandbox?: boolean;
+        };
+        PmoPdfEngineTestInput: {
+            pdf_engine_enabled?: boolean;
+            pdf_chromium_path?: string | null;
+            pdf_no_sandbox?: boolean;
+        };
+        PmoPdfEngineTestResult: {
+            ok: boolean;
+            bytes?: number;
+            detail?: string;
+        };
+        PmoPdfEngineClearInput: {
+            reason: string;
         };
         PmoSitePackageRequest: {
             /** Format: uuid */
@@ -76390,6 +76689,283 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "application/json": components["schemas"]["ReportsDesignerSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsDesignerSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    drillDown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resolved target. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillDownResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getReportLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The layout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLayoutResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveReportLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportLayoutInput"];
+            };
+        };
+        responses: {
+            /** @description The saved layout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLayoutResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteReportLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The layout after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLayoutResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listReportExternalSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source answer, secret-free. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveReportExternalSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            /** @description The source answer, secret-free. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listVisibleReportExternalSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source answer, secret-free. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    testReportExternalSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            /** @description The source answer, secret-free. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    readReportExternalSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source answer, secret-free. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteReportExternalSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            /** @description The source answer, secret-free. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getReportLayoutDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportKey: string;
                 "application/json": components["schemas"]["ReportDesignInput"];
             };
         };
@@ -97896,6 +98472,101 @@ export interface operations {
                             period_key: string;
                             target: string;
                         }[];
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getDeviationAlertScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveDeviationAlertScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    project_id: string | null;
+                    exception_report_key?: string;
+                    notification_type?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved scope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testDeviationAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The recorded test outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
                     };
                 };
             };
@@ -145931,6 +146602,66 @@ export interface operations {
         };
         responses: {
             /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoExportSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testPmoPdfEngine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PmoPdfEngineTestInput"];
+            };
+        };
+        responses: {
+            /** @description The test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPdfEngineTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    clearPmoPdfEngine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoPdfEngineClearInput"];
+            };
+        };
+        responses: {
+            /** @description Cleared. */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];

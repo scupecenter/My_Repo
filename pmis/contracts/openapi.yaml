@@ -9,6 +9,7 @@ info:
     - 0.15.12433 (2026-12-19): scheduled archiving outlet (migration 12433, mirror `db/sql/12433_archive_scheduled_run.sql`). Additive. `ArchivePolicy` and `ArchivePolicySave` gain `schedule_enabled` and `schedule_hour`; an enabled, scheduled policy runs once a day at or after its hour from the existing backup scheduler tick through the same archiving core, floors, legal hold and batches as the manual run, with the outcome in `last_run` and the system log. `ArchiveRunResult` gains `trigger` and `ok`. Migration reservations for 12322 and 12422 recorded.
     - 0.15.12430 (2026-12-19): archiving/retention policies (migration 12430, mirror `db/sql/12430_archive_retention.sql`). Additive. `GET /settings/backup/archiving`, `PUT /settings/backup/archiving/{domain}`, `POST /settings/backup/archiving/{domain}/test` (dry run), `POST /settings/backup/archiving/{domain}/run`, `POST /settings/backup/archiving/{domain}/reset` for domains notifications, mail and audit; admin.settings, reason, If-Match and audit on writes; a legal hold stops every run; the audit domain is archive-only here. Schemas `ArchivePolicy`, `ArchivePolicySave`, `ArchiveDryRun`, `ArchiveRunResult`.
     - 0.15.12422 (2026-12-19): backup/storage activation contract (migrations 12322 storage S3 settings and 12422 backup activation, mirrors `db/sql/12322_storage_s3_settings.sql` and `db/sql/12422_backup_activation.sql`). Additive. The ten Settings routes are now in the contract: `GET /settings/backup`, `GET`/`PUT /settings/backup/activation`, `POST /settings/backup/activation/test`, `POST /settings/backup/activation/run`, `POST /settings/backup/restore/test`, `POST /settings/backup/restore/run`, `GET`/`PUT /settings/storage`, `POST /settings/storage/test`, with schemas `BackupSettings`, `BackupActivation`, `BackupActivationSave`, `BackupActivationTest`, `BackupConnectionTest`, `ScratchDatabaseCapability`, `BackupRunResult`, `RestoreTestResult`, `RestoreRunResult`, `StorageSettings`, `StorageSettingsSave`, `StorageSettingsTest`, `ConnectionTestResult`, `ReasonInput`, `BackupJobRun` and `SettingsActor`. Secrets are sealed and write-only, never returned. `BackupSettings.base.last_success` is the one unified last-successful-backup source (`backup_last_success()`: the newest of the server scripts' backup and a successful Settings activation backup, named by `source`), shared with the sales-readiness status and the `backup_missing` alert; the data-reset precondition stays on the server-scripts row alone. The backup/restore tests report the scratch-database capability (`CREATEDB`, granted by the installer) read-only, and the restore drill restores into an isolated scratch database that is counted and dropped, never the live database.
+    - 0.15.9908 (2026-12-12, R1-4): drill-down and per-user report layouts (migration 10101, mirror `db/sql/10101_report_drill_layouts.sql`). Additive. `GET /exports/drill/{kind}/{id}` resolves a report row target to {kind, id, path, title, summary, trail} and re-checks the caller's grants on open (the module view grant and the region); a target the caller may no longer read is refused, never leaked. Kinds: a register key (a current register record), `site`, `portfolio`, `programme`, `project` (the PMO hierarchy, only when their tables have landed), `risk` (the `risks` register when it exists, else `pmo_risks`) and `cost` (the `cost_items` register when it exists, else `pmo_cost_items`); a kind whose backing content has not landed answers 404 with the dependency named. The trail is the live ancestry (register -> record, site -> project -> portfolio), each step a drill-down of its own. `GET`/`PUT`/`DELETE /exports/layouts/by-key/{report_key}` keep the caller's layout for a report (`view:<screen>:<id>`, `src_<register>`, `pack:<name>`, `pmo_<family>`): {columns: [{code, width 40..600}] in order, print_columns: [...] or null for print-like-screen} — the order is the array order (no drag-and-drop; the panel orders with buttons, so every ordering has a keyboard alternative), and the print columns are the separate print/A4 layout. Layouts are per-user view state, KEEP in the data reset like saved views. No permission key, role or grant change beyond the new table and functions.
     - 0.15.99989 (2026-12-19): Google Meet connector (migration 99989, mirror `db/sql/99989_google_meet.sql`). Additive, off by default. Kind `google_meet` joins GET/PUT /settings/integrations/external (config client_id, calendar_id, organizer_email, timezone, send_updates; sealed secret envelope {client_secret, refresh_token}, never returned; enabling names every missing field). POST /settings/integrations/external/google-meet/test-connection records the test; POST .../google-meet/meetings/{id}/create|update|cancel creates a real Meet conference through Google Calendar API conferenceData (hangoutsMeet) and writes provider/join_url on the Connect meeting, or records failed with no link; GET .../google-meet/meetings/{id} reads the link. Tables google_meet_meeting_links, google_meet_connection_tests; guarded, forced RLS, data-reset KEEP.
     - 0.15.9984 (2026-12-19): PDF reading for the AI document reader (migrations 9733 + 9984 late binding, mirrors `db/sql/9733_ai_doc_pdf_feature.sql` and `db/sql/9984_ai_doc_pdf_late_binding.sql`; specs `docs/spec/ai-foundation.md` and `docs/spec/ai-answer-citations.md`). `POST /ai/doc-reading` also takes `application/pdf` (same 10 MB cap, `content_base64` up to 14,000,000 characters): up to 50 pages, pages with text sent as text and scanned pages as images through the same vision path, and the answer cites file and page. New switch `doc_pdf` in `ai.config.features` (default off; works only with `doc_reading` on and the mode not off). 9733 widens the feature lists and 9984 re-applies the union after the later definers (9735/9937/9970) so a fresh install keeps `doc_pdf`; no table, grant or permission change. Every call is an `ai_calls` row with feature `doc_pdf`.
     - 0.15.12413 (2026-12-19, PMO cycle dashboard): one PMO dashboard with a tab per hub on `GET /pmo/dashboards/hubs` (`PmoHubDashboard`, migration 12413): Financial Hub, Car Dispatcher Hub and requests/assignment letters, every card a live reading of the funding tables and the car_dispatcher/financial_advances registers, each card linking to its filtered list. No hand-written numbers; advance amounts follow the register visibility rule.
@@ -20871,6 +20872,172 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/alert-rules/{id}/deviation-scope:
+    get:
+      tags: [settings]
+      operationId: getDeviationAlertScope
+      summary: Deviation scope, exception link and matrix type of one rule (9995)
+      description: |
+        DIRECT-ACT-49 (migration 9995): System Admin. Explicit project scope, exception-report key/link, central notification-matrix type and last test outcome. No channel secret is ever returned.
+      x-db-path: deviation_alert_scope_json
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The scope., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [settings]
+      operationId: saveDeviationAlertScope
+      summary: Save the explicit project scope of a deviation rule (9995)
+      description: |
+        DIRECT-ACT-49 (migration 9995): System Admin, reason, audited. A deviation kind needs one explicit existing project; the link becomes the exception report for that project.
+      x-db-path: deviation_alert_settings_save
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [project_id, reason]
+              properties:
+                project_id: { type: [string, 'null'], format: uuid }
+                exception_report_key: { type: string }
+                notification_type: { type: string }
+                reason: { type: string }
+      responses:
+        '200': { description: The saved scope., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/alert-rules/{id}/test-alert:
+    post:
+      tags: [settings]
+      operationId: testDeviationAlert
+      summary: Send one test deviation alert through the central matrix (9995)
+      description: |
+        DIRECT-ACT-49 (migration 9995): System Admin, reason. Routes only through the central notification matrix to the requesting admin and records ok/blocked/failed without any secret.
+      x-db-path: deviation_alert_test_record
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+      responses:
+        '200': { description: The recorded test outcome., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /exports/external-sources:
+    get:
+      tags: [exports]
+      operationId: listReportExternalSources
+      summary: External data sources of the Report Center (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): System Admin. Every configured external https source with its explicit project/region scope, activation state and last test/read outcome. The sealed secret is never returned, only whether one is stored.
+      x-db-path: report_external_sources_json
+      responses:
+        '200': { description: The sources., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [exports]
+      operationId: saveReportExternalSource
+      summary: Create or update one external report source from the screen (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): System Admin, reason, audited. Scope, https endpoint link, sealed secret (entered once, never shown back), refresh cadence and activate/deactivate are all screen data; no server environment and no extra code after entry.
+      x-db-path: report_external_source_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name_en, endpoint_url, reason]
+              properties:
+                id: { type: [string, 'null'], format: uuid }
+                code: { type: string }
+                name_en: { type: string }
+                name_ar: { type: string }
+                project_id: { type: [string, 'null'], format: uuid }
+                region_id: { type: [integer, 'null'] }
+                endpoint_url: { type: string }
+                auth_header: { type: string }
+                secret: { type: string, writeOnly: true }
+                clear_secret: { type: boolean }
+                enabled: { type: boolean }
+                refresh_minutes: { type: integer, minimum: 1, maximum: 1440 }
+                reason: { type: string }
+      responses:
+        '200': { description: 'The saved source, secret-free.', content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /exports/external-sources/visible:
+    get:
+      tags: [exports]
+      operationId: listVisibleReportExternalSources
+      summary: Enabled external sources inside the caller scope (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): reports viewers. Enabled sources inside the caller reports regions only; a deactivated or out-of-scope source is never listed.
+      x-db-path: report_external_sources_visible_json
+      responses:
+        '200': { description: The visible sources., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /exports/external-sources/{id}/test:
+    post:
+      tags: [exports]
+      operationId: testReportExternalSource
+      summary: Test one external source connection (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): System Admin, reason. One pinned-https live read with the sealed secret in memory only; ok/blocked/failed is recorded without any secret.
+      x-db-path: report_external_source_test_record
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+      responses:
+        '200': { description: The recorded test outcome., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /exports/external-sources/{id}/read:
+    get:
+      tags: [exports]
+      operationId: readReportExternalSource
+      summary: Live-read one external source for the dashboard (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): reports viewers, scope-checked in the database. A deactivated source answers blocked; an out-of-scope source answers not found. The sealed secret never appears in the answer.
+      x-db-path: report_external_source_for_read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The live reading with its as-of stamp., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /exports/external-sources/{id}:
+    delete:
+      tags: [exports]
+      operationId: deleteReportExternalSource
+      summary: Delete one external source with its sealed secret (10102)
+      description: |
+        DIRECT-ACT-47 (migration 10102): System Admin, reason, audited. The row and its sealed secret are wiped together.
+      x-db-path: report_external_source_delete
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+      responses:
+        '200': { description: The deleted source., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /settings/alert-rules/{id}/dry-run:
     get:
       tags: [settings]
@@ -21003,6 +21170,24 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/alert-rules/{id}:
+    delete:
+      tags: [settings]
+      operationId: deleteAlertRule
+      summary: Delete an alert rule, audited (9995)
+      description: |
+        DIRECT-ACT-49 (migration 9995): System Admin, reason, audited. A deleted rule never fires.
+      x-db-path: deviation_alert_delete
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+      responses:
+        '200': { description: Deleted., content: { application/json: { schema: { type: object } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [settings]
       operationId: updateAlertRule
@@ -60502,6 +60687,55 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/pmo-exports/pdf-test:
+    post:
+      tags: [settings]
+      operationId: testPmoPdfEngine
+      summary: Test the PDF engine activation before saving it (DIRECT-ACT-48, migration 99975)
+      description: |
+        0.15.99975. System Admin, or a delegation of `settings` edit for all regions. Renders one small test page through the same PDF engine and config (the saved `pmo_exports` settings, or the draft `pdf_engine_enabled` / `pdf_chromium_path` / `pdf_no_sandbox` sent with the test) and answers `ok` with the byte count, or `ok: false` with the reason. Saves nothing, returns no file and no path. The engine needs no server environment: an empty path auto-detects the usual server paths.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoPdfEngineTestInput'}
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPdfEngineTestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/pmo-exports/pdf-engine:
+    delete:
+      tags: [settings]
+      operationId: clearPmoPdfEngine
+      summary: Clear the PDF engine activation (reason, If-Match, audited)
+      description: |
+        0.15.99975. Deactivates the PDF engine, clears the admin-entered Chromium path and switches the sandbox back on, through the same audited `admin_save_pmo_export_settings` door. The other export rules are kept exactly as they are.
+      x-db-path: admin_save_pmo_export_settings
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoPdfEngineClearInput'}
+      responses:
+        '200':
+          description: Cleared.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoExportSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /pmo/exports/site-package:
     post:
       tags: [exports]
@@ -61457,6 +61691,75 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /exports/drill/{kind}/{id}:
+    get:
+      tags: [exports]
+      operationId: drillDown
+      summary: Drill down from a report row to its record (0.15.9908)
+      description: 0.15.9908. Resolves the target and re-checks the caller's grants on open (the module view grant and the region). A target the caller may no longer read is 403; a kind whose backing content has not landed is 404 with the dependency named. The trail is the live ancestry; each step is a drill-down of its own.
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string }, description: 'A register key, site, portfolio, programme, project, risk or cost.' }
+        - { name: id, in: path, required: true, schema: { type: string }, description: 'The record or entity id.' }
+      responses:
+        '200':
+          description: The resolved target.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DrillDownResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /exports/layouts/by-key/{report_key}:
+    get:
+      tags: [exports]
+      operationId: getReportLayout
+      summary: The caller's saved layout for a report (0.15.9908)
+      description: 0.15.9908. The layout, or null when none is saved. The key travels URL-encoded.
+      parameters:
+        - { name: report_key, in: path, required: true, schema: { type: string }, description: 'A report key, such as view:<screen>:<id> or src_<register>.' }
+      responses:
+        '200':
+          description: The layout.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLayoutResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [exports]
+      operationId: saveReportLayout
+      summary: Save the caller's layout for a report (0.15.9908)
+      description: 0.15.9908. Columns in order with a width each (40 to 600); print_columns is the separate print layout, or null for print-like-screen.
+      parameters:
+        - { name: report_key, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportLayoutInput'}
+      responses:
+        '200':
+          description: The saved layout.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLayoutResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [exports]
+      operationId: deleteReportLayout
+      summary: Delete the caller's layout for a report (0.15.9908)
+      description: 0.15.9908. Back to the default layout.
+      parameters:
+        - { name: report_key, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLayoutResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/dashboards/hubs/settings:
     get:
       operationId: getPmoHubDashboardSettings
@@ -62265,6 +62568,58 @@ components:
       properties:
         url: { type: string }
         expires_at: { type: string, format: date-time }
+    DrillTrailStep:
+      type: object
+      required: [label, path]
+      properties:
+        label: { type: string }
+        path: { type: string }
+    DrillDownResult:
+      type: object
+      required: [kind, id, path, title, summary, trail, provenance]
+      properties:
+        kind: { type: string }
+        id: { type: string }
+        path: { type: string, description: 'The record page, or the drill-down itself for a PMO target with no record page.' }
+        title: { type: string }
+        summary: { type: string }
+        trail: { type: array, items: { $ref: '#/components/schemas/DrillTrailStep' } }
+        provenance:
+          type: object
+          description: 'PLAN14-07: the one source, definition and authority stamped on the drill-down; grants were re-checked on open, so an excluded record is refused and never leaks here.'
+          required: [source, definition_version, authority, generated_at]
+          properties:
+            source: { type: string, description: 'The resolving source, report_drill_resolve.' }
+            definition_version: { type: integer, description: 'The drill-down definition version (migration 10101).' }
+            authority: { type: string, description: 'The authority re-checked on open: the reports module view grant and the register/site region.' }
+            generated_at: { type: string, format: date-time }
+    ReportLayoutColumn:
+      type: object
+      additionalProperties: false
+      required: [code, width]
+      properties:
+        code: { type: string, maxLength: 80 }
+        width: { type: integer, minimum: 40, maximum: 600 }
+    ReportLayoutInput:
+      type: object
+      additionalProperties: false
+      required: [columns]
+      properties:
+        columns: { type: array, maxItems: 400, items: { $ref: '#/components/schemas/ReportLayoutColumn' } }
+        print_columns: { type: [array, 'null'], maxItems: 400, items: { $ref: '#/components/schemas/ReportLayoutColumn' }, description: 'The separate print layout, or null for print-like-screen.' }
+    ReportLayoutResult:
+      type: object
+      required: [layout, version, saved_at, source, definition_version]
+      properties:
+        layout:
+          description: 'The saved layout, or null when none is saved (or after delete).'
+          oneOf:
+            - { $ref: '#/components/schemas/ReportLayoutInput' }
+            - { type: 'null' }
+        version: { type: [integer, 'null'], description: 'PLAN14-07: the saved layout version from the one stored row; null when none is saved.' }
+        saved_at: { type: [string, 'null'], format: date-time, description: 'When the layout was saved; null when none is saved.' }
+        source: { type: [string, 'null'], description: 'The source that saved the layout; null when none is saved.' }
+        definition_version: { type: [integer, 'null'], description: 'The layout definition version (migration 10101); null when none is saved.' }
     PmoHubTabSettings:
       type: object
       required: [enabled, positions]
@@ -87808,7 +88163,7 @@ components:
       enum: [pdf, xlsx, docx, png]
     PmoExportSettings:
       type: object
-      required: [default_format, pdf_orientation, site_row_cap, bulk_max_sites, include_cover, notify_on_done, updated_at, updated_by, version, can_edit]
+      required: [default_format, pdf_orientation, site_row_cap, bulk_max_sites, include_cover, notify_on_done, pdf_engine_enabled, pdf_chromium_path, pdf_no_sandbox, updated_at, updated_by, version, can_edit]
       properties:
         default_format: {$ref: '#/components/schemas/PmoExportFormat'}
         pdf_orientation: {type: string, enum: [portrait, landscape]}
@@ -87816,6 +88171,9 @@ components:
         bulk_max_sites: {type: integer, minimum: 1, maximum: 200}
         include_cover: {type: boolean}
         notify_on_done: {type: boolean}
+        pdf_engine_enabled: {type: boolean}
+        pdf_chromium_path: {type: [string, 'null'], maxLength: 300}
+        pdf_no_sandbox: {type: boolean}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
         version: {type: integer, minimum: 0}
@@ -87832,6 +88190,29 @@ components:
         bulk_max_sites: {type: integer, minimum: 1, maximum: 200}
         include_cover: {type: boolean}
         notify_on_done: {type: boolean}
+        pdf_engine_enabled: {type: boolean}
+        pdf_chromium_path: {type: [string, 'null'], maxLength: 300}
+        pdf_no_sandbox: {type: boolean}
+    PmoPdfEngineTestInput:
+      type: object
+      additionalProperties: false
+      properties:
+        pdf_engine_enabled: {type: boolean}
+        pdf_chromium_path: {type: [string, 'null'], maxLength: 300}
+        pdf_no_sandbox: {type: boolean}
+    PmoPdfEngineTestResult:
+      type: object
+      required: [ok]
+      properties:
+        ok: {type: boolean}
+        bytes: {type: integer, minimum: 0}
+        detail: {type: string}
+    PmoPdfEngineClearInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
     PmoSitePackageRequest:
       type: object
       required: [site_id]
