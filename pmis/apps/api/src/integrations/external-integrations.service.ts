@@ -3,7 +3,9 @@ import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
-import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { parseEncKey } from '../common/totp';
+import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
+import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
@@ -11,29 +13,27 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, type ResolvedWebhookUrl } from './outbound.service';
+import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
 
 type Json = Record<string, unknown>;
-const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'google_meet'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
 const configSchema = z.object({
   base_url: httpsUrl.optional(),
-  provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
-  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
-  system_name: z.string().trim().min(1).max(120).optional(),
-  company_code: z.string().trim().min(1).max(60).optional(),
-  issuer: z.string().trim().min(1).max(200).optional(),
-  direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
-  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
-  sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
-  push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  test_path: z.string().trim().regex(/^\/[A-Za-z0-9/_?=&.-]{0,300}$/).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
+  // Google Meet (99989): ids are data, client_secret/refresh_token live in the sealed envelope.
+  client_id: z.string().trim().min(1).max(300).optional(),
+  calendar_id: z.string().trim().min(1).max(320).optional(),
+  organizer_email: z.string().trim().email().max(320).optional(),
+  send_updates: z.enum(['all', 'externalOnly', 'none']).optional(),
+  timezone: z.string().trim().min(1).max(80).optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
-  notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
-  message_format: z.enum(['card', 'text']).optional(),
+  ...adoptedConfigShape,
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -164,6 +164,20 @@ export class ExternalIntegrationsService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
+  /**
+   * Release publish transport (9991): pinned https only — the target was
+   * resolved once and every address validated public, redirects are never
+   * followed, so the sealed secret cannot be steered to a private/internal
+   * host by a second DNS answer (SSRF/DNS rebinding). Tests stub this seam.
+   */
+  private releaseTransport: (target: ResolvedWebhookUrl, secret: string, body: string) => Promise<number> =
+    (target, secret, body) => requestPinnedHttps(target, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
+      body,
+      timeoutMs: 10_000,
+    });
+
   private encKey(): Buffer {
     const k = parseEncKey(this.config.totpEncKey);
     if (!k) throw new ProblemException(500, 'internal_error', { detail: 'The integration secret key is not configured.' });
@@ -231,7 +245,7 @@ export class ExternalIntegrationsService {
     let secret: string | null = null;
     if (typeof r.secret_enc === 'string' && r.secret_enc) {
       try {
-        secret = decryptSecret(this.encKey(), `ext:${kind}`, r.secret_enc).toString('utf8');
+        secret = makeVault(this.config.fileEnc, this.encKey()).decrypt(kind, r.secret_enc); // 9991 vault; legacy v1 readable
       } catch {
         throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
       }
@@ -256,7 +270,40 @@ export class ExternalIntegrationsService {
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
-    const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
+    // Google Meet secret is an envelope {client_secret, refresh_token}: a partial rotation
+    // merges over the stored envelope; enabling names every missing field (99989).
+    let secretToStore = b.secret;
+    if (kind === 'google_meet' && (b.secret || b.enabled)) {
+      const existing = await this.setting('google_meet');
+      const existingEnv = existing.secret ? this.secretEnvelope(existing.secret) : {};
+      let env: Json = b.clear_secret && !b.secret ? {} : existingEnv;
+      if (b.secret) {
+        let incoming: Json;
+        try { incoming = this.secretEnvelope(b.secret); } catch {
+          throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The Google Meet secret must be a JSON envelope.' }]);
+        }
+        env = {};
+        for (const k of ['client_secret', 'refresh_token'] as const) {
+          const stored = existingEnv[k];
+          if (typeof stored === 'string' && stored) env[k] = stored;
+          if (k in incoming) {
+            const v = incoming[k];
+            if (typeof v === 'string' && v) env[k] = v; else delete env[k];
+          }
+        }
+        secretToStore = JSON.stringify(env);
+      }
+      if (b.enabled) {
+        const missing = googleMeetMissing(b.config as Json, env);
+        if (missing.length) {
+          throw problems.validation(missing.map((m) => ({
+            path: m === 'client_secret' || m === 'refresh_token' ? `/secret/${m}` : `/config/${m}`,
+            code: 'invalid', message: `${m} is required to enable Google Meet.`,
+          })));
+        }
+      }
+    }
+    const enc = secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
   }
@@ -689,7 +736,177 @@ export class ExternalIntegrationsService {
     return this.doorJob(Prisma.sql`SELECT teams_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'teams_inbound');
   }
 
+
+  // ---- Google Meet (migration 99989): real conference creation, admin-activated ----
+  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}):
+    Promise<{ status: number; ok: boolean; json: () => Promise<Json> }> {
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
+      timeoutMs: 20_000, maxResponseBytes: 5 * 1024 * 1024,
+    });
+    const text = res.body.toString('utf8');
+    return { status: res.status, ok: res.status >= 200 && res.status < 300,
+      json: async () => JSON.parse(text) as Json };
+  }
+
+  private meetTokenCache: { token: string; until: number } | null = null;
+
+  private async googleMeetToken(config: Json, env: Json): Promise<string> {
+    if (this.meetTokenCache && this.meetTokenCache.until > Date.now()) return this.meetTokenCache.token;
+    const res = await this.pinnedFetch(GOOGLE_MEET_HOSTS.token, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: googleMeetTokenBody(config, env),
+    });
+    const body = (await res.json().catch(() => ({}))) as Json;
+    if (!res.ok || typeof body.access_token !== 'string' || !body.access_token) {
+      throw new ProblemException(502, 'service_unavailable', { detail: `Google Meet token request failed: provider answered ${res.status}.` });
+    }
+    const ttl = typeof body.expires_in === 'number' ? body.expires_in : 3600;
+    this.meetTokenCache = { token: body.access_token, until: Date.now() + Math.max(60, ttl - 60) * 1000 };
+    return body.access_token;
+  }
+
+  /** Connection test before/after activation; every result is recorded, pass or fail. */
+  async googleMeetTestConnection(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    const s = await this.setting('google_meet');
+    const env = s.secret ? this.secretEnvelope(s.secret) : {};
+    const missing = googleMeetMissing(s.config, env);
+    let ok = false; let detail: Json = { missing };
+    if (!missing.length) {
+      try {
+        const token = await this.googleMeetToken(s.config, env);
+        const cal = encodeURIComponent(String(s.config.calendar_id ?? 'primary'));
+        const res = await this.pinnedFetch(`${GOOGLE_MEET_HOSTS.calendar}/calendars/${cal}`,
+          { headers: { Authorization: `Bearer ${token}` } });
+        ok = res.ok;
+        detail = { missing, calendar_status: res.status };
+      } catch (e) {
+        detail = { missing, error: e instanceof Error ? e.message : 'provider request failed' };
+      }
+    }
+    await this.door(Prisma.sql`SELECT google_meet_connection_record(${JSON.stringify({ ok, detail })}::jsonb, ${b.reason}::text) AS r`);
+    return { ok, missing, enabled: s.enabled };
+  }
+
+  private async googleMeetCall(meetingId: string, raw: unknown, mode: 'create' | 'update' | 'cancel'): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    parse(z.string().uuid(), meetingId);
+    const s = await this.setting('google_meet');
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Google Meet is off. A System Admin enables it in Settings first.' });
+    }
+    const env = this.secretEnvelope(s.secret);
+    const begun = await this.door(Prisma.sql`SELECT google_meet_meeting_begin(${meetingId}::uuid, ${b.reason}::text) AS r`);
+    const link = (begun.link as Json) ?? {};
+    const meeting = (begun.meeting as Json) ?? {};
+    const participants = (begun.participants as Json[]) ?? [];
+    const mark = (payload: Json) => this.door(Prisma.sql`SELECT google_meet_meeting_mark(${meetingId}::uuid, ${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+    try {
+      const token = await this.googleMeetToken(s.config, env);
+      const send = googleMeetSendUpdates(s.config);
+      const eventId = typeof link.google_event_id === 'string' && link.google_event_id ? link.google_event_id : null;
+      if (mode === 'cancel') {
+        if (eventId) {
+          const res = await this.pinnedFetch(`${googleMeetCalendarPath(s.config, eventId)}?sendUpdates=${send}`,
+            { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+          if (!res.ok && res.status !== 404 && res.status !== 410) {
+            return mark({ status: 'failed', error: `provider answered ${res.status}` });
+          }
+        }
+        return mark({ status: 'cancelled' });
+      }
+      const event = buildGoogleMeetEvent(s.config, meeting, participants);
+      const isUpdate = mode === 'update' && eventId;
+      if (isUpdate) delete (event as Json).conferenceData;
+      const url = `${googleMeetCalendarPath(s.config, isUpdate ? eventId : undefined)}?conferenceDataVersion=1&sendUpdates=${send}`;
+      const res = await this.pinnedFetch(url, {
+        method: isUpdate ? 'PATCH' : 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(event),
+      });
+      const body = (await res.json().catch(() => ({}))) as Json;
+      if (!res.ok) return mark({ status: 'failed', error: `provider answered ${res.status}` });
+      const parsed = parseGoogleMeetEvent(body);
+      if (!parsed) return mark({ status: 'failed', error: 'provider returned no Meet conference' });
+      return mark({ status: 'created', google_event_id: parsed.event_id, meet_code: parsed.meet_code, join_url: parsed.join_url });
+    } catch (e) {
+      return mark({ status: 'failed', error: e instanceof Error ? e.message : 'provider request failed' });
+    }
+  }
+
+  async googleMeetMeetingCreate(meetingId: string, raw: unknown): Promise<Json> { return this.googleMeetCall(meetingId, raw, 'create'); }
+  async googleMeetMeetingUpdate(meetingId: string, raw: unknown): Promise<Json> { return this.googleMeetCall(meetingId, raw, 'update'); }
+  async googleMeetMeetingCancel(meetingId: string, raw: unknown): Promise<Json> { return this.googleMeetCall(meetingId, raw, 'cancel'); }
+
+  async googleMeetMeetingGet(meetingId: string): Promise<Json> {
+    parse(z.string().uuid(), meetingId);
+    return this.door(Prisma.sql`SELECT google_meet_meeting_get(${meetingId}::uuid) AS r`);
+  }
+
   // ---- Release management (FT-43) ----
+  /**
+   * Release publishing (activation card 11): when the release integration is
+   * enabled, marking a release released actually publishes it to the
+   * admin-configured endpoint (base_url + push_path, default /releases) with
+   * the sealed secret as bearer, over the pinned transport the outbound
+   * webhooks use (resolve once, public addresses only, no redirects).
+   * Fail-closed: a provider refusal or failure keeps
+   * the release unreleased (nothing is saved), and neither the secret nor the
+   * provider body is echoed. Disabled means internal release management
+   * only, with no external call, and so does the enabled-by-default card
+   * before an admin enters an endpoint or a secret; a half-entered card
+   * (only one of base_url/secret) fails closed. When notify_on is set it must include
+   * release_published for the external publish to fire. Like e-signature and
+   * team chat in this service, the external publish is admin-operated: the
+   * setting read enforces the integration right in the database.
+   */
+  private async publishRelease(
+    b: { name: string; version_label: string; status: string; target_date?: string; notes: string },
+    id?: string,
+  ): Promise<void> {
+    if (b.status !== 'released') return;
+    const s = await this.setting('release');
+    if (!s.enabled) return;
+    const notifyOn = s.config.notify_on as string[] | undefined;
+    if (notifyOn && notifyOn.length > 0 && !notifyOn.includes('release_published')) return;
+    // Enabled by default with neither endpoint nor secret is the internal
+    // release register, not an armed external publish.
+    if (!s.secret && typeof s.config.base_url !== 'string') return;
+    if (!s.secret || typeof s.config.base_url !== 'string') {
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: 'Release publishing is on but not fully configured. A System Admin completes it in Settings first.',
+      });
+    }
+    const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/releases'}`;
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) {
+      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: `Release provider URL refused: ${resolved.error}` }]);
+    }
+    let status: number;
+    try {
+      status = await this.releaseTransport(resolved.target, s.secret, JSON.stringify({
+        event_type: 'release_published', id: id ?? null, name: b.name,
+        version_label: b.version_label, status: b.status,
+        target_date: b.target_date ?? null, notes: b.notes,
+        system_name: (s.config.system_name as string) ?? null,
+      }));
+    } catch {
+      throw problems.validation([{
+        path: '/status', code: 'invalid',
+        message: 'Release provider could not be reached; the release was not marked released.',
+      }]);
+    }
+    if (status < 200 || status >= 300) {
+      throw problems.validation([{
+        path: '/status', code: 'invalid',
+        message: `Release provider answered ${status}; the release was not marked released.`,
+      }]);
+    }
+  }
+
   async listReleases(): Promise<Json> {
     return this.door(Prisma.sql`SELECT releases_json() AS r`);
   }
@@ -700,12 +917,14 @@ export class ExternalIntegrationsService {
 
   async createRelease(raw: unknown): Promise<Json> {
     const b = parse(releaseBody, raw);
+    await this.publishRelease(b);
     return this.door(Prisma.sql`SELECT release_save(${JSON.stringify(b)}::jsonb, ${b.reason}::text) AS r`);
   }
 
   async updateRelease(id: string, raw: unknown): Promise<Json> {
     parse(z.string().uuid(), id);
     const b = parse(releaseBody, raw);
+    await this.publishRelease(b, id);
     return this.door(Prisma.sql`SELECT release_save(${JSON.stringify({ ...b, id })}::jsonb, ${b.reason}::text) AS r`);
   }
 
