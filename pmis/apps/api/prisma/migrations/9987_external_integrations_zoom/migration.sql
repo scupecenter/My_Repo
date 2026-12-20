@@ -812,8 +812,7 @@ CREATE TRIGGER zoom_enqueue_decision_trg AFTER INSERT
 
 -- Automatic queue worker registration: seeded ON, so enabling Zoom is the only activation
 -- step; an admin can still switch the loop off in Settings > Logs > Scheduler (zoom_sync).
-INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active)
-VALUES ('zoom_sync', 'Zoom meeting/decision queue', 'طابور اجتماعات وقرارات Zoom', 'minutes', true)
+INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active) VALUES ('zoom_sync', 'Zoom meeting/decision queue', 'طابور اجتماعات وقرارات Zoom', 'minutes', true)
 ON CONFLICT (code) DO UPDATE SET is_active = true, cadence = 'minutes',
   label_en = EXCLUDED.label_en, label_ar = EXCLUDED.label_ar;
 
