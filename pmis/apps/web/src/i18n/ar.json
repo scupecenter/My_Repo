@@ -1127,7 +1127,7 @@
           },
           "signingEnabled": "توقيع إصدار iOS",
           "signingStyle": "أسلوب توقيع iOS",
-          "teamId": "معرف فريق Apple"
+          "teamId": "معرف فريق المطور"
         }
       }
     },

@@ -122,6 +122,15 @@ VALUES ('mobile.build', '{"enabled": false, "owner": "", "repo": "", "ref": "mai
         'Connect Mobile release build dispatch. Off by default. Changed only through mobile_build_config_set.', now())
 ON CONFLICT (key) DO NOTHING;
 
+-- Central settings registry declaration (9639) for the key seeded above, so the
+-- registry completeness check stays empty; declared with its exact seed default,
+-- global scope, owner door mobile_build_config_set, its Connect Mobile settings
+-- screen, an editor with Arabic and English labels, audit policy and consumers.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('mobile.build', 'mobile', 'object', '{"enabled": false, "owner": "", "repo": "", "ref": "main", "server_url": "", "android_workflow": "mobile-android.yml", "ios_workflow": "mobile-ios.yml"}'::jsonb, 'mobile_build_config_set', '/settings/connect/mobile', 'Connect Mobile release build dispatch (9985): build-service repository, ref, server address and workflow names. Off by default. The write-only build token is sealed separately and never shown. Changed only through mobile_build_config_set with a reason.', 'mobile activation completion (9985): key seeded and declared in the same migration', now(), ARRAY['global'], '{"required_keys":["enabled"]}'::jsonb, '{"control":"json","section":"connect/mobile","label_en":"Mobile release build","label_ar":"بناء إصدار الجوال","order":101}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/connect/mobile","en":"Connect Mobile settings screen","ar":"شاشة إعدادات Connect Mobile"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS public.connect_mobile_build_tokens (
   token_hash text PRIMARY KEY CHECK (token_hash ~ '^[0-9a-f]{64}$'),
   platform text NOT NULL CHECK (platform IN ('android', 'ios')),
@@ -519,14 +528,18 @@ BEGIN
   END IF;
 END $$;
 
--- Data reset coverage: registered build files are release records, KEEP like marketplace_releases.
+-- Data reset coverage: registered build files are release records and one-time build
+-- tokens are hash-only access evidence, both KEEP like marketplace_releases.
 DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('connect_mobile_build_files' IN def) = 0 THEN
     IF position($q$'marketplace_releases',$q$ IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no marketplace_releases row to patch'; END IF;
-    def := replace(def, $q$'marketplace_releases',$q$, $q$'marketplace_releases', 'connect_mobile_build_files',$q$);
+    def := replace(def, $q$'marketplace_releases',$q$, $q$'marketplace_releases', 'connect_mobile_build_files', 'connect_mobile_build_tokens',$q$);
+    EXECUTE def;
+  ELSIF position('connect_mobile_build_tokens' IN def) = 0 THEN
+    def := replace(def, $q$'connect_mobile_build_files',$q$, $q$'connect_mobile_build_files', 'connect_mobile_build_tokens',$q$);
     EXECUTE def;
   END IF;
 END $$;

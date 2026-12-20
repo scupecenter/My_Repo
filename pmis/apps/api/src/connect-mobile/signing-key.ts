@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, X509Certificate } from 'node:crypto';
-import { chmod, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import type { Writable } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -193,14 +193,20 @@ export async function inspectKeystore(buffer: Buffer, password: string): Promise
   if (password.length < 1 || password.length > 200) {
     throw new Error('The keystore password is 1 to 200 characters.');
   }
-  // The bundle reaches openssl on fd 3 and the password on stdin: imported key material is
-  // never written to disk, argv or the environment.
+  // The bundle reaches openssl through a private temp file (0600 in a 0700 directory, wiped
+  // below) and the password on stdin: imported key material is never in argv or the environment.
   let out: string;
+  const dir = await mkdtemp(join(tmpdir(), 'connect-mobile-inspect-'));
+  await chmod(dir, 0o700);
   try {
-    out = await runOpensslFd(['pkcs12', '-in', '/dev/fd/3', '-passin', 'stdin', '-nokeys', '-clcerts'], password, buffer);
+    const p12Path = join(dir, 'import.p12');
+    await writeFile(p12Path, buffer, { mode: 0o600 });
+    out = await runOpenssl(['pkcs12', '-in', p12Path, '-passin', 'stdin', '-nokeys', '-clcerts'], password);
   } catch (e) {
     if (e instanceof Error && e.message.includes('openssl is not installed')) throw e;
     throw new Error('The keystore could not be opened: the password is wrong or the file is not a PKCS#12 (.p12) keystore.', { cause: e });
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }
   const pem = out.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/)?.[0];
   if (!pem) throw new Error('The keystore holds no signing certificate.');

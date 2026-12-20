@@ -1119,7 +1119,7 @@
           },
           "signingEnabled": "iOS release signing",
           "signingStyle": "iOS signing style",
-          "teamId": "Apple team ID"
+          "teamId": "Developer team ID"
         }
       }
     },

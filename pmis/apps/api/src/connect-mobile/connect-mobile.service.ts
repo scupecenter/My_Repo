@@ -1152,7 +1152,7 @@ export class ConnectMobileService {
     const claims = await this.oidcVerifyImpl(oidcToken).catch(() => null);
     if (!claims || claims.event_name !== 'workflow_dispatch') throw refused();
     const sha256 = createHash('sha256').update(data).digest('hex');
-    const storageKey = `mobile-releases/${platform}/${claims.run_id.replace(/[^A-Za-z0-9-]/g, '-')}-${sha256.slice(0, 16)}`;
+    const storageKey = `mobile/releases/${platform}/${claims.run_id.replace(/[^A-Za-z0-9-]/g, '-')}-${sha256.slice(0, 16)}`;
     await this.storage.store.put(storageKey, data);
     const version = `${versionName}+${claims.run_id}`.slice(0, 40);
     try {
