@@ -34,6 +34,7 @@ export function KanbanWip() {
       <h2 className="font-bold">{t('board.wip_title')}</h2>
       <p className="text-sm text-mute">{t('board.wip_note')}</p>
       <table className="text-sm">
+        <caption className="sr-only">{t('board.wip_title')}</caption>
         <thead><tr><th className="pe-4 text-start">{t('board.wip_column')}</th><th className="text-start">{t('board.wip_limit_label')}</th></tr></thead>
         <tbody>
           {cur.columns.map((c) => (
