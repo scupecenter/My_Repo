@@ -32,14 +32,10 @@
  *   issued once as 'created' and again as 'updated'.
  */
 
-const SITE_HUB_LIST_ACTIONS = [
-  'open_list',
-  'rename_list',
-  'reorder_list',
-] as const;
-
 export type SiteHubAction =
-  | (typeof SITE_HUB_LIST_ACTIONS)[number]
+  | 'open_list'
+  | 'rename_list'
+  | 'reorder_list'
   | 'source_write'
   | 'generation';
 

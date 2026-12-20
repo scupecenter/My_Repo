@@ -455,7 +455,7 @@ describe('site hub automation guard (doors and database)', () => {
           AND pronamespace = 'public'::regnamespace`);
     expect(def.rows).toHaveLength(1);
     let recId: string | null = null;
-    let occurrence = '';
+    let occurrence: string | undefined;
     try {
       expect((await admin.api.call('put', `${FLOWS}/orchestration-settings`, ON)).status).toBe(200);
       // Gap 3: make the one intake itself fail, before any outbox row.
