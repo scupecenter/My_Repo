@@ -1,3 +1,4 @@
+import { SwitchRow } from '@/components/SwitchRow';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -244,10 +245,7 @@ export function OutboundSettings() {
                 </div>
               </div>
             )}
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="outbound-active" checked={active} onChange={(e) => setActive(e.target.checked)} />
-              {t("outbound.active")}
-            </label>
+            <SwitchRow label={t("outbound.active")} checked={active} testid="outbound-active" onChange={setActive} />
           </div>
         </FormDialog>
       )}
