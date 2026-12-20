@@ -69,6 +69,7 @@ migrations are documented exceptions below, not renames.
 | 9628 | benefits_realization | #3864 (keeper) |
 | 9629 | pmo_type_settings | #3865 |
 | 9630 | pmo_export_settings | #3866 (keeper) |
+| 9633 | mfa_global_enforcement | #3904 |
 | 9635 | google_maps_settings | #3900 |
 | 9636 | pmo_contract_lifecycle | #3867 |
 | 9639 | settings_registry | #3907 |

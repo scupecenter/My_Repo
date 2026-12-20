@@ -8,7 +8,7 @@ import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput
   EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
+import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic, MfaGlobal } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -149,6 +149,21 @@ export const useSetSigninBlock = () => {
   const qc = useQueryClient();
   return useMutation<SigninBlock, ApiError, { version: number; enabled: boolean; text_en: string; text_ar: string; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/signin-block', { version, body }), onSettled: () => refresh(qc, 'signin-block', 'signin-block-public'),
+  });
+};
+/** 0.15.9633 (audit gap P10, Q621; migration 9633): the global MFA switch. Admin.settings only; the audit trail travels with the state. */
+export const useMfaGlobal = () => useQuery({ queryKey: ['mfa-global'], queryFn: () => api.get<MfaGlobal>('/settings/security-mfa'), staleTime: 60_000 });
+export const useSetMfaGlobal = () => {
+  const qc = useQueryClient();
+  return useMutation<MfaGlobal, ApiError, { version: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/security-mfa', { version, body }), onSettled: () => refresh(qc, 'mfa-global'),
+  });
+};
+/** 0.15.9633: delete the global MFA setting; the safe default (off) applies again. Reason, step-up and If-Match, audited setting_delete. */
+export const useDeleteMfaGlobal = () => {
+  const qc = useQueryClient();
+  return useMutation<MfaGlobal, ApiError, { version: number; reason: string }>({
+    mutationFn: ({ version, reason }) => api.del('/settings/security-mfa', { version, query: { reason } }), onSettled: () => refresh(qc, 'mfa-global'),
   });
 };
 export const useSetLoginPage = () => {

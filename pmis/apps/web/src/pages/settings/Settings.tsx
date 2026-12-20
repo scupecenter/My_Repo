@@ -130,6 +130,7 @@ import { SupportAccess } from './SupportAccess';
 import { GuestAccess } from './GuestAccess';
 import { NewDeviceCode } from './NewDeviceCode';
 import { SigninBlockSettings } from './SigninBlock';
+import { MfaGlobalSettings } from './MfaGlobal';
 import { ApiTokens } from './ApiTokens';
 import { ExternalIntegrations } from './ExternalIntegrations';
 import { Passkeys } from './Passkeys';
@@ -657,6 +658,7 @@ export function SettingsRoutes() {
           <Route path="newdevice" element={<NewDeviceCode />} />
           <Route path="passkeys" element={<><Passkeys /><RequireMfaCard /></>} />
           <Route path="signinblock" element={<SigninBlockSettings />} />
+          <Route path="mfa" element={<MfaGlobalSettings />} />
           <Route path="explain" element={<AccessExplanationSettings />} />
           <Route path="review" element={<AccessReviewSettings />} />
           <Route path="viewlog" element={<ViewLogSettingsPage />} />
