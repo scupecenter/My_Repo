@@ -389,7 +389,7 @@ export class TrustConditionalService {
   /**
    * Live test of the external signer for one purpose, before or after imposing it: the draft
    * provider/key_id/endpoint/secret from the screen when given, the stored ones otherwise.
-   * Testing never imposes the provider and local signing is not a provider test.
+   * Testing never imposes the provider, and a local signer is never probed as an external one.
    */
   async testKeyProvider(auth: AuthContext, raw: unknown) {
     this.requireAdmin(auth);
