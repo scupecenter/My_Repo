@@ -54,7 +54,7 @@ describe('Google Maps provider', () => {
     expect((await save({ ...GOOG, enabled: false })).status).toBe(200);
     const st = await plain.api.call('get', '/maps/google/status');
     expect(st.status).toBe(200);
-    expect(st.body).toMatchObject({ key_configured: true });
+    expect(st.body).toMatchObject({ available: false, geocoding: false, key_configured: true });
     expect(Object.values(st.body.features).every((v) => v === false)).toBe(true);
     expect((await plain.api.call('get', `/maps/google/geocode?q=Tripoli`)).status).toBe(404);
     expect(calls.length).toBe(0);

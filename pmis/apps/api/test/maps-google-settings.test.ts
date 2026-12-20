@@ -136,11 +136,11 @@ describe('Google Maps settings (0.15.9635)', () => {
   });
 
   it('Google turns on once the key is saved, and the key cannot be removed while Google is on', async () => {
-    const on = await putUiFeatures(admin, { sections: { map: { ...SEED, enabled: true, google_enabled: true, tile_source: 'google', google_layer: 'satellite', geocoding_provider: 'google', google_region: 'LY' } }, reason: 'Google Maps on' });
+    const on = await putUiFeatures(admin, { sections: { map: { ...SEED, enabled: true, google_enabled: true, tile_source: 'google', google_layer: 'satellite', geocoding_provider: 'google', google_region: 'LY', google: { enabled: true, default_provider: 'osm', geocoding: true, places: false, routing: false, road_tiles: false, satellite: true, street_view: false, click_pin: false, tier: 'free', cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: '' } } }, reason: 'Google Maps on' });
     expect(on.status).toBe(200);
     expect(on.body.sections.map).toMatchObject({ tile_source: 'google', google_enabled: true, google_layer: 'satellite', geocoding_provider: 'google', google_region: 'LY' });
     const st = await plain.api.call('get', '/maps/google/status');
-    expect(st.body).toMatchObject({ available: true, enabled: true, key_configured: true, tile_source: 'google', google_layer: 'satellite', geocoding: true, region: 'LY' });
+    expect(st.body).toMatchObject({ available: true, enabled: true, key_configured: true, tile_source: 'google', google_layer: 'satellite', geocoding: true, region: 'LY', features: { geocoding: true, places: false, routing: false, road_tiles: false, satellite: true, street_view: false, click_pin: false } });
     // The tile layer is the admin's setting (satellite here): asking for roadmap is refused, nothing is spent.
     expect((await plain.api.call('get', '/maps/google/tiles/roadmap/6/32/21')).status).toBe(404);
     const refused = await putKey(admin, { clear: true, reason: 'Remove the key' });
@@ -198,7 +198,7 @@ describe('Google paid-door guards (unit)', () => {
     const dbCall = {
       call: async (_a: unknown, sql: { strings: string[] }) =>
         sql.strings.join('').includes('ui_features_json')
-          ? { sections: { map: { google_enabled: true, tile_source: 'google', geocoding_provider: 'google', google_layer: 'roadmap', google_region: 'LY' } } }
+          ? { sections: { map: { google_enabled: true, tile_source: 'google', geocoding_provider: 'google', google_layer: 'roadmap', google_region: 'LY', google: { enabled: true, geocoding: true, places: true, routing: true, road_tiles: true, satellite: true, street_view: true, click_pin: true } } } }
           : sql.strings.join('').includes('maps_google_usage_add')
             ? { allowed: true, used: 1, alert_now: false }
             : enc,
@@ -295,8 +295,9 @@ describe('Google paid-door guards (unit)', () => {
   });
 
   it('tests the entered or stored key against every configured service, never returning it', async () => {
-    // The fake setting configures all four services (geocoding provider google,
-    // tile source google, every feature switch at its default on).
+    // The fake setting configures all four services explicitly (geocoding provider
+    // google, tile source google, block and every feature switch switched on:
+    // the feature switches default off, PLAN14-08).
     const fn = vi.fn(async (url: string) => {
       const u = String(url);
       if (u.includes('createSession')) return { status: 200, json: async () => ({ session: 'sess-test', expiry: new Date(Date.now() + 3_600_000).toISOString() }) };
@@ -349,27 +350,48 @@ describe('Google paid-door guards (unit)', () => {
 
 describe('PLAN14-08 maps settings catalogue', () => {
   it('every actual option declares owner, scope, input, default, priority, policy version, reader, disable effect', () => {
-    expect(MAP_SETTINGS_CATALOGUE.map((e) => e.key)).toEqual([
-      'map.enabled', 'map.tile_source', 'map.geocoding_provider', 'map.google_enabled', 'map.google_key',
-      'map.google_layer', 'map.google_region', 'map.google.enabled', 'map.google.default_provider',
-      'map.google.geocoding', 'map.google.places', 'map.google.routing', 'map.google.road_tiles',
-      'map.google.satellite', 'map.google.street_view', 'map.google.click_pin', 'map.google.tier',
-      'map.google.cap_geocoding', 'map.google.cap_places', 'map.google.cap_routes', 'map.google.cap_tiles',
-      'map.google.alert_percent', 'map.google.hard_stop', 'map.google.region',
-    ]);
+    // Every actual maps option, listed in full: the 29 map-section keys with their
+    // MAP_SEED defaults, the 17 google-block keys with their GOOGLE_SEED defaults,
+    // and the sealed key. Nothing actual may be missing, nothing extra declared.
+    const actual: Record<string, unknown> = {
+      'map.enabled': false, 'map.tile_url': '', 'map.min_zoom': 0, 'map.max_zoom': 18,
+      'map.default_zoom': 6, 'map.attribution': '', 'map.center_lat': 32.9, 'map.center_lon': 13.2,
+      'map.weather_mode': 'off', 'map.weather_note_en': '', 'map.weather_note_ar': '', 'map.route_link_url': '',
+      'map.tile_source': 'self_hosted', 'map.google_enabled': false, 'map.google_layer': 'roadmap',
+      'map.geocoding_provider': 'none', 'map.google_region': '',
+      'map.gis_enabled': true, 'map.gis_provider': 'osm',
+      'map.gis_layers_visible': ['networks', 'sites', 'tasks', 'geofence', 'field'],
+      'map.gis_cluster_radius_px': 48, 'map.gis_geofence_radius_m': 500,
+      'map.gis_field_collection_enabled': true, 'map.gis_offline_enabled': true,
+      'map.gis_require_geofence': false, 'map.gis_max_accuracy_m': 100,
+      'map.gis_notify_on_collection': true, 'map.gis_ai_draft_enabled': false, 'map.gis_route_max_stops': 50,
+      'map.google.enabled': false, 'map.google.default_provider': 'osm',
+      'map.google.geocoding': false, 'map.google.places': false, 'map.google.routing': false,
+      'map.google.road_tiles': false, 'map.google.satellite': false, 'map.google.street_view': false,
+      'map.google.click_pin': false, 'map.google.tier': 'free',
+      'map.google.cap_geocoding': 10000, 'map.google.cap_places': 10000, 'map.google.cap_routes': 10000,
+      'map.google.cap_tiles': 100000, 'map.google.alert_percent': 80, 'map.google.hard_stop': true,
+      'map.google.region': '', 'map.google_key': 'not configured',
+    };
+    expect(Object.keys(actual)).toHaveLength(47);
+    expect(MAP_SETTINGS_CATALOGUE.map((e) => e.key).sort()).toEqual(Object.keys(actual).sort());
     for (const e of MAP_SETTINGS_CATALOGUE) {
-      expect(e.owner).toBe('System Admin');
-      expect(e.scope).toBe('system');
-      expect(e.input).toContain('Settings > Screens > Map');
-      expect(e.default_value).not.toBeUndefined();
-      expect(e.priority).toBeTruthy();
-      expect(e.policy_version).toBeTruthy();
-      expect(e.reader).toBeTruthy();
-      expect(e.disable_effect).toBeTruthy();
+      expect(e.owner, e.key).toBe('System Admin');
+      expect(e.scope, e.key).toBe('system');
+      expect(e.input, e.key).toContain('Settings > Screens > Map');
+      expect(e.default_value, e.key).toEqual(actual[e.key]);
+      expect(e.priority, e.key).toBeTruthy();
+      expect(e.policy_version, e.key).toBeTruthy();
+      expect(e.reader, e.key).toBeTruthy();
+      expect(e.disable_effect, e.key).toBeTruthy();
     }
     const byKey = new Map(MAP_SETTINGS_CATALOGUE.map((e) => [e.key, e]));
     expect(byKey.get('map.google_enabled')?.default_value).toBe(false);
     expect(byKey.get('map.google.enabled')?.default_value).toBe(false);
+    // PLAN14-08: every paid feature switch defaults off on its own.
+    for (const f of ['geocoding', 'places', 'routing', 'road_tiles', 'satellite', 'street_view', 'click_pin']) {
+      expect(byKey.get(`map.google.${f}`)?.default_value, f).toBe(false);
+    }
     expect(byKey.get('map.google_region')?.priority).toContain('wins over map.google.region');
     expect(byKey.get('map.google.region')?.priority).toContain('fallback');
   });

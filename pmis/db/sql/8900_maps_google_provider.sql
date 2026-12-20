@@ -1,6 +1,6 @@
 -- 8900_maps_google_provider (contract 0.15.8900, MAPS-GOOGLE-PROVIDER): Google Maps as a second map provider next to the OpenStreetMap map. One additive change: the section "map"
 --   of the guarded ui.features setting (Settings > Screens > Map) gains the key `google`, an object: the switch (OFF by default), the provider shown first when both are on, the
---   features (geocoding, places, routing, road tiles, satellite, Street View link, click to pin), the free or paid tier note, the monthly caps per feature (0 = no cap), the alert
+--   features (geocoding, places, routing, road tiles, satellite, Street View link, click to pin; every feature switch OFF by default, PLAN14-08, so the admin enables each paid feature on its own), the free or paid tier note, the monthly caps per feature (0 = no cap), the alert
 --   percent, the hard stop and an optional country bias. A stored section without the key stays valid. The API key is NOT stored here: it is the sealed write-only key of migration 9635, entered in Settings and never returned; no server-environment key is used. The OpenStreetMap keys and their checks are untouched, so both providers stay live side by side.
 --   The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently (never rebuilt from an old base). The inserts keep the
 --   anchors of migration 9635 (which runs after this one on a fresh database) verbatim, so 9635 still finds its map seed and key list exactly once. No table, no grant, no permission key.
@@ -12,7 +12,7 @@ DO $$
 DECLARE
   def text;
   seed_marker text := '"route_link_url": ""}';
-  seed_add text := '"google": {"enabled": false, "default_provider": "osm", "geocoding": true, "places": true, "routing": true, "road_tiles": true, "satellite": true, "street_view": true, "click_pin": true, "tier": "free", "cap_geocoding": 10000, "cap_places": 10000, "cap_routes": 10000, "cap_tiles": 100000, "alert_percent": 80, "hard_stop": true, "region": ""}, "route_link_url": ""}';
+  seed_add text := '"google": {"enabled": false, "default_provider": "osm", "geocoding": false, "places": false, "routing": false, "road_tiles": false, "satellite": false, "street_view": false, "click_pin": false, "tier": "free", "cap_geocoding": 10000, "cap_places": 10000, "cap_routes": 10000, "cap_tiles": 100000, "alert_percent": 80, "hard_stop": true, "region": ""}, "route_link_url": ""}';
   -- Insert 'google' early in the map key list: 9635 (which runs after 8900 on a fresh database, and has
   -- already run on an existing one) anchors on 'weather_note_ar', 'route_link_url') and must keep matching.
   key_marker text := '''default_zoom'', ''weather_mode''';

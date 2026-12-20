@@ -50,7 +50,8 @@ describe('Google Maps settings', () => {
     expect(screen.getByTestId('maps-enabled')).toBeTruthy(); // the local tiles setting is still there
     await userEvent.click(on);
     expect(await screen.findByTestId('google-features')).toBeTruthy();
-    for (const f of ['geocoding', 'places', 'routing', 'road_tiles', 'satellite', 'street_view', 'click_pin']) expect(screen.getByTestId(`google-f-${f}`)).toBeChecked();
+    // PLAN14-08: every feature switch defaults off; the admin enables each paid feature on its own.
+    for (const f of ['geocoding', 'places', 'routing', 'road_tiles', 'satellite', 'street_view', 'click_pin']) expect(screen.getByTestId(`google-f-${f}`)).not.toBeChecked();
     expect(screen.getByTestId('google-pricing')).toHaveTextContent('10,000');
     expect(screen.getByTestId('google-tier-note')).toHaveTextContent(/free monthly calls/i);
     expect(await screen.findByTestId('google-key-status')).toHaveTextContent(/No key on the server/);
@@ -78,7 +79,7 @@ describe('Google Maps settings', () => {
     await userEvent.type(await screen.findByTestId('maps-dialog-reason'), 'Turn Google Maps on');
     await userEvent.click(screen.getByTestId('maps-dialog-submit'));
     await waitFor(() => expect(puts.length).toBe(1));
-    expect(puts[0]!.body.sections.map.google).toMatchObject({ enabled: true, satellite: false, tier: 'paid', alert_percent: 90, default_provider: 'osm' });
+    expect(puts[0]!.body.sections.map.google).toMatchObject({ enabled: true, satellite: true, geocoding: false, places: false, routing: false, road_tiles: false, street_view: false, click_pin: false, tier: 'paid', alert_percent: 90, default_provider: 'osm' });
   });
 });
 

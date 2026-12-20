@@ -24,8 +24,8 @@ interface GoogleBlock {
   alert_percent: number; hard_stop: boolean; region: string;
 }
 const GOOGLE_BLOCK_DEFAULT: GoogleBlock = {
-  enabled: false, default_provider: "osm", geocoding: true, places: true, routing: true, road_tiles: true, satellite: true,
-  street_view: true, click_pin: true, tier: "free", cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000,
+  enabled: false, default_provider: "osm", geocoding: false, places: false, routing: false, road_tiles: false, satellite: false,
+  street_view: false, click_pin: false, tier: "free", cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000,
   cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: "",
 };
 type GoogleFeature = "geocoding" | "places" | "routes" | "tiles";
@@ -175,16 +175,18 @@ export class MapsGoogleService {
   async status(auth: AuthContext): Promise<GoogleStatus> {
     const c = await this.cfg(auth);
     const key = await this.keyConfigured(auth);
-    const available = c.google_enabled && key;
     const g = this.block(c);
-    const on = available && g.enabled;
+    // PLAN14-08: available/geocoding respect the google block gate too, like features.*
+    // and the paid doors; the legacy fields never claim more than the doors allow.
+    const available = c.google_enabled && g.enabled && key;
+    const on = available;
     return {
       available,
       enabled: c.google_enabled,
       key_configured: key,
       tile_source: c.tile_source,
       google_layer: c.google_layer,
-      geocoding: available && c.geocoding_provider === "google",
+      geocoding: on && g.geocoding && c.geocoding_provider === "google",
       region: this.region(c),
       features: {
         geocoding: on && g.geocoding && c.geocoding_provider === "google",

@@ -8,9 +8,9 @@ export type UiFeaturesSetting = components['schemas']['UiFeaturesSetting'];
 export type UiFeatures = components['schemas']['UiFeatures'];
 export type UiFeaturesPatch = components['schemas']['UiFeaturesPatch'];
 
-/** MAPS-GOOGLE-PROVIDER (migration 8900): the Google Maps options of the map section. Off by default; the key is never here (sealed write-only key in the map settings, migration 9635). */
+/** MAPS-GOOGLE-PROVIDER (migration 8900): the Google Maps options of the map section. Off by default, and every feature switch off by default too (PLAN14-08): the admin enables each paid feature on its own. The key is never here (sealed write-only key in the map settings, migration 9635). */
 export const GOOGLE_SEED: NonNullable<UiFeatures['map']['google']> = {
-  enabled: false, default_provider: 'osm', geocoding: true, places: true, routing: true, road_tiles: true, satellite: true, street_view: true, click_pin: true, tier: 'free',
+  enabled: false, default_provider: 'osm', geocoding: false, places: false, routing: false, road_tiles: false, satellite: false, street_view: false, click_pin: false, tier: 'free',
   cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: '',
 };
 

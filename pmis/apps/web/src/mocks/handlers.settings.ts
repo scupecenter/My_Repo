@@ -37,7 +37,7 @@ export const googleMock: { status: GoogleStatus; usage: GoogleUsage; calls: stri
   calls: [],
 };
 export const googleMockOn = (over: Partial<GoogleStatus['features']> = {}) => {
-  googleMock.status = { ...GOOGLE_OFF, available: true, enabled: true, key_configured: true, features: { geocoding: true, places: true, routing: true, road_tiles: true, satellite: true, street_view: true, click_pin: true, ...over } };
+  googleMock.status = { ...GOOGLE_OFF, available: true, enabled: true, key_configured: true, geocoding: true, features: { geocoding: true, places: true, routing: true, road_tiles: true, satellite: true, street_view: true, click_pin: true, ...over } };
   googleMock.usage = { ...googleMock.usage, key_configured: true };
 };
 export const googleMockOff = () => { googleMock.status = { ...GOOGLE_OFF }; googleMock.usage = { ...googleMock.usage, key_configured: false }; googleMock.calls = []; };
@@ -5046,10 +5046,10 @@ export const settingsHandlers = [
     const m = (UF().sections as unknown as Record<string, Record<string, unknown>>).map ?? {};
     const blk = (m.google ?? {}) as Record<string, unknown>;
     const enabled = m.google_enabled === true;
-    const available = enabled && mapGoogleKey;
-    const on = available && blk.enabled === true;
-    const feat = (k: string) => on && blk[k] !== false;
-    return HttpResponse.json({ available, enabled, key_configured: mapGoogleKey, tile_source: m.tile_source ?? 'self_hosted', google_layer: m.google_layer ?? 'roadmap', geocoding: available && m.geocoding_provider === 'google', region: m.google_region || blk.region || '',
+    const available = enabled && blk.enabled === true && mapGoogleKey;
+    const on = available;
+    const feat = (k: string) => on && blk[k] === true;
+    return HttpResponse.json({ available, enabled, key_configured: mapGoogleKey, tile_source: m.tile_source ?? 'self_hosted', google_layer: m.google_layer ?? 'roadmap', geocoding: feat('geocoding') && m.geocoding_provider === 'google', region: m.google_region || blk.region || '',
       features: { geocoding: feat('geocoding') && m.geocoding_provider === 'google', places: feat('places'), routing: feat('routing'),
         road_tiles: feat('road_tiles') && m.tile_source === 'google' && m.google_layer === 'roadmap',
         satellite: feat('satellite') && m.tile_source === 'google' && m.google_layer === 'satellite',
