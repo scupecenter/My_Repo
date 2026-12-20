@@ -790,3 +790,12 @@ END $$;
 INSERT INTO job_registry (code, label_en, label_ar, cadence) VALUES
   ('trust_anchor', 'Trust evidence chain anchor', 'ترسيخ سلسلة أدلة الثقة', 'daily')
 ON CONFLICT (code) DO NOTHING;
+
+-- Settings registry (9640): trust.settings declared once with its seed default, owner door, screen and consumers,
+-- so the registry completeness check stays empty and an admin edits it in one place.
+SELECT set_config('app.region_ids', '*', true);
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('trust.settings', 'documents', 'object', '{"version": 0, "enabled": false, "evidence_retention_days": 3650, "anchor_period_days": 1, "verify_public": false, "channels": {"in_app": true, "email": false}, "exception_max_days": 30}'::jsonb, 'admin_save_trust_settings', '/settings/documents/signoff', 'Trust core settings (migration 12312): evidence retention and anchoring, public verification, notification channels, exception bound. Off by default.',
+   'trust core (12312): key seeded by this migration, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["version","enabled"]}'::jsonb, '{"control":"json","section":"documents/signoff","label_en":"Trust settings","label_ar":"إعدادات الثقة","order":110}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/documents/signoff","en":"Document sign-off and trust settings screen","ar":"شاشة إعدادات توقيع المستندات والثقة"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;

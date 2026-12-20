@@ -2788,6 +2788,23 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/client-setup/commercial-checklist/reset'],
   ['get', '/settings/imports/excel-security'],
   ['put', '/settings/imports/excel-security'],
+  // Migrations 10285-10286 + 12413 (C1-8): PMO dashboard templates, defaults, cross-filter, prefs and hub tabs.
+  ['get', '/pmo/dashboards/hubs'],
+  ['get', '/pmo/dashboards/hubs/settings'],
+  ['put', '/pmo/dashboards/hubs/settings'],
+  ['get', '/pmo/dashboards/templates'],
+  ['put', '/pmo/dashboards/templates'],
+  ['get', '/pmo/dashboards/templates/:key/preview'],
+  ['get', '/pmo/dashboards'],
+  ['post', '/pmo/dashboards/from-template'],
+  ['get', '/pmo/dashboards/mine'],
+  ['get', '/pmo/dashboards/defaults'],
+  ['put', '/pmo/dashboards/defaults'],
+  ['get', '/pmo/dashboards/cross-filter'],
+  ['put', '/pmo/dashboards/cross-filter'],
+  ['get', '/pmo/dashboards/prefs'],
+  ['put', '/pmo/dashboards/prefs'],
+  ['get', '/pmo/dashboards/:key'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

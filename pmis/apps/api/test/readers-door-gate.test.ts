@@ -3,8 +3,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Settings and flag readers that are granted to the app role: each one proves a signed-in actor or a signed job inside its own body.
+// doc_legal_hold_on_file/on_site are the documented accepted exception (1370): invoker trigger callers and the
+// reset owner need them with no actor, and they return a hold uuid only.
 const READERS = [
-  'signoff_settings_json', 'signoff_doc_visible', 'doc_legal_hold_on_file', 'doc_legal_hold_on_site', 'pm_auto_json', 'pm_schedule_gates_json',
+  'signoff_settings_json', 'signoff_doc_visible', 'pm_auto_json', 'pm_schedule_gates_json',
   'scan_everywhere_json', 'po_receipt_check_json', 'ent_lock_settings_json',
 ];
 const dir = join(__dirname, '../../../db/sql');
