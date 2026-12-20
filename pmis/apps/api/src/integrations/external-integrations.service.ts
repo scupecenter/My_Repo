@@ -21,7 +21,6 @@ type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
-  teams: ['webhook_url', 'security_token', 'client_secret'],
   slack: ['webhook_url', 'bot_token', 'signing_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
 };

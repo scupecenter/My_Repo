@@ -380,7 +380,12 @@ export class FilterCatalogService {
     const cols = buildMenu(menu, rows).columns.filter((c) => c.ord > 1 && !MASTER_ORD_IS_SITE_FIELD.has(c.ord) && c.source_kind !== 'not_tracked' && Number.isInteger(c.ord));
     if (!cols.length) return built;
     const vis = await this.siteMasterVisibility();
-    const visibleKeys = [...vis.visible];
+    // B3 tuple scope in the filter join itself: a register value matches only for a site in a region where the caller
+    // holds that register's view, so the filtered count is no oracle for a value hidden in that region (Site Hub slice 2)
+    const regConds = [...vis.visible].flatMap(([k, r]) => {
+      if (r === null) return [Prisma.sql`(v.register_key = ${k})`];
+      return r.length ? [Prisma.sql`(v.register_key = ${k} AND s.region_id = ANY(${r}::int[]))`] : [];
+    });
     const listOrds = cols.filter((c) => c.value_type === 'list').map((c) => c.ord);
     const fixed = new Map<number, string[]>();
     if (listOrds.length) {
@@ -392,13 +397,14 @@ export class FilterCatalogService {
     for (const c of cols) {
       if (vis.hiddenOrds.has(c.ord)) continue; // a site custom field the caller may not see (field rules)
       const reg = vis.registerOf.get(c.ord);
-      if (reg && !vis.visible.has(reg)) continue; // a value of a register the caller may not view (B3)
+      if (reg && !vis.visible.has(reg)) continue; // a value of a register the caller may not view in any region (B3)
       let type = masterType(c);
       if (type === 'list' && !c.list_catalogue && !fixed.get(c.ord)) type = 'text'; // a list column with no list defined yet has no values to offer
       const alias = Prisma.raw(`fmv${c.ord}`);
       const key = `m:${c.ord}`;
-      const join = Prisma.sql`LEFT JOIN (SELECT v.site_id, min(v.value) AS value FROM site_master_values v
-        WHERE v.ord = ${c.ord}::int AND (v.register_key IS NULL OR v.register_key = ANY(${visibleKeys}::text[])) GROUP BY v.site_id) ${alias} ON ${alias}.site_id = s.id`;
+      const join = Prisma.sql`LEFT JOIN LATERAL (SELECT min(v.value) AS value FROM site_master_values v
+        WHERE v.site_id = s.id AND v.ord = ${c.ord}::int
+          AND (v.register_key IS NULL ${regConds.length ? Prisma.sql`OR ${Prisma.join(regConds, ' OR ')}` : Prisma.empty})) ${alias} ON true`;
       const raw = Prisma.sql`${alias}.value`;
       const group = groupOf(c.group_top, G.fields);
       if (type === 'list') {
@@ -424,14 +430,19 @@ export class FilterCatalogService {
     return built;
   }
 
-  /** The registers the caller may view, the Master columns filled by a site custom field the caller may not see, and the register of each register-owned column. */
+  /**
+   * The regions in which the caller may view each register (null = every region; a register viewable nowhere is absent),
+   * the Master columns filled by a site custom field the caller may not see, and the register of each register-owned column.
+   */
   private async siteMasterVisibility(): Promise<{
-    visible: Set<string>;
+    visible: Map<string, number[] | null>;
     hiddenOrds: Set<number>;
     registerOf: Map<number, string>;
   }> {
-    const keys = await this.db.tx.$queryRaw<{ register_key: string }[]>(Prisma.sql`
-      SELECT d.register_key FROM register_definitions d WHERE app_has_permission(app_actor(), d.module_key, 'view'::"PermissionAction")`);
+    const defs = await this.db.tx.$queryRaw<{ register_key: string; regions: number[] | null }[]>(Prisma.sql`
+      SELECT d.register_key, wf_actor_regions(d.module_key, 'view'::"PermissionAction") AS regions FROM register_definitions d`);
+    const visible = new Map<string, number[] | null>();
+    for (const d of defs) if (d.regions === null || d.regions.length) visible.set(d.register_key, d.regions);
     const hidden = await this.db.tx.$queryRaw<{ ord: number }[]>(Prisma.sql`
       SELECT mc.ord FROM field_definitions fd JOIN master_columns mc ON mc.letter = fd.master_export_column OR mc.source_field_id = fd.id
       WHERE fd.entity_type::text = 'site' AND fd.is_active AND coalesce(app_resolve_field_access(app_actor(), fd.id)::text, 'edit') = 'hidden'`);
@@ -440,7 +451,7 @@ export class FilterCatalogService {
     const registerOf = new Map<number, string>(Object.entries(VIEW_REGISTER_ORDS).map(([o, k]) => [Number(o), k]));
     for (const r of regs) registerOf.set(r.ord, r.register_key);
     return {
-      visible: new Set(keys.map((k) => k.register_key)),
+      visible,
       hiddenOrds: new Set(hidden.map((h) => h.ord)),
       registerOf,
     };
