@@ -7,7 +7,7 @@
       { "id": "pending-decisions", "name": "Pending decisions list", "state": "merged", "pr": 2105 },
       { "id": "task-approvals", "name": "Task and register approvals", "state": "open", "pr": 2119 },
       { "id": "dashboard", "name": "Dashboard and PMO templates", "state": "merged", "pr": 3977 },
-      { "id": "report-center", "name": "Report Center drill-down and layouts", "state": "open", "pr": 3990 }
+      { "id": "report-center", "name": "Report Center drill-down and layouts", "state": "merged", "pr": 3990 }
     ]},
     { "name": "PMO governance", "components": [
       { "id": "registers", "name": "Central registers, two perspectives", "state": "open", "pr": 4068 },
