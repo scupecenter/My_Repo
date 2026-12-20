@@ -1088,6 +1088,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/backup/activation/run'],
   ['post', '/settings/backup/restore/test'],
   ['post', '/settings/backup/restore/run'],
+  ['post', '/settings/backup/restore/live'],
   ['get', '/settings/storage-driver'],
   ['get', '/settings/storage-driver/requests'],
   ['post', '/settings/storage-driver/requests'],

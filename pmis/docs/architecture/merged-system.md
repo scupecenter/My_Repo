@@ -95,7 +95,7 @@ flowchart TB
 | API | PMO Layer | pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, portfolios, portfolio-insight, board-pack |
 | API | PMIS Execution | sites, site-master, workflow (17), registers (32), contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15) |
 | API | Engines | engines (10) + engines-hub (4) + excel (3: one internal Excel engine/gateway/surfaces) + imports (7) + template-engine + approvals-engine (4) + automation-ops (1); intended: 1 unified engine per concern |
-| API | Settings Engine | settings (81 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard |
+| API | Settings Engine | settings (92 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard |
 | API | Central Notifications | notifications (15): notification-center.service is the 1 writer; channel-registry; escalation; dedupe |
 | API | Report Center | reports (24) + pmo-reports (6) + bi (12) + dashboard (84) + exports (16) + insights |
 | API | AI / Ask | ai (30) + ask (9) + connect-ask (3) + ai-design48 (45) + ai-governance52 + ai-qal22 |

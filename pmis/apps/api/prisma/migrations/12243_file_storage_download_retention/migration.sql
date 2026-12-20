@@ -154,8 +154,10 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''download_links''' IN def) = 0 THEN
-    IF position('''marketplace_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: marketplace_requests anchor was not found'; END IF;
-    def := replace(def, '''marketplace_requests''', '''marketplace_requests'', ''download_links''');
+    -- Anchor on an original 0152 KEEP entry: migrations replay in lexical
+    -- order, so 12243 runs before 9402 adds 'marketplace_requests' to the plan.
+    IF position('''data_reset_marker''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: data_reset_marker anchor was not found'; END IF;
+    def := replace(def, '''data_reset_marker''', '''data_reset_marker'', ''download_links''');
     EXECUTE def;
   END IF;
 END $$;
