@@ -738,19 +738,6 @@ export class ExternalIntegrationsService {
 
 
   // ---- Google Meet (migration 99989): real conference creation, admin-activated ----
-  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}):
-    Promise<{ status: number; ok: boolean; json: () => Promise<Json> }> {
-    const resolved = await resolveWebhookUrl(url);
-    if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
-    const res = await requestPinnedHttpsBody(resolved.target, {
-      method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
-      timeoutMs: 20_000, maxResponseBytes: 5 * 1024 * 1024,
-    });
-    const text = res.body.toString('utf8');
-    return { status: res.status, ok: res.status >= 200 && res.status < 300,
-      json: async () => JSON.parse(text) as Json };
-  }
-
   private meetTokenCache: { token: string; until: number } | null = null;
 
   private async googleMeetToken(config: Json, env: Json): Promise<string> {
