@@ -4,6 +4,7 @@ info:
   version: 0.15.9984
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.99989 (2026-12-19): Google Meet connector (migration 99989, mirror `db/sql/99989_google_meet.sql`). Additive, off by default. Kind `google_meet` joins GET/PUT /settings/integrations/external (config client_id, calendar_id, organizer_email, timezone, send_updates; sealed secret envelope {client_secret, refresh_token}, never returned; enabling names every missing field). POST /settings/integrations/external/google-meet/test-connection records the test; POST .../google-meet/meetings/{id}/create|update|cancel creates a real Meet conference through Google Calendar API conferenceData (hangoutsMeet) and writes provider/join_url on the Connect meeting, or records failed with no link; GET .../google-meet/meetings/{id} reads the link. Tables google_meet_meeting_links, google_meet_connection_tests; guarded, forced RLS, data-reset KEEP.
     - 0.15.9984 (2026-12-19): PDF reading for the AI document reader (migrations 9733 + 9984 late binding, mirrors `db/sql/9733_ai_doc_pdf_feature.sql` and `db/sql/9984_ai_doc_pdf_late_binding.sql`; specs `docs/spec/ai-foundation.md` and `docs/spec/ai-answer-citations.md`). `POST /ai/doc-reading` also takes `application/pdf` (same 10 MB cap, `content_base64` up to 14,000,000 characters): up to 50 pages, pages with text sent as text and scanned pages as images through the same vision path, and the answer cites file and page. New switch `doc_pdf` in `ai.config.features` (default off; works only with `doc_reading` on and the mode not off). 9733 widens the feature lists and 9984 re-applies the union after the later definers (9735/9937/9970) so a fresh install keeps `doc_pdf`; no table, grant or permission change. Every call is an `ai_calls` row with feature `doc_pdf`.
     - 0.15.9490 (2026-12-19, migration 9490, mirror `db/sql/9490_pmo_unification_attendance.sql`): PMO register unification for attendance and timesheets (decision 397, item 23). One central PMO-owned register, two perspectives: new `GET /admin/attendance/register` (`perspective=pmo` all the caller is allowed, or `perspective=project&project_id=` only that project's records; rows, search, totals and timesheets from the same filtered set) and `POST /admin/attendance/linkage` (admin.settings; all-or-none project/plan/request/responsible/due linkage, fake or mismatched references refused, audited). Restrictive project-isolation RLS on both tables; no second register, no per-project copy, no new permission key.
     - 0.15.12413 (2026-12-19, PMO cycle dashboard): one PMO dashboard with a tab per hub on `GET /pmo/dashboards/hubs` (`PmoHubDashboard`, migration 12413): Financial Hub, Car Dispatcher Hub and requests/assignment letters, every card a live reading of the funding tables and the car_dispatcher/financial_advances registers, each card linking to its filtered list. No hand-written numbers; advance amounts follow the register visibility rule.
@@ -243,6 +244,7 @@ info:
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
     - 0.15.2520 (2026-12-02): Voice notes (migration 2520, mirror `db/sql/2520_voice_notes.sql`; spec `docs/plans/specs/voice-notes.md`). Additive, default OFF. A short audio recording on a site, a task or a snag, stored in the existing encrypted store with the virus scan; an optional transcript typed by a person; no external service. New paths `/voice-notes` (config, list, add, audio, transcript, withdraw) and `/admin/voice-notes/purge`.
     - 0.15.3230 (2026-12-02): N-140 "Ask" stage C, the anomaly digest (migration 3230, mirror `db/sql/3230_ask_stage_c.sql`). Additive. `POST /ask` (`askAsk`) gains the engine `digest` and its answer the `digest` object (`AskDigest`): the scheduled alert-rules results of the last 7 days grouped per rule title, the caller's own notifications only (`ask_alert_digest(days)`), plus the current flags from the anomaly engine's own output; fixed phrasing renders the rows, never a model. No table, grant or permission change.
+    - 0.15.4385 (2026-12-03): U-02 step 1, one pending-decisions list (migration 4385, mirror `db/sql/4385_pending_decisions.sql`). Additive. `GET /me/pending-decisions` (`listMyPendingDecisions`): the open requests of eight kinds (email_change, phone_change, access_request, structure_proposal, link_trigger, data_reset, site_draft, library_form_template) in one shape, oldest first, with counts per kind. Each kind is read through the door it already has, so a caller sees only the kinds they may decide; nothing is decided here. No new table or key.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -3363,12 +3365,12 @@ paths:
       operationId: saveExternalIntegration
       summary: Enable and configure one external integration (reason, audited)
       description: |
-        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
+        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams` or `google_meet` (404 `not_found`
         otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
         stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
       x-db-path: ext_integration_save
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams]}}
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, google_meet]}}
       requestBody:
         required: true
         content:
@@ -3528,6 +3530,622 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/google-meet/test-connection:
+    post:
+      tags: [settings]
+      operationId: googleMeetTestConnection
+      summary: Test the Google Meet connection and record the result (reason, audited)
+      description: |
+        0.15.99989. System Admin (403 `action_forbidden` otherwise). Works before or after activation; missing fields are named, a credential failure records ok=false and shows no meeting. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The recorded test result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/google-meet/meetings/{id}/create:
+    post:
+      tags: [settings]
+      operationId: googleMeetMeetingCreate
+      summary: Create a real Google Meet conference for a Connect meeting (reason, audited)
+      description: |
+        0.15.99989. The meeting organizer or a System Admin. Google Meet must be enabled (403 otherwise). Creates the Calendar event with conferenceData hangoutsMeet; success writes provider google_meet and the Meet join_url on the meeting, failure records failed with the reason and no link. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The Meet link (created or recorded failed).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/google-meet/meetings/{id}/update:
+    post:
+      tags: [settings]
+      operationId: googleMeetMeetingUpdate
+      summary: Update the Google Calendar event behind a Meet conference (reason, audited)
+      description: |
+        0.15.99989. The meeting organizer or a System Admin. Google Meet must be enabled (403 otherwise). `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The Meet link (created or recorded failed).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/google-meet/meetings/{id}/cancel:
+    post:
+      tags: [settings]
+      operationId: googleMeetMeetingCancel
+      summary: Cancel the Google Calendar event behind a Meet conference (reason, audited)
+      description: |
+        0.15.99989. The meeting organizer or a System Admin. Google Meet must be enabled (403 otherwise); a provider failure records failed, never a pretend cancel. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The Meet link (cancelled or recorded failed).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/google-meet/meetings/{id}:
+    get:
+      tags: [settings]
+      operationId: googleMeetMeetingGet
+      summary: The Google Meet link of a Connect meeting
+      description: |
+        0.15.99989. A meeting participant or a System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The Meet link, or exists=false.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/connections:
+    get:
+      tags: [settings]
+      operationId: listIntegrationConnections
+      summary: The generic integration connections
+      description: |
+        0.15.9991. System Admin (403 `action_forbidden` otherwise). Connections are off by default; secrets and tokens are vault-encrypted and never returned. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The connections.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveIntegrationConnection
+      summary: Create or save one integration connection (reason, audited)
+      description: |
+        0.15.9991. System Admin. `key`, `provider`, `display_name`, `enabled`, `auth_type` (api_key, oauth2, webhook or none), a `config` object (https URLs only), an optional write-only `secret` (8 to 4000 characters; leaving it out keeps the stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). Enabling a non-none connection needs `config.base_url`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - key
+              - provider
+              - display_name
+              - reason
+              properties:
+                key:
+                  type: string
+                  pattern: ^[a-z][a-z0-9_-]{1,60}$
+                provider:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                display_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                enabled:
+                  type: boolean
+                  default: false
+                auth_type:
+                  type: string
+                  enum:
+                  - api_key
+                  - oauth2
+                  - webhook
+                  - none
+                  default: api_key
+                config:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    base_url: &id001
+                      type: string
+                      maxLength: 500
+                      pattern: ^https://[^/\s]+
+                    test_path:
+                      type: string
+                      maxLength: 301
+                      pattern: ^/[A-Za-z0-9/_?=&.-]{0,300}$
+                    field_map:
+                      type: array
+                      maxItems: 100
+                      items:
+                        type: object
+                        required:
+                        - source
+                        - target
+                        properties:
+                          source:
+                            type: string
+                            maxLength: 120
+                            pattern: ^[A-Za-z][A-Za-z0-9_.-]{0,119}$
+                          target:
+                            type: string
+                            maxLength: 120
+                            pattern: ^[a-z][a-z0-9_.-]{0,119}$
+                          required:
+                            type: boolean
+                            default: false
+                        additionalProperties: false
+                    auth_header:
+                      type: string
+                      maxLength: 100
+                      pattern: ^[A-Za-z0-9-]+$
+                    client_id:
+                      type: string
+                      minLength: 1
+                      maxLength: 300
+                    authorize_url: *id001
+                    token_url: *id001
+                    redirect_uri: *id001
+                    scopes:
+                      type: array
+                      maxItems: 40
+                      items:
+                        type: string
+                        minLength: 1
+                        maxLength: 120
+                    tenant:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    channel:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    team_name:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                secret:
+                  type: string
+                  minLength: 8
+                  maxLength: 4000
+                clear_secret:
+                  type: boolean
+                  default: false
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/events:
+    get:
+      tags: [settings]
+      operationId: listIntegrationConnectionEvents
+      summary: The event log of one integration connection
+      description: |
+        0.15.9991. System Admin. 404 `not_found` for an unknown key. `Cache-Control: no-store`.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      responses:
+        '200':
+          description: The events.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/test:
+    post:
+      tags: [settings]
+      operationId: testIntegrationConnection
+      summary: Test one integration connection now (reason, audited)
+      description: |
+        0.15.9991. System Admin. Probes the configured endpoint with the stored credential and records the outcome; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test outcome and the connection.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/preview:
+    post:
+      tags: [settings]
+      operationId: previewIntegrationConnectionFieldMap
+      summary: Preview sample rows through the saved field map (reason, writes nothing)
+      description: |
+        0.15.9991. System Admin. Maps 1 to 500 sample `rows` through the connection's saved `config.field_map` and classifies each row `previewed` or `rejected` (a foreign unmapped field, or a missing required source); a duplicate source or target in the map refuses the whole preview with 422. The answer carries its `source` connector key, `mode: preview`, `writes: 0`, the `field_map`, `previewed`/`rejected` counts and per-row `items`. Nothing is written. A connection with no saved field map is 422; an unknown key is 404 `not_found`. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - rows
+              - reason
+              properties:
+                rows:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    additionalProperties: true
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The preview classification; nothing was written.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/rotate-secret:
+    post:
+      tags: [settings]
+      operationId: rotateIntegrationConnectionSecret
+      summary: Rewrap the stored secret and tokens under the active vault key (reason, audited)
+      description: |
+        0.15.9991. System Admin. Rotation without re-entry; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Rotated.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/clear-secret:
+    post:
+      tags: [settings]
+      operationId: clearIntegrationConnectionSecret
+      summary: Clear the stored secret and stop the connection (reason, audited)
+      description: |
+        0.15.9991. System Admin. Drops the stored secret and OAuth tokens and disables the connection in the same audited write; an adopted main connector is cleared in its own store too. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Cleared and stopped.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/disable:
+    post:
+      tags: [settings]
+      operationId: disableIntegrationConnection
+      summary: Stop the connection now (reason, audited)
+      description: |
+        0.15.9991. System Admin. Disables the connection at once (an adopted main connector too) and records the event; the stored secret is kept for a later re-enable. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Stopped.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/delete:
+    post:
+      tags: [settings]
+      operationId: deleteIntegrationConnection
+      summary: Delete the connection (reason, audited)
+      description: |
+        0.15.9991. System Admin. Deletes the connection row with its stored secret and OAuth tokens in one audited write; an adopted main connector is cleared and disabled in its own store too, so nothing revives it. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/oauth/start:
+    post:
+      tags: [settings]
+      operationId: startIntegrationConnectionOauth
+      summary: Start OAuth 2.0 + PKCE for one connection (reason, audited)
+      description: |
+        0.15.9991. System Admin. The connection must be enabled with `auth_type` oauth2 and a complete OAuth config; answers the provider authorize URL, the single-use state expires in 600 seconds. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The authorize URL.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/oauth/refresh:
+    post:
+      tags: [settings]
+      operationId: refreshIntegrationConnectionOauth
+      summary: Refresh the stored OAuth access token (reason, audited)
+      description: |
+        0.15.9991. System Admin. A missing or refused refresh token is a clean 422; reconnect the connection. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Refreshed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/oauth/callback:
+    get:
+      tags: [integrations]
+      operationId: integrationOauthCallbackRedirect
+      summary: OAuth browser callback for a generic connection (public, fixed redirect)
+      description: |
+        0.15.9991. Public. The provider redirects the browser here with `code` and the single-use hashed `state`; the code is exchanged, tokens are vault-stored, and the answer is always a 303 to the fixed in-app integrations settings page (`?oauth=connected` or `?oauth=failed`). The destination is never taken from the query and carries no code, state or secret.
+      security: []
+      parameters:
+      - {name: code, in: query, required: false, schema: {type: string, maxLength: 4000}}
+      - {name: state, in: query, required: false, schema: {type: string, maxLength: 500}}
+      - {name: error, in: query, required: false, schema: {type: string, maxLength: 200}}
+      responses:
+        '303':
+          description: Fixed redirect to the integrations settings page.
+          headers:
+            Location:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [integrations]
+      operationId: integrationOauthCallback
+      summary: OAuth callback for a generic connection (public, single-use state)
+      description: |
+        0.15.9991. Public. The single-use hashed `state` is the proof; the `code` is exchanged and the tokens are vault-stored, never returned.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              - state
+              properties:
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+                state:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+              additionalProperties: false
+      responses:
+        '200':
+          description: Connected.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /integrations/teams/webhook:
     post:
       tags: [integrations]
@@ -34580,6 +35198,171 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/framework:
+    put:
+      tags: [settings]
+      operationId: saveInboundSourceFramework
+      summary: Link an inbound source to a framework connection and set its limits (reason, audited)
+      description: |
+        0.15.9996. `admin.settings` edit. Links the source to a webhook/api_key connection of the generic framework (9991; a disabled linked connection refuses pushes), sets the allowed events (empty = all, at most 40), the body cap (1024 to 1048576 bytes, over it 413) and the replay window (60 to 900 seconds); `reason` 3 to 1000 characters. Audited. A secret is never returned.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                connection_key:
+                  type: [string, 'null']
+                  pattern: ^[a-z][a-z0-9_-]{1,60}$
+                allowed_events:
+                  type: array
+                  maxItems: 40
+                  items:
+                    type: string
+                    minLength: 1
+                    maxLength: 120
+                max_body_bytes:
+                  type: integer
+                  minimum: 1024
+                  maximum: 1048576
+                  default: 262144
+                replay_window_seconds:
+                  type: integer
+                  minimum: 60
+                  maximum: 900
+                  default: 300
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/inbound/sources/{id}/test-send:
+    post:
+      tags: [settings]
+      operationId: testSendInboundSource
+      summary: Send a signed test push through the receiver itself (reason, audited)
+      description: |
+        0.15.9996. `admin.settings` edit. Builds a signed test body with an active key scoped `inbound:test` and runs it through the same receiver in dry-run; answers the outcome status and HTTP code. The secret is never returned or logged; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test outcome.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/inbound/keys/{keyId}:
+    put:
+      tags: [settings]
+      operationId: updateInboundKey
+      summary: Set one inbound API key's scopes and expiry (reason, audited)
+      description: |
+        0.15.9996. `admin.settings` edit. Scopes are a non-empty subset of `inbound:push`, `inbound:files`, `inbound:test`; a key without the needed scope is refused by the receiver. `expires_at` null clears the expiry. The secret is never read back; `reason` 3 to 1000 characters. Audited.
+      parameters:
+      - {name: keyId, in: path, required: true, schema: {type: string, pattern: '^ik_[0-9a-f]{16}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - scopes
+              - reason
+              properties:
+                scopes:
+                  type: array
+                  minItems: 1
+                  maxItems: 3
+                  items:
+                    type: string
+                    enum:
+                    - inbound:push
+                    - inbound:files
+                    - inbound:test
+                expires_at:
+                  type: [string, 'null']
+                  format: date-time
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteInboundKey
+      summary: Delete a revoked or expired inbound API key (reason, audited)
+      description: |
+        0.15.9996. `admin.settings` edit. An active key cannot be deleted; revoke it first. `reason` 3 to 1000 characters. Audited.
+      parameters:
+      - {name: keyId, in: path, required: true, schema: {type: string, pattern: '^ik_[0-9a-f]{16}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /inbound/{code}/files:
     post:
       tags: [settings]
@@ -36501,6 +37284,26 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /me/pending-decisions:
+    get:
+      tags: [me]
+      operationId: listMyPendingDecisions
+      summary: Requests waiting for a decision, in one list (0.15.4385)
+      description: |
+        0.15.4385. Oldest first. Kinds: `email_change`, `phone_change`, `access_request`, `structure_proposal`, `link_trigger`, `data_reset`, `site_draft`,
+        `library_form_template`. Each kind is read through the door that already exists for it, so a caller sees the kinds they may decide and no others
+        (a kind with no right is absent, not an error). `door` is the screen where the decision is made; this endpoint decides nothing. `limit` caps each kind.
+      parameters:
+      - {name: kind, in: query, required: false, schema: {type: string}, description: 'Comma list of kinds.'}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The pending requests.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PendingDecisions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/job-registry:
     get:
       tags: [settings]
@@ -65093,6 +65896,30 @@ components:
         master_column: { type: [string, 'null'], description: 'Master column letters (for example `AB`); null for a custom field without a Master export column.' }
         custom: { type: boolean, description: 'true for a custom field.' }
         default_visible: { type: boolean, description: 'Shown by default on the list screen.' }
+    PendingDecisions:
+      description: '0.15.4385. Requests waiting for a decision.'
+      type: object
+      required: [items, counts, unavailable]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PendingDecision'}
+        counts: {type: object, additionalProperties: {type: integer}, description: 'True total of open requests per kind (not capped by `limit`).'}
+        unavailable:
+          type: array
+          description: 'Kinds whose source failed with an unexpected error (logged); the screen shows "source unavailable" for them. A kind the caller may not read is absent, not listed here.'
+          items: {type: string}
+    PendingDecision:
+      type: object
+      required: [kind, ref, title, requester_id, requester_name, requested_at, door]
+      properties:
+        kind: {type: string, enum: [email_change, phone_change, access_request, structure_proposal, link_trigger, data_reset, site_draft, library_form_template]}
+        ref: {type: string, format: uuid}
+        title: {type: string}
+        requester_id: {type: [string, 'null'], format: uuid}
+        requester_name: {type: [string, 'null']}
+        requested_at: {type: string, format: date-time}
+        door: {type: string, description: 'Web path of the screen where the request is decided.'}
     ExportView:
       type: object
       description: The current view of a list screen. The export has exactly these rows (filters), columns and order, in the Master layout of the source part.

@@ -14,7 +14,7 @@ post-closure follow-up existed on main, and none of the studied platforms has a 
 
 ## Design (migration 9628)
 ### 1. The registers (generic framework of 0019 — no new table, no new endpoint)
-- `benefits_realization` — Benefits Realization (تحقيق المنافع), site-scoped, several per site, two approval levels. Sites are the
+- `benefits_realization` — Benefits Realization, site-scoped, several per site, two approval levels. Sites are the
   projects (the schema has no projects table). Fields:
   - Benefit: `benefit_code` (required), `title` (required), `description`, `category` (BenefitCategory, required),
     `business_owner` (user, required).
@@ -26,7 +26,7 @@ post-closure follow-up existed on main, and none of the studied platforms has a 
   - Dependency: `depends_on_benefit_id`, `deliverable_id`.
   - Closure & Follow-up: `closure_date`, `post_closure_followup` (yes/no), `last_review_date`, `next_review_date`.
   - `remark`.
-- `benefit_reviews` — Benefit Realization Reviews (مراجعات تحقيق المنافع), site-scoped, several per site, two approval levels. One
+- `benefit_reviews` — Benefit Realization Reviews, site-scoped, several per site, two approval levels. One
   review per benefit per review date among current, non-voided reviews, enforced by the row trigger with a `duplicate` field error on
   `/data/review_date` (the template match key is site + benefit + review date): `benefit_id` (required), `review_date` (required),
   `reviewer` (user), `review_outcome` (BenefitReviewOutcome, required), `realized_value` (actual, required), `variance_note`,

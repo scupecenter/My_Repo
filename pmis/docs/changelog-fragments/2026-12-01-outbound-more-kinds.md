@@ -1,2 +1,2 @@
-## 2026-12-01 (إضافة): أنواع أحداث جديدة للويب هوك والبريد الصادر (الهجرة 1575)
-- يمكن لوجهة الويب هوك أو البريد الصادر (الإعدادات، التكاملات، الصادر) أن تختار أنواع اتفاقية الخدمة (خطوة لم تبدأ، مرفق ناقص، تحذير، تأخر، تصعيد)، ومواعيد الاستحقاق، ورادار الانتهاء. لا يُرسل شيء حتى تختار وجهة نوعًا. المحتوى هو نفسه: النوع وعنوان التنبيه والرابط والوقت.
+## 2026-12-01 (addition): new event kinds for webhook and outbound mail (migration 1575)
+- A webhook or outbound mail destination (Settings, Integrations, Outbound) can choose SLA kinds (step not started, missing attachment, warning, late, escalation), due dates, and the expiry radar. Nothing is sent until a destination chooses a kind. The content is the same: kind, alert title, link and time.
