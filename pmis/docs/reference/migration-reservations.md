@@ -377,5 +377,9 @@ historical exceptions so the gate can run on any tree.
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9491 | pmo_unification_field_registers | #1577 (PMO register unification, Master decision 397, field registers and forms register; renumbered from 12620 on 2026-12-19 because lexicographic order replayed 12620 before 1496_field_forms and the guard silently skipped the linkage columns on a fresh database; 9491 sorts after 1496/9432/9487/9490, before 9496/9506; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
+| 99984 | marketplace_release_compatible_reasons | #3345 (renumbered 2026-12-20 from 9984 at union with main 59f1dcc652ca, 9984_ai_doc_pdf_late_binding on main merged first and is keeper; earlier renumbered from 9941, ai_config_union on main is keeper; sorts after 9401/9402 so marketplace_releases exists, before 9998 definer doors) |
+| 12423 | marketplace_packages | #3345 (install from file; setting marketplace.packages, no table) |
+| 7225 | external_suspended | #3345 (renumbered from 7221, photo_stamp on main is keeper; sorts after 7224, before 7226) |
+| 9990 | external_suspended_registry_guard | #3345 (registry declaration for integrations.external_suspended seeded by 7225; 7225 replays before 9639 in lexical order) |
 
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |

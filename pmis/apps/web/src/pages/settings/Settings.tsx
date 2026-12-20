@@ -44,6 +44,7 @@ import { ReadyNotifyRulesScreen } from './ReadyNotifyRules';
 import { GecolOrderWarnings } from './GecolOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
+import { Marketplace } from './Marketplace';
 import { MarketplaceApprovals } from './MarketplaceApprovals';
 import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './MailSettings';
 import { EmailChannelSettings } from './EmailChannelSettings';
@@ -498,6 +499,7 @@ export function SettingsRoutes() {
           <Route path="voice" element={<VoiceSettings />} />
           <Route path="projects" element={<MultiProjectSettings />} />
           <Route path="weather" element={<WeatherSettings />} />
+          <Route path="marketplace" element={<Marketplace />} />
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
           <Route path="rag" element={<RagThresholds />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /><PmoFinanceSettings /></>} />
