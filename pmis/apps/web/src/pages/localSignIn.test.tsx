@@ -235,6 +235,7 @@ describe('reset password', () => {
 describe('hybrid mode list', () => {
   it('passes exactly the agreed method + path patterns through, and nothing without the switch', () => {
     expect(REAL_API_AUTH_USERS.map(([m, p]) => `${m.toUpperCase()} ${p}`)).toEqual([
+      'GET /steering-committee', 'PUT /steering-committee', 'PUT /steering-committee/settings', 'POST /steering-committee/activation-wipe', 'POST /steering-committee/activation-test', 'POST /steering-committee/committee-clear', 'POST /steering-committee/submissions', 'POST /steering-committee/submissions/:id/review', 'POST /steering-committee/submissions/:id/vote', 'POST /steering-committee/submissions/:id/decide', 'POST /steering-committee/submissions/:id/evidence', 'GET /steering-committee/submissions/:id/verify', 'GET /steering-committee/submissions/:id/export', 'POST /steering-committee/actions/:id/close', 'POST /steering-committee/submissions/:id/acknowledge', 'POST /steering-committee/submissions/:id/escalate', 'POST /steering-committee/submissions/:id/respond', 'POST /steering-committee/submissions/:id/meeting', 'POST /steering-committee/submissions/:id/connect-meeting', 'POST /steering-committee/submissions/:id/connect-meeting/minutes-capture', 'POST /steering-committee/submissions/:id/effects/retry', 'POST /steering-committee/tick',
       'GET /settings/engines-hub/surface', 'GET /settings/engines-hub/settings', 'PUT /settings/engines-hub/settings',
       'POST /settings/engines-hub/settings/rollback', 'GET /settings/engines-hub/settings/export', 'GET /settings/engines-hub/records',
       'POST /settings/engines-hub/records', 'POST /settings/engines-hub/records/:id/transition', 'POST /settings/engines-hub/tick',
@@ -386,7 +387,7 @@ describe('hybrid mode list', () => {
       'GET /reports/contractor-performance', 'GET /settings/contractor-performance', 'PUT /settings/contractor-performance',
       'GET /settings/partial-credit', 'PUT /settings/partial-credit', 'GET /settings/alert-rules',
       'GET /settings/alert-rules/link-orphans', 'GET /settings/alert-rules/runs', 'GET /settings/alert-rules/:id/dry-run',
-      'GET /settings/alert-rules/:id/log', 'POST /settings/alert-rules', 'PUT /settings/alert-rules/:id',
+      'GET /settings/alert-rules/:id/log', 'POST /settings/alert-rules', 'PUT /settings/alert-rules/:id', 'GET /settings/alert-rules/:id/deviation-scope', 'PUT /settings/alert-rules/:id/deviation-scope', 'POST /settings/alert-rules/:id/test-alert', 'DELETE /settings/alert-rules/:id',
       'GET /settings/link-triggers', 'GET /settings/automation-flows', 'GET /settings/automation-flows/:id/preview',
       'GET /settings/automation-flows/:id/log', 'POST /settings/automation-flows', 'PUT /settings/automation-flows/:id',
       'PUT /settings/automation-flows/governance-settings', 'GET /settings/automation-flows/governance-preview', 'PUT /settings/automation-flows/orchestration-settings',
@@ -492,7 +493,7 @@ describe('hybrid mode list', () => {
       'POST /settings/connect-mobile-signing-key/import', 'GET /settings/connect-mobile-signing-key/state',
       'POST /settings/connect-mobile-signing-key/export', 'GET /connect-mobile/app-releases', 'GET /connect-mobile/devices',
       'POST /connect-mobile/push/register', 'POST /connect-mobile/push/unregister', 'POST /connect-mobile/sync/actions',
-      'GET /settings/meeting-carry-over', 'PUT /settings/meeting-carry-over', 'POST /exports', 'GET /exports', 'GET /exports/kinds',
+      'GET /settings/meeting-carry-over', 'PUT /settings/meeting-carry-over', 'POST /exports', 'GET /exports', 'GET /exports/kinds', 'GET /exports/drill/:kind/:id', 'GET /exports/layouts/by-key/:report_key', 'PUT /exports/layouts/by-key/:report_key', 'DELETE /exports/layouts/by-key/:report_key', 'GET /exports/external-sources', 'GET /exports/external-sources/visible', 'PUT /exports/external-sources', 'POST /exports/external-sources/:id/test', 'GET /exports/external-sources/:id/read', 'DELETE /exports/external-sources/:id',
       'GET /exports/:id/download', 'GET /engines/import/profiles', 'POST /engines/import/paste-preview', 'POST /engines/import/column-mapping/learn',
       'POST /engines/import/column-mapping/suggest', 'GET /engines/templates/kinds', 'POST /engines/templates/render', 'GET /engines/settings',
       'PUT /engines/settings', 'GET /settings/system-values/:group', 'PUT /settings/system-values/:group', 'GET /pmo-baseline/status',
@@ -876,7 +877,7 @@ describe('hybrid mode list', () => {
       'POST /exports/schedules/:id/transfer', 'GET /exports/schedules/calendar', 'GET /exports/calendar/settings',
       'PUT /exports/calendar/settings', 'GET /exports/subscriptions', 'PUT /exports/subscriptions',
       'DELETE /exports/subscriptions/:id', 'GET /exports/unattended', 'PUT /exports/unattended',
-      'GET /settings/pmo-exports', 'PUT /settings/pmo-exports', 'POST /pmo/exports/site-package',
+      'GET /settings/pmo-exports', 'PUT /settings/pmo-exports', 'POST /settings/pmo-exports/pdf-test', 'DELETE /settings/pmo-exports/pdf-engine', 'POST /pmo/exports/site-package',
       'POST /pmo/exports/bulk', 'GET /pmo/exports', 'GET /pmo/exports/:id/download',
       'GET /settings/dlp', 'POST /settings/dlp/versions', 'GET /settings/table-display',
       'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features',

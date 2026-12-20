@@ -22,6 +22,7 @@ import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
 import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
 import { ReportSettingsInsightsPage } from '@/pages/reports/ReportSettingsInsights';
+import { ReportDrillDownPage } from '@/pages/ReportDrillDown';
 import { ReportDesignerPage } from '@/pages/ReportDesigner';
 import { PackArchivePage } from '@/pages/reports/PackArchive';
 import { Pending } from '@/pages/Pending';
@@ -316,6 +317,7 @@ function staffRoutes() {
         <Route path="reports/center" element={<ReportCenter />} />
         <Route path="reports/ai-report22" element={<AiDesign48Report22 />} />
         <Route path="reports/settings-insights" element={<ReportSettingsInsightsPage />} />
+        <Route path="reports/drill/:kind/:id" element={<ReportDrillDownPage />} />
         <Route path="reports/designer/:reportKey" element={<ReportDesignerPage />} />
         <Route path="reports/packs" element={<PackArchivePage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />

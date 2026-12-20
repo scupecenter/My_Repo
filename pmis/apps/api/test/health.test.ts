@@ -35,7 +35,7 @@ describe('GET /health', () => {
     expect(r.body.checks.database).toBe('ok');
     expect(r.body.checks.storage).toBe('ok');
     expect(r.body.checks.migrations).toBe('unmanaged');   // the test database is built by global-setup, not by the installer
-    expect(['ok', 'missing']).toContain(r.body.checks.pdf);
+    expect(['ok', 'missing', 'disabled']).toContain(r.body.checks.pdf);   // the central pmo_exports switch may disable the engine
     expect(Object.keys(r.body.checks).sort()).toEqual(['database', 'integrity', 'jobs', 'mail', 'migrations', 'pdf', 'storage']);
     expect(JSON.stringify(r.body)).not.toMatch(/\/|@|prisma|\d{4}_/);
   });

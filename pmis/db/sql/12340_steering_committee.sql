@@ -360,7 +360,8 @@ DO $$ DECLARE t text; BEGIN
       EXECUTE format('CREATE POLICY %I ON %I FOR SELECT TO pmis_definer USING (true)', t || '_read', t);
     END IF;
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON %I', t);
-    EXECUTE format('CREATE POLICY rls_seed_write ON %I FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t);
+    EXECUTE format('CREATE POLICY rls_seed_write ON %I FOR ALL TO %s USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t,
+      (SELECT string_agg(quote_ident(r), ', ') FROM unnest(ARRAY['sham_app','pmis_app','sham_migrator','pmis_migrator','sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer','sham_identity_owner','pmis_identity_owner']) AS r JOIN pg_roles ON rolname = r));
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO pmis_definer', t);
   END LOOP;
 END $$;
@@ -2732,7 +2733,8 @@ DO $$ DECLARE t text; BEGIN
       EXECUTE format('CREATE POLICY %I ON %I FOR SELECT TO pmis_definer USING (true)', t || '_read', t);
     END IF;
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON %I', t);
-    EXECUTE format('CREATE POLICY rls_seed_write ON %I FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t);
+    EXECUTE format('CREATE POLICY rls_seed_write ON %I FOR ALL TO %s USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t,
+      (SELECT string_agg(quote_ident(r), ', ') FROM unnest(ARRAY['sham_app','pmis_app','sham_migrator','pmis_migrator','sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer','sham_identity_owner','pmis_identity_owner']) AS r JOIN pg_roles ON rolname = r));
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO pmis_definer', t);
     EXECUTE format('REVOKE ALL ON %I FROM PUBLIC', t);
   END LOOP;
