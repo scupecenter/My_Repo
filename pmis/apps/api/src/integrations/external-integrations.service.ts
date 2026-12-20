@@ -918,7 +918,7 @@ export class ExternalIntegrationsService {
     const token = await this.calendarAccessToken(provider, config, secret);
     const timeMin = b.time_min ?? new Date().toISOString();
     const timeMax = b.time_max ?? new Date(Date.now() + 30 * 24 * 3600_000).toISOString();
-    let items: Json[] = [];
+    let items: Json[];
     if (provider === 'google') {
       const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&singleEvents=true&maxResults=250`;
       const res = await fetch(url, {
@@ -1107,7 +1107,8 @@ export class ExternalIntegrationsService {
     if (b.mode === 'preview') return { ...classified, mode: 'preview', imported: 0 };
     if (!b.confirm) return { ...classified, mode: 'apply', status: 'confirmation_required', imported: 0 };
     if (conflicts > 0) return { ...classified, mode: 'apply', status: 'refused', imported: 0 };
-    const { confirm: _confirm, ...rest } = b;
+    const rest: Record<string, unknown> = { ...b };
+    delete rest.confirm;
     const payload = { ...rest, tasks, provider, project_key: projectKey };
     const applied = await this.door(Prisma.sql`SELECT schedule_import_apply(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
     return { ...applied, ...classified, mode: 'apply' };
