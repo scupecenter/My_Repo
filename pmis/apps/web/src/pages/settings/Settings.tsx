@@ -147,7 +147,7 @@ import { AutomationCentre } from './AutomationCentre';
 import { Orchestration } from './Orchestration';
 import { AutomationFlows } from './AutomationFlows';
 import { AlertSettingsPanel } from './AlertSettings';
-import { PEOPLE_TABS, peopleTabAllowed } from '@/components/PeopleAdmin';
+import { PEOPLE_TABS, peopleTabAllowed } from '@/lib/peopleTabs';
 import { TemplateMappingPanel } from '../TemplateMapping';
 import { LoginPageSettings } from './LoginPage';
 import { CapacitySettings } from './CapacitySettings';

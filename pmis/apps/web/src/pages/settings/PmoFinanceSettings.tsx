@@ -7,7 +7,7 @@ import { SitePicker } from '@/components/RegisterFields';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldErrorId } from '@/lib/fields';
 
 type Dlg =
   | { kind: 'settings' }
@@ -100,7 +100,7 @@ export function PmoFinanceSettings() {
           <input type="number" min={0} max={100} className="input mt-1 w-24 font-normal" data-testid="pmf-tolerance" disabled={!can} value={tolerance} onChange={(e) => setTol(Number(e.target.value))} /></label>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" data-testid="pmf-require-match" disabled={!can} checked={requireMatch} onChange={(e) => setReq(e.target.checked)} />{t('pmf.require_match')}</label>
       </div>
-      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
+      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <button className="btn btn-accent" data-testid="pmf-save" disabled={!can || !dirty} onClick={() => setDlg({ kind: 'settings' })}>{t('common.save')}</button>
 
       <h3 className="font-semibold">{t('pmf.funding_title')}</h3>
