@@ -97,7 +97,7 @@ describe('PMO unification attendance and timesheets (9490)', () => {
     const { api } = await adminApi(app, db);
     const range = `from=${DAY}&to=${DAY}`;
     const pmo = await api.call('get', `/admin/attendance/register?perspective=pmo&${range}&search=${f.tag}`);
-    expect(pmo.status).toBe(200);
+    expect(pmo.status, JSON.stringify(pmo.body)).toBe(200);
     expect(pmo.body.items.map((i: { id: string }) => i.id)).toEqual(expect.arrayContaining([f.entryA, f.entryB]));
     expect(pmo.body.totals.entries).toBe(2);
 
