@@ -1,6 +1,6 @@
 # API verb segments — inventory and classification
 
-Measured 2026-12-18 (SKILLS-FIX-20261218-06), re-measured 2026-12-20 on the #4060 union tree after main's integration-framework, data-reset and PMO-pack routes entered it: the grown segments (`archive`, `cancel`, `compare`, `delete`, `disable`, `download`, `grant`, `preview`, `refresh`, `resend`, `start`, `test`) keep the classification of their existing rows below — the same workflow-transition, job/operation, file-transfer and auth/switch actions on the new resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Scan: `@Controller` prefixes x literal `@Get/@Post/@Put/@Patch/@Delete` paths in `pmis/apps/api/src/**/*.controller.ts` — 1960 routes; inherited and template-literal routes are outside this scan. 121 distinct action segments, 465 route occurrences (66 segments / 264 occurrences in the first inventory, plus 55 segments / 185 occurrences found by the completion audit the same day, plus 16 occurrences on the union routes).
+Measured 2026-12-18 (SKILLS-FIX-20261218-06), re-measured 2026-12-20 on the #4060 union tree after main's integration-framework, data-reset and PMO-pack routes entered it: the grown segments (`archive`, `cancel`, `compare`, `delete`, `disable`, `download`, `grant`, `preview`, `refresh`, `resend`, `start`, `test`) keep the classification of their existing rows below — the same workflow-transition, job/operation, file-transfer and auth/switch actions on the new resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Scan: `@Controller` prefixes x literal `@Get/@Post/@Put/@Patch/@Delete` paths in `pmis/apps/api/src/**/*.controller.ts` — 1967 routes; inherited and template-literal routes are outside this scan. 121 distinct action segments, 468 route occurrences (66 segments / 264 occurrences in the first inventory, plus 55 segments / 185 occurrences found by the completion audit the same day, plus 16 occurrences on the union routes).
 
 Verdict: every segment below is a legitimate action endpoint — a workflow transition, a job, a file transfer or an auth step with no CRUD resource to rename it to. Renaming any of them would break existing clients for no functional gain, so none is renamed. Growth is frozen instead: `pmis/tools/checks/check-verb-segments.mjs` (CI, rls-coverage job) fails when a count rises or a segment from its CANDIDATE_VERBS list (common action verbs not yet in the API) appears, until this inventory classifies it and the baseline is raised in the same change. New endpoints should prefer a resource noun; an action segment needs a row here first. Ambiguous noun/verb segments (report, review, score, view, index, match, stage, register, release, health) and hyphenated compound actions (act-on-behalf, bulk-assign, assign-tags) are outside the frozen set: they read as resources or compound names, and freezing them is a separate classification decision.
 
@@ -14,7 +14,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `decide` | 13 | `POST /admin/attendance/entries/:id/decide` |
 | `apply` | 7 | `POST /contract-lifecycle/:id/amendments/:amendmentId/apply` |
 | `revoke` | 14 | `POST /dashboard/share-links/:id/revoke` |
-| `cancel` | 4 | `POST /meetings/:id/cancel` |
+| `cancel` | 5 | `POST /meetings/:id/cancel` |
 | `claim` | 5 | `DELETE /daily-plans/:date/regions/:regionId/claim` |
 | `confirm` | 5 | `POST /auth/local/2fa/enrol/confirm` |
 | `accept` | 1 | `POST /messages/external/accept` |
@@ -35,13 +35,13 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | Segment | Routes | Example |
 |---|---|---|
 | `run` | 26 | `POST /ai/design48/ask29/run` |
-| `sync` | 6 | `GET /settings/integrations/external/:kind/sync/links` |
+| `sync` | 7 | `GET /settings/integrations/external/:kind/sync/links` |
 | `test` | 5 | `POST /admin/mail/test` |
 | `evaluate` | 3 | `POST /approval-quorum/evaluate` |
 | `generate` | 3 | `POST /library/forms/:id/generate` |
 | `scan` | 1 | `POST /media/geo/scan` |
 | `schedule` | 1 | `PUT /reports/custom/:id/schedule` |
-| `dispatch` | 1 | `POST /notifications/pmi-communications/dispatch` |
+| `dispatch` | 2 | `POST /notifications/pmi-communications/dispatch` |
 | `retry` | 1 | `POST /admin/mail/outbox/:id/retry` |
 | `refresh` | 2 | `POST /reports/source-index/:sourceKey/refresh` |
 | `purge` | 2 | `POST /admin/voice-notes/purge` |
