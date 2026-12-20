@@ -48,15 +48,16 @@ const aiAdmin = async (): Promise<Actor> => plainAdmin(app!, db!);
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AIR as string });
   db = await superDbFor('AIR');
-  server = createServer((req, res) => {
+  const srv = createServer((req, res) => {
     req.resume();
     req.on('end', () => {
       res.setHeader('content-type', 'text/event-stream');
       res.end('data: {"choices":[{"delta":{"content":"generated answer"}}]}\n\ndata: [DONE]\n\n');
     });
   });
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  server = srv;
+  await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/v1`;
   const cfg = { ...AI_OFF, access: 'read', features: { ...AI_OFF.features, report_summary: true, report_anomaly: true, report_variance: true, report_nl_query: true }, providers: { ...AI_OFF.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
   await setAiCfg(cfg);
   await setReportAiCfg(REPORT_AI_OFF);

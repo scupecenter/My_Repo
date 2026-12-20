@@ -1,0 +1,1 @@
+Google Meet connector (migration 99989): kind `google_meet` on the Connect framework, admin activation only — client/calendar data in Settings, sealed client secret and refresh token, recorded connection test, and real Meet conference creation through Google Calendar API (create/update/cancel), writing the join link on the Connect meeting or recording the failure with no link.
