@@ -268,7 +268,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           // the kind returns unconfigured and nothing can send or receive until re-entered.
           await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
           toast(t('settings.audited'));
-          setEnabled(false); setConfig({}); setSecret(''); setWebhookUrl(''); setSecurityToken(''); setClientSecret('');
+          setEnabled(false); setConfig({}); setSecret(''); setSecretParts({});
           setClearSecret(false);
           setDeleteOpen(false);
         }} />
