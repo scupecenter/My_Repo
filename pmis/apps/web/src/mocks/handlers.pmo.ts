@@ -108,9 +108,9 @@ const steeringNow = () => new Date().toISOString();
 const steeringReport = () => {
   const countBy = (rows: SteeringRow[], key: string) => rows.reduce<Record<string, number>>(
     (acc, r) => ({ ...acc, [String(r[key])]: (acc[String(r[key])] ?? 0) + 1 }), {});
-  const decisions = steeringSubmissions.flatMap((s) =>
+  const decisions: Array<SteeringRow & { submission: SteeringRow }> = steeringSubmissions.flatMap((s) =>
     ((s.decisions as SteeringRow[] | undefined) ?? []).map((d) => ({ ...d, submission: s })));
-  const actions = decisions.flatMap((d) =>
+  const actions: Array<SteeringRow & { decision: SteeringRow & { submission: SteeringRow } }> = decisions.flatMap((d) =>
     ((d.actions as SteeringRow[] | undefined) ?? []).map((a) => ({ ...a, decision: d })));
   const open = actions.filter((a) => ['open', 'overdue', 'escalated'].includes(String(a.status)));
   const overdue = (a: SteeringRow) => a.status === 'overdue'
