@@ -126,7 +126,7 @@ export let mapGoogleKeyVersion = 0;
 export const notificationIntelligence = { enabled: false, fatigue_cap_per_day: 50, collapse_window_minutes: 60, urgent_score_floor: 80, kind_weights: { security_alert: 90, approval_due: 70, task_rejected: 60, no_holder: 65, sla_negative_duration: 75 } as Record<string, number>, role_weights: { admin: 5, member: 0 } as Record<string, number>, deadline_window_hours: 72, deadline_boost: 20, fatigue_cap_by_role: {} as Record<string, number>, smart_send_time_enabled: false, quiet_start_hour: 22, quiet_end_hour: 7, send_step_minutes: 30, max_defer_hours: 12, conflict_notify_owner: false, conflict_dedupe_window_hours: 24, version: 1, updated_at: null as string | null };
 export let PC = { enabled: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 export let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
-export let scoreAdj: { points: number; reason: string } | null = null;
+let scoreAdj: { points: number; reason: string } | null = null;
 // K8 custom factors and K7 frozen months (migrations 1180, 1181)
 export interface CF { code: string; label_en: string; label_ar: string; measure: string; good: number; bad: number; weight: number; party_types: string[]; enabled: boolean }
 export const MEASURES = ['snags_overdue_pct', 'snags_returned_pct', 'quality_fail_pct', 'orders_open_pct', 'tasks_late_pct', 'late_days', 'issue_delay_days', 'sites_started_in_time_pct', 'avg_days_access_to_start', 'avg_days_assigned_to_access'];
@@ -590,7 +590,7 @@ export const viewLog: { entity_types: string[]; version: number; updated_at: str
 export const viewLogView = () => ({ entity_types: viewLog.entity_types, allowed_types: ['staff', 'site', 'audit'], updated_at: viewLog.updated_at, updated_by: viewLog.updated_by, version: viewLog.version, can_edit: true });
 /** 0.15.893 (N-050): the security pages role allowlist, in memory, empty by default. */
 export const secPages: { allowed: string[]; version: number; updated_at: string | null } = { allowed: [], version: 1, updated_at: null };
-export let secPagesBy: { id: string; display_name: string; employee_id: string | null } | null = null;
+let secPagesBy: { id: string; display_name: string; employee_id: string | null } | null = null;
 export const secPagesView = () => ({
   roles: [
     { id: '11111111-1111-4111-8111-111111111111', code: 'PM', name_en: 'Project Manager', name_ar: 'مدير المشروع', allowed: secPages.allowed.includes('11111111-1111-4111-8111-111111111111') },
