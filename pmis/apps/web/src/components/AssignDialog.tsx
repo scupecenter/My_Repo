@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBulkAssign, useProfiles, useRoles } from '@/api/admin';
 import { regionChoice, useRegions } from '@/api/sites';
@@ -30,13 +30,9 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
   const [mods, setMods] = useState<'all' | string[]>('all');
   // Project scope (12312): one project, several named projects, or 'all' = explicit delegated portfolio authority (portfolio membership enforced by the server; refused for anyone without that delegation, whatever their role).
   // Starts on the current project; an empty pick is refused below, never sent (fail closed).
-  const [proj, setProj] = useState<'all' | string[]>([]);
-  const projTouched = useRef(false);
-  useEffect(() => {
-    if (projTouched.current || !directory.data) return;
-    const current = directory.data.projects.find((x) => x.code === directory.data.current_project_code && x.is_active);
-    if (current) setProj([current.id]);
-  }, [directory.data]);
+  const [projPick, setProjPick] = useState<'all' | string[] | null>(null);
+  const currentProject = directory.data?.projects.find((x) => x.code === directory.data?.current_project_code && x.is_active);
+  const proj: 'all' | string[] = projPick ?? (currentProject ? [currentProject.id] : []);
   const [profile, setProfile] = useState('');
   const [to, setTo] = useState('');
   const [preview, setPreview] = useState<{ result: BulkResult; key: string } | null>(null);
@@ -125,7 +121,7 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
       </div>
       <ScopePicker id="assign-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <ScopePicker id="assign-modules" label={t('assign.modules')} options={modules} value={mods} onChange={setMods} />
-      <ScopePicker id="assign-projects" allLabel={t('assign.projects_all_portfolio')} label={t('assign.projects')} options={(directory.data?.projects ?? []).filter((x) => x.is_active).map((x): [string, string] => [x.id, `${x.code} · ${(ar && x.name_ar) || x.name_en}`])} value={proj} onChange={(v) => { projTouched.current = true; setProj(v); }} />
+      <ScopePicker id="assign-projects" allLabel={t('assign.projects_all_portfolio')} label={t('assign.projects')} options={(directory.data?.projects ?? []).filter((x) => x.is_active).map((x): [string, string] => [x.id, `${x.code} · ${(ar && x.name_ar) || x.name_en}`])} value={proj} onChange={(v) => { setProjPick(v); }} />
       <p className="text-sm text-mute">{t('assign.projects_hint')}</p>
       {proj !== 'all' && !proj.length && <p className="text-sm text-lateInk" role="alert" data-testid="assign-projects-needed">{t('assign.projects_needed')}</p>}
       {needsProfile && <p className="text-sm text-lateInk" role="alert" data-testid="assign-profile-needed">{t('assign.profile_needed')}</p>}

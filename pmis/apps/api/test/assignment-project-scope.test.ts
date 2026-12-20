@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Client as Pg } from "pg";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeUser, startApp, superDb } from "./helpers";
 import { authorityProjects, filterByProjectScope, inProjectScope, scopesOverlap } from "../src/assignments/assignment-scope.rules";
@@ -187,7 +188,7 @@ describe("project scope in the database (12312)", () => {
   });
 
   it("the central surfaces call the one project door (detail/search/count/export/notification/link)", () => {
-    const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+    const read = (rel: string) => readFileSync(join(__dirname, rel), "utf8");
     const registers = read("../src/registers/registers.service.ts"); // list, counts, in-register search, detail; export pages listRecords
     expect(registers).toContain("this.access.projects(def.module_key, 'view')");
     expect(registers).toContain("this.visibility(regs, projs)");
@@ -202,7 +203,7 @@ describe("project scope in the database (12312)", () => {
 
 describe("project_ids contract (Assignment / AssignmentPatch / BulkAssignRequest.defaults)", () => {
   it("the contract names project_ids in all three places and refuses an empty list on write", () => {
-    const yaml = readFileSync(new URL("../../../contracts/openapi.yaml", import.meta.url), "utf8");
+    const yaml = readFileSync(join(__dirname, "../../../contracts/openapi.yaml"), "utf8");
     const assignment = yaml.slice(yaml.indexOf("\n    Assignment:\n"), yaml.indexOf("\n    AssignmentPatch:\n"));
     const patch = yaml.slice(yaml.indexOf("\n    AssignmentPatch:\n"), yaml.indexOf("\n    BulkAssignRequest:\n"));
     const bulk = yaml.slice(yaml.indexOf("\n    BulkAssignRequest:\n"), yaml.indexOf("\n    PermissionCatalogue:\n"));
@@ -226,7 +227,7 @@ describe("project_ids contract (Assignment / AssignmentPatch / BulkAssignRequest
 });
 
 describe("gap repair: app.project_ids stamp, write doors, notification fill, inventory", () => {
-  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+  const read = (rel: string) => readFileSync(join(__dirname, rel), "utf8");
 
   it("projects() stamps app.project_ids transaction-local from the tuple-bound resolver", () => {
     const access = read("../src/access/access.service.ts");
