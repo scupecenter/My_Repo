@@ -20,16 +20,26 @@
  * and renaming/reordering the Site Hub sub-menu list emits no event.
  *
  * Guards encoded here, not merely documented:
- * - no generation before activation + site/wave joined to the plan + gate;
+ * - no generation before activation + site/wave joined to the plan + gate,
+ *   and none while the automation or its flow is disabled (the database
+ *   blocker list carries automation_disabled/flow_disabled and the guard
+ *   share-locks the disable switches, so a concurrent disable cannot
+ *   slip between check and commit);
  * - no generation into a closed/cancelled package, and no generation for
  *   a site moved without approval;
+ * - the plan guard covers INSERT, UPDATE and DELETE and the line guard
+ *   freezes an applied/superseded plan's lines the same way: an applied
+ *   plan is the generation record, leaves 'applied' only to
+ *   'superseded', and is deleted only by a running data reset;
  * - opening, renaming or reordering the sub-menu list is not an event;
  * - a source write is exactly one event, keyed so a retry duplicates
  *   nothing; a disabled automation/flow prevents firing; a consumer
  *   failure is recorded in the existing run log/outbox and the retry
- *   delivers once. The event type is never accepted from a caller and
- *   never part of the dedupe key, so the same saved write cannot be
- *   issued once as 'created' and again as 'updated'.
+ *   delivers once, including a synchronous-dispatch failure returned
+ *   while the outbox switch is off. The event type is never accepted
+ *   from a caller and never part of the dedupe key, so the same saved
+ *   write cannot be issued once as 'created' and again as 'updated',
+ *   and the identity the key is built from is immutable.
  */
 
 export type SiteHubAction =
@@ -259,4 +269,129 @@ export function siteHubRetryDecision(input: {
     occurrenceKey: input.occurrenceKey,
     runLog: 'automation_flow_fires+automation_event_outbox',
   };
+}
+
+export type SiteHubPlanStatus =
+  | 'draft'
+  | 'previewed'
+  | 'approved'
+  | 'applied'
+  | 'rejected'
+  | 'superseded';
+
+/**
+ * The plan guard, pure mirror of site_hub_generation_guard_trg
+ * (migration 12415) over INSERT/UPDATE/DELETE: reaching 'applied' (or
+ * re-pointing an applied plan at another project/code/version) is a
+ * generation claim and stands only with no blockers -- a disabled
+ * automation/flow is a blocker, so disabling prevents the effect in the
+ * database, not only in this decision. An applied plan leaves 'applied'
+ * only to 'superseded', a superseded plan is terminal, and neither is
+ * deleted outside a running data reset.
+ */
+export function siteHubPlanGuardDecision(input: {
+  op: 'insert' | 'update' | 'delete';
+  oldStatus?: SiteHubPlanStatus | null;
+  newStatus?: SiteHubPlanStatus | null;
+  /** project_id/code/version_no of an applied plan changed. */
+  identityChanged?: boolean;
+  blockers?: SiteHubBlocker[];
+  dataReset?: boolean;
+}): { allowed: boolean; reason: string } {
+  const frozen = input.oldStatus === 'applied' || input.oldStatus === 'superseded';
+  if (input.op === 'delete') {
+    return frozen && !input.dataReset
+      ? { allowed: false, reason: 'applied_plan_never_deleted' }
+      : { allowed: true, reason: 'not_a_generation_record' };
+  }
+  if (
+    input.op === 'update' &&
+    input.oldStatus === 'superseded' &&
+    input.newStatus !== input.oldStatus
+  ) {
+    return { allowed: false, reason: 'superseded_is_terminal' };
+  }
+  if (
+    input.op === 'update' &&
+    input.oldStatus === 'applied' &&
+    input.newStatus !== 'applied' &&
+    input.newStatus !== 'superseded'
+  ) {
+    return { allowed: false, reason: 'applied_cannot_be_unapplied' };
+  }
+  if (input.newStatus !== 'applied') {
+    return { allowed: true, reason: 'not_generation' };
+  }
+  if (
+    input.op === 'update' &&
+    input.oldStatus === 'applied' &&
+    !input.identityChanged
+  ) {
+    return { allowed: true, reason: 'applied_in_place' };
+  }
+  return (input.blockers ?? []).length === 0
+    ? { allowed: true, reason: 'generation_allowed' }
+    : { allowed: false, reason: 'generation_blocked' };
+}
+
+/**
+ * The line guard, pure mirror of site_hub_generation_line_guard_trg:
+ * the lines of an applied/superseded plan are the frozen generation
+ * set, so INSERT/UPDATE/DELETE on them refuse (either parent, when a
+ * line moves between plans) outside a running data reset. Lines of a
+ * draft/previewed/approved plan are the working set preview/import/
+ * apply write.
+ */
+export function siteHubLineGuardDecision(input: {
+  op: 'insert' | 'update' | 'delete';
+  oldPlanStatus?: SiteHubPlanStatus | null;
+  newPlanStatus?: SiteHubPlanStatus | null;
+  dataReset?: boolean;
+}): { allowed: boolean; reason: string } {
+  const frozen = [input.oldPlanStatus, input.newPlanStatus].some(
+    (s) => s === 'applied' || s === 'superseded',
+  );
+  return frozen && !input.dataReset
+    ? { allowed: false, reason: 'applied_plan_lines_frozen' }
+    : { allowed: true, reason: 'working_set' };
+}
+
+/**
+ * The source identity guard, pure mirror of
+ * site_hub_source_identity_guard_trg: the dedupe key is built from
+ * entity_id + version_no + version under the register_key, so that
+ * identity is immutable and the write counter never goes backwards --
+ * no update can forge a second occurrence key for the same saved write.
+ */
+export function siteHubSourceIdentityDecision(input: {
+  entityChanged: boolean;
+  registerChanged: boolean;
+  versionNoChanged: boolean;
+  versionDecreased: boolean;
+}): { allowed: boolean; reason: string } {
+  return input.entityChanged ||
+    input.registerChanged ||
+    input.versionNoChanged ||
+    input.versionDecreased
+    ? { allowed: false, reason: 'source_identity_immutable' }
+    : { allowed: true, reason: 'identity_kept' };
+}
+
+/**
+ * Whether an intake result carries a consumer failure that must be
+ * recorded in the outbox for the one retry. With the outbox on, the
+ * intake's own row already carries the failure and the result has no
+ * top-level errors; with the outbox off, the synchronous dispatch
+ * returns the errors and nothing behind them, so the trigger records
+ * them under the same dedupe key instead of swallowing them.
+ */
+export function siteHubEmitFailureDecision(result: unknown): {
+  recordFailure: boolean;
+  error: string | null;
+} {
+  const errors = (result as { errors?: unknown } | null)?.errors;
+  if (Array.isArray(errors) && errors.length > 0) {
+    return { recordFailure: true, error: JSON.stringify(errors) };
+  }
+  return { recordFailure: false, error: null };
 }

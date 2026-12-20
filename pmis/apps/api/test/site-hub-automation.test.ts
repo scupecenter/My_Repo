@@ -5,8 +5,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import {
   buildSiteHubSourceEvent,
   siteHubActionEmitsEvent,
+  siteHubEmitFailureDecision,
   siteHubGenerationDecision,
+  siteHubLineGuardDecision,
+  siteHubPlanGuardDecision,
   siteHubRetryDecision,
+  siteHubSourceIdentityDecision,
 } from '../src/pmo-path/site-hub-automation.rules';
 import { beginAs, startApp, superDb } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
@@ -17,13 +21,15 @@ import { type Actor, plainAdmin } from './wf-helpers';
  * pmo-path, WBS/Sequence in pmo-wbs, automation-flows +
  * automation_emit_event + fire log/outbox, launch waves register.
  * No generation while automation/flow disabled or before activation +
- * site/wave joined to plan + gate (INSERT and UPDATE guarded), no
- * closed/cancelled package, no site moved without approval, list
- * open/rename/reorder emits no event, one source write = one deduped
- * event under an event-type-free key (no caller-supplied event type),
- * disabled prevents, an emit failure before the outbox is recorded in
- * the outbox for one retry, failure is in the run log, retry duplicates
- * nothing.
+ * site/wave joined to plan + gate (plan INSERT/UPDATE/DELETE and line
+ * INSERT/UPDATE/DELETE guarded, the applied record frozen, a concurrent
+ * disable serialized against generation), no closed/cancelled package,
+ * no site moved without approval, list open/rename/reorder emits no
+ * event, one source write = one deduped event under an event-type-free
+ * key built from an immutable identity (no caller-supplied event type),
+ * disabled prevents, an emit or consumer failure -- source or settings,
+ * outbox on or off -- is recorded in the outbox for one retry and never
+ * swallowed, failure is in the run log, retry duplicates nothing.
  */
 const PREFIX = `sh${randomBytes(3).toString('hex')}`;
 let app: NestExpressApplication;
@@ -57,6 +63,7 @@ const ON = {
   comment: false, escalate: false, email: false, webhook: false, event_intake: true, outbox: true,
   outbox_max_attempts: 3, outbox_retry_minutes: 5, outbox_batch: 50, reason: 'Enable Site Hub automation proof',
 };
+const ON_NO_OUTBOX = { ...ON, outbox: false, reason: 'Enable Site Hub automation proof, outbox off' };
 const READY = {
   automationEnabled: true, flowEnabled: true, projectActivated: true,
   siteOrWaveJoinedToPlan: true, gatePassed: true,
@@ -76,6 +83,23 @@ async function insertRecord(key: string): Promise<{ id: string; entity_id: strin
      VALUES ($1, $2, true, 'entry', '{}'::jsonb, $3) RETURNING id, entity_id`,
     [randomUUID(), key, admin.user.id]);
   return r.rows[0];
+}
+
+/**
+ * Cleanup of an applied plan goes through the one door the guard leaves
+ * open: a running data reset, marked by data_reset_marker holding the
+ * deleting transaction (exactly what data_reset_core inserts). A plain
+ * DELETE of an applied plan is refused, as the guard test proves.
+ */
+async function deletePlanAsReset(id: string): Promise<void> {
+  await db.query('BEGIN');
+  try {
+    await db.query(
+      'INSERT INTO data_reset_marker (txid) VALUES (txid_current()) ON CONFLICT DO NOTHING');
+    await db.query('DELETE FROM rollout_plans WHERE id = $1', [id]);
+    await db.query('DELETE FROM data_reset_marker WHERE txid = txid_current()');
+    await db.query('COMMIT');
+  } catch (e) { await db.query('ROLLBACK'); throw e; }
 }
 
 describe('site hub automation guard (unit)', () => {
@@ -139,6 +163,85 @@ describe('site hub automation guard (unit)', () => {
       .toBe('retry_from_run_log');
     expect(siteHubRetryDecision({ occurrenceKey: key, firedOccurrenceKeys: [], failedOccurrenceKeys: [] }).decision)
       .toBe('apply_once');
+  });
+
+  it('plan guard covers INSERT/UPDATE/DELETE; disabled automation blocks the effect', () => {
+    // Gap 1 + 4: reaching 'applied' with the automation disabled is
+    // refused on INSERT and on UPDATE, and re-pointing an applied plan
+    // is judged again; in-place metadata is not.
+    expect(siteHubPlanGuardDecision({
+      op: 'insert', newStatus: 'applied', blockers: ['automation_disabled'],
+    })).toEqual({ allowed: false, reason: 'generation_blocked' });
+    expect(siteHubPlanGuardDecision({
+      op: 'update', oldStatus: 'approved', newStatus: 'applied',
+      blockers: ['automation_disabled', 'flow_disabled'],
+    }).allowed).toBe(false);
+    expect(siteHubPlanGuardDecision({
+      op: 'update', oldStatus: 'approved', newStatus: 'applied', blockers: [],
+    }).allowed).toBe(true);
+    expect(siteHubPlanGuardDecision({
+      op: 'update', oldStatus: 'applied', newStatus: 'applied',
+      identityChanged: true, blockers: ['automation_disabled'],
+    }).allowed).toBe(false);
+    expect(siteHubPlanGuardDecision({
+      op: 'update', oldStatus: 'applied', newStatus: 'applied',
+      blockers: ['automation_disabled'],
+    }).allowed).toBe(true);
+    // The applied record cannot be un-applied or deleted; supersede is
+    // the one exit, superseded is terminal, reset is the one delete.
+    expect(siteHubPlanGuardDecision({
+      op: 'update', oldStatus: 'applied', newStatus: 'approved',
+    }).allowed).toBe(false);
+    expect(siteHubPlanGuardDecision({
+      op: 'update', oldStatus: 'applied', newStatus: 'superseded',
+    }).allowed).toBe(true);
+    expect(siteHubPlanGuardDecision({
+      op: 'update', oldStatus: 'superseded', newStatus: 'applied', blockers: [],
+    }).allowed).toBe(false);
+    expect(siteHubPlanGuardDecision({ op: 'delete', oldStatus: 'applied' }).allowed).toBe(false);
+    expect(siteHubPlanGuardDecision({ op: 'delete', oldStatus: 'superseded' }).allowed).toBe(false);
+    expect(siteHubPlanGuardDecision({
+      op: 'delete', oldStatus: 'applied', dataReset: true,
+    }).allowed).toBe(true);
+    expect(siteHubPlanGuardDecision({ op: 'delete', oldStatus: 'approved' }).allowed).toBe(true);
+  });
+
+  it('line guard freezes applied/superseded lines on INSERT/UPDATE/DELETE', () => {
+    for (const op of ['insert', 'update', 'delete'] as const) {
+      expect(siteHubLineGuardDecision({ op, newPlanStatus: 'applied' }).allowed).toBe(false);
+      expect(siteHubLineGuardDecision({ op, oldPlanStatus: 'superseded' }).allowed).toBe(false);
+      expect(siteHubLineGuardDecision({ op, newPlanStatus: 'approved' }).allowed).toBe(true);
+      expect(siteHubLineGuardDecision({
+        op, newPlanStatus: 'applied', dataReset: true,
+      }).allowed).toBe(true);
+    }
+  });
+
+  it('source identity is immutable, so no second dedupe key can be forged', () => {
+    const kept = {
+      entityChanged: false, registerChanged: false,
+      versionNoChanged: false, versionDecreased: false,
+    };
+    expect(siteHubSourceIdentityDecision(kept).allowed).toBe(true);
+    for (const k of Object.keys(kept) as (keyof typeof kept)[]) {
+      expect(siteHubSourceIdentityDecision({ ...kept, [k]: true }).allowed).toBe(false);
+    }
+  });
+
+  it('consumer errors returned with the outbox off are recorded, never dropped', () => {
+    // Gap 3: synchronous dispatch returns top-level errors with no
+    // outbox row behind them; the trigger records exactly those. With
+    // the outbox on the intake row carries the failure and the result
+    // has no top-level errors to record again.
+    const failed = siteHubEmitFailureDecision({
+      status: 'ok', errors: [{ flow: 'x', error: 'boom' }],
+    });
+    expect(failed.recordFailure).toBe(true);
+    expect(failed.error).toContain('boom');
+    expect(siteHubEmitFailureDecision({ status: 'queued', outbox: { retry: 1 } }))
+      .toEqual({ recordFailure: false, error: null });
+    expect(siteHubEmitFailureDecision({ status: 'ok', errors: [] }).recordFailure).toBe(false);
+    expect(siteHubEmitFailureDecision({ status: 'off' }).recordFailure).toBe(false);
   });
 });
 
@@ -253,6 +356,30 @@ describe('site hub automation guard (doors and database)', () => {
         action: 'generation', plan_id: planId,
       });
       expect(doorOn.body).toMatchObject({ allowed: true, blockers: [] });
+      // Gap 1, concurrent disable: a disable transaction holding the
+      // orchestration row must not let generation commit underneath it.
+      // The guard share-locks that row, so the applied transition waits
+      // (here: times out) instead of checking blockers against the
+      // pre-disable snapshot and committing after the disable lands.
+      const other = await superDb();
+      try {
+        await other.query('BEGIN');
+        await other.query(
+          `UPDATE settings
+              SET value = value || '{"enabled":false,"event_intake":false}'::jsonb
+            WHERE key = 'automation.orchestration'`);
+        await db.query("SET lock_timeout = '700ms'");
+        try {
+          await expect(db.query(
+            "UPDATE rollout_plans SET status = 'applied' WHERE id = $1", [planId]))
+            .rejects.toThrow(/lock timeout|canceling statement/);
+        } finally {
+          await db.query("SET lock_timeout = '0'");
+        }
+        await other.query('ROLLBACK');
+      } finally {
+        await other.end().catch(() => undefined);
+      }
       // Gap 4, positive side: with every blocker clear a direct
       // 'applied' insert (no lines yet) passes the same guard.
       const direct = await db.query(
@@ -263,9 +390,43 @@ describe('site hub automation guard (doors and database)', () => {
       await db.query("UPDATE rollout_plans SET status = 'applied' WHERE id = $1", [planId]);
       const done = await db.query('SELECT status FROM rollout_plans WHERE id = $1', [planId]);
       expect(done.rows[0].status).toBe('applied');
+      // Gap 4: the applied plan and its lines are the frozen generation
+      // record -- line INSERT/UPDATE/DELETE, un-applying and deleting
+      // the plan all refuse outside a data reset.
+      await expect(db.query(
+        `INSERT INTO rollout_plan_lines (plan_id, line_no, site_code, activity_code, diff_action)
+         VALUES ($1, 2, 'NO-SITE', 'ACT2', 'create')`, [planId]))
+        .rejects.toThrow(/invalid_transition|frozen/);
+      await expect(db.query(
+        "UPDATE rollout_plan_lines SET diff_action = 'create' WHERE plan_id = $1", [planId]))
+        .rejects.toThrow(/invalid_transition|frozen/);
+      await expect(db.query(
+        'DELETE FROM rollout_plan_lines WHERE plan_id = $1', [planId]))
+        .rejects.toThrow(/invalid_transition|frozen/);
+      await expect(db.query(
+        "UPDATE rollout_plans SET status = 'approved' WHERE id = $1", [planId]))
+        .rejects.toThrow(/invalid_transition|un-applied/);
+      await expect(db.query('DELETE FROM rollout_plans WHERE id = $1', [planId]))
+        .rejects.toThrow(/invalid_transition|never deleted/);
+      // Re-pointing the applied plan at another project is a new
+      // generation claim: with the automation disabled it is refused
+      // even though the status itself does not change.
+      await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
+      const otherProject = await db.query(
+        `INSERT INTO projects (code, name_en, status, created_by)
+         VALUES ($1, 'Site Hub guard other project', 'draft', $2) RETURNING id`,
+        [`${PREFIX}Q`.toUpperCase().slice(0, 30), admin.user.id]);
+      try {
+        await expect(db.query(
+          'UPDATE rollout_plans SET project_id = $2 WHERE id = $1',
+          [planId, otherProject.rows[0].id]))
+          .rejects.toThrow(/invalid_transition|generation is blocked/);
+      } finally {
+        await db.query('DELETE FROM projects WHERE id = $1', [otherProject.rows[0].id]);
+      }
     } finally {
-      if (directPlanId) await db.query('DELETE FROM rollout_plans WHERE id = $1', [directPlanId]);
-      await db.query('DELETE FROM rollout_plans WHERE id = $1', [planId]);
+      if (directPlanId) await deletePlanAsReset(directPlanId);
+      await deletePlanAsReset(planId);
       if (guardFlowId) {
         await db.query('UPDATE automation_flows SET enabled = false WHERE id = $1', [guardFlowId]);
       }
@@ -509,6 +670,153 @@ describe('site hub automation guard (doors and database)', () => {
       await db.query('UPDATE automation_flows SET enabled = false WHERE id = $1', [flowId]);
       await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
       if (recId) await db.query('DELETE FROM register_records WHERE id = $1', [recId]);
+    }
+  });
+
+  it('source identity cannot be rewritten to forge a second dedupe key', async () => {
+    const key = await registerKey();
+    await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
+    const rec = await insertRecord(key);
+    try {
+      // Gap 2: entity/version identity is what the dedupe key is built
+      // from; rewriting it (or rewinding the write counter) would let
+      // the same saved write fire again under a forged key.
+      await expect(db.query(
+        'UPDATE register_records SET entity_id = $2 WHERE id = $1', [rec.id, randomUUID()]))
+        .rejects.toThrow(/invalid_transition|identity is immutable/);
+      await expect(db.query(
+        'UPDATE register_records SET version_no = 2 WHERE id = $1', [rec.id]))
+        .rejects.toThrow(/invalid_transition|identity is immutable/);
+      await db.query('UPDATE register_records SET version = version + 1 WHERE id = $1', [rec.id]);
+      await expect(db.query(
+        'UPDATE register_records SET version = 1 WHERE id = $1', [rec.id]))
+        .rejects.toThrow(/invalid_transition|identity is immutable/);
+    } finally {
+      await db.query('DELETE FROM register_records WHERE id = $1', [rec.id]);
+    }
+  });
+
+  it('consumer failure with the outbox off is recorded there, not swallowed', async () => {
+    const key = await registerKey();
+    await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
+    const rec = await insertRecord(key);
+    const flow = await db.query(
+      `INSERT INTO automation_flows (code, name_en, name_ar, trigger, conditions, actions, enabled, created_by, updated_by)
+       VALUES ($1, 'Site Hub outbox-off failure probe', 'مسبار فشل بلا صادر', $2::jsonb, NULL, $3::jsonb, true, $4, $4)
+       RETURNING id`,
+      [`${PREFIX}-nooutbox`,
+       JSON.stringify({ kind: 'record_event', register_key: key, event: 'updated' }),
+       JSON.stringify([{ type: 'notify', audience: { type: 'system_admin' } }]),
+       admin.user.id]);
+    const flowId = flow.rows[0].id as string;
+    const occurrence = `register:${rec.entity_id}:v1:1`;
+    try {
+      // Gap 3: intake on, outbox off -- the emit dispatches
+      // synchronously, the consumer fails, and the returned errors must
+      // stand in the run log as a pending outbox row, not vanish.
+      expect((await admin.api.call('put', `${FLOWS}/orchestration-settings`, ON_NO_OUTBOX)).status)
+        .toBe(200);
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, admin.user.id, {});
+        await db.query(
+          `UPDATE register_records SET data = jsonb_build_object('probe', $2::text) WHERE id = $1`,
+          [rec.id, PREFIX]);
+        await db.query('COMMIT');
+      } catch (e) { await db.query('ROLLBACK'); throw e; }
+      const pending = await db.query(
+        'SELECT status, last_error FROM automation_event_outbox WHERE dedupe_key = $1',
+        [occurrence]);
+      expect(pending.rows).toHaveLength(1);
+      expect(pending.rows[0].status).toBe('pending');
+      expect(pending.rows[0].last_error).toBeTruthy();
+
+      await db.query('UPDATE automation_flows SET actions = $2::jsonb WHERE id = $1',
+        [flowId, JSON.stringify([{
+          type: 'notify', audience: { type: 'system_admin' },
+          title_en: `${PREFIX} outbox-off recovered`, title_ar: 'تم التسليم',
+          body_en: 'Consumer recovered.', body_ar: 'تعافى المستهلك.',
+          link: '/sites?layout=hub',
+        }])]);
+      expect((await admin.api.call('put', `${FLOWS}/orchestration-settings`, ON)).status).toBe(200);
+      await db.query(
+        'UPDATE automation_event_outbox SET available_at = now() WHERE dedupe_key = $1',
+        [occurrence]);
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, admin.user.id, {});
+        await db.query('SELECT automation_outbox_drain() AS j');
+        await db.query('COMMIT');
+      } catch (e) { await db.query('ROLLBACK'); throw e; }
+      const done = await db.query(
+        'SELECT status FROM automation_event_outbox WHERE dedupe_key = $1', [occurrence]);
+      expect(done.rows[0].status).toBe('done');
+      const notes = await db.query(
+        'SELECT count(*)::int AS n FROM notifications WHERE title = $1',
+        [`${PREFIX} outbox-off recovered`]);
+      expect(notes.rows[0].n).toBe(1);
+    } finally {
+      await db.query('UPDATE automation_flows SET enabled = false WHERE id = $1', [flowId]);
+      await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
+      await db.query('DELETE FROM register_records WHERE id = $1', [rec.id]);
+    }
+  });
+
+  it('settings emit failure is recorded in the outbox, never swallowed', async () => {
+    const probeKey = `${PREFIX}.probe`;
+    await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
+    const def = await db.query(
+      `SELECT pg_get_functiondef(oid) AS def
+         FROM pg_proc
+        WHERE proname = 'automation_settings_changed_emit'
+          AND pronamespace = 'public'::regnamespace`);
+    expect(def.rows).toHaveLength(1);
+    try {
+      expect((await admin.api.call('put', `${FLOWS}/orchestration-settings`, ON)).status).toBe(200);
+      // Gap 3: make the settings emit door itself fail. The save must
+      // stand with the failure recorded pending in the outbox under the
+      // settings occurrence key -- not a warning and a lost event.
+      await db.query(
+        `CREATE OR REPLACE FUNCTION public.automation_settings_changed_emit(
+           p_key text, p_before jsonb, p_after jsonb,
+           p_occurrence text DEFAULT NULL, p_reason text DEFAULT NULL)
+         RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN
+           RAISE EXCEPTION 'site hub settings emit probe failure';
+         END $$`);
+      try {
+        await db.query('BEGIN');
+        try {
+          await beginAs(db, admin.user.id, {});
+          await db.query(
+            `INSERT INTO settings (key, value, description, updated_at)
+             VALUES ($1, '{"probe":1}'::jsonb, 'Site Hub settings emit probe', now())
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+            [probeKey]);
+          await db.query('COMMIT');
+        } catch (e) { await db.query('ROLLBACK'); throw e; }
+      } finally {
+        await db.query(def.rows[0].def);
+      }
+      const pending = await db.query(
+        `SELECT status, last_error FROM automation_event_outbox
+          WHERE source = 'settings' AND subject ->> 'setting_key' = $1`, [probeKey]);
+      expect(pending.rows).toHaveLength(1);
+      expect(pending.rows[0].status).toBe('pending');
+      expect(pending.rows[0].last_error).toContain('site hub settings emit probe failure');
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, admin.user.id, {});
+        await db.query('SELECT automation_outbox_drain() AS j');
+        await db.query('COMMIT');
+      } catch (e) { await db.query('ROLLBACK'); throw e; }
+      const done = await db.query(
+        `SELECT status FROM automation_event_outbox
+          WHERE source = 'settings' AND subject ->> 'setting_key' = $1`, [probeKey]);
+      expect(done.rows[0].status).toBe('done');
+    } finally {
+      await db.query(def.rows[0].def).catch(() => undefined);
+      await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
+      await db.query('DELETE FROM settings WHERE key = $1', [probeKey]);
     }
   });
 

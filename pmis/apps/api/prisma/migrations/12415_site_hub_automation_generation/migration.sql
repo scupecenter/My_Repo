@@ -16,26 +16,41 @@
 --      plan + plan gate 'go'; no generation into a closed (done) or cancelled
 --      package/site/wave; no generation for a site moved out of the plan's project without
 --      approval (a wave joined to the plan is the approved joining).
---   2. A BEFORE INSERT OR UPDATE guard on rollout_plans: neither the one generation door
---      (rollout_plan_apply) nor a direct INSERT of an already-'applied' plan can reach status
---      'applied' while a blocker stands. Raising there rolls the whole apply/insert
---      transaction back, so nothing is generated partially; fixing the blocker and retrying
---      the same approved plan generates once (apply stays idempotent).
+--   2. A BEFORE INSERT OR UPDATE OR DELETE guard on rollout_plans plus a line guard on
+--      rollout_plan_lines: neither the one generation door (rollout_plan_apply) nor a direct
+--      INSERT of an already-'applied' plan can reach status 'applied' while a blocker stands,
+--      and re-pointing an applied plan at another project/code/version is judged again the
+--      same way. The guard first share-locks the orchestration settings row and the enabled
+--      record_event flows, so a concurrent disable either lands first (and blocks) or waits
+--      for the generation transaction -- it can never slip in between check and commit.
+--      Raising there rolls the whole apply/insert transaction back, so nothing is generated
+--      partially; fixing the blocker and retrying the same approved plan generates once
+--      (apply stays idempotent). Once applied, the plan is the generation record: it cannot
+--      be un-applied (only superseded by a newer applied version), a superseded plan cannot
+--      change status again, its lines are frozen against INSERT/UPDATE/DELETE, and neither
+--      plan nor lines can be deleted outside a running data reset (data_reset_deleting()).
 --   3. A source-write trigger on register_records: one saved source write emits exactly one
 --      register created/updated event through the one automation_emit_event intake, with the
 --      deterministic dedupe key register:{entity_id}:v{version_no}:{version} -- the event type
 --      is deliberately not part of the key, so the same saved write can never fire once as
---      'created' and again as 'updated'. A repeat emit duplicates nothing, a disabled
---      automation prevents firing, and a consumer failure stays in the existing fire
---      log/outbox (automation_flow_fires / automation_event_outbox) for a retry that delivers
---      once. If the emit itself fails before an outbox row exists, the failure is recorded as
---      a pending outbox row under the same dedupe key for that one retry; if even that record
---      cannot be written, the error is re-raised and the source write rolls back with it --
---      an event is never silently lost. The write itself never fails because of a consumer.
+--      'created' and again as 'updated', and the identity the key is built from
+--      (entity_id/register_key/version_no, and a version counter that never goes backwards)
+--      is immutable, so no update can forge a second key for the same saved write. A repeat
+--      emit duplicates nothing, a disabled automation prevents firing, and a consumer failure
+--      stays in the existing fire log/outbox (automation_flow_fires /
+--      automation_event_outbox) for a retry that delivers once -- including when the outbox
+--      switch is off and the intake dispatched synchronously: the returned consumer errors
+--      are recorded as a pending outbox row under the same dedupe key instead of being
+--      dropped. If the emit itself fails before an outbox row exists, the failure is recorded
+--      the same way; if even that record cannot be written, the error is re-raised and the
+--      source write rolls back with it -- an event is never silently lost. The write itself
+--      never fails because of a consumer.
 --   4. automation_settings_changed_trg is narrowed: a ui.features change confined to the Site
 --      Hub sub-menu names/scopes/default_scopes (rename/reorder of the list) emits no event.
 --      Opening the list is a read and already emits nothing. Every other settings change keeps
---      emitting exactly as before.
+--      emitting exactly as before, and its emit failure is no longer swallowed into a warning:
+--      it is recorded as a pending outbox row under the settings occurrence key for one
+--      retry, or re-raised (rolling the save back) when even that record cannot be written.
 SELECT set_config('app.region_ids', '*', true);
 
 -- The blocker computation over a plan identity + project, so the guard
@@ -173,17 +188,53 @@ END $$;
 -- is the same claim without the door. Refusing either rolls the
 -- generation/insert back with it -- no partial generation, and the
 -- approved plan can be retried once the blocker clears. A plan already
--- 'applied' being updated in place is not re-judged.
+-- 'applied' being updated in place is not re-judged, but re-pointing it
+-- at another project/code/version is a new generation claim and is.
+-- Once applied the plan is the generation record: it leaves 'applied'
+-- only to 'superseded' (the one transition rollout_plan_apply makes),
+-- a superseded plan never changes status again, and neither is deleted
+-- outside a running data reset.
 CREATE OR REPLACE FUNCTION public.site_hub_generation_guard_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE b jsonb;
 BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.status IN ('applied', 'superseded')
+       AND NOT public.data_reset_deleting() THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object(
+        'detail', 'Site Hub generation is blocked: an applied or superseded rollout plan is the generation record and is never deleted outside a data reset.'));
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF TG_OP = 'UPDATE' AND OLD.status = 'superseded'
+     AND NEW.status IS DISTINCT FROM OLD.status THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object(
+      'detail', 'Site Hub generation is blocked: a superseded rollout plan is terminal and cannot change status again.'));
+  END IF;
+  IF TG_OP = 'UPDATE' AND OLD.status = 'applied'
+     AND NEW.status IS DISTINCT FROM 'applied'
+     AND NEW.status IS DISTINCT FROM 'superseded' THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object(
+      'detail', 'Site Hub generation is blocked: an applied rollout plan cannot be un-applied; a newer applied version supersedes it.'));
+  END IF;
   IF NEW.status IS DISTINCT FROM 'applied' THEN
     RETURN NEW;
   END IF;
-  IF TG_OP = 'UPDATE' AND OLD.status = 'applied' THEN
+  IF TG_OP = 'UPDATE' AND OLD.status = 'applied'
+     AND OLD.project_id IS NOT DISTINCT FROM NEW.project_id
+     AND OLD.code IS NOT DISTINCT FROM NEW.code
+     AND OLD.version_no IS NOT DISTINCT FROM NEW.version_no THEN
     RETURN NEW;
   END IF;
+  -- Serialize against a concurrent disable: share-locking the
+  -- orchestration settings row and the enabled record_event flows makes
+  -- a disable transaction either commit first (and the blockers below
+  -- then refuse) or wait until this generation transaction ends. The
+  -- disable can never land between the blocker check and the commit.
+  PERFORM 1 FROM public.settings
+   WHERE key = 'automation.orchestration' FOR SHARE;
+  PERFORM 1 FROM public.automation_flows
+   WHERE enabled AND trigger ->> 'kind' = 'record_event' FOR SHARE;
   b := public.site_hub_generation_blockers_row(NEW.id, NEW.project_id);
   IF NOT coalesce((b ->> 'allowed')::boolean, false) THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object(
@@ -194,16 +245,94 @@ BEGIN
 END $$;
 DROP TRIGGER IF EXISTS site_hub_generation_guard ON public.rollout_plans;
 CREATE TRIGGER site_hub_generation_guard
-  BEFORE INSERT OR UPDATE OF status ON public.rollout_plans
+  BEFORE INSERT OR UPDATE OR DELETE ON public.rollout_plans
   FOR EACH ROW
   EXECUTE FUNCTION public.site_hub_generation_guard_trg();
+
+-- The lines of an applied/superseded plan are the frozen generation set:
+-- inserting a blocked line after the guard judged the plan, rewriting a
+-- line, moving a line between plans or deleting one would all falsify
+-- what was generated, so INSERT/UPDATE/DELETE refuse while either the
+-- old or the new parent plan is applied/superseded. Preview/import/apply
+-- write lines only while the plan is draft/previewed/approved, and a
+-- running data reset deletes lines under its marker.
+CREATE OR REPLACE FUNCTION public.site_hub_generation_line_guard_trg() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE ids uuid[] := '{}';
+BEGIN
+  IF public.data_reset_deleting() THEN
+    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+    RETURN NEW;
+  END IF;
+  IF TG_OP <> 'DELETE' THEN ids := ids || NEW.plan_id; END IF;
+  IF TG_OP <> 'INSERT' THEN ids := ids || OLD.plan_id; END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.rollout_plans p
+     WHERE p.id = ANY (ids) AND p.status IN ('applied', 'superseded')
+  ) THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object(
+      'detail', 'Site Hub generation is blocked: the lines of an applied or superseded rollout plan are frozen; generation changes go through a new plan version.'));
+  END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS site_hub_generation_line_guard ON public.rollout_plan_lines;
+CREATE TRIGGER site_hub_generation_line_guard
+  BEFORE INSERT OR UPDATE OR DELETE ON public.rollout_plan_lines
+  FOR EACH ROW
+  EXECUTE FUNCTION public.site_hub_generation_line_guard_trg();
+
+-- The dedupe key of a source write is built from the record identity
+-- (entity_id + version_no + version, under its register_key). That
+-- identity is immutable and the write counter never goes backwards, so
+-- no update can forge a second occurrence key for the same saved write
+-- and fire it again; a new business version is a new register_records
+-- row, exactly as the register engine already creates it.
+CREATE OR REPLACE FUNCTION public.site_hub_source_identity_guard_trg() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF OLD.entity_id IS DISTINCT FROM NEW.entity_id
+     OR OLD.register_key IS DISTINCT FROM NEW.register_key
+     OR OLD.version_no IS DISTINCT FROM NEW.version_no
+     OR NEW.version < OLD.version THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object(
+      'detail', 'Site Hub source identity is immutable: entity_id, register_key and version_no never change and the version counter never goes backwards, so one saved write keeps one dedupe key.'));
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS site_hub_source_identity_guard ON public.register_records;
+CREATE TRIGGER site_hub_source_identity_guard
+  BEFORE UPDATE OF entity_id, register_key, version_no, version
+  ON public.register_records
+  FOR EACH ROW
+  EXECUTE FUNCTION public.site_hub_source_identity_guard_trg();
+
+-- Record an emit/consumer failure in the existing outbox under the same
+-- dedupe key, so the one drain retry delivers it exactly once; a row
+-- the intake did manage to write wins (ON CONFLICT DO NOTHING). If even
+-- the record cannot be written this raises, and the caller's write rolls
+-- back with it -- a failure is never silently swallowed.
+CREATE OR REPLACE FUNCTION public.site_hub_record_emit_failure(
+  p_source text, p_event text, p_subject jsonb, p_key text, p_error text
+) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  INSERT INTO public.automation_event_outbox
+    (source, event, subject, dedupe_key, status, attempts, last_error, available_at)
+  VALUES (p_source, p_event, p_subject, p_key, 'pending', 0,
+          left(p_error, 500), now())
+  ON CONFLICT (dedupe_key) DO NOTHING;
+EXCEPTION WHEN OTHERS THEN
+  RAISE EXCEPTION 'site hub % event % could not be emitted or recorded (%): %',
+    p_source, p_key, SQLERRM, p_error;
+END $$;
 
 -- One event per saved source write, through the one intake. The dedupe
 -- key is deterministic per saved write, so a retry/replay duplicates
 -- nothing; while the automation is disabled this writes nothing at all.
 CREATE OR REPLACE FUNCTION public.site_hub_source_event_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE ev text; key text; proj uuid; subj jsonb; emit_err text;
+DECLARE ev text; key text; proj uuid; subj jsonb; emit_err text; res jsonb;
 BEGIN
   -- No blanket exception swallow: a guard/read failure here fails the
   -- write atomically rather than silently losing its event. Only the
@@ -240,33 +369,33 @@ BEGIN
         'label', 'Site Hub source ' || NEW.register_key || ' ' || ev,
         'link', '/sites?layout=hub');
     BEGIN
-      PERFORM public.automation_emit_event('register', ev, subj, key);
+      res := public.automation_emit_event('register', ev, subj, key);
     EXCEPTION WHEN OTHERS THEN
       -- The emit failed, possibly before any outbox row existed. Record
       -- the failure in the existing outbox under the same dedupe key so
-      -- the one drain retry delivers it exactly once; a row the intake
-      -- did manage to write wins (ON CONFLICT DO NOTHING). If even the
-      -- record cannot be written, re-raise: the source write rolls back
-      -- with the error instead of silently losing its event.
+      -- the one drain retry delivers it exactly once. If even the
+      -- record cannot be written, the helper re-raises: the source write
+      -- rolls back with the error instead of silently losing its event.
       emit_err := SQLERRM;
-      BEGIN
-        INSERT INTO public.automation_event_outbox
-          (source, event, subject, dedupe_key, status, attempts, last_error, available_at)
-        VALUES ('register', ev, subj, key, 'pending', 0, emit_err, now())
-        ON CONFLICT (dedupe_key) DO NOTHING;
-      EXCEPTION WHEN OTHERS THEN
-        BEGIN
-          INSERT INTO public.automation_event_outbox
-            (source, subject, dedupe_key, status, attempts, last_error, available_at)
-          VALUES ('register', subj, key, 'pending', 0, emit_err, now())
-          ON CONFLICT (dedupe_key) DO NOTHING;
-        EXCEPTION WHEN OTHERS THEN
-          RAISE EXCEPTION 'site hub source event % could not be emitted or recorded: %',
-            NEW.id, emit_err;
-        END;
-      END;
+      PERFORM public.site_hub_record_emit_failure('register', ev, subj, key, emit_err);
       RAISE WARNING 'site hub source event % recorded for retry: %', NEW.id, emit_err;
+      RETURN NULL;
     END;
+    -- Consumer failure with the outbox switch off: the intake dispatched
+    -- synchronously, released the failed flow's claim and returned the
+    -- errors with no outbox row behind them. Record them as a pending
+    -- row under the same key so the failure stands in the run log and
+    -- the one drain retry (once the outbox is on) delivers exactly
+    -- once; flows that already fired keep their claims and do not
+    -- re-fire. With the outbox on, the intake's own row already carries
+    -- the failure and this result has no top-level errors.
+    IF jsonb_typeof(res -> 'errors') = 'array'
+       AND jsonb_array_length(res -> 'errors') > 0 THEN
+      PERFORM public.site_hub_record_emit_failure(
+        'register', ev, subj, key, (res -> 'errors')::text);
+      RAISE WARNING 'site hub source event % consumer failure recorded for retry: %',
+        NEW.id, res -> 'errors';
+    END IF;
   RETURN NULL;
 END $$;
 DROP TRIGGER IF EXISTS zz_site_hub_source_event ON public.register_records;
@@ -277,30 +406,69 @@ CREATE TRIGGER zz_site_hub_source_event
 -- Rename/reorder of the Site Hub sub-menu list is presentation only: a
 -- ui.features change confined to sections.site_hub names/scopes/
 -- default_scopes emits no settings_changed event. Any other change keeps
--- the existing behaviour exactly (migration 4297 text plus this guard).
+-- emitting exactly as before (migration 4297), except that an emit or
+-- consumer failure is never swallowed into a warning alone: it is
+-- recorded as a pending outbox row under the settings occurrence key
+-- for the one drain retry, and if even that record cannot be written
+-- the error is re-raised and the settings save rolls back with it.
 CREATE OR REPLACE FUNCTION public.automation_settings_changed_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE occ text; subj jsonb; changed text[]; res jsonb; emit_err text;
 BEGIN
+  IF TG_OP = 'UPDATE' AND OLD.value IS NOT DISTINCT FROM NEW.value THEN RETURN NULL; END IF;
+  IF coalesce(current_setting('app.automation_emit', true), '') = '1' THEN RETURN NULL; END IF;
+  IF NEW.key = 'ui.features' AND TG_OP = 'UPDATE' AND OLD.value IS NOT NULL
+     AND (OLD.value #- '{sections,site_hub,names}'
+                    #- '{sections,site_hub,scopes}'
+                    #- '{sections,site_hub,default_scopes}')
+         IS NOT DISTINCT FROM
+         (NEW.value #- '{sections,site_hub,names}'
+                    #- '{sections,site_hub,scopes}'
+                    #- '{sections,site_hub,default_scopes}') THEN
+    RETURN NULL;
+  END IF;
+  occ := 'settings:' || NEW.key || ':'
+    || coalesce(extract(epoch FROM NEW.updated_at)::bigint::text, '0')
+    || ':' || md5(coalesce(NEW.value::text, ''));
+  -- The same subject the emit door builds (changed field names, never
+  -- values), so a recorded retry dispatches exactly like the original.
+  IF TG_OP = 'UPDATE'
+     AND jsonb_typeof(OLD.value) = 'object' AND jsonb_typeof(NEW.value) = 'object' THEN
+    SELECT coalesce(array_agg(k ORDER BY k), '{}') INTO changed FROM (
+      SELECT k FROM jsonb_object_keys(OLD.value) k WHERE (OLD.value -> k) IS DISTINCT FROM (NEW.value -> k)
+      UNION
+      SELECT k FROM jsonb_object_keys(NEW.value) k WHERE (OLD.value -> k) IS DISTINCT FROM (NEW.value -> k)) u;
+  ELSE
+    changed := ARRAY['value'];
+  END IF;
+  subj := jsonb_build_object('setting_key', NEW.key,
+    'changed_fields', to_jsonb(changed), 'actor_id', public.app_actor(),
+    'target', NEW.key, 'occurrence_key', occ,
+    'label_en', 'Setting changed: ' || NEW.key,
+    'label_ar', 'تغيّر إعداد: ' || NEW.key, 'link', '/settings');
   BEGIN
-    IF TG_OP = 'UPDATE' AND OLD.value IS NOT DISTINCT FROM NEW.value THEN RETURN NULL; END IF;
-    IF coalesce(current_setting('app.automation_emit', true), '') = '1' THEN RETURN NULL; END IF;
-    IF NEW.key = 'ui.features' AND TG_OP = 'UPDATE' AND OLD.value IS NOT NULL
-       AND (OLD.value #- '{sections,site_hub,names}'
-                      #- '{sections,site_hub,scopes}'
-                      #- '{sections,site_hub,default_scopes}')
-           IS NOT DISTINCT FROM
-           (NEW.value #- '{sections,site_hub,names}'
-                      #- '{sections,site_hub,scopes}'
-                      #- '{sections,site_hub,default_scopes}') THEN
-      RETURN NULL;
-    END IF;
-    PERFORM public.automation_settings_changed_emit(NEW.key,
-      CASE WHEN TG_OP = 'UPDATE' THEN OLD.value END, NEW.value,
-      'settings:' || NEW.key || ':' || coalesce(extract(epoch FROM NEW.updated_at)::bigint::text, '0')
-        || ':' || md5(coalesce(NEW.value::text, '')));
+    res := public.automation_settings_changed_emit(NEW.key,
+      CASE WHEN TG_OP = 'UPDATE' THEN OLD.value END, NEW.value, occ);
   EXCEPTION WHEN OTHERS THEN
-    RAISE WARNING 'automation settings_changed emit % failed: %', NEW.key, SQLERRM;
+    -- The orchestration key itself never emits (the door returns
+    -- 'skipped' for it before anything can fail), so a failure there is
+    -- not recordable as an event: re-raise it rather than swallow it,
+    -- and the admin's disable switch is never silently lost either.
+    IF NEW.key = 'automation.orchestration' THEN RAISE; END IF;
+    emit_err := SQLERRM;
+    PERFORM public.site_hub_record_emit_failure(
+      'settings', 'settings_changed', subj, occ, emit_err);
+    RAISE WARNING 'automation settings_changed emit % recorded for retry: %',
+      NEW.key, emit_err;
+    RETURN NULL;
   END;
+  IF jsonb_typeof(res -> 'errors') = 'array'
+     AND jsonb_array_length(res -> 'errors') > 0 THEN
+    PERFORM public.site_hub_record_emit_failure(
+      'settings', 'settings_changed', subj, occ, (res -> 'errors')::text);
+    RAISE WARNING 'automation settings_changed emit % consumer failure recorded for retry: %',
+      NEW.key, res -> 'errors';
+  END IF;
   RETURN NULL;
 END $$;
 
@@ -312,11 +480,18 @@ BEGIN
   ALTER FUNCTION public.site_hub_generation_blockers(uuid) OWNER TO pmis_definer;
   ALTER FUNCTION public.site_hub_generation_blockers_row(uuid, uuid) OWNER TO pmis_definer;
   ALTER FUNCTION public.site_hub_generation_guard_trg() OWNER TO pmis_definer;
+  ALTER FUNCTION public.site_hub_generation_line_guard_trg() OWNER TO pmis_definer;
+  ALTER FUNCTION public.site_hub_source_identity_guard_trg() OWNER TO pmis_definer;
   ALTER FUNCTION public.site_hub_source_event_trg() OWNER TO pmis_definer;
+  ALTER FUNCTION public.site_hub_record_emit_failure(text, text, jsonb, text, text)
+    OWNER TO pmis_definer;
   REVOKE ALL ON FUNCTION public.site_hub_generation_blockers(uuid),
     public.site_hub_generation_blockers_row(uuid, uuid),
     public.site_hub_generation_guard_trg(),
-    public.site_hub_source_event_trg() FROM PUBLIC;
+    public.site_hub_generation_line_guard_trg(),
+    public.site_hub_source_identity_guard_trg(),
+    public.site_hub_source_event_trg(),
+    public.site_hub_record_emit_failure(text, text, jsonb, text, text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.site_hub_generation_blockers(uuid)
     TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
@@ -329,5 +504,6 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('site_hub_automation_generation_applied', 'workflow', NULL,
         jsonb_build_object('migration', 12415, 'item', '9662', 'slice', 3,
           'doors', jsonb_build_array('site_hub_generation_blockers',
-            'site_hub_generation_guard', 'zz_site_hub_source_event')),
-        'Site Hub automation generation guard (migration 12415): existing engines only, no generation while automation/flow disabled or before activation + site/wave joined to plan + gate (INSERT and UPDATE guarded), one deduped source event under an event-type-free key with emit failures recorded in the outbox for one retry, list rename/reorder emits nothing.');
+            'site_hub_generation_guard', 'site_hub_generation_line_guard',
+            'site_hub_source_identity_guard', 'zz_site_hub_source_event')),
+        'Site Hub automation generation guard (migration 12415): existing engines only, no generation while automation/flow disabled or before activation + site/wave joined to plan + gate (plan INSERT/UPDATE/DELETE and line INSERT/UPDATE/DELETE guarded, applied record frozen, concurrent disable serialized), one deduped source event under an event-type-free key built from an immutable identity, emit and consumer failures recorded in the outbox for one retry and never swallowed, list rename/reorder emits nothing.');
