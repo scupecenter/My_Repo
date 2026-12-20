@@ -19,7 +19,7 @@ flowchart TB
     npending_decisions["Pending decisions list<br/>merged"]
     ntask_approvals["Task and register approvals<br/>open #2119"]
     ndashboard["Dashboard and PMO templates<br/>merged"]
-    nreport_center["Report Center drill-down and layouts<br/>open #3990"]
+    nreport_center["Report Center drill-down and layouts<br/>merged #3990"]
   end
   subgraph L1["PMO governance"]
     nregisters["Central registers, two perspectives<br/>open #4068"]
@@ -70,7 +70,7 @@ flowchart TB
 | Steering and intelligence | Pending decisions list | merged | #2105 |
 | Steering and intelligence | Task and register approvals | open | #2119 |
 | Steering and intelligence | Dashboard and PMO templates | merged | #3977 |
-| Steering and intelligence | Report Center drill-down and layouts | open | #3990 |
+| Steering and intelligence | Report Center drill-down and layouts | merged | #3990 |
 | PMO governance | Central registers, two perspectives | open | #4068 |
 | PMO governance | Assignment scope and seeded roles | open | #1257 |
 | PMO governance | Benefits and PMO templates | open | #4011 |
