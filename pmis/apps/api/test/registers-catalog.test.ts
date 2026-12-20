@@ -376,10 +376,18 @@ describe.each(SPECS)("$key register", (s) => {
 
     // the invalid record is a draft until it is submitted; the submit answers 422 with the field path
     const t2 = s.onePerSite ? { ...t, site: (await otherSite(db, t)).site } : t;
+    // the linkage fixture names a placeholder responsible; a draft is refused for an unknown
+    // user, so the bad record carries the entry holder and only its own bad field is missing
+    const badData = {
+      ...s.bad.data,
+      ...("responsible_user" in s.bad.data
+        ? { responsible_user: t2.entry.user.id }
+        : {}),
+    };
     const b = await t2.entry.api.call(
       "post",
       recPath(s.key),
-      body(s, t2, s.bad.data, s.bad.type ?? s.type),
+      body(s, t2, badData, s.bad.type ?? s.type),
     );
     expect(b.status, JSON.stringify(b.body)).toBe(201);
     const sub = await post(

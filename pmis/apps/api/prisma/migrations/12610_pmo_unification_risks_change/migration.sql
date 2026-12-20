@@ -75,7 +75,15 @@ BEGIN
     RETURN NEW;
   END IF;
   IF NOT ((NEW.register_key = 'change_control' AND coalesce(NEW.data ->> 'field_item', '') LIKE 'site.%')
-          OR coalesce(NEW.historical_direct_approved, false)) THEN
+          OR coalesce(NEW.historical_direct_approved, false)
+          -- a historical direct-approved import row: the linkage is filled at save time, before
+          -- the submit validates the required fields (the direct-approval flag is set only after)
+          OR EXISTS (SELECT 1 FROM public.import_batch_rows br
+                       JOIN public.import_batches bt ON bt.id = br.batch_id
+                      WHERE br.id = CASE WHEN coalesce(current_setting('app.batch_row', true), '')
+                                              ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+                                         THEN current_setting('app.batch_row', true)::uuid END
+                        AND bt.historical_direct_approve)) THEN
     RETURN NEW;
   END IF;
   IF NEW.site_id IS NOT NULL THEN
