@@ -111,16 +111,20 @@ END $$;
 -- perspective is the agreed issuer/executor positions; the project
 -- perspective is the record's own people (requester, plan engineer, chosen
 -- executor, issuer/closer) or a permits_hse viewer of the record's region
--- (wf_actor_regions: NULL = every region, PMO/admin; a region alone is
--- not a view grant, the permits_hse view permission must cover it). Everyone else
+-- (tuple by tuple: one assignment or delegation must itself carry the
+-- permits_hse view grant, its module scope and the record's region; a region
+-- alone, an approve level or all_modules is not a view grant). Everyone else
 -- is refused in the database door, not only on the screen, because these
 -- SECURITY DEFINER readings bypass register_records RLS.
 CREATE OR REPLACE FUNCTION public.pmo_assignment_can_read(r public.register_records) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE actor uuid := public.app_actor(); cfg jsonb := public.pmo_assignment_settings();
-        regions int[]; codes text[];
+        codes text[];
 BEGIN
-  IF public.app_is_seeding() THEN RETURN true; END IF;
+  -- No seeding shortcut in this read door: app_is_seeding() is true for the
+  -- migration role, and inside a SECURITY DEFINER door it must never turn an
+  -- ordinary signed-in outsider into a reader. Seeding writes records; it
+  -- does not read them through the assignment door.
   IF actor IS NULL THEN RETURN false; END IF;
   IF actor IN (r.created_by,
                nullif(r.data ->> 'engineer_user_id', '')::uuid,
@@ -135,8 +139,28 @@ BEGIN
   IF public.pmo_position_codes(actor) && coalesce(codes, ARRAY[]::text[]) THEN
     RETURN true;
   END IF;
-  regions := public.wf_actor_regions('permits_hse', 'view');
-  RETURN regions IS NULL OR (r.region_id IS NOT NULL AND r.region_id = ANY (regions));
+  IF public.app_user_is_system_admin(actor) THEN RETURN true; END IF;
+  RETURN EXISTS (
+    SELECT 1 FROM public.user_role_assignments ua
+    JOIN public.user_role_assignment_profiles ap ON ap.assignment_id = ua.id
+    JOIN public.permission_profiles pp ON pp.id = ap.profile_id AND pp.is_active
+    JOIN public.permission_grants g ON g.profile_id = pp.id AND g.action = 'view'
+      AND ('permits_hse' = g.module_key OR 'permits_hse' LIKE g.module_key || '.%')
+    WHERE ua.user_id = actor AND ua.valid_from <= now()
+      AND (ua.valid_to IS NULL OR ua.valid_to > now())
+      AND (ua.all_modules OR EXISTS (
+        SELECT 1 FROM public.user_role_assignment_modules m
+        WHERE m.assignment_id = ua.id AND m.module_key = split_part(g.module_key, '.', 1)))
+      AND (ua.all_regions OR (r.region_id IS NOT NULL AND EXISTS (
+        SELECT 1 FROM public.user_role_assignment_regions ar
+        WHERE ar.assignment_id = ua.id AND ar.region_id = r.region_id))))
+  OR EXISTS (
+    SELECT 1 FROM public.app_user_delegations(actor) x(id)
+    JOIN public.delegations d ON d.id = x.id
+    WHERE public.deleg_covers(d.id, 'permits_hse', 'view')
+      AND (d.all_regions OR (r.region_id IS NOT NULL AND EXISTS (
+        SELECT 1 FROM public.delegation_regions dr
+        WHERE dr.delegation_id = d.id AND dr.region_id = r.region_id))));
 END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_assignment_write(p_record uuid, p_patch jsonb, p_action text) RETURNS jsonb

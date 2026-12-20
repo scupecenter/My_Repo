@@ -1,3 +1,3 @@
-## 2026-12-11: قيمة التصميم القديمة خارج قيد التصاميم
+## 2026-12-11: The old design value outside the design constraint
 
-**تعديل:** الهجرة 9980 (العقد 0.15.9980): قيمة التصميم القديمة لم تعد من قيم `users.ui_brand` المسموحة في القيد الحي ولا في `ui_brands()`؛ وأي صف متبقٍّ يحملها ينتقل إلى التصميم الحالي «سافير» كشبكة أمان. تُدمج بعد #3876 (هجرته 9979 أولاً). كلمات المرور المحظورة التي تحمل الاسم القديم تبقى محظورة لأسباب أمنية، ولا تتغير أي ميزة.
+**Changed:** Migration 9980 (contract 0.15.9980): the old design value is no longer among the allowed `users.ui_brand` values in the live constraint or in `ui_brands()`; and any remaining row carrying it moves to the current "Sapphire" design as a safety net. It merges after #3876 (its migration 9979 first). Banned passwords carrying the old name remain banned for security reasons, and no feature changes.

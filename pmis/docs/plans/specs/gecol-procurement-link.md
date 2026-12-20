@@ -1,4 +1,4 @@
-# GECOL procurement link (LS-1 item 1, step 1)
+# Grid Power procurement link (LS-1 item 1, step 1)
 
 Status (checked against main 2026-12-04): appears built, 4 of 4 identifiers and paths it names exist in the code.
 
@@ -9,4 +9,4 @@ Migration 1080 (mirror `db/sql/1080_gecol_procurement_link.sql`). Additive: one 
 - Reuses `register_links` (0409): picker, Related records panel, orphan report, filters. No new code path.
 - `pr_no` and `contractor` stay typed. Reading them from the order is a link fill rule (Settings > Links, #654, #778), not part of this PR.
 
-Rollout: applies to GECOL, the one register of this step. Not in this PR, queued with done/remaining counts: acquisition, rf_design, readiness_handover, deliverables, tools_equipment, daily_plan, training_records, risks (need a target register per link, listed in the report).
+Rollout: applies to Grid Power, the one register of this step. Not in this PR, queued with done/remaining counts: acquisition, rf_design, readiness_handover, deliverables, tools_equipment, daily_plan, training_records, risks (need a target register per link, listed in the report).

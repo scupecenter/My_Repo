@@ -1,15 +1,15 @@
-## تجميع المحفظة: تقدم كل المشاريع في شاشة واحدة (N-133)
+## Portfolio rollup: progress of all projects in one screen (N-133)
 
-### قرارات
-- طبقة محفظة فوق المشروع: جدول مرجعي projects مثل regions (بلا أمن صفوف، يقرأه دور التطبيق، تُدار أسطره بالترحيلات أثناء إعداد البرنامج متعدد المشاريع)، وعمود sites.project_id اختياري مع منع حذف مشروع له مواقع.
-- مشروع واحد مزروع program يأخذ كل المواقع القائمة، فتظهر الأرقام الحقيقية منذ اليوم الأول.
-- الشاشة وبطاقة المركز خلف مفتاح في الإعدادات (لوحة القيادة، المحفظة) مطفأ افتراضياً؛ لا يتغير شيء عند النشر.
-- لون RAG لكل مشروع يُحسب اليوم من عتبات SPI المحفوظة في إعدادات ألوان التقدم، ويبقى بلا لون حتى يحفظها المدير؛ عند وجود محرك RAG الموحد ENG-19 تُقرأ الدرجة منه من مكان واحد.
+### Decisions
+- A portfolio layer above the project: a reference table `projects` like `regions` (no row security, read by the application role, its rows managed by migrations while setting up the multi-project programme), and an optional `sites.project_id` column with deletion of a project that has sites prevented.
+- One seeded project, `program`, takes all existing sites, so the real numbers appear from day one.
+- The screen and the hub card sit behind a settings switch (Dashboard, Portfolio), off by default; nothing changes on deployment.
+- Each project's RAG colour is computed today from the SPI thresholds saved in the progress-colour settings, and stays uncoloured until the admin saves them; once the unified RAG engine ENG-19 exists, the grade is read from it in one place.
 
-### إضافة
-- ترحيل 2640: الجدول والعمود والبذرة وثلاث دوال (قارئ المفتاح، كاتبه المدقق بسبب وIf-Match وتدقيق portfolio_update، وحساب التجميع بنفس ترجيح لوحة القيادة على مواقع نطاق المشاهد).
-- العقد 0.15.2003: GET /portfolio/rollup (تقدم وخطة وSPI وعدد مواقع كل مشروع ومنطقة، وأفضل وأسوأ موقع) وGET/PUT /settings/dashboard/portfolio.
-- شاشة /portfolio: بطاقة لكل مشروع جنباً إلى جنب للمقارنة (عمود واحد على الجوال) مع شارة اللون وأرقامه ومناطقه وموقعاه الأبرز، وبطاقة في مركز لوحة القيادة تظهر مع التشغيل فقط. عربي وإنجليزي كاملان.
+### Added
+- Migration 2640: the table, the column, the seed and three functions (the switch reader, its audited writer with a reason and If-Match and a `portfolio_update` audit, and the rollup calculation with the same weighting as the dashboard over the viewer's scoped sites).
+- Contract 0.15.2003: GET /portfolio/rollup (progress, plan, SPI and site count for each project and region, and the best and worst site) and GET/PUT /settings/dashboard/portfolio.
+- The /portfolio screen: a card per project side by side for comparison (one column on mobile) with the colour badge, its numbers, its regions and its two standout sites, and a card in the dashboard hub that appears only when switched on. Fully Arabic and English.
 
-### تعديل
-- لا تغيير في الصلاحيات: لا دور ولا منح ولا مفتاح جديد؛ الأشياء الجديدة (جدول، عمود، منح SELECT وتنفيذ الدوال، بذرة program، مفتاح الإعداد) معدودة في طلب الدمج لمراجعة المالك.
+### Changed
+- No change to permissions: no new role, grant or key; the new things (table, column, SELECT grant and function execution, the `program` seed, the settings switch) are enumerated in the merge request for the owner's review.

@@ -108,18 +108,54 @@ BEGIN
   END IF;
   -- One register, two perspectives, no project leakage: agreed PMO
   -- issuer/executor positions read the central inbox; anyone else reads
-  -- only their permits_hse regions (NULL = every region, PMO/admin), in
+  -- only their permits_hse regions (NULL = every region, System Admin or
+  -- an all-regions permits_hse view tuple), in
   -- the counters and the items alike. No perspective at all is refused.
-  IF v_actor IS NULL AND NOT public.app_is_seeding() THEN
+  IF v_actor IS NULL THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
       'The Assignment Hub is read by PMO or a viewer of its regions only.'));
   END IF;
   SELECT array_agg(x) INTO v_codes FROM jsonb_array_elements_text(
     coalesce(cfg -> 'issuer_position_codes', '[]'::jsonb)
     || coalesce(cfg -> 'executor_position_codes', '[]'::jsonb)) x;
-  v_central := public.app_is_seeding()
-    OR public.pmo_position_codes(v_actor) && coalesce(v_codes, ARRAY[]::text[]);
-  v_regions := public.wf_actor_regions('permits_hse', 'view');
+  -- No seeding shortcut in this read door (see pmo_assignment_can_read in
+  -- 12431): the central perspective is the agreed PMO positions only, and
+  -- the regional perspective is judged tuple by tuple, one assignment or
+  -- delegation carrying the permits_hse view grant, its module scope and
+  -- its own regions together. NULL = every region (System Admin, or an
+  -- all-regions tuple with the grant); an empty array = no perspective.
+  v_central := public.pmo_position_codes(v_actor) && coalesce(v_codes, ARRAY[]::text[]);
+  IF public.app_user_is_system_admin(v_actor) THEN
+    v_regions := NULL;
+  ELSE
+    WITH act AS (
+      SELECT ua.id, ua.all_regions FROM public.user_role_assignments ua
+      WHERE ua.user_id = v_actor AND ua.valid_from <= now()
+        AND (ua.valid_to IS NULL OR ua.valid_to > now())
+        AND EXISTS (SELECT 1 FROM public.user_role_assignment_profiles ap
+                    JOIN public.permission_profiles pp ON pp.id = ap.profile_id AND pp.is_active
+                    JOIN public.permission_grants g ON g.profile_id = pp.id AND g.action = 'view'
+                    WHERE ap.assignment_id = ua.id
+                      AND ('permits_hse' = g.module_key OR 'permits_hse' LIKE g.module_key || '.%')
+                      AND (ua.all_modules OR EXISTS (
+                        SELECT 1 FROM public.user_role_assignment_modules m
+                        WHERE m.assignment_id = ua.id
+                          AND m.module_key = split_part(g.module_key, '.', 1))))
+    ), del AS (
+      SELECT d.id, d.all_regions FROM public.app_user_delegations(v_actor) x(id)
+      JOIN public.delegations d ON d.id = x.id
+      WHERE public.deleg_covers(d.id, 'permits_hse', 'view')
+    )
+    SELECT CASE WHEN EXISTS (SELECT 1 FROM act WHERE act.all_regions)
+                  OR EXISTS (SELECT 1 FROM del WHERE del.all_regions) THEN NULL
+                ELSE coalesce((SELECT array_agg(DISTINCT q.r) FROM (
+                        SELECT ar.region_id AS r
+                        FROM public.user_role_assignment_regions ar JOIN act ON act.id = ar.assignment_id
+                        UNION SELECT dr.region_id
+                        FROM public.delegation_regions dr JOIN del ON del.id = dr.delegation_id) q),
+                      ARRAY[]::int[]) END
+    INTO v_regions;
+  END IF;
   IF NOT v_central AND v_regions IS NOT NULL AND cardinality(v_regions) = 0 THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
       'The Assignment Hub is read by PMO or a viewer of its regions only.'));

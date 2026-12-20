@@ -1,5 +1,5 @@
-## 2026-11-30 (DB-D1): الضمان وفترة العيوب في رادار الانتهاء
+## 2026-11-30 (DB-D1): Warranty and defects period in the expiry radar
 
-**إضافة**
-- تاريخ انتهاء الضمان وفترة العيوب (سجل الضمان وفترة العيوب) يدخل في إعداد رادار الانتهاء الافتراضي بمدد تنبيه 90 و30 و7 أيام، ويمكن تعديله أو حذفه من الإعدادات.
-- لا تغيير في الصلاحيات ولا في بيانات موجودة.
+**Added**
+- The warranty and defects-period end date (the warranty and defects-period register) enters the default expiry-radar setting with alert periods of 90, 30 and 7 days, and can be edited or deleted from Settings.
+- No change to permissions or to existing data.

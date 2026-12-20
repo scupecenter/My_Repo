@@ -23,6 +23,7 @@ const R = 6;
 const U = randomBytes(3).toString('hex').toUpperCase();
 const REGDOC = `TREG${U}`;
 const DL: [string, string] = ['sites.documents', 'download_documents'];
+const linkage = (uid: string) => ({ project_ref: 'P1', plan_item_ref: 'PLAN-1', pmo_request_ref: 'REQ-1', responsible_user: uid, due_date: '2027-01-01' }); // 12611 mandatory PMO linkage
 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_DOCS as string });
@@ -151,7 +152,7 @@ async function qualityTeam(): Promise<{ e: Actor; a: Actor; site: { id: string; 
 }
 let codeSeq = 0;
 const newQuality = async (who: Actor, siteId: string, type: string): Promise<Rec> => {
-  const r = await who.api.call('post', recPath('quality'), { site_id: siteId, record_type: type, data: { record_code: `${type.toUpperCase()}-${U}-${++codeSeq}`, description: 'Rebar cover too thin', severity: 'Major' } });
+  const r = await who.api.call('post', recPath('quality'), { site_id: siteId, record_type: type, data: { record_code: `${type.toUpperCase()}-${U}-${++codeSeq}`, description: 'Rebar cover too thin', severity: 'Major', ...linkage(who.user.id) } });
   if (r.status !== 201) throw new Error(`create ${r.status} ${JSON.stringify(r.body)}`);
   return r.body as Rec;
 };
