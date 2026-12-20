@@ -67,7 +67,7 @@ export const useSiteMasterSiteSources = (siteId: string | null | undefined, menu
   });
 
 /** The source of one linked value in a rows page (the original record/task/site; see SiteMasterRows.sources). */
-export type SiteMasterRowSource = NonNullable<SiteMasterRows['rows'][number]['sources']>[string];
+type SiteMasterRowSource = NonNullable<SiteMasterRows['rows'][number]['sources']>[string];
 
 /**
  * The app route that opens the ORIGINAL source of a cell, or null when there is none to open. Strict by kind:

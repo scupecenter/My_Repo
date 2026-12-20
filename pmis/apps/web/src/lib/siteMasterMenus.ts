@@ -46,7 +46,7 @@ export function siteHubListKind(key: string): 'standard' | 'additional' {
  * came from. Later edits in Settings > Registers change the live definition only; a pinned project keeps its
  * copy until it is explicitly re-approved on a newer version.
  */
-export interface SiteHubDefinitionSnapshot {
+interface SiteHubDefinitionSnapshot {
   definition_version: number;
   lists: SiteHubName[];
 }
