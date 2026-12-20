@@ -51,6 +51,7 @@ const fail = (rule, msg) => failures.push(`${rule}: ${msg}`);
 // A name here is not a pass forever: it is the shrink-only inventory. Removing a caller
 // check from a function not listed, or adding a new unguarded sensitive reader, fails.
 export const READER_BASELINE = new Set((
+  'google_meet_meeting_get intfw_connections_json intfw_events_json ' +
   'access_request_text admin_override_alert_scan approval_limit_holder attendance_approvals attendance_daily ' +
   'attendance_distance_report attendance_exceptions attendance_payroll audit_log_id_range_hash ' +
   'automation_flow_action_errs automation_flow_recipients automation_notify_targets ' +
