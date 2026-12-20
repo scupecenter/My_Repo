@@ -4,7 +4,9 @@ info:
   version: 0.15.9984
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.99989 (2026-12-19): Google Meet connector (migration 99989, mirror `db/sql/99989_google_meet.sql`). Additive, off by default. Kind `google_meet` joins GET/PUT /settings/integrations/external (config client_id, calendar_id, organizer_email, timezone, send_updates; sealed secret envelope {client_secret, refresh_token}, never returned; enabling names every missing field). POST /settings/integrations/external/google-meet/test-connection records the test; POST .../google-meet/meetings/{id}/create|update|cancel creates a real Meet conference through Google Calendar API conferenceData (hangoutsMeet) and writes provider/join_url on the Connect meeting, or records failed with no link; GET .../google-meet/meetings/{id} reads the link. Tables google_meet_meeting_links, google_meet_connection_tests; guarded, forced RLS, data-reset KEEP.
     - 0.15.9984 (2026-12-19): PDF reading for the AI document reader (migrations 9733 + 9984 late binding, mirrors `db/sql/9733_ai_doc_pdf_feature.sql` and `db/sql/9984_ai_doc_pdf_late_binding.sql`; specs `docs/spec/ai-foundation.md` and `docs/spec/ai-answer-citations.md`). `POST /ai/doc-reading` also takes `application/pdf` (same 10 MB cap, `content_base64` up to 14,000,000 characters): up to 50 pages, pages with text sent as text and scanned pages as images through the same vision path, and the answer cites file and page. New switch `doc_pdf` in `ai.config.features` (default off; works only with `doc_reading` on and the mode not off). 9733 widens the feature lists and 9984 re-applies the union after the later definers (9735/9937/9970) so a fresh install keeps `doc_pdf`; no table, grant or permission change. Every call is an `ai_calls` row with feature `doc_pdf`.
+    - 0.15.12413 (2026-12-19, PMO cycle dashboard): one PMO dashboard with a tab per hub on `GET /pmo/dashboards/hubs` (`PmoHubDashboard`, migration 12413): Financial Hub, Car Dispatcher Hub and requests/assignment letters, every card a live reading of the funding tables and the car_dispatcher/financial_advances registers, each card linking to its filtered list. No hand-written numbers; advance amounts follow the register visibility rule.
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
@@ -844,6 +846,8 @@ security:
   - cookieAuth: []
     csrfHeader: []
 tags:
+  - name: PMO
+    description: "PMO dashboards and hub readings (10285-10286, 12413): display-only live readings; work happens in the Assignment, Financial and Car hubs."
   - name: ask
     description: "N-140 Ask (migrations 3210/3220/3230): the read-only assistant, off by default behind ask.features; answers are computed as the caller."
   - name: attendance
@@ -3359,12 +3363,12 @@ paths:
       operationId: saveExternalIntegration
       summary: Enable and configure one external integration (reason, audited)
       description: |
-        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
+        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams` or `google_meet` (404 `not_found`
         otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
         stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
       x-db-path: ext_integration_save
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams]}}
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, google_meet]}}
       requestBody:
         required: true
         content:
@@ -3524,6 +3528,622 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/google-meet/test-connection:
+    post:
+      tags: [settings]
+      operationId: googleMeetTestConnection
+      summary: Test the Google Meet connection and record the result (reason, audited)
+      description: |
+        0.15.99989. System Admin (403 `action_forbidden` otherwise). Works before or after activation; missing fields are named, a credential failure records ok=false and shows no meeting. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The recorded test result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/google-meet/meetings/{id}/create:
+    post:
+      tags: [settings]
+      operationId: googleMeetMeetingCreate
+      summary: Create a real Google Meet conference for a Connect meeting (reason, audited)
+      description: |
+        0.15.99989. The meeting organizer or a System Admin. Google Meet must be enabled (403 otherwise). Creates the Calendar event with conferenceData hangoutsMeet; success writes provider google_meet and the Meet join_url on the meeting, failure records failed with the reason and no link. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The Meet link (created or recorded failed).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/google-meet/meetings/{id}/update:
+    post:
+      tags: [settings]
+      operationId: googleMeetMeetingUpdate
+      summary: Update the Google Calendar event behind a Meet conference (reason, audited)
+      description: |
+        0.15.99989. The meeting organizer or a System Admin. Google Meet must be enabled (403 otherwise). `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The Meet link (created or recorded failed).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/google-meet/meetings/{id}/cancel:
+    post:
+      tags: [settings]
+      operationId: googleMeetMeetingCancel
+      summary: Cancel the Google Calendar event behind a Meet conference (reason, audited)
+      description: |
+        0.15.99989. The meeting organizer or a System Admin. Google Meet must be enabled (403 otherwise); a provider failure records failed, never a pretend cancel. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The Meet link (cancelled or recorded failed).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/google-meet/meetings/{id}:
+    get:
+      tags: [settings]
+      operationId: googleMeetMeetingGet
+      summary: The Google Meet link of a Connect meeting
+      description: |
+        0.15.99989. A meeting participant or a System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The Meet link, or exists=false.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/connections:
+    get:
+      tags: [settings]
+      operationId: listIntegrationConnections
+      summary: The generic integration connections
+      description: |
+        0.15.9991. System Admin (403 `action_forbidden` otherwise). Connections are off by default; secrets and tokens are vault-encrypted and never returned. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The connections.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveIntegrationConnection
+      summary: Create or save one integration connection (reason, audited)
+      description: |
+        0.15.9991. System Admin. `key`, `provider`, `display_name`, `enabled`, `auth_type` (api_key, oauth2, webhook or none), a `config` object (https URLs only), an optional write-only `secret` (8 to 4000 characters; leaving it out keeps the stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). Enabling a non-none connection needs `config.base_url`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - key
+              - provider
+              - display_name
+              - reason
+              properties:
+                key:
+                  type: string
+                  pattern: ^[a-z][a-z0-9_-]{1,60}$
+                provider:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                display_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                enabled:
+                  type: boolean
+                  default: false
+                auth_type:
+                  type: string
+                  enum:
+                  - api_key
+                  - oauth2
+                  - webhook
+                  - none
+                  default: api_key
+                config:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    base_url: &id001
+                      type: string
+                      maxLength: 500
+                      pattern: ^https://[^/\s]+
+                    test_path:
+                      type: string
+                      maxLength: 301
+                      pattern: ^/[A-Za-z0-9/_?=&.-]{0,300}$
+                    field_map:
+                      type: array
+                      maxItems: 100
+                      items:
+                        type: object
+                        required:
+                        - source
+                        - target
+                        properties:
+                          source:
+                            type: string
+                            maxLength: 120
+                            pattern: ^[A-Za-z][A-Za-z0-9_.-]{0,119}$
+                          target:
+                            type: string
+                            maxLength: 120
+                            pattern: ^[a-z][a-z0-9_.-]{0,119}$
+                          required:
+                            type: boolean
+                            default: false
+                        additionalProperties: false
+                    auth_header:
+                      type: string
+                      maxLength: 100
+                      pattern: ^[A-Za-z0-9-]+$
+                    client_id:
+                      type: string
+                      minLength: 1
+                      maxLength: 300
+                    authorize_url: *id001
+                    token_url: *id001
+                    redirect_uri: *id001
+                    scopes:
+                      type: array
+                      maxItems: 40
+                      items:
+                        type: string
+                        minLength: 1
+                        maxLength: 120
+                    tenant:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    channel:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    team_name:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                secret:
+                  type: string
+                  minLength: 8
+                  maxLength: 4000
+                clear_secret:
+                  type: boolean
+                  default: false
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/events:
+    get:
+      tags: [settings]
+      operationId: listIntegrationConnectionEvents
+      summary: The event log of one integration connection
+      description: |
+        0.15.9991. System Admin. 404 `not_found` for an unknown key. `Cache-Control: no-store`.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      responses:
+        '200':
+          description: The events.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/test:
+    post:
+      tags: [settings]
+      operationId: testIntegrationConnection
+      summary: Test one integration connection now (reason, audited)
+      description: |
+        0.15.9991. System Admin. Probes the configured endpoint with the stored credential and records the outcome; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test outcome and the connection.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/preview:
+    post:
+      tags: [settings]
+      operationId: previewIntegrationConnectionFieldMap
+      summary: Preview sample rows through the saved field map (reason, writes nothing)
+      description: |
+        0.15.9991. System Admin. Maps 1 to 500 sample `rows` through the connection's saved `config.field_map` and classifies each row `previewed` or `rejected` (a foreign unmapped field, or a missing required source); a duplicate source or target in the map refuses the whole preview with 422. The answer carries its `source` connector key, `mode: preview`, `writes: 0`, the `field_map`, `previewed`/`rejected` counts and per-row `items`. Nothing is written. A connection with no saved field map is 422; an unknown key is 404 `not_found`. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - rows
+              - reason
+              properties:
+                rows:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    additionalProperties: true
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The preview classification; nothing was written.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/rotate-secret:
+    post:
+      tags: [settings]
+      operationId: rotateIntegrationConnectionSecret
+      summary: Rewrap the stored secret and tokens under the active vault key (reason, audited)
+      description: |
+        0.15.9991. System Admin. Rotation without re-entry; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Rotated.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/clear-secret:
+    post:
+      tags: [settings]
+      operationId: clearIntegrationConnectionSecret
+      summary: Clear the stored secret and stop the connection (reason, audited)
+      description: |
+        0.15.9991. System Admin. Drops the stored secret and OAuth tokens and disables the connection in the same audited write; an adopted main connector is cleared in its own store too. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Cleared and stopped.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/disable:
+    post:
+      tags: [settings]
+      operationId: disableIntegrationConnection
+      summary: Stop the connection now (reason, audited)
+      description: |
+        0.15.9991. System Admin. Disables the connection at once (an adopted main connector too) and records the event; the stored secret is kept for a later re-enable. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Stopped.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/delete:
+    post:
+      tags: [settings]
+      operationId: deleteIntegrationConnection
+      summary: Delete the connection (reason, audited)
+      description: |
+        0.15.9991. System Admin. Deletes the connection row with its stored secret and OAuth tokens in one audited write; an adopted main connector is cleared and disabled in its own store too, so nothing revives it. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/oauth/start:
+    post:
+      tags: [settings]
+      operationId: startIntegrationConnectionOauth
+      summary: Start OAuth 2.0 + PKCE for one connection (reason, audited)
+      description: |
+        0.15.9991. System Admin. The connection must be enabled with `auth_type` oauth2 and a complete OAuth config; answers the provider authorize URL, the single-use state expires in 600 seconds. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The authorize URL.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/oauth/refresh:
+    post:
+      tags: [settings]
+      operationId: refreshIntegrationConnectionOauth
+      summary: Refresh the stored OAuth access token (reason, audited)
+      description: |
+        0.15.9991. System Admin. A missing or refused refresh token is a clean 422; reconnect the connection. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Refreshed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/oauth/callback:
+    get:
+      tags: [integrations]
+      operationId: integrationOauthCallbackRedirect
+      summary: OAuth browser callback for a generic connection (public, fixed redirect)
+      description: |
+        0.15.9991. Public. The provider redirects the browser here with `code` and the single-use hashed `state`; the code is exchanged, tokens are vault-stored, and the answer is always a 303 to the fixed in-app integrations settings page (`?oauth=connected` or `?oauth=failed`). The destination is never taken from the query and carries no code, state or secret.
+      security: []
+      parameters:
+      - {name: code, in: query, required: false, schema: {type: string, maxLength: 4000}}
+      - {name: state, in: query, required: false, schema: {type: string, maxLength: 500}}
+      - {name: error, in: query, required: false, schema: {type: string, maxLength: 200}}
+      responses:
+        '303':
+          description: Fixed redirect to the integrations settings page.
+          headers:
+            Location:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [integrations]
+      operationId: integrationOauthCallback
+      summary: OAuth callback for a generic connection (public, single-use state)
+      description: |
+        0.15.9991. Public. The single-use hashed `state` is the proof; the `code` is exchanged and the tokens are vault-stored, never returned.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              - state
+              properties:
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+                state:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+              additionalProperties: false
+      responses:
+        '200':
+          description: Connected.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /integrations/teams/webhook:
     post:
       tags: [integrations]
@@ -5217,6 +5837,161 @@ paths:
                   count: { type: integer }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /pmo/dashboards/templates:
+    get:
+      operationId: listPmoDashboardTemplates
+      summary: PMO dashboard templates
+      description: 'PMO dashboard templates (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      responses:
+        '200': { description: PMO dashboard templates, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardTemplates' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: setPmoDashboardTemplates
+      summary: Set PMO dashboard templates
+      description: 'Set PMO dashboard templates (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardTemplatesInput' } } } }
+      responses:
+        '200': { description: PMO dashboard templates, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardTemplates' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /pmo/dashboards/templates/{key}/preview:
+    get:
+      operationId: previewPmoDashboardTemplate
+      summary: Preview one PMO dashboard template
+      description: 'Preview one PMO dashboard template (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      parameters: [ { name: key, in: path, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: Template preview, content: { application/json: { schema: { type: object, properties: { template: { $ref: '#/components/schemas/PmoDashboardTemplate' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/dashboards:
+    get:
+      operationId: listPmoDashboards
+      summary: My dashboards created from a template
+      description: 'My dashboards created from a template (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      responses:
+        '200': { description: My PMO dashboards, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/PmoDashboard' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/dashboards/from-template:
+    post:
+      operationId: createPmoDashboardFromTemplate
+      summary: Create one dashboard from a template
+      description: 'Create one dashboard from a template (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardCreateInput' } } } }
+      responses:
+        '200': { description: Created dashboard, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboard' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/dashboards/mine:
+    get:
+      operationId: getMyPmoDashboard
+      summary: My default PMO dashboard
+      description: 'My default PMO dashboard (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      responses:
+        '200': { description: My default dashboard, content: { application/json: { schema: { type: object, properties: { board_key: { type: string }, source: { type: string, enum: [favourite, role, fallback] }, role: { type: string, enum: [executive, pmo, delivery] } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/dashboards/defaults:
+    get:
+      operationId: getPmoDashboardDefaults
+      summary: Default PMO dashboard per role
+      description: 'Default PMO dashboard per role (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      responses:
+        '200': { description: Role defaults, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardDefaults' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: setPmoDashboardDefaults
+      summary: Set the default PMO dashboard per role
+      description: 'Set the default PMO dashboard per role (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardDefaultsInput' } } } }
+      responses:
+        '200': { description: Role defaults, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardDefaults' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /pmo/dashboards/cross-filter:
+    get:
+      operationId: getPmoCrossFilterBoards
+      summary: Boards that take part in the shared cross-filter
+      description: 'Boards that take part in the shared cross-filter (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      responses:
+        '200': { description: Cross-filter boards, content: { application/json: { schema: { $ref: '#/components/schemas/PmoCrossFilterBoards' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: setPmoCrossFilterBoards
+      summary: Set the boards that take part in the shared cross-filter
+      description: 'Set the boards that take part in the shared cross-filter (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PmoCrossFilterBoardsInput' } } } }
+      responses:
+        '200': { description: Cross-filter boards, content: { application/json: { schema: { $ref: '#/components/schemas/PmoCrossFilterBoards' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /pmo/dashboards/prefs:
+    get:
+      operationId: getPmoUserPrefs
+      summary: My PMO prefs
+      description: 'My PMO prefs (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      responses:
+        '200': { description: My PMO prefs, content: { application/json: { schema: { $ref: '#/components/schemas/PmoUserPrefs' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: savePmoUserPrefs
+      summary: Save my PMO prefs
+      description: 'Save my PMO prefs (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PmoUserPrefsInput' } } } }
+      responses:
+        '200': { description: My PMO prefs, content: { application/json: { schema: { $ref: '#/components/schemas/PmoUserPrefs' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/dashboards/{key}:
+    get:
+      operationId: readPmoDashboard
+      summary: Read one PMO board with the shared cross-filter
+      description: 'Read one PMO board with the shared cross-filter (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      parameters: [ { name: key, in: path, required: true, schema: { type: string } }, { name: project, in: query, schema: { type: string } }, { name: program, in: query, schema: { type: string } }, { name: portfolio, in: query, schema: { type: string } }, { name: from, in: query, schema: { type: string } }, { name: to, in: query, schema: { type: string } } ]
+      responses:
+        '200': { description: Board read, content: { application/json: { schema: { $ref: '#/components/schemas/PmoBoardRead' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /pmo/dashboards/hubs:
+    get:
+      operationId: getPmoHubDashboard
+      summary: PMO hub dashboard live readings (finance, cars, requests)
+      description: '0.15.12413. One PMO dashboard, one tab per hub: Financial Hub (committed, received, allocated by site, spent, remaining, open and overdue advances), Car Dispatcher Hub (fleet total, available, reserved, on trip, overdue return, waiting, booked days this month, expenses, by region and site) and requests (at the Financial Advisor, at the Car Dispatcher, assignment letters awaiting PMO, open field trips, closed today). Every number is a live reading of the system tables and registers; nothing is hand-written. Advance amounts follow the register visibility rule.'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      responses:
+        '200': { description: Live hub readings, content: { application/json: { schema: { $ref: '#/components/schemas/PmoHubDashboard' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /admin/web-push:
     get:
       tags: [notifications]
@@ -34525,6 +35300,171 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/framework:
+    put:
+      tags: [settings]
+      operationId: saveInboundSourceFramework
+      summary: Link an inbound source to a framework connection and set its limits (reason, audited)
+      description: |
+        0.15.9996. `admin.settings` edit. Links the source to a webhook/api_key connection of the generic framework (9991; a disabled linked connection refuses pushes), sets the allowed events (empty = all, at most 40), the body cap (1024 to 1048576 bytes, over it 413) and the replay window (60 to 900 seconds); `reason` 3 to 1000 characters. Audited. A secret is never returned.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                connection_key:
+                  type: [string, 'null']
+                  pattern: ^[a-z][a-z0-9_-]{1,60}$
+                allowed_events:
+                  type: array
+                  maxItems: 40
+                  items:
+                    type: string
+                    minLength: 1
+                    maxLength: 120
+                max_body_bytes:
+                  type: integer
+                  minimum: 1024
+                  maximum: 1048576
+                  default: 262144
+                replay_window_seconds:
+                  type: integer
+                  minimum: 60
+                  maximum: 900
+                  default: 300
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/inbound/sources/{id}/test-send:
+    post:
+      tags: [settings]
+      operationId: testSendInboundSource
+      summary: Send a signed test push through the receiver itself (reason, audited)
+      description: |
+        0.15.9996. `admin.settings` edit. Builds a signed test body with an active key scoped `inbound:test` and runs it through the same receiver in dry-run; answers the outcome status and HTTP code. The secret is never returned or logged; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test outcome.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/inbound/keys/{keyId}:
+    put:
+      tags: [settings]
+      operationId: updateInboundKey
+      summary: Set one inbound API key's scopes and expiry (reason, audited)
+      description: |
+        0.15.9996. `admin.settings` edit. Scopes are a non-empty subset of `inbound:push`, `inbound:files`, `inbound:test`; a key without the needed scope is refused by the receiver. `expires_at` null clears the expiry. The secret is never read back; `reason` 3 to 1000 characters. Audited.
+      parameters:
+      - {name: keyId, in: path, required: true, schema: {type: string, pattern: '^ik_[0-9a-f]{16}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - scopes
+              - reason
+              properties:
+                scopes:
+                  type: array
+                  minItems: 1
+                  maxItems: 3
+                  items:
+                    type: string
+                    enum:
+                    - inbound:push
+                    - inbound:files
+                    - inbound:test
+                expires_at:
+                  type: [string, 'null']
+                  format: date-time
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteInboundKey
+      summary: Delete a revoked or expired inbound API key (reason, audited)
+      description: |
+        0.15.9996. `admin.settings` edit. An active key cannot be deleted; revoke it first. `reason` 3 to 1000 characters. Audited.
+      parameters:
+      - {name: keyId, in: path, required: true, schema: {type: string, pattern: '^ik_[0-9a-f]{16}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /inbound/{code}/files:
     post:
       tags: [settings]
@@ -60123,6 +61063,30 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/dashboards/hubs/settings:
+    get:
+      operationId: getPmoHubDashboardSettings
+      summary: PMO hub tab settings (enablement and positions per tab)
+      description: 'PMO hub tab settings (enablement and positions per tab) (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      responses:
+        '200': { description: Hub tab settings, content: { application/json: { schema: { $ref: '#/components/schemas/PmoHubDashboardSettings' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: setPmoHubDashboardSettings
+      summary: Set PMO hub tab settings
+      description: 'Set PMO hub tab settings (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
+      tags: [PMO]
+      security: [ { cookieAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PmoHubDashboardSettingsInput' } } } }
+      responses:
+        '200': { description: Hub tab settings, content: { application/json: { schema: { $ref: '#/components/schemas/PmoHubDashboardSettings' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
   /dashboard/site-health:
     get:
       tags: [dashboard]
@@ -60510,6 +61474,40 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    PmoHubTabSettings:
+      type: object
+      required: [enabled, positions]
+      properties:
+        enabled: { type: boolean }
+        positions: { type: array, items: { type: string }, maxItems: 40 }
+    PmoHubDashboardSettings:
+      type: object
+      properties:
+        version: { type: integer }
+        settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
+        tabs:
+          type: object
+          properties:
+            finance: { $ref: '#/components/schemas/PmoHubTabSettings' }
+            cars: { $ref: '#/components/schemas/PmoHubTabSettings' }
+            requests: { $ref: '#/components/schemas/PmoHubTabSettings' }
+        positions: { type: array, items: { type: string } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+        can_edit: { type: boolean }
+    PmoHubDashboardSettingsInput:
+      type: object
+      required: [settle_warn_days, tabs, reason]
+      properties:
+        settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
+        tabs:
+          type: object
+          required: [finance, cars, requests]
+          properties:
+            finance: { $ref: '#/components/schemas/PmoHubTabSettings' }
+            cars: { $ref: '#/components/schemas/PmoHubTabSettings' }
+            requests: { $ref: '#/components/schemas/PmoHubTabSettings' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     AiAskTurn:
       type: object
       required: [seq, question, answer, sources, created_at]
@@ -63178,6 +64176,123 @@ components:
         subscriptions: { type: integer }
         users: { type: integer }
         last_pushed_at: { type: [string, 'null'], format: date-time }
+    PmoTile:
+      type: object
+      properties:
+        key: { type: string }
+        board: { type: string, enum: [portfolio, intelligence, project] }
+        kind: { type: string }
+    PmoDashboardTemplate:
+      type: object
+      properties:
+        key: { type: string }
+        title_en: { type: string }
+        title_ar: { type: string }
+        base_board: { type: string, enum: [portfolio, intelligence, project] }
+        enabled: { type: boolean }
+        scopes: { type: array, items: { type: string } }
+        tiles: { type: array, items: { $ref: '#/components/schemas/PmoTile' } }
+    PmoDashboardTemplates:
+      type: object
+      properties:
+        version: { type: integer }
+        templates: { type: array, items: { $ref: '#/components/schemas/PmoDashboardTemplate' } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+        can_edit: { type: boolean }
+    PmoDashboardTemplatesInput:
+      type: object
+      required: [templates, reason]
+      properties:
+        templates: { type: array, items: { $ref: '#/components/schemas/PmoDashboardTemplate' }, maxItems: 20 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    PmoDashboard:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string }
+        template_key: { type: string }
+        scope: { type: string }
+        definition: { type: object }
+        owner_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PmoDashboardCreateInput:
+      type: object
+      required: [template_key, key, name]
+      properties:
+        template_key: { type: string }
+        key: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,59}$' }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        scope: { type: string, maxLength: 120 }
+    PmoBoardRead:
+      type: object
+      properties:
+        key: { type: string }
+        kind: { type: string, enum: [base, created] }
+        base_board: { type: string }
+        template_key: { type: string }
+        scope: { type: string }
+        definition: { type: object }
+        filter: { type: object }
+        filter_applied: { type: boolean }
+        visible: { type: boolean }
+    PmoDashboardDefaults:
+      type: object
+      properties:
+        executive: { type: string }
+        pmo: { type: string }
+        delivery: { type: string }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+        can_edit: { type: boolean }
+    PmoDashboardDefaultsInput:
+      type: object
+      required: [reason]
+      properties:
+        executive: { type: string }
+        pmo: { type: string }
+        delivery: { type: string }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    PmoCrossFilterBoards:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        boards: { type: array, items: { type: string } }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+        can_edit: { type: boolean }
+    PmoCrossFilterBoardsInput:
+      type: object
+      required: [enabled, boards, reason]
+      properties:
+        enabled: { type: boolean }
+        boards: { type: array, items: { type: string } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    PmoUserPrefs:
+      type: object
+      properties:
+        favourite_dashboard: { type: [string, 'null'] }
+        pmo_role: { type: string, enum: [executive, pmo, delivery] }
+        last_filter: { type: object }
+        updated_at: { type: [string, 'null'], format: date-time }
+    PmoUserPrefsInput:
+      type: object
+      properties:
+        favourite_dashboard: { type: string, maxLength: 60 }
+        pmo_role: { type: string, enum: [executive, pmo, delivery] }
+        last_filter: { type: object }
+    PmoHubDashboard:
+      type: object
+      additionalProperties: true
+      required: [generated_at, finance, cars, requests]
+      properties:
+        generated_at: { type: string, format: date-time }
+        finance: { type: object, additionalProperties: true }
+        cars: { type: object, additionalProperties: true }
+        requests: { type: object, additionalProperties: true }
     ExportScheduleInput:
       type: object
       additionalProperties: false

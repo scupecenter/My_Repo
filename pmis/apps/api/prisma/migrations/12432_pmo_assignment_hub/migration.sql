@@ -119,7 +119,7 @@ BEGIN
     || coalesce(cfg -> 'executor_position_codes', '[]'::jsonb)) x;
   v_central := public.app_is_seeding()
     OR public.pmo_position_codes(v_actor) && coalesce(v_codes, ARRAY[]::text[]);
-  v_regions := public.app_actor_region_filter('permits_hse', 'view');
+  v_regions := public.wf_actor_regions('permits_hse', 'view');
   IF NOT v_central AND v_regions IS NOT NULL AND cardinality(v_regions) = 0 THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
       'The Assignment Hub is read by PMO or a viewer of its regions only.'));

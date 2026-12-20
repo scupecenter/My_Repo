@@ -111,7 +111,8 @@ END $$;
 -- perspective is the agreed issuer/executor positions; the project
 -- perspective is the record's own people (requester, plan engineer, chosen
 -- executor, issuer/closer) or a permits_hse viewer of the record's region
--- (app_actor_region_filter: NULL = every region, PMO/admin). Everyone else
+-- (wf_actor_regions: NULL = every region, PMO/admin; a region alone is
+-- not a view grant, the permits_hse view permission must cover it). Everyone else
 -- is refused in the database door, not only on the screen, because these
 -- SECURITY DEFINER readings bypass register_records RLS.
 CREATE OR REPLACE FUNCTION public.pmo_assignment_can_read(r public.register_records) RETURNS boolean
@@ -134,7 +135,7 @@ BEGIN
   IF public.pmo_position_codes(actor) && coalesce(codes, ARRAY[]::text[]) THEN
     RETURN true;
   END IF;
-  regions := public.app_actor_region_filter('permits_hse', 'view');
+  regions := public.wf_actor_regions('permits_hse', 'view');
   RETURN regions IS NULL OR (r.region_id IS NOT NULL AND r.region_id = ANY (regions));
 END $$;
 
