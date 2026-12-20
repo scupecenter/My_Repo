@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Route } from 'lucide-react';
 import type { ApiError } from '@/api/client';
@@ -23,40 +23,36 @@ type Kind = (typeof KINDS)[number];
  * assignment. Enter data and activate here only; off by default.
  */
 export function PmoCycleSettings() {
+  const q = usePmoCycleSettings();
+  if (!q.data) return <QueryFallback queries={[q]} testid="pmo-cycle-loading" />;
+  // Keyed by the saved version: the form re-seeds from the server settings
+  // whenever they change, without an effect copying query data into state.
+  return <PmoCycleForm key={q.data.version} data={q.data} />;
+}
+
+function PmoCycleForm({ data }: { data: NonNullable<ReturnType<typeof usePmoCycleSettings>['data']> }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const q = usePmoCycleSettings();
   const save = useSetPmoCycleSettings();
   const [reason, setReason] = useState('');
-  const [enabled, setEnabled] = useState(false);
-  const [routing, setRouting] = useState<Record<Kind, string>>({ vehicle: '', advance: '', assignment: '' });
-  const [assignees, setAssignees] = useState<Record<Kind, string>>({ vehicle: '', advance: '', assignment: '' });
-  const [approver, setApprover] = useState('');
-  const version = q.data?.version;
-  useEffect(() => {
-    if (!q.data) return;
-    setEnabled(q.data.enabled);
-    setRouting({
-      vehicle: q.data.routing?.vehicle ?? '',
-      advance: q.data.routing?.advance ?? '',
-      assignment: q.data.routing?.assignment ?? '',
-    });
-    setAssignees({
-      vehicle: q.data.assignees?.vehicle ?? '',
-      advance: q.data.assignees?.advance ?? '',
-      assignment: q.data.assignees?.assignment ?? '',
-    });
-    setApprover(q.data.pmo_approver_role ?? '');
-    // Re-seed the form only when the saved settings themselves change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version]);
-  if (!q.data) return <QueryFallback queries={[q]} testid="pmo-cycle-loading" />;
+  const [enabled, setEnabled] = useState(data.enabled);
+  const [routing, setRouting] = useState<Record<Kind, string>>({
+    vehicle: data.routing?.vehicle ?? '',
+    advance: data.routing?.advance ?? '',
+    assignment: data.routing?.assignment ?? '',
+  });
+  const [assignees, setAssignees] = useState<Record<Kind, string>>({
+    vehicle: data.assignees?.vehicle ?? '',
+    advance: data.assignees?.advance ?? '',
+    assignment: data.assignees?.assignment ?? '',
+  });
+  const [approver, setApprover] = useState(data.pmo_approver_role ?? '');
   const err = errText(save.error as ApiError | null);
   const ready = reason.trim().length >= 3 && KINDS.every((k) => routing[k].trim()) && approver.trim().length > 0;
   const run = async () => {
     try {
       await save.mutateAsync({
-        version: q.data.version,
+        version: data.version,
         reason: reason.trim(),
         enabled,
         routing: {
