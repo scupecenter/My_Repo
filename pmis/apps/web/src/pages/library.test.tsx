@@ -106,6 +106,17 @@ describe('Library > Archive', () => {
     expect(screen.getByTestId('pasted-chip')).toHaveTextContent('2 pasted, 1 found');
   });
 
+  it('a document label opens the archive list of that type for its site and marks the row (deep link, no new route)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    const slot = '7c1b0000-0000-4000-8000-000000000001';
+    renderApp(<App />, { route: `/library/archive/A2?site_id=${S0.id}&slot=${slot}` });
+    expect(await screen.findByTestId('lib-site-filter')).toBeInTheDocument();
+    const qr = (await screen.findAllByTestId(/^lib-row-qr-.*-open$/))[0]!;
+    await u.click(qr);
+    expect(await screen.findByTestId(/^lib-row-qr-.*-code$/)).toHaveTextContent('A2');
+  });
+
   it('the site Documents tab shows the lifecycle of its documents', async () => {
     await signIn('pm');
     renderApp(<App />, { route: `/sites/${S0.id}?tab=documents` });
