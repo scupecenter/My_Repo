@@ -205,6 +205,12 @@ function initLoginPage() {
 type FieldFormKindRec = { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; quality?: Record<string, unknown>; fields: { key: string; label_en: string; label_ar: string; type: 'text' | 'longtext' | 'number' | 'yesno' | 'choice' | 'check'; required: boolean; options: string[]; photo?: string; qc?: { kind: string; severity: string; on_fail: string; blocking: boolean; optional?: boolean; measurement?: { unit: string; min?: number | null; max?: number | null; required: boolean } | null; comment_required_on_fail?: boolean; snag_type_code?: string; snag_scope?: string; ncr_stage?: string; ncr_target_days?: number } }[] };
 export type FieldFormQcPointRec = { key: string; kind: string; severity: string; blocking: boolean; result: 'pass' | 'fail' | 'skipped'; status: 'pending' | 'approved' | 'rejected' | 'rework' | 'skipped'; followup: string; measurement: number | null; measurement_unit: string | null; comment: string | null; sampled: boolean; task_id: string | null; work_order_ref: string | null; acceptance_record_id: string | null; rework_of_submission_id: string | null; snag_id: string | null; ncr_record_id: string | null; decided_by: string | null; decided_at: string | null; decision_note: string | null; submitted_at: string };
 export type FieldFormRow = { id: string; client_id: string; site_id: string; form_code: string; answers: Record<string, unknown>; signature: string | null; photos?: Record<string, string>; signer_name: string | null; captured_at: string; submitted_at: string; submitted_by: { id: string; display_name: string; employee_id: string | null } | null; links?: { task_id?: string | null; work_order_ref?: string | null; acceptance_record_id?: string | null; rework_of_submission_id?: string | null }; qc_points?: FieldFormQcPointRec[] };
+type CapacityState = { skills: { code: string; name_en: string; name_ar: string }[]; crews: { id: string; region_id: number; name: string; size: number; skills: string[] }[]; efforts: { task_code: string; skill: string; person_days: number }[]; days_per_week: number; utilization_pct: number; horizon_weeks: number; by_person: { enabled: boolean; hours_per_day: number; default_weekly_hours: number }; people: { user_id: string; weekly_hours: number }[]; version: number; updated_at: string | null; updated_by: null | { id: string; display_name: string; employee_id: string | null } };
+function initCapacityPlan(): CapacityState {
+  return { skills: [], crews: [], efforts: [], days_per_week: 5, utilization_pct: 80, horizon_weeks: 8, by_person: { enabled: false, hours_per_day: 8, default_weekly_hours: 40 }, people: [], version: 1, updated_at: null, updated_by: null };
+}
+/** 0.15.595: the capacity planning settings (older saved mock states have none). */
+export const capacityPlan = () => (db().capacityPlan ??= initCapacityPlan());
 function initFieldForms() {
   return { forms: [] as FieldFormKindRec[], version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null } };
 }
@@ -223,12 +229,6 @@ function initLoginCard() {
     frozen: false, frozen_until: null as string | null, frozen_contact_url: '',
   };
 }
-type CapacityState = { skills: { code: string; name_en: string; name_ar: string }[]; crews: { id: string; region_id: number; name: string; size: number; skills: string[] }[]; efforts: { task_code: string; skill: string; person_days: number }[]; days_per_week: number; utilization_pct: number; horizon_weeks: number; version: number; updated_at: string | null; updated_by: null | { id: string; display_name: string; employee_id: string | null } };
-function initCapacityPlan(): CapacityState {
-  return { skills: [], crews: [], efforts: [], days_per_week: 5, utilization_pct: 80, horizon_weeks: 8, version: 1, updated_at: null, updated_by: null };
-}
-/** 0.15.595: the capacity planning settings (older saved mock states have none). */
-export const capacityPlan = () => (db().capacityPlan ??= initCapacityPlan());
 /** 0828: the background image slots (1 to 6) kept by the mock; the bytes stay in uiAssetBytes. */
 export const loginBgSlots = () => { const c = loginPage() as unknown as { bg_slots?: { slot: number; version: number; mime: string; enabled: boolean }[] }; return (c.bg_slots ??= []); }
 type AiProviderRec = { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number; embeddings_model: string };

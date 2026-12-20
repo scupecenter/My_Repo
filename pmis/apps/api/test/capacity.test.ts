@@ -103,3 +103,29 @@ describe('GET /capacity/plan', () => {
     expect((await new Api(app).raw('get', '/capacity/plan')).status).toBe(401);
   });
 });
+
+describe('by person in hours (ENG-16)', () => {
+  const UID = '11111111-1111-4111-8111-111111111111';
+  const BP = { enabled: true, hours_per_day: 7.5, default_weekly_hours: 38 };
+  it('is off by default, validates by_person and people, saves them and reads them back', async () => {
+    const cur = await read(admin);
+    expect(cur.body.by_person).toEqual({ enabled: false, hours_per_day: 8, default_weekly_hours: 40 });
+    expect(cur.body.people).toEqual([]);
+    expect((await admin.api.call('get', '/capacity/people')).body).toMatchObject({ enabled: false, people: [] });
+    const body = { ...SAMPLE, reason: REASON, by_person: BP, people: [{ user_id: UID, weekly_hours: 20 }] };
+    for (const bad of [
+      { ...body, by_person: { ...BP, hours_per_day: 25 } }, { ...body, by_person: { ...BP, default_weekly_hours: 0 } }, { ...body, by_person: { enabled: 'yes', hours_per_day: 8, default_weekly_hours: 40 } },
+      { ...body, people: [{ user_id: 'nope', weekly_hours: 20 }] }, { ...body, people: [{ user_id: UID, weekly_hours: 169 }] }, { ...body, people: [{ user_id: UID, weekly_hours: 1 }, { user_id: UID, weekly_hours: 2 }] },
+    ]) expect((await put(admin, bad, etag(cur))).status).toBe(422);
+    const ok = await put(admin, body, etag(cur));
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ by_person: BP, people: [{ user_id: UID, weekly_hours: 20 }] });
+    expect((await put(admin, body, etag(ok))).status).toBe(409);
+    const plan = await admin.api.call('get', '/capacity/people');
+    expect(plan.status).toBe(200);
+    expect(plan.body.enabled).toBe(true);
+    expect(plan.body.weeks).toHaveLength(6);
+    expect((await admin.api.call('get', '/capacity/people?region_id=9')).status).toBe(422);
+    expect((await new Api(app).raw('get', '/capacity/people')).status).toBe(401);
+  });
+});

@@ -274,6 +274,7 @@ historical exceptions so the gate can run on any tree.
 | --- | --- | --- |
 | 9701 | report_ai_registry | #3962 |
 | 9702 | report_custom_registry | #3962/#4015 (renumbered from 9689, settings_registry_ai_reader keeper) |
+| 9703 | pmo_unification_resources | #1550 (PMO register unification, decision 397: resource demand/capacity/allocation one central register, two perspectives, mandatory linkage; renumbered from 12615 so it sorts after pmo_demands 9612 and pmo_allocations 9669 in lexical order and before 9979) |
 | 9734 | ai_ask_memory | #3810/#3811 |
 | 9735 | ai_semantic_index | #3811 |
 | 9736 | voice_config_registry | #1926 |
@@ -379,3 +380,4 @@ historical exceptions so the gate can run on any tree.
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
+| 1463 | capacity_by_person | #1550 |
