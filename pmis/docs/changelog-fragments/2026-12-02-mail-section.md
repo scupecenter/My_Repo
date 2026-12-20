@@ -1,8 +1,8 @@
-# 2026-12-02 — قسم البريد (M5)
+# 2026-12-02 — Mail section (M5)
 
-- قسم بريد جديد داخل النظام: كل موظف يصل بريد شركته الخاص (Microsoft 365 عبر Graph، أو Exchange داخلي عبر EWS، أو IMAP). الرموز تُخزَّن مشفّرة في مخزن منفصل لا تقرأه قاعدة البيانات، ولا يقرأ مدير ولا مشرف بريد موظف آخر.
-- المزامنة عند الطلب من صفحة البريد، ونافذة المزامنة (كم يومًا يسحب) يختارها الموظف من إعداداته.
-- الإرسال يمر على سياسة البريد نفسها (0364): العنوان المرفوض لا يصل إلى المزوّد أصلًا، وكل إرسال يُسجَّل في سجل التدقيق.
-- صناديق مشتركة (فرع من القسم): قائمة عناوين مشتركة، العضو يستلم الرسالة ويُنهيها، والاستلام يتم مرة واحدة فقط.
-- القسم كله معطّل افتراضيًا؛ مشرف النظام يشغّله من الإعدادات ← البريد بسبب موثّق. صلاحية جديدة `mail.self` تُمنح لكل دور من مصفوفة الصلاحيات.
-- حسابات IMAP تُرسل عبر SMTP: الخادم والمنفذ والتشفير تُضبط من إعدادات الحساب، مع إمكانية كلمة مرور SMTP منفصلة (تُخزَّن مشفّرة مع كلمة مرور البريد نفسها).
+- A new mail section inside the system: each employee reaches their own company mail (Microsoft 365 via Graph, internal Exchange via EWS, or IMAP). Tokens are stored encrypted in a separate store the database does not read, and no admin or supervisor reads another employee's mail.
+- Sync on demand from the mail page, and the sync window (how many days it pulls) is chosen by the employee from their settings.
+- Sending passes through the same mail policy (0364): a refused address never reaches the provider at all, and every send is recorded in the audit log.
+- Shared mailboxes (a branch of the section): a list of shared addresses, a member receives the message and finishes it, and receiving happens only once.
+- The whole section is disabled by default; the System Admin turns it on from Settings ← Mail with a documented reason. A new `mail.self` permission is granted to each role from the permissions matrix.
+- IMAP accounts send via SMTP: server, port and encryption are set from the account settings, with an optional separate SMTP password (stored encrypted with the mail password itself).

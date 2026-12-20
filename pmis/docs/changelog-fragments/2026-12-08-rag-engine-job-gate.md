@@ -1,2 +1,2 @@
-## 2026-12-08 (ENG-19): بوابة مهمة قواعد التنبيه تقرأ السياق الموقَّع
-**أمان.** دالة `alert_rules_kpi_run` كانت تتحقق من اسم المهمة عبر إعداد الجلسة العادي `app.job_name` الذي تستطيع أي جلسة تعيينه. صارت تقرأ `job_name` من سياق الجلسة الموقَّع (`app_ctx_get`)، فلا يطلقها إلا مهمة قواعد التنبيه الفعلية أو مدير النظام. تعديل داخل هجرة 4918 غير المدمجة (والنسخة المطابقة في `db/sql`)، بلا جدول ولا مفتاح صلاحية ولا منح جديد.
+## 2026-12-08 (ENG-19): alert-rules job gate reads the signed context
+**Security.** The `alert_rules_kpi_run` function checked the job name through the ordinary session setting `app.job_name`, which any session can set. It now reads `job_name` from the signed session context (`app_ctx_get`), so only the actual alert-rules job or the System Admin triggers it. A change inside the unmerged migration 4918 (and the identical copy in `db/sql`), with no new table, permission key or grant.

@@ -1,7 +1,7 @@
-## 2026-12-02 (N-136): تراكب الطقس لكل موقع
-**إضافة**
-- توقعات الطقس لكل موقع على خريطة المواقع وفي الخطة اليومية، لأن الطقس سبب شائع لعدم إنجاز المهام أو تأجيل الخطة. مُعطَّل افتراضيًا ويُفعَّل من الإعدادات > الشاشات > الطقس (الهجرة 2770، العقد 0.15.2770).
-- مصدران مجانيان فقط بلا مفتاح وبلا تكلفة: Open-Meteo (للاستخدام غير التجاري) وMET Norway. الخادم وحده يطلب البيانات ويحفظها في ذاكرة مؤقتة في جدول جديد `site_weather`، ويظهر اسم المصدر بجانب التوقعات.
-- زر «الطقس» في خريطة المواقع يعرض المواقع التي تتجاوز أيامها القادمة حد المطر الغزير أو الرياح القوية أو الحرارة، وبطاقة الموقع تعرض أيام التوقع، وشريحة صغيرة بجانب رمز الموقع في الخطة اليومية.
-- من الإعدادات: التشغيل والإيقاف، والمصدر، وأيام التوقع (1 إلى 7)، وفترة التحديث، وحدود المطر والرياح والحرارة، بحفظ مع سبب وسجل تدقيق.
-- لا مفتاح صلاحية جديد ولا دور ولا منح جديدة على بيانات قائمة.
+## 2026-12-02 (N-136): Weather overlay per site
+**Added**
+- Weather forecasts per site on the sites map and in the daily plan, because weather is a common reason tasks are not done or the plan is postponed. Disabled by default and enabled from Settings > Screens > Weather (migration 2770, contract 0.15.2770).
+- Only two free sources with no key and no cost: Open-Meteo (for non-commercial use) and MET Norway. The server alone requests the data and caches it in a new `site_weather` table, and the source name appears beside the forecasts.
+- A "Weather" button on the sites map shows the sites whose coming days exceed the heavy-rain, strong-wind or heat threshold, the site card shows the forecast days, and a small chip sits beside the site code in the daily plan.
+- From settings: on/off, the source, forecast days (1 to 7), refresh period, and rain, wind and heat thresholds, saved with a reason and an audit log.
+- No new permission key, role or grants on existing data.

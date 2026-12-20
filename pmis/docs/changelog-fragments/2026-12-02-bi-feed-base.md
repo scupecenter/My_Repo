@@ -1,3 +1,3 @@
-## 2026-12-02 (m208): أساس تغذية التقارير لأدوات الذكاء التجاري (مطفأة افتراضيًا)
-**إضافة**
-- هجرة 1701: إعداد `integrations.bi_feed` (مطفأ، سقف الصفوف 1000، حسابات المالك) يتغير فقط عبر باب مدقَّق للمدير، ونطاق رمز جديد `reports:bi_read` يُحمل وحده ولا يصدر إلا لحساب مسمّى بينما التغذية تعمل، وبوابة تفحص كل نداء، وقيد تدقيق لكل قراءة. لا جدول جديد ولا عرض ولا منح على جداول ولا دور ولا مفتاح صلاحية جديد. التفاصيل في `docs/spec/bi-feed.md`.
+## 2026-12-02 (m208): Base of the reports feed for BI tools (off by default)
+**Added**
+- Migration 1701: the `integrations.bi_feed` setting (off, row cap 1000, owner accounts) changes only through an audited admin door, a new token scope `reports:bi_read` carried alone and issued only to a named account while the feed is running, a gate checking every call, and an audit entry for every read. No new table, view, table grants, role, or permission key. Details in `docs/spec/bi-feed.md`.

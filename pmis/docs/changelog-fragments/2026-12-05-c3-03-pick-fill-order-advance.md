@@ -1,3 +1,3 @@
-## 2026-12-05: تجهيز الملء عند اختيار طلب أو سلفة
-**إضافة**
-- أصبح منتقيا طلب الشراء والسلفة يُبلّغان داخليا عند اختيار قيمة، تمهيدا لملء الحقول الفارغة من السجل المرتبط. لا يتغير أي سلوك ظاهر للمستخدم بعد؛ يبدأ الملء فعليا بعد توصيل نموذج السجل بهذين المنتقيين في عمل لاحق. لا يتغير شيء في التخزين أو الصلاحيات.
+## 2026-12-05: Preparing fill-in when choosing an order or an advance
+**Added**
+- The purchase-order and advance pickers now report internally when a value is chosen, in preparation for filling the empty fields from the linked record. No user-visible behaviour changes yet; filling actually starts after the register form is wired to these two pickers in later work. Nothing changes in storage or permissions.

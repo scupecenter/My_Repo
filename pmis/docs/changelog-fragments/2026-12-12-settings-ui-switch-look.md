@@ -1,4 +1,4 @@
-## 2026-12-12 (SettingsUI-4a): شكل المفتاح الموحّد لكل خانات الإعدادات، وجدول تغطية التصميم الجديد
-**تغيير.** كل خانة اختيار هي إعداد داخل الإدارة > الإعدادات تظهر الآن بشكل المفتاح نفسه (أزرق، ويعكس اتجاهه في العربية). تبقى خانة اختيار حقيقية فلا يتغير الوصول بلوحة المفاتيح ولا التسميات ولا الاختبارات. تبقى المربعات الصغيرة لاختيار الصفوف داخل الجداول كما هي. تبويب «الأمان» لا يتأثر إطلاقًا.
+## 2026-12-12 (SettingsUI-4a): The unified switch look for all settings checkboxes, and the new design coverage table
+**Changed.** Every checkbox that is a setting inside Administration > Settings now appears with the same switch look (blue, and reversing its direction in Arabic). It stays a real checkbox, so keyboard access, labels and tests do not change. The small boxes for selecting rows inside tables stay as they are. The "Security" tab is not affected at all.
 
-**إضافة.** `docs/reference/settings-ui-coverage.md`: جدول بما طُبّق وبالأماكن غير المناسبة مع سبب كل منها، وجرد تسجيل كل صفحات الإعدادات في حارس التغييرات غير المحفوظة.
+**Added.** `docs/reference/settings-ui-coverage.md`: a table of what was applied and the unsuitable places with the reason for each, and an inventory of registering all settings pages in the unsaved-changes guard.

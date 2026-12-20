@@ -1,7 +1,7 @@
 # Connect Mobile
 
 Connect Mobile is the mobile application (iOS/Android). It is listed,
-installed and enabled from the App Marketplace (سوق الإضافات) with one card
+installed and enabled from the App Marketplace with one card
 per platform package file — Android APK/AAB (`mobile:connect-mobile-android`)
 and iOS IPA (`mobile:connect-mobile-ios`), bundle id `app.sham.connect` — and
 is governed by the full settings contract in `src/settings.ts`: communication
