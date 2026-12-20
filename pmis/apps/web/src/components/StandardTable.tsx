@@ -31,6 +31,8 @@ export type StdCol<T> = {
   multi?: boolean;
   /** TA-9: the cell is an edit control (input, select, checkbox): not cut to one line, and `text` is its current value for search and export */
   edit?: boolean;
+  /** phone-card role of the column: the card title, a status chip line, or a plain line */
+  card?: 'title' | 'status' | 'line';
 };
 
 export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
