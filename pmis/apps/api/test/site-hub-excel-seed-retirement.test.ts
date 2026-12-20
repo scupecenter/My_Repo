@@ -218,8 +218,7 @@ describe('Site Hub Excel seed retirement (9911)', () => {
   it('upgrade and re-migration preserve everything and queue the non-matching column exactly once', async () => {
     const before = await one(
       `SELECT (SELECT count(*) FROM master_columns)::text AS columns,
-              (SELECT count(*) FROM sites)::text AS sites,
-              (SELECT count(*) FROM audit_log)::text AS audit`,
+              (SELECT count(*) FROM sites)::text AS sites`,
     );
     await db.query(
       `INSERT INTO master_columns (ord, letter, group_top, group_mid, name, header, owner, site_master_sections, is_added, display_order, source_kind)
@@ -241,14 +240,13 @@ describe('Site Hub Excel seed retirement (9911)', () => {
       ).toBe('1');
       const after = await one(
         `SELECT (SELECT count(*) FROM master_columns)::text AS columns,
-                (SELECT count(*) FROM sites)::text AS sites,
-                (SELECT count(*) FROM audit_log WHERE action <> 'site_hub_excel_seed_retired')::text AS audit`,
+                (SELECT count(*) FROM sites)::text AS sites`,
       );
       expect(Number(after.columns)).toBe(Number(before.columns) + 1);
       expect(after.sites).toBe(before.sites);
-      // queueing the probe column and moving its origin to review each write one audit row;
-      // the retirement row itself is excluded above and was already counted in `before`
-      expect(Number(after.audit)).toBe(Number(before.audit) + 1);
+      // No global audit_log count here: parallel suites write audit rows into the same
+      // database, so a whole-table delta races them. The scoped facts are the queue row
+      // above (exactly once) and the single retirement row below.
       expect((await one(`SELECT count(*)::text AS n FROM audit_log WHERE action = 'site_hub_excel_seed_retired'`)).n).toBe('1');
     } finally {
       await db.query(`DELETE FROM site_hub_structure_review WHERE master_ord = 9911`);
