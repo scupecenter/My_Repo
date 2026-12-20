@@ -490,7 +490,7 @@ ALTER TABLE public.intfw_oauth_states FORCE ROW LEVEL SECURITY;
 -- encrypted secrets (KEEP, like ext_integration_settings), events are a journal (LOG), and OAuth
 -- states are single-use transient rows (DELETE). Plan patched in place (0361 pattern).
 DO $$
-DECLARE def text;
+DECLARE def text; anchor text := '(''ai_ask_sessions'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''intfw_connections''' IN def) = 0 THEN
@@ -501,9 +501,32 @@ BEGIN
     IF position('''automation_flow_fires''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flow_fires anchor was not found'; END IF;
     def := replace(def, '''automation_flow_fires''', '''automation_flow_fires'', ''intfw_events''');
   END IF;
+  -- intfw_oauth_states is a DELETE row in the VALUES list (9734 pattern), not an
+  -- array element: insert a whole row after the ai_ask_sessions row, never a
+  -- fifth value into that row.
   IF position('''intfw_oauth_states''' IN def) = 0 THEN
-    IF position('''ai_ask_sessions''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: ai_ask_sessions anchor was not found'; END IF;
-    def := replace(def, '''ai_ask_sessions''', '''ai_ask_sessions'', ''intfw_oauth_states''');
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: ai_ask_sessions delete anchor was not found'; END IF;
+    def := replace(def, anchor, anchor || chr(10) ||
+      '    (''intfw_oauth_states'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),');
   END IF;
   EXECUTE def;
 END $$;
+
+-- Delete order and grant for the transient OAuth states (9734 pattern): the
+-- reset owner deletes them with the notifications part, before the baselines.
+DO $$
+DECLARE r record; def text; marker text := '''baseline_entries'', ''baseline_versions'','; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''intfw_oauth_states''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''intfw_oauth_states'', ' || marker);
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN
+    RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found'; END IF;
+END $$;
+GRANT SELECT, DELETE ON public.intfw_oauth_states TO pmis_reset_owner;
