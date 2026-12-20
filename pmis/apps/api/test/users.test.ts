@@ -32,11 +32,22 @@ describe('POST /users (createLocalUser)', () => {
     const { admin, api } = await adminWithStepUp();
     // Unique per run: fixed employee_id/phone literals collide with parallel
     // test files sharing one database (409 duplicate) despite a pre-clear.
-    const uniq = Math.floor(10000000 + Math.random() * 90000000).toString();
-    const employeeId = `7${uniq}`;
-    const phone = `+2189${uniq}`;
-    const body = newUserBody({ employee_id: employeeId, phone });
-    const res = await api.call('post', '/users', body);
+    // employee_id is exactly 4 digits (users.service employeeId schema), so
+    // draw a random 4-digit id and retry on a 409 collision instead of
+    // widening it (a 9-digit id is a deterministic 422).
+    let employeeId = '';
+    let phone = '';
+    let body: ReturnType<typeof newUserBody> = newUserBody();
+    let res: Awaited<ReturnType<Api['call']>> | undefined;
+    for (let attempt = 0; attempt < 25; attempt += 1) {
+      const uniq = Math.floor(10000000 + Math.random() * 90000000).toString();
+      employeeId = `${1000 + Math.floor(Math.random() * 9000)}`;
+      phone = `+2189${uniq}`;
+      body = newUserBody({ employee_id: employeeId, phone });
+      res = await api.call('post', '/users', body);
+      if (res.status !== 409) break;
+    }
+    if (!res) throw new Error('POST /users was not attempted');
     expect(res.status).toBe(201);
     expect(res.headers['content-type']).toMatch(/application\/json/);
     const tmp: string = res.body.temporary_password;
