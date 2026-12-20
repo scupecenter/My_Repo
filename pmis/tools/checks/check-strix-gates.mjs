@@ -174,18 +174,29 @@ export function scanMigrations(migDir) {
       const body = stripSql(bodyRaw);
       const definer = /SECURITY\s+DEFINER/i.test(header + tail) && !/RETURNS\s+(?:event_)?trigger\b/i.test(header);
       const searchPath = (/SET\s+search_path\s*(?:TO|=)\s*([^;]+)/i.exec(header)?.[1] ?? '') + ' ' + (/SET\s+search_path\s*(?:TO|=)\s*([^;]+)/i.exec(tail)?.[1] ?? '');
-      if (definer && Number.isFinite(num) && num >= 12500 && /\bpg_temp\b/i.test(searchPath)) {
-        problems.push(`S1 pg_temp: ${m[1].toLowerCase()} in ${dir} keeps pg_temp in search_path; drop it (SET search_path = pg_catalog, public)`);
-      }
       latest.set(m[1].toLowerCase(), {
-        definer, writes: WRITES.test(body),
+        definer, writes: WRITES.test(body), searchPath, num,
         checked: CALLER_CHECK.test(body) || /--\s*grant-gate:\s*\S/.test(bodyRaw),
         sensitive: SENSITIVE.test(body), migration: dir,
       });
       head.lastIndex = bodyEnd;
     }
   }
+  for (const dir of dirs) {
+    const file = join(migDir, dir, 'migration.sql');
+    if (!existsSync(file)) continue;
+    const raw = stripSql(readFileSync(file, 'utf8'));
+    const alter = /ALTER\s+FUNCTION\s+(?:public\.)?"?([a-z_][a-z0-9_]*)"?\s*\([^)]*\)\s+SET\s+search_path\s*(?:TO|=)\s*([^;]+);/gi;
+    let am;
+    while ((am = alter.exec(raw))) {
+      const f = latest.get(am[1].toLowerCase());
+      if (f) { f.searchPath = am[2]; f.migration = dir; f.num = Number.parseInt(dir, 10); }
+    }
+  }
   for (const [name, f] of [...latest.entries()].sort()) {
+    if (f.definer && Number.isFinite(f.num) && f.num >= 12500 && /\bpg_temp\b/i.test(f.searchPath)) {
+      problems.push(`S1 pg_temp: ${name} in ${f.migration} keeps pg_temp in search_path; drop it (SET search_path = pg_catalog, public)`);
+    }
     if (f.definer && !f.writes && !f.checked && f.sensitive && !READER_BASELINE.has(name)) {
       problems.push(`S2 reader door: ${name} (${f.migration}) is a SECURITY DEFINER reader of a sensitive table with no caller check and is not in the reviewed baseline; add a caller check or review it into READER_BASELINE with its class`);
     }
