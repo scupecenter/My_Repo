@@ -43792,7 +43792,6 @@ export interface components {
             source: string | null;
             /** @description The layout definition version (migration 10101); null when none is saved. */
             definition_version: number | null;
-        };
         ReportDesign: {
             /** Format: uuid */
             id: string;
@@ -76086,7 +76085,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReportDesignInput"];
+                "application/json": components["schemas"]["ReportsDesignerSettingsInput"];
             };
         };
         responses: {
@@ -76363,6 +76362,7 @@ export interface operations {
             header?: never;
             path: {
                 reportKey: string;
+                "application/json": components["schemas"]["ReportDesignInput"];
             };
         };
         responses: {
