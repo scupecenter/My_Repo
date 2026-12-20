@@ -1914,6 +1914,13 @@ export const REAL_API_AUTH_USERS = [
   // Team chat (migration 9619).
   ['post', '/settings/integrations/external/teams/notify'],
   ['get', '/settings/integrations/external/teams/messages'],
+  ['post', '/settings/integrations/external/teams/test-connection'],
+  ['post', '/settings/integrations/external/teams/dispatch'],
+  ['get', '/settings/integrations/external/teams/meetings/:id'],
+  ['post', '/settings/integrations/external/teams/meetings/:id/create'],
+  ['post', '/settings/integrations/external/teams/meetings/:id/update'],
+  ['post', '/settings/integrations/external/teams/meetings/:id/cancel'],
+  ['post', '/settings/integrations/external/teams/meetings/:id/sync'],
   ['post', '/settings/integrations/external/google-meet/test-connection'],
   ['post', '/settings/integrations/external/google-meet/meetings/:id/create'],
   ['post', '/settings/integrations/external/google-meet/meetings/:id/update'],
