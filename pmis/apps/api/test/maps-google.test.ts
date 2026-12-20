@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
@@ -10,16 +10,21 @@ import { putUiFeatures } from './ui-features-write';
 const KEY = 'TEST-FAKE-GOOGLE-KEY-00000000000000';
 let app: NestExpressApplication;
 let db: PgClient;
+let uiLock: PgClient;
 let admin: Actor;
 let plain: Actor;
 const calls: { url: string; init: RequestInit | undefined }[] = [];
 
 const SEED = { enabled: true, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '', tile_source: 'google', google_enabled: true, google_layer: 'roadmap', geocoding_provider: 'google', google_region: 'LY', gis_enabled: true, gis_provider: 'osm', gis_layers_visible: ['networks', 'sites', 'tasks', 'geofence', 'field'], gis_cluster_radius_px: 48, gis_geofence_radius_m: 500, gis_field_collection_enabled: true, gis_offline_enabled: true, gis_require_geofence: false, gis_max_accuracy_m: 100, gis_notify_on_collection: true, gis_ai_draft_enabled: false, gis_route_max_stops: 50 };
 const GOOG = { enabled: true, default_provider: 'osm', geocoding: true, places: true, routing: true, road_tiles: true, satellite: true, street_view: true, click_pin: true, tier: 'free', cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: 'LY' };
+const GOOGLE_OFF = { enabled: false, default_provider: 'osm', geocoding: false, places: false, routing: false, road_tiles: false, satellite: false, street_view: false, click_pin: false, tier: 'free', cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: '' };
+const DEFAULT_MAP = { ...SEED, enabled: false, tile_source: 'self_hosted', google_enabled: false, geocoding_provider: 'none', google_region: '', google: GOOGLE_OFF };
 const save = (google: unknown, reason = 'Maps test') => putUiFeatures(admin, { sections: { map: { ...SEED, google } }, reason });
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
 
 beforeAll(async () => {
+  // Serialise with the other suites that write the shared ui.features row (see helpers).
+  uiLock = await uiFeaturesLock();
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
@@ -41,12 +46,15 @@ beforeAll(async () => {
     if (url.includes('/2dtiles/')) return new Response(Buffer.from([137, 80, 78, 71]), { status: 200, headers: { 'content-type': 'image/png' } });
     return new Response('{}', { status: 404 });
   });
-});
+}, 600_000);   // waiting for the ui.features lock can outlast the 120 s hook timeout
 afterAll(async () => {
   vi.unstubAllGlobals();
-  await putUiFeatures(admin, { sections: { map: SEED }, reason: 'Back to the default' });
+  await putUiFeatures(admin, { sections: { map: DEFAULT_MAP }, reason: 'Back to the default' });
+  const keyState = await admin.api.call('get', '/settings/map-google-key');
+  await admin.api.call('put', '/settings/map-google-key', { clear: true, reason: 'Remove the usage-test key' }, { 'If-Match': `"${keyState.body.version}"` });
   await db.end();
   await app.close();
+  await releaseUiFeaturesLock(uiLock);
 });
 
 describe('Google Maps provider', () => {
