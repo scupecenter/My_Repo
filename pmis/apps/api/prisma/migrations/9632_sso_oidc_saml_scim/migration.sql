@@ -1635,4 +1635,4 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION inv_domains_state(), admin_set_inv_domains(jsonb, text, integer) TO pmis_app;
   END IF;
-END $$;)
+END $$;

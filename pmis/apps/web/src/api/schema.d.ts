@@ -51913,7 +51913,7 @@ export interface components {
             /** @description True when an admin must hand over the enrolment code before the first sign-in works. */
             two_factor_enrolment_pending: boolean;
         };
- @description 9632 card 17. Allowed invitation domains (setting `invitations.allowed_domains`); empty = every domain. */
+        /** @description 9632 card 17. Allowed invitation domains (setting `invitations.allowed_domains`); empty = every domain. */
         InvitationDomains: {
             domains: string[];
             /** @description The invitations.enabled limit; false refuses new and resent invitations. */
