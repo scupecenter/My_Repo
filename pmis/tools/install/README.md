@@ -11,6 +11,8 @@ the current layout by the update, keeping its saved answers.
 
 Docker instead of this installer: `infra/docker/README.md`. It reuses `lib-migrate.sh` (migrations), `lib-csp.sh` (security policy header) and the nginx template.
 
+Docker instead of this installer: `infra/docker/README.md`. It reuses `lib-migrate.sh` (migrations), `lib-csp.sh` (security policy header) and the nginx template.
+
 ## HTTPS certificate (step 2 of 6)
 
 The first question of the certificate step is the menu. Options 0 to 3 keep their numbers.
