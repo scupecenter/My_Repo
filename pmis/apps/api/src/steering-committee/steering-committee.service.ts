@@ -355,6 +355,7 @@ export class SteeringCommitteeService {
   /** Run-now only: the scheduled server-side tick lives in JobsService. */
   /** Activation test (quota 3): enabled committees, active chairs, pending at committee, resolved settings. */
   async activationTest(auth: AuthContext) {
+    void auth;
     await this.access.requireAdmin("settings", "edit");
     return this.door(Prisma.sql`SELECT steering_activation_test() AS j`);
   }
