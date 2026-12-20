@@ -28,7 +28,7 @@ beforeAll(async () => {
   };
   // mailCfg stays in the app configuration on purpose: runtime SMTP must ignore server-environment
   // values and send only with the Settings values switched on below (no environment fallback).
-  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, mail: mailCfg, appBaseUrl: 'https://pmis.sham.test' });
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, mail: mailCfg, appBaseUrl: 'https://pmis.sham.test' } as never);
   db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_P9M });
   await db.connect();
   const { api } = await adminApi(app, db);
@@ -412,7 +412,7 @@ describe('without SMTP the service records what it would have sent', () => {
   let off: NestExpressApplication;
   beforeAll(async () => {
     await mail().processQueue(200);   // nothing of the suites above is left for the second app
-    off = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, mail: mailCfg });
+    off = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, mail: mailCfg } as never);
     const { api } = await adminApi(off, db);
     await setSmtpEnabled(api, false);   // Settings off must not fall back to the environment mailCfg
   });

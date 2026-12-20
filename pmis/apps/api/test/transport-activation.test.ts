@@ -32,7 +32,7 @@ beforeAll(async () => {
       enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'env-relay', pass: 'env-secret-Pass-1',
       fromAddress: 'env@sham.test', fromHeader: 'env@sham.test', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'env.test',
     },
-  });
+  } as never);
   db = await superDb();
   admin = await plainAdmin(app, db);
   user = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });

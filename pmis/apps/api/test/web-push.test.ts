@@ -138,7 +138,7 @@ describe('web push', () => {
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ ok: true, browsers: 1, sent: 1, failed: 0 });
     expect(calls.map((c) => c.endpoint)).toEqual([ep('admin1')]);   // a/b browsers never receive the admin test
-    expect(calls[0].payload).toBe(PUSH_PAYLOAD);
+    expect(calls[0]?.payload).toBe(PUSH_PAYLOAD);
     const after = await db.query(`SELECT last_notification_at FROM push_subscriptions WHERE endpoint = $1`, [ep('admin1')]);
     expect(after.rows[0].last_notification_at).toEqual(before.rows[0].last_notification_at);
   });
