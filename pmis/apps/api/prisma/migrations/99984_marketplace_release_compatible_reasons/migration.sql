@@ -1,6 +1,6 @@
--- 9984_marketplace_release_compatible_reasons (FT-32 PART 2): the compatibility check of a marketplace release
+-- 99984_marketplace_release_compatible_reasons (FT-32 PART 2): the compatibility check of a marketplace release
 -- returns its reasons as a list, for every release.
--- Mirror: db/sql/9984_marketplace_release_compatible_reasons.sql (kept byte-identical).
+-- Mirror: db/sql/99984_marketplace_release_compatible_reasons.sql (kept byte-identical).
 --
 -- The body is the one of 9401 with one correction: each reason is appended to the text[] list with
 -- array_append. Appending a bare text value with || made PostgreSQL read the text as an array literal,
