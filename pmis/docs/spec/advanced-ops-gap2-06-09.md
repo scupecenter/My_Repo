@@ -66,13 +66,6 @@ and overdue investigations and CAPA, verified CAPA, average days to close and
 repeat root-cause categories. Routes: `POST /incident-investigations`,
 `/capa`, `/close`, `GET /incident-investigations/indicators`.
 
-## Arabic summary
-العمليات المتقدمة (9120): نصاب اعتماد N من M بفروع متوازية وشرط قيمة،
-غرامات وخصومات اتفاقية مستوى خدمة المقاولين والمورّدين مع بطاقات أداء
-دورية، مقارنة إصدارات المستندات والتخطيط الأحمر مع أختام مراجعين متعددين،
-والتحقيق المنظم في الحوادث مع السبب الجذري وإغلاق الإجراءات التصحيحية
-ومؤشرات السلامة. الكل معطّل افتراضيًا والإشعار الخارجي معطّل.
-
 ## Door checks (migration 9135)
 
 - Vendor scorecards need the Contractors view right (a caller with none is refused).

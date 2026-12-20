@@ -1,7 +1,7 @@
-## 2026-12-08: تشديد قواعد الأتمتة (ملاحظات المراجعة على 4297)
-**أمان**
-- بوابة المهمة في دوال القواعد الأربع صارت تقبل المهمة المسماة automation_flows فقط، بدل أي اسم مهمة غير فارغ (أو مدير النظام كما كان).
-- رابط الإجراء داخل التطبيق: شرطة واحدة في البداية ثم مسار، ويُرفض الشكل //host.
-- admin_automation_flow_save في قاعدة البيانات يشترط مدير النظام كما تشترط الواجهة، فلا يمرّ مفوَّض بصلاحية تعديل الإعدادات.
-- لا جدول جديد ولا منحة ولا تغيير في مفاتيح الصلاحيات.
-- محفّز حدث المشروع (قرار بوابة / قبول طلب) في سجل الأتمتة الواحد، بنطاق مشروع أو محفظة اختياري، وإشعاراته عبر باب الإشعارات الواحد. القواعد تبدأ متوقفة.
+## 2026-12-08: hardening automation rules (review notes on 4297)
+**Security**
+- The job gate in the four rule functions now accepts only the job named automation_flows, instead of any non-empty job name (or System Admin as before).
+- In-app action link: one slash at the start then a path, and the //host form is refused.
+- admin_automation_flow_save in the database requires System Admin as the front end requires, so a delegate with settings-edit permission does not pass.
+- No new table, no grant and no change to permission keys.
+- A project event trigger (gate decision / request acceptance) in the one automation register, with optional project or portfolio scope, and its notifications through the one notifications door. Rules start off.

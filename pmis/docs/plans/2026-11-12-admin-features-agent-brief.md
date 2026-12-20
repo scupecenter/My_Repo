@@ -21,7 +21,7 @@ Rules:
   export TEST_PG_ADMIN_URL=postgresql://postgres:ci-only-postgres-test-value@127.0.0.1:5432/postgres
   export TEST_PG_APP_PASSWORD=ci-only-pmis-app-test-value
   Postgres 16 runs; node_modules exist in /home/agent/my_repo/pmis/apps/{api,web}. In your worktree run `npm ci` (or symlink node_modules) in apps you touch. Run only relevant test files plus typecheck and lint. Postgres is shared with sibling agents: check how test helpers name databases and avoid collisions.
-- CHANGELOG: one entry `## 2026-11-12 (<YOUR ENTRY NUMBER>): ...` at the top of pmis/CHANGELOG.md, in Arabic, headings قرارات / إضافة / تعديل / أمان / مفتوح.
+- CHANGELOG: one entry `## 2026-11-12 (<YOUR ENTRY NUMBER>): ...` at the top of pmis/CHANGELOG.md, in Arabic, headings Decisions / Addition / Change / Security / Open.
 - Never use the characters U+2014 or U+2015 anywhere. Use commas, colons, parentheses or a hyphen.
 - Synthetic data only, no secrets.
 - Git: branch agent/<your-topic>. Before pushing: `git fetch origin main` then rebase on origin/main. Commit message ends with:
