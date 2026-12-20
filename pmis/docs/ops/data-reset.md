@@ -439,6 +439,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ai_visual_inspections | DELETE | AI visual-inspection requests and drafts (12234, ISDP-09): working review data, wiped on every reset; the quality photos themselves are untouched. Door table, no app grant. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
+| pmo_dashboards | KEEP | Dashboards created from a PMO template (10285). |
+| pmo_user_prefs | KEEP | Per-user PMO prefs: favourite dashboard, PMO role, last filter (10286). |
 | initiation_ai_drafts | LOG | Saved initiation AI drafts (migration 12223); they follow their project/initiation card and are never official records. |
 | report_alert_hits | LOG | Report and PMO alert hits (migration 0900): one row per fired alert mode, rule, target and period, with its channels, recipients and status. |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
