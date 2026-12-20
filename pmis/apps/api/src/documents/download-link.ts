@@ -12,7 +12,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
  * then serves the bytes with the safe download headers (attachment,
  * nosniff, no-store). The storage key never appears in the link.
  */
-export interface DownloadLinkPayload {
+interface DownloadLinkPayload {
   file_id: string;
   /** Expiry, epoch seconds. */
   exp: number;

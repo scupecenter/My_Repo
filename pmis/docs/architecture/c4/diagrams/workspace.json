@@ -326,7 +326,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         }, {
-          "description" : "settings (81 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard",
+          "description" : "settings (92 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard",
           "documentation" : { },
           "id" : "27",
           "name" : "Settings Engine",
