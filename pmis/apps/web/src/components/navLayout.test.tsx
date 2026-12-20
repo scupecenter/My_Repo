@@ -28,7 +28,7 @@ describe('the layout model (lib/navLayout)', () => {
     expect(d.headings.map((h) => h.id)).toEqual(['home', 'steering', 'registers', 'site_register', 'connect', 'notifications', 'ai', 'work', 'data', 'library', 'logs', 'admin']);
     expect(d.headings[0]!.children).toEqual(['dashboard', 'pmo_dashboards']); // Dashboard is display only; the PMO entry itself sits under PMO
     expect(d.headings[1]!.children).toEqual([]); // the Steering Committee entry arrives with its own carrier and is pinned here, above PMO
-    expect(d.headings[3]).toMatchObject({ name_en: 'Projects', name_ar: 'المشاريع', children: ['daily_plan', 'portfolios', 'sites', 'dismantle'] }); // Plan and Site Hub (with Dismantle) under the project, never PMO
+    expect(d.headings[3]).toMatchObject({ name_en: 'Projects', name_ar: 'المشاريع', children: ['daily_plan', 'portfolios', 'sites'] }); // Plan and Site Hub under the project, never PMO; Dismantle is a Site Hub sub-menu, not a screen key
     expect(d.headings[4]!.children).toEqual(['mail', 'messages']);
     expect(d.headings[5]!.children).toEqual(['announcements']); // Notifications is one central unit, not part of Connect
     expect(d.headings[6]!.children).toEqual(['ask', 'ai']);
@@ -118,7 +118,7 @@ describe('the layout model (lib/navLayout)', () => {
     l = dropOn(l, itemRef('inbox'), itemRef('approvals'))!; // the same list: takes the place of the target
     expect(regs().children.slice(0, 4)).toEqual(['approvals', 'inbox', 'workload', 'pmo']);
     l = dropOn(l, itemRef('data_hub'), itemRef('sites'))!; // another list: before the target
-    expect(l.headings.find((h) => h.id === 'site_register')!.children).toEqual(['daily_plan', 'portfolios', 'data_hub', 'sites', 'dismantle']);
+    expect(l.headings.find((h) => h.id === 'site_register')!.children).toEqual(['daily_plan', 'portfolios', 'data_hub', 'sites']); // no dismantle screen key: it is a Site Hub sub-menu
 
     l = dropOn(l, headRef(sub), headRef('logs'))!;
     expect(l.headings.find((h) => h.id === 'logs')!.children.at(-1)).toMatchObject({ id: sub });
