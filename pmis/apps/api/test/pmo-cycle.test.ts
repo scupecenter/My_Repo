@@ -346,4 +346,78 @@ it('rejection returns to the planner without freezing; regeneration opens exactl
     }
     expect(await covers(projectId)).toBe(true);
   });
+
+  it('Civil inspection is a partial need and TE its own discipline; completing all releases the plan and the next day opens', async () => {
+    const mkSite = async () => {
+      const wf = await db.query('SELECT id FROM workflow_definitions WHERE version = 1');
+      const code = `PMO${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+      const s = await db.query(
+        `INSERT INTO sites (site_code, owner_site_id, name, region_id, workflow_version_id, delivery_scenario, overall_status, project_id, updated_at)
+         VALUES ($1, $2, $3, $4, $5, 'new_build', 'in_progress', $6, now()) RETURNING id`,
+        [code, `OWN-${code}`, `Site ${code}`, REGION, wf.rows[0].id, projectId]);
+      return s.rows[0].id as string;
+    };
+    const civilSite = await mkSite(); const teSite = await mkSite();
+    const DAY2 = '2026-12-22'; const DAY3 = '2026-12-23';
+    // an unknown discipline is refused before anything is written
+    const bad = await planner.api.call('post', `/daily-plans/${DAY2}/regions/${REGION}/sites/${civilSite}/needs`,
+      { assignment: true, discipline: 'xx', visit_reason: 'inspection', engineer_user_ids: [engineer.user.id] });
+    expect(bad.status).toBe(422);
+    // Civil, inspection only: a partial need -- assignment alone, no vehicle, no custody
+    const civil = await planner.api.call('post', `/daily-plans/${DAY2}/regions/${REGION}/sites/${civilSite}/needs`,
+      { vehicle: false, advance: false, assignment: true, discipline: 'civil', visit_reason: 'inspection',
+        engineer_user_ids: [engineer.user.id], from_date: DAY2, to_date: DAY2 });
+    expect(civil.status).toBe(200);
+    // TE: vehicle alone under its own discipline
+    const te = await planner.api.call('post', `/daily-plans/${DAY2}/regions/${REGION}/sites/${teSite}/needs`,
+      { vehicle: true, advance: false, assignment: false, discipline: 'te', visit_reason: 'installation',
+        engineer_user_ids: [engineer.user.id], from_date: DAY2, to_date: DAY2 });
+    expect(te.status).toBe(200);
+    const gen = await approver.api.call('post', `/daily-plans/${DAY2}/regions/${REGION}/generate-requests`, {});
+    expect(gen.status).toBe(200);
+    expect(gen.body.generated).toBe(2); // exactly the declared needs, nothing invented
+    const list = (await pmo.api.call('get', '/pmo-requests')).body as J[];
+    const civilReqs = list.filter((r) => r.site_id === civilSite);
+    const teReqs = list.filter((r) => r.site_id === teSite);
+    expect(civilReqs.map((r) => r.kind)).toEqual(['assignment']);
+    expect(civilReqs[0].discipline).toBe('civil');
+    expect(civilReqs[0].visit_reason).toBe('inspection');
+    expect(teReqs.map((r) => r.kind)).toEqual(['vehicle']);
+    expect(teReqs[0].discipline).toBe('te');
+    expect([...civilReqs, ...teReqs].some((r) => r.kind === 'advance')).toBe(false);
+    // close the Civil assignment through draft -> PMO approve/issue/seal -> close
+    const asg = civilReqs[0] as J;
+    expect((await support.api.call('post', `/pmo-requests/${asg.id}/transition`,
+      { action: 'submit_draft', body: 'Civil inspection assignment (synthetic).' })).body.status).toBe('ready_to_issue');
+    expect((await pmo.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'approve' })).status).toBe(200);
+    expect((await pmo.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'issue' })).body.status).toBe('issued');
+    expect((await pmo.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'close' })).body.status).toBe('closed_pmo');
+    // close the TE vehicle on reserved-booking evidence for the same project/site
+    const veh = teReqs[0] as J;
+    await db.query(`UPDATE register_records SET data = data || '{"vehicle_id":"veh-te","booking_state":"reserved"}'::jsonb WHERE id = $1`,
+      [veh.register_record_id]);
+    expect((await dispatcher.api.call('post', `/pmo-requests/${veh.id}/transition`, { action: 'complete' })).body.status).toBe('executed');
+    expect((await pmo.api.call('post', `/pmo-requests/${veh.id}/transition`, { action: 'close' })).body.status).toBe('closed_pmo');
+    // every request closed: both rows closed, the plan cycle completed, the engineer notified
+    const rows = await db.query(
+      `SELECT r.site_id, r.requests_state, p.cycle_completed_at FROM daily_plan_rows r
+       JOIN daily_plans p ON p.id = r.plan_id
+       WHERE p.region_id = $1 AND p.plan_date = $2 AND r.site_id IN ($3, $4)`, [REGION, DAY2, civilSite, teSite]);
+    expect(rows.rows.length).toBe(2);
+    expect(rows.rows.every((r: J) => r.requests_state === 'closed' && r.cycle_completed_at)).toBe(true);
+    for (const id of [asg.id, veh.id]) {
+      const n = (await db.query(
+        `SELECT count(*)::int n FROM notifications WHERE user_id = $1 AND kind = 'pmo_request' AND body = $2`,
+        [engineer.user.id, id])).rows[0].n as number;
+      expect(n).toBeGreaterThanOrEqual(1);
+    }
+    // the released plan does not freeze the next day: a fresh Civil inspection opens and generates once
+    const next = await planner.api.call('post', `/daily-plans/${DAY3}/regions/${REGION}/sites/${civilSite}/needs`,
+      { assignment: true, discipline: 'civil', visit_reason: 'inspection', engineer_user_ids: [engineer.user.id] });
+    expect(next.status).toBe(200);
+    const gen3 = await approver.api.call('post', `/daily-plans/${DAY3}/regions/${REGION}/generate-requests`, {});
+    expect(gen3.body.generated).toBe(1);
+    const again3 = await approver.api.call('post', `/daily-plans/${DAY3}/regions/${REGION}/generate-requests`, {});
+    expect(again3.body.generated).toBe(0);
+  });
 });

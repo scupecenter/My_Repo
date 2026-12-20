@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS public.daily_plan_row_needs (
   region_id integer NOT NULL REFERENCES public.regions (id),
   site_id uuid NOT NULL REFERENCES public.sites (id) ON DELETE CASCADE,
   project_id uuid,
+  discipline text CHECK (discipline IS NULL OR discipline IN ('civil', 'te')),
   need_vehicle boolean NOT NULL DEFAULT false,
   need_advance boolean NOT NULL DEFAULT false,
   need_assignment boolean NOT NULL DEFAULT false,
@@ -305,6 +306,10 @@ BEGIN
   IF NOT (public.app_user_is_system_admin(actor) OR public.dp_holds(actor, p_region, 'entry')) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You need data entry on the plan of this region.'));
   END IF;
+  IF nullif(p_body ->> 'discipline', '') IS NOT NULL
+     AND (p_body ->> 'discipline') NOT IN ('civil', 'te') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/discipline', 'invalid', 'The plan discipline is civil or te.')));
+  END IF;
   IF coalesce((p_body ->> 'advance')::boolean, false)
      AND coalesce(nullif(p_body ->> 'advance_amount', '')::numeric, 0) <= 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/advance_amount', 'required', 'A custody advance needs its amount.')));
@@ -324,9 +329,9 @@ BEGIN
   VALUES (plan.id, p_region, p_site, 'added', s.project_id, 'planned', actor)
   ON CONFLICT (plan_id, site_id) DO UPDATE SET project_id = EXCLUDED.project_id, requests_state = 'planned', updated_by = actor, updated_at = clock_timestamp()
   RETURNING id INTO row_id;
-  INSERT INTO public.daily_plan_row_needs (plan_id, plan_row_id, region_id, site_id, project_id,
+  INSERT INTO public.daily_plan_row_needs (plan_id, plan_row_id, region_id, site_id, project_id, discipline,
       need_vehicle, need_advance, need_assignment, engineer_user_ids, visit_reason, advance_amount, from_date, to_date, note, created_by)
-  VALUES (plan.id, row_id, p_region, p_site, s.project_id,
+  VALUES (plan.id, row_id, p_region, p_site, s.project_id, nullif(p_body ->> 'discipline', ''),
       coalesce((p_body ->> 'vehicle')::boolean, false), coalesce((p_body ->> 'advance')::boolean, false),
       coalesce((p_body ->> 'assignment')::boolean, false),
       coalesce((SELECT array_agg(x::uuid) FROM jsonb_array_elements_text(coalesce(p_body -> 'engineer_user_ids', '[]'::jsonb)) x), '{}'),
@@ -334,7 +339,7 @@ BEGIN
       coalesce(nullif(p_body ->> 'from_date', '')::date, p_date), coalesce(nullif(p_body ->> 'to_date', '')::date, p_date),
       p_body ->> 'note', actor)
   ON CONFLICT (plan_id, site_id) DO UPDATE SET
-      plan_row_id = EXCLUDED.plan_row_id, project_id = EXCLUDED.project_id,
+      plan_row_id = EXCLUDED.plan_row_id, project_id = EXCLUDED.project_id, discipline = EXCLUDED.discipline,
       need_vehicle = EXCLUDED.need_vehicle, need_advance = EXCLUDED.need_advance, need_assignment = EXCLUDED.need_assignment,
       engineer_user_ids = EXCLUDED.engineer_user_ids, visit_reason = EXCLUDED.visit_reason,
       advance_amount = EXCLUDED.advance_amount, from_date = EXCLUDED.from_date, to_date = EXCLUDED.to_date,
@@ -367,10 +372,10 @@ BEGIN
                               WHERE x.need_id = n.id AND x.kind = kind
                                 AND x.engineer_user_id IS NOT DISTINCT FROM (CASE WHEN kind = 'advance' THEN eng END)
                                 AND x.state <> 'returned_for_gap');
-        INSERT INTO public.pmo_requests (need_id, plan_id, region_id, site_id, project_id, kind, state,
+        INSERT INTO public.pmo_requests (need_id, plan_id, region_id, site_id, project_id, discipline, kind, state,
             executor_position, executor_id, engineer_user_id, requester_id, amount, visit_reason, from_date, to_date, field_trip_ref,
             reason, source_key, plan_ref)
-        VALUES (n.id, n.plan_id, n.region_id, n.site_id, n.project_id, kind, 'in_preparation',
+        VALUES (n.id, n.plan_id, n.region_id, n.site_id, n.project_id, n.discipline, kind, 'in_preparation',
             role_code, named, CASE WHEN kind = 'advance' THEN eng END, n.created_by,
             CASE WHEN kind = 'advance' THEN n.advance_amount END, n.visit_reason, n.from_date, n.to_date, trip,
             coalesce(nullif(btrim(n.note), ''), 'Plan need: ' || kind),
@@ -739,7 +744,8 @@ BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'pmo cycle: sign in first' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN coalesce((SELECT jsonb_agg(jsonb_build_object(
       'id', r.id, 'kind', r.kind, 'status', r.state, 'project_id', r.project_id, 'site_id', r.site_id,
-      'region_id', r.region_id, 'specialist_role', r.executor_position, 'assigned_user_id', r.executor_id,
+      'region_id', r.region_id, 'discipline', r.discipline, 'visit_reason', r.visit_reason,
+      'specialist_role', r.executor_position, 'assigned_user_id', r.executor_id,
       'engineer_user_id', r.engineer_user_id, 'amount', r.amount, 'from_date', r.from_date, 'to_date', r.to_date,
       'register_record_id', r.register_record_id, 'rejection_reason', r.rejection_reason,
       'issue_ids', coalesce((SELECT jsonb_agg(e.issue_entity_id ORDER BY e.created_at)

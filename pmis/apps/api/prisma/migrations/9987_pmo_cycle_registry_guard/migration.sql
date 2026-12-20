@@ -43,9 +43,12 @@ BEGIN
     def := pg_get_functiondef(r.oid);
     IF position('''pmo_request_escalations''' IN def) > 0 THEN
       found := true;
-    ELSIF position('''baseline_entries'', ''baseline_versions'',' IN def) > 0 THEN
-      def := replace(def, '''baseline_entries'', ''baseline_versions'',',
-        '''pmo_request_escalations'', ''pmo_request_events'', ''pmo_assignment_drafts'', ''pmo_requests'', ''daily_plan_row_needs'', ''baseline_entries'', ''baseline_versions'',');
+    ELSIF position('''report_alert_pending'', ''baseline_entries'', ''baseline_versions'',' IN def) > 0 THEN
+      -- 9991 (sorting after this guard) anchors on report_alert_pending directly before the
+      -- baseline pair: the PMO cycle tables go before report_alert_pending, never between it
+      -- and baseline_entries, or 9991's delete-order anchor is not found on a fresh install.
+      def := replace(def, '''report_alert_pending'', ''baseline_entries'', ''baseline_versions'',',
+        '''pmo_request_escalations'', ''pmo_request_events'', ''pmo_assignment_drafts'', ''pmo_requests'', ''daily_plan_row_needs'', ''report_alert_pending'', ''baseline_entries'', ''baseline_versions'',');
       EXECUTE def;
       found := true;
     END IF;
