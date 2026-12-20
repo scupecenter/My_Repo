@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Code quality review tools (Knip, jscpd, Spectral, Structurizr/C4 drift) for the API, web and OpenAPI contract",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=24"
   },
   "scripts": {
     "knip": "mkdir -p quality-reports && knip --config knip.json --no-exit-code --reporter json --output-file quality-reports/knip.json",
@@ -17,7 +17,9 @@
     "check:architecture": "node architecture/check-architecture.mjs",
     "generate:diagrams": "node architecture/generate-diagrams.mjs",
     "check:ratchet": "node check-ratchet.mjs",
-    "test:ratchet": "node --test check-ratchet.test.mjs"
+    "test:ratchet": "node --test check-ratchet.test.mjs",
+    "check:lockfile-identity": "node check-lockfile-identity.mjs",
+    "test:lockfile-identity": "node --test check-lockfile-identity.test.mjs"
   },
   "devDependencies": {
     "@stoplight/spectral-cli": "6.17.1",
