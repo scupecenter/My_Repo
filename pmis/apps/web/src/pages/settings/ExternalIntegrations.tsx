@@ -476,6 +476,10 @@ function ZoomActivity({ ar }: { ar: boolean }) {
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
 function GoogleMeetActivity() {
   const { t } = useTranslation();
   const toast = useToast();

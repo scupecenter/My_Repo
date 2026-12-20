@@ -311,6 +311,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private doorZoom(sql: Prisma.Sql, job: boolean): Promise<Json> {
     return job ? this.doorJob(sql, 'zoom_sync') : this.door(sql);
   }
+
+  /**
    * Release publish transport (9991): pinned https only — the target was
    * resolved once and every address validated public, redirects are never
    * followed, so the sealed secret cannot be steered to a private/internal
