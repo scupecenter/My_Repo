@@ -159,7 +159,7 @@ describe('CRUD, validation and versioning', () => {
     const g = await get(d.id);
     const off = await admin.call('patch', `/document-library/${d.id}`, { is_active: false, reason: 'no longer needed' }, ifm(g));
     expect(off.body).toMatchObject({ is_active: false, has_unpublished_changes: true });
-    expect((await admin.call('delete', `/document-library/${d.id}`)).status).toBe(404);
+    expect((await admin.call('delete', `/document-library/${d.id}`)).status).toBe(405); // known path, no delete method
     await publish(admin, d.id, ifm(off), 'new_only', 'retire');
     const inactive = await admin.call('get', `/document-library?placement_ref=F2&limit=200`);
     expect(inactive.body.items.some((i: { code: string }) => i.code === d.code)).toBe(false);
