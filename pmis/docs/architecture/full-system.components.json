@@ -22,7 +22,7 @@
     ]},
     { "name": "Connect, notifications, AI, settings", "components": [
       { "id": "connect-framework", "name": "Connect integration framework", "state": "merged", "pr": 4054 },
-      { "id": "teams", "name": "Connect: Teams", "state": "open", "pr": 4055 },
+      { "id": "teams", "name": "Connect: Teams", "state": "merged", "pr": 4055 },
       { "id": "slack", "name": "Connect: Slack", "state": "open", "pr": 3883 },
       { "id": "zoom", "name": "Connect: Zoom", "state": "open", "pr": 4052 },
       { "id": "calendar", "name": "Connect: Calendar sync", "state": "open", "pr": 3884 },
