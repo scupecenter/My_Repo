@@ -2674,7 +2674,10 @@ CREATE TABLE IF NOT EXISTS steering_meeting_links (
   submission_id uuid NOT NULL REFERENCES steering_submissions (id) ON DELETE CASCADE,
   committee_id uuid NOT NULL REFERENCES steering_committees (id) ON DELETE CASCADE,
   voting_round integer NOT NULL CHECK (voting_round >= 1),
-  meeting_id uuid NOT NULL UNIQUE REFERENCES public.connect_meetings (id) ON DELETE CASCADE,
+  -- No inline FK: connect_meetings is created by 2120_meetings, which replays
+  -- AFTER 12340 in lexicographic order; the FK is added by the
+  -- 99991_steering_connect_bridge_guard migration.
+  meeting_id uuid NOT NULL UNIQUE,
   pack_sha256 text NOT NULL CHECK (pack_sha256 ~ '^[0-9a-f]{64}$'),
   status text NOT NULL DEFAULT 'linked' CHECK (status IN ('linked','cancelled','superseded','completed')),
   minutes_sha256 text CHECK (minutes_sha256 IS NULL OR minutes_sha256 ~ '^[0-9a-f]{64}$'),
@@ -3142,9 +3145,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS steering_meeting_minutes_capture ON public.connect_meetings;
-CREATE TRIGGER steering_meeting_minutes_capture AFTER UPDATE OF minutes ON public.connect_meetings
-  FOR EACH ROW EXECUTE FUNCTION steering_meeting_minutes_trigger();
+DO $$ BEGIN
+  IF to_regclass('public.connect_meetings') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS steering_meeting_minutes_capture ON public.connect_meetings;
+    CREATE TRIGGER steering_meeting_minutes_capture AFTER UPDATE OF minutes ON public.connect_meetings
+      FOR EACH ROW EXECUTE FUNCTION steering_meeting_minutes_trigger();
+  END IF;
+END $$;
 
 -- Cancelling the meeting in Connect unlinks the round; voting continues
 -- without a meeting, unchanged.
@@ -3161,10 +3168,14 @@ BEGIN
     jsonb_build_object('meeting_id', NEW.id, 'round', lnk.voting_round, 'vote_without_meeting', true));
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS steering_meeting_cancel_sync ON public.connect_meetings;
-CREATE TRIGGER steering_meeting_cancel_sync AFTER UPDATE OF status ON public.connect_meetings
-  FOR EACH ROW WHEN (OLD.status = 'scheduled' AND NEW.status = 'cancelled')
-  EXECUTE FUNCTION steering_meeting_cancel_trigger();
+DO $$ BEGIN
+  IF to_regclass('public.connect_meetings') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS steering_meeting_cancel_sync ON public.connect_meetings;
+    CREATE TRIGGER steering_meeting_cancel_sync AFTER UPDATE OF status ON public.connect_meetings
+      FOR EACH ROW WHEN (OLD.status = 'scheduled' AND NEW.status = 'cancelled')
+      EXECUTE FUNCTION steering_meeting_cancel_trigger();
+  END IF;
+END $$;
 
 -- No read expansion: only the entitled circle (and the organizer) may ever
 -- sit in a linked formal meeting, even through the Connect screens.
@@ -3182,9 +3193,13 @@ BEGIN
   RAISE EXCEPTION 'steering_meeting_participants_are_committee_only'
     USING ERRCODE = 'insufficient_privilege';
 END $$;
-DROP TRIGGER IF EXISTS steering_meeting_participant_guard ON public.connect_meeting_participants;
-CREATE TRIGGER steering_meeting_participant_guard BEFORE INSERT ON public.connect_meeting_participants
-  FOR EACH ROW EXECUTE FUNCTION steering_meeting_participant_guard();
+DO $$ BEGIN
+  IF to_regclass('public.connect_meeting_participants') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS steering_meeting_participant_guard ON public.connect_meeting_participants;
+    CREATE TRIGGER steering_meeting_participant_guard BEFORE INSERT ON public.connect_meeting_participants
+      FOR EACH ROW EXECUTE FUNCTION steering_meeting_participant_guard();
+  END IF;
+END $$;
 
 -- No duplicate decision/task: a linked formal meeting refuses Connect
 -- meeting-decisions; the signed steering decision is the sole record and
@@ -3198,9 +3213,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS steering_meeting_decision_guard ON public.connect_meeting_decisions;
-CREATE TRIGGER steering_meeting_decision_guard BEFORE INSERT ON public.connect_meeting_decisions
-  FOR EACH ROW EXECUTE FUNCTION steering_meeting_decision_guard();
+DO $$ BEGIN
+  IF to_regclass('public.connect_meeting_decisions') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS steering_meeting_decision_guard ON public.connect_meeting_decisions;
+    CREATE TRIGGER steering_meeting_decision_guard BEFORE INSERT ON public.connect_meeting_decisions
+      FOR EACH ROW EXECUTE FUNCTION steering_meeting_decision_guard();
+  END IF;
+END $$;
 
 -- The framework event catalogue learns steering_decision, and a chat
 -- destination (Slack/Teams incoming webhook) may listen to it: the payload
