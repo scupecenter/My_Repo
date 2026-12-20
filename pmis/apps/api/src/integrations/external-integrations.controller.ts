@@ -174,6 +174,112 @@ export class TeamsSettingsController {
   }
 }
 
+/** Channel chat (migration 9615): channel messages out, channel events in (public, Slack-signed). */
+@Controller('integrations/slack')
+export class SlackEventsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post('events')
+  @HttpCode(200)
+  events(@Req() req: RawRequest,
+    @Headers('x-slack-signature') signature: string | undefined,
+    @Headers('x-slack-request-timestamp') timestamp: string | undefined) {
+    return this.svc.slackEvents(req.rawBody, signature, timestamp,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+}
+
+/** Channel chat settings (System Admin): post a notification now, read the message log. */
+@Controller('settings/integrations/external/slack')
+export class SlackSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('notify')
+  @HttpCode(200)
+  notify(@Body() body: unknown) {
+    return this.svc.slackNotify(body);
+  }
+
+  @Get('messages')
+  @Header('Cache-Control', 'no-store')
+  messages() {
+    return this.svc.slackMessages();
+  }
+}
+
+/** Calendar sync settings (System Admin; migration 9621): links, push, pull, busy times. */
+@Controller('settings/integrations/external/calendar')
+export class CalendarSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('links')
+  @HttpCode(200)
+  saveLink(@Body() body: unknown) {
+    return this.svc.saveCalendarLink(body);
+  }
+
+  @Get('links')
+  @Header('Cache-Control', 'no-store')
+  listLinks() {
+    return this.svc.listCalendarLinks();
+  }
+
+  @Post('links/:id/push')
+  @HttpCode(200)
+  pushLink(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.pushCalendarLink(id, body);
+  }
+
+  @Post('pull')
+  @HttpCode(200)
+  pull(@Body() body: unknown) {
+    return this.svc.pullCalendar(body);
+  }
+
+  @Get('freebusy')
+  @Header('Cache-Control', 'no-store')
+  freeBusy(@Query('time_min') timeMin: string | undefined, @Query('time_max') timeMax: string | undefined) {
+    return this.svc.calendarFreeBusy(timeMin, timeMax);
+  }
+}
+
+/** Project schedule sync settings (System Admin; migration 9622): links, import, export, runs. */
+@Controller('settings/integrations/external/schedule')
+export class ScheduleSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('links')
+  @HttpCode(200)
+  saveLink(@Body() body: unknown) {
+    return this.svc.saveScheduleLink(body);
+  }
+
+  @Get('links')
+  @Header('Cache-Control', 'no-store')
+  listLinks() {
+    return this.svc.listScheduleLinks();
+  }
+
+  @Get('import-template')
+  @Header('Cache-Control', 'no-store')
+  importTemplate() {
+    return this.svc.scheduleImportTemplate();
+  }
+
+  @Post('import')
+  @HttpCode(200)
+  import(@Body() body: unknown) {
+    return this.svc.importSchedule(body);
+  }
+
+  @Post('export')
+  @HttpCode(200)
+  export(@Body() body: unknown) {
+    return this.svc.exportSchedule(body);
+  }
+}
+
 /** Release management and the release hub (FT-43). */
 @Controller('releases')
 export class ReleasesController {

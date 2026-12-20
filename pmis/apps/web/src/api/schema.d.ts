@@ -2350,7 +2350,7 @@ export interface paths {
         get?: never;
         /**
          * Enable and configure one external integration (reason, audited)
-         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
+         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `calendar` or `schedule` (404 `not_found`
          *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
          *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
          */
@@ -2462,6 +2462,234 @@ export interface paths {
          * @description 0.15.9619. Public. The channel signs the raw body with the configured security token (`Authorization: HMAC <base64>`; 401 on a bad signature or when inbound is not configured).
          */
         post: operations["teamsWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a notification to the channel now (reason, audited)
+         * @description 0.15.9615. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue. `reason` 3 to 1000 characters.
+         */
+        post: operations["slackNotify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The channel chat message log
+         * @description 0.15.9615. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listSlackMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/slack/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound channel events (public, Slack-signed)
+         * @description 0.15.9615. Public. Slack signs the request (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`, timestamp at most 300 seconds old; 401 on a bad signature or when inbound is not configured). A `url_verification` challenge is answered with `{"challenge": ...}`.
+         */
+        post: operations["slackEvents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/calendar/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The calendar links and sync log
+         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listCalendarLinks"];
+        put?: never;
+        /**
+         * Link a local row to a calendar event (reason, audited)
+         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). The local row must exist (task -> task_instances, record -> register_records, site -> sites); 404 `not_found` otherwise. `reason` 3 to 1000 characters.
+         */
+        post: operations["saveCalendarLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/calendar/links/{id}/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Push a linked row to the calendar now (reason, audited)
+         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). `reason` 3 to 1000 characters.
+         */
+        post: operations["pushCalendarLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/calendar/pull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pull calendar changes (reason, audited)
+         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). Date divergence is a conflict, never silently applied. `reason` 3 to 1000 characters.
+         */
+        post: operations["pullCalendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/calendar/freebusy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Busy times for a period
+         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). Busy blocks only. `Cache-Control: no-store`.
+         */
+        get: operations["calendarFreeBusy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/schedule/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The schedule links and runs
+         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listScheduleLinks"];
+        put?: never;
+        /**
+         * Link a local row to a schedule task (reason, audited)
+         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). The local row must exist (task -> task_instances, site -> sites); 404 `not_found` otherwise. `reason` 3 to 1000 characters.
+         */
+        post: operations["saveScheduleLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/schedule/import-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The system-generated schedule import template
+         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Returns the `schedule-import` template (version 1) the import verifies: identity, the configured provider (`ms_project`/`p6`, null until configured) and project_key, the providers list, field structure and field map, modes `preview`/`apply` with confirmation required for apply, and an empty tasks list to fill.
+         */
+        get: operations["getScheduleImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/schedule/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a provider schedule (reason, audited)
+         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). Links are upserted and the linked tasks' planned dates are written; actuals are never written. One bad task is counted as an error and never aborts the run. `reason` 3 to 1000 characters.
+         */
+        post: operations["importSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/schedule/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the linked schedule (reason, audited)
+         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). Posts the payload to the configured provider API when one is set, otherwise returns the payload for file download. `reason` 3 to 1000 characters.
+         */
+        post: operations["exportSchedule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -72210,6 +72438,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The external provider could not be reached (`internal_error`). */
+        InternalServerError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Transition applied; the task after the transition and what happened. */
         TaskTransition: {
             headers: {
@@ -76308,7 +76545,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams";
+                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams" | "slack" | "calendar" | "schedule";
             };
             cookie?: never;
         };
@@ -76545,6 +76782,425 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    slackNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published";
+                    /** @enum {string} */
+                    entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document";
+                    local_id?: string;
+                    title: string;
+                    text?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Posted (or recorded failed). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSlackMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel chat messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    slackEvents: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Slack-Signature"?: string;
+                "X-Slack-Request-Timestamp"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listCalendarLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The calendar links and sync events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveCalendarLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    entity_type: "task" | "record" | "site";
+                    local_id: string;
+                    external_event_id?: string;
+                    title?: string;
+                    /** Format: date-time */
+                    start?: string;
+                    /** Format: date-time */
+                    end?: string;
+                    /** @enum {string} */
+                    direction?: "two_way" | "inbound" | "outbound";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pushCalendarLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Pushed (or recorded failed). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            502: components["responses"]["InternalServerError"];
+        };
+    };
+    pullCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    time_min?: string;
+                    /** Format: date-time */
+                    time_max?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Pulled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            502: components["responses"]["InternalServerError"];
+        };
+    };
+    calendarFreeBusy: {
+        parameters: {
+            query?: {
+                time_min?: string;
+                time_max?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The busy blocks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["InternalServerError"];
+        };
+    };
+    listScheduleLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedule links and runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveScheduleLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    entity_type: "task" | "site";
+                    local_id: string;
+                    external_id: string;
+                    wbs?: string;
+                    /** @enum {string} */
+                    direction?: "two_way" | "inbound" | "outbound";
+                    predecessors?: string[];
+                    /** Format: date */
+                    planned_start?: string;
+                    /** Format: date */
+                    planned_finish?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getScheduleImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedule import template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    importSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    tasks: {
+                        [key: string]: unknown;
+                    }[];
+                    file_ref?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Imported. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Exported (or the payload for file download). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            502: components["responses"]["InternalServerError"];
         };
     };
     scimListUsers: {
