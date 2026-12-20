@@ -43041,8 +43041,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-}
-export type webhooks = Record<string, never>;
     "/settings/backup": {
         parameters: {
             query?: never;
@@ -43444,6 +43442,8 @@ export type webhooks = Record<string, never>;
         trace?: never;
     };
 
+}
+export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         PmoHubTabSettings: {
