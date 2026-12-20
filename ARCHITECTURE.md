@@ -117,17 +117,17 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 984, "mirrors": 984, "models": 237, "enums": 35, "paths": 1933, "operations": 2435, "apiDirs": 128, "webPages": 448, "apiTests": 809, "webTests": 690} -->
-| Fact | Value on 2026-12-19 | Recount |
+<!-- architecture-snapshot: {"migrations": 988, "mirrors": 988, "models": 237, "enums": 35, "paths": 1944, "operations": 2451, "apiDirs": 128, "webPages": 450, "apiTests": 810, "webTests": 691} -->
+| Fact | Value on 2026-12-20 | Recount |
 |---|---|---|
-| Prisma migrations | 984 folders, highest `12311` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 984 files, highest `12311` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 988 folders, highest `12413` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 988 files, highest `12413` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 237 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 1933 and 2435 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API paths and operations | 1944 and 2451 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 128 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 448 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 809 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 690 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| Web pages | 450 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 810 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 691 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
