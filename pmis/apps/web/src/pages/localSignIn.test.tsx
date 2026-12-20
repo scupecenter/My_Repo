@@ -446,7 +446,7 @@ describe('hybrid mode list', () => {
       'GET /registers/:key/records/:id/legacy-conversion', 'POST /registers/:key/records/:id/legacy-conversion', 'POST /me/email-change/verify',
       'POST /me/email-change/resend', 'POST /me/phone-change', 'DELETE /me/phone-change', 'GET /me/attendance', 'GET /me/attendance/sites',
       'POST /me/attendance/clock-in', 'POST /me/attendance/clock-out', 'GET /admin/attendance/config', 'PUT /admin/attendance/config',
-      'GET /admin/attendance/daily', 'GET /admin/attendance/holidays', 'GET /admin/attendance/exceptions', 'GET /admin/attendance/approvals',
+      'GET /admin/attendance/daily', 'GET /admin/attendance/register', 'POST /admin/attendance/linkage', 'GET /admin/attendance/holidays', 'GET /admin/attendance/exceptions', 'GET /admin/attendance/approvals',
       'GET /admin/attendance/payroll', 'GET /admin/attendance/payroll.csv', 'POST /admin/attendance/entries/decide-many',
       'POST /admin/attendance/entries/:id/decide', 'POST /admin/attendance/entries/:id/adjust', 'GET /me/attendance/field-options', 'POST /me/attendance/clock-in-field', 'POST /me/attendance/entries/:id/field-link', 'GET /admin/attendance/field-link/config', 'PUT /admin/attendance/field-link/config', 'GET /admin/attendance/distance-report', 'GET /admin/attendance/distance-report.csv', 'GET /admin/attendance/field-dashboard', 'POST /admin/attendance/field-ask-draft', 'GET /phone-change-requests',
       'POST /phone-change-requests/:id/decide', 'POST /sites/:id/change-proposals', 'GET /saved-views', 'POST /saved-views',
