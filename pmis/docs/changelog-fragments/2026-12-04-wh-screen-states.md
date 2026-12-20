@@ -1,0 +1,1 @@
+- 2026-12-04: Warehouse screens: the materials-flow tab shows a load error as an error (not as "no flow"), and the reorder-limits and supplier-returns tables show a loading skeleton while their lists load. No endpoint, no setting.
