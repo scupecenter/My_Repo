@@ -266,8 +266,7 @@ export class ExternalIntegrationsService {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this integration.' }]);
     }
     if (b.enabled && kind === 'erp') {
-      let base: URL | null = null;
-      try { base = new URL(String(b.config.base_url)); } catch { base = null; }
+      const base: URL | null = (() => { try { return new URL(String(b.config.base_url)); } catch { return null; } })();
       if (!base || base.protocol !== 'https:' || base.username || base.password) {
         throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'An https base URL without embedded credentials is required to enable this integration.' }]);
       }

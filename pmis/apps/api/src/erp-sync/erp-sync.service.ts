@@ -241,7 +241,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       await this.runs.finish(run, "failed", 0, cfg && !cfg.enabled ? "ERP integration is off" : "ERP not configured or not reachable", { ...out });
       return out;
     }
-    let snapshot: ErpItem[] = [];
+    let snapshot!: ErpItem[];
     try {
       if (erpAllowsInbound(cfg.direction)) {
         const items = await this.fetchItems(job, cfg);
