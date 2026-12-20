@@ -62,6 +62,118 @@
 -- no kind is added or changed, and the only shared function patched is data_reset_plan(), appended to
 -- its KEEP list from the live definition the same way 9619 does, so no other table is ever dropped.
 
+-- Fresh-install prerequisites (lexicographic replay): migrations apply in
+-- lexicographic name order, so this file (12314) replays BEFORE
+-- 4296_external_integrations_releases, which originally created
+-- ext_integration_settings, esign_envelopes and the ext_* door helpers this
+-- file builds on. The definitions below are byte-identical to 4296; on a
+-- fresh install they let this file apply in full, and 4296 later re-installs
+-- the same tables (IF NOT EXISTS) and helpers (CREATE OR REPLACE) unchanged.
+-- 4296 also re-installs its original esign envelope doors, overwriting the
+-- lifecycle doors below on a fresh install, so 9985_esign_late_binding
+-- (which sorts after 4296/9178/9619) restores the lifecycle doors as final.
+-- On an existing database where 4296 already applied, every statement here
+-- is a no-op or an identical replacement. The guarded trigger on
+-- esign_envelopes itself is deliberately NOT created here (4296 creates it):
+-- the signer backfill below updates envelopes as the migration runner.
+CREATE TABLE IF NOT EXISTS public.ext_integration_settings (
+  kind       text PRIMARY KEY CHECK (kind IN ('scim', 'esign', 'erp', 'jira', 'release')),
+  enabled    boolean NOT NULL DEFAULT false,
+  config     jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(config) = 'object'),
+  secret_enc text,
+  version    integer NOT NULL DEFAULT 1 CHECK (version >= 1),
+  updated_by uuid REFERENCES public.users (id),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS public.esign_envelopes (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  provider            text NOT NULL DEFAULT 'generic',
+  external_id         text UNIQUE,
+  subject             text NOT NULL CHECK (char_length(btrim(subject)) BETWEEN 1 AND 300),
+  document_ref        text NOT NULL CHECK (char_length(btrim(document_ref)) BETWEEN 1 AND 1000),
+  record_register     text,
+  record_id           uuid,
+  status              text NOT NULL DEFAULT 'draft'
+                      CHECK (status IN ('draft', 'sent', 'delivered', 'completed', 'declined', 'voided', 'expired')),
+  signers             jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(signers) = 'array'),
+  certificate_ref     text,
+  signed_document_ref text,
+  last_error          text,
+  created_by          uuid REFERENCES public.users (id),
+  created_at          timestamptz NOT NULL DEFAULT now(),
+  updated_at          timestamptz NOT NULL DEFAULT now(),
+  version             integer NOT NULL DEFAULT 1
+CREATE OR REPLACE FUNCTION public.ext_guarded() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT (public.app_in_admin_path() OR current_user = 'pmis_identity_owner') THEN
+    RAISE EXCEPTION 'permission denied: external integration tables change only through their audited functions (migration 4296)'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN COALESCE(NEW, OLD);
+END $$;
+CREATE OR REPLACE FUNCTION public.ext_enabled(p_kind text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT COALESCE((SELECT s.enabled FROM public.ext_integration_settings s WHERE s.kind = p_kind), p_kind = 'release')
+$$;
+CREATE OR REPLACE FUNCTION public.ext_require_enabled(p_kind text) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.ext_enabled(p_kind) THEN
+    PERFORM public.wf_err('action_forbidden',
+      jsonb_build_object('detail', 'This integration is off. A System Admin enables it in Settings first.'));
+  END IF;
+END $$;
+CREATE OR REPLACE FUNCTION public.ext_can_read() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
+      OR public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")
+      OR (public.app_actor() IS NOT NULL AND public.app_has_permission(public.app_actor(), 'sites', 'view'::"PermissionAction"))
+$$;
+CREATE OR REPLACE FUNCTION public.ext_can_write() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")
+      OR (public.app_actor() IS NOT NULL AND public.app_has_permission(public.app_actor(), 'sites', 'edit'::"PermissionAction"))
+$$;
+CREATE OR REPLACE FUNCTION public.ext_require_read() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.ext_can_read() THEN PERFORM public.wf_err('action_forbidden'); END IF;
+END $$;
+CREATE OR REPLACE FUNCTION public.ext_require_write() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.ext_can_write() THEN PERFORM public.wf_err('action_forbidden'); END IF;
+END $$;
+CREATE OR REPLACE FUNCTION public.ext_audit(p_action text, p_entity_type text, p_entity_id text,
+  p_before jsonb, p_after jsonb, p_reason text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  INSERT INTO public.audit_log (action, entity_type, entity_id, before, after, reason, actor_id)
+  VALUES (p_action, p_entity_type, left(p_entity_id, 200), p_before, p_after, left(p_reason, 2000),
+          public.app_actor());
+END $$;
+DO $$
+DECLARE t text; f text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['ext_integration_settings', 'esign_envelopes'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
+    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true)', t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
+    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+  END LOOP;
+  FOREACH f IN ARRAY ARRAY['ext_guarded()', 'ext_enabled(text)', 'ext_require_enabled(text)',
+      'ext_can_read()', 'ext_can_write()', 'ext_require_read()', 'ext_require_write()',
+      'ext_audit(text,text,text,jsonb,jsonb,text)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+  END LOOP;
+END $$;
+
 CREATE TABLE IF NOT EXISTS public.esign_test_runs (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   provider     text NOT NULL CHECK (provider IN ('docusign', 'dropbox_sign', 'generic')),
@@ -607,8 +719,17 @@ BEGIN
       'record_register', p_row.record_register, 'record_id', p_row.record_id,
       'external_id', p_row.external_id));
 END $$;
-REVOKE ALL ON FUNCTION public.esign_trust_evidence(public.esign_envelopes, text, text, uuid, text)
-  FROM PUBLIC, pmis_app, pmis_app_admin, pmis_app_readonly;
+DO $$
+DECLARE r text;
+BEGIN
+  REVOKE ALL ON FUNCTION public.esign_trust_evidence(public.esign_envelopes, text, text, uuid, text)
+    FROM PUBLIC;
+  FOREACH r IN ARRAY ARRAY['pmis_app', 'sham_app', 'pmis_app_admin', 'pmis_app_readonly'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION public.esign_trust_evidence(public.esign_envelopes, text, text, uuid, text) FROM %I', r);
+    END IF;
+  END LOOP;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.esign_create_internal(p_json jsonb, p_reason text,
   p_supersedes uuid DEFAULT NULL) RETURNS public.esign_envelopes
