@@ -370,7 +370,7 @@ describe('documents: one requirement per purpose, global records, new versions, 
     await libDoc(code, [{ target: 'register', ref: 'contractors', record_type: 'company' }]);
     const e = await actor(app, db, { level: 'entry', regions: [R], grants: [...G('contractors', 'view', 'create', 'edit'), ['sites.documents', 'view'], DL] });
     await globalCell('contractors', 1, [e.user.id]);
-    const rec = await e.api.call('post', recPath('contractors'), { record_type: 'company', data: { contractor_name: `Contractor ${U}` } });
+    const rec = await e.api.call('post', recPath('contractors'), { record_type: 'company', data: { contractor_name: `Contractor ${U}`, project_ref: 'PRJ-TEST', plan_item_ref: 'PLAN-TEST', pmo_request_ref: 'REQ-TEST', responsible_user: e.user.id, due_date: '2027-01-01' } });
     expect(rec.status).toBe(201);
     const s = (await e.api.call('get', recPath('contractors', rec.body.id, '/slots'))).body;
     const slot = s.items.find((x: { doc_code: string }) => x.doc_code === code);
