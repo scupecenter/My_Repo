@@ -295,7 +295,9 @@ function ActivationSection() {
           {field('secret_key', 'backupSettings.storage_secret_key', 'password')}</>}
         {f.destination === 'drive' && <>{field('endpoint', 'backupSettings.drive_folder_id')}
           {field('access_key', 'backupSettings.drive_client_email')}
-          {field('secret_key', 'backupSettings.drive_private_key', 'password')}</>}
+          <label className="block text-sm">{t('backupSettings.drive_private_key')}
+            <textarea className="input mt-1 w-full font-mono" dir="ltr" rows={4} data-testid="backup-act-secret_key" value={f.secret_key}
+              onChange={(e) => set('secret_key', e.target.value)} autoComplete="off" /></label></>}
       </div>
       {cur.has_secret && <p className="text-xs text-mute" data-testid="backup-act-has-secret">{t('backupSettings.storage_has_secret')}</p>}
       <p className="text-sm" data-testid="backup-act-last">{t('backupSettings.act_last')}: {cur.last_run ? JSON.stringify(cur.last_run) : t('backupSettings.act_none')}</p>
