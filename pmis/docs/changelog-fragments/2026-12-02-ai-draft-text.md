@@ -1,5 +1,5 @@
-## 2026-12-02 (إضافة): شاشة الذكاء الاصطناعي ومسودة النص
-**إضافة**
-- شاشة جديدة «الذكاء الاصطناعي» في القائمة لمن عنده حق عرض وحدة ai، تبويبها الأول «مسودة نص»: تختار موقعاً وتكتب تعليماً اختيارياً فيكتب النموذج مسودة قصيرة من حقول الموقع نفسه، وتحت كل إجابة مصادرها بروابط تفتح السجل نفسه.
-- الميزة تعمل فقط عندما يكون الذكاء الاصطناعي في وضع القراءة أو القراءة والكتابة ومفتاح مسودة النص مفعّل؛ وكل استدعاء يمر عبر نفس البوابة (الصلاحية والسقف اليومي والتدقيق) ولا يغيّر النموذج أي سجل.
-- لا جدول جديد ولا صلاحية جديدة.
+## 2026-12-02 (addition): AI screen and text draft
+**Addition**
+- A new "AI" screen in the menu for whoever has the right to view the ai module, its first tab "Text draft": you choose a site and write an optional instruction and the model writes a short draft from the site's own fields, and under each answer its sources with links opening the record itself.
+- The feature works only when AI is in read mode or read-and-write mode and the text-draft key is enabled; every call passes through the same gate (permission, daily cap and audit) and the model changes no record.
+- No new table and no new permission.

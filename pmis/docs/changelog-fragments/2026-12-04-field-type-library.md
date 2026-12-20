@@ -1,5 +1,5 @@
-## 2026-12-04 (E1): مكتبة أنواع الحقول وعارض نماذج الكيانات
+## 2026-12-04 (E1): Field-type library and entity form renderer
 
-**إضافة**
-- مكتبة واحدة لأنواع الحقول وعارض نماذج موحد للكيانات.
-- لا تغيير في الصلاحيات.
+**Added**
+- One library for field types and a unified form renderer for entities.
+- No change to permissions.
