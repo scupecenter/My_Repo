@@ -30,7 +30,7 @@ flowchart TB
   L0 --> L1
   subgraph L2["Project execution (PMIS)"]
     nplan["Plan cycle and specialist closure<br/>open #1399"]
-    nsite_hub["Site Hub lists and dismantle<br/>open #1156"]
+    nsite_hub["Site Hub lists and dismantle<br/>merged #1156"]
     nprojects["Projects, tasks and site workflow<br/>merged"]
   end
   L1 --> L2
@@ -76,7 +76,7 @@ flowchart TB
 | PMO governance | Benefits and PMO templates | open | #4011 |
 | PMO governance | Automation path and intake channels | merged | #3916 |
 | Project execution (PMIS) | Plan cycle and specialist closure | open | #1399 |
-| Project execution (PMIS) | Site Hub lists and dismantle | open | #1156 |
+| Project execution (PMIS) | Site Hub lists and dismantle | merged | #1156 |
 | Project execution (PMIS) | Projects, tasks and site workflow | merged | - |
 | Connect, notifications, AI, settings | Connect integration framework | merged | #4054 |
 | Connect, notifications, AI, settings | Connect: Teams | merged | #4055 |
