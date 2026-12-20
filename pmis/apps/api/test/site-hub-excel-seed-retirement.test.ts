@@ -216,11 +216,12 @@ describe('Site Hub Excel seed retirement (9911)', () => {
   });
 
   it('upgrade and re-migration preserve everything and queue the non-matching column exactly once', async () => {
-    const before = await one(
-      `SELECT (SELECT count(*) FROM master_columns)::text AS columns,
-              (SELECT count(*) FROM sites)::text AS sites,
-              (SELECT count(*) FROM audit_log)::text AS audit`,
-    );
+    // Scoped assertions only below: the suites share one database in
+    // parallel (vitest.config.mts fileParallelism), so global
+    // audit/sites/columns counts move under other suites; and inserting
+    // the probe column itself issues a template version
+    // (tpl_master_columns_changed, 0051), writing a
+    // 'template_version_issued' audit row that is not this migration's.
     await db.query(
       `INSERT INTO master_columns (ord, letter, group_top, group_mid, name, header, owner, site_master_sections, is_added, display_order, source_kind)
        VALUES (9911, 'ZZ9911', 'REVIEW', 'Review', 'Review probe', 'Review probe / 9911', 'identity', ARRAY['cw'], true, 9911, 'not_tracked')
@@ -239,14 +240,9 @@ describe('Site Hub Excel seed retirement (9911)', () => {
         (await one(`SELECT count(*)::text AS n FROM site_hub_structure_review
                       WHERE master_ord = 9911 AND reason = 'added_outside_system_template' AND status = 'pending'`)).n,
       ).toBe('1');
-      const after = await one(
-        `SELECT (SELECT count(*) FROM master_columns)::text AS columns,
-                (SELECT count(*) FROM sites)::text AS sites,
-                (SELECT count(*) FROM audit_log WHERE action <> 'site_hub_excel_seed_retired')::text AS audit`,
-      );
-      expect(Number(after.columns)).toBe(Number(before.columns) + 1);
-      expect(after.sites).toBe(before.sites);
-      expect(after.audit).toBe(before.audit);
+      expect((await one(`SELECT count(*)::text AS n FROM master_columns WHERE ord = 9911`)).n).toBe('1');
+      // The migration writes no site row at all.
+      expect(migrationSql()).not.toMatch(/\b(?:INSERT INTO|UPDATE|DELETE FROM)\s+public\.sites\b/);
       expect((await one(`SELECT count(*)::text AS n FROM audit_log WHERE action = 'site_hub_excel_seed_retired'`)).n).toBe('1');
     } finally {
       await db.query(`DELETE FROM site_hub_structure_review WHERE master_ord = 9911`);

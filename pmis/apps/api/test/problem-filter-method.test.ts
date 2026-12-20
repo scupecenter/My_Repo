@@ -61,6 +61,9 @@ describe('method-not-allowed middleware over the registered routes', () => {
         layer('/api/v1/health', ['get']),
         layer('/api/v1/sites/:id', ['get', 'patch', 'delete']),
         layer('/api/v1/any', ['_all']),
+        // The real Nest not-found mount: a sub-router holding '*path' for
+        // all methods, with no path on the layer itself (Express 5).
+        { route: undefined, handle: { stack: [layer('*path', ['_all'])] } },
       ],
     },
   };

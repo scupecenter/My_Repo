@@ -132,7 +132,15 @@ function routePatternMatches(pattern: string, path: string): boolean {
 export function allowedMethodsForPath(routes: RouteEntry[], path: string): string[] | null {
   const found = new Set<string>();
   for (const route of routes) {
-    const hit = route.paths.some((pattern) => routePatternMatches(pattern, path));
+    // A catch-all all-methods splat is not a resource definition: Nest
+    // mounts its not-found handler exactly that way (a sub-router holding
+    // '*path' with _all, no mount path on the layer), and counting it
+    // would make every path "known for ALL" and pass every wrong method
+    // on to the 404. An exact all-methods route still counts, as does a
+    // splat registered for specific methods.
+    const hit = route.paths.some((pattern) =>
+      !(route.methods.includes('ALL') && segments(pattern).some((s) => s.startsWith('*')))
+      && routePatternMatches(pattern, path));
     if (hit) for (const method of route.methods) found.add(method);
   }
   return found.size > 0 ? [...found] : null;
