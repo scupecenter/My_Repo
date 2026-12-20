@@ -9,18 +9,37 @@ ALTER TABLE user_role_assignments ADD COLUMN all_projects boolean NOT NULL DEFAU
 -- rows stay unenforced (but fail closed in every project filter) so ending/editing them is never blocked.
 ALTER TABLE user_role_assignments ADD COLUMN project_scope_enforced boolean NOT NULL DEFAULT false;
 
+-- Lexicographic order: 12312 replays before 2640 creates projects, so the
+-- project foreign keys bind only where projects already exists; 9997
+-- (assignment_project_scope_late_binding) installs them on a fresh install.
 CREATE TABLE user_role_assignment_projects (
   assignment_id uuid NOT NULL REFERENCES user_role_assignments(id) ON DELETE CASCADE,
-  project_id uuid NOT NULL REFERENCES projects(id) ON DELETE RESTRICT,
+  project_id uuid NOT NULL,
   PRIMARY KEY (assignment_id, project_id)
 );
+DO $$ BEGIN
+  IF to_regclass('public.projects') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'user_role_assignment_projects_project_id_fkey') THEN
+    ALTER TABLE public.user_role_assignment_projects
+      ADD CONSTRAINT user_role_assignment_projects_project_id_fkey
+      FOREIGN KEY (project_id) REFERENCES public.projects(id) ON DELETE RESTRICT;
+  END IF;
+END $$;
 CREATE INDEX user_role_assignment_projects_project_idx ON user_role_assignment_projects (project_id);
 
 -- The project a notification points at (same dimension as region_id/module_key, 0040):
 -- the inbox hides it when the caller no longer holds that project for its module, so an
 -- excluded project leaks neither the notice nor its unread count. NULL = personal /
 -- no project, visible as before.
-ALTER TABLE notifications ADD COLUMN project_id uuid REFERENCES projects(id) ON DELETE SET NULL;
+ALTER TABLE notifications ADD COLUMN project_id uuid;
+DO $$ BEGIN
+  IF to_regclass('public.projects') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notifications_project_id_fkey') THEN
+    ALTER TABLE public.notifications
+      ADD CONSTRAINT notifications_project_id_fkey
+      FOREIGN KEY (project_id) REFERENCES public.projects(id) ON DELETE SET NULL;
+  END IF;
+END $$;
 CREATE INDEX notifications_project_idx ON notifications (project_id) WHERE project_id IS NOT NULL;
 
 -- Session value, mirroring app_resolve_region_ids, but tuple-bound: the caller names the
@@ -273,9 +292,18 @@ BEGIN
   END LOOP;
 END $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON user_role_assignment_projects TO pmis_identity_owner;
-GRANT SELECT ON projects TO pmis_identity_owner;
-GRANT SELECT ON project_members TO pmis_identity_owner;
-GRANT SELECT ON pmo_portfolio_members, pmo_portfolio_projects TO pmis_identity_owner;
+DO $$ BEGIN
+  IF to_regclass('public.projects') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT ON public.projects TO pmis_identity_owner';
+  END IF;
+  IF to_regclass('public.project_members') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT ON public.project_members TO pmis_identity_owner';
+  END IF;
+  IF to_regclass('public.pmo_portfolio_members') IS NOT NULL
+     AND to_regclass('public.pmo_portfolio_projects') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT ON public.pmo_portfolio_members, public.pmo_portfolio_projects TO pmis_identity_owner';
+  END IF;
+END $$;
 
 -- Identity child like user_role_assignment_regions/modules: no RLS by design
 -- (0003_region_rls), classified in tools/rls-allowlist.txt and the
@@ -324,6 +352,7 @@ END $$;
 -- disbursement holder for project B even when its region scope covers B.
 -- Assignments whose project scope was never set through the idm doors keep
 -- the 1221 region rule (no silent retroactive loss, no widening either).
+SET check_function_bodies = off;
 CREATE OR REPLACE FUNCTION pmo_financial_advisor_ids(p_project uuid) RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT DISTINCT a.user_id FROM public.user_role_assignments a
@@ -347,18 +376,31 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
                      JOIN public.pmo_portfolio_projects pp ON pp.portfolio_id = m.portfolio_id
                      WHERE m.user_id = a.user_id AND pp.project_id = p_project)))
 $$;
+SET check_function_bodies = on;
 REVOKE ALL ON FUNCTION pmo_financial_advisor_ids(uuid) FROM PUBLIC;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     ALTER FUNCTION public.pmo_financial_advisor_ids(uuid) OWNER TO pmis_definer;
     GRANT EXECUTE ON FUNCTION public.pmo_financial_advisor_ids(uuid) TO pmis_definer;
     GRANT SELECT ON public.user_role_assignment_projects TO pmis_definer;
-    GRANT SELECT ON public.project_members, public.pmo_portfolio_members, public.pmo_portfolio_projects TO pmis_definer;
+    IF to_regclass('public.project_members') IS NOT NULL THEN
+      EXECUTE 'GRANT SELECT ON public.project_members TO pmis_definer';
+    END IF;
+    IF to_regclass('public.pmo_portfolio_members') IS NOT NULL
+       AND to_regclass('public.pmo_portfolio_projects') IS NOT NULL THEN
+      EXECUTE 'GRANT SELECT ON public.pmo_portfolio_members, public.pmo_portfolio_projects TO pmis_definer';
+    END IF;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
     GRANT EXECUTE ON FUNCTION public.pmo_financial_advisor_ids(uuid) TO sham_definer;
     GRANT SELECT ON public.user_role_assignment_projects TO sham_definer;
-    GRANT SELECT ON public.project_members, public.pmo_portfolio_members, public.pmo_portfolio_projects TO sham_definer;
+    IF to_regclass('public.project_members') IS NOT NULL THEN
+      EXECUTE 'GRANT SELECT ON public.project_members TO sham_definer';
+    END IF;
+    IF to_regclass('public.pmo_portfolio_members') IS NOT NULL
+       AND to_regclass('public.pmo_portfolio_projects') IS NOT NULL THEN
+      EXECUTE 'GRANT SELECT ON public.pmo_portfolio_members, public.pmo_portfolio_projects TO sham_definer';
+    END IF;
   END IF;
 END $$;
 
@@ -440,12 +482,21 @@ DO $$ BEGIN
 END $$;
 
 -- Rows written before this migration: backfill from the same two sources.
-UPDATE notifications n SET project_id = s.project_id
-  FROM task_instances t JOIN sites s ON s.id = t.site_id
- WHERE n.project_id IS NULL AND n.task_id = t.id AND s.project_id IS NOT NULL;
-UPDATE notifications n SET project_id = s.project_id
-  FROM register_records r JOIN sites s ON s.id = r.site_id
- WHERE n.project_id IS NULL AND n.task_id IS NULL AND s.project_id IS NOT NULL
-   AND n.link ~ '^/registers/[^/]+/records/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
-   AND r.id = (regexp_match(n.link, '^/registers/[^/]+/records/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$'))[1]::uuid
-   AND r.register_key = (regexp_match(n.link, '^/registers/([^/]+)/records/'))[1];
+-- Guarded: sites.project_id arrives with 2640, after 12312 in lexical order;
+-- 9997 re-runs this backfill once the column exists.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'project_id') THEN
+    EXECUTE $q$
+    UPDATE notifications n SET project_id = s.project_id
+      FROM task_instances t JOIN sites s ON s.id = t.site_id
+     WHERE n.project_id IS NULL AND n.task_id = t.id AND s.project_id IS NOT NULL;
+    UPDATE notifications n SET project_id = s.project_id
+      FROM register_records r JOIN sites s ON s.id = r.site_id
+     WHERE n.project_id IS NULL AND n.task_id IS NULL AND s.project_id IS NOT NULL
+       AND n.link ~ '^/registers/[^/]+/records/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+       AND r.id = (regexp_match(n.link, '^/registers/[^/]+/records/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$'))[1]::uuid
+       AND r.register_key = (regexp_match(n.link, '^/registers/([^/]+)/records/'))[1];
+    $q$;
+  END IF;
+END $$;
