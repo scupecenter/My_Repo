@@ -3,7 +3,8 @@
  * is complete for every setting — owner door, screen, disable_effect and policy_version are always
  * declared and enforced, an explicitly incomplete declaration is refused, and a policy change
  * versions only the next writes (earlier audit snapshots keep their recorded policy version).
- * Touches only its own key (`registry.policy.test`) and deletes it when it finishes.
+ * Touches only its own key (`registry.policy.test`) and deletes that registry row when it
+ * finishes; the audit snapshot stays, because audit_log is append-only (DELETE is blocked).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,11 +22,16 @@ describe('settings registry policy guard (9944)', () => {
   beforeAll(async () => { db = await superDb(); }, 300000);
   afterAll(async () => {
     await db.query(`DELETE FROM settings_registry WHERE key = $1`, [KEY]);
-    await db.query(`DELETE FROM audit_log WHERE entity_type = 'setting' AND entity_id = $1`, [KEY]);
     await db.end();
   });
 
-  it('the migration and its mirror are identical', () => { expect(mig).toBe(mirror); });
+  it('the migration and its mirror are identical', () => {
+    expect(mig).toBe(mirror);
+    // The derived disable_effect must never embed the default value: for a sensitive
+    // key that would leak the masked default into the registry read (9642 masking).
+    expect(mig).not.toContain('default_value::text');
+    expect(mig).not.toContain('p_default::text');
+  });
 
   it('the register door keeps the 9654 widening for uppercase key segments', () => {
     // 9944 copied the pre-9654 door body once; the widened shape must stay, or live keys

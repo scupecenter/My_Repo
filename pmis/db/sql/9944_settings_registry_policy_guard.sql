@@ -10,7 +10,8 @@
 --      the declared policy: owner door, screen, disable effect, audit policy).
 --   2. Backfills every existing row: owner_door falls back to admin_save_setting (the one write door
 --      of 9640), screen falls back to the registry screen /settings/registry (9642 pattern), the
---      disable effect is derived from the key and its registry default, policy_version starts at 1.
+--      disable effect is derived from the key and group only (the default value itself is never
+--      embedded in it: for a sensitive key that would leak the masked default), policy_version starts at 1.
 --      Stored setting values are never touched; no earlier record is rewritten.
 --   3. Enforces completeness: owner_door, screen, disable_effect and policy_version are NOT NULL
 --      with non-empty / range checks. A BEFORE INSERT/UPDATE trigger completes NULL declarations
@@ -34,8 +35,8 @@ UPDATE public.settings_registry SET
   owner_door = coalesce(nullif(btrim(owner_door), ''), 'admin_save_setting'),
   screen = coalesce(nullif(btrim(screen), ''), '/settings/registry'),
   disable_effect = coalesce(nullif(btrim(disable_effect), ''),
-    'Disabling ' || key || ' stops the ' || group_name || ' behaviour it switches and the registry default ('
-    || left(default_value::text, 120) || CASE WHEN length(default_value::text) > 120 THEN '…' ELSE '' END || ') applies again; the stored value is kept, so re-enabling restores it.'),
+    'Disabling ' || key || ' stops the ' || group_name
+    || ' behaviour it switches and the registry default applies again; the stored value is kept, so re-enabling restores it.'),
   policy_version = coalesce(policy_version, 1)
 WHERE owner_door IS NULL OR btrim(owner_door) = ''
    OR screen IS NULL OR btrim(screen) = ''
@@ -78,8 +79,7 @@ BEGIN
   IF NEW.screen IS NULL THEN NEW.screen := '/settings/registry'; END IF;
   IF NEW.disable_effect IS NULL THEN
     NEW.disable_effect := 'Disabling ' || NEW.key || ' stops the ' || NEW.group_name
-      || ' behaviour it switches and the registry default (' || left(NEW.default_value::text, 120) || CASE WHEN length(NEW.default_value::text) > 120 THEN '…' ELSE '' END
-      || ') applies again; the stored value is kept, so re-enabling restores it.';
+      || ' behaviour it switches and the registry default applies again; the stored value is kept, so re-enabling restores it.';
   END IF;
   IF NEW.policy_version IS NULL THEN NEW.policy_version := 1; END IF;
   IF TG_OP = 'UPDATE'
@@ -133,8 +133,7 @@ BEGIN
   END IF;
   INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_by, updated_at, disable_effect, policy_version)
   VALUES (key_, group_, p_kind, p_default, btrim(p_owner_door), btrim(p_screen), p_description, 'registered through the Settings registry', public.app_actor(), clock_timestamp(),
-    'Disabling ' || key_ || ' stops the ' || group_ || ' behaviour it switches and the registry default ('
-    || left(p_default::text, 120) || CASE WHEN length(p_default::text) > 120 THEN '…' ELSE '' END || ') applies again; the stored value is kept, so re-enabling restores it.', 1);
+    'Disabling ' || key_ || ' stops the ' || group_ || ' behaviour it switches and the registry default applies again; the stored value is kept, so re-enabling restores it.', 1);
   PERFORM public.log_audit_write('settings_registry_register', 'setting', key_, NULL,
     jsonb_build_object('key', key_, 'group', group_, 'kind', p_kind, 'default', p_default, 'owner_door', p_owner_door, 'screen', p_screen, 'policy_version', 1), btrim(p_reason));
   RETURN public.settings_registry_json();
