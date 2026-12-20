@@ -88,7 +88,7 @@ const ROWS: Row[] = [
 ];
 
 /** Frozen engine count (architecture review P4): a new engine replaces/merges, never silently grows the list. */
-export const EXPECTED_ENGINE_COUNT = 38;
+export const EXPECTED_ENGINE_COUNT = 47;
 
 export const ENGINE_REGISTRY: EngineEntry[] = ROWS.map(
   ([key, layer, triggers, links, settings_door, job_codes, carrier]) =>

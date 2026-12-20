@@ -22,18 +22,27 @@ export class DbCallService {
   }
 
   async call<T>(auth: AuthContext, sql: Prisma.Sql, claimedRef?: (id: string) => Promise<unknown>): Promise<T> {
-    await this.db.tx.$executeRaw`SAVEPOINT reg_call`;
+    // In deferred mode (@ExternalCall: no request transaction is open) the
+    // savepoint, the call and its release/rollback must still run in ONE
+    // short transaction: statement-at-a-time, the savepoint would be
+    // committed away before the call and RELEASE would find nothing.
+    if (this.db.inDeferred) return this.db.inDeferredTx((tx) => this.callIn(tx, auth, sql, claimedRef));
+    return this.callIn(this.db.tx, auth, sql, claimedRef);
+  }
+
+  private async callIn<T>(tx: Tx, auth: AuthContext, sql: Prisma.Sql, claimedRef?: (id: string) => Promise<unknown>): Promise<T> {
+    await tx.$executeRaw`SAVEPOINT reg_call`;
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
+      const rows = await tx.$queryRaw<{ r: T }[]>(sql);
       const r = rows[0]?.r;
       if (r === undefined || r === null) throw new ProblemException(500, 'internal_error', {});
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT reg_call`;
+      await tx.$executeRaw`RELEASE SAVEPOINT reg_call`;
       return r;
     } catch (e) {
       if (e instanceof ProblemException) throw e;
       const p = mapDbError(e);
       if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT reg_call`;
+      await tx.$executeRaw`ROLLBACK TO SAVEPOINT reg_call`;
       if (p.code === 'step_up_required') {
         throw new ProblemException(401, 'step_up_required', {
           detail: 'Confirm your password to continue.',

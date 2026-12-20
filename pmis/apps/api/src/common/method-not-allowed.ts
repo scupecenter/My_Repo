@@ -31,15 +31,12 @@ interface RouteEntry {
   paths: string[];
   /** Upper-case methods registered for the pattern; may contain ALL. */
   methods: string[];
-  /** The router layer's own matcher, when the router exposes one. */
-  match?: (path: string) => boolean;
 }
 
 interface RouterLayer {
   route?: { path?: unknown; methods?: Record<string, unknown> };
   handle?: { stack?: unknown };
   path?: unknown;
-  match?: unknown;
 }
 
 const CANONICAL_ORDER = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
@@ -62,23 +59,30 @@ function collectFromStack(stack: RouterLayer[], prefix: string, out: RouteEntry[
       const paths = rawPaths
         .filter((p): p is string => typeof p === 'string')
         .map((p) => (prefix && p !== '/' ? `${prefix}${p.startsWith('/') ? p : `/${p}`}` : prefix || p));
-      const methods = Object.entries(route.methods ?? {})
-        .filter(([, on]) => Boolean(on))
+      const rawMethods = route.methods as unknown;
+      const methods = (Array.isArray(rawMethods)
+        ? rawMethods.filter((m): m is string => typeof m === 'string')
+        : Object.entries((rawMethods ?? {}) as Record<string, unknown>)
+          .filter(([, on]) => Boolean(on))
+          .map(([m]) => m))
         // The router records an all-methods route as `_all`, not `all`.
-        .map(([m]) => (m === '_all' ? 'ALL' : m.toUpperCase()));
-      if (paths.length > 0 && methods.length > 0) {
-        const match = typeof layer.match === 'function' && !prefix
-          ? (path: string) => (layer.match as (p: string) => boolean).call(layer, path)
-          : undefined;
-        out.push({ paths, methods, match });
-      }
+        .map((m) => (m === '_all' ? 'ALL' : m.toUpperCase()));
+      // The pattern itself is matched below; the layer's own matcher is not
+      // called (it mutates the layer's params and its return shape varies).
+      if (paths.length > 0 && methods.length > 0) out.push({ paths, methods });
       continue;
     }
-    // A mounted sub-router: only follow it when its mount path is a plain
-    // static prefix we can prepend exactly; anything else fails open.
+    // A mounted sub-router (Nest mounts its router this way): follow it.
+    // A plain static mount path is prepended exactly; without one the
+    // nested patterns are taken as registered (Nest registers full paths,
+    // prefix included), and a relative pattern simply never matches an
+    // API-prefixed request path, which fails open to the router's 404.
     const nested = layer.handle?.stack;
-    if (Array.isArray(nested) && typeof layer.path === 'string' && !/[:*{}()]/.test(layer.path)) {
-      collectFromStack(nested as RouterLayer[], `${prefix}${layer.path.replace(/\/+$/, '')}`, out);
+    if (Array.isArray(nested)) {
+      const mount = typeof layer.path === 'string' && !/[:*{}()]/.test(layer.path)
+        ? layer.path.replace(/\/+$/, '')
+        : '';
+      collectFromStack(nested as RouterLayer[], `${prefix}${mount}`, out);
     }
   }
 }
@@ -128,20 +132,10 @@ function routePatternMatches(pattern: string, path: string): boolean {
 export function allowedMethodsForPath(routes: RouteEntry[], path: string): string[] | null {
   const found = new Set<string>();
   for (const route of routes) {
-    const hit = route.match
-      ? safeMatch(route.match, path)
-      : route.paths.some((pattern) => routePatternMatches(pattern, path));
+    const hit = route.paths.some((pattern) => routePatternMatches(pattern, path));
     if (hit) for (const method of route.methods) found.add(method);
   }
   return found.size > 0 ? [...found] : null;
-}
-
-function safeMatch(match: (path: string) => boolean, path: string): boolean {
-  try {
-    return match(path) === true;
-  } catch {
-    return false;
-  }
 }
 
 /** The Allow header value for a known path: registered methods, plus HEAD with GET and the router's own OPTIONS. */
