@@ -23020,6 +23020,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/site-master/structure-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pending Site Hub structure review queue (0.15.12417, migration 9911)
+         * @description 0.15.12417. The Master columns that do not match the system definition (added outside the system template at any order, inactive, or carrying a section outside the Site Hub menus) and the orphan template assignments the migration kept, exactly as they are with their values. Only a user who may edit the settings (`admin.settings` edit, checked in the database) reads the queue.
+         */
+        get: operations["listSiteHubStructureReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-master/structure-review/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * Format: uuid
+                 * @description The queue row id.
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide one Site Hub structure review row (0.15.12417, migration 9911)
+         * @description 0.15.12417. Only a user who may edit the settings (`admin.settings` edit, checked in the database), with a step-up and a mandatory note. `accept_system` adopts the structure as the system definition: a Master column returns to `structure_origin` `system`, every pending reason of the column decided together. `keep_review` leaves `structure_origin` `review`. The decision is documented on the queue row (`decided_by`, `decided_at`, `decide_note`) and in one audit row; no value or assignment is deleted and nothing is regenerated from a file. A row already decided answers 409 `invalid_transition`.
+         */
+        post: operations["decideSiteHubStructureReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/site-master/{menu}/rows": {
         parameters: {
             query?: never;
@@ -24413,6 +24459,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/plc/project-copy/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approve the PLC project copy and store its pinned Site Hub definition (0.15.12416, carrier #1156).
+         * @description The preview body plus reason. The Site Hub definition is read server-side from the live ui.features site_hub names with its version, pinned into the frozen copy and stored (definition, version, fingerprint) through plc_site_hub_pin_approve, which re-reads the definition and refuses a stale pin and a list stage_code that is not a stage of the approved copy. Needs admin.settings edit; the creator/submitter cannot approve; approval is not activation. Publishing a newer definition afterwards changes the live lists only.
+         */
+        get?: never;
+        put?: never;
+        post: operations["approvePlcProjectCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/plc/automation": {
         parameters: {
             query?: never;
@@ -24487,6 +24553,46 @@ export interface paths {
          * @description Compute-only automation plans - draft creation, fill proposal, generation, approval routing, gate readiness, follow-up, anomaly, reschedule, external sync, rule activation, high-risk approval request, limits and emergency stop. Drafts and proposals only; never a baseline change or silent decision. Writes nothing.
          */
         post: operations["planPlcAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc/site-hub/automation/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan Site Hub automation generation (decision 450, item 9662, slice 3).
+         * @description Compute-only generation guard over the existing engines (PLC in pmo-path, WBS/Sequence in pmo-wbs, automation-flows with automation_emit_event, launch waves register). No generation while the automation or its flow is disabled, before project activation, site/wave joined to the plan and the plan gate; no closed/cancelled package; no site moved without approval. With plan_id the blockers are read live from the database guard, including automation_disabled and flow_disabled. Opening, renaming or reordering the sub-menu list emits no event. Writes nothing.
+         */
+        post: operations["planSiteHubAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc/site-hub/automation/source-event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emit or retry the one Site Hub source-write event (decision 450, item 9662, slice 3).
+         * @description Admin only. List actions (open/rename/reorder) emit nothing. A source write is read back from register_records and emitted once through the existing automation_emit_event intake with a deterministic dedupe key that excludes the event type; no event type is accepted from the caller (sending one is a 422), so one saved write can never be issued as both created and updated. A repeat duplicates nothing, a disabled automation/flow prevents firing, and a consumer failure stays in the existing fire log/outbox for a retry that delivers once.
+         */
+        post: operations["emitSiteHubSourceEvent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -47225,6 +47331,8 @@ export interface components {
             value: string | null;
             /** @description True when the caller may not see the value (register module view or a field rule): no value, no id. */
             hidden: boolean;
+            /** @description True when the named source record, task or baseline is gone or unreadable: the value is masked, no id is sent and no other source is substituted. */
+            broken?: boolean;
             /**
              * @description How the value got in: an approved register record, a register record not yet approved, the workflow (task approval path), the historical Master import, a manual or admin entry (site field, admin override, custom field), or a formula. Null without a value.
              * @enum {string|null}
@@ -47287,6 +47395,54 @@ export interface components {
             items: components["schemas"]["SiteMasterMenuItem"][];
             /** @description True for a System Admin. */
             can_move: boolean;
+        };
+        /** @description 0.15.12417. One pending row of the Site Hub structure review queue (migration 9911), kept exactly as it is with its values. */
+        SiteHubStructureReviewItem: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            subject_kind: "master_column" | "template_task_field" | "template_part";
+            /** @description The template task field id, or template_id:register_key of a part; null for a Master column. */
+            subject_key: string | null;
+            /** @description The Master column order; null for an orphan assignment. */
+            master_ord: number | null;
+            /** @description The Master letter, the orphan master_col, or the missing register key. */
+            letter: string;
+            /** @description The column header, the field label, or the sheet name. */
+            header: string;
+            /** @enum {string} */
+            reason: "added_outside_system_template" | "inactive_column" | "unknown_section" | "orphan_assignment";
+            /** @description What was recorded when the row was queued (is_added, sections, owner, or the assignment). */
+            detail: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status: "pending" | "resolved" | "dismissed";
+            /** Format: date-time */
+            created_at: string;
+        };
+        SiteHubStructureReviewQueue: {
+            items: components["schemas"]["SiteHubStructureReviewItem"][];
+        };
+        SiteHubStructureReviewDecisionRequest: {
+            /**
+             * @description accept_system returns structure_origin to system; keep_review leaves it review.
+             * @enum {string}
+             */
+            decision: "accept_system" | "keep_review";
+            note: string;
+        };
+        SiteHubStructureReviewDecision: components["schemas"]["SiteHubStructureReviewItem"] & {
+            /** Format: uuid */
+            decided_by: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+            decide_note: string | null;
+            /**
+             * @description The Master column origin after the decision; null for an orphan assignment.
+             * @enum {string|null}
+             */
+            structure_origin: "system" | "review" | null;
         };
         SiteMasterColumnSectionsRequest: {
             sections: ("design_acq" | "sow" | "cw" | "te" | "hoto" | "dismantle" | "om")[];
@@ -47439,6 +47595,23 @@ export interface components {
             total: number;
             /** @description Sites that match the filters. */
             filtered: number;
+            /** @description Present only in the no-assignment zero state (Site Hub slice 1): the caller holds no active assignment (an ended or not-yet-started one does not count) and is not a System Admin, so total, filtered and rows are all zero and no rows query ran. */
+            assignment_status?: "none";
+            /** @description The project copy pinned Site Hub list definition (slice 1, stored at approval by 0.15.12416), when the rows are read in a pinned project perspective; null or absent reads the live definition. Publishing a newer definition never changes a pinned project. */
+            site_hub_pin?: {
+                /** @description The ui.features version the lists came from; 0 is the seeded definition. */
+                definition_version: number;
+                lists: {
+                    key: string;
+                    en: string;
+                    ar: string;
+                    register_key?: string;
+                    field_codes?: string[];
+                    stage_code?: string;
+                    package_code?: string;
+                }[];
+                fingerprint: string;
+            } | null;
             search?: components["schemas"]["PastedSearch"];
             offset: number;
             limit: number;
@@ -47451,6 +47624,18 @@ export interface components {
                 /** @description Master value of each column of the menu, keyed by the column order (ord) as a string; null when the column has no source yet. */
                 values: {
                     [key: string]: string | null;
+                };
+                /** @description The original source of each linked value of the row, keyed by ord: the register record (/registers/{register_key}?record={record_id}), the task (on the site page), the baseline version, or the site itself. A value hidden by the register view in the site region, a hidden field rule or a broken relation has no entry and a null value; a formula has no entry. */
+                sources?: {
+                    [key: string]: {
+                        kind: components["schemas"]["SiteMasterSourceKind"];
+                        register_key?: string;
+                        /** Format: uuid */
+                        record_id?: string;
+                        /** Format: uuid */
+                        task_id?: string;
+                        baseline_version?: number;
+                    };
                 };
                 /** @description Task-backed columns only (0.15.21 item 3), keyed by ord. Edit a cell with PATCH /tasks/{task_id} (If-Match the version; body planned_date, actual_date or actual_start, or values with the key). A locked or N/A task, or a task that is not the only source of its column, is read-only (editable false). */
                 cells: {
@@ -54534,6 +54719,22 @@ export interface components {
         UiRecords: {
             recent_max?: number;
         };
+        /** @description 0.15.997 (migration 0997). The Site Hub (one table of full site data with a scope filter): `pinned` columns (0 to 6), the `scopes` order of the scope filter, the `default_scopes` on when nobody chose (empty = all), the Master column numbers hidden in the Hub and `names`, the display names of the Hub (never deletable) and its sub-menus (Dismantle seventh and last; a sub-menu row may be deleted and a custom row added) as {key, en, ar} rows in the owner format of siteMasterMenus, en/ar 1 to 60 characters and unique in each language. Presentation only. */
+        UiSiteHub: {
+            pinned?: number;
+            scopes?: string[];
+            default_scopes?: string[];
+            hidden_cols?: number[];
+            names?: {
+                key: string;
+                en: string;
+                ar: string;
+                register_key?: string;
+                field_codes?: string[];
+                stage_code?: string;
+                package_code?: string;
+            }[];
+        };
         UiCharts: {
             tones?: string[];
         };
@@ -54889,6 +55090,7 @@ export interface components {
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
+            site_hub?: components["schemas"]["UiSiteHub"];
             my_day: components["schemas"]["UiMyDay"];
             triage: components["schemas"]["UiTriage"];
             notify_bundle: components["schemas"]["UiNotifyBundle"];
@@ -54926,6 +55128,7 @@ export interface components {
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
+            site_hub?: components["schemas"]["UiSiteHub"];
             my_day?: components["schemas"]["UiMyDay"];
             triage?: components["schemas"]["UiTriage"];
             notify_bundle?: components["schemas"]["UiNotifyBundle"];
@@ -113039,6 +113242,63 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    listSiteHubStructureReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pending queue rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHubStructureReviewQueue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    decideSiteHubStructureReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * Format: uuid
+                 * @description The queue row id.
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteHubStructureReviewDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description The decided row, with the structure origin of its Master column. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHubStructureReviewDecision"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getSiteMasterRows: {
         parameters: {
             query?: {
@@ -113046,6 +113306,8 @@ export interface operations {
                 filter?: components["parameters"]["FilterTree"];
                 /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
                 q?: components["parameters"]["SiteSearch"];
+                /** @description Project perspective: one project the caller is authorized for (portfolio membership, pmo_member_project_ids; a System Admin any). Rows, total, filtered, search (pasted codes answer not found outside the scope), sort and cells are fenced to that project inside the base condition, before counting; unassigned sites (project_id IS NULL) never appear. Absent is the authorized general (PMO) perspective: every authorized project plus unassigned sites, still inside the sites view regions and each register/region permission; omitting it never means every project. A project outside membership answers 404 like a project that does not exist; a malformed value 422. */
+                project_id?: string;
                 /** @description Site IDs, comma-separated (multi Site ID search, exact match). */
                 site_code?: string;
                 /** @description Region numbers 1 to 7, comma-separated. */
@@ -113099,6 +113361,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -113107,6 +113370,8 @@ export interface operations {
             query?: {
                 /** @description Limit the cells to the columns of one Site Master menu. */
                 menu?: components["schemas"]["SiteMasterMenu"];
+                /** @description The same project perspective as the rows: the site must be inside the authorized scope (that project, or the authorized general perspective when absent), else the same 404 as a site that does not exist. Context only, never trusted. */
+                project_id?: string;
             };
             header?: never;
             path: {
@@ -115709,6 +115974,65 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    approvePlcProjectCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    project_id: string;
+                    /** Format: uuid */
+                    created_by: string;
+                    template: {
+                        [key: string]: unknown;
+                    };
+                    copy_stages?: {
+                        [key: string]: unknown;
+                    }[];
+                    customisation: {
+                        [key: string]: unknown;
+                    };
+                    material_reasons: {
+                        [key: string]: string;
+                    };
+                    settings: {
+                        [key: string]: unknown;
+                    }[];
+                    /** Format: uuid */
+                    submitted_by: string;
+                    submitted_at: string;
+                    migration?: {
+                        [key: string]: unknown;
+                    };
+                    scope_units?: {
+                        [key: string]: unknown;
+                    }[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The approved copy with its stored Site Hub pin (stored_pin and site_hub_pin); activated is false. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getPlcAutomation: {
         parameters: {
             query?: never;
@@ -115834,6 +116158,83 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    planSiteHubAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    plan_id?: string;
+                    /** @enum {string} */
+                    action?: "open_list" | "rename_list" | "reorder_list" | "source_write" | "generation";
+                    automationEnabled?: boolean;
+                    flowEnabled?: boolean;
+                    projectActivated?: boolean;
+                    siteOrWaveJoinedToPlan?: boolean;
+                    gatePassed?: boolean;
+                    packageClosedOrCancelled?: boolean;
+                    siteMoved?: boolean;
+                    siteMoveApproved?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The generation decision with its blockers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    emitSiteHubSourceEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "open_list" | "rename_list" | "reorder_list" | "source_write";
+                    /** Format: uuid */
+                    record_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Whether an event was emitted, with its dedupe key and the intake result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
