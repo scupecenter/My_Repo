@@ -1,3 +1,4 @@
+import { SwitchRow } from '@/components/SwitchRow';
 import { Eye, EyeOff, Pencil, Plus, Power } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -87,8 +88,8 @@ export function CustomRegisters() {
         onSubmit={(reason) => void run(() => create.mutateAsync({ name_en: nameEn.trim(), name_ar: nameAr.trim() || null, site_scoped: siteScoped, multiple_per_site: siteScoped ? multiple : true, reason }), t('custreg.created'))}>
         <label className="block text-sm">{t('custreg.name_en')}<input className="input mt-1 w-full" data-testid="custreg-name-en" value={nameEn} maxLength={80} onChange={(e) => setNameEn(e.target.value)} /></label>
         <label className="block text-sm">{t('custreg.name_ar')}<input className="input mt-1 w-full" dir="rtl" data-testid="custreg-name-ar" value={nameAr} maxLength={80} onChange={(e) => setNameAr(e.target.value)} /></label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="custreg-site-scoped" checked={siteScoped} onChange={(e) => setSiteScoped(e.target.checked)} /> {t('custreg.site_scoped')}</label>
-        {siteScoped && <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="custreg-multiple" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} /> {t('custreg.multiple')}</label>}
+        <SwitchRow label={t('custreg.site_scoped')} checked={siteScoped} testid="custreg-site-scoped" onChange={(on) => setSiteScoped(on)} />
+        {siteScoped && <SwitchRow label={t('custreg.multiple')} checked={multiple} testid="custreg-multiple" onChange={(on) => setMultiple(on)} />}
         <p className="text-xs text-mute">{t('custreg.key_note')}</p>
       </FormDialog>
 
