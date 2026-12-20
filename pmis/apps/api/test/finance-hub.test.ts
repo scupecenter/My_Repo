@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
 import { G } from './reg-helpers';
@@ -74,7 +75,7 @@ describe('Finance hub', () => {
   });
 
   it('cost and invoices totals pass the project door (12312), guarded before it lands', () => {
-    const svc = readFileSync(new URL('../src/finance-hub/finance-hub.service.ts', import.meta.url), 'utf8');
+    const svc = readFileSync(join(__dirname, '../src/finance-hub/finance-hub.service.ts'), 'utf8');
     expect(svc).toContain("app_actor_project_filter(${module}, 'view'");
     expect(svc).toContain("this.projectReach('contract_boq')");
     expect(svc).toContain("this.projectReach('invoices')");
@@ -89,8 +90,8 @@ describe('Finance hub', () => {
     // project filter the cost/invoices totals use in the service. Before 12312
     // lands the guard keeps the old region rule; after it, an advance of the
     // excluded project contributes no count and no amount to either total.
-    const mig = readFileSync(new URL('../prisma/migrations/12323_pmo_financial_hub/migration.sql', import.meta.url), 'utf8');
-    const mirror = readFileSync(new URL('../../../db/sql/12323_pmo_financial_hub.sql', import.meta.url), 'utf8');
+    const mig = readFileSync(join(__dirname, '../prisma/migrations/12323_pmo_financial_hub/migration.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname, '../../../db/sql/12323_pmo_financial_hub.sql'), 'utf8');
     expect(mirror).toBe(mig); // byte-identical mirrors
     expect(mig).toContain('CREATE OR REPLACE FUNCTION public.finance_hub_advances(');
     expect(mig).toContain('CREATE OR REPLACE FUNCTION public.finance_hub_outstanding()');
