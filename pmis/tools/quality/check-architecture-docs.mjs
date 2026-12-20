@@ -17,7 +17,7 @@
 //      duplicates because this gate is zero-baseline. Never raise it.
 // Run from the repository root: node pmis/tools/quality/check-architecture-docs.mjs
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -77,9 +77,16 @@ const walk = (dir) => {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) walk(p);
-    else if (/\.(ts|tsx)$/.test(e.name) && statSync(p).size >= 200) {
-      const hash = createHash("sha256").update(readFileSync(p)).digest("hex");
-      byHash.set(hash, [...(byHash.get(hash) ?? []), relative(root, p)]);
+    else if (/\.(ts|tsx)$/.test(e.name) && e.isFile()) {
+      // One descriptor: fstat and read the same open file, never stat-then-read by path.
+      const fd = openSync(p, "r");
+      try {
+        if (fstatSync(fd).size < 200) continue;
+        const hash = createHash("sha256").update(readFileSync(fd)).digest("hex");
+        byHash.set(hash, [...(byHash.get(hash) ?? []), relative(root, p)]);
+      } finally {
+        closeSync(fd);
+      }
     }
   }
 };

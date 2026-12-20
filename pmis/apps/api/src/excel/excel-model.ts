@@ -921,7 +921,9 @@ export class ExcelStreamWorkbookModel {
         structureProtected: false,
         activeSheet: 0,
       });
-      writeFileSync(this.filename, buffer);
+      // Exclusive create with owner-only mode: the target is a predictable
+      // temp path, so a pre-planted symlink or file must fail, never be followed.
+      writeFileSync(this.filename, buffer, { flag: 'wx', mode: 0o600 });
     } finally {
       if (this.dir) rmSync(this.dir, { recursive: true, force: true });
       this.dir = null;

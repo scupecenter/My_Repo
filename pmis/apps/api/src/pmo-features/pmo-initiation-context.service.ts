@@ -218,16 +218,16 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
       return { ...(payload.receipt as Record<string, unknown>), replayed: true };
     }
     const projectCode = assessed.dashboard.projectCode ?? b.change?.project_code ?? "PMIS";
-    const stakeholderIds: Record<string, string> = {};
+    const stakeholderIds = new Map<string, string>();
     for (const s of b.stakeholders) {
       const saved = await readDoorJson<Record<string, unknown>>(this.db, Prisma.sql`
           SELECT pmo_stakeholder_save(${s.existing_id ?? null}::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, ${s.name}::text, ${s.role}::text, ${s.influence}::integer, ${s.interest}::integer, ${`initiation ${s.phase_code}; owner ${s.owner_id}; ${s.channel}/${s.cadence}; rights ${s.decision_rights.join(", ")}`}::text, ${b.reason}::text, ${s.row_version ?? null}::int) AS j`);
-      stakeholderIds[s.id] = String(saved.id);
+      stakeholderIds.set(s.id, String(saved.id));
     }
     const planSaved = await readDoorJson<Record<string, unknown>>(this.db, Prisma.sql`
         SELECT pmo_communication_plan_save(NULL::uuid, ${b.portfolio_id}::uuid, ${`Initiation ${projectCode}`}::text, ${null}::text, ${"draft"}::text, ${b.reason}::text, NULL::int) AS j`);
     const communicationPlanId = String(planSaved.id);
-    const communicationItemIds: Record<string, string> = {};
+    const communicationItemIds = new Map<string, string>();
     for (const c of b.communications) {
       const stakeholderCadence = c.stakeholder_ids
         .map((id) => b.stakeholders.find((s) => s.id === id)?.cadence)
@@ -237,9 +237,9 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
         .map((id) => b.stakeholders.find((s) => s.id === id)?.name ?? id).join(", ");
       const item = await readDoorJson<Record<string, unknown>>(this.db, Prisma.sql`
           SELECT pmo_communication_item_save(${communicationPlanId}::uuid, ${audience}::text, ${c.channel === "in-app" ? "in_app" : c.channel}::text, ${cadence}::text, ${c.subject}::text, ${null}::date, ${b.reason}::text) AS j`);
-      communicationItemIds[c.id] = String(item.id);
+      communicationItemIds.set(c.id, String(item.id));
     }
-    const configurationRecordIds: Record<string, string> = {};
+    const configurationRecordIds = new Map<string, string>();
     for (const item of b.configuration_items) {
       const record = await store.saveRecord({
         item: "PLC-072", kind: "initiation-configuration-item",
@@ -254,7 +254,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
           : item.state === "superseded" ? "closed" : "open",
         project: item.project_code,
       });
-      configurationRecordIds[item.id] = record.id;
+      configurationRecordIds.set(item.id, record.id);
     }
     let changeId: string | null = null;
     let decisionResult: Record<string, unknown> | null = null;
@@ -285,7 +285,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
         if (b.change.decision === "approved") {
           for (const itemId of b.change.configuration_item_ids) {
             const item = b.configuration_items.find((x) => x.id === itemId);
-            const recordId = configurationRecordIds[itemId];
+            const recordId = configurationRecordIds.get(itemId);
             if (!item || !recordId) continue;
             await store.saveRecord({
               item: "PLC-072", kind: "initiation-configuration-item", id: recordId,
@@ -312,7 +312,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
               status: "approved", project: item.project_code,
             });
             supersededRecordIds.push(recordId);
-            configurationRecordIds[itemId] = next.id;
+            configurationRecordIds.set(itemId, next.id);
           }
           if (automation.refreezeBaselineOnApproval && b.baseline_version_id) {
             refreezeResult = await readDoorJson<Record<string, unknown>>(this.db, Prisma.sql`
@@ -328,10 +328,10 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
     const receipt: Record<string, unknown> = {
       assessed,
       plan,
-      stakeholder_ids: stakeholderIds,
+      stakeholder_ids: Object.fromEntries(stakeholderIds),
       communication_plan_id: communicationPlanId,
-      communication_item_ids: communicationItemIds,
-      configuration_record_ids: configurationRecordIds,
+      communication_item_ids: Object.fromEntries(communicationItemIds),
+      configuration_record_ids: Object.fromEntries(configurationRecordIds),
       superseded_record_ids: supersededRecordIds,
       change_id: changeId,
       decision: decisionResult,
@@ -359,7 +359,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
         { type: "portfolio", id: b.portfolio_id },
         ...(changeId ? [{ type: "change", id: changeId }] : []),
         { type: "communication_plan", id: communicationPlanId },
-        ...Object.values(configurationRecordIds).map((id) => ({ type: "configuration_item", id })),
+        ...[...configurationRecordIds.values()].map((id) => ({ type: "configuration_item", id })),
       ],
       status: b.change?.decision === "approved" ? "approved"
         : b.change?.decision === "rejected" ? "rejected" : "open",

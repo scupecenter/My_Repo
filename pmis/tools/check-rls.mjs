@@ -99,10 +99,27 @@ for (const dir of dirs) {
       if (new RegExp(`_rls_(?:apply|policies)\\(\\s*${m2[1]}\\b`).test(body) || /ENABLE ROW LEVEL SECURITY/.test(body))
         spans.push({ text: m2[2], force: helper || /FORCE ROW LEVEL SECURITY/.test(body) });
     }
-    const valuesRe = /VALUES\s*((?:\([^()]*\)\s*,?\s*)+)\)?\s*AS\s+\w+\s*\(\s*t\b/gi;
+    // Linear scan (no nested-quantifier regex): VALUES (tuple), (tuple) AS x(t, ...)
+    const valuesRe = /VALUES\s+/gi;
     while ((m2 = valuesRe.exec(sql))) {
-      const body = sql.slice(valuesRe.lastIndex, valuesRe.lastIndex + 1200).split(/END\s+LOOP/i)[0];
-      if (/_rls_(?:apply|policies)\(/.test(body)) spans.push({ text: m2[1], force: true });
+      let i = valuesRe.lastIndex;
+      const tuples = [];
+      for (;;) {
+        while (i < sql.length && /\s/.test(sql[i])) i += 1;
+        if (sql[i] !== '(') break;
+        const close = sql.indexOf(')', i);
+        if (close < 0 || sql.slice(i + 1, close).includes('(')) break;
+        tuples.push(sql.slice(i, close + 1));
+        i = close + 1;
+        while (i < sql.length && /\s/.test(sql[i])) i += 1;
+        if (sql[i] === ',') { i += 1; continue; }
+        break;
+      }
+      if (!tuples.length) continue;
+      const asMatch = /^\s*\)?\s*AS\s+\w+\s*\(\s*t\b/i.exec(sql.slice(i, i + 80));
+      if (!asMatch) continue;
+      const body = sql.slice(i + asMatch[0].length, i + asMatch[0].length + 1200).split(/END\s+LOOP/i)[0];
+      if (/_rls_(?:apply|policies)\(/.test(body)) spans.push({ text: tuples.join(','), force: true });
     }
     const argRe = /_rls_(?:apply|policies)\(\s*'([a-z_][a-z0-9_]*)'/g;
     while ((m2 = argRe.exec(sql))) spans.push({ text: `'${m2[1]}'`, force: true });

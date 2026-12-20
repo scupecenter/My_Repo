@@ -104,3 +104,13 @@ a807107b8c09ba961442b761e418a3a61588a2e0:pmis/db/sql/12083_plc_initiation_steeri
 # vendored the file:
 .github/semgrep/p-default.yml:private-key:1476
 c52a8eb85a194059d947434726335bf0cbba6c5a:.github/semgrep/p-default.yml:private-key:1476
+# #4060 union: verified false positives by fingerprint only — a settings key name in the
+# 9990 migration and its mirror, entries of the common-password deny list, the PMO14
+# settings key name, and a spec sentence. None is credential material.
+pmis/apps/api/prisma/migrations/9990_test2_transport_activation_pmo14/migration.sql:generic-api-key:80
+pmis/db/sql/9990_test2_transport_activation_pmo14.sql:generic-api-key:80
+pmis/apps/api/src/auth/common-passwords.ts:generic-api-key:222
+pmis/apps/api/src/auth/common-passwords.ts:generic-api-key:265
+pmis/apps/api/src/auth/common-passwords.ts:generic-api-key:391
+pmis/apps/api/src/pmo14/pmo14.service.ts:generic-api-key:8
+pmis/docs/specs/project-initiation.md:generic-api-key:157

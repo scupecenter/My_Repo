@@ -12,7 +12,7 @@ import { useRegions } from "@/api/sites";
 import { useRegionHealth } from "@/api/x";
 import { Pipeline } from "@/components/Pipeline";
 import { cellClass, orderedVisible, type TabLayout } from "./dashboardLayout";
-import { Card, pct } from "./dashboardBits";
+import { Card } from "./dashboardBits";
 import { LoadingSkeleton } from '@/components/States';
 
 export type DashMilestone = Dash["pipeline"]["nodes"][number];

@@ -24,7 +24,7 @@
  *     [--vitals apps/web/test-results/perf-vitals.json] \
  *     [--out perf-report.md] [--json-out perf-report.json]
  */
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
@@ -58,12 +58,19 @@ export function activeExemption(config, metric, profile, route, today = new Date
 export function measureBundle(dir) {
   const files = [];
   const walk = (d) => {
-    for (const name of readdirSync(d)) {
-      const p = join(d, name);
-      if (statSync(p).isDirectory()) walk(p);
-      else {
-        const buf = readFileSync(p);
-        files.push({ path: relative(dir, p), bytes: buf.length, gzipBytes: gzipSync(buf).length });
+    for (const entry of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, entry.name);
+      if (entry.isDirectory()) walk(p);
+      else if (entry.isFile()) {
+        // One descriptor: fstat and read the same open file, never stat-then-read by path.
+        const fd = openSync(p, 'r');
+        try {
+          if (!fstatSync(fd).isFile()) continue;
+          const buf = readFileSync(fd);
+          files.push({ path: relative(dir, p), bytes: buf.length, gzipBytes: gzipSync(buf).length });
+        } finally {
+          closeSync(fd);
+        }
       }
     }
   };

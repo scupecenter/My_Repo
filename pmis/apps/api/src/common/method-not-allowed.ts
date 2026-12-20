@@ -180,6 +180,8 @@ export function methodNotAllowedMiddleware(instance: unknown, prefix: string) {
     if (method === 'HEAD' && allowed.includes('GET')) return next();
     const requestId = req.id ?? String(res.getHeader('X-Request-Id') ?? '');
     res.setHeader('Allow', allowHeaderValue(allowed));
+    // Escape <, > and & as unicode so a reflected path or request id can never
+    // break out if a client sniffs or embeds this JSON body as markup.
     res.status(405).type('application/problem+json').send(JSON.stringify({
       type: `${PROBLEM_BASE}method_not_allowed`,
       title: problemTitle('method_not_allowed'),
@@ -188,6 +190,6 @@ export function methodNotAllowedMiddleware(instance: unknown, prefix: string) {
       request_id: requestId,
       detail: 'The route exists, but not for this method.',
       instance: redactPathForLog(req.originalUrl),
-    }));
+    }).replace(/[<>&]/g, (c) => `\\u00${c.charCodeAt(0).toString(16)}`));
   };
 }

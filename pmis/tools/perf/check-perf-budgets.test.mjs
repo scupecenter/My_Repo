@@ -119,7 +119,7 @@ test('CI can measure one branch quietly: workflow_dispatch perf_only gates every
   // is a manual dispatch that runs only the Performance budgets job. This
   // guard fails if that dispatch or any job gate is removed.
   const ci = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  assert.match(ci, /workflow_dispatch:\s*\n\s+inputs:\s*\n\s+perf_only:/);
+  assert.match(ci, /workflow_dispatch:\s*\n\s+inputs:\s*\n(?:\s+#[^\n]*\n)*\s+perf_only:/);
   const gate = "github.event_name != 'workflow_dispatch' || !inputs.perf_only";
   // changes, api, web, contract, rls-coverage, installer: six gated jobs.
   assert.equal(ci.split(gate).length - 1, 6);
