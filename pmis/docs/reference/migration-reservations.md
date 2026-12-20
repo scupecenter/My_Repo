@@ -391,4 +391,4 @@ historical exceptions so the gate can run on any tree.
 | 12610 | pmo_unification_risks_change | #3032 (PMO register unification decision 397, items 13+15 risks and change control) |
 | 12313 | daily_plan_photo_read_doors | #4065 (Strix: Daily Plan photo read doors doc_dp_photo_owner/doc_dp_photo_row_ids owned by sham_definer; renumbered from 12311 on the TEST2 item 10 restack because 12311 is positions_catalogue on main) |
 | 12315 | identity_rls | #4065 (TEST2-20261218-55: the ten identity/assignment tables enable and force RLS with named-role policies; renumbered 2026-12-19 from 12312, trust_core keeper in #1536, after 12313 daily_plan_photo_read_doors here and 12314 esign_envelope_lifecycle in #3901; still sorts before the 8853 role rename whose OID-preserving rename carries the policies to the sham_* spellings) |
-| 99988 | google_meet_search_path | #4057 (drop pg_temp from the 99989 google_meet definer search_paths, S1; 99989 merged and must not diverge) |
+| 99990 | google_meet_search_path | #4057 (drop pg_temp from the 99989 google_meet definer search_paths, S1; 99989 merged and must not diverge) |
