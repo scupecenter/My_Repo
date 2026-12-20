@@ -36,7 +36,7 @@ flowchart TB
   L1 --> L2
   subgraph L3["Connect, notifications, AI, settings"]
     nconnect_framework["Connect integration framework<br/>merged"]
-    nteams["Connect: Teams<br/>open #4055"]
+    nteams["Connect: Teams<br/>merged"]
     nslack["Connect: Slack<br/>open #3883"]
     nzoom["Connect: Zoom<br/>open #4052"]
     ncalendar["Connect: Calendar sync<br/>open #3884"]
@@ -79,7 +79,7 @@ flowchart TB
 | Project execution (PMIS) | Site Hub lists and dismantle | open | #1156 |
 | Project execution (PMIS) | Projects, tasks and site workflow | merged | - |
 | Connect, notifications, AI, settings | Connect integration framework | merged | #4054 |
-| Connect, notifications, AI, settings | Connect: Teams | open | #4055 |
+| Connect, notifications, AI, settings | Connect: Teams | merged | #4055 |
 | Connect, notifications, AI, settings | Connect: Slack | open | #3883 |
 | Connect, notifications, AI, settings | Connect: Zoom | open | #4052 |
 | Connect, notifications, AI, settings | Connect: Calendar sync | open | #3884 |
@@ -100,4 +100,4 @@ flowchart TB
 | Platform and data | C4 inventory refresh carrier | open | #4060 |
 | Platform and data | Top-level sham/ directory move (merges last) | open | #3497 |
 
-Components: 34 (12 merged, 22 open).
+Components: 34 (13 merged, 21 open).
