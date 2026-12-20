@@ -37,7 +37,7 @@ export function SiteHub({ projectId: projectProp }: { projectId?: string } = {})
   // zero state and no rows, counts or names at all; the server applies the same rule to the rows themselves.
   const noAssignment = !!me && !me.is_system_admin && !(me.assignments ?? []).some((a) => a.is_active_now);
   const sections = useSiteMasterSections(!noAssignment);
-  const menus = sections.data?.items ?? [];
+  const menus = useMemo(() => sections.data?.items ?? [], [sections.data]);
   const adv = sp.get('adv') ?? '';
   const tree = decodeFilter(adv);
   const q = sp.get('q') ?? '';
@@ -55,25 +55,17 @@ export function SiteHub({ projectId: projectProp }: { projectId?: string } = {})
   const lists = resolveSiteHubLists(rowsQ.data?.pages[0]?.site_hub_pin ?? null, hub?.names);
   const scopeKeys = siteHubSubmenus(lists).map((m) => m.key);
   // Settings order first, then any scope the setting does not name
-  const scopeKeysKey = scopeKeys.join(',');
-  const ordered = useMemo(() => {
-    const keys = scopeKeysKey ? scopeKeysKey.split(',') : [];
-    const first = (hub?.scopes ?? []).filter((k) => keys.includes(k));
-    return [...first, ...keys.filter((k) => !first.includes(k))];
-  }, [hub?.scopes, scopeKeysKey]);
+  const ordered = (() => {
+    const first = (hub?.scopes ?? []).filter((k) => scopeKeys.includes(k));
+    return [...first, ...scopeKeys.filter((k) => !first.includes(k))];
+  })();
   // Personal preference (URL/saved view) is separate from the definition: it only picks defined lists.
   const fromUrl = resolveSiteHubPersonalScope((sp.get('scope') ?? '').split(','), siteHubSubmenus(lists));
   const chosen = sp.has('scope') ? fromUrl : (hub?.default_scopes ?? []).filter((k) => scopeKeys.includes(k));
   const setScope = (next: string[]) => setSp((p) => { const n = new URLSearchParams(p); n.set('layout', 'hub'); n.set('scope', next.join(',')); return n; }, { replace: true });
   const toggle = (k: string) => setScope(chosen.includes(k) ? chosen.filter((x) => x !== k) : [...chosen, k]);
-  const hidden = new Set(hub?.hidden_cols ?? []);
   const pinned = Math.max(0, Math.min(6, hub?.pinned ?? 2));
-  const chosenKey = chosen.join(',');
-  const hiddenKey = (hub?.hidden_cols ?? []).join(',');
-  const columns = useMemo(
-    () => siteHubScopeColumns(menus, chosenKey ? chosenKey.split(',') : [], new Set(hiddenKey ? hiddenKey.split(',').map(Number) : [])),
-    [menus, chosenKey, hiddenKey],
-  );
+  const columns = siteHubScopeColumns(menus, chosen, new Set(hub?.hidden_cols ?? []));
   const cols: StdCol<HubRow>[] = columns.map((c, i) => {
     const text = (r: HubRow) => { const v = r.values[String(c.ord)] ?? ''; return c.value_type === 'date' && v ? fmtDate(v.slice(0, 10), i18n.language) : v; };
     return {
