@@ -65,7 +65,16 @@ const packSchema = z.object({
 }).strict();
 const packSaveSchema = z.object({ pack: packSchema, enabled: z.boolean().default(true), reason }).strict();
 
-type Json = Record<string, any>;
+type JsonValue = string | number | boolean | null | JsonValue[] | Json;
+type Json = { [key: string]: JsonValue };
+const jsonObj = (v: JsonValue | undefined): Json =>
+  (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const jsonStr = (v: JsonValue | undefined, fallback = ''): string =>
+  (typeof v === 'string' ? v : fallback);
+const jsonArr = (v: JsonValue | undefined): Json[] =>
+  (Array.isArray(v) ? v.filter((x): x is Json => !!x && typeof x === 'object' && !Array.isArray(x)) : []);
+const translationsOf = (v: JsonValue | undefined): Record<string, string> =>
+  Object.fromEntries(Object.entries(jsonObj(v)).filter((e): e is [string, string] => typeof e[1] === 'string'));
 const DEFAULT_BASE: Record<string, string> = { stripe: 'https://api.stripe.com', paypal: 'https://api-m.paypal.com' };
 /**
  * The sealed secret is only ever sent to the provider's own host (PayPal sandbox included).
@@ -98,8 +107,8 @@ export function storedSecretReusable(
 export function paymentHostProblem(provider: string, baseUrl: string): string | null {
   const hosts = OFFICIAL_HOSTS[provider];
   if (!hosts) return null;
-  let host = '';
-  try { host = new URL(baseUrl).hostname; } catch { return 'The payment gateway base URL is not a valid URL.'; }
+  const host = (() => { try { return new URL(baseUrl).hostname; } catch { return null; } })();
+  if (host === null) return 'The payment gateway base URL is not a valid URL.';
   return hosts.includes(host) ? null
     : `The ${provider} secret is only sent to ${hosts.join(' or ')}; ${host} was refused. Use the generic provider for another https gateway.`;
 }
@@ -272,7 +281,7 @@ export class ActivationService {
   private paymentDto(value: Json, version: number) {
     return {
       enabled: value.enabled === true, provider: value.provider ?? 'stripe',
-      base_url: value.base_url ?? DEFAULT_BASE[value.provider ?? 'stripe'] ?? '',
+      base_url: value.base_url ?? DEFAULT_BASE[jsonStr(value.provider, 'stripe')] ?? '',
       client_id: value.client_id ?? '', has_secret: Boolean(value.secret_enc),
       currency: value.currency ?? 'USD', test_path: value.test_path ?? '/health',
       checkout_path: value.checkout_path ?? '/checkout',
@@ -293,9 +302,9 @@ export class ActivationService {
     const cur = (await this.setting('payment.gateway')).value;
     const baseUrl = (b.base_url ?? DEFAULT_BASE[b.provider] ?? '').replace(/\/$/, '');
     const reusable = storedSecretReusable(
-      cur.provider ?? 'stripe', cur.base_url ?? '', b.provider, baseUrl);
+      jsonStr(cur.provider, 'stripe'), jsonStr(cur.base_url), b.provider, baseUrl);
     const secret = b.secret ?? (b.clear_secret || !reusable
-      ? '' : this.unseal('payment:gateway', cur.secret_enc ?? ''));
+      ? '' : this.unseal('payment:gateway', jsonStr(cur.secret_enc)));
     return { ...b, base_url: baseUrl, secret };
   }
   private async probePayment(c: Awaited<ReturnType<ActivationService['paymentCandidate']>>): Promise<{ ok: boolean; detail: string }> {
@@ -339,7 +348,7 @@ export class ActivationService {
     const baseUrl = b.base_url ?? DEFAULT_BASE[b.provider] ?? '';
     // Saving a provider/host switch without a fresh secret wipes the old sealed
     // secret instead of carrying it to the new host (see storedSecretReusable).
-    const reusable = storedSecretReusable(cur.provider ?? 'stripe', cur.base_url ?? '', b.provider, baseUrl);
+    const reusable = storedSecretReusable(jsonStr(cur.provider, 'stripe'), jsonStr(cur.base_url), b.provider, baseUrl);
     // Wipe is clear_secret while disabled (the Settings wipe button): every entered value goes,
     // not only the secret, so no base URL, client id, currency or path survives to be re-enabled
     // by accident. Disabling without clear_secret keeps the configuration.
@@ -352,7 +361,7 @@ export class ActivationService {
       secret_revoked_at: b.clear_secret ? now : b.secret ? null : cur.secret_revoked_at ?? null,
     };
     const value = wiped
-      ? { enabled: false, provider: 'stripe', base_url: DEFAULT_BASE.stripe, client_id: '',
+      ? { enabled: false, provider: 'stripe', base_url: DEFAULT_BASE.stripe ?? '', client_id: '',
           currency: 'USD', test_path: '/health', checkout_path: '/checkout', secret_enc: '',
           webhook_secret_enc: '', status_path: '/status', settlement_timeout_minutes: 1440, ...secretMeta }
       : {
@@ -383,15 +392,16 @@ export class ActivationService {
     await this.stepUp.require(auth);
     const cur = (await this.setting('payment.gateway')).value;
     if (!cur.secret_enc) throw problems.badRequest('No payment secret is stored to rotate. Enter one in Settings first.');
-    if (this.unseal('payment:gateway', cur.secret_enc) === b.secret) {
+    if (this.unseal('payment:gateway', jsonStr(cur.secret_enc)) === b.secret) {
       throw problems.validation([{ path: '/secret', code: 'unchanged', message: 'The new secret is the same as the stored one; rotation needs a different secret.' }],
         'The payment secret was not rotated: enter a different secret.');
     }
     const candidate = await this.paymentCandidate({
-      provider: cur.provider ?? 'stripe', base_url: cur.base_url, client_id: cur.client_id ?? '',
-      secret: b.secret, currency: cur.currency ?? 'USD',
-      test_path: cur.test_path ?? '/health', checkout_path: cur.checkout_path ?? '/checkout',
-      status_path: cur.status_path ?? '/status',
+      provider: jsonStr(cur.provider, 'stripe') as 'stripe' | 'paypal' | 'generic',
+      base_url: typeof cur.base_url === 'string' ? cur.base_url : undefined, client_id: jsonStr(cur.client_id),
+      secret: b.secret, currency: jsonStr(cur.currency, 'USD'),
+      test_path: jsonStr(cur.test_path, '/health'), checkout_path: jsonStr(cur.checkout_path, '/checkout'),
+      status_path: jsonStr(cur.status_path, '/status'),
       settlement_timeout_minutes: Number(cur.settlement_timeout_minutes ?? 1440),
     });
     const result = await this.probePayment(candidate);
@@ -437,10 +447,11 @@ export class ActivationService {
     if (cur.enabled !== true) throw problems.badRequest('The payment gateway is off. Enable it in Settings first.');
     if (!cur.secret_enc) throw problems.badRequest('The payment secret was revoked or never entered. Rotate in a new secret in Settings first.');
     const c = await this.paymentCandidate({
-      provider: cur.provider ?? 'stripe', base_url: cur.base_url, client_id: cur.client_id ?? '',
-      currency: cur.currency ?? 'USD', test_path: cur.test_path ?? '/health',
-      checkout_path: cur.checkout_path ?? '/checkout',
-      status_path: cur.status_path ?? '/status',
+      provider: jsonStr(cur.provider, 'stripe') as 'stripe' | 'paypal' | 'generic',
+      base_url: typeof cur.base_url === 'string' ? cur.base_url : undefined, client_id: jsonStr(cur.client_id),
+      currency: jsonStr(cur.currency, 'USD'), test_path: jsonStr(cur.test_path, '/health'),
+      checkout_path: jsonStr(cur.checkout_path, '/checkout'),
+      status_path: jsonStr(cur.status_path, '/status'),
       settlement_timeout_minutes: Number(cur.settlement_timeout_minutes ?? 1440),
     });
     const hostProblem = paymentHostProblem(c.provider, c.base_url);
@@ -473,7 +484,7 @@ export class ActivationService {
     const b = parse(checkoutSchema, raw);
     const { c } = await this.gatewaySettings();
     const inv = await this.invoiceById(b.invoice_id);
-    const data = (inv.data ?? {}) as Json;
+    const data = jsonObj(inv.data);
     if (data.settlement_state === 'paid') {
       throw problems.badRequest('This invoice is already settled as paid through the gateway.');
     }
@@ -557,7 +568,7 @@ export class ActivationService {
     }
     const out = ((): Json => { try { return JSON.parse(res.text); } catch { return {}; } })();
     if (!res.ok) throw problems.badRequest(`The gateway refused the checkout (${res.status}).`);
-    const url = out.url ?? (Array.isArray(out.links) ? out.links.find((l: Json) => l.rel === 'approve')?.href : null);
+    const url = out.url ?? jsonArr(out.links).find((l) => l.rel === 'approve')?.href ?? null;
     if (!url || !out.id) throw problems.badRequest('The gateway created no payment URL.');
     const recorded = await this.door.doorJ<Json>(Prisma.sql`
       SELECT payment_checkout_record(${b.invoice_id}::uuid, ${idempotencyKey}::text,
@@ -584,7 +595,7 @@ export class ActivationService {
   private async querySettlement(invoiceId: string) {
     const { c } = await this.gatewaySettings();
     const inv = await this.invoiceById(invoiceId);
-    const data = (inv.data ?? {}) as Json;
+    const data = jsonObj(inv.data);
     const ref = String(data.gateway_ref ?? '');
     if (!ref) throw problems.badRequest('This invoice has no gateway checkout to check.');
     let res: { status: number; ok: boolean; text: string };
@@ -611,17 +622,19 @@ export class ActivationService {
     }
     const out = ((): Json => { try { return JSON.parse(res.text); } catch { return {}; } })();
     if (!res.ok) throw problems.badRequest(`The gateway refused the status query (${res.status}).`);
-    const unit = Array.isArray(out.purchase_units) ? out.purchase_units[0] : undefined;
-    const capture = Array.isArray(unit?.payments?.captures) ? unit.payments.captures[0] : undefined;
+    const unit = jsonArr(out.purchase_units)[0];
+    const unitAmount = jsonObj(unit?.amount);
+    const capture = jsonArr(jsonObj(unit?.payments).captures)[0];
+    const captureAmount = jsonObj(capture?.amount);
     let state = settlementStateOf(c.provider, out);
     let refundedMinor: number | null = null;
     // A refunded PayPal capture leaves the order COMPLETED, so the capture state,
     // not the order state, is the settlement truth for a refund.
     if (String(capture?.status ?? '').toUpperCase() === 'REFUNDED') {
       state = 'refunded';
-      if (capture?.amount?.value) {
-        refundedMinor = amountMinor(Number(capture.amount.value),
-          String(capture.amount.currency_code ?? data.gateway_currency ?? c.currency));
+      if (captureAmount.value) {
+        refundedMinor = amountMinor(Number(captureAmount.value),
+          String(captureAmount.currency_code ?? data.gateway_currency ?? c.currency));
       }
     }
     // A refunded Stripe charge leaves the checkout session complete/paid, so a
@@ -631,7 +644,7 @@ export class ActivationService {
         `/v1/payment_intents/${encodeURIComponent(out.payment_intent)}?expand[]=latest_charge`,
         { headers: { Authorization: `Bearer ${c.secret}` } });
       const pi = ((): Json => { try { return JSON.parse(piRes.text); } catch { return {}; } })();
-      const charge = (pi.latest_charge ?? {}) as Json;
+      const charge = jsonObj(pi.latest_charge);
       if (piRes.ok && charge.refunded === true && typeof charge.amount_refunded === 'number') {
         state = 'refunded'; refundedMinor = charge.amount_refunded;
       }
@@ -639,10 +652,10 @@ export class ActivationService {
     const minor = refundedMinor ?? (typeof out.amount_total === 'number' ? out.amount_total
       : typeof out.amount_received === 'number' ? out.amount_received
       : typeof out.amount_minor === 'number' ? out.amount_minor
-      : unit?.amount?.value ? amountMinor(Number(unit.amount.value), String(unit.amount.currency_code ?? data.gateway_currency ?? c.currency))
+      : unitAmount.value ? amountMinor(Number(unitAmount.value), String(unitAmount.currency_code ?? data.gateway_currency ?? c.currency))
       : null);
-    const currency = String(out.currency ?? out.currency_code ?? capture?.amount?.currency_code
-      ?? unit?.amount?.currency_code ?? data.gateway_currency ?? c.currency).toUpperCase();
+    const currency = String(out.currency ?? out.currency_code ?? captureAmount.currency_code
+      ?? unitAmount.currency_code ?? data.gateway_currency ?? c.currency).toUpperCase();
     const applied = await this.applySettlement(invoiceId, ref, state, minor, currency, 'status_query', null);
     return { invoice_id: invoiceId, provider: c.provider, gateway_ref: ref,
       settlement_state: String(applied.settlement_state ?? state), duplicate: applied.duplicate === true };
@@ -661,10 +674,10 @@ export class ActivationService {
       // the sealed credentials and applied from that answer alone. A forged webhook
       // can therefore trigger a status query, never a payment.
       const event = ((): Json => { try { return JSON.parse(rawBody?.toString('utf8') ?? ''); } catch { return {}; } })();
-      const obj = (event.resource ?? event) as Json;
-      const unit = Array.isArray(obj.purchase_units) ? obj.purchase_units[0] : undefined;
+      const obj = event.resource !== undefined ? jsonObj(event.resource) : event;
+      const unit = jsonArr(obj.purchase_units)[0];
       const invoiceId = String(unit?.custom_id ?? obj.custom_id ?? event.invoice_id ?? '');
-      const ref = String(obj.supplementary_data?.related_ids?.order_id ?? obj.id ?? '');
+      const ref = String(jsonObj(jsonObj(obj.supplementary_data).related_ids).order_id ?? obj.id ?? '');
       let inv: Json | null = null;
       if (invoiceId) inv = await this.door.doorJ<Json | null>(
         Prisma.sql`SELECT payment_invoice_json(${invoiceId}::uuid) AS j`).catch(() => null);
@@ -676,38 +689,40 @@ export class ActivationService {
     }
     if (!cur.webhook_secret_enc) throw problems.badRequest('No webhook secret is stored. Enter one in Settings first.');
     const raw = rawBody?.toString('utf8') ?? '';
-    const secret = this.unseal('payment:webhook', cur.webhook_secret_enc);
+    const secret = this.unseal('payment:webhook', jsonStr(cur.webhook_secret_enc));
     if (!verifyPaymentWebhook(provider, secret, raw, headers)) {
       throw problems.badRequest('The webhook signature was refused.');
     }
     const event = ((): Json => { try { return JSON.parse(raw); } catch { return {}; } })();
-    const obj = (event.data?.object ?? event.resource ?? event) as Json;
+    const obj = jsonObj(jsonObj(event.data).object ?? event.resource ?? event);
     const ref = String(obj.id ?? event.gateway_ref ?? '');
-    const invoiceId = String(obj.metadata?.invoice_id ?? obj.custom_id ?? event.invoice_id ?? '');
+    const invoiceId = String(jsonObj(obj.metadata).invoice_id ?? obj.custom_id ?? event.invoice_id ?? '');
     let inv: Json | null = null;
     if (invoiceId) inv = await this.door.doorJ<Json | null>(
       Prisma.sql`SELECT payment_invoice_json(${invoiceId}::uuid) AS j`).catch(() => null);
     if (!inv && ref) inv = await this.door.doorJ<Json | null>(
       Prisma.sql`SELECT payment_invoice_by_ref_json(${ref}::text) AS j`);
     if (!inv) throw problems.notFound('The webhook names no known invoice checkout.');
-    const unit = Array.isArray(obj.purchase_units) ? obj.purchase_units[0] : undefined;
+    const unit = jsonArr(obj.purchase_units)[0];
+    const objAmount = jsonObj(obj.amount);
+    const unitAmount = jsonObj(unit?.amount);
     const minor = typeof obj.amount_refunded === 'number' && obj.refunded === true ? obj.amount_refunded
       : typeof obj.amount_total === 'number' ? obj.amount_total
       : typeof obj.amount_received === 'number' ? obj.amount_received
       : typeof obj.amount_minor === 'number' ? obj.amount_minor
-      : typeof obj.amount?.value === 'string' ? amountMinor(Number(obj.amount.value), String(obj.amount.currency_code ?? 'USD'))
-      : unit?.amount?.value ? amountMinor(Number(unit.amount.value), String(unit.amount.currency_code ?? 'USD'))
+      : typeof objAmount.value === 'string' ? amountMinor(Number(objAmount.value), String(objAmount.currency_code ?? 'USD'))
+      : unitAmount.value ? amountMinor(Number(unitAmount.value), String(unitAmount.currency_code ?? 'USD'))
       : null;
-    const currency = String(obj.currency ?? obj.currency_code ?? obj.amount?.currency_code
-      ?? unit?.amount?.currency_code ?? '').toUpperCase() || null;
+    const currency = String(obj.currency ?? obj.currency_code ?? objAmount.currency_code
+      ?? unitAmount.currency_code ?? '').toUpperCase() || null;
     // Stripe PaymentIntent/charge events carry their own pi_/ch_ id, not the
     // checkout session ref stored on the invoice; their signed invoice metadata
     // is the identity, so they settle against the stored session ref. A session
     // event naming another session still mismatches and becomes an exception.
-    const storedRef = String((inv.data as Json)?.gateway_ref ?? '');
+    const storedRef = jsonStr(jsonObj(inv.data).gateway_ref);
     const effectiveRef = provider === 'stripe' && /^(pi_|ch_)/.test(ref) && storedRef ? storedRef : ref;
     const applied = await this.applySettlement(String(inv.id), effectiveRef || storedRef,
-      settlementStateOf(provider, { ...obj, type: event.type }), minor, currency, 'webhook',
+      settlementStateOf(provider, { ...obj, type: event.type ?? null }), minor, currency, 'webhook',
       event.id ? String(event.id) : null);
     return { received: true, invoice_id: String(inv.id), ...applied };
   }
@@ -715,8 +730,9 @@ export class ActivationService {
   // ---- Signed-license vendor key (entered in Settings, not a server file) ----
   private licenseDto(value: Json, version: number) {
     let fingerprint: string | null = null;
-    if (value.public_key_pem) { try { fingerprint = publicKeyFingerprint(value.public_key_pem); } catch { fingerprint = null; } }
-    return { enabled: value.enabled === true, has_key: Boolean(value.public_key_pem), fingerprint, version };
+    const pem = jsonStr(value.public_key_pem);
+    if (pem) { try { fingerprint = publicKeyFingerprint(pem); } catch { fingerprint = null; } }
+    return { enabled: value.enabled === true, has_key: Boolean(pem), fingerprint, version };
   }
   async getLicenseKey() {
     await this.access.requireAdmin('admin.settings', 'view');
@@ -764,7 +780,7 @@ export class ActivationService {
     const b = parse(licenseKeySchema, raw);
     await this.stepUp.require(auth);
     const cur = (await this.setting('license.vendor_key')).value;
-    const pem = b.clear_key ? '' : b.public_key_pem || cur.public_key_pem || '';
+    const pem = b.clear_key ? '' : b.public_key_pem || jsonStr(cur.public_key_pem);
     // A non-empty key is validated even while disabled: garbage is never stored to fail later
     // at enable or import time, and enabling still requires a passing test on the same value.
     if (pem && !isEd25519PublicKeyPem(pem)) {
@@ -809,26 +825,29 @@ export class ActivationService {
   }
 
   // ---- Added languages (language packs) ----
-  private packs(value: Json): Json[] { return Array.isArray(value.items) ? value.items : []; }
+  private packs(value: Json): Json[] { return jsonArr(value.items); }
   async listLanguages() {
     const s = await this.setting('i18n.packs');
     return { items: this.packs(s.value).map((p) => {
-      const c = languageCompleteness(p.translations ?? {});
+      const translations = translationsOf(p.translations);
+      const c = languageCompleteness(translations);
+      const stored = jsonObj(p.completeness);
       return { code: p.code, name: p.name, dir: p.dir,
-        enabled: p.enabled === true && c.complete, keys: Object.keys(p.translations ?? {}).length,
+        enabled: p.enabled === true && c.complete, keys: Object.keys(translations).length,
         completeness: { ...completenessSummary(c),
-          stale: Boolean(p.completeness?.reference_fingerprint)
-            && p.completeness.reference_fingerprint !== LANGUAGE_REFERENCE_FINGERPRINT,
-          checked_at: p.completeness?.checked_at ?? null } };
+          stale: Boolean(stored.reference_fingerprint)
+            && stored.reference_fingerprint !== LANGUAGE_REFERENCE_FINGERPRINT,
+          checked_at: stored.checked_at ?? null } };
     }), version: s.version };
   }
   async languagePack(code: string) {
     const s = await this.setting('i18n.packs');
     const pack = this.packs(s.value).find((p) => p.code === code && p.enabled === true);
-    if (!pack || !languageCompleteness(pack.translations ?? {}).complete) throw problems.notFound();
+    const storedTranslations = translationsOf(pack?.translations);
+    if (!pack || !languageCompleteness(storedTranslations).complete) throw problems.notFound();
     // Extra keys never reach a screen: only the English reference key set is served.
     const translations = Object.fromEntries(
-      Object.entries(pack.translations ?? {}).filter(([k]) => LANGUAGE_REFERENCE_KEYS.has(k)));
+      Object.entries(storedTranslations).filter(([k]) => LANGUAGE_REFERENCE_KEYS.has(k)));
     return { code: pack.code, name: pack.name, dir: pack.dir, translations };
   }
   /** Test a language pack without saving it: shape, key count and placeholder sanity. */
@@ -890,7 +909,7 @@ export class ActivationService {
     const s = await this.setting('i18n.packs');
     const pack = this.packs(s.value).find((p) => p.code === code);
     if (!pack) throw problems.notFound();
-    const completeness = languageCompleteness(pack.translations ?? {});
+    const completeness = languageCompleteness(translationsOf(pack.translations));
     if (b.enabled && !completeness.complete) {
       throw problems.validation([{ path: '/enabled', code: 'incomplete',
         message: `${completeness.percent}% complete against English `
