@@ -122,14 +122,15 @@ describe('transport activation from Settings (12412)', () => {
       version: cur.body.version,
       config: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'pmis@sham.test', username: 'settings-relay' },
     });
-    expect(saved.status).toBe(200);
+    // The save door itself refuses plain auth without consent (422): nothing is stored switched on.
+    expect(saved.status).toBe(422);
     const receivedBefore = fake.received.length;
     expect((await admin.api.call('get', '/admin/mail/status')).body)
       .toMatchObject({ enabled: false, state: 'disabled', settings: null });
     expect((await admin.api.call('post', '/admin/mail/test')).status).toBe(422);
     expect(fake.received).toHaveLength(receivedBefore);
     const deleted = await admin.api.call('put', '/admin/mail/transport', {
-      enabled: false, clear_secret: true, reason: 'delete plain-auth probe settings', version: saved.body.version, config: {},
+      enabled: false, clear_secret: true, reason: 'delete plain-auth probe settings', version: cur.body.version, config: {},
     });
     expect(deleted.status).toBe(200);
     expect(deleted.body).toMatchObject({ enabled: false, has_secret: false, config: {} });

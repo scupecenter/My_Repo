@@ -18,6 +18,7 @@ let app: NestExpressApplication;
 let db: Pg;
 let admin: Actor;
 let ipSeq = 20;
+let mailOn = true;
 const REASON = 'Phishing wave, owner asked for it';
 const CFG_OFF = '{"enabled": false, "code_minutes": 10, "include_admins": false}';
 const newIp = (): string => `10.88.${(ipSeq >> 8) & 255}.${ipSeq++ & 255}`;
@@ -27,7 +28,7 @@ beforeAll(async () => {
   db = await superDb();
   // SMTP is switched on in Settings for this suite: the gate reads effectiveCfg(), not the cached switch.
   Object.defineProperty(app.get(MailService), 'effectiveCfg', {
-    value: async () => ({ enabled: true }), configurable: true,
+    value: async () => ({ enabled: mailOn }), configurable: true,
   });
   admin = await plainAdmin(app, db);
 });
@@ -180,7 +181,7 @@ describe('turned on', () => {
   it('with no mail server the sign-in goes through (nobody is locked out), the System Log says so, an audit row is written and the System Admins are notified', async () => {
     await turn(true);
     const mail = app.get(MailService);
-    Object.defineProperty(mail, 'enabled', { get: () => false, configurable: true });
+    mailOn = false;
     try {
       const u = await makeUser(db, { assigned: true });
       const res = await signIn(u.email, u.password);
@@ -197,19 +198,19 @@ describe('turned on', () => {
       expect((await signIn(u.email, u.password)).body.authenticated).toBe(true);
       expect(await note()).toBe(1);
     } finally {
-      Object.defineProperty(mail, 'enabled', { get: () => true, configurable: true });
+      mailOn = true;
       await off();
     }
   });
 
   it('refuses to be turned on when the mail server is not set up', async () => {
     const mail = app.get(MailService);
-    Object.defineProperty(mail, 'enabled', { get: () => false, configurable: true });
+    mailOn = false;
     try {
       const r = await putCfg({ enabled: true });
       expect(r.status).toBe(409);
     } finally {
-      Object.defineProperty(mail, 'enabled', { get: () => true, configurable: true });
+      mailOn = true;
     }
   });
 });

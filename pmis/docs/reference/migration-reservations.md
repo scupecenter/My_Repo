@@ -393,3 +393,6 @@ historical exceptions so the gate can run on any tree.
 | 12414 | mail_templates | #3675 (editable email templates per mail kind; renumbered from 12413 on the 2026-12-20 restack because 12413 is pmo_hub_dashboard on main from #3977) |
 | 9496 | auto_act_smtp_vapid_jobs | #3675 (SMTP/VAPID activation and jobs; failed test mail is one-shot and never joins the retry ladder; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9497 | nav_logs_jobs | #3675 (logs.jobs nav catalogue entry for the jobs screen; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
+| 4138 | risks_change_p1_fields | #3032 (risks/change P1 fields, merged on main; row added on #3675 restack because the reservation gate failed without it) |
+| 12610 | pmo_unification_risks_change | #3032 (PMO unification risks/change, merged on main; row added on #3675 restack because the reservation gate failed without it) |
+| 12611 | pmo_unification_issues | #3031 (PMO register unification, Master decision 397, issues register) |
