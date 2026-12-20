@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useCatalogue } from '@/api/admin';
 
-export type Scope = 'all' | string[];
+type Scope = 'all' | string[];
 /** "All" or a set of values (regions as numbers, modules as keys). Used by assignment dialogs. */
 export function ScopePicker<T extends string | number>({ id, label, options, value, onChange, allLabel }: { id: string; label: string; options: [T, string][]; value: Scope | T[]; onChange: (v: 'all' | T[]) => void; allLabel?: string }) {
   const { t } = useTranslation();
@@ -21,7 +21,7 @@ export function ScopePicker<T extends string | number>({ id, label, options, val
   );
 }
 
-export const MODULES = ['sites', 'approvals', 'my_work', 'dashboard', 'procurement', 'warehouse', 'quality', 'issues', 'risks', 'reports'];
+const MODULES = ['sites', 'approvals', 'my_work', 'dashboard', 'procurement', 'warehouse', 'quality', 'issues', 'risks', 'reports'];
 
 /** Module choices for assignments and role defaults: the top-level modules of the server catalogue, named from the locale file when it has the key. */
 export function useModuleOptions(): [string, string][] {
