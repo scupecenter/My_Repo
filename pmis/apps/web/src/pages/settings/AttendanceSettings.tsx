@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE } from '@/api/client';
-import { attendanceCsvUrl, useAttendanceHolidays, useAdjustAttendance, useAttendanceConfig, useAttendanceDaily, useAttendanceExceptions, useDecideAttendance, useSaveAttendanceConfig, type AttendanceConfig, type AttendanceEntry } from '@/api/attendance';
+import { attendanceCsvUrl, useAttendanceHolidays, useAdjustAttendance, useAttendanceConfig, useAttendanceDaily, useAttendanceExceptions, useAttendanceRegister, useDecideAttendance, useSaveAttendanceConfig, useSetAttendanceLinkage, type AttendanceConfig, type AttendanceEntry, type AttendancePmoLinkage } from '@/api/attendance';
+import { useProjectDirectory } from '@/api/projects';
+import { useSiteTasks } from '@/api/sites';
 import { AttendanceApprovals } from './AttendanceApprovals';
 import { attendanceDistanceCsvUrl, useAttendanceDistanceReport, useAttendanceFieldAskDraft, useAttendanceFieldLinkConfig, useSaveAttendanceFieldLinkConfig, type AttendanceFieldLinkConfig } from '@/api/attendanceFieldLink';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -25,6 +28,7 @@ export function AttendanceSettings() {
       <AttendanceApprovals />
       <ExceptionsCard />
       <DailyCard />
+      <RegisterCard />
       <PayrollCard />
       <FieldLinkCard />
       <DistanceReportCard />
@@ -140,6 +144,89 @@ function DailyCard() {
       {pick && (
         <FormDialog open onClose={() => setPick(null)} testid="atts-decide" title={t(pick.approve ? 'atts.approve' : 'atts.reject')} busy={decide.isPending} error={decide.isError ? errText(decide.error, t) : null}
           onSubmit={(note) => decide.mutate({ ...pick, note }, { onSuccess: () => setPick(null) })} />
+      )}
+    </section>
+  );
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+interface LinkRow { kind: 'attendance' | 'timesheet'; id: string; personId: string; personName: string; label: string; siteId: string | null; taskId: string | null; projectId: string | null; linkage: AttendancePmoLinkage }
+
+/** PMO register (9490): the one central register, with assign/clear of the all-or-none linkage per row.
+ * This screen is admin.settings, the same grant the linkage door requires; the door re-validates every
+ * reference (project, plan item of that project, responsible = the person of the row) and audits. */
+function RegisterCard() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const [{ from, to }, setRange] = useState(() => ({ to: today(), from: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10) }));
+  const q = useAttendanceRegister('pmo', undefined, from, to);
+  const directory = useProjectDirectory();
+  const setLink = useSetAttendanceLinkage();
+  const [sel, setSel] = useState<LinkRow | null>(null);
+  const [form, setForm] = useState({ project: '', plan: '', request: '', due: '' });
+  const [confirmClear, setConfirmClear] = useState(false);
+  const siteTasks = useSiteTasks(sel?.siteId ?? '', null, !!sel?.siteId);
+  const tasks = (siteTasks.data?.stages ?? []).flatMap((st) => st.tasks);
+  const projects = (directory.data?.projects ?? []).filter((x) => x.is_active);
+  const rows: LinkRow[] = q.data ? [
+    ...q.data.items.map((e) => ({ kind: 'attendance' as const, id: e.id, personId: e.user_id, personName: e.display_name ?? '', label: `${e.site_code ?? ''} ${e.local_date}`, siteId: e.site_id, taskId: e.task_id, projectId: e.project_id, linkage: e.linkage })),
+    ...q.data.timesheets.items.map((w) => ({ kind: 'timesheet' as const, id: w.id, personId: w.person_id, personName: w.display_name, label: w.week_start, siteId: null, taskId: null, projectId: null, linkage: w.linkage })),
+  ] : [];
+  const open = (r: LinkRow) => { setSel(r); setConfirmClear(false); setForm({ project: r.linkage.project_ref ?? r.projectId ?? '', plan: r.linkage.plan_item_ref ?? r.taskId ?? '', request: r.linkage.pmo_request_ref ?? '', due: r.linkage.due_date ?? '' }); };
+  const dirty = !!sel && (form.project !== (sel.linkage.project_ref ?? sel.projectId ?? '') || form.plan !== (sel.linkage.plan_item_ref ?? sel.taskId ?? '') || form.request !== (sel.linkage.pmo_request_ref ?? '') || form.due !== (sel.linkage.due_date ?? ''));
+  const valid = !!sel && UUID.test(form.project) && UUID.test(form.plan) && form.request.trim().length >= 3 && form.request.trim().length <= 200 && /^\d{4}-\d{2}-\d{2}$/.test(form.due);
+  const assign = () => { if (!sel || !valid) return; setLink.mutate({ kind: sel.kind, id: sel.id, project_id: form.project, plan_item_id: form.plan, pmo_request_ref: form.request.trim(), responsible_id: sel.personId, due_date: form.due }, { onSuccess: () => { toast(t('att.linkage_saved')); setSel(null); } }); };
+  const clear = () => { if (!sel) return; setLink.mutate({ kind: sel.kind, id: sel.id, project_id: null, plan_item_id: null, pmo_request_ref: null, responsible_id: null, due_date: null }, { onSuccess: () => { toast(t('att.linkage_cleared')); setSel(null); } }); };
+  return (
+    <section className="card space-y-3 p-4" data-testid="atts-register">
+      <UnsavedGuard scope="settings" dirty={dirty} label={t('ui.guard_settings')} />
+      <div><h2 className="font-bold">{t('att.register_pmo')}</h2><p className="text-sm text-mute">{t('att.linkage_note')}</p></div>
+      <div className="flex flex-wrap gap-3">
+        <input type="date" className="input" data-testid="atts-register-from" value={from} onChange={(e) => e.target.value && setRange({ from: e.target.value, to })} />
+        <input type="date" className="input" data-testid="atts-register-to" value={to} onChange={(e) => e.target.value && setRange({ from, to: e.target.value })} />
+      </div>
+      {!q.data ? <QueryFallback queries={[q]} testid="atts-register-loading" /> : rows.length === 0 ? <p className="text-sm text-mute" data-testid="atts-register-empty">{t('att.linkage_empty')}</p> : (
+        <ul className="divide-y text-sm">{rows.map((r) => (
+          <li key={`${r.kind}-${r.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2" data-testid={`atts-register-row-${r.kind}-${r.id}`}>
+            <span className="font-medium">{r.personName} <span className="text-mute">{r.label}</span></span>
+            <span className="flex items-center gap-2">
+              <span className="chip bg-card2">{r.linkage.project_ref ? t('att.linkage_linked') : t('att.linkage_unlinked')}</span>
+              <button type="button" className="btn" data-testid={`atts-linkage-open-${r.kind}-${r.id}`} onClick={() => open(r)}>{t('att.linkage_title')}</button>
+            </span>
+          </li>))}</ul>
+      )}
+      {sel && (
+        <div className="space-y-3 rounded border p-3" data-testid="atts-linkage-form">
+          <h3 className="font-bold">{t('att.linkage_title')}: {sel.personName} <span className="text-mute">{sel.label}</span></h3>
+          <div className="flex flex-wrap gap-3">
+            <label className="text-sm">{t('att.linkage_project')}
+              {projects.length > 0 ? (
+                <select className="input mt-1 block" data-testid="atts-linkage-project" value={form.project} onChange={(e) => setForm({ ...form, project: e.target.value, plan: '' })}>
+                  <option value="">{t('att.linkage_choose')}</option>
+                  {projects.map((x) => <option key={x.id} value={x.id}>{x.code} {(i18n.language.startsWith('ar') && x.name_ar) || x.name_en}</option>)}
+                </select>
+              ) : <input className="input mt-1 block w-72" data-testid="atts-linkage-project" value={form.project} onChange={(e) => setForm({ ...form, project: e.target.value, plan: '' })} />}
+            </label>
+            <label className="text-sm">{t('att.linkage_plan_item')}
+              {tasks.length > 0 ? (
+                <select className="input mt-1 block" data-testid="atts-linkage-plan" value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value })}>
+                  <option value="">{t('att.linkage_choose')}</option>
+                  {tasks.map((x) => <option key={x.id} value={x.id}>{x.task_code} {(i18n.language.startsWith('ar') && x.name_ar) || x.name_en}</option>)}
+                </select>
+              ) : <input className="input mt-1 block w-72" data-testid="atts-linkage-plan" value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value })} />}
+            </label>
+            <label className="text-sm">{t('att.linkage_request')}<input className="input mt-1 block w-56" data-testid="atts-linkage-request" value={form.request} onChange={(e) => setForm({ ...form, request: e.target.value })} /></label>
+            <label className="text-sm">{t('att.linkage_due')}<input type="date" className="input mt-1 block" data-testid="atts-linkage-due" value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} /></label>
+            <span className="text-sm">{t('att.linkage_responsible')}<span className="mt-1 block font-medium" data-testid="atts-linkage-responsible">{sel.personName}</span></span>
+          </div>
+          {setLink.isError && <p role="alert" className="text-lateInk">{errText(setLink.error, t)}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-accent" data-testid="atts-linkage-assign" disabled={!valid || setLink.isPending} onClick={assign}>{t('att.linkage_assign')}</button>
+            {sel.linkage.project_ref && !confirmClear && <button type="button" className="btn" data-testid="atts-linkage-clear" disabled={setLink.isPending} onClick={() => setConfirmClear(true)}>{t('att.linkage_clear')}</button>}
+            {sel.linkage.project_ref && confirmClear && <button type="button" className="btn" data-testid="atts-linkage-clear-confirm" disabled={setLink.isPending} onClick={clear}>{t('att.linkage_clear_confirm')}</button>}
+            <button type="button" className="btn" data-testid="atts-linkage-cancel" onClick={() => setSel(null)}>{t('common.cancel')}</button>
+          </div>
+        </div>
       )}
     </section>
   );

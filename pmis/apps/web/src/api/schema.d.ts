@@ -4086,6 +4086,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/attendance/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The one attendance register, PMO or project perspective
+         * @description 0.15.9490. admin.settings, or attendance.read for the regions of the grant. perspective=pmo reads all the caller is allowed; perspective=project with project_id reads only that project's records and needs project membership or System Admin (an unknown or unjoined project answers 404). Rows, search, totals and timesheets come from the same filtered set.
+         */
+        get: operations["getAttendanceRegister"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/linkage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set or clear the PMO linkage of one attendance or timesheet row
+         * @description 0.15.9490. admin.settings. All-or-none project, plan item, unified request, responsible and due date; a partial set, a fake reference or a project that is not the row site/task project is refused. All five null clears the linkage. Audited.
+         */
+        post: operations["setAttendanceLinkage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/attendance/holidays": {
         parameters: {
             query?: never;
@@ -49789,6 +49829,85 @@ export interface components {
                 shift_code: string;
             }[];
         };
+        AttendancePmoLinkage: {
+            project_ref?: string | null;
+            plan_item_ref?: string | null;
+            pmo_request_ref?: string | null;
+            responsible_ref?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+        };
+        AttendanceRegister: {
+            /** @enum {string} */
+            perspective: "pmo" | "project";
+            /** Format: uuid */
+            project_id?: string | null;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            totals: {
+                entries?: number;
+                open?: number;
+                pending?: number;
+                approved?: number;
+                rejected?: number;
+                on_site?: number;
+                people?: number;
+                linked?: number;
+            };
+            items: (components["schemas"]["AttendanceEntry"] & {
+                display_name?: string;
+                /** Format: uuid */
+                project_id?: string | null;
+                project_code?: string | null;
+                state?: string;
+                linkage?: components["schemas"]["AttendancePmoLinkage"];
+            })[];
+            timesheets: {
+                totals?: {
+                    weeks?: number;
+                    submitted?: number;
+                    approved?: number;
+                    returned?: number;
+                    linked?: number;
+                };
+                items?: {
+                    /** Format: uuid */
+                    id?: string;
+                    /** Format: uuid */
+                    person_id?: string;
+                    display_name?: string;
+                    /** Format: date */
+                    week_start?: string;
+                    /** @enum {string} */
+                    state?: "submitted" | "approved" | "returned";
+                    linkage?: components["schemas"]["AttendancePmoLinkage"];
+                }[];
+            };
+        };
+        AttendanceLinkageInput: {
+            /** @enum {string} */
+            kind: "attendance" | "timesheet";
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id?: string | null;
+            /** Format: uuid */
+            plan_item_id?: string | null;
+            pmo_request_ref?: string | null;
+            /** Format: uuid */
+            responsible_id?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+        };
+        AttendanceLinkageResult: {
+            /** @enum {string} */
+            kind: "attendance" | "timesheet";
+            /** Format: uuid */
+            id: string;
+            linkage: components["schemas"]["AttendancePmoLinkage"];
+        };
         AttendanceExceptionItem: components["schemas"]["AttendanceEntry"] & {
             reasons: ("pending_decision" | "out_of_range" | "missing_clock_out" | "late" | "on_absence" | "on_holiday")[];
         };
@@ -84205,6 +84324,63 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getAttendanceRegister: {
+        parameters: {
+            query?: {
+                perspective?: "pmo" | "project";
+                project_id?: string;
+                from?: string;
+                to?: string;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The register perspective. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRegister"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setAttendanceLinkage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceLinkageInput"];
+            };
+        };
+        responses: {
+            /** @description The linkage now on the row. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceLinkageResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getAttendanceHolidays: {

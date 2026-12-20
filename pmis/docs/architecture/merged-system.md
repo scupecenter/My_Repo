@@ -105,9 +105,9 @@ flowchart TB
 | API | DB Access | db (9): DbService ratchet baseline 331 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup and the trial gate go through the platform DbDoorService), $queryRaw ratchet baseline 271 files, DbCallService gateway in 5 files |
 | API | Connect Mobile API | connect-mobile (6), push, connect-advanced, connect-ask |
 | Worker | - | Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts) |
-| Database | - | PostgreSQL 16, RLS, definer functions, audit; 237 Prisma models, 35 enums; 1014 migrations + 1014 numbered db/sql mirrors |
+| Database | - | PostgreSQL 16, RLS, definer functions, audit; 237 Prisma models, 35 enums; 1015 migrations + 1015 numbered db/sql mirrors |
 | Object Storage | - | Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps |
-| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2152 paths, 2701 operations, 5.38 MB |
+| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2154 paths, 2703 operations, 5.42 MB |
 | Shared Contracts Package | - | pmis/packages/contracts: 16 files, src/index.ts 11 KB |
 
 ## Relationships
