@@ -77,6 +77,15 @@ describe('a big TPL-MASTER upload (0.15.3)', () => {
   }, 30_000);
 });
 
+/** 9704: the mandatory PMO linkage of a run, filled before the upload is offered. */
+const fillLinkage = async (u: ReturnType<typeof userEvent.setup>) => {
+  await u.type(screen.getByTestId('mi-link-project_ref'), 'PRJ-1');
+  await u.type(screen.getByTestId('mi-link-plan_item_ref'), 'PLAN-1');
+  await u.type(screen.getByTestId('mi-link-pmo_request_ref'), 'REQ-1');
+  await u.type(screen.getByTestId('mi-link-responsible_ref'), 'EMP-1');
+  await u.type(screen.getByTestId('mi-link-due_date'), '2027-01-01');
+};
+
 describe('a big legacy Master (0.15.3)', () => {
   it('opens the run at once with the comparison progress, hides the apply until it ends, then shows the comparison', async () => {
     await signIn('pm');
@@ -84,6 +93,7 @@ describe('a big legacy Master (0.15.3)', () => {
     const u = userEvent.setup();
     expect(await screen.findByTestId('mi-run-run-0001')).toBeInTheDocument();
     await u.upload(screen.getByTestId('mi-file'), new File(['Master sheet bigmaster469'], 'PMIS_Site_Master.xlsx'));
+    await fillLinkage(u);
     await u.click(screen.getByTestId('mi-upload'));
     const staging = await screen.findByTestId('mi-staging');
     expect(within(staging).getByTestId('mi-staging-label')).toHaveTextContent(/Comparing the Master: \d+% \(\d+ of 469 rows\)/);
@@ -101,6 +111,7 @@ describe('a big legacy Master (0.15.3)', () => {
     const u = userEvent.setup();
     expect(await screen.findByTestId('mi-run-run-0001')).toBeInTheDocument();
     await u.upload(screen.getByTestId('mi-file'), new File(['Master sheet bigmaster469'], 'PMIS_Site_Master.xlsx'));
+    await fillLinkage(u);
     await u.click(screen.getByTestId('mi-upload'));
     await u.click(await screen.findByTestId('mi-apply', {}, { timeout: 10_000 }));
     await u.click(screen.getByTestId('mi-mode-draft'));
@@ -119,6 +130,7 @@ describe('a big legacy Master (0.15.3)', () => {
     renderApp(<Routed />, { route: '/templates/master-import', locale: 'ar' });
     const u = userEvent.setup();
     await u.upload(await screen.findByTestId('mi-file'), new File(['Master sheet bigmaster120'], 'PMIS_Site_Master.xlsx'));
+    await fillLinkage(u);
     await u.click(screen.getByTestId('mi-upload'));
     await u.click(await screen.findByTestId('mi-apply', {}, { timeout: 10_000 }));
     await u.click(screen.getByTestId('mi-mode-draft'));

@@ -110,6 +110,15 @@ describe('Dashboard P2 (owner answers of 2026-11-04)', () => {
   });
 });
 
+/** 9704: the mandatory PMO linkage of a manual value or plan, filled before saving is offered. */
+const fillLinkage = async (u: ReturnType<typeof userEvent.setup>, scope: HTMLElement, prefix: string) => {
+  await u.type(within(scope).getByTestId(`${prefix}-link-project_ref`), 'PRJ-1');
+  await u.type(within(scope).getByTestId(`${prefix}-link-plan_item_ref`), 'PLAN-1');
+  await u.type(within(scope).getByTestId(`${prefix}-link-pmo_request_ref`), 'REQ-1');
+  await u.type(within(scope).getByTestId(`${prefix}-link-responsible_ref`), 'EMP-1');
+  await u.type(within(scope).getByTestId(`${prefix}-link-due_date`), '2027-01-01');
+};
+
 describe('Manual items P2 (Q176 to Q178)', () => {
   it('Q177: the Project Manager sets a plan by target date; falling points cannot be saved', async () => {
     await signIn('pm');
@@ -131,6 +140,7 @@ describe('Manual items P2 (Q176 to Q178)', () => {
     await u.click(within(form).getByTestId('plan-mode-target'));
     await u.type(within(form).getByTestId('plan-start'), '2026-01-01');
     await u.type(within(form).getByTestId('plan-target'), '2036-01-01');
+    await fillLinkage(u, form, 'plan');
     await u.click(within(form).getByTestId('plan-save'));
     expect(await screen.findByText('The plan was saved.')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('manual-plan-8.1')).toHaveTextContent('v1'));
@@ -161,6 +171,7 @@ describe('Manual items P2 (Q176 to Q178)', () => {
     await u.type(within(form).getByTestId('manual-reason'), 'a reason');
     expect(within(form).getByTestId('manual-save')).toBeDisabled();
     await u.type(within(form).getByTestId('manual-source'), 'design log');
+    await fillLinkage(u, form, 'manual');
     expect(within(form).getByTestId('manual-save')).toBeEnabled();
   });
 

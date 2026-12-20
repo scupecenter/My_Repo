@@ -120,13 +120,13 @@ export const useAlertsStrip = (enabled = true) =>
   useQuery({ queryKey: ['dashboard-alerts-strip'], staleTime: 60_000, enabled, queryFn: () => api.get<AlertsStrip>('/dashboard/alerts-strip') });
 
 // ---------------------------------------------------------------- Q118: manual percentage of the central Project Status items
-export const useManualItems = () =>
-  useQuery({ queryKey: ['manual-items'], queryFn: () => api.get<ManualItemList>('/project-status/manual-items') });
+export const useManualItems = (filter?: string) =>
+  useQuery({ queryKey: ['manual-items', filter ?? ''], queryFn: () => api.get<ManualItemList>('/project-status/manual-items', { query: { filter: filter || undefined } }) });
 
 export function useAddManualValue() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ code, ...body }: { code: string; value_pct: number; effective_date: string; reason: string; source: string }) =>
+    mutationFn: ({ code, ...body }: { code: string; value_pct: number; effective_date: string; reason: string; source: string; project_ref: string; plan_item_ref: string; pmo_request_ref: string; responsible_ref: string; due_date: string }) =>
       api.post<ManualItemValue>(`/project-status/manual-items/${encodeURIComponent(code)}/values`, { body }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['manual-items'] });
@@ -139,7 +139,7 @@ export function useAddManualValue() {
 export function useSetManualPlan() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ code, ...body }: { code: string; reason: string; source: string } & ({ points: ManualPlanPoint[] } | { target_date: string; start_date?: string })) =>
+    mutationFn: ({ code, ...body }: { code: string; reason: string; source: string; project_ref: string; plan_item_ref: string; pmo_request_ref: string; responsible_ref: string; due_date: string } & ({ points: ManualPlanPoint[] } | { target_date: string; start_date?: string })) =>
       api.post<ManualPlan>(`/project-status/manual-items/${encodeURIComponent(code)}/plan`, { body }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['manual-items'] });

@@ -23,6 +23,15 @@ const Routed = () => (
   </Routes>
 );
 
+/** 9704: the mandatory PMO linkage of a run, filled before the upload is offered. */
+const fillLinkage = async (u: ReturnType<typeof userEvent.setup>) => {
+  await u.type(screen.getByTestId('mi-link-project_ref'), 'PRJ-1');
+  await u.type(screen.getByTestId('mi-link-plan_item_ref'), 'PLAN-1');
+  await u.type(screen.getByTestId('mi-link-pmo_request_ref'), 'REQ-1');
+  await u.type(screen.getByTestId('mi-link-responsible_ref'), 'EMP-1');
+  await u.type(screen.getByTestId('mi-link-due_date'), '2027-01-01');
+};
+
 describe('Master import and comparison (Q1, Q211)', () => {
   it('uploads the Master, opens the run with its structure check and differences, records a resolution with a note, and exports the report', async () => {
     await signIn('pm');
@@ -30,6 +39,7 @@ describe('Master import and comparison (Q1, Q211)', () => {
     const u = userEvent.setup();
     expect(await screen.findByTestId('mi-run-run-0001')).toBeInTheDocument();
     await u.upload(screen.getByTestId('mi-file'), new File(['Master sheet'], 'PMIS_Site_Master.xlsx'));
+    await fillLinkage(u);
     await u.click(screen.getByTestId('mi-upload'));
     const detail = await screen.findByTestId('mi-run-detail');
     expect(within(detail).getByTestId('mi-identified')).toHaveTextContent('187 of 187');
@@ -62,6 +72,7 @@ describe('Master import and comparison (Q1, Q211)', () => {
     const { unmount } = renderApp(<Routed />, { route: '/templates/master-import' });
     const u = userEvent.setup();
     await u.upload(await screen.findByTestId('mi-file'), new File(['_tpl Master'], 'filled.xlsx'));
+    await fillLinkage(u);
     await u.click(screen.getByTestId('mi-upload'));
     const err = await screen.findByTestId('mi-upload-error');
     expect(err).toHaveAttribute('data-reason', 'is_pmis_template');

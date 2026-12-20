@@ -353,6 +353,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/master-import/runs'],
   ['post', '/master-import/runs'],
   ['get', '/master-import/runs/:id'],
+  ['patch', '/master-import/runs/:id/linkage'],
   ['get', '/master-import/runs/:id/diffs'],
   ['get', '/master-import/runs/:id/export'],
   ['get', '/master-import/runs/:id/file'],

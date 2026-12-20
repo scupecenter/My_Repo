@@ -17,6 +17,15 @@ vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: str
 const page = (route = '/dashboard', locale: 'en' | 'ar' = 'en') =>
   renderApp(<Routes><Route path="/dashboard" element={<Dashboard />} /><Route path="/dashboard/manual-items" element={<ManualItems />} /></Routes>, { route, locale });
 
+/** 9704: the mandatory PMO linkage of a manual value or plan, filled before saving is offered. */
+const fillLinkage = async (u: ReturnType<typeof userEvent.setup>, scope: HTMLElement, prefix: string) => {
+  await u.type(within(scope).getByTestId(`${prefix}-link-project_ref`), 'PRJ-1');
+  await u.type(within(scope).getByTestId(`${prefix}-link-plan_item_ref`), 'PLAN-1');
+  await u.type(within(scope).getByTestId(`${prefix}-link-pmo_request_ref`), 'REQ-1');
+  await u.type(within(scope).getByTestId(`${prefix}-link-responsible_ref`), 'EMP-1');
+  await u.type(within(scope).getByTestId(`${prefix}-link-due_date`), '2027-01-01');
+};
+
 describe('Dashboard follow-up of the owner answers (Q118 to Q127)', () => {
   it('Q126: filters by view (CW / TE / O&M) beside the stream filter, keeps it in the URL and resets it', async () => {
     await signIn('pm');
@@ -83,6 +92,7 @@ describe('Dashboard follow-up of the owner answers (Q118 to Q127)', () => {
     await u.type(within(form).getByTestId('manual-reason'), 'half of the courses given');
     expect(within(form).getByTestId('manual-save')).toBeDisabled(); // Q176: the source is required
     await u.type(within(form).getByTestId('manual-source'), 'training log');
+    await fillLinkage(u, form, 'manual');
     expect(within(form).getByTestId('manual-date')).toHaveValue(tripoliToday());
     await u.click(within(form).getByTestId('manual-save'));
     expect(await screen.findByText('The value was saved.')).toBeInTheDocument();
@@ -103,6 +113,7 @@ describe('Dashboard follow-up of the owner answers (Q118 to Q127)', () => {
     await u.type(screen.getByTestId('manual-value'), '10');
     await u.type(screen.getByTestId('manual-reason'), 'a reason');
     await u.type(screen.getByTestId('manual-source'), 'a report');
+    await fillLinkage(u, screen.getByTestId('manual-form-1.3'), 'manual');
     await u.click(screen.getByTestId('manual-save'));
     expect(await screen.findByTestId('manual-error')).toBeInTheDocument();
   });

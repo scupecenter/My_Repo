@@ -1,3 +1,5 @@
+import { UnifiedFilter } from '@/components/UnifiedFilter';
+import { decodeFilter, encodeFilter } from '@/api/views';
 import { InfoBanner } from '@/components/InfoBanner';
 import { DataHubTabs } from '@/components/DataHubTabs';
 import { FormDialog } from '@/components/FormDialog';
@@ -8,8 +10,8 @@ import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import type { ImportBatch } from '@/api/types';
 import {
-  downloadOriginal, exportDiffs, useApplyRun, useMasterDiffs, useMasterRun, useMasterRuns, useResolveDiff, useUploadLegacyMaster,
-  type DiffFilters, type MasterImportDiff, type MasterImportOutcome, type MasterImportRun, type MasterImportRunProgress,
+  downloadOriginal, exportDiffs, useApplyRun, useMasterDiffs, useMasterRun, useMasterRuns, useResolveDiff, useSetRunLinkage, useUploadLegacyMaster,
+  type DiffFilters, type PmoLinkage, type MasterImportDiff, type MasterImportOutcome, type MasterImportRun, type MasterImportRunProgress,
 } from '@/api/masterImport';
 import { useHistoricalOffer } from '@/api/historicalWaiver';
 import { useRegions } from '@/api/sites';
@@ -19,6 +21,7 @@ import { HistoricalLoadOption, historicalReady, NO_HISTORICAL, type HistoricalCh
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { DateInput } from '@/components/DateInput';
 import { registerErrorMessage } from '@/lib/registerErrors';
 
 const KINDS = ['diff', 'missing_in_pmis', 'missing_in_master', 'exception'];
@@ -35,15 +38,19 @@ export function ReconciliationPage() {
   const toast = useToast();
   const [sp, setSp] = useSearchParams();
   const runId = sp.get('run') ?? undefined;
-  const runs = useMasterRuns();
+  const [projectFilter, setProjectFilter] = useState('');
+  const runs = useMasterRuns(projectFilter.trim() || undefined);
   const upload = useUploadLegacyMaster();
   const [file, setFile] = useState<File | null>(null);
+  // 9704: the mandatory PMO linkage, required before a run can be created or applied
+  const [linkage, setLinkage] = useState<PmoLinkage>({ project_ref: '', plan_item_ref: '', pmo_request_ref: '', responsible_ref: '', due_date: '' });
+  const linkageOk = Object.values(linkage).every((v) => v.trim() !== '');
   const [error, setError] = useState<{ text: string; detail?: string; reason?: string } | null>(null);
   const open = (id: string) => setSp((p) => { const n = new URLSearchParams(p); n.set('run', id); return n; }, { replace: true });
   const send = () => {
-    if (!file) return;
+    if (!file || !linkageOk) return;
     setError(null);
-    upload.mutate(file, {
+    upload.mutate({ file, linkage }, {
       // 0.15.3: a big Master is compared in the background (status staging): the run opens at once with its progress
       onSuccess: (r) => { setFile(null); toast(r.status === 'staging' ? t('mi.uploaded_staging') : t('mi.uploaded')); open(r.id); },
       onError: (e) => {
@@ -73,7 +80,19 @@ export function ReconciliationPage() {
                 <label htmlFor="mi-file" className="text-sm font-semibold">{t('mi.file')}</label>
                 <input id="mi-file" type="file" accept=".xlsx" data-testid="mi-file" className="input mt-1" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setError(null); }} />
               </div>
-              <button className="btn btn-primary" data-testid="mi-upload" disabled={!file || upload.isPending} onClick={send}><FileUp size={16} />{t('mi.upload')}</button>
+              <button className="btn btn-primary" data-testid="mi-upload" disabled={!file || !linkageOk || upload.isPending} onClick={send}><FileUp size={16} />{t('mi.upload')}</button>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-5" data-testid="mi-linkage">
+              {(['project_ref', 'plan_item_ref', 'pmo_request_ref', 'responsible_ref'] as const).map((k) => (
+                <label key={k} className="text-sm">{t(`mi.link_${k}`)}
+                  <input className="input mt-1" data-testid={`mi-link-${k}`} value={linkage[k]} required
+                    onChange={(e) => setLinkage({ ...linkage, [k]: e.target.value })} />
+                </label>
+              ))}
+              <label className="text-sm">{t('mi.link_due_date')}
+                <DateInput className="input mono mt-1" data-testid="mi-link-due_date" value={linkage.due_date} required
+                  onChange={(e) => setLinkage({ ...linkage, due_date: e.target.value })} />
+              </label>
             </div>
             {error && (
               <div role="alert" data-testid="mi-upload-error" data-reason={error.reason ?? ''} className="rounded-md bg-lateBg p-3 text-sm text-lateInk">
@@ -85,10 +104,16 @@ export function ReconciliationPage() {
           </section>
 
           <section className="mb-4" aria-labelledby="mi-runs">
-            <h2 id="mi-runs" className="mb-2 text-lg font-bold">{t('mi.runs')}</h2>
+            <div className="mb-2 flex flex-wrap items-end gap-2">
+              <h2 id="mi-runs" className="text-lg font-bold">{t('mi.runs')}</h2>
+              <label className="text-sm">{t('mi.link_project_ref')}
+                <input className="input ms-2 w-48" data-testid="mi-filter-project" value={projectFilter}
+                  onChange={(e) => setProjectFilter(e.target.value)} />
+              </label>
+            </div>
             <div className="card overflow-x-auto">
               <table className="w-full min-w-[720px] text-sm" data-testid="mi-runs-table">
-                <thead className="bg-card2 text-mute"><tr>{['file', 'hash', 'status', 'rows', 'diffs', 'exceptions', 'uploaded'].map((c) => <th key={c} className="p-2 text-start">{t(`mi.col_${c}`)}</th>)}</tr></thead>
+                <thead className="bg-card2 text-mute"><tr>{['file', 'hash', 'status', 'project', 'rows', 'diffs', 'exceptions', 'uploaded'].map((c) => <th key={c} className="p-2 text-start">{t(`mi.col_${c}`)}</th>)}</tr></thead>
                 <tbody>
                   {(runs.data?.items ?? []).map((r) => (
                     <tr key={r.id} data-testid={`mi-run-${r.id}`} data-status={r.status} tabIndex={0} className={`cursor-pointer border-t border-line hover:bg-hover ${r.id === runId ? 'bg-accentSoft' : ''}`}
@@ -96,6 +121,7 @@ export function ReconciliationPage() {
                       <td className="p-2 font-semibold">{r.file_name}</td>
                       <td className="mono p-2 text-mute">{r.file_sha256.slice(0, 12)}</td>
                       <td className="p-2"><span className={`chip ${r.status === 'applied' ? 'bg-doneBg text-doneInk' : r.status === 'failed' ? 'bg-lateBg text-lateInk' : r.status === 'staging' || r.status === 'applying' ? 'bg-openBg text-openInk' : 'bg-waitBg text-waitInk'}`}>{t(`mi.status_${r.status}`)}</span></td>
+                      <td className="p-2" data-testid={`mi-run-project-${r.id}`}>{r.project_ref ?? '—'}</td>
                       <td className="p-2">{num(r.summary, 'rows')}</td>
                       <td className="p-2">{num(r.summary, 'diffs')}</td>
                       <td className="p-2">{num(r.summary, 'exceptions')}</td>
@@ -113,6 +139,32 @@ export function ReconciliationPage() {
         </>
       )}
     </div>
+  );
+}
+
+/** 9704: a legacy run without the mandatory linkage sets it here; apply stays refused until then. */
+function LinkageForm({ run }: { run: MasterImportRun }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const save = useSetRunLinkage();
+  const [linkage, setLinkage] = useState<PmoLinkage>({ project_ref: '', plan_item_ref: '', pmo_request_ref: '', responsible_ref: '', due_date: '' });
+  const ok = Object.values(linkage).every((v) => v.trim() !== '');
+  return (
+    <form className="card grid gap-2 p-3 sm:grid-cols-5" data-testid="mi-linkage-form"
+      onSubmit={(e) => { e.preventDefault(); if (ok) save.mutate({ id: run.id, linkage }, { onSuccess: () => toast(t('mi.linkage_saved')) }); }}>
+      {(['project_ref', 'plan_item_ref', 'pmo_request_ref', 'responsible_ref'] as const).map((k) => (
+        <label key={k} className="text-sm">{t(`mi.link_${k}`)}
+          <input className="input mt-1" data-testid={`mi-set-link-${k}`} value={linkage[k]} required
+            onChange={(e) => setLinkage({ ...linkage, [k]: e.target.value })} />
+        </label>
+      ))}
+      <label className="text-sm">{t('mi.link_due_date')}
+        <DateInput className="input mono mt-1" data-testid="mi-set-link-due_date" value={linkage.due_date} required
+          onChange={(e) => setLinkage({ ...linkage, due_date: e.target.value })} />
+      </label>
+      <button type="submit" className="btn btn-primary" data-testid="mi-linkage-save" disabled={!ok || save.isPending}>{t('mi.linkage_save')}</button>
+      {save.isError && <p role="alert" className="text-sm text-lateInk">{registerErrorMessage(t, save.error)}</p>}
+    </form>
   );
 }
 
@@ -203,7 +255,9 @@ function RunDetail({ id }: { id: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const run = useMasterRun(id);
-  const [f, setF] = useState<DiffFilters>({ kind: '', reason: '', resolution: '', site_code: '' });
+  const [f0, setF] = useState<DiffFilters>({ kind: '', reason: '', resolution: '', site_code: '' });
+  const [adv, setAdv] = useState('');
+  const f: DiffFilters = { ...f0, filter: adv || undefined };
   const diffs = useMasterDiffs(id, f);
   const [applying, setApplying] = useState<false | 'apply' | 'reapply'>(false);
   // 0.15.36 (owner decision 2026-11-17): a file another run already applied may be re-applied with direct approval, by a System Admin while the waiver is open
@@ -245,21 +299,30 @@ function RunDetail({ id }: { id: string }) {
         )}
         {r.status === 'applied' && <p data-testid="mi-applied" className="font-semibold">{t('mi.applied', { mode: t(`mi.mode_${r.apply_mode}`), reason: r.apply_reason ?? '' })}</p>}
       </div>
+      <div className="card grid gap-1 p-3 text-sm sm:grid-cols-5" data-testid="mi-run-linkage">
+        <p>{t('mi.link_project_ref')}: <b>{r.project_ref ?? '—'}</b></p>
+        <p>{t('mi.link_plan_item_ref')}: <b>{r.plan_item_ref ?? '—'}</b></p>
+        <p>{t('mi.link_pmo_request_ref')}: <b>{r.pmo_request_ref ?? '—'}</b></p>
+        <p>{t('mi.link_responsible_ref')}: <b>{r.responsible_ref ?? '—'}</b></p>
+        <p>{t('mi.link_due_date')}: <b>{r.due_date ?? '—'}</b></p>
+      </div>
+      {(!r.project_ref || !r.plan_item_ref || !r.pmo_request_ref || !r.responsible_ref || !r.due_date) && <LinkageForm run={r} />}
       <RunStaging r={r} />
       <RunApplying r={r} />
       {r.progress && <RunProgress p={r.progress} />}
       {r.outcome && <RunOutcome o={r.outcome} />}
 
       <div role="toolbar" className="flex flex-wrap items-center gap-2">
-        <select className="input w-auto" aria-label={t('mi.col_kind')} data-testid="mi-filter-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+        <select className="input w-auto" aria-label={t('mi.col_kind')} data-testid="mi-filter-kind" value={f0.kind} onChange={(e) => setF({ ...f0, kind: e.target.value })}>
           <option value="">{t('mi.all_kinds')}</option>
           {KINDS.map((k) => <option key={k} value={k}>{t(`mi.kind_${k}`)}</option>)}
         </select>
-        <select className="input w-auto" aria-label={t('mi.col_resolution')} data-testid="mi-filter-resolution" value={f.resolution} onChange={(e) => setF({ ...f, resolution: e.target.value })}>
+        <select className="input w-auto" aria-label={t('mi.col_resolution')} data-testid="mi-filter-resolution" value={f0.resolution} onChange={(e) => setF({ ...f0, resolution: e.target.value })}>
           <option value="">{t('mi.all_resolutions')}</option>
           {RESOLUTIONS.map((k) => <option key={k} value={k}>{t(`mi.res_${k}`)}</option>)}
         </select>
-        <input className="input w-40" aria-label={t('mi.col_site')} placeholder={t('mi.col_site')} data-testid="mi-filter-site" value={f.site_code} onChange={(e) => setF({ ...f, site_code: e.target.value })} />
+        <input className="input w-40" aria-label={t('mi.col_site')} placeholder={t('mi.col_site')} data-testid="mi-filter-site" value={f0.site_code} onChange={(e) => setF({ ...f0, site_code: e.target.value })} />
+        <UnifiedFilter screen="master-diffs" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[960px] text-sm" data-testid="mi-diffs-table">
