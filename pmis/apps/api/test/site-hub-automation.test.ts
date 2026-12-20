@@ -16,10 +16,13 @@ import { type Actor, plainAdmin } from './wf-helpers';
  * slice 3; carrier #1156; migration 12415). Existing engines only: PLC in
  * pmo-path, WBS/Sequence in pmo-wbs, automation-flows +
  * automation_emit_event + fire log/outbox, launch waves register.
- * No generation before activation + site/wave joined to plan + gate, no
+ * No generation while automation/flow disabled or before activation +
+ * site/wave joined to plan + gate (INSERT and UPDATE guarded), no
  * closed/cancelled package, no site moved without approval, list
  * open/rename/reorder emits no event, one source write = one deduped
- * event, disabled prevents, failure is in the run log, retry duplicates
+ * event under an event-type-free key (no caller-supplied event type),
+ * disabled prevents, an emit failure before the outbox is recorded in
+ * the outbox for one retry, failure is in the run log, retry duplicates
  * nothing.
  */
 const PREFIX = `sh${randomBytes(3).toString('hex')}`;
@@ -110,19 +113,26 @@ describe('site hub automation guard (unit)', () => {
     const base = {
       action: 'source_write' as const, recordId: randomUUID(), entityId: randomUUID(),
       registerKey: 'dismantle', versionNo: 1, version: 2,
-      actorId: admin.user.id, event: 'updated' as const,
+      actorId: admin.user.id,
     };
     const a = buildSiteHubSourceEvent(base);
     const b = buildSiteHubSourceEvent(base);
-    expect(a.occurrenceKey).toBe(`register:${base.entityId}:v1:2:updated`);
+    // Gap 2: the key names the saved write only -- no event type in it,
+    // and no event type is accepted from a caller, so the same write
+    // cannot be issued as both 'created' and 'updated'.
+    expect(a.occurrenceKey).toBe(`register:${base.entityId}:v1:2`);
     expect(b.occurrenceKey).toBe(a.occurrenceKey);
+    expect(a.event).toBe('updated');
+    expect(buildSiteHubSourceEvent({ ...base, version: 1 }).event).toBe('created');
+    expect(buildSiteHubSourceEvent({ ...base, version: 1 }).occurrenceKey)
+      .toBe(`register:${base.entityId}:v1:1`);
     expect(a.subject).toMatchObject({ occurrence_key: a.occurrenceKey, register_key: 'dismantle' });
     expect(() => buildSiteHubSourceEvent({ ...base, action: 'rename_list' }))
       .toThrow(/emits no event/);
   });
 
   it('retry: fired duplicates nothing, failed retries from the run log, new applies once', () => {
-    const key = 'register:x:v1:1:created';
+    const key = 'register:x:v1:1';
     expect(siteHubRetryDecision({ occurrenceKey: key, firedOccurrenceKeys: [key], failedOccurrenceKeys: [] }).decision)
       .toBe('duplicate_noop');
     expect(siteHubRetryDecision({ occurrenceKey: key, firedOccurrenceKeys: [], failedOccurrenceKeys: [key] }).decision)
@@ -151,6 +161,14 @@ describe('site hub automation guard (doors and database)', () => {
   });
 
   it('database guard refuses applied while blockers stand, then allows the retry', async () => {
+    // Gap 1: disabled automation/flow are database blockers, not only
+    // pure-rules facts. Silence every record_event flow for this proof
+    // and restore exactly those afterwards.
+    await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
+    const silenced = await db.query(
+      `UPDATE automation_flows SET enabled = false
+        WHERE enabled AND trigger ->> 'kind' = 'record_event' RETURNING id`);
+    const silencedIds = silenced.rows.map((r: { id: string }) => r.id);
     const project = await db.query(
       `INSERT INTO projects (code, name_en, status, created_by)
        VALUES ($1, 'Site Hub guard proof', 'draft', $2) RETURNING id`,
@@ -161,15 +179,24 @@ describe('site hub automation guard (doors and database)', () => {
        VALUES ($1, $2, 'Site Hub guard plan', 1, 'approved', $3, $4) RETURNING id`,
       [projectId, `${PREFIX}-plan`, `${PREFIX}-guard-proof-key`, admin.user.id]);
     const planId = plan.rows[0].id as string;
+    let guardFlowId: string | null = null;
+    let directPlanId: string | null = null;
     try {
       await db.query(
         `INSERT INTO rollout_plan_lines (plan_id, line_no, site_code, activity_code, diff_action)
          VALUES ($1, 1, 'NO-SITE', 'ACT1', 'create')`, [planId]);
       const blockers = await db.query('SELECT site_hub_generation_blockers($1) AS j', [planId]);
       expect(blockers.rows[0].j.allowed).toBe(false);
-      expect(blockers.rows[0].j.blockers).toEqual(expect.arrayContaining([
-        'project_not_activated', 'gate_not_passed', 'site_not_joined_to_plan',
-      ]));
+      expect(blockers.rows[0].j.blockers).toEqual([
+        'automation_disabled', 'flow_disabled', 'project_not_activated',
+        'site_not_joined_to_plan', 'gate_not_passed',
+      ]);
+      // Gap 4: a direct INSERT already 'applied' meets the same guard.
+      await expect(db.query(
+        `INSERT INTO rollout_plans (project_id, code, name_en, version_no, status, idempotency_key, created_by)
+         VALUES ($1, $2, 'Site Hub direct applied', 1, 'applied', $3, $4)`,
+        [projectId, `${PREFIX}-direct`, `${PREFIX}-direct-key`, admin.user.id]))
+        .rejects.toThrow(/invalid_transition|generation is blocked/);
       await expect(db.query(
         "UPDATE rollout_plans SET status = 'applied' WHERE id = $1", [planId]))
         .rejects.toThrow(/invalid_transition|generation is blocked/);
@@ -184,13 +211,69 @@ describe('site hub automation guard (doors and database)', () => {
         [projectId, admin.user.id]);
       await db.query(
         "UPDATE rollout_plan_lines SET diff_action = 'skip_done' WHERE plan_id = $1", [planId]);
+      // Everything else stands, but the automation is still disabled:
+      // the database list and the plan door must both refuse.
+      const stillOff = await db.query('SELECT site_hub_generation_blockers($1) AS j', [planId]);
+      expect(stillOff.rows[0].j).toMatchObject({
+        allowed: false, blockers: ['automation_disabled', 'flow_disabled'],
+      });
+      const doorOff = await admin.api.call('post', '/pmo/plc/site-hub/automation/plan', {
+        action: 'generation', plan_id: planId,
+      });
+      expect(doorOff.status, JSON.stringify(doorOff.body)).toBe(200);
+      expect(doorOff.body).toMatchObject({
+        allowed: false, blockers: ['automation_disabled', 'flow_disabled'],
+      });
+      // Automation on, flow still disabled: only flow_disabled stands.
+      expect((await admin.api.call('put', `${FLOWS}/orchestration-settings`, ON)).status).toBe(200);
+      const flowOff = await db.query('SELECT site_hub_generation_blockers($1) AS j', [planId]);
+      expect(flowOff.rows[0].j).toMatchObject({ allowed: false, blockers: ['flow_disabled'] });
+      const doorFlowOff = await admin.api.call('post', '/pmo/plc/site-hub/automation/plan', {
+        action: 'generation', plan_id: planId, automationEnabled: false,
+      });
+      expect(doorFlowOff.body).toMatchObject({
+        allowed: false, blockers: ['automation_disabled', 'flow_disabled'],
+      });
+      const guardFlow = await db.query(
+        `INSERT INTO automation_flows (code, name_en, name_ar, trigger, conditions, actions, enabled, created_by, updated_by)
+         VALUES ($1, 'Site Hub guard flow', 'تدفق الحارس', $2::jsonb, NULL, $3::jsonb, true, $4, $4)
+         RETURNING id`,
+        [`${PREFIX}-guard`,
+         JSON.stringify({ kind: 'record_event', register_key: await registerKey(), event: 'created' }),
+         JSON.stringify([{
+           type: 'notify', audience: { type: 'system_admin' },
+           title_en: `${PREFIX} guard`, title_ar: 'حارس',
+           body_en: 'Guard flow.', body_ar: 'تدفق الحارس.', link: '/sites?layout=hub',
+         }]),
+         admin.user.id]);
+      guardFlowId = guardFlow.rows[0].id as string;
       const clear = await db.query('SELECT site_hub_generation_blockers($1) AS j', [planId]);
       expect(clear.rows[0].j).toMatchObject({ allowed: true, blockers: [] });
+      const doorOn = await admin.api.call('post', '/pmo/plc/site-hub/automation/plan', {
+        action: 'generation', plan_id: planId,
+      });
+      expect(doorOn.body).toMatchObject({ allowed: true, blockers: [] });
+      // Gap 4, positive side: with every blocker clear a direct
+      // 'applied' insert (no lines yet) passes the same guard.
+      const direct = await db.query(
+        `INSERT INTO rollout_plans (project_id, code, name_en, version_no, status, idempotency_key, created_by)
+         VALUES ($1, $2, 'Site Hub direct applied', 1, 'applied', $3, $4) RETURNING id`,
+        [projectId, `${PREFIX}-direct`, `${PREFIX}-direct-key`, admin.user.id]);
+      directPlanId = direct.rows[0].id as string;
       await db.query("UPDATE rollout_plans SET status = 'applied' WHERE id = $1", [planId]);
       const done = await db.query('SELECT status FROM rollout_plans WHERE id = $1', [planId]);
       expect(done.rows[0].status).toBe('applied');
     } finally {
+      if (directPlanId) await db.query('DELETE FROM rollout_plans WHERE id = $1', [directPlanId]);
       await db.query('DELETE FROM rollout_plans WHERE id = $1', [planId]);
+      if (guardFlowId) {
+        await db.query('UPDATE automation_flows SET enabled = false WHERE id = $1', [guardFlowId]);
+      }
+      if (silencedIds.length) {
+        await db.query('UPDATE automation_flows SET enabled = true WHERE id = ANY($1::uuid[])',
+          [silencedIds]);
+      }
+      await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
       await db.query(
         "DELETE FROM pmo_stage_gate_decisions WHERE subject_kind = 'project' AND subject_id = $1",
         [projectId]);
@@ -217,14 +300,21 @@ describe('site hub automation guard (doors and database)', () => {
     try {
       expect((await admin.api.call('put', `${FLOWS}/orchestration-settings`, ON)).status).toBe(200);
       const first = await admin.api.call('post', '/pmo/plc/site-hub/automation/source-event', {
-        action: 'source_write', record_id: rec.id, event: 'created',
+        action: 'source_write', record_id: rec.id,
       });
       expect(first.status, JSON.stringify(first.body)).toBe(200);
       expect(first.body.emitted).toBe(true);
       const second = await admin.api.call('post', '/pmo/plc/site-hub/automation/source-event', {
-        action: 'source_write', record_id: rec.id, event: 'created',
+        action: 'source_write', record_id: rec.id,
       });
       expect(second.body.occurrence_key).toBe(first.body.occurrence_key);
+      expect(first.body.event).toBe('created');
+      // Gap 2: a caller-supplied event type is refused outright, so the
+      // same saved write cannot be re-issued as 'updated'.
+      const forged = await admin.api.call('post', '/pmo/plc/site-hub/automation/source-event', {
+        action: 'source_write', record_id: rec.id, event: 'updated',
+      });
+      expect(forged.status, JSON.stringify(forged.body)).toBe(422);
       const notes = await db.query(
         'SELECT count(*)::int AS n FROM notifications WHERE title = $1',
         [`${PREFIX} source created`]);
@@ -234,11 +324,30 @@ describe('site hub automation guard (doors and database)', () => {
         [first.body.occurrence_key]);
       expect(outbox.rows).toHaveLength(1);
       expect(outbox.rows[0].status).toBe('done');
+      // Gap 2 at the trigger: updating the same saved write (same
+      // version counter) labels it 'updated' there, but the
+      // event-type-free key collapses it onto the one event above.
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, admin.user.id, {});
+        await db.query(
+          `UPDATE register_records SET data = jsonb_build_object('probe', $2::text) WHERE id = $1`,
+          [rec.id, PREFIX]);
+        await db.query('COMMIT');
+      } catch (e) { await db.query('ROLLBACK'); throw e; }
+      const outboxAfter = await db.query(
+        'SELECT status FROM automation_event_outbox WHERE dedupe_key = $1',
+        [first.body.occurrence_key]);
+      expect(outboxAfter.rows).toHaveLength(1);
+      const notesAfter = await db.query(
+        'SELECT count(*)::int AS n FROM notifications WHERE title = $1',
+        [`${PREFIX} source created`]);
+      expect(notesAfter.rows[0].n).toBe(1);
 
       await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
       const rec2 = await insertRecord(key);
       const prevented = await admin.api.call('post', '/pmo/plc/site-hub/automation/source-event', {
-        action: 'source_write', record_id: rec2.id, event: 'created',
+        action: 'source_write', record_id: rec2.id,
       });
       expect(prevented.body).toMatchObject({ emitted: false });
       expect(prevented.body.emit.status).toBe('off');
@@ -267,7 +376,7 @@ describe('site hub automation guard (doors and database)', () => {
        JSON.stringify([{ type: 'notify', audience: { type: 'system_admin' } }]),
        admin.user.id]);
     const flowId = flow.rows[0].id as string;
-    const occurrence = `register:${rec.entity_id}:v1:1:updated`;
+    const occurrence = `register:${rec.entity_id}:v1:1`;
     try {
       expect((await admin.api.call('put', `${FLOWS}/orchestration-settings`, ON)).status).toBe(200);
       // The saved source write itself emits through the database trigger.
@@ -319,6 +428,87 @@ describe('site hub automation guard (doors and database)', () => {
       await db.query('UPDATE automation_flows SET enabled = false WHERE id = $1', [flowId]);
       await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
       await db.query('DELETE FROM register_records WHERE id = $1', [rec.id]);
+    }
+  });
+
+  it('emit failure before the outbox is recorded there for one retry, never lost', async () => {
+    const key = await registerKey();
+    await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
+    const flow = await db.query(
+      `INSERT INTO automation_flows (code, name_en, name_ar, trigger, conditions, actions, enabled, created_by, updated_by)
+       VALUES ($1, 'Site Hub emit failure probe', 'مسبار إصدار', $2::jsonb, NULL, $3::jsonb, true, $4, $4)
+       RETURNING id`,
+      [`${PREFIX}-emitfail`,
+       JSON.stringify({ kind: 'record_event', register_key: key, event: 'created' }),
+       JSON.stringify([{
+         type: 'notify', audience: { type: 'system_admin' },
+         title_en: `${PREFIX} emit recovered`, title_ar: 'استُعيد الإصدار',
+         body_en: 'Emit recovered.', body_ar: 'استُعيد الإصدار.', link: '/sites?layout=hub',
+       }]),
+       admin.user.id]);
+    const flowId = flow.rows[0].id as string;
+    const def = await db.query(
+      `SELECT pg_get_functiondef(oid) AS def,
+              pg_get_function_identity_arguments(oid) AS args
+         FROM pg_proc
+        WHERE proname = 'automation_emit_event'
+          AND pronamespace = 'public'::regnamespace`);
+    expect(def.rows).toHaveLength(1);
+    let recId: string | null = null;
+    let occurrence = '';
+    try {
+      expect((await admin.api.call('put', `${FLOWS}/orchestration-settings`, ON)).status).toBe(200);
+      // Gap 3: make the one intake itself fail, before any outbox row.
+      await db.query(
+        `CREATE OR REPLACE FUNCTION public.automation_emit_event(${def.rows[0].args})
+         RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN
+           RAISE EXCEPTION 'site hub emit probe failure';
+         END $$`);
+      try {
+        await db.query('BEGIN');
+        try {
+          await beginAs(db, admin.user.id, {});
+          const ins = await db.query(
+            `INSERT INTO register_records (entity_id, register_key, is_global, state, data, created_by)
+             VALUES ($1, $2, true, 'entry', '{}'::jsonb, $3) RETURNING id, entity_id`,
+            [randomUUID(), key, admin.user.id]);
+          recId = ins.rows[0].id as string;
+          occurrence = `register:${ins.rows[0].entity_id}:v1:1`;
+          await db.query('COMMIT');
+        } catch (e) { await db.query('ROLLBACK'); throw e; }
+      } finally {
+        await db.query(def.rows[0].def);
+      }
+      // The write stands and the failure is recorded, pending, under
+      // the same dedupe key with its error -- not swallowed.
+      const pending = await db.query(
+        'SELECT status, last_error FROM automation_event_outbox WHERE dedupe_key = $1',
+        [occurrence]);
+      expect(pending.rows).toHaveLength(1);
+      expect(pending.rows[0].status).toBe('pending');
+      expect(pending.rows[0].last_error).toContain('site hub emit probe failure');
+      // One drain retry delivers exactly once; a second drain is a no-op.
+      for (let i = 0; i < 2; i += 1) {
+        await db.query('BEGIN');
+        try {
+          await beginAs(db, admin.user.id, {});
+          await db.query('SELECT automation_outbox_drain() AS j');
+          await db.query('COMMIT');
+        } catch (e) { await db.query('ROLLBACK'); throw e; }
+      }
+      const done = await db.query(
+        'SELECT status FROM automation_event_outbox WHERE dedupe_key = $1', [occurrence]);
+      expect(done.rows).toHaveLength(1);
+      expect(done.rows[0].status).toBe('done');
+      const notes = await db.query(
+        'SELECT count(*)::int AS n FROM notifications WHERE title = $1',
+        [`${PREFIX} emit recovered`]);
+      expect(notes.rows[0].n).toBe(1);
+    } finally {
+      await db.query(def.rows[0].def).catch(() => undefined);
+      await db.query('UPDATE automation_flows SET enabled = false WHERE id = $1', [flowId]);
+      await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
+      if (recId) await db.query('DELETE FROM register_records WHERE id = $1', [recId]);
     }
   });
 

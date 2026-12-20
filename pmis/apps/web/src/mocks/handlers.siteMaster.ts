@@ -150,6 +150,18 @@ export const siteMasterHandlers = [
   }),
   http.get(`${API_BASE}/site-master/sections`, () =>
     HttpResponse.json({ items: MENUS.map(([k, en, ar]) => menu(k, en, ar)), can_move: false })),
+  // The structure review queue (9911): empty by default; a test overrides it with server.use.
+  http.get(`${API_BASE}/site-master/structure-review`, () => HttpResponse.json({ items: [] })),
+  http.post(`${API_BASE}/site-master/structure-review/:id/decision`, async ({ params, request }) => {
+    const body = (await request.json()) as { decision: string; note: string };
+    return HttpResponse.json({
+      id: String(params.id), subject_kind: 'master_column', subject_key: null, master_ord: 188,
+      letter: 'GF', header: 'Review probe', reason: 'added_outside_system_template', detail: {},
+      status: body.decision === 'accept_system' ? 'resolved' : 'dismissed',
+      created_at: '2026-12-20T00:00:00.000Z', decided_by: null, decided_at: '2026-12-20T00:00:00.000Z',
+      decide_note: body.note, structure_origin: body.decision === 'accept_system' ? 'system' : 'review',
+    });
+  }),
   http.get(`${API_BASE}/site-master/:menu/rows`, ({ params, request }) => {
     const url = new URL(request.url);
     const offset = Number(url.searchParams.get('offset') ?? 0);

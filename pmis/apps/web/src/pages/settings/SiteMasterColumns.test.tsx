@@ -68,6 +68,35 @@ describe('Settings > Registers > Columns (Site Master columns)', () => {
     expect(screen.getByTestId('probe')).toHaveTextContent('/admin/settings/registers/columns');
   });
 
+  it('shows the structure review queue and decides a row with a note (9911)', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.get(`${API_BASE}/site-master/structure-review`, () => HttpResponse.json({
+        items: [{
+          id: '11111111-1111-4111-8111-111111111111', subject_kind: 'master_column', subject_key: null,
+          master_ord: 188, letter: 'GF', header: 'Review probe', reason: 'added_outside_system_template',
+          detail: { is_added: true }, status: 'pending', created_at: '2026-12-20T00:00:00.000Z',
+        }],
+      })),
+      http.post(`${API_BASE}/site-master/structure-review/:id/decision`, async ({ params, request }) => {
+        sent.push({ id: String(params.id), ...(await request.json() as object) });
+        return HttpResponse.json({ id: String(params.id), status: 'resolved', structure_origin: 'system' });
+      }),
+    );
+    await signIn('pm');
+    screenAt();
+    expect(await screen.findByTestId('siteMasterCols-review-row-11111111-1111-4111-8111-111111111111')).toHaveTextContent('Added outside the system template');
+    const u = userEvent.setup();
+    await u.click(screen.getByTestId('siteMasterCols-review-decide-11111111-1111-4111-8111-111111111111'));
+    await u.click(await screen.findByTestId('siteMasterCols-review-keep_review'));
+    await u.type(screen.getByTestId('siteMasterCols-review-dialog-reason'), 'Keep it waiting for the owner');
+    await u.click(screen.getByTestId('siteMasterCols-review-dialog-submit'));
+    await waitFor(() => expect(sent).toEqual([{
+      id: '11111111-1111-4111-8111-111111111111', decision: 'keep_review', note: 'Keep it waiting for the owner',
+    }]));
+    await waitFor(() => expect(screen.queryByTestId('siteMasterCols-review-dialog')).toBeNull());
+  });
+
   it('is in Arabic, with the Arabic name of the Site Master', async () => {
     await signIn('pm');
     screenAt('/admin/settings/workflow/columns', 'ar');

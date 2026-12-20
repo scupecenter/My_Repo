@@ -11964,7 +11964,20 @@
     "header": "Header",
     "menus": "Site Master menus",
     "studio_note": "This list has every Master column, whatever feeds it. A column fed by a task can also be renamed, retyped, deactivated or added from that task in the",
-    "studio_link": "Workflow editor"
+    "studio_link": "Workflow editor",
+    "review_title": "Structure review queue",
+    "review_hint": "Columns and template assignments that do not match the system definition, kept exactly as they are with their values. Accepting adopts the structure as the system definition; keeping it in review leaves it waiting. Neither decision deletes a value or regenerates anything from a file.",
+    "review_empty": "Nothing is waiting for a structure decision.",
+    "review_reason": "Reason",
+    "review_reason_added_outside_system_template": "Added outside the system template",
+    "review_reason_inactive_column": "Inactive column",
+    "review_reason_unknown_section": "Section outside the Site Hub menus",
+    "review_reason_orphan_assignment": "Assignment points at a missing column or register",
+    "review_decide": "Decide",
+    "review_dialog_title": "Decide the structure of {{column}}",
+    "review_accept_system": "Accept as system structure",
+    "review_keep_review": "Keep in review",
+    "review_saved": "Structure decision saved"
   },
   "timing": {
     "late": "+{{count}} wd late",

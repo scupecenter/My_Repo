@@ -27,7 +27,9 @@
  * - a source write is exactly one event, keyed so a retry duplicates
  *   nothing; a disabled automation/flow prevents firing; a consumer
  *   failure is recorded in the existing run log/outbox and the retry
- *   delivers once.
+ *   delivers once. The event type is never accepted from a caller and
+ *   never part of the dedupe key, so the same saved write cannot be
+ *   issued once as 'created' and again as 'updated'.
  */
 
 export const SITE_HUB_LIST_ACTIONS = [
@@ -152,8 +154,11 @@ export interface SiteHubSourceWrite {
   projectId?: string | null;
   regionId?: number | null;
   actorId: string;
-  /** 'created' for the insert, 'updated' for a saved value change. */
-  event: 'created' | 'updated';
+  /**
+   * No event type here, by design: it is derived from the saved record
+   * alone (version 1 = the insert, later versions = saved changes), so
+   * no caller can re-issue one saved write under a second event type.
+   */
 }
 
 export interface SiteHubSourceEvent {
@@ -196,11 +201,17 @@ export function buildSiteHubSourceEvent(
   if (input.projectId != null && !UUID.test(input.projectId)) {
     fail('projectId is a project id');
   }
+  const event = input.version === 1 ? 'created' : 'updated';
+  // The dedupe key names the saved write itself (entity + business
+  // version + write counter) and deliberately excludes the event type:
+  // the database trigger labels an insert 'created' and a later update
+  // of the same counter 'updated', and both must collapse to this one
+  // key at the intake, never two fires for one write.
   const occurrenceKey =
-    `register:${input.entityId}:v${input.versionNo}:${input.version}:${input.event}`;
+    `register:${input.entityId}:v${input.versionNo}:${input.version}`;
   return {
     source: 'register',
-    event: input.event,
+    event,
     occurrenceKey,
     subject: {
       record_id: input.recordId,
@@ -213,7 +224,8 @@ export function buildSiteHubSourceEvent(
       region_id: input.regionId ?? null,
       actor_id: input.actorId,
       occurrence_key: occurrenceKey,
-      label: `Site Hub source ${input.registerKey} ${input.event}`,
+      event,
+      label: `Site Hub source ${input.registerKey} ${event}`,
       link: '/sites?layout=hub',
     },
   };

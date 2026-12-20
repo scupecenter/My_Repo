@@ -22104,6 +22104,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/site-master/structure-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pending Site Hub structure review queue (0.15.12417, migration 9911)
+         * @description 0.15.12417. The Master columns that do not match the system definition (added outside the system template at any order, inactive, or carrying a section outside the Site Hub menus) and the orphan template assignments the migration kept, exactly as they are with their values. Only a user who may edit the settings (`admin.settings` edit, checked in the database) reads the queue.
+         */
+        get: operations["listSiteHubStructureReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-master/structure-review/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * Format: uuid
+                 * @description The queue row id.
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide one Site Hub structure review row (0.15.12417, migration 9911)
+         * @description 0.15.12417. Only a user who may edit the settings (`admin.settings` edit, checked in the database), with a step-up and a mandatory note. `accept_system` adopts the structure as the system definition: a Master column returns to `structure_origin` `system`, every pending reason of the column decided together. `keep_review` leaves `structure_origin` `review`. The decision is documented on the queue row (`decided_by`, `decided_at`, `decide_note`) and in one audit row; no value or assignment is deleted and nothing is regenerated from a file. A row already decided answers 409 `invalid_transition`.
+         */
+        post: operations["decideSiteHubStructureReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/site-master/{menu}/rows": {
         parameters: {
             query?: never;
@@ -23608,7 +23654,7 @@ export interface paths {
         put?: never;
         /**
          * Plan Site Hub automation generation (decision 450, item 9662, slice 3).
-         * @description Compute-only generation guard over the existing engines (PLC in pmo-path, WBS/Sequence in pmo-wbs, automation-flows with automation_emit_event, launch waves register). No generation before project activation, site/wave joined to the plan and the plan gate; no closed/cancelled package; no site moved without approval. With plan_id the blockers are read live from the database guard. Opening, renaming or reordering the sub-menu list emits no event. Writes nothing.
+         * @description Compute-only generation guard over the existing engines (PLC in pmo-path, WBS/Sequence in pmo-wbs, automation-flows with automation_emit_event, launch waves register). No generation while the automation or its flow is disabled, before project activation, site/wave joined to the plan and the plan gate; no closed/cancelled package; no site moved without approval. With plan_id the blockers are read live from the database guard, including automation_disabled and flow_disabled. Opening, renaming or reordering the sub-menu list emits no event. Writes nothing.
          */
         post: operations["planSiteHubAutomation"];
         delete?: never;
@@ -23628,7 +23674,7 @@ export interface paths {
         put?: never;
         /**
          * Emit or retry the one Site Hub source-write event (decision 450, item 9662, slice 3).
-         * @description Admin only. List actions (open/rename/reorder) emit nothing. A source write is read back from register_records and emitted once through the existing automation_emit_event intake with a deterministic dedupe key; a repeat duplicates nothing, a disabled automation/flow prevents firing, and a consumer failure stays in the existing fire log/outbox for a retry that delivers once.
+         * @description Admin only. List actions (open/rename/reorder) emit nothing. A source write is read back from register_records and emitted once through the existing automation_emit_event intake with a deterministic dedupe key that excludes the event type; no event type is accepted from the caller (sending one is a 422), so one saved write can never be issued as both created and updated. A repeat duplicates nothing, a disabled automation/flow prevents firing, and a consumer failure stays in the existing fire log/outbox for a retry that delivers once.
          */
         post: operations["emitSiteHubSourceEvent"];
         delete?: never;
@@ -46401,6 +46447,54 @@ export interface components {
             items: components["schemas"]["SiteMasterMenuItem"][];
             /** @description True for a System Admin. */
             can_move: boolean;
+        };
+        /** @description 0.15.12417. One pending row of the Site Hub structure review queue (migration 9911), kept exactly as it is with its values. */
+        SiteHubStructureReviewItem: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            subject_kind: "master_column" | "template_task_field" | "template_part";
+            /** @description The template task field id, or template_id:register_key of a part; null for a Master column. */
+            subject_key: string | null;
+            /** @description The Master column order; null for an orphan assignment. */
+            master_ord: number | null;
+            /** @description The Master letter, the orphan master_col, or the missing register key. */
+            letter: string;
+            /** @description The column header, the field label, or the sheet name. */
+            header: string;
+            /** @enum {string} */
+            reason: "added_outside_system_template" | "inactive_column" | "unknown_section" | "orphan_assignment";
+            /** @description What was recorded when the row was queued (is_added, sections, owner, or the assignment). */
+            detail: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status: "pending" | "resolved" | "dismissed";
+            /** Format: date-time */
+            created_at: string;
+        };
+        SiteHubStructureReviewQueue: {
+            items: components["schemas"]["SiteHubStructureReviewItem"][];
+        };
+        SiteHubStructureReviewDecisionRequest: {
+            /**
+             * @description accept_system returns structure_origin to system; keep_review leaves it review.
+             * @enum {string}
+             */
+            decision: "accept_system" | "keep_review";
+            note: string;
+        };
+        SiteHubStructureReviewDecision: components["schemas"]["SiteHubStructureReviewItem"] & {
+            /** Format: uuid */
+            decided_by: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+            decide_note: string | null;
+            /**
+             * @description The Master column origin after the decision; null for an orphan assignment.
+             * @enum {string|null}
+             */
+            structure_origin: "system" | "review" | null;
         };
         SiteMasterColumnSectionsRequest: {
             sections: ("design_acq" | "sow" | "cw" | "te" | "hoto" | "dismantle" | "om")[];
@@ -110669,6 +110763,63 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    listSiteHubStructureReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pending queue rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHubStructureReviewQueue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    decideSiteHubStructureReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * Format: uuid
+                 * @description The queue row id.
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteHubStructureReviewDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description The decided row, with the structure origin of its Master column. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHubStructureReviewDecision"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getSiteMasterRows: {
         parameters: {
             query?: {
@@ -113587,8 +113738,6 @@ export interface operations {
                     action: "open_list" | "rename_list" | "reorder_list" | "source_write";
                     /** Format: uuid */
                     record_id?: string;
-                    /** @enum {string} */
-                    event?: "created" | "updated";
                 };
             };
         };

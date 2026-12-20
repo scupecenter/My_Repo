@@ -21,6 +21,33 @@ const setSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
+const decideSchema = z.object({
+  decision: z.enum(['accept_system', 'keep_review']),
+  note: z.string().trim().min(3).max(1000),
+}).strict();
+
+/** One pending row of the Site Hub structure review queue (migration 9911). */
+export interface SiteHubStructureReviewItem {
+  id: string;
+  subject_kind: 'master_column' | 'template_task_field' | 'template_part';
+  subject_key: string | null;
+  master_ord: number | null;
+  letter: string;
+  header: string;
+  reason: 'added_outside_system_template' | 'inactive_column' | 'unknown_section' | 'orphan_assignment';
+  detail: Record<string, unknown>;
+  status: 'pending' | 'resolved' | 'dismissed';
+  created_at: string;
+}
+
+/** The decided row, with the structure origin of its Master column (null for an orphan assignment). */
+export interface SiteHubStructureReviewDecision extends SiteHubStructureReviewItem {
+  decided_by: string | null;
+  decided_at: string | null;
+  decide_note: string | null;
+  structure_origin: 'system' | 'review' | null;
+}
+
 export interface SiteMasterColumnDto extends SiteMasterColumnRow {
   is_phase_gate: boolean;
 }
@@ -29,6 +56,31 @@ export interface SiteMasterColumnDto extends SiteMasterColumnRow {
 @Injectable()
 export class SiteMasterService {
   constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly access: AccessService, private readonly filters: FilterCatalogService) {}
+
+  /** The pending Site Hub structure review queue (9911); the door refuses anyone without admin.settings edit. */
+  async structureReview(): Promise<{ items: SiteHubStructureReviewItem[] }> {
+    const rows = await this.db.tx.$queryRaw<{ j: SiteHubStructureReviewItem[] }[]>`
+      SELECT site_hub_structure_review_json() AS j`;
+    return { items: rows[0]?.j ?? [] };
+  }
+
+  /**
+   * Decides one queue row (9911): accept_system returns the column to structure_origin 'system'
+   * (every pending reason of the column together), keep_review leaves it 'review'. The decision
+   * is documented in the queue row and the audit log; no value or assignment is deleted and
+   * nothing is regenerated. Step-up, as the other column writes; the right is checked in SQL.
+   */
+  async decideStructureReview(auth: AuthContext, rawId: unknown, raw: unknown): Promise<SiteHubStructureReviewDecision> {
+    const id = z.string().uuid().safeParse(rawId);
+    if (!id.success) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'The review row id must be a uuid.', errors: [{ path: '/id', code: 'invalid' }] });
+    }
+    const b = parse(decideSchema, raw);
+    await this.stepUp.require(auth);
+    const rows = await this.db.tx.$queryRaw<{ j: SiteHubStructureReviewDecision }[]>(Prisma.sql`
+      SELECT site_hub_structure_review_decide(${id.data}::uuid, ${b.decision}::text, ${b.note}::text) AS j`);
+    return rows[0]!.j;
+  }
 
   async sections(): Promise<{ items: SiteMasterMenuItem[]; can_move: boolean }> {
     const rows = await this.db.tx.$queryRaw<SiteMasterColumnRow[]>`

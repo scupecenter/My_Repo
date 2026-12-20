@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { AllowIncomplete, Auth } from '../auth/decorators';
 import { SiteMasterService } from './site-master.service';
@@ -31,5 +31,19 @@ export class SiteMasterController {
   @HttpCode(200)
   setSections(@Auth() auth: AuthContext, @Param('ord') ord: string, @Body() body: unknown) {
     return this.svc.setSections(auth, ord, body);
+  }
+
+  // The Site Hub structure review queue (migration 9911): non-matching Master columns and
+  // orphan template assignments, read and decided only by a user who may edit the settings
+  // (admin.settings edit, checked in the database doors). No value is deleted or regenerated.
+  @Get('structure-review')
+  structureReview() {
+    return this.svc.structureReview();
+  }
+
+  @Post('structure-review/:id/decision')
+  @HttpCode(200)
+  decideStructureReview(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.decideStructureReview(auth, id, body);
   }
 }

@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12416
+  version: 0.15.12417
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
     - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
     - 0.15.9984 (2026-12-19): PDF reading for the AI document reader (migrations 9733 + 9984 late binding, mirrors `db/sql/9733_ai_doc_pdf_feature.sql` and `db/sql/9984_ai_doc_pdf_late_binding.sql`; specs `docs/spec/ai-foundation.md` and `docs/spec/ai-answer-citations.md`). `POST /ai/doc-reading` also takes `application/pdf` (same 10 MB cap, `content_base64` up to 14,000,000 characters): up to 50 pages, pages with text sent as text and scanned pages as images through the same vision path, and the answer cites file and page. New switch `doc_pdf` in `ai.config.features` (default off; works only with `doc_reading` on and the mode not off). 9733 widens the feature lists and 9984 re-applies the union after the later definers (9735/9937/9970) so a fresh install keeps `doc_pdf`; no table, grant or permission change. Every call is an `ai_calls` row with feature `doc_pdf`.
     - 0.15.12413 (2026-12-19, PMO cycle dashboard): one PMO dashboard with a tab per hub on `GET /pmo/dashboards/hubs` (`PmoHubDashboard`, migration 12413): Financial Hub, Car Dispatcher Hub and requests/assignment letters, every card a live reading of the funding tables and the car_dispatcher/financial_advances registers, each card linking to its filtered list. No hand-written numbers; advance amounts follow the register visibility rule.
@@ -30274,6 +30275,48 @@ paths:
               schema: { $ref: '#/components/schemas/SiteMasterSections' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /site-master/structure-review:
+    get:
+      tags: [settings]
+      operationId: listSiteHubStructureReview
+      summary: The pending Site Hub structure review queue (0.15.12417, migration 9911)
+      description: |
+        0.15.12417. The Master columns that do not match the system definition (added outside the system template at any order, inactive, or carrying a section outside the Site Hub menus) and the orphan template assignments the migration kept, exactly as they are with their values. Only a user who may edit the settings (`admin.settings` edit, checked in the database) reads the queue.
+      x-db-path: site_hub_structure_review_json
+      responses:
+        '200':
+          description: The pending queue rows.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteHubStructureReviewQueue' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /site-master/structure-review/{id}/decision:
+    post:
+      tags: [settings]
+      operationId: decideSiteHubStructureReview
+      summary: Decide one Site Hub structure review row (0.15.12417, migration 9911)
+      description: |
+        0.15.12417. Only a user who may edit the settings (`admin.settings` edit, checked in the database), with a step-up and a mandatory note. `accept_system` adopts the structure as the system definition: a Master column returns to `structure_origin` `system`, every pending reason of the column decided together. `keep_review` leaves `structure_origin` `review`. The decision is documented on the queue row (`decided_by`, `decided_at`, `decide_note`) and in one audit row; no value or assignment is deleted and nothing is regenerated from a file. A row already decided answers 409 `invalid_transition`.
+      x-db-path: site_hub_structure_review_decide
+      parameters:
+        - { name: id, in: path, required: true, description: 'The queue row id.', schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteHubStructureReviewDecisionRequest' }
+      responses:
+        '200':
+          description: The decided row, with the structure origin of its Master column.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteHubStructureReviewDecision' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /site-master/{menu}/rows:
     x-deprecated-alias: /site360/{menu}/rows
     get:
@@ -32458,7 +32501,7 @@ paths:
     post:
       operationId: planSiteHubAutomation
       summary: Plan Site Hub automation generation (decision 450, item 9662, slice 3).
-      description: Compute-only generation guard over the existing engines (PLC in pmo-path, WBS/Sequence in pmo-wbs, automation-flows with automation_emit_event, launch waves register). No generation before project activation, site/wave joined to the plan and the plan gate; no closed/cancelled package; no site moved without approval. With plan_id the blockers are read live from the database guard. Opening, renaming or reordering the sub-menu list emits no event. Writes nothing.
+      description: Compute-only generation guard over the existing engines (PLC in pmo-path, WBS/Sequence in pmo-wbs, automation-flows with automation_emit_event, launch waves register). No generation while the automation or its flow is disabled, before project activation, site/wave joined to the plan and the plan gate; no closed/cancelled package; no site moved without approval. With plan_id the blockers are read live from the database guard, including automation_disabled and flow_disabled. Opening, renaming or reordering the sub-menu list emits no event. Writes nothing.
       tags: [pmo]
       security: [{bearerAuth: []}]
       requestBody:
@@ -32490,7 +32533,7 @@ paths:
     post:
       operationId: emitSiteHubSourceEvent
       summary: Emit or retry the one Site Hub source-write event (decision 450, item 9662, slice 3).
-      description: Admin only. List actions (open/rename/reorder) emit nothing. A source write is read back from register_records and emitted once through the existing automation_emit_event intake with a deterministic dedupe key; a repeat duplicates nothing, a disabled automation/flow prevents firing, and a consumer failure stays in the existing fire log/outbox for a retry that delivers once.
+      description: Admin only. List actions (open/rename/reorder) emit nothing. A source write is read back from register_records and emitted once through the existing automation_emit_event intake with a deterministic dedupe key that excludes the event type; no event type is accepted from the caller (sending one is a 422), so one saved write can never be issued as both created and updated. A repeat duplicates nothing, a disabled automation/flow prevents firing, and a consumer failure stays in the existing fire log/outbox for a retry that delivers once.
       tags: [pmo]
       security: [{bearerAuth: []}]
       requestBody:
@@ -32504,7 +32547,6 @@ paths:
               properties:
                 action: {type: string, enum: [open_list, rename_list, reorder_list, source_write]}
                 record_id: {type: string, format: uuid}
-                event: {type: string, enum: [created, updated]}
       responses:
         '200':
           description: Whether an event was emitted, with its dedupe key and the intake result.
@@ -64163,6 +64205,45 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/SiteMasterMenuItem' } }
         can_move: { type: boolean, description: 'True for a System Admin.' }
+    SiteHubStructureReviewItem:
+      type: object
+      additionalProperties: false
+      required: [id, subject_kind, subject_key, master_ord, letter, header, reason, detail, status, created_at]
+      description: 0.15.12417. One pending row of the Site Hub structure review queue (migration 9911), kept exactly as it is with its values.
+      properties:
+        id: { type: string, format: uuid }
+        subject_kind: { type: string, enum: [master_column, template_task_field, template_part] }
+        subject_key: { type: [string, 'null'], description: 'The template task field id, or template_id:register_key of a part; null for a Master column.' }
+        master_ord: { type: [integer, 'null'], minimum: 1, maximum: 1000, description: 'The Master column order; null for an orphan assignment.' }
+        letter: { type: string, description: 'The Master letter, the orphan master_col, or the missing register key.' }
+        header: { type: string, description: 'The column header, the field label, or the sheet name.' }
+        reason: { type: string, enum: [added_outside_system_template, inactive_column, unknown_section, orphan_assignment] }
+        detail: { type: object, additionalProperties: true, description: 'What was recorded when the row was queued (is_added, sections, owner, or the assignment).' }
+        status: { type: string, enum: [pending, resolved, dismissed] }
+        created_at: { type: string, format: date-time }
+    SiteHubStructureReviewQueue:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SiteHubStructureReviewItem' } }
+    SiteHubStructureReviewDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [decision, note]
+      properties:
+        decision: { type: string, enum: [accept_system, keep_review], description: 'accept_system returns structure_origin to system; keep_review leaves it review.' }
+        note: { type: string, minLength: 3, maxLength: 1000 }
+    SiteHubStructureReviewDecision:
+      allOf:
+        - { $ref: '#/components/schemas/SiteHubStructureReviewItem' }
+        - type: object
+          required: [decided_by, decided_at, decide_note, structure_origin]
+          properties:
+            decided_by: { type: [string, 'null'], format: uuid }
+            decided_at: { type: [string, 'null'], format: date-time }
+            decide_note: { type: [string, 'null'] }
+            structure_origin: { type: [string, 'null'], enum: [system, review, null], description: 'The Master column origin after the decision; null for an orphan assignment.' }
     SiteMasterColumnSectionsRequest:
       type: object
       additionalProperties: false

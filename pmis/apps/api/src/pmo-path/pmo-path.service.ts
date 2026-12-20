@@ -663,7 +663,12 @@ export class PmoPathService extends PmoJsonDoorService {
    * POST /pmo/plc/site-hub/automation/plan — Site Hub generation guard
    * (decision 450, item 9662, slice 3), compute-only. With plan_id the
    * blockers are read live from the database guard
-   * (site_hub_generation_blockers, migration 12415); without it the
+   * (site_hub_generation_blockers, migration 12415), which includes
+   * automation_disabled / flow_disabled, so this door can never say
+   * allowed while the automation or its flow is disabled; an explicit
+   * automationEnabled/flowEnabled false from the caller is honoured
+   * on top of the database list, never overridden by it. Without
+   * plan_id the
    * supplied facts are decided by the same pure rules. Opening,
    * renaming or reordering the sub-menu list emits no event.
    */
@@ -676,12 +681,19 @@ export class PmoPathService extends PmoJsonDoorService {
         this.db.tx.$queryRaw<{ j: { blockers: string[] } }[]>`
           SELECT site_hub_generation_blockers(${b.plan_id}::uuid) AS j`,
       );
+      const blockers = [...row.blockers];
+      if (b.automationEnabled === false && !blockers.includes("automation_disabled")) {
+        blockers.unshift("automation_disabled");
+      }
+      if (b.flowEnabled === false && !blockers.includes("flow_disabled")) {
+        blockers.splice(blockers.includes("automation_disabled") ? 1 : 0, 0, "flow_disabled");
+      }
       return {
         plan_id: b.plan_id,
         action,
         emits_event: siteHubActionEmitsEvent(action),
-        allowed: row.blockers.length === 0,
-        blockers: row.blockers,
+        allowed: blockers.length === 0,
+        blockers,
         writes: false,
       };
     }
@@ -702,9 +714,10 @@ export class PmoPathService extends PmoJsonDoorService {
    * POST /pmo/plc/site-hub/automation/source-event — the explicit
    * emit/retry door for one saved Site Hub source write. List actions
    * (open/rename/reorder) emit nothing. A source write is read back from
-   * register_records (never trusted from the caller) and emitted once
+   * register_records (never trusted from the caller; no event type is
+   * accepted from the caller either) and emitted once
    * through the existing automation_emit_event intake with its
-   * deterministic dedupe key: a repeat is a duplicate, a disabled
+   * deterministic, event-type-free dedupe key: a repeat is a duplicate, a disabled
    * automation/flow prevents firing, and a consumer failure stays in
    * the existing fire log/outbox for a retry that delivers once.
    * Admin only, like the other automation emit door.
@@ -745,7 +758,6 @@ export class PmoPathService extends PmoJsonDoorService {
         projectId: rec.project_id,
         regionId: rec.region_id,
         actorId: auth.user.id,
-        event: b.event ?? (rec.version === 1 ? "created" : "updated"),
       });
     } catch (e) {
       throw problems.validation([
@@ -760,6 +772,7 @@ export class PmoPathService extends PmoJsonDoorService {
     return {
       action: b.action,
       emitted: emit.status !== "off",
+      event: event.event,
       occurrence_key: event.occurrenceKey,
       emit,
     };

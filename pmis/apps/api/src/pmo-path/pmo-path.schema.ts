@@ -595,5 +595,10 @@ export const siteHubSourceEventSchema = z.object({
   action: z.enum(["open_list", "rename_list", "reorder_list", "source_write"]),
   /** Required for source_write: the saved register record to re-emit. */
   record_id: uuidSchema.optional(),
-  event: z.enum(["created", "updated"]).optional(),
+  /**
+   * No event type is accepted (strict object: sending one is a 422).
+   * The type is derived server-side from the saved record and is not
+   * part of the dedupe key, so one saved write is one event and can
+   * never be issued as both 'created' and 'updated'.
+   */
 }).strict();

@@ -112,6 +112,49 @@ export const useSetSiteMasterColumnSections = () => {
   });
 };
 
+/** One pending row of the Site Hub structure review queue (migration 9911). */
+export interface SiteHubStructureReviewItem {
+  id: string;
+  subject_kind: 'master_column' | 'template_task_field' | 'template_part';
+  subject_key: string | null;
+  master_ord: number | null;
+  letter: string;
+  header: string;
+  reason: 'added_outside_system_template' | 'inactive_column' | 'unknown_section' | 'orphan_assignment';
+  detail: Record<string, unknown>;
+  status: 'pending' | 'resolved' | 'dismissed';
+  created_at: string;
+}
+
+/**
+ * The pending structure review queue (`GET /site-master/structure-review`): non-matching Master
+ * columns and orphan template assignments. Only a user who may edit the settings reads it; the
+ * section hides itself when the call is refused.
+ */
+export const useSiteHubStructureReview = () =>
+  useQuery({
+    queryKey: ['site-hub-structure-review'],
+    queryFn: () => api.get<{ items: SiteHubStructureReviewItem[] }>('/site-master/structure-review'),
+    retry: false,
+  });
+
+/**
+ * Decides one queue row (`POST /site-master/structure-review/{id}/decision`): accept_system
+ * returns the column to the system definition, keep_review leaves it in review. A note is
+ * mandatory; no value or assignment is deleted and nothing is regenerated.
+ */
+export const useDecideSiteHubStructureReview = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; decision: 'accept_system' | 'keep_review'; note: string }) =>
+      api.post<unknown>(`/site-master/structure-review/${v.id}/decision`, { body: { decision: v.decision, note: v.note } }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['site-hub-structure-review'] });
+      void qc.invalidateQueries({ queryKey: ['site-master-sections'] });
+    },
+  });
+};
+
 /** The rows of a menu, page after page (200 at a time, the API maximum): each page is one query on the set-based view. */
 export const useSiteMasterRowsPaged = (menu: string | undefined, query: Omit<SiteMasterRowsQuery, 'offset'>) => {
   const limit = 200;

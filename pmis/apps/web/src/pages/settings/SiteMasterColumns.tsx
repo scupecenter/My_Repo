@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { SITE_MASTER_MOVABLE_MENUS, useSetSiteMasterColumnSections, useSiteMasterSections } from '@/api/siteMaster';
+import { SITE_MASTER_MOVABLE_MENUS, useDecideSiteHubStructureReview, useSetSiteMasterColumnSections, useSiteHubStructureReview, useSiteMasterSections, type SiteHubStructureReviewItem } from '@/api/siteMaster';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
@@ -17,9 +17,14 @@ export function SiteMasterColumns() {
   const toast = useToast();
   const sec = useSiteMasterSections();
   const save = useSetSiteMasterColumnSections();
+  const review = useSiteHubStructureReview();
+  const decide = useDecideSiteHubStructureReview();
   const [edit, setEdit] = useState<{ ord: number; letter: string; header: string } | null>(null);
   const [pick, setPick] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
+  const [deciding, setDeciding] = useState<SiteHubStructureReviewItem | null>(null);
+  const [decision, setDecision] = useState<'accept_system' | 'keep_review'>('accept_system');
+  const [decideErr, setDecideErr] = useState<string | null>(null);
 
   const menus = sec.data?.items ?? [];
   const name = (key: string) => {
@@ -82,6 +87,73 @@ export function SiteMasterColumns() {
           </tbody>
         </table>
       </div>
+      {review.data ? (
+        <section className="mt-6" data-testid="siteMasterCols-review">
+          <h3 className="mb-1 text-lg font-bold">{t('siteMasterCols.review_title')}</h3>
+          <p className="mb-3 text-sm text-mute">{t('siteMasterCols.review_hint')}</p>
+          {review.data.items.length === 0 ? (
+            <p className="text-sm text-mute" data-testid="siteMasterCols-review-empty">{t('siteMasterCols.review_empty')}</p>
+          ) : (
+            <div className="card overflow-auto">
+              <table className="w-full text-sm" aria-label={t('siteMasterCols.review_title')}>
+                <thead>
+                  <tr className="text-start text-mute">
+                    <th className="p-2 text-start">{t('siteMasterCols.col')}</th>
+                    <th className="p-2 text-start">{t('siteMasterCols.header')}</th>
+                    <th className="p-2 text-start">{t('siteMasterCols.review_reason')}</th>
+                    <th className="p-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {review.data.items.map((r) => (
+                    <tr key={r.id} className="border-t border-line" data-testid={`siteMasterCols-review-row-${r.id}`}>
+                      <td className="p-2 font-mono">{r.letter}</td>
+                      <td className="p-2">{r.header}</td>
+                      <td className="p-2">{t(`siteMasterCols.review_reason_${r.reason}`)}</td>
+                      <td className="p-2 text-end">
+                        <button type="button" className="btn btn-ghost" data-testid={`siteMasterCols-review-decide-${r.id}`}
+                          onClick={() => { setDecideErr(null); setDecision('accept_system'); setDeciding(r); }}>
+                          {t('siteMasterCols.review_decide')}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
+      <FormDialog inline
+        open={deciding !== null}
+        onClose={() => setDeciding(null)}
+        testid="siteMasterCols-review-dialog"
+        title={deciding ? t('siteMasterCols.review_dialog_title', { column: `${deciding.letter} ${deciding.header}` }) : ''}
+        error={decideErr}
+        busy={decide.isPending}
+        submitLabel={t('siteMasterCols.review_decide')}
+        onSubmit={(note) => {
+          if (!deciding) return;
+          setDecideErr(null);
+          decide.mutate(
+            { id: deciding.id, decision, note },
+            {
+              onSuccess: () => { toast(t('siteMasterCols.review_saved')); setDeciding(null); },
+              onError: (e) => setDecideErr(errText(e, t)),
+            },
+          );
+        }}
+      >
+        <fieldset className="space-y-1">
+          {(['accept_system', 'keep_review'] as const).map((d) => (
+            <label key={d} className="flex items-center gap-2 text-sm">
+              <input type="radio" name="siteMasterCols-review-decision" checked={decision === d}
+                onChange={() => setDecision(d)} data-testid={`siteMasterCols-review-${d}`} />
+              {t(`siteMasterCols.review_${d}`)}
+            </label>
+          ))}
+        </fieldset>
+      </FormDialog>
       <FormDialog inline
         open={edit !== null}
         onClose={() => setEdit(null)}
