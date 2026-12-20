@@ -17865,8 +17865,8 @@
     "rotate": "تدوير السر",
     "clear_secret": "مسح السر",
     "stop": "إيقاف",
-      "delete": "حذف الاتصال",
-      "delete_confirm": "حذف الاتصال {{name}}؟ تزال إعداداته وسره المختوم وتعطّل المصادر الواردة المرتبطة به. لا يمكن التراجع.",
+    "delete": "حذف الاتصال",
+    "delete_confirm": "حذف الاتصال {{name}}؟ تزال إعداداته وسره المختوم وتعطّل المصادر الواردة المرتبطة به. لا يمكن التراجع.",
     "connect": "ربط OAuth",
     "refresh": "تجديد الرمز",
     "on": "مفعّل",
@@ -20865,5 +20865,11 @@
     "hub_open_finance": "فتح المحور المالي",
     "hub_open_cars": "فتح محور السيارات",
     "hub_open_assignment": "فتح محور التكليف"
-  }
+  },
+  "backupSettings.act_drive": "Google Drive",
+  "backupSettings.drive_folder_id": "معرّف مجلد Drive",
+  "backupSettings.drive_client_email": "بريد حساب خدمة Drive",
+  "backupSettings.drive_private_key": "مفتاح حساب الخدمة الخاص (مختوم، لا يظهر أبدًا)",
+  "backupSettings.restore_live": "استعادة حية إلى قاعدة البيانات الفعلية",
+  "backupSettings.restore_live_note": "الاستعادة الحية تكتب فوق قاعدة البيانات الفعلية بعد أخذ نسخة أمان منها؛ اكتب RESTORE LIVE للتأكيد."
 }

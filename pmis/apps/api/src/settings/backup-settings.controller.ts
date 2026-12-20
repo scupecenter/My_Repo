@@ -95,4 +95,11 @@ export class BackupSettingsController {
   restoreRun(@UploadedFile() file: { path: string; size: number } | undefined, @Body() body: unknown) {
     return this.activation.restoreRun(file, body);
   }
+
+  @Post("restore/live")
+  @HttpCode(200)
+  @UseInterceptors(restoreUpload())
+  restoreLive(@UploadedFile() file: { path: string; size: number } | undefined, @Body() body: unknown) {
+    return this.activation.restoreLive(file, body);
+  }
 }

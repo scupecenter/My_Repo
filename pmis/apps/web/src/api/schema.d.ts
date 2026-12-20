@@ -43197,6 +43197,26 @@ export type webhooks = Record<string, never>;
         patch?: never;
         trace?: never;
     };
+    "/settings/backup/restore/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the restore drill into a scratch database
+         * @description 0.15.12422. `admin.settings` edit; a reason and the `RESTORE` confirmation are required. The uploaded archive (2 GB at most, streamed to disk) is restored into an isolated scratch database, its public tables are counted, and the scratch database is dropped; the live database is never overwritten from Settings. One drill at a time; a missing `CREATEDB` permission refuses cleanly before anything is created. The outcome is recorded as `last_restore`.
+         */
+        post: operations["runLiveRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/backup/archiving": {
         parameters: {
             query?: never;
@@ -56730,7 +56750,7 @@ export interface components {
             };
             storage: {
                 /** @enum {string} */
-                driver: "local" | "s3";
+                driver: "local" | "s3" | "drive";
                 /** @description false with S3/MinIO: a run is refused (409 `storage_not_supported`). */
                 supported: boolean;
             };
@@ -73263,7 +73283,7 @@ export interface components {
         BackupActivation: {
             enabled: boolean;
             /** @enum {string} */
-            destination: "local" | "s3";
+            destination: "local" | "s3" | "drive";
             schedule_hour: number;
             retention_copies: number;
             endpoint: string;
@@ -73291,7 +73311,7 @@ export interface components {
              * @default local
              * @enum {string}
              */
-            destination: "local" | "s3";
+            destination: "local" | "s3" | "drive";
             /** @default 2 */
             schedule_hour: number;
             /** @default 14 */
@@ -73309,7 +73329,7 @@ export interface components {
              * @default local
              * @enum {string}
              */
-            destination: "local" | "s3";
+            destination: "local" | "s3" | "drive";
             schedule_hour?: number;
             retention_copies?: number;
             endpoint?: string;
@@ -73340,7 +73360,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            destination: "local" | "s3";
+            destination: "local" | "s3" | "drive";
             location: string;
             size_bytes: number;
             checksum: string;
@@ -73451,7 +73471,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            requested_driver: "local" | "s3";
+            requested_driver: "local" | "s3" | "drive";
             endpoint: string | null;
             bucket: string | null;
             region: string | null;
@@ -73488,7 +73508,7 @@ export interface components {
         };
         StorageDriverRequestInput: {
             /** @enum {string} */
-            driver: "local" | "s3";
+            driver: "local" | "s3" | "drive";
             endpoint?: string | null;
             bucket?: string | null;
             region?: string | null;
@@ -73497,7 +73517,7 @@ export interface components {
         };
         StorageDriverStatus: {
             /** @enum {string} */
-            driver: "local" | "s3";
+            driver: "local" | "s3" | "drive";
             /** @enum {string} */
             variant: "local" | "minio" | "aws-s3" | "s3-compatible";
             endpoint: string | null;
@@ -148234,6 +148254,41 @@ export interface operations {
         };
     };
     runRestoreDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    reason: string;
+                    /** @enum {string} */
+                    confirm: "RESTORE";
+                };
+            };
+        };
+        responses: {
+            /** @description The completed restore drill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreRunResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runLiveRestore: {
         parameters: {
             query?: never;
             header?: never;

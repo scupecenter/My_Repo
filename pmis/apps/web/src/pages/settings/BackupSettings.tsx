@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useArchivePolicies, useBackupActivation, useBackupSettings, useResetArchivePolicy, useRunArchivePolicy, useSaveArchivePolicy, useTestArchivePolicy, type ArchivePolicy, useRestoreRun, useRestoreTest, useRunBackup, useSaveBackupActivation, useSaveStorageSettings, useStorageSettings, useTestBackupActivation, useTestStorageSettings, type BackupRun } from '@/api/backupSettings';
+import { useArchivePolicies, useBackupActivation, useBackupSettings, useResetArchivePolicy, useRunArchivePolicy, useSaveArchivePolicy, useTestArchivePolicy, type ArchivePolicy, useRestoreLive, useRestoreRun, useRestoreTest, useRunBackup, useSaveBackupActivation, useSaveStorageSettings, useStorageSettings, useTestBackupActivation, useTestStorageSettings, type BackupRun } from '@/api/backupSettings';
 import { ApiError } from '@/api/client';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
@@ -258,7 +258,7 @@ function ActivationSection() {
     endpoint: cur.endpoint, bucket: cur.bucket, region: cur.region, access_key: cur.access_key, secret_key: '' };
   const on = enabled ?? cur.enabled;
   const set = (k: string, v: string) => setForm({ ...f, [k]: v });
-  const body = { destination: f.destination as 'local' | 's3', schedule_hour: Number(f.schedule_hour), retention_copies: Number(f.retention_copies),
+  const body = { destination: f.destination as 'local' | 's3' | 'drive', schedule_hour: Number(f.schedule_hour), retention_copies: Number(f.retention_copies),
     endpoint: f.endpoint, bucket: f.bucket, region: f.region, access_key: f.access_key, secret_key: f.secret_key || undefined };
   const field = (k: string, label: string, type = 'text') => (
     <label className="block text-sm">{t(label)}
@@ -285,6 +285,7 @@ function ActivationSection() {
           <select className="input mt-1 w-full" data-testid="backup-act-destination" value={f.destination} onChange={(e) => set('destination', e.target.value)}>
             <option value="local">{t('backupSettings.act_local')}</option>
             <option value="s3">{t('backupSettings.act_s3')}</option>
+            <option value="drive">{t('backupSettings.act_drive')}</option>
           </select>
         </label>
         {field('schedule_hour', 'backupSettings.act_hour', 'number')}
@@ -292,6 +293,9 @@ function ActivationSection() {
         {f.destination === 's3' && <>{field('endpoint', 'backupSettings.storage_endpoint')}{field('bucket', 'backupSettings.storage_bucket')}
           {field('region', 'backupSettings.storage_region')}{field('access_key', 'backupSettings.storage_access_key')}
           {field('secret_key', 'backupSettings.storage_secret_key', 'password')}</>}
+        {f.destination === 'drive' && <>{field('endpoint', 'backupSettings.drive_folder_id')}
+          {field('access_key', 'backupSettings.drive_client_email')}
+          {field('secret_key', 'backupSettings.drive_private_key', 'password')}</>}
       </div>
       {cur.has_secret && <p className="text-xs text-mute" data-testid="backup-act-has-secret">{t('backupSettings.storage_has_secret')}</p>}
       <p className="text-sm" data-testid="backup-act-last">{t('backupSettings.act_last')}: {cur.last_run ? JSON.stringify(cur.last_run) : t('backupSettings.act_none')}</p>
@@ -325,6 +329,7 @@ function RestoreSection() {
   const q = useBackupActivation();
   const test = useRestoreTest();
   const run = useRestoreRun();
+  const live = useRestoreLive();
   const [file, setFile] = useState<File | null>(null);
   const [reason, setReason] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -354,7 +359,13 @@ function RestoreSection() {
           onClick={() => file && run.mutate({ file, reason, confirm },
             { onSuccess: (r) => setResult(JSON.stringify(r)), onError: (e) => setResult(e.problem.detail ?? e.problem.code) })}>
           {t('backupSettings.restore_run')}</button>
+        <button type="button" className="btn" data-testid="backup-restore-live"
+          disabled={!file || live.isPending || reason.trim().length < 3 || confirm !== 'RESTORE LIVE'}
+          onClick={() => file && live.mutate({ file, reason, confirm },
+            { onSuccess: (r) => setResult(JSON.stringify(r)), onError: (e) => setResult(e.problem.detail ?? e.problem.code) })}>
+          {t('backupSettings.restore_live')}</button>
       </div>
+      <p className="text-sm text-mute">{t('backupSettings.restore_live_note')}</p>
     </div>
   );
 }

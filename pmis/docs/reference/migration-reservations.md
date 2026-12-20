@@ -394,4 +394,5 @@ historical exceptions so the gate can run on any tree.
 | 12322 | storage_s3_settings | #3898 (storage S3 settings on the Backup screen: sealed secret, connection test, activation without server environment) |
 | 12422 | backup_activation | #3898 (backup activation on the Backup screen: destination, schedule, retention, restore drill) |
 | 12430 | archive_retention | #3898 (unified archiving/retention policies on the Backup screen: notifications, mail, audit; legal hold, dry run, archive-before-delete) |
+| 12434 | backup_drive_live_restore | #3898 (Drive destination sealed from the Backup screen with connection test; live restore door with safety dump) |
 | 12433 | archive_scheduled_run | #3898 (scheduled system outlet (renumbered from 12431 on 2026-12-20 because 12431 is pmo_assignment_letter on #3039) for the 12430 archiving policies inside the existing backup scheduler tick; per-policy schedule_enabled and schedule_hour) |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupKeysToPrune, localDateKey, parseScratchCapability, pgParts, safeRestorePath, scratchCapabilityDetail } from '../src/settings/backup-activation.service';
+import { backupKeysToPrune, driveJwt, localDateKey, parseScratchCapability, pgParts, safeRestorePath, scratchCapabilityDetail } from '../src/settings/backup-activation.service';
 import { s3Fingerprint } from '../src/documents/storage-runtime';
 
 /** Activation: pg_dump/pg_restore connection parts keep the password out of argv. */
@@ -149,5 +149,19 @@ describe('restore drill pre-upload guard', () => {
     expect(runGuards).toContain(RestoreDrillGuard);
     const testGuards = Reflect.getMetadata('__guards__', BackupSettingsController.prototype.restoreTest) as unknown[] | undefined;
     expect(testGuards ?? []).not.toContain(RestoreDrillGuard);
+  });
+});
+
+describe('drive destination activation (12434)', () => {
+  it('mints a signed service-account JWT for the Drive scope', async () => {
+    const { generateKeyPairSync, verify } = await import('node:crypto');
+    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+    const jwt = driveJwt('backup@example.iam.gserviceaccount.com', pem, 1_700_000_000);
+    const [h, c, s] = jwt.split('.');
+    const claims = JSON.parse(Buffer.from(c!, 'base64url').toString());
+    expect(claims.iss).toBe('backup@example.iam.gserviceaccount.com');
+    expect(claims.scope).toContain('drive.file');
+    expect(verify('RSA-SHA256', Buffer.from(`${h}.${c}`), publicKey, Buffer.from(s!, 'base64url'))).toBe(true);
   });
 });

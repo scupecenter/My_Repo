@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { spawn } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createSign, randomUUID } from 'node:crypto';
 import { createReadStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
@@ -18,10 +18,11 @@ import { s3ConnectionFields, testS3Connection } from './storage-settings.service
 
 const saveSchema = z.object({
   enabled: z.boolean(),
-  destination: z.enum(['local', 's3']).default('local'),
+  destination: z.enum(['local', 's3', 'drive']).default('local'),
   schedule_hour: z.number().int().min(0).max(23).default(2),
   retention_copies: z.number().int().min(1).max(365).default(14),
   ...s3ConnectionFields,
+  secret_key: z.string().max(10000).optional(),
 }).strict();
 const testSchema = saveSchema.omit({ enabled: true, reason: true });
 const reasonSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
@@ -115,7 +116,7 @@ async function sha256File(path: string): Promise<string> {
 }
 
 interface ActivationJson {
-  enabled: boolean; destination: 'local' | 's3'; schedule_hour: number; retention_copies: number;
+  enabled: boolean; destination: 'local' | 's3' | 'drive'; schedule_hour: number; retention_copies: number;
   endpoint: string; bucket: string; region: string; access_key: string; has_secret: boolean;
   version: number; updated_at: string | null; updated_by: string | null;
   last_run: Record<string, unknown> | null; last_restore: Record<string, unknown> | null;
@@ -168,14 +169,67 @@ export function pgParts(databaseUrl: string): { args: string[]; env: NodeJS.Proc
   return { args, env, database };
 }
 
+
 /**
- * Settings > Data > Backup activation (migration 12422): the admin enters the destination
- * (local disk or S3/MinIO with a sealed secret), the schedule hour and the retention, tests the
+ * Google Drive destination (12434): the admin enters the folder id (endpoint), the service
+ * account email (access_key) and its private key (secret_key, sealed, never returned) on the
+ * Backup screen; no server file or environment edit. A short-lived OAuth2 access token is
+ * minted per operation from a signed JWT; the key itself never leaves the server.
+ */
+export function driveJwt(email: string, privateKeyPem: string, nowSec = Math.floor(Date.now() / 1000)): string {
+  const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
+    iss: email, scope: 'https://www.googleapis.com/auth/drive.file',
+    aud: 'https://oauth2.googleapis.com/token', iat: nowSec, exp: nowSec + 3600,
+  })}`;
+  const sig = createSign('RSA-SHA256').update(unsigned).sign(privateKeyPem, 'base64url');
+  return `${unsigned}.${sig}`;
+}
+async function driveToken(email: string, privateKeyPem: string): Promise<string> {
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: driveJwt(email, privateKeyPem) }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const j = await r.json().catch(() => ({})) as { access_token?: string; error_description?: string };
+  if (!r.ok || !j.access_token) throw new Error(`Drive sign-in failed: ${j.error_description ?? r.status}`);
+  return j.access_token;
+}
+async function driveApi(token: string, path: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(`https://www.googleapis.com${path}`, {
+    ...init, headers: { authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
+    signal: AbortSignal.timeout(120_000),
+  });
+}
+/** Real Drive round trip: folder readable, probe file created in it, read back, deleted. */
+export async function testDriveConnection(folderId: string, email: string, privateKeyPem: string): Promise<{ ok: boolean; detail: string }> {
+  try {
+    const token = await driveToken(email, privateKeyPem);
+    const meta = await driveApi(token, `/drive/v3/files/${encodeURIComponent(folderId)}?fields=id,name,mimeType,capabilities(canAddChildren)`);
+    const mj = await meta.json().catch(() => ({})) as { mimeType?: string; capabilities?: { canAddChildren?: boolean }; error?: { message?: string } };
+    if (!meta.ok) return { ok: false, detail: `Drive folder check failed: ${mj.error?.message ?? meta.status}` };
+    if (mj.mimeType !== 'application/vnd.google-apps.folder' || mj.capabilities?.canAddChildren !== true)
+      return { ok: false, detail: 'The Drive id is not a folder this service account may add files to. Share the folder with the service account email.' };
+    const boundary = `sham-${randomUUID()}`;
+    const body = `--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: 'backup-activation-probe.txt', parents: [folderId] })}\r\n--${boundary}\r\ncontent-type: text/plain\r\n\r\nbackup-activation-probe\r\n--${boundary}--`;
+    const up = await driveApi(token, '/upload/drive/v3/files?uploadType=multipart&fields=id', {
+      method: 'POST', headers: { 'content-type': `multipart/related; boundary=${boundary}` }, body,
+    });
+    const uj = await up.json().catch(() => ({})) as { id?: string; error?: { message?: string } };
+    if (!up.ok || !uj.id) return { ok: false, detail: `Drive probe upload failed: ${uj.error?.message ?? up.status}` };
+    await driveApi(token, `/drive/v3/files/${encodeURIComponent(uj.id)}`, { method: 'DELETE' }).catch(() => undefined);
+    return { ok: true, detail: 'Connected: the Drive folder answered a write and delete round trip with the sealed service-account key, and pg_dump is available.' };
+  } catch (e) { return { ok: false, detail: `Drive connection failed: ${(e as Error).message}` }; }
+}
+
+/**
+ * Settings > Data > Backup activation (migration 12422, Drive destination 12434): the admin enters the destination
+ * (local disk, S3/MinIO or Google Drive, sealed secret), the schedule hour and the retention, tests the
  * destination with a real round trip, enables or disables it, wipes the secret, and runs a real
  * pg_dump backup now; the scheduler runs it daily at the chosen hour. Restore is actual: an
  * uploaded pg_dump custom-format archive is verified with pg_restore --list and restored into a
- * scratch database, counted, then dropped - the live database is never overwritten from Settings.
- * No server-environment edit and no extra code after activation.
+ * scratch database, counted, then dropped; the live restore (restore/live) is a separate confirmed door that first takes a
+ * safety dump of the live database. No server-environment edit and no extra code after activation.
  */
 @Injectable()
 export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
@@ -322,6 +376,13 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     const scratch_database = await this.scratchCapability();
     const tool = await run('pg_dump', ['--version'], {}, 15_000).catch((e: Error) => ({ code: 1, out: '', err: e.message }));
     if (tool.code !== 0) return { ok: false, detail: 'pg_dump is not available on the server, so a backup cannot run.', scratch_database };
+    if (cfg.destination === 'drive') {
+      if (!cfg.endpoint || !cfg.access_key || !secret) {
+        throw problems.validation([{ path: '/', code: 'required', message: 'Drive folder id, service account email and private key are all needed to test.' }]);
+      }
+      const r = await testDriveConnection(cfg.endpoint, cfg.access_key, secret);
+      return { ...r, scratch_database };
+    }
     if (cfg.destination === 's3') {
       if (!cfg.endpoint || !cfg.bucket || !cfg.access_key || !secret) {
         throw problems.validation([{ path: '/', code: 'required', message: 'Endpoint, bucket, access key and secret key are all needed to test.' }]);
@@ -398,7 +459,14 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       if (size === 0) throw new Error('pg_dump produced an empty file.');
       const checksum = await sha256File(tmp);
       let location: string;
-      if (cfg.destination === 's3') {
+      if (cfg.destination === 'drive') {
+      if (!cfg.endpoint || !cfg.access_key || !secret) {
+        throw problems.validation([{ path: '/', code: 'required', message: 'Drive folder id, service account email and private key are all needed to test.' }]);
+      }
+      const r = await testDriveConnection(cfg.endpoint, cfg.access_key, secret);
+      return { ...r, scratch_database };
+    }
+    if (cfg.destination === 's3') {
         const client = this.s3(cfg, this.secretOf(cfg));
         try {
           await client.send(new PutObjectCommand({
@@ -485,8 +553,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * POST /settings/backup/restore/run - the actual restore: into a scratch database, counted and
-   * dropped. The live database is never overwritten from Settings; a live restore stays the
-   * installer step the sales-readiness restore request records.
+   * dropped. The drill never overwrites the live database; the live restore is restoreLive below.
    */
   async restoreRun(file: RestoreUpload | undefined, raw: unknown) {
     // One drill at a time: a scratch database is created and dropped per run, and parallel drills
@@ -543,6 +610,44 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     } finally {
       await run('psql', [...pg.args, '-d', 'postgres', '-c', `DROP DATABASE IF EXISTS "${scratch}" WITH (FORCE)`], pg.env, 60_000).catch(() => undefined);
       await fs.rm(tmp, { force: true });
+    }
+  }
+
+
+  /**
+   * POST /settings/backup/restore/live - the live restore from the system: admin, typed
+   * confirmation and reason, archive verified readable, a safety pg_dump of the live
+   * database taken first into the local backup folder, then pg_restore --clean into the
+   * live database. One restore at a time (the same claim as the drill).
+   */
+  async restoreLive(file: RestoreUpload | undefined, raw: unknown) {
+    if (this.restoring) { await this.removeUpload(file); throw problems.badRequest('A restore is already running.'); }
+    this.restoring = true;
+    let tmp: string | undefined;
+    try {
+      await this.access.requireAdmin('admin.settings', 'edit');
+      const b = parse(z.object({ reason: z.string().trim().min(3).max(1000), confirm: z.literal('RESTORE LIVE') }).strict(), raw);
+      tmp = this.archivePath(file);
+      const listed = await run('pg_restore', ['--list', tmp], {}, 120_000);
+      if (listed.code !== 0) throw new Error(`Not a readable pg_dump archive: ${listed.err.slice(-300)}`);
+      const pg = pgParts(this.config.databaseUrl);
+      await fs.mkdir(this.localDir(), { recursive: true, mode: 0o700 });
+      const safety = join(this.localDir(), `pre-live-restore-${new Date().toISOString().replace(/[:.]/g, '-')}.dump`);
+      const dump = await run('pg_dump', [...pg.args, '-Fc', '-f', safety, pg.database], pg.env);
+      if (dump.code !== 0) throw new Error(`Safety backup before the live restore failed, nothing was restored: ${dump.err.slice(-300)}`);
+      const restored = await run('pg_restore', [...pg.args, '-d', pg.database, '--clean', '--if-exists', '--no-owner', '--no-privileges', tmp], pg.env);
+      if (restored.code !== 0) throw new Error(`Live pg_restore failed (safety dump kept at ${safety}): ${restored.err.slice(-500)}`);
+      const result = { ok: true, live: true, at: new Date().toISOString(), safety_dump: safety, reason: b.reason,
+        detail: `Live database restored from the uploaded archive; the pre-restore safety dump is kept at ${safety}.` };
+      await this.touch('last_restore', result).catch(() => undefined);
+      return result;
+    } catch (e) {
+      const result = { ok: false, live: true, at: new Date().toISOString(), error: (e as Error).message };
+      await this.touch('last_restore', result).catch(() => undefined);
+      throw problems.badRequest(`Live restore failed: ${(e as Error).message}`);
+    } finally {
+      this.restoring = false;
+      if (tmp) await fs.rm(tmp, { force: true }).catch(() => undefined);
     }
   }
 

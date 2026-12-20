@@ -103,6 +103,13 @@ export const useRestoreTest = () =>
   useMutation<{ ok: boolean; detail: string; entries: number; scratch_database: { can_create: boolean; detail: string } }, ApiError, File>({
     mutationFn: (file) => api.post("/settings/backup/restore/test", { body: restoreForm(file, {}) }),
   });
+export const useRestoreLive = () => {
+  const qc = useQueryClient();
+  return useMutation<Record<string, unknown>, ApiError, { file: File; reason: string; confirm: string }>({
+    mutationFn: ({ file, reason, confirm }) => api.post("/settings/backup/restore/live", { body: restoreForm(file, { reason, confirm }) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["backup-activation"] }),
+  });
+};
 export const useRestoreRun = () => {
   const qc = useQueryClient();
   return useMutation<Record<string, unknown>, ApiError, { file: File; reason: string; confirm: string }>({

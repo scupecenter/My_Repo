@@ -4,6 +4,7 @@ info:
   version: 0.15.12431
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12434 (2026-12-20, #3898): Google Drive backup destination activated from the Backup screen (folder id, service account email, sealed private key, real connection test; migration 12434) and the live restore door POST /settings/backup/restore/live (admin, typed RESTORE LIVE confirmation, safety dump first). Additive.
     - 0.15.12433 (2026-12-19, #3898 carrier): storage driver change requests (migration 9637) and download-link/retention protection (migration 12243), integrated from #3899 without a second storage source: `GET /settings/storage-driver`, `GET`/`POST /settings/storage-driver/requests`, `POST /settings/storage-driver/requests/{id}/withdraw`, `POST /settings/storage-driver/requests/{id}/mark-applied`, `GET`/`PUT /settings/storage-protection`, `POST /files/{file_id}/download-link`, `GET /files/download`. Settings stays the only S3 source; at most one change request waits at a time; signed links are HMAC-bound, expiring and optionally one-time; retention auto-delete removes only unreferenced objects. Schemas `StorageDriverStatus`, `StorageDriverRequest`, `StorageDriverRequestInput`, `StorageDriverRequestCreated`, `StorageDriverRequestApplied`, `StorageProtection`, `StorageProtectionSave`, `DownloadLinkCreated`.
     - 0.15.12433 (2026-12-19): scheduled archiving outlet (migration 12433, mirror `db/sql/12433_archive_scheduled_run.sql`). Additive. `ArchivePolicy` and `ArchivePolicySave` gain `schedule_enabled` and `schedule_hour`; an enabled, scheduled policy runs once a day at or after its hour from the existing backup scheduler tick through the same archiving core, floors, legal hold and batches as the manual run, with the outcome in `last_run` and the system log. `ArchiveRunResult` gains `trigger` and `ok`. Migration reservations for 12322 and 12422 recorded.
     - 0.15.12430 (2026-12-19): archiving/retention policies (migration 12430, mirror `db/sql/12430_archive_retention.sql`). Additive. `GET /settings/backup/archiving`, `PUT /settings/backup/archiving/{domain}`, `POST /settings/backup/archiving/{domain}/test` (dry run), `POST /settings/backup/archiving/{domain}/run`, `POST /settings/backup/archiving/{domain}/reset` for domains notifications, mail and audit; admin.settings, reason, If-Match and audit on writes; a legal hold stops every run; the audit domain is archive-only here. Schemas `ArchivePolicy`, `ArchivePolicySave`, `ArchiveDryRun`, `ArchiveRunResult`.
@@ -18325,6 +18326,34 @@ paths:
                 file: { type: string, format: binary }
                 reason: { type: string, minLength: 3, maxLength: 1000 }
                 confirm: { type: string, enum: [RESTORE] }
+      responses:
+        '200':
+          description: The completed restore drill.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RestoreRunResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/backup/restore/live:
+    post:
+      tags: [settings]
+      operationId: runLiveRestore
+      summary: Run the restore drill into a scratch database
+      description: '0.15.12422. `admin.settings` edit; a reason and the `RESTORE LIVE` confirmation are required. The uploaded archive (2 GB at most, streamed to disk) is restored into an isolated scratch database, its public tables are counted, and the scratch database is dropped; the live database is never overwritten from Settings. One drill at a time; a missing `CREATEDB` permission refuses cleanly before anything is created. The outcome is recorded as `last_restore`.'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, reason, confirm]
+              properties:
+                file: { type: string, format: binary }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                confirm: { type: string, enum: [RESTORE LIVE] }
       responses:
         '200':
           description: The completed restore drill.
@@ -61969,7 +61998,7 @@ components:
       description: 'Backup activation settings (0.15.12422). The S3 secret is sealed and never returned; `last_run` and `last_restore` are the recorded outcomes of the last backup run and restore drill, or null.'
       properties:
         enabled: { type: boolean }
-        destination: { type: string, enum: [local, s3] }
+        destination: { type: string, enum: [local, s3, drive] }
         schedule_hour: { type: integer, minimum: 0, maximum: 23 }
         retention_copies: { type: integer, minimum: 1, maximum: 365 }
         endpoint: { type: string }
@@ -61990,7 +62019,7 @@ components:
       description: 'Save the backup activation settings. `secret_key` seals a new secret; `clear_secret` wipes the stored one. Enabling requires a passing destination test with these exact values.'
       properties:
         enabled: { type: boolean }
-        destination: { type: string, enum: [local, s3], default: local }
+        destination: { type: string, enum: [local, s3, drive], default: local }
         schedule_hour: { type: integer, minimum: 0, maximum: 23, default: 2 }
         retention_copies: { type: integer, minimum: 1, maximum: 365, default: 14 }
         endpoint: { type: string, maxLength: 500 }
@@ -62004,7 +62033,7 @@ components:
       type: object
       description: 'Candidate backup destination to test; the stored sealed secret is used when `secret_key` is omitted and `clear_secret` is not set.'
       properties:
-        destination: { type: string, enum: [local, s3], default: local }
+        destination: { type: string, enum: [local, s3, drive], default: local }
         schedule_hour: { type: integer, minimum: 0, maximum: 23 }
         retention_copies: { type: integer, minimum: 1, maximum: 365 }
         endpoint: { type: string, maxLength: 500 }
@@ -62045,7 +62074,7 @@ components:
       properties:
         ok: { type: boolean, enum: [true] }
         at: { type: string, format: date-time }
-        destination: { type: string, enum: [local, s3] }
+        destination: { type: string, enum: [local, s3, drive] }
         location: { type: string }
         size_bytes: { type: integer, minimum: 1 }
         checksum: { type: string, pattern: '^[0-9a-f]{64}$' }

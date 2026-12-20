@@ -17731,8 +17731,8 @@
     "rotate": "Rotate secret",
     "clear_secret": "Clear secret",
     "stop": "Stop",
-      "delete": "Delete connection",
-      "delete_confirm": "Delete the connection {{name}}? Its settings and sealed secret are removed and linked inbound sources are disabled. This cannot be undone.",
+    "delete": "Delete connection",
+    "delete_confirm": "Delete the connection {{name}}? Its settings and sealed secret are removed and linked inbound sources are disabled. This cannot be undone.",
     "connect": "Connect OAuth",
     "refresh": "Refresh token",
     "on": "On",
@@ -20731,5 +20731,11 @@
     "hub_open_finance": "Open Financial Hub",
     "hub_open_cars": "Open Car Hub",
     "hub_open_assignment": "Open Assignment Hub"
-  }
+  },
+  "backupSettings.act_drive": "Google Drive",
+  "backupSettings.drive_folder_id": "Drive folder id",
+  "backupSettings.drive_client_email": "Drive service account email",
+  "backupSettings.drive_private_key": "Service account private key (sealed, never shown)",
+  "backupSettings.restore_live": "Live restore into the actual database",
+  "backupSettings.restore_live_note": "The live restore overwrites the actual database after taking a safety dump of it; type RESTORE LIVE to confirm."
 }
