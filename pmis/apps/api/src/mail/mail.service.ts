@@ -194,7 +194,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
       return { outcome: 'logged', error: null, messageId: null };
     }
     try {
-      // Email templates (12414): the enabled template of this kind wraps the composed subject and body
+      // Email templates (12418): the enabled template of this kind wraps the composed subject and body
       // ({{subject}}, {{body}}, {{kind}}, {{app_url}}); the seeded default is exactly {{subject}} / {{body}},
       // so nothing changes until an admin edits a template in Settings. A lookup failure never blocks mail.
       let subject = m.subject;
@@ -261,7 +261,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   transport() { return getTransport(this.db, 'smtp'); }
   saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'smtp', raw); }
 
-  /** Email templates (migration 12414): one per mail kind, edited in Settings; admin.settings, reason, audited in the database. */
+  /** Email templates (migration 12418): one per mail kind, edited in Settings; admin.settings, reason, audited in the database. */
   async templates() {
     const r = await this.db.tx.$queryRaw<{ j: { items: unknown[] } }[]>(Prisma.sql`SELECT admin_mail_templates() AS j`);
     return { ...r[0]!.j, placeholders: ['subject', 'body', 'kind', 'app_url'] };

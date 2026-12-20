@@ -12944,7 +12944,7 @@ export interface paths {
         };
         /**
          * the email templates, one per mail kind (migration 12414)
-         * @description 0.15.12414. admin.settings. Every seeded kind with its wrapper template, plus the placeholder names. The seeded default is exactly the composed subject and body, so mail is unchanged until an admin edits one in Settings.
+         * @description 0.15.12418. admin.settings. Every seeded kind with its wrapper template, plus the placeholder names. The seeded default is exactly the composed subject and body, so mail is unchanged until an admin edits one in Settings.
          */
         get: operations["listMailTemplates"];
         put?: never;
@@ -12965,7 +12965,7 @@ export interface paths {
         get?: never;
         /**
          * Save one email template (admin.settings, reason, audited)
-         * @description 0.15.12414. The template wraps the composed subject and body at send time. The body template must keep the body placeholder, so a secret link inside the composed body is never edited away; an unknown placeholder answers 422 and nothing is saved. A disabled template never suppresses mail: the mail goes as composed. The body carries the version last read (412 precondition_failed when it moved).
+         * @description 0.15.12418. The template wraps the composed subject and body at send time. The body template must keep the body placeholder, so a secret link inside the composed body is never edited away; an unknown placeholder answers 422 and nothing is saved. A disabled template never suppresses mail: the mail goes as composed. The body carries the version last read (412 precondition_failed when it moved).
          */
         put: operations["saveMailTemplate"];
         post?: never;
@@ -12986,7 +12986,7 @@ export interface paths {
         put?: never;
         /**
          * Restore one email template to its seeded default (admin.settings, reason, audited)
-         * @description 0.15.12414. Reset re-enables the template and restores the seeded wrapper, which is exactly the composed subject and body. The body carries a reason and the version last read (412 precondition_failed when it moved).
+         * @description 0.15.12418. Reset re-enables the template and restores the seeded wrapper, which is exactly the composed subject and body. The body carries a reason and the version last read (412 precondition_failed when it moved).
          */
         post: operations["resetMailTemplate"];
         delete?: never;

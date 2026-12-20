@@ -1,4 +1,4 @@
-# Email templates (12414)
+# Email templates (12418)
 
 Settings > Alerts > Mail now holds one editable template per mail kind. A template wraps the subject
 and body the system composed (`{{subject}}`, `{{body}}`, `{{kind}}`, `{{app_url}}`), with a live

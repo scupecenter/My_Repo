@@ -525,7 +525,7 @@ describe('the typed record context (0.15.4285, links and relations gap 27)', () 
   });
 });
 
-describe('email templates (12414)', () => {
+describe('email templates (12418)', () => {
   it('lists the seeded templates, applies an edited one at send time, refuses dropping {{body}}, and resets', async () => {
     const { api } = await adminApi(app, db);
     const list = await api.call('get', '/admin/mail/templates');

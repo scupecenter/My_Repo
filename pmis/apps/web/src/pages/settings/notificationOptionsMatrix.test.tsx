@@ -109,7 +109,7 @@ describe('Settings > Alerts > Web push: the complete VAPID settings', () => {
   });
 });
 
-describe('Settings > Alerts > Mail: email templates (12414)', () => {
+describe('Settings > Alerts > Mail: email templates (12418)', () => {
   it('lists a template per kind, previews the wrap, saves an edit and restores the default', async () => {
     await signIn('pm');
     mail();

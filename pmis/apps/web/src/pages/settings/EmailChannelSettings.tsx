@@ -195,7 +195,7 @@ export function EmailChannelSettings() {
 }
 
 /**
- * Email templates (migration 12414): one per mail kind. A template wraps the subject and body the
+ * Email templates (migration 12418): one per mail kind. A template wraps the subject and body the
  * system composed — {{subject}}, {{body}}, {{kind}}, {{app_url}} — and the default is exactly
  * {{subject}} / {{body}}, so mail is unchanged until an admin edits a template here. The body
  * template must keep {{body}} so a secret link in the composed mail is never edited away.

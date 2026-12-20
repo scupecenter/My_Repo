@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** Email templates (migration 12414): one per mail kind, edited in Settings > Alerts > Mail.
+/** Email templates (migration 12418): one per mail kind, edited in Settings > Alerts > Mail.
  * A template wraps the composed subject/body: {{subject}}, {{body}}, {{kind}}, {{app_url}}.
  * The seeded default is exactly {{subject}} / {{body}}, so mail is unchanged until an admin edits one. */
 export interface MailTemplate {
