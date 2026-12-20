@@ -43,14 +43,14 @@ export function StructurePolicyCard() {
         <label className="flex items-center justify-between gap-2 text-sm" htmlFor="structp-who_approves">{t('structp.who_approves')}{sel('who_approves', ['admins', 'fields_editors'])}</label>
         <label className="flex items-center justify-between gap-2 text-sm" htmlFor="structp-two_person">{t('structp.two_person')}{sel('two_person', ['risky_only', 'always'])}</label>
         <label className="flex items-center justify-between gap-2 text-sm" htmlFor="structp-max">{t('structp.max_items')}
-          <input id="structp-max" className="input w-24" type="number" min={1} max={500} dir="ltr" data-testid="structp-max" value={String(v.max_items)} disabled={!cur.can_edit} aria-invalid={invalid}
+          <input id="structp-max" className="input w-24" type="number" min={1} max={500} dir="ltr" data-testid="structp-max" value={String(v.max_items)} disabled={!cur.can_edit} aria-invalid={invalid} aria-describedby={invalid ? 'structp-max-error' : undefined}
             onChange={(e) => setD({ ...d, max_items: Number(e.target.value) })} />
         </label>
         <SwitchRow label={t('structp.notify_approvers')} checked={v.notify_approvers} disabled={!cur.can_edit} testid="structp-notify_approvers" onChange={(on) => setD({ ...d, notify_approvers: on })} />
         <SwitchRow label={t('structp.notify_proposer')} checked={v.notify_proposer} disabled={!cur.can_edit} testid="structp-notify_proposer" onChange={(on) => setD({ ...d, notify_proposer: on })} />
       </div>
       <p className="text-xs text-mute">{t('structp.always_note')}</p>
-      {invalid && <p role="alert" className="text-sm text-lateInk">{t('importsSettings.range', { min: 1, max: 500 })}</p>}
+      {invalid && <p role="alert" id="structp-max-error" className="text-sm text-lateInk">{t('importsSettings.range', { min: 1, max: 500 })}</p>}
       {cur.can_edit
         ? <button type="button" className="btn btn-accent" data-testid="structp-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid="structp-readonly">{t('structp.readonly')}</p>}
