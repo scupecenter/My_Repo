@@ -295,12 +295,18 @@ const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forb
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
+type SvItem = { group: string; key: string; kind: 'int' | 'int_list' | 'bool' | 'text_list'; min?: number; max?: number; min_items?: number; max_items?: number; pattern?: string; default: number | boolean | (number | string)[] };
 type SvItem = { group: string; key: string; kind: 'int' | 'int_list' | 'bool' | 'enum'; min?: number; max?: number; min_items?: number; max_items?: number; values?: string[]; default: number | number[] | boolean | string };
 const SV_CATALOGUE: SvItem[] = [
   { group: 'timing', key: 'invitations.expiry_hours', kind: 'int', min: 1, max: 720, default: 72 },
   { group: 'timing', key: 'drafts.retention_days', kind: 'int', min: 1, max: 365, default: 30 },
   { group: 'timing', key: 'dashboard.snapshot_catchup_days', kind: 'int', min: 1, max: 31, default: 7 },
   { group: 'timing', key: 'mail.retry_minutes', kind: 'int_list', min: 1, max: 1440, min_items: 1, max_items: 10, default: [1, 5, 15, 60, 240] },
+  { group: 'calc', key: 'calc.baseline_include_d1', kind: 'bool', default: true },
+  { group: 'calc', key: 'calc.rfi_not_before_gate', kind: 'bool', default: true },
+  { group: 'calc', key: 'calc.milestone_ge_gate', kind: 'text_list', pattern: '^MS([1-9]|[1-9][0-9])$', min_items: 0, max_items: 40, default: [] },
+  { group: 'calc', key: 'calc.milestone_manual', kind: 'text_list', pattern: '^MS([1-9]|[1-9][0-9])$', min_items: 0, max_items: 40, default: ['MS4'] },
+  { group: 'calc', key: 'calc.gate_lock_exempt_tasks', kind: 'text_list', pattern: '^[A-Z][A-Z0-9]{0,9}[*]?$', min_items: 0, max_items: 40, default: ['C1', 'C2', 'C3', 'C4', 'D1', 'B14', 'B15', 'D18', 'E2', 'E3'] },
   { group: 'knowledge', key: 'knowledge.page_size', kind: 'int', min: 5, max: 50, default: 20 },
   { group: 'knowledge', key: 'knowledge.only_approved', kind: 'bool', default: true },
   { group: 'backup', key: 'backup.drive_upload_enabled', kind: 'bool', default: false },
@@ -4070,6 +4076,16 @@ export const settingsHandlers = [
     const b = (await request.json()) as { import?: Record<string, unknown>; export?: Record<string, unknown>; templates?: Record<string, unknown>; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    for (const [k, v] of Object.entries(b.values ?? {})) {
+      const it = SV_CATALOGUE.find((c) => c.group === grp && c.key === k);
+      if (!it) { errs.push({ path: `/values/${k}`, code: 'unknown_key' }); continue; }
+      const ok = (n: unknown) => Number.isInteger(n) && (n as number) >= (it.min ?? 0) && (n as number) <= (it.max ?? 0);
+      const re = new RegExp(it.pattern ?? '.*');
+      const good = it.kind === 'int' ? ok(v) : it.kind === 'bool' ? typeof v === 'boolean'
+        : it.kind === 'text_list' ? Array.isArray(v) && v.length <= (it.max_items ?? 0) && v.every((c) => typeof c === 'string' && re.test(c)) && new Set(v).size === v.length
+        : Array.isArray(v) && v.length >= (it.min_items ?? 1) && v.length <= (it.max_items ?? 1) && v.every(ok);
+      if (!good) errs.push({ path: `/values/${k}`, code: 'invalid' });
+    }
     const bool = (path: string, v: unknown) => { if (typeof v !== 'boolean') errs.push({ path, code: 'invalid' }); };
     const int = (path: string, v: unknown, min: number, max: number) => { if (!Number.isInteger(v) || (v as number) < min || (v as number) > max) errs.push({ path, code: 'invalid' }); };
     bool('/import/enabled', b.import?.enabled); bool('/import/inbox_enabled', b.import?.inbox_enabled); int('/import/paste_max_rows', b.import?.paste_max_rows, 1, 50000);
