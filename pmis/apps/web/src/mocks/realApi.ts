@@ -2776,8 +2776,23 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/daily-plans/:date/regions/:region_id/generate-requests'],
   ['post', '/daily-plans/:date/regions/:region_id/sites/:site_id/needs'],
   ['post', '/pmo-requests/:id/transition'],
-  ['put', '/settings/pmo-cycle'],
-] as const;
+  ['put', '/settings/pmo-cycle'],  // Migrations 10285-10286 + 12413 (C1-8): PMO dashboard templates, defaults, cross-filter, prefs and hub tabs.
+  ['get', '/pmo/dashboards/hubs'],
+  ['get', '/pmo/dashboards/hubs/settings'],
+  ['put', '/pmo/dashboards/hubs/settings'],
+  ['get', '/pmo/dashboards/templates'],
+  ['put', '/pmo/dashboards/templates'],
+  ['get', '/pmo/dashboards/templates/:key/preview'],
+  ['get', '/pmo/dashboards'],
+  ['post', '/pmo/dashboards/from-template'],
+  ['get', '/pmo/dashboards/mine'],
+  ['get', '/pmo/dashboards/defaults'],
+  ['put', '/pmo/dashboards/defaults'],
+  ['get', '/pmo/dashboards/cross-filter'],
+  ['put', '/pmo/dashboards/cross-filter'],
+  ['get', '/pmo/dashboards/prefs'],
+  ['put', '/pmo/dashboards/prefs'],
+  ['get', '/pmo/dashboards/:key'],] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
 const NOT_AN_ID = new Set(['deleted', 'picker']); // picker has its own line above
