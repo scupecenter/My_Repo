@@ -214,7 +214,7 @@ export interface SsoSettings extends SsoSettingsCommon {
   ldap_ca_certificate_expires_at?: string | null;
   callback_paths: { oidc: string; saml_acs: string; saml_metadata: string; saml_login?: string; scim_users: string; scim_groups: string; ldap_login?: string; oidc_logout?: string; saml_slo?: string; saml_logout?: string };
   scim: { enabled: boolean; has_token: boolean };
-  redirect_uris: { oidc_callback: string; saml_acs: string; saml_metadata: string; scim_users: string; scim_groups: string; oidc_logout?: string; saml_slo?: string } | null;
+  redirect_uris: { oidc_callback: string; saml_acs: string; saml_metadata: string; scim_users: string; scim_groups: string; oidc_logout?: string; oidc_post_logout?: string; saml_slo?: string } | null;
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
   is_set: boolean;
