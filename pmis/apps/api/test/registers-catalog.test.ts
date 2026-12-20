@@ -186,8 +186,9 @@ const SPECS: Spec[] = [
     module: "risks",
     global: true,
     fieldsInclude: ["risk_id", "risk_statement", "probability", "impact"],
-    data: () => ({
+    data: (t) => ({
       ...PMO_LINKAGE_RISKS_CHANGE,
+      responsible_user: t.entry.user.id,
       risk_id: `RSK-${U}`,
       risk_statement: "Late fiber",
       category: "Schedule",
@@ -204,8 +205,9 @@ const SPECS: Spec[] = [
     key: "change_control",
     module: "change_control",
     fieldsInclude: ["change_id", "change_type", "old_value", "approval_date"],
-    data: () => ({
+    data: (t) => ({
       ...PMO_LINKAGE_RISKS_CHANGE,
+      responsible_user: t.entry.user.id,
       change_id: `CHG-${U}`,
       change_type: "Suspension",
       request_date: "2026-01-06",
@@ -566,6 +568,7 @@ describe("rules of the spec", () => {
       site_id: t.site.id,
       data: {
         ...PMO_LINKAGE_RISKS_CHANGE,
+        responsible_user: t.entry.user.id,
         change_id: `CHG-S-${U}`,
         change_type: "Suspension",
         request_date: "2026-01-06",
@@ -586,7 +589,7 @@ describe("rules of the spec", () => {
     });
     const resume = await t.entry.api.call("post", recPath("change_control"), {
       site_id: t.site.id,
-      data: { ...PMO_LINKAGE_RISKS_CHANGE, change_id: `CHG-R-${U}`, change_type: "Resumption" },
+      data: { ...PMO_LINKAGE_RISKS_CHANGE, responsible_user: t.entry.user.id, change_id: `CHG-R-${U}`, change_type: "Resumption" },
     });
     expect(
       (
@@ -601,7 +604,7 @@ describe("rules of the spec", () => {
     ).toMatchObject({ code: "no_suspension" });
     const scope = await t.entry.api.call("post", recPath("change_control"), {
       site_id: t.site.id,
-      data: { ...PMO_LINKAGE_RISKS_CHANGE, change_id: `CHG-X-${U}`, change_type: "Scope Change" },
+      data: { ...PMO_LINKAGE_RISKS_CHANGE, responsible_user: t.entry.user.id, change_id: `CHG-X-${U}`, change_type: "Scope Change" },
     });
     const errs = (
       await post(
@@ -816,6 +819,7 @@ describe("rules of the spec", () => {
     const rk = await r.entry.api.call("post", recPath("risks"), {
       data: {
         ...PMO_LINKAGE_RISKS_CHANGE,
+        responsible_user: r.entry.user.id,
         risk_id: `RSK-X-${U}`,
         risk_statement: "s",
         probability: 7,
