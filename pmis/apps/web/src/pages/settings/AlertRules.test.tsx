@@ -40,7 +40,8 @@ describe('Settings, alert rules', () => {
     await u.click(await screen.findByTestId('ar-new'));
     await u.type(screen.getByTestId('ar-code'), 'idle-issues');
     await u.selectOptions(screen.getByTestId('ar-kind'), 'record_idle');
-    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    await u.click(screen.getByTestId('ar-register'));
+    await u.click(await screen.findByTestId('ar-register-opt-issues'));
     await u.type(screen.getByTestId('ar-state'), 'open');
     await u.clear(screen.getByTestId('ar-days'));
     await u.type(screen.getByTestId('ar-days'), '30');
@@ -64,7 +65,8 @@ describe('Settings, alert rules', () => {
     await u.type(screen.getByTestId('ar-code'), 'sla-breach-high');
     await u.selectOptions(screen.getByTestId('ar-kind'), 'kpi_threshold');
     expect(screen.getByTestId('ar-save')).toBeDisabled();
-    await u.selectOptions(screen.getByTestId('ar-kpi'), 'sla_breach');
+    await u.click(screen.getByTestId('ar-kpi'));
+    await u.click(await screen.findByTestId('ar-kpi-opt-sla_breach'));
     await u.selectOptions(screen.getByTestId('ar-op'), 'above');
     await u.type(screen.getByTestId('ar-value'), '8');
     await u.type(screen.getByTestId('ar-title_en'), 'SLA breaches above {{threshold}}');
@@ -113,10 +115,12 @@ describe('Settings, alert rules', () => {
     await u.click(await screen.findByTestId('ar-new'));
     await u.selectOptions(screen.getByTestId('ar-kind'), 'date_approaching');
     expect(screen.getByTestId('ar-date-field')).toBeInTheDocument();
-    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
-    expect(screen.getByRole('option', { name: 'Target Date' })).toBeInTheDocument();
+    await u.click(screen.getByTestId('ar-register'));
+    await u.click(await screen.findByTestId('ar-register-opt-issues'));
+    await u.click(screen.getByTestId('ar-date-field'));
+    expect(await screen.findByRole('option', { name: 'Target Date' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Review Date' })).toBeNull();
-    await u.selectOptions(screen.getByTestId('ar-date-field'), 'target_date');
+    await u.click(await screen.findByTestId('ar-date-field-opt-target_date'));
     expect(screen.getByTestId('ar-days')).toBeInTheDocument();
   });
 
@@ -128,7 +132,8 @@ describe('Settings, alert rules', () => {
     await u.selectOptions(screen.getByTestId('ar-kind'), 'link_orphans');
     expect(screen.getByTestId('ar-min-rows')).toHaveValue(1);
     expect(screen.queryByTestId('ar-field-code')).toBeNull();
-    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    await u.click(screen.getByTestId('ar-register'));
+    await u.click(await screen.findByTestId('ar-register-opt-issues'));
     expect(screen.getByTestId('ar-field-code')).toBeInTheDocument();
   });
 
@@ -139,7 +144,8 @@ describe('Settings, alert rules', () => {
     await u.click(await screen.findByTestId('ar-new'));
     await u.selectOptions(screen.getByTestId('ar-kind'), 'link_empty');
     expect(screen.getByTestId('ar-min-rows')).toHaveValue(1);
-    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    await u.click(screen.getByTestId('ar-register'));
+    await u.click(await screen.findByTestId('ar-register-opt-issues'));
     expect(screen.getByTestId('ar-field-code')).toBeInTheDocument();
   });
 
@@ -150,7 +156,8 @@ describe('Settings, alert rules', () => {
     await u.click(await screen.findByTestId('ar-new'));
     await u.selectOptions(screen.getByTestId('ar-kind'), 'link_conflict');
     expect(screen.getByTestId('ar-min-rows')).toHaveValue(1);
-    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    await u.click(screen.getByTestId('ar-register'));
+    await u.click(await screen.findByTestId('ar-register-opt-issues'));
     expect(screen.getByTestId('ar-field-code')).toBeInTheDocument();
   });
 
@@ -162,7 +169,8 @@ describe('Settings, alert rules', () => {
     await u.selectOptions(screen.getByTestId('ar-kind'), 'dlp_ending');
     expect(screen.getByTestId('ar-days')).toHaveValue(30);
     await u.selectOptions(screen.getByTestId('ar-kind'), 'result_failed');
-    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    await u.click(screen.getByTestId('ar-register'));
+    await u.click(await screen.findByTestId('ar-register-opt-issues'));
     expect(screen.getByTestId('ar-fail-values')).toBeInTheDocument();
     expect(screen.getByTestId('ar-snag-field')).toBeInTheDocument();
     // automatic snag: off by default, its fields appear only when switched on, and the type and severity are then required
