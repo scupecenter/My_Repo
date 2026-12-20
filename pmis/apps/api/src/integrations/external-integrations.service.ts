@@ -522,8 +522,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           body: JSON.stringify({
             subject: env.subject, document_ref: env.document_ref, signers: env.signers,
             record_register: env.record_register, record_id: env.record_id,
-          }));
-        const body = res.json;
+          }),
+          signal: AbortSignal.timeout(10_000),
+          redirect: 'error',
+        });
+        const body = (await res.json().catch(() => ({}))) as Json;
         if (!res.ok) error = `provider answered ${res.status}`;
         else externalId = typeof body.id === 'string' ? body.id : typeof body.envelope_id === 'string' ? body.envelope_id : null;
         if (!error && !externalId) error = 'provider returned no envelope id';
@@ -581,7 +584,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
               system, entity_type: ev.entity_type, local_id: ev.local_id,
               external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
               ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
-            }));
+            }),
+            signal: AbortSignal.timeout(10_000),
+            redirect: 'error',
+          });
           if (!res.ok) error = `provider answered ${res.status}`;
         } catch {
           error = 'provider request failed';
