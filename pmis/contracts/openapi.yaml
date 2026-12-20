@@ -1,9 +1,14 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12417
+  version: 0.15.12433
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12434 (2026-12-20, #3898): Google Drive backup destination activated from the Backup screen (folder id, service account email, sealed private key, real connection test; migration 12434) and the live restore door POST /settings/backup/restore/live (admin, typed RESTORE LIVE confirmation, safety dump first). Additive.
+    - 0.15.12433 (2026-12-19, #3898 carrier): storage driver change requests (migration 9637) and download-link/retention protection (migration 12243), integrated from #3899 without a second storage source: `GET /settings/storage-driver`, `GET`/`POST /settings/storage-driver/requests`, `POST /settings/storage-driver/requests/{id}/withdraw`, `POST /settings/storage-driver/requests/{id}/mark-applied`, `GET`/`PUT /settings/storage-protection`, `POST /files/{file_id}/download-link`, `GET /files/download`. Settings stays the only S3 source; at most one change request waits at a time; signed links are HMAC-bound, expiring and optionally one-time; retention auto-delete removes only unreferenced objects. Schemas `StorageDriverStatus`, `StorageDriverRequest`, `StorageDriverRequestInput`, `StorageDriverRequestCreated`, `StorageDriverRequestApplied`, `StorageProtection`, `StorageProtectionSave`, `DownloadLinkCreated`.
+    - 0.15.12433 (2026-12-19): scheduled archiving outlet (migration 12433, mirror `db/sql/12433_archive_scheduled_run.sql`). Additive. `ArchivePolicy` and `ArchivePolicySave` gain `schedule_enabled` and `schedule_hour`; an enabled, scheduled policy runs once a day at or after its hour from the existing backup scheduler tick through the same archiving core, floors, legal hold and batches as the manual run, with the outcome in `last_run` and the system log. `ArchiveRunResult` gains `trigger` and `ok`. Migration reservations for 12322 and 12422 recorded.
+    - 0.15.12430 (2026-12-19): archiving/retention policies (migration 12430, mirror `db/sql/12430_archive_retention.sql`). Additive. `GET /settings/backup/archiving`, `PUT /settings/backup/archiving/{domain}`, `POST /settings/backup/archiving/{domain}/test` (dry run), `POST /settings/backup/archiving/{domain}/run`, `POST /settings/backup/archiving/{domain}/reset` for domains notifications, mail and audit; admin.settings, reason, If-Match and audit on writes; a legal hold stops every run; the audit domain is archive-only here. Schemas `ArchivePolicy`, `ArchivePolicySave`, `ArchiveDryRun`, `ArchiveRunResult`.
+    - 0.15.12422 (2026-12-19): backup/storage activation contract (migrations 12322 storage S3 settings and 12422 backup activation, mirrors `db/sql/12322_storage_s3_settings.sql` and `db/sql/12422_backup_activation.sql`). Additive. The ten Settings routes are now in the contract: `GET /settings/backup`, `GET`/`PUT /settings/backup/activation`, `POST /settings/backup/activation/test`, `POST /settings/backup/activation/run`, `POST /settings/backup/restore/test`, `POST /settings/backup/restore/run`, `GET`/`PUT /settings/storage`, `POST /settings/storage/test`, with schemas `BackupSettings`, `BackupActivation`, `BackupActivationSave`, `BackupActivationTest`, `BackupConnectionTest`, `ScratchDatabaseCapability`, `BackupRunResult`, `RestoreTestResult`, `RestoreRunResult`, `StorageSettings`, `StorageSettingsSave`, `StorageSettingsTest`, `ConnectionTestResult`, `ReasonInput`, `BackupJobRun` and `SettingsActor`. Secrets are sealed and write-only, never returned. `BackupSettings.base.last_success` is the one unified last-successful-backup source (`backup_last_success()`: the newest of the server scripts' backup and a successful Settings activation backup, named by `source`), shared with the sales-readiness status and the `backup_missing` alert; the data-reset precondition stays on the server-scripts row alone. The backup/restore tests report the scratch-database capability (`CREATEDB`, granted by the installer) read-only, and the restore drill restores into an isolated scratch database that is counted and dropped, never the live database.
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
     - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
     - 0.15.99986 (2026-12-20): Microsoft Teams Graph completion (migration 99986, mirror db/sql/99986_teams_graph_complete.sql). Additive, off by default, admin-activated. Config gains graph_enabled, tenant_id, client_id, organizer_upn, team_id, channel_id, cloud (global/us_gov/china), timezone and the auto-create/sync/post/record/lobby switches; the secret envelope gains client_secret (sealed by the Connect framework vault 9991, never returned). OAuth client-credentials; POST /settings/integrations/external/teams/test-connection (recorded), POST .../teams/dispatch, GET .../teams/meetings/{id}, POST .../teams/meetings/{id}/create|update|cancel|sync (idempotent link, invitees from participants, recording/transcript/attendance sync). Decision and meeting triggers queue Teams events and write the general integration outbox. Tables teams_meeting_links, teams_connection_tests; guarded, RLS definer-only, data-reset KEEP.
@@ -18418,6 +18423,520 @@ paths:
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/Setting' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/backup:
+    get:
+      tags: [settings]
+      operationId: getBackupSettings
+      summary: Read the backup status
+      description: '0.15.12422. System Admin or an all-regions delegate of `admin.settings` (view). The base-backup schedule, retention and objectives are infra-only constants; `last_success` is the one unified source (`backup_last_success()`, migration 12422: the newest of the server scripts'' backup and a successful Settings activation backup, named by `source`), the same source the sales-readiness status and the `backup_missing` alert read. The Drive copy state and its server provisioning checklist name environment variables only, never values. ETag carries the version.'
+      responses:
+        '200':
+          description: The backup status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/backup/activation:
+    get:
+      tags: [settings]
+      operationId: getBackupActivation
+      summary: Read the backup activation settings
+      description: '0.15.12422. `admin.settings` view. Destination (local disk or S3/MinIO), daily hour, retention and the last run/restore records; the S3 secret is sealed in the database and never returned (`has_secret` only). ETag carries the version.'
+      responses:
+        '200':
+          description: The activation settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupActivation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setBackupActivation
+      summary: Change the backup activation settings
+      description: '0.15.12422. `admin.settings` edit; a reason and If-Match are required; audited `backup_activation_update` (the audit row never carries the secret). Enabling requires a passing destination test with the exact values being saved. `secret_key` seals a new secret, `clear_secret` wipes it; enabling false disables the schedule.'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BackupActivationSave' }
+      responses:
+        '200':
+          description: The new activation settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupActivation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/backup/activation/test:
+    post:
+      tags: [settings]
+      operationId: testBackupActivation
+      summary: Test the backup destination
+      description: '0.15.12422. `admin.settings` edit. A real round trip to the candidate destination (local folder or S3/MinIO, with the stored sealed secret when none is typed), the `pg_dump` tool check, and the read-only scratch-database capability (`CREATEDB`) the restore drill needs. Nothing is saved.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BackupActivationTest' }
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupConnectionTest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/backup/activation/run:
+    post:
+      tags: [settings]
+      operationId: runBackupActivation
+      summary: Run a backup now
+      description: '0.15.12422. `admin.settings` edit; a reason is required. A real `pg_dump` custom-format backup to the activated destination, SHA-256 checksummed, retention-pruned to this system''s own objects only, recorded as `last_run` (success and failure alike). Refused while activation is off or a backup is already running.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: The completed backup run.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupRunResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/backup/restore/test:
+    post:
+      tags: [settings]
+      operationId: testRestoreArchive
+      summary: Verify an uploaded backup archive
+      description: '0.15.12422. `admin.settings` edit. Multipart `file` (a `pg_dump` custom-format archive, 2 GB at most, streamed to a private temporary file and always deleted): verified readable with `pg_restore --list`, and the scratch-database capability a drill would need is reported read-only. Nothing is restored.'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: The archive verification result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RestoreTestResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/backup/restore/run:
+    post:
+      tags: [settings]
+      operationId: runRestoreDrill
+      summary: Run the restore drill into a scratch database
+      description: '0.15.12422. `admin.settings` edit; a reason and the `RESTORE` confirmation are required. The uploaded archive (2 GB at most, streamed to disk) is restored into an isolated scratch database, its public tables are counted, and the scratch database is dropped; the live database is never overwritten from Settings. One drill at a time; a missing `CREATEDB` permission refuses cleanly before anything is created. The outcome is recorded as `last_restore`.'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, reason, confirm]
+              properties:
+                file: { type: string, format: binary }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                confirm: { type: string, enum: [RESTORE] }
+      responses:
+        '200':
+          description: The completed restore drill.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RestoreRunResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/backup/restore/live:
+    post:
+      tags: [settings]
+      operationId: runLiveRestore
+      summary: Run the restore drill into a scratch database
+      description: '0.15.12422. `admin.settings` edit; a reason and the `RESTORE LIVE` confirmation are required. The uploaded archive (2 GB at most, streamed to disk) is restored into an isolated scratch database, its public tables are counted, and the scratch database is dropped; the live database is never overwritten from Settings. One drill at a time; a missing `CREATEDB` permission refuses cleanly before anything is created. The outcome is recorded as `last_restore`.'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, reason, confirm]
+              properties:
+                file: { type: string, format: binary }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                confirm: { type: string, enum: [RESTORE LIVE] }
+      responses:
+        '200':
+          description: The completed restore drill.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RestoreRunResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/backup/archiving:
+    get:
+      tags: [settings]
+      operationId: getArchivePolicies
+      summary: Read the archiving and retention policies
+      description: '0.15.12431. `admin.settings` view. One policy per domain (notifications, mail, audit), disabled by default; `schedule_enabled` and `schedule_hour` carry the daily scheduled run.'
+      responses:
+        '200':
+          description: The archiving policies.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ArchivePolicy' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/backup/archiving/{domain}:
+    put:
+      tags: [settings]
+      operationId: setArchivePolicy
+      summary: Change one archiving policy
+      description: '0.15.12431. `admin.settings` edit; a reason and If-Match are required; audited `archive_policy_save`. Retention floors: notifications 30, mail 7, audit 365 days. `schedule_enabled` with `schedule_hour` makes the system run the policy once a day at or after that hour.'
+      parameters:
+        - { name: domain, in: path, required: true, schema: { type: string, enum: [notifications, mail, audit] } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ArchivePolicySave' }
+      responses:
+        '200':
+          description: The new policy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArchivePolicy' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/backup/archiving/{domain}/test:
+    post:
+      tags: [settings]
+      operationId: testArchivePolicy
+      summary: Dry-run one archiving policy
+      description: '0.15.12430. `admin.settings` edit. Counts the rows due under the saved policy; nothing is changed.'
+      parameters:
+        - { name: domain, in: path, required: true, schema: { type: string, enum: [notifications, mail, audit] } }
+      responses:
+        '200':
+          description: The dry-run result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArchiveDryRun' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /settings/backup/archiving/{domain}/run:
+    post:
+      tags: [settings]
+      operationId: runArchivePolicy
+      summary: Run one archiving policy now
+      description: '0.15.12430. `admin.settings` edit; a reason is required. Archives first when the policy says so, then deletes read notifications or terminal mail (at most 5000 rows); the audit domain copies into the audit archive only. A legal hold or a disabled policy refuses.'
+      parameters:
+        - { name: domain, in: path, required: true, schema: { type: string, enum: [notifications, mail, audit] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: The completed archiving run.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArchiveRunResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/backup/archiving/{domain}/reset:
+    post:
+      tags: [settings]
+      operationId: resetArchivePolicy
+      summary: Reset one archiving policy to its disabled default
+      description: '0.15.12430. `admin.settings` edit; a reason and If-Match are required; audited `archive_policy_reset`.'
+      parameters:
+        - { name: domain, in: path, required: true, schema: { type: string, enum: [notifications, mail, audit] } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: The reset policy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArchivePolicy' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/storage:
+    get:
+      tags: [settings]
+      operationId: getStorageSettings
+      summary: Read the file-storage settings
+      description: '0.15.12322. `admin.settings` view. The S3-compatible storage entered in Settings (migration 12322), the effective driver and its source (settings or local); Settings is the only S3 source and the server environment never activates it; the secret key is sealed and never returned (`has_secret` only). ETag carries the version.'
+      responses:
+        '200':
+          description: The storage settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setStorageSettings
+      summary: Change the file-storage settings
+      description: '0.15.12322. `admin.settings` edit; a reason and If-Match are required; audited in the database door. Enabling requires a passing connection test with the exact values being saved; the runtime switches without a restart and existing objects stay readable across the switch. `secret_key` seals a new secret, `clear_secret` wipes it.'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StorageSettingsSave' }
+      responses:
+        '200':
+          description: The new storage settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageSettings' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/storage/test:
+    post:
+      tags: [settings]
+      operationId: testStorageSettings
+      summary: Test the storage connection
+      description: '0.15.12322. `admin.settings` edit. One real round trip to the candidate bucket (head, write a probe object, read it back, delete it), with the stored sealed secret when none is typed. Nothing is saved.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StorageSettingsTest' }
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectionTestResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/storage-driver:
+    get:
+      tags: [settings]
+      operationId: getStorageDriver
+      summary: Read the effective file-storage driver
+      description: '0.15.9637 on #3898. `admin.settings` view. The effective driver from Settings (migration 12322 is the only S3 source; local disk while S3 is off), its variant, endpoint, bucket, region, local directory and key status (set or not set, never values). Read-only; the driver is switched in Settings > Data > Storage, never here.'
+      responses:
+        '200':
+          description: The effective storage driver.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageDriverStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/storage-driver/requests:
+    get:
+      tags: [settings]
+      operationId: listStorageDriverRequests
+      summary: List storage driver change requests
+      description: '0.15.9637. `admin.settings` view. Newest first; `status` filters pending, applied, withdrawn or all.'
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [pending, applied, withdrawn, all] } }
+      responses:
+        '200':
+          description: The change requests.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/StorageDriverRequest' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [settings]
+      operationId: createStorageDriverRequest
+      summary: File a storage driver change request
+      description: '0.15.9637. `admin.settings` view, step-up and a reason; audited `storage_driver_requested`. The target is validated in the API and again in the database door (an S3 target needs endpoint and bucket, both or neither; a local target takes no S3 fields; no keys are ever accepted). At most one request waits at a time: a second pending request is refused 422. Filing a request changes nothing by itself.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StorageDriverRequestInput' }
+      responses:
+        '201':
+          description: The filed request id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageDriverRequestCreated' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/storage-driver/requests/{id}/withdraw:
+    post:
+      tags: [settings]
+      operationId: withdrawStorageDriverRequest
+      summary: Withdraw a pending storage driver change request
+      description: '0.15.9637. The requester or a System Admin, step-up; audited `storage_driver_withdrawn`. Only a pending request can be withdrawn (409 otherwise).'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }
+      responses:
+        '200':
+          description: Withdrawn.
+          content:
+            application/json:
+              schema: { type: object, required: [ok], properties: { ok: { type: boolean, enum: [true] } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /settings/storage-driver/requests/{id}/mark-applied:
+    post:
+      tags: [settings]
+      operationId: markStorageDriverRequestApplied
+      summary: Mark a storage driver change request applied
+      description: '0.15.9637. A System Admin other than the requester, step-up, a reason and If-Match; audited `storage_driver_applied`. Records the governed switch and object migration; it never flips the driver by itself. The requester marking an own request, or a non-pending request, is 409; a stale version is 412.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: The applied request summary; ETag carries the new row version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageDriverRequestApplied' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/storage-protection:
+    get:
+      tags: [settings]
+      operationId: getStorageProtection
+      summary: Read the download-link and retention settings
+      description: '0.15.12243. `admin.settings` view. Signed download link lifetime and one-time use, retention and auto-delete of unreferenced stored objects (setting `storage.protection`); defaults keep prior behaviour (15-minute reusable links, auto-delete off, retention 0 = keep forever). ETag carries the version.'
+      responses:
+        '200':
+          description: The protection settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageProtection' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setStorageProtection
+      summary: Change the download-link and retention settings
+      description: '0.15.12243. `admin.settings` edit; a reason and If-Match are required; audited `storage_protection_update`. Bounds are validated by the API and again by the database door. Auto-delete only ever removes unreferenced, quarantined or stale unscanned objects older than the retention period; referenced files and legal holds are never deleted by age.'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StorageProtectionSave' }
+      responses:
+        '200':
+          description: The new protection settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageProtection' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /files/{file_id}/download-link:
+    post:
+      tags: [documents]
+      operationId: createDownloadLink
+      summary: Mint a short signed download link for one file
+      description: '0.15.12243. Creation needs the same download right and region visibility as the download itself; the link never widens access. The token binds the file id, an expiry from the storage.protection setting and a recorded nonce under HMAC; the storage key never appears in it.'
+      parameters:
+        - { name: file_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201':
+          description: The signed link and its expiry.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DownloadLinkCreated' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /files/download:
+    get:
+      tags: [documents]
+      operationId: downloadByLink
+      summary: Redeem a signed download link
+      description: '0.15.12243. Public: the signed token (HMAC, expiry and the recorded nonce, one-time when the setting says so) is the authority, no session. Unknown, expired, tampered and already-used one-time links all answer the same 404. The file is served as an attachment with nosniff, no-store, sandbox CSP and no-referrer headers.'
+      parameters:
+        - { name: token, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The file bytes.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }
   /settings/client-setup:
     get:
       tags: [settings]
@@ -62084,6 +62603,403 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    BackupSettings:
+      type: object
+      required: [version, drive, base, drive_copy, alerts]
+      description: 'Settings > Data > Backup status (0.15.12422). Read-only: infra schedule/retention/objectives, the unified last successful backup, the Drive copy state and provisioning checklist (environment variable names only), and the backup alert rules.'
+      properties:
+        version: { type: integer }
+        drive:
+          type: object
+          required: [enabled, keep_copies, updated_at, updated_by]
+          properties:
+            enabled: { type: boolean }
+            keep_copies: { type: integer }
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { $ref: '#/components/schemas/SettingsActor' }
+        base:
+          type: object
+          required: [schedule, retention_full, objectives, last_success, last_job, within_24h]
+          properties:
+            schedule:
+              type: array
+              items:
+                type: object
+                required: [name, when, run, optional, source]
+                properties:
+                  name: { type: string }
+                  when: { type: string }
+                  run: { type: string }
+                  optional: { type: boolean }
+                  source: { type: string, enum: [infra] }
+            retention_full:
+              type: object
+              required: [daily, weekly, monthly, source]
+              properties:
+                daily: { type: integer }
+                weekly: { type: integer }
+                monthly: { type: integer }
+                source: { type: string, enum: [infra] }
+            objectives:
+              type: object
+              required: [rpo_minutes, rto_hours, wal_archive_minutes, source]
+              properties:
+                rpo_minutes: { type: integer }
+                rto_hours: { type: integer }
+                wal_archive_minutes: { type: integer }
+                source: { type: string, enum: [infra] }
+            last_success:
+              type: [object, 'null']
+              required: [at, mode, type, repos, source]
+              description: 'The one unified last-successful-backup source: `infra` is the server scripts'' base backup, `settings` is a successful Settings activation backup (mode `settings`, type `dump`, repos its destination).'
+              properties:
+                at: { type: string, format: date-time }
+                mode: { type: string }
+                type: { type: string }
+                repos: { type: string }
+                source: { type: string, enum: [infra, settings] }
+            last_job: { $ref: '#/components/schemas/BackupJobRun' }
+            within_24h: { type: boolean }
+        drive_copy:
+          type: object
+          required: [last_job, last_log_at, ever_succeeded, provisioning, required]
+          properties:
+            last_job: { $ref: '#/components/schemas/BackupJobRun' }
+            last_log_at: { type: [string, 'null'], format: date-time }
+            ever_succeeded: { type: boolean }
+            provisioning: { type: string, enum: [never_run, configured, last_run_failed] }
+            required:
+              type: array
+              items:
+                type: object
+                required: [code, env]
+                properties:
+                  code: { type: string }
+                  env: { type: string }
+        alerts:
+          type: object
+          required: [missing_window_hours, missing_rule, late_rule, check_every_hours]
+          properties:
+            missing_window_hours: { type: integer }
+            missing_rule: { type: string }
+            late_rule: { type: string }
+            check_every_hours: { type: integer }
+    BackupJobRun:
+      type: [object, 'null']
+      required: [name, started_at, finished_at, outcome, error]
+      properties:
+        name: { type: string }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+        outcome: { type: string, enum: [ok, failed, running, skipped] }
+        error: { type: [string, 'null'] }
+    SettingsActor:
+      type: [object, 'null']
+      required: [id, display_name, employee_id]
+      properties:
+        id: { type: string, format: uuid }
+        display_name: { type: string }
+        employee_id: { type: [string, 'null'] }
+    ArchivePolicy:
+      type: object
+      required: [domain, enabled, retention_days, archive_before_delete, legal_hold, schedule_enabled, schedule_hour, version, archived_total]
+      properties:
+        domain: { type: string, enum: [notifications, mail, audit] }
+        enabled: { type: boolean }
+        retention_days: { type: integer, minimum: 7, maximum: 3650 }
+        archive_before_delete: { type: boolean }
+        legal_hold: { type: boolean }
+        schedule_enabled: { type: boolean }
+        schedule_hour: { type: integer, minimum: 0, maximum: 23 }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+        last_run: { type: [object, 'null'], additionalProperties: true }
+        archived_total: { type: integer }
+    ArchivePolicySave:
+      type: object
+      required: [enabled, retention_days, archive_before_delete, legal_hold, schedule_enabled, schedule_hour, reason]
+      properties:
+        enabled: { type: boolean }
+        retention_days: { type: integer, minimum: 7, maximum: 3650 }
+        archive_before_delete: { type: boolean }
+        legal_hold: { type: boolean }
+        schedule_enabled: { type: boolean }
+        schedule_hour: { type: integer, minimum: 0, maximum: 23 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ArchiveDryRun:
+      type: object
+      required: [domain, enabled, legal_hold, retention_days, due, dry_run]
+      properties:
+        domain: { type: string, enum: [notifications, mail, audit] }
+        enabled: { type: boolean }
+        legal_hold: { type: boolean }
+        retention_days: { type: integer }
+        due: { type: integer }
+        dry_run: { type: boolean, enum: [true] }
+    ArchiveRunResult:
+      type: object
+      required: [domain, archived, deleted, retention_days, trigger, ok, at]
+      properties:
+        domain: { type: string, enum: [notifications, mail, audit] }
+        archived: { type: integer }
+        deleted: { type: integer }
+        retention_days: { type: integer }
+        trigger: { type: string, enum: [manual, scheduled] }
+        ok: { type: boolean }
+        at: { type: string, format: date-time }
+    BackupActivation:
+      type: object
+      required: [enabled, destination, schedule_hour, retention_copies, endpoint, bucket, region, access_key, has_secret, version, updated_at, updated_by, last_run, last_restore, restore_drill_available, restore_drill_detail]
+      description: 'Backup activation settings (0.15.12422). The S3 secret is sealed and never returned; `last_run` and `last_restore` are the recorded outcomes of the last backup run and restore drill, or null.'
+      properties:
+        enabled: { type: boolean }
+        destination: { type: string, enum: [local, s3, drive] }
+        schedule_hour: { type: integer, minimum: 0, maximum: 23 }
+        retention_copies: { type: integer, minimum: 1, maximum: 365 }
+        endpoint: { type: string }
+        bucket: { type: string }
+        region: { type: string }
+        access_key: { type: string }
+        has_secret: { type: boolean }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+        last_run: { type: [object, 'null'], additionalProperties: true }
+        last_restore: { type: [object, 'null'], additionalProperties: true }
+        restore_drill_available: { type: boolean, description: 'Read-only probe merged into the read: whether the application database role may create the isolated scratch database a restore drill needs (PostgreSQL CREATEDB), so the screen shows it before any archive is uploaded. Never stored.' }
+        restore_drill_detail: { type: string, description: 'The capability explanation, naming the remedy when CREATEDB is missing; the live database is never touched by the probe.' }
+    BackupActivationSave:
+      type: object
+      required: [enabled, reason]
+      description: 'Save the backup activation settings. `secret_key` seals a new secret; `clear_secret` wipes the stored one. Enabling requires a passing destination test with these exact values.'
+      properties:
+        enabled: { type: boolean }
+        destination: { type: string, enum: [local, s3, drive], default: local }
+        schedule_hour: { type: integer, minimum: 0, maximum: 23, default: 2 }
+        retention_copies: { type: integer, minimum: 1, maximum: 365, default: 14 }
+        endpoint: { type: string, maxLength: 500 }
+        bucket: { type: string, maxLength: 63 }
+        region: { type: string, maxLength: 50 }
+        access_key: { type: string, maxLength: 200 }
+        secret_key: { type: string, maxLength: 500, writeOnly: true }
+        clear_secret: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    BackupActivationTest:
+      type: object
+      description: 'Candidate backup destination to test; the stored sealed secret is used when `secret_key` is omitted and `clear_secret` is not set.'
+      properties:
+        destination: { type: string, enum: [local, s3, drive], default: local }
+        schedule_hour: { type: integer, minimum: 0, maximum: 23 }
+        retention_copies: { type: integer, minimum: 1, maximum: 365 }
+        endpoint: { type: string, maxLength: 500 }
+        bucket: { type: string, maxLength: 63 }
+        region: { type: string, maxLength: 50 }
+        access_key: { type: string, maxLength: 200 }
+        secret_key: { type: string, maxLength: 500, writeOnly: true }
+        clear_secret: { type: boolean }
+    ScratchDatabaseCapability:
+      type: object
+      required: [can_create, detail]
+      description: 'Whether the application database role may create the isolated scratch database the restore drill needs (PostgreSQL `CREATEDB`, granted by the installer), probed read-only; the live database is never touched by the probe.'
+      properties:
+        can_create: { type: boolean }
+        detail: { type: string }
+    BackupConnectionTest:
+      type: object
+      required: [ok, detail, scratch_database]
+      properties:
+        ok: { type: boolean }
+        detail: { type: string }
+        scratch_database: { $ref: '#/components/schemas/ScratchDatabaseCapability' }
+    ConnectionTestResult:
+      type: object
+      required: [ok, detail]
+      properties:
+        ok: { type: boolean }
+        detail: { type: string }
+    ReasonInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    BackupRunResult:
+      type: object
+      required: [ok, at, destination, location, size_bytes, checksum, reason]
+      description: 'A completed Settings backup run: a real `pg_dump` archive at `location` with its SHA-256 `checksum`.'
+      properties:
+        ok: { type: boolean, enum: [true] }
+        at: { type: string, format: date-time }
+        destination: { type: string, enum: [local, s3, drive] }
+        location: { type: string }
+        size_bytes: { type: integer, minimum: 1 }
+        checksum: { type: string, pattern: '^[0-9a-f]{64}$' }
+        reason: { type: string }
+    RestoreTestResult:
+      type: object
+      required: [ok, detail, entries, scratch_database]
+      properties:
+        ok: { type: boolean }
+        detail: { type: string }
+        entries: { type: integer, minimum: 0 }
+        scratch_database: { $ref: '#/components/schemas/ScratchDatabaseCapability' }
+    RestoreRunResult:
+      type: object
+      required: [ok, at, tables, reason, detail]
+      description: 'A completed restore drill: the archive was restored into an isolated scratch database, `tables` public tables were counted, and the scratch database was dropped.'
+      properties:
+        ok: { type: boolean, enum: [true] }
+        at: { type: string, format: date-time }
+        tables: { type: integer, minimum: 1 }
+        reason: { type: string }
+        detail: { type: string }
+    StorageSettings:
+      type: object
+      required: [enabled, endpoint, bucket, region, access_key, has_secret, version, updated_at, updated_by, effective]
+      description: 'File-storage settings (0.15.12322). The secret key is sealed and never returned; `effective` is the driver actually in force and where it came from.'
+      properties:
+        enabled: { type: boolean }
+        endpoint: { type: string }
+        bucket: { type: string }
+        region: { type: string }
+        access_key: { type: string }
+        has_secret: { type: boolean }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { $ref: '#/components/schemas/SettingsActor' }
+        effective:
+          type: object
+          required: [driver, source, bucket, endpoint]
+          properties:
+            driver: { type: string, enum: [s3, local] }
+            source: { type: string, enum: [settings, local] }
+            bucket: { type: [string, 'null'] }
+            endpoint: { type: [string, 'null'] }
+    StorageSettingsSave:
+      type: object
+      required: [enabled, reason]
+      description: 'Save the file-storage settings. `secret_key` seals a new secret; `clear_secret` wipes the stored one. Enabling requires a passing connection test with these exact values.'
+      properties:
+        enabled: { type: boolean }
+        endpoint: { type: string, maxLength: 500 }
+        bucket: { type: string, maxLength: 63 }
+        region: { type: string, maxLength: 50 }
+        access_key: { type: string, maxLength: 200 }
+        secret_key: { type: string, maxLength: 500, writeOnly: true }
+        clear_secret: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    StorageSettingsTest:
+      type: object
+      description: 'Candidate storage connection to test; the stored sealed secret is used when `secret_key` is omitted and `clear_secret` is not set.'
+      properties:
+        endpoint: { type: string, maxLength: 500 }
+        bucket: { type: string, maxLength: 63 }
+        region: { type: string, maxLength: 50 }
+        access_key: { type: string, maxLength: 200 }
+        secret_key: { type: string, maxLength: 500, writeOnly: true }
+        clear_secret: { type: boolean }
+    StorageDriverStatus:
+      type: object
+      required: [driver, variant, endpoint, bucket, region, local_dir, access_key_set, secret_key_set, configured_from, switchable_at_runtime, valid, problems]
+      description: 'The effective file-storage driver (0.15.9637 on #3898). Settings is the only S3 source; key values are never returned, only set-or-not-set flags.'
+      properties:
+        driver: { type: string, enum: [local, s3] }
+        variant: { type: string, enum: [local, minio, aws-s3, s3-compatible] }
+        endpoint: { type: [string, 'null'] }
+        bucket: { type: [string, 'null'] }
+        region: { type: [string, 'null'] }
+        local_dir: { type: string }
+        access_key_set: { type: boolean }
+        secret_key_set: { type: boolean }
+        configured_from: { type: string, enum: [settings, local] }
+        switchable_at_runtime: { type: boolean }
+        valid: { type: boolean }
+        problems:
+          type: array
+          items:
+            type: object
+            required: [path, message]
+            properties:
+              path: { type: string }
+              message: { type: string }
+    StorageDriverRequest:
+      type: object
+      required: [id, requested_driver, endpoint, bucket, region, local_dir, reason, status, created_at, requested_by, requester_name, decided_by, decider_name, decided_at, decision_reason, applied_by, applier_name, applied_at, row_version]
+      description: 'One governed storage-driver change request (0.15.9637). At most one is pending at a time.'
+      properties:
+        id: { type: string, format: uuid }
+        requested_driver: { type: string, enum: [local, s3] }
+        endpoint: { type: [string, 'null'] }
+        bucket: { type: [string, 'null'] }
+        region: { type: [string, 'null'] }
+        local_dir: { type: [string, 'null'] }
+        reason: { type: string }
+        status: { type: string, enum: [pending, applied, withdrawn] }
+        created_at: { type: string, format: date-time }
+        requested_by: { type: string, format: uuid }
+        requester_name: { type: string }
+        decided_by: { type: [string, 'null'], format: uuid }
+        decider_name: { type: [string, 'null'] }
+        decided_at: { type: [string, 'null'], format: date-time }
+        decision_reason: { type: [string, 'null'] }
+        applied_by: { type: [string, 'null'], format: uuid }
+        applier_name: { type: [string, 'null'] }
+        applied_at: { type: [string, 'null'], format: date-time }
+        row_version: { type: integer }
+    StorageDriverRequestInput:
+      type: object
+      required: [driver, reason]
+      description: 'A requested storage target, never keys. An S3 target needs endpoint and bucket, both or neither; a local target takes no S3 fields.'
+      properties:
+        driver: { type: string, enum: [local, s3] }
+        endpoint: { type: [string, 'null'], maxLength: 500 }
+        bucket: { type: [string, 'null'], maxLength: 63 }
+        region: { type: [string, 'null'], maxLength: 32 }
+        local_dir: { type: [string, 'null'], maxLength: 500 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    StorageDriverRequestCreated:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    StorageDriverRequestApplied:
+      type: object
+      required: [id, status, row_version]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [applied] }
+        row_version: { type: integer }
+    StorageProtection:
+      type: object
+      required: [download_link_ttl_minutes, download_link_one_time, auto_delete_enabled, retention_days, purge_batch, version, updated_at, updated_by]
+      description: 'Download-link and retention settings (0.15.12243, setting `storage.protection`).'
+      properties:
+        download_link_ttl_minutes: { type: integer, minimum: 1, maximum: 1440 }
+        download_link_one_time: { type: boolean }
+        auto_delete_enabled: { type: boolean }
+        retention_days: { type: integer, minimum: 0, maximum: 3650 }
+        purge_batch: { type: integer, minimum: 1, maximum: 1000 }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { $ref: '#/components/schemas/SettingsActor' }
+        ranges: { type: object, additionalProperties: true }
+    StorageProtectionSave:
+      type: object
+      required: [reason, download_link_ttl_minutes, download_link_one_time, auto_delete_enabled, retention_days, purge_batch]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        download_link_ttl_minutes: { type: integer, minimum: 1, maximum: 1440 }
+        download_link_one_time: { type: boolean }
+        auto_delete_enabled: { type: boolean }
+        retention_days: { type: integer, minimum: 0, maximum: 3650 }
+        purge_batch: { type: integer, minimum: 1, maximum: 1000 }
+    DownloadLinkCreated:
+      type: object
+      required: [url, expires_at]
+      description: 'A short signed download link (0.15.12243); the storage key never appears in it.'
+      properties:
+        url: { type: string }
+        expires_at: { type: string, format: date-time }
     DrillTrailStep:
       type: object
       required: [label, path]

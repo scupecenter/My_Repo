@@ -78,6 +78,17 @@ export class SalesReadinessService {
     return this.door.callJSavepoint("sales_readiness_call", sql);
   }
 
+  /** backups_status() (9963) with last_success from backup_last_success() (12422), the one source
+   * the backup page and the backup_missing alert also read: the newest of the server base backup
+   * and a successful Settings activation backup, so the three can never disagree. */
+  private async backupsStatus(): Promise<Record<string, unknown>> {
+    const status = (await this.call(Prisma.sql`SELECT backups_status() AS j`)) as Record<string, unknown>;
+    const last = (await this.call(Prisma.sql`SELECT backup_last_success() AS j`)) as
+      | { at: string; mode: string; type: string }
+      | null;
+    return { ...status, last_success: last ? { at: last.at, mode: last.mode, type: last.type } : null };
+  }
+
   /** 9967: a signed-update trust refusal (offline package / installer downgrade) is
    * re-emitted as sales_update_rejected in the still-open transaction, then the
    * original problem is thrown with commit:true so the notification persists
@@ -117,7 +128,7 @@ export class SalesReadinessService {
     };
     const license = (await this.call(Prisma.sql`SELECT license_status() AS j`)) as Record<string, unknown>;
     const setup = (await this.call(Prisma.sql`SELECT setup_status() AS j`)) as Record<string, unknown>;
-    const backups = (await this.call(Prisma.sql`SELECT backups_status() AS j`)) as Record<string, unknown>;
+    const backups = await this.backupsStatus();
     // No direct table reads in this service: the app role holds no SELECT on
     // the sales tables (RLS is not USING(true) there), so every read goes
     // through a SECURITY DEFINER door like the writers do.
@@ -229,7 +240,7 @@ export class SalesReadinessService {
   /** GET /sales-readiness/backups */
   async backups() {
     await this.access.requireAdmin("admin.settings", "view");
-    const status = (await this.call(Prisma.sql`SELECT backups_status() AS j`)) as Record<string, unknown>;
+    const status = await this.backupsStatus();
     const runs = await this.call(Prisma.sql`SELECT installation_backups_json() AS j`);
     const restores = await this.call(Prisma.sql`SELECT installation_restores_json() AS j`);
     return {

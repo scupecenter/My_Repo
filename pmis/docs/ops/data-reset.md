@@ -299,6 +299,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | Table | Decision | Reason |
 |---|---|---|
 | api_tokens | KEEP | The personal API tokens of Settings > Security > API tokens (migration 0890): hash, prefix, scopes, end date, who made and who ended them. Access control and evidence, never deleted by a reset; the end of a token is a flag, not a delete. |
+| download_links | KEEP | Signed download links (migration 12243): nonce, file, who minted it, expiry and redemptions. Access evidence like `api_tokens`, never deleted by a reset; an expired or redeemed link can never redeem again and the file itself is quarantined with the project data. |
 | google_meet_meeting_links | KEEP | Google Meet link per Connect meeting (migration 99989): status, Google event id, Meet code and join link, error. Organisation record, never deleted by a reset. |
 | google_meet_connection_tests | KEEP | Recorded Google Meet connection tests (migration 99989): ok flag and detail. Evidence, never deleted by a reset. |
 | ext_integration_settings | KEEP | External integration settings (migration 4296): SCIM, e-signature, ERP and release switches, config and encrypted secrets. Organisation configuration, off by default. |

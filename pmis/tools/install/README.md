@@ -58,6 +58,10 @@ After the API restarts, the installer (and so `update.sh`) runs `health-gate.sh 
 migrations (the level the installer recorded in the database setting `sham.migration_level` against the newest migration folder shipped) or the document storage is
 not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The same endpoint is for an outside monitor.
 
+## File storage driver
+
+The document storage driver is decided in Settings, not in the server environment: Settings > Data > Storage holds the S3-compatible store (MinIO on-prem) with a sealed secret, a connection test and activation; while it is off, files stay on the local disk (`STORAGE_DIR`, which must live outside any web root). Settings > Documents > Storage shows the effective driver and records governed change requests: file the target there, make the switch in Settings, mirror the store (`mc mirror <dir> <alias>/<bucket>` or the reverse), and a System Admin other than the requester marks the request applied.
+
 ## Database backup (pgBackRest, optional, Q196)
 
 - `install-db-backup.sh` (asked at the end of `install-ubuntu.sh`, or run on its own): installs pgbackrest, writes `/etc/pgbackrest/`

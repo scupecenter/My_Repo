@@ -528,7 +528,17 @@ describe('hybrid mode list', () => {
       // PMO bundle J-5 (migrations 9960-9968): sales readiness
       'GET /sales-readiness/status', 'GET /sales-readiness/installation/runs', 'POST /sales-readiness/installation/runs', 'GET /sales-readiness/license',
       'POST /sales-readiness/license/activate', 'POST /sales-readiness/license/revoke', 'GET /sales-readiness/setup', 'POST /sales-readiness/setup/step',
-      'POST /sales-readiness/setup/complete', 'GET /sales-readiness/backups', 'POST /sales-readiness/backups/record', 'POST /sales-readiness/backups/:id/drill',
+      'POST /sales-readiness/setup/complete',
+      // storage, backup activation/restore and archiving activation (12322, 12422, 12430, in #3898)
+      'GET /settings/backup', 'GET /settings/storage', 'PUT /settings/storage',
+      'POST /settings/storage/test', 'GET /settings/backup/activation', 'PUT /settings/backup/activation',
+      'POST /settings/backup/activation/test', 'POST /settings/backup/activation/run', 'POST /settings/backup/restore/test',
+      'POST /settings/backup/restore/run', 'POST /settings/backup/restore/live', 'GET /settings/storage-driver', 'GET /settings/storage-driver/requests',
+      'POST /settings/storage-driver/requests', 'POST /settings/storage-driver/requests/:id/withdraw', 'POST /settings/storage-driver/requests/:id/mark-applied',
+      'GET /settings/storage-protection', 'PUT /settings/storage-protection', 'POST /files/:id/download-link',
+      'GET /files/download', 'GET /settings/backup/archiving', 'PUT /settings/backup/archiving/:domain',
+      'POST /settings/backup/archiving/:domain/test', 'POST /settings/backup/archiving/:domain/run', 'POST /settings/backup/archiving/:domain/reset',
+      'GET /sales-readiness/backups', 'POST /sales-readiness/backups/record', 'POST /sales-readiness/backups/:id/drill',
       'POST /sales-readiness/backups/:id/restore-request', 'GET /sales-readiness/audit/exports', 'POST /sales-readiness/audit/export', 'POST /sales-readiness/audit/exports/:id/verify',
       'POST /sales-readiness/audit/seal', 'GET /sales-readiness/support/sla', 'PUT /sales-readiness/support/sla/:plan', 'GET /sales-readiness/support/cases',
       'POST /sales-readiness/support/cases', 'PATCH /sales-readiness/support/cases/:id', 'GET /sales-readiness/entitlements/settings',

@@ -203,8 +203,18 @@ function mailFrom(v: z.infer<typeof schema>): MailConfig {
   return { ...base, enabled: true, user, pass, fromAddress: (from as { address: string }).address, fromHeader: (from as { header: string }).header };
 }
 
+/** A local storage directory inside a web root would let the web server hand stored files out (and, on a misconfigured server, run them). Refused at start-up (file protection item 9, migration 12243). */
+export function storageDirProblem(dir: string): string | null {
+  const parts = dir.replace(/\\/g, '/').split('/').filter((p) => p !== '' && p !== '.');
+  const lower = parts.map((p) => p.toLowerCase());
+  const webRoot = lower.some((p) => p === 'dist' || p === 'public' || p === 'www' || p === 'htdocs');
+  return webRoot ? `STORAGE_DIR (${dir}) is inside a web root: stored files must live outside the served tree, for example /var/lib/sham/storage` : null;
+}
+
 function storageFrom(v: z.infer<typeof schema>): StorageConfig {
   const localDir = v.STORAGE_DIR && v.STORAGE_DIR.trim() !== '' ? v.STORAGE_DIR : './storage';
+  const dirProblem = storageDirProblem(localDir);
+  if (dirProblem) throw new Error(`Invalid configuration:\n  ${dirProblem}`);
   const e = (x: string | undefined): string | undefined => (x && x.trim() !== '' ? x.trim() : undefined);
   const endpoint = e(v.S3_ENDPOINT), bucket = e(v.S3_BUCKET), accessKey = e(v.S3_ACCESS_KEY), secretKey = e(v.S3_SECRET_KEY);
   const some = [endpoint, bucket, accessKey, secretKey].filter((x) => x !== undefined).length;

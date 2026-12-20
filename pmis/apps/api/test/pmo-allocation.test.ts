@@ -142,9 +142,15 @@ describe('pmo allocation', () => {
 
   it('simulates without writing and keeps saved simulations', async () => {
     const before = (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM pmo_allocations WHERE region_id = ${REGION}`))[0]?.n;
+    // The simulation window starts today, so the proposal week must stay in the future.
+    const monday = new Date();
+    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7) + 7);
+    const friday = new Date(monday);
+    friday.setUTCDate(friday.getUTCDate() + 4);
+    const proposal = { site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: monday.toISOString().slice(0, 10), end_date: friday.toISOString().slice(0, 10) };
     const sim = await reader.api.call('post', '/pmo/allocations/simulate', {
       region_id: REGION,
-      proposals: [{ site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: '2026-12-14', end_date: '2026-12-18' }],
+      proposals: [proposal],
     });
     expect(sim.status).toBe(200);
     expect(sim.body.totals.over).toBeGreaterThan(0);
@@ -152,13 +158,13 @@ describe('pmo allocation', () => {
     expect(after).toBe(before);
     const saved = await admin.api.call('post', '/pmo/allocation-simulations', {
       name: 'December cover', region_id: REGION,
-      proposals: [{ site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: '2026-12-14', end_date: '2026-12-18' }],
+      proposals: [proposal],
     });
     expect(saved.status).toBe(201);
     const simId = saved.body.id as string;
     const list = await reader.api.call('get', '/pmo/allocation-simulations');
     expect((list.body.items as { id: string }[]).some((x) => x.id === simId)).toBe(true);
-    expect((await admin.api.call('put', `/pmo/allocation-simulations/${simId}`, { name: 'December cover', region_id: REGION, version: 99, proposals: [{ site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: '2026-12-14', end_date: '2026-12-18' }] })).status).toBe(412);
+    expect((await admin.api.call('put', `/pmo/allocation-simulations/${simId}`, { name: 'December cover', region_id: REGION, version: 99, proposals: [proposal] })).status).toBe(412);
     expect((await admin.api.call('delete', `/pmo/allocation-simulations/${simId}`)).status).toBe(204);
     expect((await reader.api.call('get', `/pmo/allocation-simulations/${simId}`)).status).toBe(404);
   });

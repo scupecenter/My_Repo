@@ -4,7 +4,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth } from '../auth/decorators';
+import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { DocumentsService, HARD_MAX_BYTES } from './documents.service';
 import { LibraryService } from './library.service';
@@ -120,6 +120,22 @@ export class DocumentsController {
   @Get('files/:id/download')
   async download(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     const r = await this.docs.download(auth, id);
+    for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v);
+    return r.file;
+  }
+
+  /** A short signed download link for one file (file protection item 9); creation needs the download right. */
+  @Post('files/:id/download-link')
+  @HttpCode(201)
+  async downloadLink(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.docs.createDownloadLink(auth, id);
+  }
+
+  /** Redeems a signed download link; the token (HMAC + expiry + recorded nonce) is the authority, no session. */
+  @Public()
+  @Get('files/download')
+  async downloadByLink(@Query('token') token: string, @Res({ passthrough: true }) res: Response) {
+    const r = await this.docs.downloadByLink(token ?? '');
     for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v);
     return r.file;
   }

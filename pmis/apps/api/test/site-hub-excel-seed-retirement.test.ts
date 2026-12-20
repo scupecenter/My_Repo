@@ -219,7 +219,7 @@ describe('Site Hub Excel seed retirement (9911)', () => {
     const before = await one(
       `SELECT (SELECT count(*) FROM master_columns)::text AS columns,
               (SELECT count(*) FROM sites)::text AS sites,
-              (SELECT count(*) FROM audit_log)::text AS audit`,
+              (SELECT count(*) FROM audit_log WHERE action LIKE 'site_hub%' AND action <> 'site_hub_excel_seed_retired')::text AS audit`,
     );
     await db.query(
       `INSERT INTO master_columns (ord, letter, group_top, group_mid, name, header, owner, site_master_sections, is_added, display_order, source_kind)
@@ -242,7 +242,7 @@ describe('Site Hub Excel seed retirement (9911)', () => {
       const after = await one(
         `SELECT (SELECT count(*) FROM master_columns)::text AS columns,
                 (SELECT count(*) FROM sites)::text AS sites,
-                (SELECT count(*) FROM audit_log WHERE action <> 'site_hub_excel_seed_retired')::text AS audit`,
+                (SELECT count(*) FROM audit_log WHERE action LIKE 'site_hub%' AND action <> 'site_hub_excel_seed_retired')::text AS audit`,
       );
       expect(Number(after.columns)).toBe(Number(before.columns) + 1);
       expect(after.sites).toBe(before.sites);

@@ -1,6 +1,9 @@
 import { burnStamp, parseStamp, serverStamp } from '../common/photo-stamp';
 import { GeoService } from './geo.service';
-import { Injectable, StreamableFile } from '@nestjs/common';
+import { Inject, Injectable, StreamableFile } from '@nestjs/common';
+import { APP_CONFIG, type AppConfig } from '../config/config';
+import { mintDownloadLink, verifyDownloadLink } from './download-link';
+import { storageProtectionSettings } from './storage-protection';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -212,6 +215,7 @@ export class DocumentsService {
     private readonly view: TaskViewService,
     private readonly storage: StorageService,
     private readonly geo: GeoService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   // ----------------------------------------------------------------------------------------------------------------- task context
@@ -860,6 +864,69 @@ export class DocumentsService {
     return {
       file: new StreamableFile(stream, { type: f.mime_type, disposition: attachmentHeader(name), length: Number(f.size_bytes) }),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
+    };
+  }
+
+  /**
+   * A short signed download link for one file (file protection item 9): creation needs the same
+   * download right and region visibility as download(); the link itself (HMAC, expiry from the
+   * storage.protection setting, recorded nonce) is the authority at redemption.
+   */
+  async createDownloadLink(auth: AuthContext, fileId: string): Promise<{ url: string; expires_at: string }> {
+    void auth;
+    const regions = await this.downloadRegions();
+    if (!uuidSchema.safeParse(fileId).success) throw problems.notFound();
+    // The mint gate is the download gate, plus the restricted-classification test (a link is redeemed
+    // without a session, so it must never widen a restricted file beyond its download audience):
+    // register scope for document files, the Quality module for
+    // snag photos, and a non-empty download region set for blank forms. A link must never widen access.
+    const doc = await this.db.tx.$queryRaw<{ region_id: number | null }[]>(Prisma.sql`
+      SELECT s.region_id FROM document_files f JOIN document_slots s ON s.id = f.slot_id
+      JOIN document_types dt ON dt.id = s.doc_type_id
+      WHERE f.id = ${fileId}::uuid AND ${await this.registerScopeSql()} AND ${await this.classificationOkSql()}`);
+    if (doc[0]) {
+      if (regions !== null && doc[0].region_id !== null && !regions.includes(doc[0].region_id)) throw problems.notFound();
+    } else {
+      const snag = await this.db.tx.$queryRaw<{ region_id: number }[]>(Prisma.sql`
+        SELECT s.region_id FROM snag_photos p JOIN snags s ON s.id = p.snag_id WHERE p.id = ${fileId}::uuid`);
+      if (snag[0]) {
+        if (regions !== null && !regions.includes(snag[0].region_id)) throw problems.notFound();
+        const quality = await this.access.regions('quality', 'view');
+        if (quality !== null && !quality.includes(snag[0].region_id)) throw problems.notFound();
+      } else {
+        const blank = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+          SELECT b.id::text AS id FROM document_blank_forms b WHERE b.id = ${fileId}::uuid`);
+        if (!blank[0] || (regions !== null && regions.length === 0)) throw problems.notFound();
+      }
+    }
+    const settings = storageProtectionSettings();
+    const link = mintDownloadLink(this.config.contextKey, fileId, settings.download_link_ttl_minutes);
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT download_link_create(${link.nonce}::uuid, ${fileId}::uuid, ${link.expires_at}::timestamptz)`);
+    return { url: `/files/download?token=${encodeURIComponent(link.token)}`, expires_at: link.expires_at };
+  }
+
+  /** Redeems a signed download link: signature, expiry and the recorded nonce (one-time when the setting says so), then the safe download headers. */
+  async downloadByLink(token: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
+    const verdict = verifyDownloadLink(this.config.contextKey, token);
+    if (!verdict.ok) throw problems.notFound('The download link is not valid or has expired.');
+    const redeemed = await this.db.client.$queryRaw<{ download_link_redeem: boolean }[]>(
+      Prisma.sql`SELECT download_link_redeem(${verdict.payload.nonce}::uuid, ${verdict.payload.file_id}::uuid)`);
+    if (redeemed[0]?.download_link_redeem !== true) throw problems.notFound('The download link is not valid or has expired.');
+    const fileId = verdict.payload.file_id;
+    const rows = await this.db.client.$queryRaw<{ original_name: string; ext: string | null; mime_type: string; size_bytes: bigint; storage_key: string }[]>(Prisma.sql`
+      SELECT f.original_name, f.ext, f.mime_type, f.size_bytes, f.storage_key FROM document_files f WHERE f.id = ${fileId}::uuid
+      UNION ALL SELECT 'snag-photo', p.ext, p.mime_type, p.size_bytes, p.storage_key FROM snag_photos p WHERE p.id = ${fileId}::uuid
+      UNION ALL SELECT b.original_name, b.ext, b.mime_type, b.size_bytes, b.storage_key FROM document_blank_forms b WHERE b.id = ${fileId}::uuid`);
+    const f = rows[0];
+    if (!f) throw problems.notFound('The download link is not valid or has expired.');
+    const name = cleanOriginalName(f.original_name) || `download.${f.ext ?? 'bin'}`;
+    const stream = await this.storage.store.get(f.storage_key);
+    return {
+      file: new StreamableFile(stream, { type: f.mime_type, disposition: attachmentHeader(name), length: Number(f.size_bytes) }),
+      headers: {
+        'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store',
+        'Content-Security-Policy': 'sandbox', 'Referrer-Policy': 'no-referrer',
+      },
     };
   }
 
