@@ -41756,6 +41756,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/maps/google/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Point to address through the server
+         * @description 0.15.8900. Counted as geocoding against the monthly cap; 404 while the feature is off.
+         */
+        get: operations["googleReverse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/maps/google/places/autocomplete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place suggestions through the server
+         * @description 0.15.8900. Places API New, one billed session per search; counted as places.
+         */
+        get: operations["googlePlacesAutocomplete"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/maps/google/places/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One place through the server
+         * @description 0.15.8900. Trimmed to name, address and position; counted as places.
+         */
+        get: operations["googlePlace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/maps/google/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Road route through the server
+         * @description 0.15.8900. Routes API, no live traffic; counted as routes.
+         */
+        get: operations["googleRoute"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/maps/google/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Monthly Google Maps use against the caps
+         * @description 0.15.9446. admin.settings view. The count is kept in the database (maps_google_usage), so a restart keeps it.
+         */
+        get: operations["googleMapsUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/maps/google/tiles/{layer}/{z}/{x}/{y}": {
         parameters: {
             query?: never;
@@ -41794,6 +41894,26 @@ export interface paths {
          */
         put: operations["saveMapGoogleKey"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/map-google-key/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the Google Maps key with one real call to each configured service
+         * @description Activation test for the sealed Google Maps key: System Admin only with a fresh step-up. Tests the entered key, or the stored key when none is entered, with one real call to each configured Google service (Geocoding, Places, Routes, Map Tiles, by their feature switches and provider choices), each counted against its own monthly counter; when no service is configured yet, Geocoding alone proves the key. A failed service is named in detail and never falls back to another service or provider. Returns only ok and detail; the key is never returned.
+         */
+        post: operations["testMapGoogleKey"];
         delete?: never;
         options?: never;
         head?: never;
@@ -54194,6 +54314,28 @@ export interface components {
             gis_notify_on_collection?: boolean;
             gis_ai_draft_enabled?: boolean;
             gis_route_max_stops?: number;
+            /** @description 0.15.8900/9446. Google Maps feature switches and monthly caps (0 = no cap), alert percent and hard stop. The key itself is the sealed write-only key of 0.15.9635, never here and never in the server environment. Optional in a stored section. */
+            google?: {
+                enabled: boolean;
+                /** @enum {string} */
+                default_provider: "osm" | "google";
+                geocoding: boolean;
+                places: boolean;
+                routing: boolean;
+                road_tiles: boolean;
+                satellite: boolean;
+                street_view: boolean;
+                click_pin: boolean;
+                /** @enum {string} */
+                tier: "free" | "paid";
+                cap_geocoding: number;
+                cap_places: number;
+                cap_routes: number;
+                cap_tiles: number;
+                alert_percent: number;
+                hard_stop: boolean;
+                region: string;
+            };
         };
         /** @description 0.15.845. Saved-view tabs as pills a person can reorder. `enabled` (default true); when off the tabs stay plain. */
         UiViewPills: {
@@ -144329,6 +144471,138 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    googleReverse: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    googlePlacesAutocomplete: {
+        parameters: {
+            query: {
+                q: string;
+                session: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    googlePlace: {
+        parameters: {
+            query: {
+                session: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    googleRoute: {
+        parameters: {
+            query: {
+                points: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    googleMapsUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     googleTile: {
         parameters: {
             query?: never;
@@ -144409,6 +144683,36 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    testMapGoogleKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getFieldFormPhoto: {

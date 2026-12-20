@@ -1,3 +1,4 @@
+import { PlaceSearch } from './PlaceSearch';
 import { ShieldAlert, Undo2 } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -93,6 +94,8 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
       {form && (
         <div className="mt-3 flex flex-col gap-3" data-testid="site-admin-form">
           <p className="text-mute">{t('siteAdminEdit.note')}</p>
+          <PlaceSearch onFound={(f) => setForm((x) => (x ? { ...x, latitude: f.lat.toFixed(6), longitude: f.lon.toFixed(6), address: x.address.trim() === '' ? f.label : x.address } : x))}
+            near={typeof num(form.latitude) === 'number' && typeof num(form.longitude) === 'number' ? { lat: num(form.latitude) as number, lon: num(form.longitude) as number } : undefined} />
           <div className="grid gap-3 sm:grid-cols-2">
             {txt('name', t('siteIdentity.name'))}
             {txt('name_ar', t('siteIdentity.name_ar'), 'rtl')}

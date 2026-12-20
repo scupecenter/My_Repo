@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { PlaceSearch } from '@/components/PlaceSearch';
+import { useGoogleStatus } from '@/api/mapsGoogle';
+import { streetViewUrl } from '@/lib/googleMaps';
 import { navigateHref } from '@/lib/siteMap';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +28,7 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
   const toast = useToast();
   const me = useMe(true).data;
   const regions = useRegions();
+  const g = useGoogleStatus();
   const propose = useProposeSiteChange(site.id);
   const admin = isAdmin(me);
   const may = !!me && (admin || hasGrant(me, 'create') || hasGrant(me, 'edit'));
@@ -90,6 +94,7 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
         <div className="mt-3 flex flex-col gap-3" data-testid="site-identity-form">
           <p className="text-mute" data-testid="site-identity-note">{admin ? t('siteIdentity.note_admin') : t('siteIdentity.note')}</p>
           <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2"><PlaceSearch testid="site-identity-place-search" onFound={(x) => setForm((p) => (p ? { ...p, latitude: x.lat.toFixed(6), longitude: x.lon.toFixed(6), address: p.address.trim() === '' ? x.label : p.address } : p))} /></div>
             {field('name', t('siteIdentity.name'))}
             {field('name_ar', t('siteIdentity.name_ar'), { dir: 'rtl' })}
             {field('address', t('siteIdentity.address'))}
@@ -97,6 +102,9 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
             {field('longitude', t('siteIdentity.longitude'), { inputMode: 'decimal' })}
             {navigateHref(site.latitude, site.longitude) && (
               <a className="btn self-end" href={navigateHref(site.latitude, site.longitude)!} data-testid="site-identity-navigate">{t('siteIdentity.navigate')}</a>
+            )}
+            {g.features.street_view && typeof site.latitude === 'number' && typeof site.longitude === 'number' && (
+              <a className="btn self-end" href={streetViewUrl({ lat: site.latitude, lon: site.longitude })} target="_blank" rel="noopener noreferrer" data-testid="site-identity-streetview">{t('googleMaps.street_view')}</a>
             )}
             {admin && (
               <label className="flex flex-col gap-1 text-sm">

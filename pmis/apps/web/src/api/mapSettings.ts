@@ -37,9 +37,6 @@ export function useMapSettings(): UiMap {
 /** True when the tile layer can be drawn: the switch is on and an address is set. Without it the outline map stays. */
 export const tilesOn = (m: UiMap) => m.enabled && m.tile_url !== '';
 
-/** True when the Google tile layer can be drawn: the switch is on, Google is the chosen tile source, and the server says Google is available (on, with a key). */
-export const googleTilesOn = (m: UiMap, s: { available: boolean }) => m.enabled && m.tile_source === 'google' && s.available;
-
 /** True when the GIS network layer may draw: its switch is on (provider OSM by default). */
 export const gisOn = (m: UiMap) => m.gis_enabled !== false;
 
