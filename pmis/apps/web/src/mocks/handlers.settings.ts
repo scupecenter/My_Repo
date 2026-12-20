@@ -296,7 +296,21 @@ const fields = (...errors: { path: string; code: string }[]) => problem(422, 'va
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
 type SvItem = { group: string; key: string; kind: 'int' | 'int_list' | 'bool' | 'enum'; min?: number; max?: number; min_items?: number; max_items?: number; values?: string[]; default: number | number[] | boolean | string };
-let payState = { enabled: false, provider: 'stripe', base_url: 'https://api.stripe.com', client_id: '', has_secret: false, currency: 'USD', test_path: '/health', checkout_path: '/checkout', has_webhook_secret: false, status_path: '/status', settlement_timeout_minutes: 1440, secret_generation: 0, secret_rotated_at: null as string | null, secret_revoked_at: null as string | null, version: 0 };
+let payState: Record<string, unknown> & { enabled: boolean; provider: string; environment: string;
+  base_url: string; client_id: string; has_secret: boolean; currency: string; test_path: string;
+  checkout_path: string; has_webhook_secret: boolean; status_path: string; refund_path: string;
+  cancel_path: string; settlement_timeout_minutes: number; min_amount_minor: number;
+  max_amount_minor: number; allowed_currencies: string[]; allowed_countries: string[];
+  three_d_secure: string; secret_generation: number; secret_rotated_at: string | null;
+  secret_revoked_at: string | null; gateways: unknown[]; default_gateway: string;
+  card_storage: string; version: number } = { enabled: false, provider: 'stripe',
+  environment: 'production', base_url: 'https://api.stripe.com', client_id: '', has_secret: false,
+  currency: 'USD', test_path: '/health', checkout_path: '/checkout', has_webhook_secret: false,
+  status_path: '/status', refund_path: '/refund', cancel_path: '/cancel',
+  settlement_timeout_minutes: 1440, min_amount_minor: 0, max_amount_minor: 0,
+  allowed_currencies: [], allowed_countries: [], three_d_secure: 'when_supported',
+  secret_generation: 0, secret_rotated_at: null, secret_revoked_at: null,
+  gateways: [], default_gateway: 'stripe:production', card_storage: 'never', version: 0 };
 let licState = { enabled: false, has_key: false, fingerprint: null as string | null, version: 0 };
 type LangMock = { code: string; name: string; dir: string; enabled: boolean; keys: number;
   completeness: { complete: boolean; total: number; valid: number; percent: number; missing_count: number;
@@ -4245,6 +4259,14 @@ export const settingsHandlers = [
   http.put(`${B}/settings/payment`, async ({ request }) => { const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as Record<string, unknown>;
     payState = { ...payState, enabled: b.enabled === true, provider: String(b.provider ?? 'stripe'),
+      environment: String(b.environment ?? 'production'),
+      refund_path: String(b.refund_path ?? payState.refund_path),
+      cancel_path: String(b.cancel_path ?? payState.cancel_path),
+      min_amount_minor: Number(b.min_amount_minor ?? 0),
+      max_amount_minor: Number(b.max_amount_minor ?? 0),
+      allowed_currencies: Array.isArray(b.allowed_currencies) ? b.allowed_currencies as string[] : [],
+      allowed_countries: Array.isArray(b.allowed_countries) ? b.allowed_countries as string[] : [],
+      three_d_secure: String(b.three_d_secure ?? 'when_supported'),
       base_url: String(b.base_url ?? payState.base_url), client_id: String(b.client_id ?? ''),
       has_secret: b.clear_secret === true ? false : Boolean(b.secret) || payState.has_secret,
       currency: String(b.currency ?? 'USD'),
@@ -4252,6 +4274,8 @@ export const settingsHandlers = [
       status_path: String(b.status_path ?? payState.status_path),
       settlement_timeout_minutes: Number(b.settlement_timeout_minutes ?? payState.settlement_timeout_minutes),
       version: payState.version + 1 };
+    payState.gateways = [{ ...payState, gateways: undefined }];
+    payState.default_gateway = `${payState.provider}:${payState.environment}`;
     return HttpResponse.json(payState, tag(payState.version)); }),
   http.post(`${B}/settings/payment/test`, () => { const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ ok: true, detail: 'Connected: the gateway answered with the entered credentials.' }); }),
@@ -4275,7 +4299,18 @@ export const settingsHandlers = [
   http.post(`${B}/settings/payment/settlement/status`, async ({ request }) => { const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json({ invoice_id: String(b.invoice_id ?? ''), settlement_state: 'paid', duplicate: false }); }),
+  http.post(`${B}/settings/payment/refund`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    if (!b.invoice_id || b.confirm !== true) return problem(400, 'bad_request', 'An invoice and confirm are required.');
+    return HttpResponse.json({ invoice_id: String(b.invoice_id), settlement_state: 'refunded',
+      refunded_amount_minor: Number(b.amount_minor ?? 0) }); }),
+  http.post(`${B}/settings/payment/cancel`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    if (!b.invoice_id || b.confirm !== true) return problem(400, 'bad_request', 'An invoice and confirm are required.');
+    return HttpResponse.json({ invoice_id: String(b.invoice_id), settlement_state: 'cancelled' }); }),
   http.post(`${B}/settings/payment/webhook`, () =>
+    HttpResponse.json({ received: true, settlement_state: 'paid', duplicate: false })),
+  http.post(`${B}/settings/payment/webhook/:provider/:environment`, () =>
     HttpResponse.json({ received: true, settlement_state: 'paid', duplicate: false })),
   http.get(`${B}/settings/license-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(licState, tag(licState.version)); }),
   http.put(`${B}/settings/license-key`, async ({ request }) => { const g = needAdmin(); if (g) return g;

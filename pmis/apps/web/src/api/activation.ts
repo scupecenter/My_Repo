@@ -2,15 +2,25 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
 /** Activation settings: payment gateway, signed-license vendor key, added languages. */
-export type PaymentSettings = {
-  enabled: boolean; provider: 'stripe' | 'paypal' | 'generic'; base_url: string; client_id: string;
+export type PaymentGatewaySettings = {
+  enabled: boolean; provider: 'stripe' | 'paypal' | 'generic';
+  environment: 'test' | 'production'; base_url: string; client_id: string;
   has_secret: boolean; currency: string; test_path: string; checkout_path: string;
-  has_webhook_secret: boolean; status_path: string; settlement_timeout_minutes: number; version: number;
+  has_webhook_secret: boolean; status_path: string; refund_path: string; cancel_path: string;
+  settlement_timeout_minutes: number;
+  min_amount_minor: number; max_amount_minor: number;
+  allowed_currencies: string[]; allowed_countries: string[];
+  three_d_secure: 'off' | 'when_supported' | 'required';
+  secret_generation: number; secret_rotated_at: string | null; secret_revoked_at: string | null;
+};
+export type PaymentSettings = PaymentGatewaySettings & {
+  gateways: PaymentGatewaySettings[]; default_gateway: string;
+  card_storage: 'never'; version: number;
 };
 type PaymentSecretMeta = { secret_generation: number; secret_rotated_at: string | null; secret_revoked_at: string | null };
 // base_url is optional on a save (PaymentSettingsInput in the contract): absent means
 // the provider default, which is also how the wipe resets it.
-type PaymentSave = Omit<PaymentSettings, 'has_secret' | 'has_webhook_secret' | 'base_url'> & { base_url?: string;
+type PaymentSave = Omit<PaymentSettings, 'has_secret' | 'has_webhook_secret' | 'base_url' | 'gateways' | 'default_gateway' | 'card_storage' | 'secret_generation' | 'secret_rotated_at' | 'secret_revoked_at'> & { base_url?: string;
   secret?: string; clear_secret?: boolean;
   webhook_secret?: string; clear_webhook_secret?: boolean; reason: string };
 export const usePaymentSettings = () =>
@@ -27,27 +37,37 @@ export const useTestPayment = () => useMutation<{ ok: boolean; detail: string },
 });
 export const useRotatePaymentSecret = () => {
   const qc = useQueryClient();
-  return useMutation<PaymentSettings & PaymentSecretMeta, ApiError, { secret: string; reason: string; version: number }>({
+  return useMutation<PaymentSettings & PaymentSecretMeta, ApiError, { secret: string; reason: string; version: number; provider?: string; environment?: string }>({
     mutationFn: ({ version, ...body }) => api.post('/settings/payment/rotate-secret', { body, version }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['activation-payment'] }),
   });
 };
 export const useRevokePaymentSecret = () => {
   const qc = useQueryClient();
-  return useMutation<PaymentSettings & PaymentSecretMeta, ApiError, { reason: string; version: number }>({
-    mutationFn: ({ version, reason }) => api.post('/settings/payment/revoke-secret', { body: { confirm: true, reason }, version }),
+  return useMutation<PaymentSettings & PaymentSecretMeta, ApiError, { reason: string; version: number; provider?: string; environment?: string }>({
+    mutationFn: ({ version, ...body }) => api.post('/settings/payment/revoke-secret', { body: { confirm: true, ...body }, version }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['activation-payment'] }),
   });
 };
 type PaymentCheckout = { id: string | null; url: string; provider: string;
   invoice_id: string; settlement_state: string; duplicate: boolean };
 export const useCheckout = () => useMutation<PaymentCheckout, ApiError,
-  { invoice_id: string; idempotency_key: string; success_url: string; cancel_url: string; reason: string }>({
+  { invoice_id: string; idempotency_key: string; success_url: string; cancel_url: string; reason: string; provider?: string; environment?: string }>({
   mutationFn: (body) => api.post('/settings/payment/checkout', { body }),
 });
 export const useSettlementStatus = () => useMutation<{ invoice_id: string; settlement_state: string }, ApiError,
   { invoice_id: string; reason: string }>({
   mutationFn: (body) => api.post('/settings/payment/settlement/status', { body }),
+});
+export const useRefundPayment = () => useMutation<
+  { invoice_id: string; settlement_state: string; refunded_amount_minor: number }, ApiError,
+  { invoice_id: string; amount_minor?: number; confirm: true; reason: string }>({
+  mutationFn: (body) => api.post('/settings/payment/refund', { body }),
+});
+export const useCancelPayment = () => useMutation<
+  { invoice_id: string; settlement_state: string }, ApiError,
+  { invoice_id: string; confirm: true; reason: string }>({
+  mutationFn: (body) => api.post('/settings/payment/cancel', { body }),
 });
 
 export type LicenseKeySettings = { enabled: boolean; has_key: boolean; fingerprint: string | null; version: number };

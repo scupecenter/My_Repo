@@ -38,6 +38,23 @@
   "activation.pay_invoice_id": "معرف الفاتورة المعتمدة",
   "activation.pay_checkout_invoice": "إنشاء دفع الفاتورة",
   "activation.pay_settlement_status": "فحص حالة التسوية",
+  "activation.pay_environment": "البيئة",
+  "activation.pay_env_test": "اختبار",
+  "activation.pay_env_production": "إنتاج",
+  "activation.pay_three_d_secure": "التحقق ثلاثي الأبعاد 3D Secure",
+  "activation.pay_3ds_when_supported": "عند دعم البطاقة",
+  "activation.pay_3ds_required": "إلزامي",
+  "activation.pay_3ds_off": "إيقاف",
+  "activation.pay_refund_path": "مسار الاسترداد",
+  "activation.pay_cancel_path": "مسار الإلغاء",
+  "activation.pay_min_amount": "الحد الأدنى للمبلغ (بوحدات صغرى، 0 = بلا حد)",
+  "activation.pay_max_amount": "الحد الأقصى للمبلغ (بوحدات صغرى، 0 = بلا حد)",
+  "activation.pay_allowed_currencies": "العملات المسموحة (مفصولة بفواصل، فارغ = الكل)",
+  "activation.pay_allowed_countries": "البلدان المسموحة (مفصولة بفواصل، فارغ = الكل)",
+  "activation.pay_no_card_storage": "بيانات البطاقات لا تُدخل ولا تُخزن هنا أبدًا؛ الدفع يتم في صفحة البوابة المستضافة.",
+  "activation.pay_refund_amount": "مبلغ الاسترداد (بوحدات صغرى، فارغ = كل المتبقي)",
+  "activation.pay_refund": "استرداد الدفعة",
+  "activation.pay_cancel": "إلغاء عملية الدفع",
   "activation.lic_title": "مفتاح بائع الترخيص الموقّع",
   "activation.lic_note": "الصق مفتاح البائع العام Ed25519. أثناء التفعيل يتحقق استيراد الترخيص الموقّع بهذا المفتاح بدل ملف خادم. المفتاح الخاص لا يدخل هذا النظام أبدًا.",
   "activation.lic_enabled": "استخدام مفتاح البائع هذا",
@@ -20504,4 +20521,3 @@
   "activation.lic_file": "أو ارفع ملف مفتاح البائع العام (.pem)",
   "activation.lic_confirm_replace": "تأكيد استبدال/إيقاف/مسح المفتاح مع وجود ترخيص موقّع قائم"
 }
-

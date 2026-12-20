@@ -1071,6 +1071,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/payment/revoke-secret'],
   ['post', '/settings/payment/checkout'],
   ['post', '/settings/payment/settlement/status'],
+  ['post', '/settings/payment/refund'],
+  ['post', '/settings/payment/cancel'],
   ['post', '/settings/payment/webhook'],
   ['get', '/settings/license-key'],
   ['put', '/settings/license-key'],

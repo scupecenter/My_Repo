@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, Injectable, Param, Post, Put, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, Injectable, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { createHmac, createPublicKey, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
@@ -21,34 +21,86 @@ import type { AuthContext } from '../auth/auth.types';
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
-const paymentSchema = z.object({
+export const PAYMENT_PROVIDERS = ['stripe', 'paypal', 'generic'] as const;
+export const PAYMENT_ENVIRONMENTS = ['test', 'production'] as const;
+export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
+export type PaymentEnvironment = (typeof PAYMENT_ENVIRONMENTS)[number];
+const providerEnum = z.enum(PAYMENT_PROVIDERS);
+const environmentEnum = z.enum(PAYMENT_ENVIRONMENTS);
+const pathField = (fallback: string) =>
+  z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).default(fallback);
+/**
+ * Secure payment settings (SEC27-20261221-01, on top of activation 33/50): every
+ * gateway (Stripe, PayPal, generic https) is configured, enabled and disabled on its
+ * own, and its test and production environments are separate slots with separate
+ * sealed secrets, webhook secrets, limits and 3D Secure policy - a test key can
+ * never settle a production invoice and switching one gateway never touches another.
+ * Card data is never accepted or stored: checkout is always the provider's hosted
+ * page, and any card-shaped field in a request is refused before parsing.
+ */
+const paymentObject = z.object({
   enabled: z.boolean(),
-  provider: z.enum(['stripe', 'paypal', 'generic']).default('stripe'),
+  provider: providerEnum.default('stripe'),
+  environment: environmentEnum.default('production'),
   base_url: httpsUrl.optional(),
   client_id: z.string().trim().max(300).default(''),
   secret: z.string().max(1000).optional(),
   clear_secret: z.boolean().optional(),
   currency: z.string().trim().regex(/^[A-Za-z]{3}$/).default('USD'),
-  test_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).default('/health'),
-  checkout_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).default('/checkout'),
+  test_path: pathField('/health'),
+  checkout_path: pathField('/checkout'),
   webhook_secret: z.string().max(1000).optional(),
   clear_webhook_secret: z.boolean().optional(),
-  status_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).default('/status'),
+  status_path: pathField('/status'),
+  refund_path: pathField('/refund'),
+  cancel_path: pathField('/cancel'),
   settlement_timeout_minutes: z.number().int().min(1).max(10080).default(1440),
+  // Limits are in minor units of the invoice currency; 0 means no bound on that side.
+  min_amount_minor: z.number().int().min(0).max(1_000_000_000_000).default(0),
+  max_amount_minor: z.number().int().min(0).max(1_000_000_000_000).default(0),
+  // Empty lists allow every currency / country; a non-empty list is an allowlist.
+  allowed_currencies: z.array(z.string().trim().regex(/^[A-Za-z]{3}$/)).max(60).default([]),
+  allowed_countries: z.array(z.string().trim().regex(/^[A-Za-z]{2}$/)).max(250).default([]),
+  three_d_secure: z.enum(['off', 'when_supported', 'required']).default('when_supported'),
   reason,
 }).strict();
-const paymentTestSchema = paymentSchema.omit({ enabled: true, reason: true });
+const paymentRefine = (b: z.infer<typeof paymentObject>, ctx: z.RefinementCtx) => {
+  if (b.max_amount_minor > 0 && b.min_amount_minor > b.max_amount_minor) {
+    ctx.addIssue({ code: 'custom', path: ['max_amount_minor'],
+      message: 'The maximum amount is below the minimum amount.' });
+  }
+  if (b.allowed_currencies.length
+      && !b.allowed_currencies.some((c) => c.toUpperCase() === b.currency.toUpperCase())) {
+    ctx.addIssue({ code: 'custom', path: ['currency'],
+      message: 'The default currency is not in the allowed currencies.' });
+  }
+};
+const paymentSchema = paymentObject.superRefine(paymentRefine);
+const paymentTestSchema = paymentObject.omit({ enabled: true, reason: true })
+  .superRefine((b, ctx) => paymentRefine({ ...b, enabled: false, reason: 'test' }, ctx));
 const checkoutSchema = z.object({
   invoice_id: z.string().uuid(),
   idempotency_key: z.string().trim().regex(/^[A-Za-z0-9_-]{8,128}$/),
   success_url: httpsUrl, cancel_url: httpsUrl, reason,
+  provider: providerEnum.optional(), environment: environmentEnum.optional(),
 }).strict();
 const settlementStatusSchema = z.object({ invoice_id: z.string().uuid(), reason }).strict();
+const refundSchema = z.object({
+  invoice_id: z.string().uuid(),
+  // Absent means the whole remaining refundable amount; a partial refund is explicit.
+  amount_minor: z.number().int().positive().max(1_000_000_000_000).optional(),
+  confirm: z.literal(true), reason,
+}).strict();
+const cancelCheckoutSchema = z.object({
+  invoice_id: z.string().uuid(), confirm: z.literal(true), reason,
+}).strict();
 const rotateSecretSchema = z.object({
   secret: z.string().trim().min(1).max(2000), reason,
+  provider: providerEnum.optional(), environment: environmentEnum.optional(),
 }).strict();
 const revokeSecretSchema = z.object({
   confirm: z.literal(true), reason,
+  provider: providerEnum.optional(), environment: environmentEnum.optional(),
 }).strict();
 const licenseKeySchema = z.object({
   enabled: z.boolean(),
@@ -120,6 +172,103 @@ export function paypalAmount(amountMinor: number, currency: string): string {
   if (zeroDecimal.includes(code)) return String(amountMinor);
   if (threeDecimal.includes(code)) return (amountMinor / 1000).toFixed(3);
   return (amountMinor / 100).toFixed(2);
+}
+
+/** One gateway in one environment is one slot; slots never share secrets or limits. */
+export const paymentSlotKey = (provider: string, environment: string): string =>
+  `${provider}:${environment}`;
+export function defaultPaymentBaseUrl(provider: string, environment: string): string {
+  if (provider === 'paypal') {
+    return environment === 'test'
+      ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com';
+  }
+  return DEFAULT_BASE[provider] ?? '';
+}
+/**
+ * Test and production are separate worlds: PayPal test is the sandbox host only and
+ * production the live host only, and a recognisable Stripe key prefix must match the
+ * environment it is entered in, so a live key is never used as a test key or the reverse.
+ */
+export function paymentEnvironmentProblem(
+  provider: string, environment: string, baseUrl: string, secret = '',
+): string | null {
+  const host = (() => { try { return new URL(baseUrl).hostname; } catch { return null; } })();
+  if (provider === 'paypal') {
+    const want = environment === 'test' ? 'api-m.sandbox.paypal.com' : 'api-m.paypal.com';
+    if (host !== want) {
+      return `PayPal ${environment} is ${want} only; ${host ?? baseUrl} was refused. `
+        + 'Test and production credentials are kept apart.';
+    }
+  }
+  if (provider === 'stripe' && secret) {
+    const testKey = /^(sk|rk)_test_/.test(secret);
+    const liveKey = /^(sk|rk)_live_/.test(secret);
+    if (environment === 'test' && liveKey) {
+      return 'That is a Stripe live key; the test environment takes a test key (sk_test_…) only.';
+    }
+    if (environment === 'production' && testKey) {
+      return 'That is a Stripe test key; production takes a live key (sk_live_…) only.';
+    }
+  }
+  return null;
+}
+export type PaymentLimits = {
+  min_amount_minor?: number; max_amount_minor?: number;
+  allowed_currencies?: string[]; allowed_countries?: string[];
+};
+/**
+ * Server-side checkout limits: amount bounds in minor units, a currency allowlist and
+ * a country allowlist. The country comes from the invoice record itself, never from
+ * the caller; when countries are restricted and the invoice names none, it is refused.
+ */
+export function paymentLimitsProblem(
+  limits: PaymentLimits, amountMinorValue: number, currency: string, country: string,
+): string | null {
+  const min = Number(limits.min_amount_minor ?? 0);
+  const max = Number(limits.max_amount_minor ?? 0);
+  if (min > 0 && amountMinorValue < min) {
+    return `The amount is below this gateway's minimum of ${min} minor units.`;
+  }
+  if (max > 0 && amountMinorValue > max) {
+    return `The amount is above this gateway's maximum of ${max} minor units.`;
+  }
+  const currencies = (limits.allowed_currencies ?? []).map((c) => c.toUpperCase());
+  if (currencies.length && !currencies.includes(currency.toUpperCase())) {
+    return `${currency.toUpperCase()} is not an allowed currency on this gateway `
+      + `(${currencies.join(', ')}).`;
+  }
+  const countries = (limits.allowed_countries ?? []).map((c) => c.toUpperCase());
+  if (countries.length) {
+    if (!country) {
+      return 'This gateway only pays invoices with a billing country, and this invoice names none.';
+    }
+    if (!countries.includes(country.toUpperCase())) {
+      return `${country.toUpperCase()} is not an allowed country on this gateway `
+        + `(${countries.join(', ')}).`;
+    }
+  }
+  return null;
+}
+/** Stripe Checkout 3D Secure request value for the admin's policy; null omits it. */
+export function stripeThreeDSecure(policy: string): string | null {
+  if (policy === 'required') return 'any';
+  if (policy === 'when_supported') return 'automatic';
+  return null;
+}
+const CARD_FIELD = /(^|_)(card|pan|cvv|cvc|cardnumber|card_number|expiry|exp_month|exp_year|track2)($|_)/i;
+/**
+ * No card data ever enters or is stored by this system: payment happens on the
+ * provider's hosted page. A card-shaped field anywhere in a payment request is
+ * refused outright instead of being ignored, so it cannot be logged or persisted.
+ */
+export function cardDataField(raw: unknown, path = ''): string | null {
+  if (!raw || typeof raw !== 'object') return null;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (CARD_FIELD.test(k)) return path ? `${path}.${k}` : k;
+    const nested = cardDataField(v, path ? `${path}.${k}` : k);
+    if (nested) return nested;
+  }
+  return null;
 }
 
 export type LanguageCompleteness = {
@@ -277,40 +426,147 @@ export class ActivationService {
     return decryptSecret(key, aad, enc).toString('utf8');
   }
 
-  // ---- Payment gateway ----
-  private paymentDto(value: Json, version: number) {
+  // ---- Payment gateways (SEC27-20261221-01 over activation 33/50) ----
+  // Stored shape: { gateways: { "stripe:test": cfg, "paypal:production": cfg, ... },
+  // default_gateway, ...mirror of the default slot }. The mirror keeps every older
+  // reader working; the slots are the truth. A value saved before slots existed is
+  // read as its one legacy slot, so nothing already configured is lost or repeated.
+  private normalizeGateway(cfg: Json, provider: string, environment: string): Json {
+    const list = (v: JsonValue | undefined): string[] =>
+      (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
     return {
-      enabled: value.enabled === true, provider: value.provider ?? 'stripe',
-      base_url: value.base_url ?? DEFAULT_BASE[jsonStr(value.provider, 'stripe')] ?? '',
-      client_id: value.client_id ?? '', has_secret: Boolean(value.secret_enc),
-      currency: value.currency ?? 'USD', test_path: value.test_path ?? '/health',
-      checkout_path: value.checkout_path ?? '/checkout',
-      has_webhook_secret: Boolean(value.webhook_secret_enc),
-      status_path: value.status_path ?? '/status',
-      settlement_timeout_minutes: Number(value.settlement_timeout_minutes ?? 1440),
-      secret_generation: Number(value.secret_generation ?? (value.secret_enc ? 1 : 0)),
-      secret_rotated_at: value.secret_rotated_at ?? null,
-      secret_revoked_at: value.secret_revoked_at ?? null, version,
+      enabled: cfg.enabled === true, provider, environment,
+      base_url: jsonStr(cfg.base_url) || defaultPaymentBaseUrl(provider, environment),
+      client_id: jsonStr(cfg.client_id), secret_enc: jsonStr(cfg.secret_enc),
+      currency: jsonStr(cfg.currency, 'USD').toUpperCase(),
+      test_path: jsonStr(cfg.test_path, '/health'),
+      checkout_path: jsonStr(cfg.checkout_path, '/checkout'),
+      webhook_secret_enc: jsonStr(cfg.webhook_secret_enc),
+      status_path: jsonStr(cfg.status_path, '/status'),
+      refund_path: jsonStr(cfg.refund_path, '/refund'),
+      cancel_path: jsonStr(cfg.cancel_path, '/cancel'),
+      settlement_timeout_minutes: Number(cfg.settlement_timeout_minutes ?? 1440),
+      min_amount_minor: Number(cfg.min_amount_minor ?? 0),
+      max_amount_minor: Number(cfg.max_amount_minor ?? 0),
+      allowed_currencies: list(cfg.allowed_currencies).map((c) => c.toUpperCase()),
+      allowed_countries: list(cfg.allowed_countries).map((c) => c.toUpperCase()),
+      three_d_secure: ['off', 'when_supported', 'required'].includes(jsonStr(cfg.three_d_secure))
+        ? jsonStr(cfg.three_d_secure) : 'when_supported',
+      secret_generation: Number(cfg.secret_generation ?? (cfg.secret_enc ? 1 : 0)),
+      secret_rotated_at: cfg.secret_rotated_at ?? null,
+      secret_revoked_at: cfg.secret_revoked_at ?? null,
     };
   }
-  async getPayment() {
+  private gatewaySlots(value: Json): Record<string, Json> {
+    const stored = jsonObj(value.gateways);
+    const slots: Record<string, Json> = {};
+    for (const [key, cfg] of Object.entries(stored)) {
+      const [provider, environment] = key.split(':');
+      if (provider && environment && cfg && typeof cfg === 'object' && !Array.isArray(cfg)) {
+        slots[paymentSlotKey(provider, environment)] =
+          this.normalizeGateway(cfg as Json, provider, environment);
+      }
+    }
+    if (Object.keys(slots).length) return slots;
+    if (value.provider || value.secret_enc || value.enabled !== undefined) {
+      const provider = jsonStr(value.provider, 'stripe');
+      const environment = jsonStr(value.environment)
+        || (jsonStr(value.base_url).includes('sandbox') ? 'test' : 'production');
+      slots[paymentSlotKey(provider, environment)] =
+        this.normalizeGateway(value, provider, environment);
+    }
+    return slots;
+  }
+  private gatewayDto(cfg: Json) {
+    return {
+      enabled: cfg.enabled === true, provider: cfg.provider, environment: cfg.environment,
+      base_url: cfg.base_url, client_id: cfg.client_id, has_secret: Boolean(cfg.secret_enc),
+      currency: cfg.currency, test_path: cfg.test_path, checkout_path: cfg.checkout_path,
+      has_webhook_secret: Boolean(cfg.webhook_secret_enc),
+      status_path: cfg.status_path, refund_path: cfg.refund_path, cancel_path: cfg.cancel_path,
+      settlement_timeout_minutes: Number(cfg.settlement_timeout_minutes ?? 1440),
+      min_amount_minor: Number(cfg.min_amount_minor ?? 0),
+      max_amount_minor: Number(cfg.max_amount_minor ?? 0),
+      allowed_currencies: cfg.allowed_currencies ?? [],
+      allowed_countries: cfg.allowed_countries ?? [],
+      three_d_secure: cfg.three_d_secure ?? 'when_supported',
+      secret_generation: Number(cfg.secret_generation ?? (cfg.secret_enc ? 1 : 0)),
+      secret_rotated_at: cfg.secret_rotated_at ?? null,
+      secret_revoked_at: cfg.secret_revoked_at ?? null,
+    };
+  }
+  private paymentDto(value: Json, version: number,
+    selector?: { provider?: string; environment?: string }) {
+    const slots = this.gatewaySlots(value);
+    const keys = Object.keys(slots).sort();
+    const wanted = selector?.provider
+      ? paymentSlotKey(selector.provider, selector.environment ?? 'production') : '';
+    const selectedKey = slots[wanted] ? wanted
+      : slots[jsonStr(value.default_gateway)] ? jsonStr(value.default_gateway)
+        : keys.find((k) => slots[k]!.enabled === true) ?? keys[0]
+          ?? paymentSlotKey('stripe', 'production');
+    const selected = slots[selectedKey]
+      ?? this.normalizeGateway({}, 'stripe', 'production');
+    return {
+      ...this.gatewayDto(selected),
+      // Every configured gateway/environment, each with its own enabled state.
+      gateways: keys.map((k) => this.gatewayDto(slots[k]!)),
+      default_gateway: slots[jsonStr(value.default_gateway)]
+        ? jsonStr(value.default_gateway) : selectedKey,
+      // Hosted checkout only; this system never accepts or stores card data.
+      card_storage: 'never', version,
+    };
+  }
+  async getPayment(selector?: { provider?: string; environment?: string }) {
     await this.access.requireAdmin('admin.settings', 'view');
     const s = await this.setting('payment.gateway');
-    return this.paymentDto(s.value, s.version);
+    return this.paymentDto(s.value, s.version, selector);
+  }
+  /** Sealed per slot (AAD names provider and environment); a secret sealed before
+   * slots existed still opens through the legacy AAD, then re-seals per slot on save. */
+  private sealSlot(kind: 'gateway' | 'webhook', provider: string, environment: string, secret: string): string {
+    return this.seal(`payment:${kind}:${provider}:${environment}`, secret);
+  }
+  private unsealSlot(kind: 'gateway' | 'webhook', provider: string, environment: string, enc: string): string {
+    if (!enc) return '';
+    try { return this.unseal(`payment:${kind}:${provider}:${environment}`, enc); }
+    catch { return this.unseal(`payment:${kind}`, enc); }
+  }
+  private assertNoCardData(raw: unknown) {
+    const field = cardDataField(raw);
+    if (field) {
+      throw problems.badRequest(
+        `Card data is never accepted or stored here (field ${field}); payment happens on the provider's hosted page.`);
+    }
+  }
+  /** Failure / settlement-mismatch alert: central notifications to the System Admins
+   * plus an audit row, through payment_alert_record. Best effort: an alert failure
+   * never masks the payment result that raised it. */
+  private async paymentAlert(invoiceId: string | null, kind: string, title: string, body: string) {
+    try {
+      await this.door.doorJ<Json>(Prisma.sql`
+        SELECT payment_alert_record(${invoiceId}::uuid, ${kind}::text,
+          ${title}::text, ${body}::text) AS j`);
+    } catch { /* the payment outcome itself is already recorded and returned */ }
   }
   private async paymentCandidate(b: z.infer<typeof paymentTestSchema>) {
     const cur = (await this.setting('payment.gateway')).value;
-    const baseUrl = (b.base_url ?? DEFAULT_BASE[b.provider] ?? '').replace(/\/$/, '');
-    const reusable = storedSecretReusable(
-      jsonStr(cur.provider, 'stripe'), jsonStr(cur.base_url), b.provider, baseUrl);
+    const slot = this.gatewaySlots(cur)[paymentSlotKey(b.provider, b.environment)];
+    const baseUrl = (b.base_url ?? defaultPaymentBaseUrl(b.provider, b.environment)).replace(/\/$/, '');
+    // The stored secret is reused only inside its own slot on its own host: another
+    // gateway, the other environment, or another host never receives it.
+    const reusable = Boolean(slot) && storedSecretReusable(
+      jsonStr(slot!.provider), jsonStr(slot!.base_url), b.provider, baseUrl);
     const secret = b.secret ?? (b.clear_secret || !reusable
-      ? '' : this.unseal('payment:gateway', jsonStr(cur.secret_enc)));
+      ? '' : this.unsealSlot('gateway', b.provider, b.environment, jsonStr(slot!.secret_enc)));
     return { ...b, base_url: baseUrl, secret };
   }
   private async probePayment(c: Awaited<ReturnType<ActivationService['paymentCandidate']>>): Promise<{ ok: boolean; detail: string }> {
     if (!c.base_url || !c.secret) return { ok: false, detail: 'Base URL and secret are both needed to test.' };
     const hostProblem = paymentHostProblem(c.provider, c.base_url);
     if (hostProblem) return { ok: false, detail: hostProblem };
+    const envProblem = paymentEnvironmentProblem(c.provider, c.environment, c.base_url, c.secret);
+    if (envProblem) return { ok: false, detail: envProblem };
     try {
       let res: { status: number; ok: boolean; text: string };
       if (c.provider === 'stripe') {
@@ -327,99 +583,161 @@ export class ActivationService {
         res = await this.gatewayCall(c.base_url, c.test_path, { headers: { Authorization: `Bearer ${c.secret}` } });
       }
       return res.ok
-        ? { ok: true, detail: `Connected: ${c.provider} answered ${res.status} with the entered credentials.` }
-        : { ok: false, detail: `${c.provider} refused the credentials (${res.status}).` };
+        ? { ok: true, detail: `Connected: ${c.provider} (${c.environment}) answered ${res.status} with the entered credentials.` }
+        : { ok: false, detail: `${c.provider} (${c.environment}) refused the credentials (${res.status}).` };
     } catch (e) { return { ok: false, detail: `Connection failed: ${(e as Error).message}` }; }
   }
   async testPayment(raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
+    this.assertNoCardData(raw);
     return this.probePayment(await this.paymentCandidate(parse(paymentTestSchema, raw)));
+  }
+  private async saveSlots(slots: Record<string, Json>, defaultKey: string,
+    why: string, version: number | null) {
+    const mirror = slots[defaultKey]
+      ?? this.normalizeGateway({}, 'stripe', 'production');
+    return this.save('payment.gateway',
+      { ...mirror, gateways: slots, default_gateway: defaultKey }, why, version);
   }
   async putPayment(ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
+    this.assertNoCardData(raw);
     const version = parseIfMatch(ifMatch);
     const b = parse(paymentSchema, raw);
     if (b.enabled) {
+      // Enable only after a passing real connection test in that same environment.
       const result = await this.probePayment(await this.paymentCandidate(b));
       if (!result.ok) throw problems.validation([{ path: '/provider', code: 'connection_failed', message: result.detail }],
         'The payment gateway was not enabled: the connection test failed, so nothing was saved.');
     }
     const cur = (await this.setting('payment.gateway')).value;
-    const baseUrl = b.base_url ?? DEFAULT_BASE[b.provider] ?? '';
-    // Saving a provider/host switch without a fresh secret wipes the old sealed
+    const slots = this.gatewaySlots(cur);
+    const key = paymentSlotKey(b.provider, b.environment);
+    const slot = slots[key];
+    const baseUrl = b.base_url ?? defaultPaymentBaseUrl(b.provider, b.environment);
+    const envProblem = paymentEnvironmentProblem(b.provider, b.environment, baseUrl, b.secret ?? '');
+    if (envProblem) {
+      throw problems.validation([{ path: '/environment', code: 'environment_mismatch', message: envProblem }],
+        'The payment gateway was not saved: the credentials do not belong to that environment.');
+    }
+    // Saving a host switch inside the slot without a fresh secret wipes the old sealed
     // secret instead of carrying it to the new host (see storedSecretReusable).
-    const reusable = storedSecretReusable(jsonStr(cur.provider, 'stripe'), jsonStr(cur.base_url), b.provider, baseUrl);
-    // Wipe is clear_secret while disabled (the Settings wipe button): every entered value goes,
-    // not only the secret, so no base URL, client id, currency or path survives to be re-enabled
-    // by accident. Disabling without clear_secret keeps the configuration.
+    const reusable = Boolean(slot) && storedSecretReusable(
+      jsonStr(slot!.provider), jsonStr(slot!.base_url), b.provider, baseUrl);
+    // Wipe is clear_secret while disabled (the Settings wipe button): that one
+    // gateway/environment slot goes entirely; every other slot is untouched.
     const wiped = b.clear_secret === true && !b.enabled;
-    const gen = Number(cur.secret_generation ?? (cur.secret_enc ? 1 : 0));
+    const gen = Number(slot?.secret_generation ?? (slot?.secret_enc ? 1 : 0));
     const now = new Date().toISOString();
-    const secretMeta = {
+    if (wiped) {
+      delete slots[key];
+      const remaining = Object.keys(slots).sort();
+      if (!remaining.length) {
+        // The last slot wiped: the mirror resets to the empty default gateway,
+        // with the secret generation moved and the revocation time recorded.
+        const mirror = this.normalizeGateway(
+          { secret_generation: gen + 1, secret_revoked_at: now }, 'stripe', 'production');
+        const saved = await this.save('payment.gateway',
+          { ...mirror, gateways: {}, default_gateway: paymentSlotKey('stripe', 'production') },
+          b.reason, version);
+        return this.paymentDto(saved.value, saved.version);
+      }
+      const saved = await this.saveSlots(slots, remaining[0]!, b.reason, version);
+      return this.paymentDto(saved.value, saved.version);
+    }
+    const cfg = this.normalizeGateway({
+      enabled: b.enabled, provider: b.provider, environment: b.environment,
+      base_url: baseUrl, client_id: b.client_id, currency: b.currency.toUpperCase(),
+      test_path: b.test_path, checkout_path: b.checkout_path,
+      status_path: b.status_path, refund_path: b.refund_path, cancel_path: b.cancel_path,
+      settlement_timeout_minutes: b.settlement_timeout_minutes,
+      min_amount_minor: b.min_amount_minor, max_amount_minor: b.max_amount_minor,
+      allowed_currencies: [...new Set(b.allowed_currencies.map((c) => c.toUpperCase()))],
+      allowed_countries: [...new Set(b.allowed_countries.map((c) => c.toUpperCase()))],
+      three_d_secure: b.three_d_secure,
+      secret_enc: b.clear_secret ? '' : b.secret
+        ? this.sealSlot('gateway', b.provider, b.environment, b.secret)
+        : reusable ? slot!.secret_enc ?? '' : '',
+      webhook_secret_enc: b.clear_webhook_secret ? '' : b.webhook_secret
+        ? this.sealSlot('webhook', b.provider, b.environment, b.webhook_secret)
+        : reusable ? slot!.webhook_secret_enc ?? '' : '',
       secret_generation: b.secret || b.clear_secret ? gen + 1 : gen,
-      secret_rotated_at: b.secret ? now : cur.secret_rotated_at ?? null,
-      secret_revoked_at: b.clear_secret ? now : b.secret ? null : cur.secret_revoked_at ?? null,
-    };
-    const value = wiped
-      ? { enabled: false, provider: 'stripe', base_url: DEFAULT_BASE.stripe ?? '', client_id: '',
-          currency: 'USD', test_path: '/health', checkout_path: '/checkout', secret_enc: '',
-          webhook_secret_enc: '', status_path: '/status', settlement_timeout_minutes: 1440, ...secretMeta }
-      : {
-          enabled: b.enabled, provider: b.provider, base_url: baseUrl,
-          client_id: b.client_id, currency: b.currency.toUpperCase(), test_path: b.test_path, checkout_path: b.checkout_path,
-          secret_enc: b.clear_secret ? '' : b.secret ? this.seal('payment:gateway', b.secret)
-            : reusable ? cur.secret_enc ?? '' : '',
-          webhook_secret_enc: b.clear_webhook_secret ? '' : b.webhook_secret
-            ? this.seal('payment:webhook', b.webhook_secret)
-            : reusable ? cur.webhook_secret_enc ?? '' : '',
-          status_path: b.status_path, settlement_timeout_minutes: b.settlement_timeout_minutes,
-          ...secretMeta,
-        };
-    const saved = await this.save('payment.gateway', value, b.reason, version);
-    return this.paymentDto(saved.value, saved.version);
+      secret_rotated_at: b.secret ? now : slot?.secret_rotated_at ?? null,
+      secret_revoked_at: b.clear_secret ? now : b.secret ? null : slot?.secret_revoked_at ?? null,
+    }, b.provider, b.environment);
+    slots[key] = cfg;
+    const saved = await this.saveSlots(slots, key, b.reason, version);
+    return this.paymentDto(saved.value, saved.version,
+      { provider: b.provider, environment: b.environment });
+  }
+  private slotForAction(cur: Json, provider?: string, environment?: string): { key: string; cfg: Json } {
+    const slots = this.gatewaySlots(cur);
+    if (provider) {
+      const key = paymentSlotKey(provider, environment ?? 'production');
+      const cfg = slots[key];
+      if (!cfg) throw problems.badRequest(`No ${provider} (${environment ?? 'production'}) gateway is configured.`);
+      return { key, cfg };
+    }
+    const key = jsonStr(cur.default_gateway);
+    if (slots[key]) return { key, cfg: slots[key]! };
+    const keys = Object.keys(slots).sort();
+    if (keys.length === 1) return { key: keys[0]!, cfg: slots[keys[0]!]! };
+    throw problems.badRequest('Name the gateway and environment for this action.');
   }
   /**
-   * Rotate the sealed payment secret from Settings (activation 50): step-up, reason and
-   * If-Match, the new secret must differ from the sealed one and pass the real connection
-   * test against the stored provider/host before anything is saved; on success the old
-   * sealed text is discarded (revoked) and the generation advances. A failed test saves
-   * nothing, so the working secret is never lost to a typo. The secret is never returned.
+   * Rotate one slot's sealed payment secret from Settings (activation 50): step-up,
+   * reason and If-Match, the new secret must differ from the sealed one and pass the
+   * real connection test in that environment before anything is saved; on success the
+   * old sealed text is discarded (revoked) and the generation advances. A failed test
+   * saves nothing, so the working secret is never lost to a typo. Never returned.
    */
   async rotatePaymentSecret(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
+    this.assertNoCardData(raw);
     const version = parseIfMatch(ifMatch);
     const b = parse(rotateSecretSchema, raw);
     await this.stepUp.require(auth);
     const cur = (await this.setting('payment.gateway')).value;
-    if (!cur.secret_enc) throw problems.badRequest('No payment secret is stored to rotate. Enter one in Settings first.');
-    if (this.unseal('payment:gateway', jsonStr(cur.secret_enc)) === b.secret) {
+    const { key, cfg } = this.slotForAction(cur, b.provider, b.environment);
+    const provider = jsonStr(cfg.provider) as PaymentProvider;
+    const environment = jsonStr(cfg.environment) as PaymentEnvironment;
+    if (!cfg.secret_enc) throw problems.badRequest('No payment secret is stored to rotate. Enter one in Settings first.');
+    if (this.unsealSlot('gateway', provider, environment, jsonStr(cfg.secret_enc)) === b.secret) {
       throw problems.validation([{ path: '/secret', code: 'unchanged', message: 'The new secret is the same as the stored one; rotation needs a different secret.' }],
         'The payment secret was not rotated: enter a different secret.');
     }
     const candidate = await this.paymentCandidate({
-      provider: jsonStr(cur.provider, 'stripe') as 'stripe' | 'paypal' | 'generic',
-      base_url: typeof cur.base_url === 'string' ? cur.base_url : undefined, client_id: jsonStr(cur.client_id),
-      secret: b.secret, currency: jsonStr(cur.currency, 'USD'),
-      test_path: jsonStr(cur.test_path, '/health'), checkout_path: jsonStr(cur.checkout_path, '/checkout'),
-      status_path: jsonStr(cur.status_path, '/status'),
-      settlement_timeout_minutes: Number(cur.settlement_timeout_minutes ?? 1440),
+      provider, environment,
+      base_url: typeof cfg.base_url === 'string' ? cfg.base_url : undefined,
+      client_id: jsonStr(cfg.client_id), secret: b.secret,
+      currency: jsonStr(cfg.currency, 'USD'),
+      test_path: jsonStr(cfg.test_path, '/health'), checkout_path: jsonStr(cfg.checkout_path, '/checkout'),
+      status_path: jsonStr(cfg.status_path, '/status'),
+      refund_path: jsonStr(cfg.refund_path, '/refund'), cancel_path: jsonStr(cfg.cancel_path, '/cancel'),
+      settlement_timeout_minutes: Number(cfg.settlement_timeout_minutes ?? 1440),
+      min_amount_minor: Number(cfg.min_amount_minor ?? 0),
+      max_amount_minor: Number(cfg.max_amount_minor ?? 0),
+      allowed_currencies: (cfg.allowed_currencies as string[] | undefined) ?? [],
+      allowed_countries: (cfg.allowed_countries as string[] | undefined) ?? [],
+      three_d_secure: (jsonStr(cfg.three_d_secure, 'when_supported')) as 'off' | 'when_supported' | 'required',
     });
     const result = await this.probePayment(candidate);
     if (!result.ok) throw problems.validation([{ path: '/secret', code: 'connection_failed', message: result.detail }],
       'The payment secret was not rotated: the connection test with the new secret failed, so nothing was saved.');
-    const gen = Number(cur.secret_generation ?? 1);
-    const rest = { ...cur }; delete rest.version;
-    const saved = await this.save('payment.gateway', {
-      ...rest, secret_enc: this.seal('payment:gateway', b.secret),
-      secret_generation: gen + 1, secret_rotated_at: new Date().toISOString(), secret_revoked_at: null,
-    }, b.reason, version);
-    return this.paymentDto(saved.value, saved.version);
+    const slots = this.gatewaySlots(cur);
+    slots[key] = this.normalizeGateway({ ...cfg,
+      secret_enc: this.sealSlot('gateway', provider, environment, b.secret),
+      secret_generation: Number(cfg.secret_generation ?? 1) + 1,
+      secret_rotated_at: new Date().toISOString(), secret_revoked_at: null,
+    }, provider, environment);
+    const saved = await this.saveSlots(slots, key, b.reason, version);
+    return this.paymentDto(saved.value, saved.version, { provider, environment });
   }
   /**
-   * Revoke the sealed payment secret from Settings (activation 50): step-up, explicit
-   * confirm, reason and If-Match. The sealed text is deleted, the gateway is disabled and
-   * checkout fails closed until a new secret is entered and tested. Configuration other
-   * than the secret is kept so re-activation is data entry only.
+   * Revoke one slot's sealed payment secret from Settings (activation 50): step-up,
+   * explicit confirm, reason and If-Match. The sealed text is deleted, that gateway
+   * is disabled and its checkout fails closed until a new secret is entered and
+   * tested. Other gateways and environments keep working.
    */
   async revokePaymentSecret(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
@@ -427,14 +745,17 @@ export class ActivationService {
     const b = parse(revokeSecretSchema, raw);
     await this.stepUp.require(auth);
     const cur = (await this.setting('payment.gateway')).value;
-    if (!cur.secret_enc) throw problems.badRequest('No payment secret is stored to revoke.');
-    const gen = Number(cur.secret_generation ?? 1);
-    const rest = { ...cur }; delete rest.version;
-    const saved = await this.save('payment.gateway', {
-      ...rest, enabled: false, secret_enc: '',
-      secret_generation: gen + 1, secret_revoked_at: new Date().toISOString(),
-    }, b.reason, version);
-    return this.paymentDto(saved.value, saved.version);
+    const { key, cfg } = this.slotForAction(cur, b.provider, b.environment);
+    const provider = jsonStr(cfg.provider) as PaymentProvider;
+    const environment = jsonStr(cfg.environment) as PaymentEnvironment;
+    if (!cfg.secret_enc) throw problems.badRequest('No payment secret is stored to revoke.');
+    const slots = this.gatewaySlots(cur);
+    slots[key] = this.normalizeGateway({ ...cfg, enabled: false, secret_enc: '',
+      secret_generation: Number(cfg.secret_generation ?? 1) + 1,
+      secret_revoked_at: new Date().toISOString(),
+    }, provider, environment);
+    const saved = await this.saveSlots(slots, key, b.reason, version);
+    return this.paymentDto(saved.value, saved.version, { provider, environment });
   }
   private async invoiceById(invoiceId: string): Promise<Json> {
     const inv = await this.door.doorJ<Json | null>(
@@ -442,23 +763,74 @@ export class ActivationService {
     if (!inv) throw problems.notFound('The invoice does not exist.');
     return inv;
   }
-  private async gatewaySettings() {
+  /**
+   * Resolve the gateway slot a payment action runs on: the named provider/environment,
+   * else the only enabled slot, else the enabled default. Several enabled slots with
+   * no enabled default must be named explicitly - money never picks a gateway by guess.
+   */
+  private async gatewaySettings(selector?: { provider?: string; environment?: string }) {
     const cur = (await this.setting('payment.gateway')).value;
-    if (cur.enabled !== true) throw problems.badRequest('The payment gateway is off. Enable it in Settings first.');
-    if (!cur.secret_enc) throw problems.badRequest('The payment secret was revoked or never entered. Rotate in a new secret in Settings first.');
+    const slots = this.gatewaySlots(cur);
+    let cfg: Json | undefined;
+    if (selector?.provider) {
+      const environment = selector.environment
+        ?? (Object.values(slots).filter((s) => s.provider === selector.provider
+          && s.enabled === true).length === 1
+          ? jsonStr(Object.values(slots).find((s) => s.provider === selector.provider
+            && s.enabled === true)!.environment)
+          : 'production');
+      cfg = slots[paymentSlotKey(selector.provider, environment)];
+      if (!cfg || cfg.enabled !== true) {
+        throw problems.badRequest(
+          `The ${selector.provider} (${environment}) payment gateway is off. Enable it in Settings first.`);
+      }
+    } else {
+      const enabled = Object.values(slots).filter((s) => s.enabled === true);
+      if (!enabled.length) {
+        throw problems.badRequest('The payment gateway is off. Enable it in Settings first.');
+      }
+      cfg = enabled.length === 1 ? enabled[0]
+        : slots[jsonStr(cur.default_gateway)]?.enabled === true
+          ? slots[jsonStr(cur.default_gateway)]
+          : undefined;
+      if (!cfg) {
+        throw problems.badRequest(
+          'Several payment gateways are enabled; name the provider and environment for this payment.');
+      }
+    }
+    if (!cfg.secret_enc) throw problems.badRequest('The payment secret was revoked or never entered. Rotate in a new secret in Settings first.');
+    const provider = jsonStr(cfg.provider) as PaymentProvider;
+    const environment = jsonStr(cfg.environment) as PaymentEnvironment;
     const c = await this.paymentCandidate({
-      provider: jsonStr(cur.provider, 'stripe') as 'stripe' | 'paypal' | 'generic',
-      base_url: typeof cur.base_url === 'string' ? cur.base_url : undefined, client_id: jsonStr(cur.client_id),
-      currency: jsonStr(cur.currency, 'USD'), test_path: jsonStr(cur.test_path, '/health'),
-      checkout_path: jsonStr(cur.checkout_path, '/checkout'),
-      status_path: jsonStr(cur.status_path, '/status'),
-      settlement_timeout_minutes: Number(cur.settlement_timeout_minutes ?? 1440),
+      provider, environment,
+      base_url: typeof cfg.base_url === 'string' ? cfg.base_url : undefined,
+      client_id: jsonStr(cfg.client_id), currency: jsonStr(cfg.currency, 'USD'),
+      test_path: jsonStr(cfg.test_path, '/health'),
+      checkout_path: jsonStr(cfg.checkout_path, '/checkout'),
+      status_path: jsonStr(cfg.status_path, '/status'),
+      refund_path: jsonStr(cfg.refund_path, '/refund'), cancel_path: jsonStr(cfg.cancel_path, '/cancel'),
+      settlement_timeout_minutes: Number(cfg.settlement_timeout_minutes ?? 1440),
+      min_amount_minor: Number(cfg.min_amount_minor ?? 0),
+      max_amount_minor: Number(cfg.max_amount_minor ?? 0),
+      allowed_currencies: (cfg.allowed_currencies as string[] | undefined) ?? [],
+      allowed_countries: (cfg.allowed_countries as string[] | undefined) ?? [],
+      three_d_secure: (jsonStr(cfg.three_d_secure, 'when_supported')) as 'off' | 'when_supported' | 'required',
     });
     const hostProblem = paymentHostProblem(c.provider, c.base_url);
     if (hostProblem) throw problems.badRequest(hostProblem);
+    const envProblem = paymentEnvironmentProblem(c.provider, c.environment, c.base_url, c.secret);
+    if (envProblem) throw problems.badRequest(envProblem);
     const resolved = await resolveWebhookUrl(c.base_url);
     if ('error' in resolved) throw problems.badRequest(`The payment gateway address was refused: ${resolved.error}`);
-    return { cur, c };
+    return { cur, cfg, c };
+  }
+  /** The slot an invoice checkout was created on, so settlement, refund and cancel
+   * always talk to the same gateway and environment that took the money. */
+  private invoiceSelector(data: Json): { provider?: string; environment?: string } {
+    const provider = jsonStr(data.gateway_provider);
+    return provider
+      ? { provider, environment: jsonStr(data.gateway_environment) || undefined }
+      : {};
   }
   private async paypalToken(c: Awaited<ReturnType<ActivationService['paymentCandidate']>>): Promise<string> {
     const tokenRes = await this.gatewayCall(c.base_url, '/v1/oauth2/token', {
@@ -481,8 +853,10 @@ export class ActivationService {
    */
   async checkout(raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
+    this.assertNoCardData(raw);
     const b = parse(checkoutSchema, raw);
-    const { c } = await this.gatewaySettings();
+    const { c } = await this.gatewaySettings(
+      b.provider ? { provider: b.provider, environment: b.environment } : undefined);
     const inv = await this.invoiceById(b.invoice_id);
     const data = jsonObj(inv.data);
     if (data.settlement_state === 'paid') {
@@ -494,7 +868,8 @@ export class ActivationService {
     if (data.gateway_idempotency_key === b.idempotency_key && data.gateway_url
         && data.settlement_state === 'pending') {
       return { id: data.gateway_ref ?? null, url: data.gateway_url, provider: c.provider,
-        invoice_id: b.invoice_id, settlement_state: 'pending', duplicate: true };
+        environment: c.environment, invoice_id: b.invoice_id,
+        settlement_state: 'pending', duplicate: true };
     }
     const checkoutAt = Date.parse(String(data.gateway_checkout_at ?? ''));
     const timedOut = Number.isFinite(checkoutAt)
@@ -526,6 +901,12 @@ export class ActivationService {
     if (!Number.isFinite(amount) || amount <= 0) throw problems.badRequest('The invoice amount is not payable.');
     const currency = String(data.currency ?? c.currency).toUpperCase();
     const minor = amountMinor(amount, currency);
+    // Amount, currency and country limits of this slot, checked on the server from
+    // the invoice record itself before the provider is ever called.
+    const country = String(data.billing_country ?? data.country
+      ?? data.customer_country ?? data.payer_country ?? '').toUpperCase();
+    const limitProblem = paymentLimitsProblem(c, minor, currency, country);
+    if (limitProblem) throw problems.badRequest(limitProblem);
     const description = `Invoice ${String(data.invoice_no ?? b.invoice_id)}`;
     let res: { status: number; ok: boolean; text: string };
     if (c.provider === 'stripe') {
@@ -539,7 +920,15 @@ export class ActivationService {
         // it there: payment_intent and charge.refunded webhooks then name the invoice.
         'payment_intent_data[metadata][invoice_id]': b.invoice_id,
         'payment_intent_data[metadata][idempotency_key]': idempotencyKey,
+        'metadata[environment]': c.environment,
       });
+      // 3D Secure policy of this slot: required forces the challenge on card
+      // payments, when_supported asks Stripe to apply it where the card supports it.
+      const threeDSecure = stripeThreeDSecure(c.three_d_secure);
+      if (threeDSecure) {
+        form.set('payment_method_options[card][request_three_d_secure]', threeDSecure);
+        if (c.three_d_secure === 'required') form.set('payment_method_types[0]', 'card');
+      }
       res = await this.gatewayCall(c.base_url, '/v1/checkout/sessions', {
         method: 'POST', timeoutMs: 20_000,
         headers: { Authorization: `Bearer ${c.secret}`, 'Content-Type': 'application/x-www-form-urlencoded',
@@ -562,22 +951,33 @@ export class ActivationService {
         headers: { Authorization: `Bearer ${c.secret}`, 'Content-Type': 'application/json',
           'Idempotency-Key': idempotencyKey },
         body: JSON.stringify({ invoice_id: b.invoice_id, idempotency_key: idempotencyKey,
-          amount_minor: minor, currency, description,
+          amount_minor: minor, currency, description, environment: c.environment,
+          three_d_secure: c.three_d_secure,
           success_url: b.success_url, cancel_url: b.cancel_url }),
       });
     }
     const out = ((): Json => { try { return JSON.parse(res.text); } catch { return {}; } })();
-    if (!res.ok) throw problems.badRequest(`The gateway refused the checkout (${res.status}).`);
+    if (!res.ok || !out.id
+        || !(out.url ?? jsonArr(out.links).find((l) => l.rel === 'approve')?.href)) {
+      await this.paymentAlert(b.invoice_id, 'payment_checkout_failed',
+        'Payment checkout failed',
+        `${c.provider} (${c.environment}) refused the checkout for invoice `
+        + `${String(data.invoice_no ?? b.invoice_id)} (${res.status}).`);
+      throw problems.badRequest(res.ok
+        ? 'The gateway created no payment URL.'
+        : `The gateway refused the checkout (${res.status}).`);
+    }
     const url = out.url ?? jsonArr(out.links).find((l) => l.rel === 'approve')?.href ?? null;
-    if (!url || !out.id) throw problems.badRequest('The gateway created no payment URL.');
     const recorded = await this.door.doorJ<Json>(Prisma.sql`
       SELECT payment_checkout_record(${b.invoice_id}::uuid, ${idempotencyKey}::text,
         ${String(out.id)}::text, ${minor}::bigint, ${currency}::text, ${String(url)}::text,
-        ${c.provider}::text) AS j`);
+        ${c.provider}::text, ${c.environment}::text, ${c.three_d_secure}::text) AS j`);
     if (recorded.duplicate === true && recorded.gateway_ref !== String(out.id)) {
       throw problems.badRequest('This invoice already has a pending checkout. Check its settlement status before creating another.');
     }
-    return { id: String(out.id), url: String(url), provider: c.provider, invoice_id: b.invoice_id,
+    return { id: String(out.id), url: String(url), provider: c.provider,
+      environment: c.environment, three_d_secure: c.three_d_secure,
+      invoice_id: b.invoice_id,
       settlement_state: recorded.settlement_state ?? 'pending', duplicate: recorded.duplicate === true };
   }
   private async applySettlement(invoiceId: string, ref: string, state: string,
@@ -593,9 +993,11 @@ export class ActivationService {
     return this.querySettlement(b.invoice_id);
   }
   private async querySettlement(invoiceId: string) {
-    const { c } = await this.gatewaySettings();
     const inv = await this.invoiceById(invoiceId);
     const data = jsonObj(inv.data);
+    // Settlement is read from the gateway/environment that created the checkout,
+    // even if another gateway has since become the default.
+    const { c } = await this.gatewaySettings(this.invoiceSelector(data));
     const ref = String(data.gateway_ref ?? '');
     if (!ref) throw problems.badRequest('This invoice has no gateway checkout to check.');
     let res: { status: number; ok: boolean; text: string };
@@ -657,7 +1059,8 @@ export class ActivationService {
     const currency = String(out.currency ?? out.currency_code ?? captureAmount.currency_code
       ?? unitAmount.currency_code ?? data.gateway_currency ?? c.currency).toUpperCase();
     const applied = await this.applySettlement(invoiceId, ref, state, minor, currency, 'status_query', null);
-    return { invoice_id: invoiceId, provider: c.provider, gateway_ref: ref,
+    return { invoice_id: invoiceId, provider: c.provider, environment: c.environment,
+      gateway_ref: ref,
       settlement_state: String(applied.settlement_state ?? state), duplicate: applied.duplicate === true };
   }
   /**
@@ -665,9 +1068,20 @@ export class ActivationService {
    * sealed webhook secret signature; an unsigned, stale or mismatched event changes
    * nothing. Event ids are deduplicated on the invoice itself.
    */
-  async paymentWebhook(rawBody: Buffer | undefined, headers: Record<string, string | string[] | undefined>) {
+  async paymentWebhook(rawBody: Buffer | undefined,
+    headers: Record<string, string | string[] | undefined>,
+    selector?: { provider?: string; environment?: string }) {
     const cur = (await this.setting('payment.gateway')).value;
-    const provider = String(cur.provider ?? 'stripe');
+    const slots = this.gatewaySlots(cur);
+    // The slot route names its gateway/environment; the legacy route resolves the
+    // default slot. A test webhook secret can never settle a production invoice:
+    // the invoice's recorded slot must match the slot whose signature verified.
+    const slotKey = selector?.provider
+      ? paymentSlotKey(selector.provider, selector.environment ?? 'production')
+      : jsonStr(cur.default_gateway) || Object.keys(slots).sort()[0] || '';
+    const slot = slots[slotKey];
+    const provider = selector?.provider ?? jsonStr(slot?.provider, jsonStr(cur.provider, 'stripe'));
+    const environment = selector?.environment ?? jsonStr(slot?.environment, 'production');
     if (provider === 'paypal') {
       // PayPal does not sign webhooks with the sealed secret, so the payload is only
       // a hint naming the invoice; settlement is read back from PayPal itself with
@@ -684,13 +1098,26 @@ export class ActivationService {
       if (!inv && ref) inv = await this.door.doorJ<Json | null>(
         Prisma.sql`SELECT payment_invoice_by_ref_json(${ref}::text) AS j`);
       if (!inv) throw problems.notFound('The webhook names no known invoice checkout.');
+      const invSlot = this.invoiceSelector(jsonObj(inv.data));
+      if ((invSlot.provider && invSlot.provider !== provider)
+        || (invSlot.environment && invSlot.environment !== environment)) {
+        await this.paymentAlert(String(inv.id), 'payment_settlement_exception',
+        'Payment settlement mismatch',
+          `A ${provider} (${environment}) webhook named an invoice checked out on `
+          + `${invSlot.provider} (${invSlot.environment ?? 'production'}); nothing was settled.`);
+        throw problems.badRequest('The webhook gateway does not match the invoice checkout gateway.');
+      }
       const applied = await this.querySettlement(String(inv.id));
       return { received: true, ...applied };
     }
-    if (!cur.webhook_secret_enc) throw problems.badRequest('No webhook secret is stored. Enter one in Settings first.');
+    const webhookEnc = jsonStr(slot?.webhook_secret_enc) || jsonStr(cur.webhook_secret_enc);
+    if (!webhookEnc) throw problems.badRequest('No webhook secret is stored. Enter one in Settings first.');
     const raw = rawBody?.toString('utf8') ?? '';
-    const secret = this.unseal('payment:webhook', jsonStr(cur.webhook_secret_enc));
+    const secret = this.unsealSlot('webhook', provider, environment, webhookEnc);
     if (!verifyPaymentWebhook(provider, secret, raw, headers)) {
+      await this.paymentAlert(null, 'payment_webhook_refused',
+        'Payment webhook refused',
+        `A ${provider} (${environment}) webhook failed signature verification and changed nothing.`);
       throw problems.badRequest('The webhook signature was refused.');
     }
     const event = ((): Json => { try { return JSON.parse(raw); } catch { return {}; } })();
@@ -703,6 +1130,15 @@ export class ActivationService {
     if (!inv && ref) inv = await this.door.doorJ<Json | null>(
       Prisma.sql`SELECT payment_invoice_by_ref_json(${ref}::text) AS j`);
     if (!inv) throw problems.notFound('The webhook names no known invoice checkout.');
+    const invSlot = this.invoiceSelector(jsonObj(inv.data));
+    if ((invSlot.provider && invSlot.provider !== provider)
+        || (invSlot.environment && invSlot.environment !== environment)) {
+      await this.paymentAlert(String(inv.id), 'payment_settlement_exception',
+        'Payment settlement mismatch',
+        `A ${provider} (${environment}) webhook named an invoice checked out on `
+        + `${invSlot.provider} (${invSlot.environment ?? 'production'}); nothing was settled.`);
+      throw problems.badRequest('The webhook gateway does not match the invoice checkout gateway.');
+    }
     const unit = jsonArr(obj.purchase_units)[0];
     const objAmount = jsonObj(obj.amount);
     const unitAmount = jsonObj(unit?.amount);
@@ -725,6 +1161,186 @@ export class ActivationService {
       settlementStateOf(provider, { ...obj, type: event.type ?? null }), minor, currency, 'webhook',
       event.id ? String(event.id) : null);
     return { received: true, invoice_id: String(inv.id), ...applied };
+  }
+
+  /**
+   * Refund a settled invoice payment from Settings (SEC27-20261221-01): admin.settings
+   * edit, a fresh step-up, explicit confirm and a reason. The amount defaults to the
+   * whole remaining refundable sum and can never exceed it; the provider call carries
+   * a deterministic idempotency key, and payment_action_record validates the state
+   * transition, accumulates partial refunds and audits actor, amount and reason.
+   * A provider refusal alerts the System Admins and changes nothing locally.
+   */
+  async refundPayment(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    this.assertNoCardData(raw);
+    const b = parse(refundSchema, raw);
+    await this.stepUp.require(auth);
+    const inv = await this.invoiceById(b.invoice_id);
+    const data = jsonObj(inv.data);
+    const state = jsonStr(data.settlement_state);
+    if (!['paid', 'partially_refunded'].includes(state)) {
+      throw problems.badRequest('Only a paid invoice payment can be refunded.');
+    }
+    const total = Number(data.gateway_amount_minor ?? 0);
+    const already = Number(data.refunded_amount_minor ?? 0);
+    const remaining = total - already;
+    const amount = b.amount_minor ?? remaining;
+    if (!Number.isSafeInteger(total) || total <= 0 || amount <= 0 || amount > remaining) {
+      throw problems.badRequest(
+        `The refund amount must be between 1 and the remaining ${remaining} minor units.`);
+    }
+    const currency = jsonStr(data.gateway_currency).toUpperCase();
+    const ref = jsonStr(data.gateway_ref);
+    if (!ref || !currency) throw problems.badRequest('This invoice has no gateway payment to refund.');
+    const { c } = await this.gatewaySettings(this.invoiceSelector(data));
+    const idempotencyKey = `refund-${b.invoice_id}-${already + amount}`.slice(0, 128);
+    let res: { status: number; ok: boolean; text: string };
+    if (c.provider === 'stripe') {
+      const sessionRes = await this.gatewayCall(c.base_url,
+        `/v1/checkout/sessions/${encodeURIComponent(ref)}`,
+        { headers: { Authorization: `Bearer ${c.secret}` } });
+      const session = ((): Json => { try { return JSON.parse(sessionRes.text); } catch { return {}; } })();
+      const paymentIntent = typeof session.payment_intent === 'string'
+        ? session.payment_intent : jsonStr(jsonObj(session.payment_intent).id);
+      if (!sessionRes.ok || !paymentIntent) {
+        await this.paymentAlert(b.invoice_id, 'payment_refund_failed',
+          'Payment refund failed',
+          `Stripe (${c.environment}) named no payment intent for invoice `
+          + `${String(data.invoice_no ?? b.invoice_id)}; nothing was refunded.`);
+        throw problems.badRequest('Stripe named no payment intent for this checkout.');
+      }
+      const form = new URLSearchParams({
+        payment_intent: paymentIntent, amount: String(amount),
+        reason: 'requested_by_customer',
+        'metadata[invoice_id]': b.invoice_id, 'metadata[refund_reason]': b.reason.slice(0, 200),
+      });
+      res = await this.gatewayCall(c.base_url, '/v1/refunds', {
+        method: 'POST', timeoutMs: 20_000,
+        headers: { Authorization: `Bearer ${c.secret}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Idempotency-Key': idempotencyKey }, body: form.toString(),
+      });
+    } else if (c.provider === 'paypal') {
+      const token = await this.paypalToken(c);
+      const orderRes = await this.gatewayCall(c.base_url,
+        `/v2/checkout/orders/${encodeURIComponent(ref)}`,
+        { headers: { Authorization: `Bearer ${token}` } });
+      const order = ((): Json => { try { return JSON.parse(orderRes.text); } catch { return {}; } })();
+      const capture = jsonArr(jsonObj(jsonArr(order.purchase_units)[0]?.payments).captures)[0];
+      const captureId = jsonStr(capture?.id);
+      if (!orderRes.ok || !captureId) {
+        await this.paymentAlert(b.invoice_id, 'payment_refund_failed',
+          'Payment refund failed',
+          `PayPal (${c.environment}) named no capture for invoice `
+          + `${String(data.invoice_no ?? b.invoice_id)}; nothing was refunded.`);
+        throw problems.badRequest('PayPal named no capture for this order.');
+      }
+      res = await this.gatewayCall(c.base_url,
+        `/v2/payments/captures/${encodeURIComponent(captureId)}/refund`, {
+          method: 'POST', timeoutMs: 20_000,
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json',
+            'PayPal-Request-Id': idempotencyKey },
+          body: JSON.stringify({ amount: { value: paypalAmount(amount, currency),
+            currency_code: currency }, custom_id: b.invoice_id,
+            note_to_payer: b.reason.slice(0, 255) }),
+        });
+    } else {
+      res = await this.gatewayCall(c.base_url, c.refund_path, {
+        method: 'POST', timeoutMs: 20_000,
+        headers: { Authorization: `Bearer ${c.secret}`, 'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey },
+        body: JSON.stringify({ invoice_id: b.invoice_id, gateway_ref: ref,
+          amount_minor: amount, currency, reason: b.reason,
+          idempotency_key: idempotencyKey, environment: c.environment }),
+      });
+    }
+    const out = ((): Json => { try { return JSON.parse(res.text); } catch { return {}; } })();
+    if (!res.ok) {
+      await this.paymentAlert(b.invoice_id, 'payment_refund_failed',
+        'Payment refund failed',
+        `${c.provider} (${c.environment}) refused the refund of ${amount} ${currency} `
+        + `for invoice ${String(data.invoice_no ?? b.invoice_id)} (${res.status}).`);
+      throw problems.badRequest(`The gateway refused the refund (${res.status}).`);
+    }
+    const providerRef = jsonStr(out.id) || idempotencyKey;
+    const recorded = await this.door.doorJ<Json>(Prisma.sql`
+      SELECT payment_action_record(${b.invoice_id}::uuid, 'refund'::text,
+        ${amount}::bigint, ${currency}::text, ${b.reason}::text,
+        ${providerRef}::text) AS j`);
+    return { invoice_id: b.invoice_id, provider: c.provider, environment: c.environment,
+      refund_ref: providerRef, amount_minor: amount, currency,
+      refunded_amount_minor: Number(recorded.refunded_amount_minor ?? already + amount),
+      settlement_state: String(recorded.settlement_state ?? 'refunded') };
+  }
+  /**
+   * Cancel a pending checkout from Settings (SEC27-20261221-01): same permission,
+   * step-up, confirm and reason as a refund. Stripe expires the session, a generic
+   * gateway is called on its cancel path, and a PayPal order that was never captured
+   * is cancelled locally (no money moved). A paid payment is refunded, never cancelled.
+   */
+  async cancelPayment(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    this.assertNoCardData(raw);
+    const b = parse(cancelCheckoutSchema, raw);
+    await this.stepUp.require(auth);
+    const inv = await this.invoiceById(b.invoice_id);
+    const data = jsonObj(inv.data);
+    if (jsonStr(data.settlement_state) !== 'pending') {
+      throw problems.badRequest('Only a pending checkout can be cancelled; a paid payment is refunded instead.');
+    }
+    const ref = jsonStr(data.gateway_ref);
+    if (!ref) throw problems.badRequest('This invoice has no gateway checkout to cancel.');
+    const { c } = await this.gatewaySettings(this.invoiceSelector(data));
+    if (c.provider === 'stripe') {
+      const res = await this.gatewayCall(c.base_url,
+        `/v1/checkout/sessions/${encodeURIComponent(ref)}/expire`, {
+          method: 'POST', timeoutMs: 20_000,
+          headers: { Authorization: `Bearer ${c.secret}`,
+            'Content-Type': 'application/x-www-form-urlencoded' }, body: '',
+        });
+      if (!res.ok) {
+        await this.paymentAlert(b.invoice_id, 'payment_cancel_failed',
+          'Payment cancellation failed',
+          `Stripe (${c.environment}) refused to expire the checkout for invoice `
+          + `${String(data.invoice_no ?? b.invoice_id)} (${res.status}).`);
+        throw problems.badRequest(`The gateway refused the cancellation (${res.status}).`);
+      }
+    } else if (c.provider === 'generic') {
+      const res = await this.gatewayCall(c.base_url, c.cancel_path, {
+        method: 'POST', timeoutMs: 20_000,
+        headers: { Authorization: `Bearer ${c.secret}`, 'Content-Type': 'application/json',
+          'Idempotency-Key': `cancel-${b.invoice_id}-${ref}`.slice(0, 128) },
+        body: JSON.stringify({ invoice_id: b.invoice_id, gateway_ref: ref,
+          reason: b.reason, environment: c.environment }),
+      });
+      if (!res.ok) {
+        await this.paymentAlert(b.invoice_id, 'payment_cancel_failed',
+          'Payment cancellation failed',
+          `The generic gateway (${c.environment}) refused to cancel the checkout for invoice `
+          + `${String(data.invoice_no ?? b.invoice_id)} (${res.status}).`);
+        throw problems.badRequest(`The gateway refused the cancellation (${res.status}).`);
+      }
+    } else {
+      // PayPal: an uncaptured order holds no money, so cancelling is local; a
+      // captured order is paid and must go through refund instead.
+      const token = await this.paypalToken(c);
+      const orderRes = await this.gatewayCall(c.base_url,
+        `/v2/checkout/orders/${encodeURIComponent(ref)}`,
+        { headers: { Authorization: `Bearer ${token}` } });
+      const order = ((): Json => { try { return JSON.parse(orderRes.text); } catch { return {}; } })();
+      const capture = jsonArr(jsonObj(jsonArr(order.purchase_units)[0]?.payments).captures)[0];
+      if (orderRes.ok && capture && jsonStr(capture.status).toUpperCase() === 'COMPLETED') {
+        throw problems.badRequest('This PayPal order was captured; refund it instead of cancelling.');
+      }
+    }
+    const currency = jsonStr(data.gateway_currency).toUpperCase() || c.currency;
+    const recorded = await this.door.doorJ<Json>(Prisma.sql`
+      SELECT payment_action_record(${b.invoice_id}::uuid, 'cancel'::text,
+        ${null}::bigint, ${currency}::text, ${b.reason}::text, ${ref}::text) AS j`);
+    return { invoice_id: b.invoice_id, provider: c.provider, environment: c.environment,
+      gateway_ref: ref,
+      settlement_state: String(recorded.settlement_state ?? 'cancelled') };
   }
 
   // ---- Signed-license vendor key (entered in Settings, not a server file) ----
@@ -940,8 +1556,11 @@ export class ActivationController {
   constructor(private readonly svc: ActivationService) {}
 
   @Get('payment')
-  async getPayment(@Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.getPayment(); res.setHeader('ETag', etagHeader(r.version)); return r;
+  async getPayment(@Query('provider') provider: string | undefined,
+    @Query('environment') environment: string | undefined,
+    @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getPayment({ provider, environment });
+    res.setHeader('ETag', etagHeader(r.version)); return r;
   }
   @Put('payment')
   async putPayment(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
@@ -961,10 +1580,29 @@ export class ActivationController {
   checkout(@Body() body: unknown) { return this.svc.checkout(body); }
   @Post('payment/settlement/status') @HttpCode(200)
   settlementStatus(@Body() body: unknown) { return this.svc.settlementStatus(body); }
+  @Post('payment/refund') @HttpCode(200)
+  refundPayment(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.refundPayment(auth, body);
+  }
+  @Post('payment/cancel') @HttpCode(200)
+  cancelPayment(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.cancelPayment(auth, body);
+  }
   @Public()
   @Post('payment/webhook') @HttpCode(200)
   paymentWebhook(@Req() req: Request & { rawBody?: Buffer }) {
     return this.svc.paymentWebhook(req.rawBody, req.headers);
+  }
+  @Public()
+  @Post('payment/webhook/:provider/:environment') @HttpCode(200)
+  paymentWebhookSlot(@Param('provider') provider: string,
+    @Param('environment') environment: string,
+    @Req() req: Request & { rawBody?: Buffer }) {
+    if (!(PAYMENT_PROVIDERS as readonly string[]).includes(provider)
+        || !(PAYMENT_ENVIRONMENTS as readonly string[]).includes(environment)) {
+      throw problems.notFound('Unknown payment gateway slot.');
+    }
+    return this.svc.paymentWebhook(req.rawBody, req.headers, { provider, environment });
   }
 
   @Get('license-key')

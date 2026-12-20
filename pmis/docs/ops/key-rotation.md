@@ -49,8 +49,13 @@ text is discarded — that is the revocation of the old secret — and the secre
 shown in the screen advances with the rotation time. **Revoke secret** (step-up, explicit
 confirm, reason) deletes the sealed text, turns the gateway off and makes checkout fail
 closed until a new secret is entered and tested; the rest of the configuration is kept, so
-re-activation is data entry only. Neither action ever returns a secret. Rotating the
-master sealing key itself (`TOTP_ENC_KEY`) is the separate server procedure below.
+re-activation is data entry only. Neither action ever returns a secret. Each gateway
+and environment (test/production) is a separate slot sealed with its own AAD
+(`payment:gateway:<provider>:<environment>`, webhook secret likewise), so rotating or
+revoking one slot never touches another gateway or the other environment; a secret
+sealed before slots existed still opens and re-seals per slot on the next save.
+Rotating the master sealing key itself (`TOTP_ENC_KEY`) is the separate server
+procedure below.
 
 ## License and backup keys are different
 

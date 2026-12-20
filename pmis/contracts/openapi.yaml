@@ -33769,10 +33769,12 @@ paths:
                 idempotency_key: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
                 success_url: { type: string, maxLength: 500 }
                 cancel_url: { type: string, maxLength: 500 }
+                provider: { type: string, enum: [stripe, paypal, generic], description: 'SEC27: name the gateway when several are enabled.' }
+                environment: { type: string, enum: [test, production] }
                 reason: { type: string, minLength: 3, maxLength: 1000 }
       responses:
         '200':
-          description: The checkout id, payment URL and pending settlement state.
+          description: The checkout id, payment URL and pending settlement state. Amount, currency and country limits and the 3D Secure policy of the slot are enforced on the server; card data is never accepted.
           content:
             application/json:
               schema:
@@ -33782,6 +33784,8 @@ paths:
                   id: { type: [string, 'null'] }
                   url: { type: string }
                   provider: { type: string, enum: [stripe, paypal, generic] }
+                  environment: { type: string, enum: [test, production] }
+                  three_d_secure: { type: string, enum: [off, when_supported, required] }
                   invoice_id: { type: string, format: uuid }
                   settlement_state: { type: string }
                   duplicate: { type: boolean }
@@ -33842,6 +33846,92 @@ paths:
               schema:
                 type: object
                 required: [received, invoice_id, settlement_state]
+                properties:
+                  received: { type: boolean }
+                  invoice_id: { type: string, format: uuid }
+                  settlement_state: { type: string }
+                  duplicate: { type: boolean }
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/payment/refund:
+    post:
+      tags: [settings]
+      operationId: refundPayment
+      summary: Refund a settled invoice payment (SEC27)
+      description: 'SEC27-20261221-01. Admin settings edit, step-up, explicit confirm and a reason required, audited. Full or partial refund on the gateway/environment that took the money, deterministic idempotency key; a provider refusal alerts the System Admins and changes nothing.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/PaymentRefundInput'} } }
+      responses:
+        '200':
+          description: The refund reference and the new settlement state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invoice_id, settlement_state]
+                properties:
+                  invoice_id: { type: string, format: uuid }
+                  provider: { type: string }
+                  environment: { type: string }
+                  refund_ref: { type: string }
+                  amount_minor: { type: integer }
+                  currency: { type: string }
+                  refunded_amount_minor: { type: integer }
+                  settlement_state: { type: string, enum: [refunded, partially_refunded] }
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/payment/cancel:
+    post:
+      tags: [settings]
+      operationId: cancelPaymentCheckout
+      summary: Cancel a pending invoice checkout (SEC27)
+      description: 'SEC27-20261221-01. Admin settings edit, step-up, explicit confirm and a reason required, audited. Stripe expires the session, a generic gateway is called on its cancel path, an uncaptured PayPal order is cancelled locally.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/PaymentCancelInput'} } }
+      responses:
+        '200':
+          description: The cancelled settlement state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invoice_id, settlement_state]
+                properties:
+                  invoice_id: { type: string, format: uuid }
+                  provider: { type: string }
+                  environment: { type: string }
+                  gateway_ref: { type: string }
+                  settlement_state: { type: string, enum: [cancelled] }
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/payment/webhook/{provider}/{environment}:
+    post:
+      tags: [settings]
+      operationId: paymentWebhookSlot
+      summary: Signed payment webhook for one gateway/environment slot (SEC27)
+      description: 'SEC27-20261221-01. Public route authenticated only by that slot sealed webhook secret signature; a test secret can never settle a production invoice, and event ids are deduplicated so a replay changes nothing.'
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [stripe, paypal, generic] } }
+        - { name: environment, in: path, required: true, schema: { type: string, enum: [test, production] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: 'The provider event payload, signed over the raw body.' }
+      responses:
+        '200':
+          description: The applied settlement state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received, settlement_state]
                 properties:
                   received: { type: boolean }
                   invoice_id: { type: string, format: uuid }
@@ -79358,7 +79448,7 @@ components:
     PaymentSettings:
       type: object
       description: '0.15.12424 (activation). The payment gateway as stored; the secret is sealed and never returned.'
-      required: [enabled, provider, base_url, client_id, has_secret, currency, test_path, checkout_path, has_webhook_secret, status_path, settlement_timeout_minutes, secret_generation, secret_rotated_at, secret_revoked_at, version]
+      required: [enabled, provider, environment, base_url, client_id, has_secret, currency, test_path, checkout_path, has_webhook_secret, status_path, refund_path, cancel_path, settlement_timeout_minutes, min_amount_minor, max_amount_minor, allowed_currencies, allowed_countries, three_d_secure, secret_generation, secret_rotated_at, secret_revoked_at, gateways, default_gateway, card_storage, version]
       properties:
         enabled: { type: boolean }
         provider: { type: string, enum: [stripe, paypal, generic] }
@@ -79374,6 +79464,17 @@ components:
         secret_generation: { type: integer, description: 'Advances on every secret entry, rotation, revocation or wipe; the secret itself is never returned.' }
         secret_rotated_at: { type: [string, 'null'], format: date-time }
         secret_revoked_at: { type: [string, 'null'], format: date-time }
+        environment: { type: string, enum: [test, production], description: 'SEC27: test and production are separate slots with separate sealed secrets; each gateway enables on its own.' }
+        refund_path: { type: string, maxLength: 201 }
+        cancel_path: { type: string, maxLength: 201 }
+        min_amount_minor: { type: integer, minimum: 0, description: 'Minor units; 0 = no minimum.' }
+        max_amount_minor: { type: integer, minimum: 0, description: 'Minor units; 0 = no maximum.' }
+        allowed_currencies: { type: array, items: { type: string, pattern: '^[A-Za-z]{3}$' }, description: 'Empty allows every currency.' }
+        allowed_countries: { type: array, items: { type: string, pattern: '^[A-Za-z]{2}$' }, description: 'Empty allows every country; the country comes from the invoice record.' }
+        three_d_secure: { type: string, enum: [off, when_supported, required] }
+        gateways: { type: array, items: { type: object }, description: 'Every configured gateway/environment slot with its own enabled state; secrets never returned.' }
+        default_gateway: { type: string, description: 'Slot key provider:environment used when a payment names none.' }
+        card_storage: { type: string, enum: [never], description: 'Card data is never accepted or stored; hosted checkout only.' }
         version: { type: integer }
     PaymentSettingsInput:
       type: object
@@ -79393,6 +79494,14 @@ components:
         clear_webhook_secret: { type: boolean }
         status_path: { type: string, maxLength: 201 }
         settlement_timeout_minutes: { type: integer, minimum: 1, maximum: 10080 }
+        environment: { type: string, enum: [test, production], description: 'SEC27: test and production are separate slots with separate sealed secrets; each gateway enables on its own.' }
+        refund_path: { type: string, maxLength: 201 }
+        cancel_path: { type: string, maxLength: 201 }
+        min_amount_minor: { type: integer, minimum: 0, description: 'Minor units; 0 = no minimum.' }
+        max_amount_minor: { type: integer, minimum: 0, description: 'Minor units; 0 = no maximum.' }
+        allowed_currencies: { type: array, items: { type: string, pattern: '^[A-Za-z]{3}$' }, description: 'Empty allows every currency.' }
+        allowed_countries: { type: array, items: { type: string, pattern: '^[A-Za-z]{2}$' }, description: 'Empty allows every country; the country comes from the invoice record.' }
+        three_d_secure: { type: string, enum: [off, when_supported, required] }
         reason: { type: string, minLength: 3, maxLength: 1000 }
     PaymentTestInput:
       type: object
@@ -79410,11 +79519,21 @@ components:
         clear_webhook_secret: { type: boolean }
         status_path: { type: string, maxLength: 201 }
         settlement_timeout_minutes: { type: integer, minimum: 1, maximum: 10080 }
+        environment: { type: string, enum: [test, production], description: 'SEC27: test and production are separate slots with separate sealed secrets; each gateway enables on its own.' }
+        refund_path: { type: string, maxLength: 201 }
+        cancel_path: { type: string, maxLength: 201 }
+        min_amount_minor: { type: integer, minimum: 0, description: 'Minor units; 0 = no minimum.' }
+        max_amount_minor: { type: integer, minimum: 0, description: 'Minor units; 0 = no maximum.' }
+        allowed_currencies: { type: array, items: { type: string, pattern: '^[A-Za-z]{3}$' }, description: 'Empty allows every currency.' }
+        allowed_countries: { type: array, items: { type: string, pattern: '^[A-Za-z]{2}$' }, description: 'Empty allows every country; the country comes from the invoice record.' }
+        three_d_secure: { type: string, enum: [off, when_supported, required] }
     PaymentSecretRotateInput:
       type: object
       description: '0.15.12424 (activation). Rotate the sealed payment secret: the new secret must differ and pass the real connection test before saving.'
       required: [secret, reason]
       properties:
+        provider: { type: string, enum: [stripe, paypal, generic] }
+        environment: { type: string, enum: [test, production] }
         secret: { type: string, minLength: 1, maxLength: 2000 }
         reason: { type: string, minLength: 3, maxLength: 1000 }
     PaymentSecretRevokeInput:
@@ -79422,6 +79541,25 @@ components:
       description: '0.15.12424 (activation). Revoke the sealed payment secret fail-closed: sealed text deleted, gateway disabled.'
       required: [confirm, reason]
       properties:
+        confirm: { type: boolean, enum: [true] }
+        provider: { type: string, enum: [stripe, paypal, generic] }
+        environment: { type: string, enum: [test, production] }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    PaymentRefundInput:
+      type: object
+      description: 'SEC27-20261221-01. Refund a settled invoice payment: admin settings edit, step-up, confirm and reason, audited; amount defaults to the whole remaining refundable sum and partial refunds accumulate.'
+      required: [invoice_id, confirm, reason]
+      properties:
+        invoice_id: { type: string, format: uuid }
+        amount_minor: { type: integer, minimum: 1 }
+        confirm: { type: boolean, enum: [true] }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    PaymentCancelInput:
+      type: object
+      description: 'SEC27-20261221-01. Cancel a pending checkout: admin settings edit, step-up, confirm and reason, audited. A paid payment is refunded, never cancelled.'
+      required: [invoice_id, confirm, reason]
+      properties:
+        invoice_id: { type: string, format: uuid }
         confirm: { type: boolean, enum: [true] }
         reason: { type: string, minLength: 3, maxLength: 1000 }
     LicenseKeySettings:

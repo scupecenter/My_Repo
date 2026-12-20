@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  useCheckout, useLanguages, useSettlementStatus, useLicenseKey, usePaymentSettings, useSaveLanguage, useSaveLicenseKey,
+  useCancelPayment, useCheckout, useLanguages, useRefundPayment, useSettlementStatus, useLicenseKey, usePaymentSettings, useSaveLanguage, useSaveLicenseKey,
   useRevokePaymentSecret, useRotatePaymentSecret, useSavePayment, useSetLanguageEnabled, useTestLanguage, useTestLicenseKey, useTestPayment, useWipeLanguage,
 } from '@/api/activation';
 import { api } from '@/api/client';
@@ -29,7 +29,8 @@ export function ActivationSettings() {
 function PaymentSection() {
   const { t } = useTranslation(); const toast = useToast();
   const q = usePaymentSettings(); const save = useSavePayment(); const test = useTestPayment(); const checkout = useCheckout();
-  const settlement = useSettlementStatus();
+  const settlement = useSettlementStatus(); const refund = useRefundPayment(); const cancel = useCancelPayment();
+  const [refundAmount, setRefundAmount] = useState('');
   const rotate = useRotatePaymentSecret(); const revoke = useRevokePaymentSecret();
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -37,17 +38,50 @@ function PaymentSection() {
   const [invoiceId, setInvoiceId] = useState('');
   if (!q.data) return null;
   const cur = q.data;
-  const f = form ?? { provider: cur.provider, base_url: cur.base_url, client_id: cur.client_id, secret: '',
+  const f = form ?? { provider: cur.provider, environment: cur.environment,
+    base_url: cur.base_url, client_id: cur.client_id, secret: '',
     currency: cur.currency, test_path: cur.test_path, checkout_path: cur.checkout_path,
     webhook_secret: '', status_path: cur.status_path,
-    settlement_timeout_minutes: String(cur.settlement_timeout_minutes) };
+    refund_path: cur.refund_path, cancel_path: cur.cancel_path,
+    settlement_timeout_minutes: String(cur.settlement_timeout_minutes),
+    min_amount_minor: String(cur.min_amount_minor), max_amount_minor: String(cur.max_amount_minor),
+    allowed_currencies: cur.allowed_currencies.join(', '),
+    allowed_countries: cur.allowed_countries.join(', '),
+    three_d_secure: cur.three_d_secure };
   const on = enabled ?? cur.enabled;
   const set = (k: string, v: string) => setForm({ ...f, [k]: v });
-  const body = { provider: f.provider as 'stripe' | 'paypal' | 'generic', base_url: f.base_url || undefined,
+  // Switching gateway or environment loads that slot's own saved values (never the
+  // other slot's), so test and production are edited apart.
+  const loadSlot = (provider: string, environment: string) => {
+    const g = (cur.gateways ?? []).find((x) => x.provider === provider
+      && x.environment === environment);
+    setEnabled(g ? g.enabled : false);
+    setForm({ provider, environment, base_url: g?.base_url ?? '', client_id: g?.client_id ?? '',
+      secret: '', currency: g?.currency ?? 'USD', test_path: g?.test_path ?? '/health',
+      checkout_path: g?.checkout_path ?? '/checkout', webhook_secret: '',
+      status_path: g?.status_path ?? '/status', refund_path: g?.refund_path ?? '/refund',
+      cancel_path: g?.cancel_path ?? '/cancel',
+      settlement_timeout_minutes: String(g?.settlement_timeout_minutes ?? 1440),
+      min_amount_minor: String(g?.min_amount_minor ?? 0),
+      max_amount_minor: String(g?.max_amount_minor ?? 0),
+      allowed_currencies: (g?.allowed_currencies ?? []).join(', '),
+      allowed_countries: (g?.allowed_countries ?? []).join(', '),
+      three_d_secure: g?.three_d_secure ?? 'when_supported' });
+  };
+  const list = (v: string) => v.split(/[\s,]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+  const body = { provider: f.provider as 'stripe' | 'paypal' | 'generic',
+    environment: f.environment as 'test' | 'production',
+    base_url: f.base_url || undefined,
     client_id: f.client_id, secret: f.secret || undefined, currency: f.currency,
     test_path: f.test_path, checkout_path: f.checkout_path,
     webhook_secret: f.webhook_secret || undefined, status_path: f.status_path,
-    settlement_timeout_minutes: Number(f.settlement_timeout_minutes) || 1440 };
+    refund_path: f.refund_path, cancel_path: f.cancel_path,
+    settlement_timeout_minutes: Number(f.settlement_timeout_minutes) || 1440,
+    min_amount_minor: Number(f.min_amount_minor) || 0,
+    max_amount_minor: Number(f.max_amount_minor) || 0,
+    allowed_currencies: list(f.allowed_currencies),
+    allowed_countries: list(f.allowed_countries),
+    three_d_secure: f.three_d_secure as 'off' | 'when_supported' | 'required' };
   const field = (k: string, label: string, type = 'text') => (
     <label className="block text-sm">{t(label)}
       <input className="input mt-1 w-full font-mono" dir="ltr" type={type} data-testid={`pay-${k}`} value={f[k]}
@@ -63,15 +97,41 @@ function PaymentSection() {
         {t('activation.pay_enabled')}</label>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="block text-sm">{t('activation.pay_provider')}
-          <select className="input mt-1 w-full" data-testid="pay-provider" value={f.provider} onChange={(e) => set('provider', e.target.value)}>
+          <select className="input mt-1 w-full" data-testid="pay-provider" value={f.provider} onChange={(e) => loadSlot(e.target.value, f.environment)}>
             <option value="stripe">Stripe</option><option value="paypal">PayPal</option>
             <option value="generic">{t('activation.pay_generic')}</option></select></label>
+        <label className="block text-sm">{t('activation.pay_environment')}
+          <select className="input mt-1 w-full" data-testid="pay-environment" value={f.environment}
+            onChange={(e) => loadSlot(f.provider, e.target.value)}>
+            <option value="test">{t('activation.pay_env_test')}</option>
+            <option value="production">{t('activation.pay_env_production')}</option></select></label>
+        <label className="block text-sm">{t('activation.pay_three_d_secure')}
+          <select className="input mt-1 w-full" data-testid="pay-three-d-secure" value={f.three_d_secure}
+            onChange={(e) => set('three_d_secure', e.target.value)}>
+            <option value="when_supported">{t('activation.pay_3ds_when_supported')}</option>
+            <option value="required">{t('activation.pay_3ds_required')}</option>
+            <option value="off">{t('activation.pay_3ds_off')}</option></select></label>
         {field('base_url', 'activation.pay_base_url')}{field('client_id', 'activation.pay_client_id')}
         {field('secret', 'activation.pay_secret', 'password')}{field('currency', 'activation.pay_currency')}
         {field('webhook_secret', 'activation.pay_webhook_secret', 'password')}
-        {f.provider === 'generic' && <>{field('test_path', 'activation.pay_test_path')}{field('checkout_path', 'activation.pay_checkout_path')}{field('status_path', 'activation.pay_status_path')}</>}
+        {f.provider === 'generic' && <>{field('test_path', 'activation.pay_test_path')}{field('checkout_path', 'activation.pay_checkout_path')}{field('status_path', 'activation.pay_status_path')}{field('refund_path', 'activation.pay_refund_path')}{field('cancel_path', 'activation.pay_cancel_path')}</>}
         {field('settlement_timeout_minutes', 'activation.pay_settlement_timeout', 'number')}
+        {field('min_amount_minor', 'activation.pay_min_amount', 'number')}
+        {field('max_amount_minor', 'activation.pay_max_amount', 'number')}
+        {field('allowed_currencies', 'activation.pay_allowed_currencies')}
+        {field('allowed_countries', 'activation.pay_allowed_countries')}
       </div>
+      <p className="text-xs text-mute" data-testid="pay-no-card-storage">{t('activation.pay_no_card_storage')}</p>
+      {(cur.gateways ?? []).length > 0 && (
+        <div className="flex flex-wrap gap-2" data-testid="pay-gateways">
+          {cur.gateways.map((g) => (
+            <span key={`${g.provider}:${g.environment}`} className="chip bg-card2 text-mute"
+              data-testid={`pay-gateway-${g.provider}-${g.environment}`}>
+              {g.provider} · {t(g.environment === 'test'
+                ? 'activation.pay_env_test' : 'activation.pay_env_production')}
+              {' · '}{t(g.enabled ? 'activation.on' : 'activation.off')}
+            </span>))}
+        </div>)}
       {cur.has_secret && <p className="text-xs text-mute" data-testid="pay-has-secret">{t('activation.has_secret')}</p>}
       {cur.has_webhook_secret && <p className="text-xs text-mute" data-testid="pay-has-webhook-secret">{t('activation.pay_has_webhook_secret')}</p>}
       <p className="text-xs text-mute" data-testid="pay-secret-meta">
@@ -90,18 +150,22 @@ function PaymentSection() {
             { onSuccess: () => { setForm(null); setEnabled(null); setReason(''); toast(t('activation.saved')); }, onError: err })}>
           {t('activation.save')}</button>
         <button type="button" className="btn" data-testid="pay-wipe" disabled={save.isPending || reason.trim().length < 3}
-          onClick={() => save.mutate({ provider: 'stripe', client_id: '', clear_secret: true, enabled: false,
+          onClick={() => save.mutate({ provider: body.provider, environment: body.environment,
+              client_id: '', clear_secret: true, enabled: false,
               currency: 'USD', test_path: '/health', checkout_path: '/checkout',
-              clear_webhook_secret: true, status_path: '/status', settlement_timeout_minutes: 1440,
+              clear_webhook_secret: true, status_path: '/status', refund_path: '/refund',
+              cancel_path: '/cancel', settlement_timeout_minutes: 1440,
+              min_amount_minor: 0, max_amount_minor: 0, allowed_currencies: [],
+              allowed_countries: [], three_d_secure: 'when_supported',
               reason, version: cur.version },
             { onSuccess: () => { setForm(null); setEnabled(null); setReason(''); setResult(null); toast(t('activation.wiped')); }, onError: err })}>
           {t('activation.wipe')}</button>
         <button type="button" className="btn" data-testid="pay-rotate-secret" disabled={rotate.isPending || !f.secret || reason.trim().length < 3}
-          onClick={() => rotate.mutate({ secret: f.secret, reason, version: cur.version },
+          onClick={() => rotate.mutate({ secret: f.secret, reason, version: cur.version, provider: f.provider, environment: f.environment },
             { onSuccess: () => { setForm(null); setReason(''); toast(t('activation.pay_secret_rotated_done')); }, onError: err })}>
           {t('activation.pay_rotate_secret')}</button>
         <button type="button" className="btn" data-testid="pay-revoke-secret" disabled={revoke.isPending || !cur.has_secret || reason.trim().length < 3}
-          onClick={() => revoke.mutate({ reason, version: cur.version },
+          onClick={() => revoke.mutate({ reason, version: cur.version, provider: f.provider, environment: f.environment },
             { onSuccess: () => { setForm(null); setEnabled(null); setReason(''); toast(t('activation.pay_secret_revoked_done')); }, onError: err })}>
           {t('activation.pay_revoke_secret')}</button>
         <label className="block text-sm">{t('activation.pay_invoice_id')}
@@ -112,7 +176,8 @@ function PaymentSection() {
           onClick={() => checkout.mutate({ invoice_id: invoiceId,
             idempotency_key: `invoice-${invoiceId}-${Date.now().toString(36)}`,
             success_url: `${window.location.origin}/admin/settings/data/activation`,
-            cancel_url: `${window.location.origin}/admin/settings/data/activation`, reason },
+            cancel_url: `${window.location.origin}/admin/settings/data/activation`, reason,
+            provider: f.provider, environment: f.environment },
             { onSuccess: (r) => setResult(`${r.settlement_state}: ${r.url}`), onError: err })}>
           {t('activation.pay_checkout_invoice')}</button>
         <button type="button" className="btn" data-testid="pay-settlement-status"
@@ -120,6 +185,21 @@ function PaymentSection() {
           onClick={() => settlement.mutate({ invoice_id: invoiceId, reason },
             { onSuccess: (r) => setResult(r.settlement_state), onError: err })}>
           {t('activation.pay_settlement_status')}</button>
+        <label className="block text-sm">{t('activation.pay_refund_amount')}
+          <input className="input mt-1 w-full font-mono" dir="ltr" type="number" min="1"
+            data-testid="pay-refund-amount" value={refundAmount}
+            onChange={(e) => setRefundAmount(e.target.value)} autoComplete="off" /></label>
+        <button type="button" className="btn" data-testid="pay-refund"
+          disabled={refund.isPending || !invoiceId || reason.trim().length < 3}
+          onClick={() => refund.mutate({ invoice_id: invoiceId, confirm: true, reason,
+              amount_minor: refundAmount ? Number(refundAmount) : undefined },
+            { onSuccess: (r) => setResult(r.settlement_state), onError: err })}>
+          {t('activation.pay_refund')}</button>
+        <button type="button" className="btn" data-testid="pay-cancel"
+          disabled={cancel.isPending || !invoiceId || reason.trim().length < 3}
+          onClick={() => cancel.mutate({ invoice_id: invoiceId, confirm: true, reason },
+            { onSuccess: (r) => setResult(r.settlement_state), onError: err })}>
+          {t('activation.pay_cancel')}</button>
       </div>
     </div>
   );

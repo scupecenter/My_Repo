@@ -61538,6 +61538,28 @@ export interface components {
             secret_rotated_at: string | null;
             /** Format: date-time */
             secret_revoked_at: string | null;
+            /** @description SEC27: test and production are separate slots with separate sealed secrets; each gateway enables on its own. */
+            environment: "test" | "production";
+            refund_path: string;
+            cancel_path: string;
+            /** @description Minor units; 0 = no minimum. */
+            min_amount_minor: number;
+            /** @description Minor units; 0 = no maximum. */
+            max_amount_minor: number;
+            /** @description Empty allows every currency. */
+            allowed_currencies: string[];
+            /** @description Empty allows every country; the country comes from the invoice record. */
+            allowed_countries: string[];
+            /** @enum {string} */
+            three_d_secure: "off" | "when_supported" | "required";
+            /** @description Every configured gateway/environment slot with its own enabled state; secrets never returned. */
+            gateways: {
+                [key: string]: unknown;
+            }[];
+            /** @description Slot key provider:environment used when a payment names none. */
+            default_gateway: string;
+            /** @description Card data is never accepted or stored; hosted checkout only. */
+            card_storage: "never";
             version: number;
         };
         /** @description 0.15.12424 (activation). */
@@ -61559,6 +61581,20 @@ export interface components {
             clear_webhook_secret?: boolean;
             status_path?: string;
             settlement_timeout_minutes?: number;
+            /** @description SEC27: test and production are separate slots with separate sealed secrets; each gateway enables on its own. */
+            environment?: "test" | "production";
+            refund_path?: string;
+            cancel_path?: string;
+            /** @description Minor units; 0 = no minimum. */
+            min_amount_minor?: number;
+            /** @description Minor units; 0 = no maximum. */
+            max_amount_minor?: number;
+            /** @description Empty allows every currency. */
+            allowed_currencies?: string[];
+            /** @description Empty allows every country; the country comes from the invoice record. */
+            allowed_countries?: string[];
+            /** @enum {string} */
+            three_d_secure?: "off" | "when_supported" | "required";
             reason: string;
         };
         /** @description 0.15.12424 (activation). The payment settings without enabled and reason. */
@@ -61577,6 +61613,20 @@ export interface components {
             clear_webhook_secret?: boolean;
             status_path?: string;
             settlement_timeout_minutes?: number;
+            /** @description SEC27: test and production are separate slots with separate sealed secrets; each gateway enables on its own. */
+            environment?: "test" | "production";
+            refund_path?: string;
+            cancel_path?: string;
+            /** @description Minor units; 0 = no minimum. */
+            min_amount_minor?: number;
+            /** @description Minor units; 0 = no maximum. */
+            max_amount_minor?: number;
+            /** @description Empty allows every currency. */
+            allowed_currencies?: string[];
+            /** @description Empty allows every country; the country comes from the invoice record. */
+            allowed_countries?: string[];
+            /** @enum {string} */
+            three_d_secure?: "off" | "when_supported" | "required";
         };
         /** @description 0.15.12424 (activation). Rotate the sealed payment secret: the new secret must differ and pass the real connection test before saving. */
         PaymentSecretRotateInput: {

@@ -1,7 +1,7 @@
 import { createHmac, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import { describe, expect, it } from 'vitest';
-import { ActivationService, amountMinor, languageCompleteness, paymentHostProblem, paypalAmount, settlementStateOf, storedSecretReusable, verifyPaymentWebhook } from '../src/settings/activation.service';
+import { ActivationService, amountMinor, cardDataField, languageCompleteness, paymentEnvironmentProblem, paymentHostProblem, paymentLimitsProblem, paymentSlotKey, paypalAmount, settlementStateOf, storedSecretReusable, stripeThreeDSecure, verifyPaymentWebhook } from '../src/settings/activation.service';
 import { LANGUAGE_REFERENCE_KEYS, LANGUAGE_REFERENCE_PLACEHOLDERS, LANGUAGE_REFERENCE_TOTAL } from '../src/settings/language-reference';
 import { encryptSecret, parseEncKey } from '../src/common/totp';
 import { canonicalJson } from '../src/sales-readiness/signed-license';
@@ -232,18 +232,19 @@ describe('activation settings', () => {
       { require: async () => undefined } as never);
     // Same secret is not a rotation; nothing is saved.
     await expect(service.rotatePaymentSecret({} as never, '"7"', { secret: 'old-secret', reason: 'rotate now' }))
-      .rejects.toThrow(/different secret/);
+      .rejects.toMatchObject({ opts: { detail: expect.stringMatching(/different secret/) } });
     // A failing connection test saves nothing, so the working secret survives a typo.
     (service as unknown as { probePayment: unknown }).probePayment = async () => ({ ok: false, detail: 'refused' });
     await expect(service.rotatePaymentSecret({} as never, '"7"', { secret: 'new-secret', reason: 'rotate now' }))
-      .rejects.toThrow(/not rotated/);
+      .rejects.toMatchObject({ opts: { detail: expect.stringMatching(/not rotated/) } });
     expect(saves).toBe(0);
     // Passing test: old sealed text discarded, generation advances, secret never returned.
     (service as unknown as { probePayment: unknown }).probePayment = async () => ({ ok: true, detail: 'ok' });
+    const oldEnc = cur.secret_enc;
     const dto = await service.rotatePaymentSecret({} as never, '"7"', { secret: 'new-secret', reason: 'rotate now' });
     expect(dto).toMatchObject({ enabled: true, has_secret: true, secret_generation: 4, secret_revoked_at: null, version: 8 });
     expect(typeof dto.secret_rotated_at).toBe('string');
-    expect(saved.secret_enc).not.toBe(cur.secret_enc);
+    expect(saved.secret_enc).not.toBe(oldEnc);
     expect(JSON.stringify(dto)).not.toContain('new-secret');
     expect(JSON.stringify(saved)).not.toContain('new-secret');
     // Revoke needs explicit confirm, then deletes the sealed text and disables the gateway.
@@ -257,9 +258,9 @@ describe('activation settings', () => {
     await expect(service.checkout({ invoice_id: '00000000-0000-4000-8000-000000000001',
       idempotency_key: 'invoice-test-1',
       success_url: 'https://app.example.com/ok', cancel_url: 'https://app.example.com/no', reason: 'pay now' }))
-      .rejects.toThrow(/off/);
+      .rejects.toMatchObject({ opts: { detail: expect.stringMatching(/off/) } });
     await expect(service.revokePaymentSecret({} as never, '"8"', { confirm: true, reason: 'revoke again' }))
-      .rejects.toThrow(/No payment secret/);
+      .rejects.toMatchObject({ opts: { detail: expect.stringMatching(/No payment secret/) } });
   });
 
   it('verifies payment webhook signatures and maps settlement states (activation 33)', () => {
@@ -438,4 +439,152 @@ describe('activation settings', () => {
         await db.end();
       }
     });
+});
+
+describe('secure payment SEC27-20261221-01', () => {
+  it('separates test and production credentials per gateway', () => {
+    expect(paymentSlotKey('stripe', 'test')).toBe('stripe:test');
+    expect(paymentEnvironmentProblem('paypal', 'test', 'https://api-m.sandbox.paypal.com')).toBeNull();
+    expect(paymentEnvironmentProblem('paypal', 'test', 'https://api-m.paypal.com')).toMatch(/sandbox/);
+    expect(paymentEnvironmentProblem('paypal', 'production', 'https://api-m.sandbox.paypal.com')).toMatch(/kept apart/);
+    expect(paymentEnvironmentProblem('stripe', 'test', 'https://api.stripe.com', 'sk_live_x')).toMatch(/live key/);
+    expect(paymentEnvironmentProblem('stripe', 'production', 'https://api.stripe.com', 'sk_test_x')).toMatch(/test key/);
+    expect(paymentEnvironmentProblem('stripe', 'test', 'https://api.stripe.com', 'sk_test_x')).toBeNull();
+  });
+  it('enforces amount, currency and country limits on the server', () => {
+    const limits = { min_amount_minor: 100, max_amount_minor: 100000,
+      allowed_currencies: ['LYD', 'USD'], allowed_countries: ['LY'] };
+    expect(paymentLimitsProblem(limits, 5000, 'LYD', 'LY')).toBeNull();
+    expect(paymentLimitsProblem(limits, 50, 'LYD', 'LY')).toMatch(/minimum/);
+    expect(paymentLimitsProblem(limits, 200000, 'LYD', 'LY')).toMatch(/maximum/);
+    expect(paymentLimitsProblem(limits, 5000, 'EUR', 'LY')).toMatch(/allowed currency/);
+    expect(paymentLimitsProblem(limits, 5000, 'LYD', 'EG')).toMatch(/allowed country/);
+    expect(paymentLimitsProblem(limits, 5000, 'LYD', '')).toMatch(/billing country/);
+    expect(paymentLimitsProblem({}, 1, 'EUR', '')).toBeNull();
+  });
+  it('maps the 3D Secure policy and refuses card data fields', () => {
+    expect(stripeThreeDSecure('required')).toBe('any');
+    expect(stripeThreeDSecure('when_supported')).toBe('automatic');
+    expect(stripeThreeDSecure('off')).toBeNull();
+    expect(cardDataField({ invoice_id: 'x', card_number: '4242' })).toBe('card_number');
+    expect(cardDataField({ nested: { cvv: '123' } })).toBe('nested.cvv');
+    expect(cardDataField({ invoice_id: 'x', reason: 'pay' })).toBeNull();
+  });
+  it('keeps gateways and environments in separate slots with separate secrets', async () => {
+    let stored: Record<string, unknown> = {};
+    const door = {
+      rawDoorJ: async () => ({ value: stored, version: 1 }),
+      doorJ: async (sql: { values: unknown[] }) => {
+        stored = JSON.parse(String(sql.values[1])) as Record<string, unknown>;
+        return { value: stored, version: 2 };
+      },
+    };
+    const service = new ActivationService(door as never,
+      { requireAdmin: async () => undefined } as never,
+      { totpEncKey: 'a'.repeat(64) } as never,
+      { require: async () => undefined } as never);
+    const base = { enabled: false, client_id: '', currency: 'USD', test_path: '/health',
+      checkout_path: '/checkout', status_path: '/status', reason: 'configure gateway' };
+    await service.putPayment('"1"', { ...base, provider: 'stripe', environment: 'test',
+      secret: 'sk_test_slotsecret', min_amount_minor: 100, allowed_currencies: ['USD'],
+      allowed_countries: ['LY'], three_d_secure: 'required' });
+    const dto = await service.putPayment('"2"', { ...base, provider: 'paypal',
+      environment: 'production', client_id: 'cid', secret: 'paypal-secret' });
+    expect(dto.gateways.map((g) => `${g.provider}:${g.environment}`).sort())
+      .toEqual(['paypal:production', 'stripe:test']);
+    expect(dto.card_storage).toBe('never');
+    expect(JSON.stringify(stored)).not.toContain('sk_test_slotsecret');
+    expect(JSON.stringify(stored)).not.toContain('paypal-secret');
+    const stripe = dto.gateways.find((g) => g.provider === 'stripe')!;
+    expect(stripe).toMatchObject({ environment: 'test', has_secret: true,
+      min_amount_minor: 100, allowed_countries: ['LY'], three_d_secure: 'required' });
+    // Disabling/wiping one slot leaves the other untouched.
+    const after = await service.putPayment('"2"', { ...base, provider: 'stripe',
+      environment: 'test', clear_secret: true, reason: 'wipe test slot' });
+    expect(after.gateways.map((g) => g.provider)).toEqual(['paypal']);
+    // A live key in the test slot is refused and saves nothing.
+    await expect(service.putPayment('"2"', { ...base, provider: 'stripe',
+      environment: 'test', secret: 'sk_live_wrong', reason: 'wrong env key' }))
+      .rejects.toMatchObject({ opts: { detail: expect.stringMatching(/environment/) } });
+    // Card data is refused outright.
+    await expect(service.checkout({ invoice_id: REFUND_INVOICE_ID,
+      idempotency_key: 'invoice-card-1', card_number: '4242424242424242',
+      success_url: 'https://app.example.com/ok', cancel_url: 'https://app.example.com/no',
+      reason: 'pay now' })).rejects.toMatchObject({ opts: { detail: expect.stringMatching(/Card data is never/) } });
+  });
+  it('refunds in full and in part, cancels pending, and refuses invalid actions', async () => {
+    const make = (settlement: string) => {
+      const actions: unknown[][] = []; const calls: string[] = [];
+      const invoice = { id: REFUND_INVOICE_ID, record_state: 'approved',
+        data: { invoice_state: 'Paid', settlement_state: settlement,
+          gateway_provider: 'stripe', gateway_environment: 'test',
+          gateway_ref: 'cs_test_sec27', gateway_amount_minor: 150000,
+          gateway_currency: 'LYD', refunded_amount_minor: 0 } };
+      const door = {
+        rawDoorJ: async () => ({ value: {}, version: 1 }),
+        doorJ: async (sql: { strings: string[]; values: unknown[] }) => {
+          const text = sql.strings.join('?');
+          if (text.includes('payment_action_record')) {
+            actions.push(sql.values);
+            const amount = Number(sql.values[1] ?? 0);
+            return text.includes("'refund'")
+              ? { settlement_state: amount >= 150000 ? 'refunded' : 'partially_refunded',
+                  refunded_amount_minor: amount }
+              : { settlement_state: 'cancelled' };
+          }
+          if (text.includes('payment_invoice')) return invoice;
+          if (text.includes('payment_alert_record')) return { alerted: true };
+          throw new Error(`unexpected door call: ${text}`);
+        },
+      };
+      const service = new ActivationService(door as never,
+        { requireAdmin: async () => undefined } as never,
+        { totpEncKey: 'a'.repeat(64) } as never,
+        { require: async () => undefined } as never);
+      const priv = service as unknown as Record<string, unknown>;
+      priv.gatewaySettings = async () => ({ cur: {}, cfg: {}, c: { provider: 'stripe',
+        environment: 'test', base_url: 'https://api.stripe.com', secret: 'sk_test_x',
+        currency: 'LYD', refund_path: '/refund', cancel_path: '/cancel' } });
+      priv.gatewayCall = async (_b: string, path: string) => {
+        calls.push(path);
+        return { status: 200, ok: true, text: JSON.stringify(
+          path.includes('/checkout/sessions/') && !path.endsWith('/expire')
+            ? { id: 'cs_test_sec27', payment_intent: 'pi_test_sec27' }
+            : { id: 're_test_sec27', status: 'succeeded' }) };
+      };
+      return { service, actions, calls };
+    };
+    const full = make('paid');
+    const refunded = await full.service.refundPayment({} as never,
+      { invoice_id: REFUND_INVOICE_ID, confirm: true, reason: 'customer refund' });
+    expect(refunded).toMatchObject({ settlement_state: 'refunded', amount_minor: 150000,
+      environment: 'test' });
+    expect(full.calls).toEqual(['/v1/checkout/sessions/cs_test_sec27', '/v1/refunds']);
+    expect(full.actions[0]).toContain('customer refund');
+    const part = make('paid');
+    const partial = await part.service.refundPayment({} as never,
+      { invoice_id: REFUND_INVOICE_ID, amount_minor: 50000, confirm: true,
+        reason: 'partial refund' });
+    expect(partial).toMatchObject({ settlement_state: 'partially_refunded',
+      refunded_amount_minor: 50000 });
+    // Over-refund and refund without confirm are refused before any provider call.
+    const over = make('paid');
+    await expect(over.service.refundPayment({} as never,
+      { invoice_id: REFUND_INVOICE_ID, amount_minor: 150001, confirm: true,
+        reason: 'too much' })).rejects.toMatchObject({ opts: { detail: expect.stringMatching(/remaining/) } });
+    expect(over.calls).toEqual([]);
+    await expect(over.service.refundPayment({} as never,
+      { invoice_id: REFUND_INVOICE_ID, confirm: false, reason: 'no confirm' }))
+      .rejects.toThrow();
+    // Cancel: pending expires at Stripe; paid cannot cancel.
+    const pend = make('pending');
+    const cancelled = await pend.service.cancelPayment({} as never,
+      { invoice_id: REFUND_INVOICE_ID, confirm: true, reason: 'buyer backed out' });
+    expect(cancelled).toMatchObject({ settlement_state: 'cancelled' });
+    expect(pend.calls).toEqual(['/v1/checkout/sessions/cs_test_sec27/expire']);
+    const paid = make('paid');
+    await expect(paid.service.cancelPayment({} as never,
+      { invoice_id: REFUND_INVOICE_ID, confirm: true, reason: 'cancel paid' }))
+      .rejects.toMatchObject({ opts: { detail: expect.stringMatching(/refunded instead/) } });
+  });
 });
