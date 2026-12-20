@@ -35,7 +35,7 @@ workspace "Telecom PMO over PMIS" "Enterprise Project Management (EPM) platform 
                 notifications = component "Central Notifications" "notifications (15): notification-center.service is the 1 writer; channel-registry; escalation; dedupe" "NestJS"
                 reports = component "Report Center" "reports (24) + pmo-reports (6) + bi (12) + dashboard (84) + exports (12) + insights" "NestJS"
                 aiAsk = component "AI / Ask" "ai (30) + ask (9) + connect-ask (3) + ai-design48 (45) + ai-governance52 + ai-qal22" "NestJS"
-                documents = component "Documents & Media" "documents (27), library, media, file-limits" "NestJS"
+                documents = component "Documents & Media" "documents (30), library, media, file-limits" "NestJS"
                 integrations = component "Integrations" "integrations (20): ERP, GitHub, inbound/outbound, channels" "NestJS"
                 jobs = component "Jobs & Automation" "jobs (10): in-process timers, hourly policy tick; no Redis/BullMQ on main" "NestJS"
                 dbAccess = component "DB Access" "db (9): DbService ratchet baseline 331 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup and the trial gate go through the platform DbDoorService), $queryRaw ratchet baseline 271 files, DbCallService gateway in 5 files" "Prisma, pg"
