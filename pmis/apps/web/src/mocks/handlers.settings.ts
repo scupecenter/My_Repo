@@ -340,6 +340,7 @@ const scRows: { key: string; scope: string; owner: string | null; value: unknown
 interface RegItem { key: string; group: string; kind: string; default: unknown; value: string; current_value: unknown; is_set: boolean; value_version: number; owner_door: string; screen: string; description: string; scopes: string[]; validation: Record<string, unknown>; editor: { control: string; section: string; label_en: string; label_ar: string; order: number }; audit_policy: { reason_required: boolean; step_up: boolean; confirm: boolean }; consumers: { surface: string; route: string; en: string; ar: string }[]; sensitive: boolean; layers: unknown[]; updated_at: string | null; updated_by_name: string | null }
 const regSeed = (): RegItem[] => [
   { key: 'require_mfa', group: 'security', kind: 'bool', default: false, value: 'false', current_value: false, is_set: false, value_version: 0, owner_door: 'auth_mfa_required', screen: '/settings/passkeys', description: 'MFA is required at sign-in and step-up. Off until IT enables MFA.', scopes: ['global'], validation: {}, editor: { control: 'switch', section: 'security/passkeys', label_en: 'Require MFA at sign-in', label_ar: 'اشتراط التحقق بخطوتين عند تسجيل الدخول', order: 90 }, audit_policy: { reason_required: true, step_up: true, confirm: true }, consumers: [{ surface: 'web', route: '/admin/settings/security/passkeys', en: 'Sign-in MFA requirement', ar: 'اشتراط التحقق بخطوتين عند الدخول' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
+  { key: 'security.passkey_policy', group: 'security', kind: 'object', default: { discoverable_enabled: true, require_user_verification: true, stepup_signing_seconds: 120, high_assurance_purposes: ['signing'], notify_on_revoke: true, notify_on_clone: true }, value: '{"discoverable_enabled":true,"require_user_verification":true,"stepup_signing_seconds":120,"high_assurance_purposes":["signing"],"notify_on_revoke":true,"notify_on_clone":true}', current_value: { discoverable_enabled: true, require_user_verification: true, stepup_signing_seconds: 120, high_assurance_purposes: ['signing'], notify_on_revoke: true, notify_on_clone: true }, is_set: false, value_version: 0, owner_door: 'admin_set_passkey_policy', screen: '/settings/passkeys', description: 'Passkey policy (trust item 22): discoverable credentials, mandatory user verification, fresh step-up window for high-assurance signing, revoke/clone notices.', scopes: ['global'], validation: { required_keys: ['discoverable_enabled', 'require_user_verification', 'stepup_signing_seconds', 'high_assurance_purposes', 'notify_on_revoke', 'notify_on_clone'] }, editor: { control: 'json', section: 'security/passkeys', label_en: 'Passkey policy', label_ar: 'سياسة مفاتيح المرور', order: 95 }, audit_policy: { reason_required: true, step_up: true, confirm: true }, consumers: [{ surface: 'web', route: '/admin/settings/security/passkeys', en: 'Passkey policy', ar: 'سياسة مفاتيح المرور' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
   { key: 'notify_admins.cooldown_minutes', group: 'notifications', kind: 'int', default: 60, value: '60', current_value: 60, is_set: false, value_version: 0, owner_door: 'me_notify_admins', screen: '/settings/notification-policy', description: 'Minutes between two notify-admins requests of one user (1 to 1440).', scopes: ['global'], validation: { min: 1, max: 1440 }, editor: { control: 'number', section: 'alerts/policy', label_en: 'Notify-admins cooldown (minutes)', label_ar: 'فترة انتظار إشعار المسؤولين (دقائق)', order: 90 }, audit_policy: { reason_required: true, step_up: false, confirm: false }, consumers: [{ surface: 'web', route: '/admin/settings/alerts/policy', en: 'Notify-admins cooldown', ar: 'فترة انتظار إشعار المسؤولين' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
   { key: 'imports.master_order_status_derived', group: 'imports', kind: 'object', default: { open: 'Active', completed: 'Completed', completion_field: null }, value: '{"open":"Active","completed":"Completed","completion_field":null}', current_value: { open: 'Active', completed: 'Completed', completion_field: null }, is_set: false, value_version: 0, owner_door: 'settings_guarded_keys', screen: '/settings/imports', description: 'The derived order status of a master import (open/completed).', scopes: ['global'], validation: { required_keys: ['open', 'completed', 'completion_field'] }, editor: { control: 'json', section: 'data/imports', label_en: 'Master import derived order status', label_ar: 'حالة الطلب المشتقة في استيراد الماستر', order: 90 }, audit_policy: { reason_required: true, step_up: false, confirm: true }, consumers: [{ surface: 'web', route: '/admin/settings/data/imports', en: 'Master import derivation', ar: 'اشتقاق استيراد الماستر' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
 ];
@@ -639,6 +640,11 @@ const guestView = () => ({ ...guestCfg, modules: GUEST_MODULES, can_edit: true }
 const guestDto = (g: GuestRow) => ({ ...g, created_by: null, state: g.ended_at ? 'ended' : new Date(g.expires_at) <= new Date() ? 'expired' : 'active' });
 const newDeviceView = () => ({ enabled: newDeviceState.enabled, code_minutes: newDeviceState.code_minutes, include_admins: newDeviceState.include_admins, mail_ready: true, updated_at: newDeviceState.updated_at, updated_by: newDeviceState.updated_by, version: newDeviceState.version, can_edit: true });
 const passkeyView = () => ({ enabled: passkeyState.enabled, ready: passkeyState.ready, updated_at: passkeyState.updated_at, updated_by: passkeyState.updated_by, version: passkeyState.version, can_edit: true });
+/** Trust item 22 (12522): the passkey policy mock; deleting it restores the safe defaults. */
+const passkeyPolicyDefaults = { discoverable_enabled: true, require_user_verification: true, stepup_signing_seconds: 120, high_assurance_purposes: ['signing'], notify_on_revoke: true, notify_on_clone: true };
+const passkeyPolicy = { ...passkeyPolicyDefaults, is_set: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null,
+  audit_trail: [] as { at: string; actor: { id: string; display_name: string; employee_id: string | null }; before: unknown; after: unknown; reason: string | null }[] };
+const passkeyPolicyView = () => ({ ...passkeyPolicy, can_edit: isAdmin() });
 const supportView = () => ({ ...support, modules: ['templates', 'fields', 'lists', 'document_types', 'warehouse_items'], can_edit: true });
 const supportDto = (g: SupportGrant) => ({
   id: g.id, from_user: g.from, to_user: g.to, target_kind: 'user', target: { kind: 'user', id: g.to.id, label: g.to.display_name }, scope: 'partial', rights: g.rights, region_codes: [], module_codes: [],
@@ -3742,6 +3748,47 @@ export const settingsHandlers = [
     const v = viewer()!;
     Object.assign(passkeyState, { enabled: b.enabled, version: passkeyState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = passkeyView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/passkeys/policy`, () => { const g = needAdmin(); if (g) return g; const j = passkeyPolicyView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/passkeys/policy`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ discoverable_enabled?: unknown; stepup_signing_seconds?: unknown; notify_on_revoke?: unknown; notify_on_clone?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['discoverable_enabled', 'stepup_signing_seconds', 'notify_on_revoke', 'notify_on_clone', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.discoverable_enabled !== 'boolean') errs.push({ path: '/discoverable_enabled', code: 'required' });
+    if (typeof b.stepup_signing_seconds !== 'number' || !Number.isInteger(b.stepup_signing_seconds) || b.stepup_signing_seconds < 30 || b.stepup_signing_seconds > 900) errs.push({ path: '/stepup_signing_seconds', code: 'invalid' });
+    if (typeof b.notify_on_revoke !== 'boolean') errs.push({ path: '/notify_on_revoke', code: 'required' });
+    if (typeof b.notify_on_clone !== 'boolean') errs.push({ path: '/notify_on_clone', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, passkeyPolicy.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (b.discoverable_enabled === passkeyPolicy.discoverable_enabled && b.stepup_signing_seconds === passkeyPolicy.stepup_signing_seconds
+      && b.notify_on_revoke === passkeyPolicy.notify_on_revoke && b.notify_on_clone === passkeyPolicy.notify_on_clone) return problem(409, 'invalid_transition', 'This is already the passkey policy in force.');
+    const v = viewer()!;
+    const by = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
+    const before = { discoverable_enabled: passkeyPolicy.discoverable_enabled, require_user_verification: true, stepup_signing_seconds: passkeyPolicy.stepup_signing_seconds, high_assurance_purposes: ['signing'], notify_on_revoke: passkeyPolicy.notify_on_revoke, notify_on_clone: passkeyPolicy.notify_on_clone };
+    Object.assign(passkeyPolicy, { discoverable_enabled: b.discoverable_enabled, stepup_signing_seconds: b.stepup_signing_seconds, notify_on_revoke: b.notify_on_revoke, notify_on_clone: b.notify_on_clone,
+      is_set: true, version: passkeyPolicy.version + 1, updated_at: new Date().toISOString(), updated_by: by,
+      audit_trail: [{ at: new Date().toISOString(), actor: by, before, after: { ...before, discoverable_enabled: b.discoverable_enabled, stepup_signing_seconds: b.stepup_signing_seconds, notify_on_revoke: b.notify_on_revoke, notify_on_clone: b.notify_on_clone }, reason: (b.reason as string).trim() }, ...passkeyPolicy.audit_trail].slice(0, 20) });
+    const j = passkeyPolicyView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.delete(`${B}/settings/passkeys/policy`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const reason = new URL(request.url).searchParams.get('reason') ?? '';
+    if (reason.trim().length < 3 || reason.length > 1000) return fields({ path: '/reason', code: 'required' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, passkeyPolicy.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (passkeyPolicy.version === 0) return problem(409, 'invalid_transition', 'The passkey policy setting is already deleted; the safe defaults apply.');
+    const v = viewer()!;
+    const by = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
+    const before = { discoverable_enabled: passkeyPolicy.discoverable_enabled, require_user_verification: true, stepup_signing_seconds: passkeyPolicy.stepup_signing_seconds, high_assurance_purposes: ['signing'], notify_on_revoke: passkeyPolicy.notify_on_revoke, notify_on_clone: passkeyPolicy.notify_on_clone };
+    Object.assign(passkeyPolicy, { ...passkeyPolicyDefaults, is_set: false, version: 0, updated_at: null, updated_by: null,
+      audit_trail: [{ at: new Date().toISOString(), actor: by, before, after: null, reason: reason.trim() }, ...passkeyPolicy.audit_trail].slice(0, 20) });
+    const j = passkeyPolicyView();
     return HttpResponse.json(j, tag(j.version));
   }),
   http.get(`${B}/me/passkeys`, () => {

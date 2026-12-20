@@ -7899,3 +7899,4 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | s13p | Done |  |
 | s13q | In progress |  |
 | no-site-caps | Done | migration 9611: no cap on sites in six functions, web slices of 12 and 50 and the mock cap of 200 removed; decisions in db/sql/9611_no_site_caps.sql and docs/changelog-fragments/2026-12-09-no-site-caps.md |
+- 2026-12-09 (builder 2): passkey last-step refusal (migration 9561): passkey_revoke refuses the removal that would leave an enforced-two-step account with no second step; admin recovery untouched; DB tests. PR base main.
