@@ -1,5 +1,5 @@
 import type { Client as PgClient } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 import { addAssignment, makeSite, newRole } from './wf-helpers';
 
@@ -16,6 +16,9 @@ beforeAll(async () => {
   otherId = (await makeUser(db)).id;
 });
 afterAll(async () => { await db.end(); });
+// Each test opens its own transaction and rolls it back; if an assertion throws first, roll back here so the
+// seeded rows cannot collide with the next test's seed (email_change_one_pending) or abort its transaction.
+afterEach(async () => { await db.query('ROLLBACK'); });
 
 const seed = async (): Promise<void> => {
   await db.query(`INSERT INTO email_change_requests (user_id, old_email, new_email) VALUES ($1, 'old.u02@example.com', 'new.u02@example.com')`, [userId]);
