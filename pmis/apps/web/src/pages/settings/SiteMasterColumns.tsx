@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { SITE_MASTER_MOVABLE_MENUS, useDecideSiteHubStructureReview, useSetSiteMasterColumnSections, useSiteHubStructureReview, useSiteMasterSections, type SiteHubStructureReviewItem } from '@/api/siteMaster';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -48,45 +49,32 @@ export function SiteMasterColumns() {
       <p className="mb-3 text-sm text-mute" data-testid="siteMasterCols-studio-note">
         {t('siteMasterCols.studio_note')} <Link to="/admin/settings/workflow/editor" className="text-accentText underline" data-testid="siteMasterCols-studio-link">{t('siteMasterCols.studio_link')}</Link>
       </p>
-      <div className="card overflow-auto">
-        <table className="w-full text-sm" aria-label={t('siteMasterCols.title')}>
-          <thead>
-            <tr className="text-start text-mute">
-              <th className="p-2 text-start">{t('siteMasterCols.col')}</th>
-              <th className="p-2 text-start">{t('siteMasterCols.header')}</th>
-              <th className="p-2 text-start">{t('siteMasterCols.menus')}</th>
-              <th className="p-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {columns.map((c) => {
-              const fixed = c.sections.includes('status');
-              return (
-                <tr key={c.ord} className="border-t border-line" data-testid={`siteMasterCols-row-${c.letter}`}>
-                  <td className="p-2 font-mono">{c.letter}</td>
-                  <td className="p-2">{c.header}</td>
-                  <td className="p-2">
-                    {fixed ? (
-                      <span className="chip" data-testid={`siteMasterCols-fixed-${c.letter}`}>{t('siteMasterCols.status_fixed')}</span>
-                    ) : c.sections.length === 0 ? (
-                      <span className="text-mute">{t('siteMasterCols.none')}</span>
-                    ) : (
-                      c.sections.map((s) => <span key={s} className="chip me-1">{name(s)}</span>)
-                    )}
-                  </td>
-                  <td className="p-2 text-end">
-                    {fixed ? null : (
-                      <button type="button" className="btn btn-ghost" data-testid={`siteMasterCols-edit-${c.letter}`} onClick={() => open(c)}>
-                        {t('siteMasterCols.edit')}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable screen="site-master-columns" testid="siteMasterCols-table" exportName="site-master-columns"
+        rows={columns} rowId={(c) => String(c.ord)} rowTestId={(c) => `siteMasterCols-row-${c.letter}`}
+        loading={sec.isLoading} error={sec.isError} onRetry={() => { void sec.refetch(); }} empty={t('siteMasterCols.none')}
+        cols={[
+          { id: 'letter', label: t('siteMasterCols.col'), w: 80, text: (c) => c.letter, cell: (c) => <span className="font-mono">{c.letter}</span> },
+          { id: 'header', label: t('siteMasterCols.header'), w: 320, text: (c) => c.header, cell: (c) => c.header },
+          {
+            id: 'menus', label: t('siteMasterCols.menus'), w: 360, multi: true,
+            text: (c) => (c.sections.includes('status') ? t('siteMasterCols.status_fixed') : c.sections.map((x) => name(x)).join(' ')),
+            cell: (c) => (c.sections.includes('status') ? (
+              <span className="chip" data-testid={`siteMasterCols-fixed-${c.letter}`}>{t('siteMasterCols.status_fixed')}</span>
+            ) : c.sections.length === 0 ? (
+              <span className="text-mute">{t('siteMasterCols.none')}</span>
+            ) : (
+              c.sections.map((x) => <span key={x} className="chip me-1">{name(x)}</span>)
+            )),
+          },
+          {
+            id: 'edit', label: '', w: 110, action: true, text: () => '',
+            cell: (c) => (c.sections.includes('status') ? null : (
+              <button type="button" className="btn btn-ghost" data-testid={`siteMasterCols-edit-${c.letter}`} onClick={() => open(c)}>
+                {t('siteMasterCols.edit')}
+              </button>
+            )),
+          },
+        ] satisfies StdCol<(typeof columns)[number]>[]} />
       {review.data ? (
         <section className="mt-6" data-testid="siteMasterCols-review">
           <h3 className="mb-1 text-lg font-bold">{t('siteMasterCols.review_title')}</h3>
@@ -94,33 +82,23 @@ export function SiteMasterColumns() {
           {review.data.items.length === 0 ? (
             <p className="text-sm text-mute" data-testid="siteMasterCols-review-empty">{t('siteMasterCols.review_empty')}</p>
           ) : (
-            <div className="card overflow-auto">
-              <table className="w-full text-sm" aria-label={t('siteMasterCols.review_title')}>
-                <thead>
-                  <tr className="text-start text-mute">
-                    <th className="p-2 text-start">{t('siteMasterCols.col')}</th>
-                    <th className="p-2 text-start">{t('siteMasterCols.header')}</th>
-                    <th className="p-2 text-start">{t('siteMasterCols.review_reason')}</th>
-                    <th className="p-2" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {review.data.items.map((r) => (
-                    <tr key={r.id} className="border-t border-line" data-testid={`siteMasterCols-review-row-${r.id}`}>
-                      <td className="p-2 font-mono">{r.letter}</td>
-                      <td className="p-2">{r.header}</td>
-                      <td className="p-2">{t(`siteMasterCols.review_reason_${r.reason}`)}</td>
-                      <td className="p-2 text-end">
-                        <button type="button" className="btn btn-ghost" data-testid={`siteMasterCols-review-decide-${r.id}`}
-                          onClick={() => { setDecideErr(null); setDecision('accept_system'); setDeciding(r); }}>
-                          {t('siteMasterCols.review_decide')}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <StandardTable screen="site-master-columns-review" testid="siteMasterCols-review-table" exportName="site-master-columns-review"
+              rows={review.data.items} rowId={(r) => r.id} rowTestId={(r) => `siteMasterCols-review-row-${r.id}`}
+              empty={t('siteMasterCols.review_empty')}
+              cols={[
+                { id: 'letter', label: t('siteMasterCols.col'), w: 80, text: (r) => r.letter, cell: (r) => <span className="font-mono">{r.letter}</span> },
+                { id: 'header', label: t('siteMasterCols.header'), w: 320, text: (r) => r.header, cell: (r) => r.header },
+                { id: 'reason', label: t('siteMasterCols.review_reason'), w: 360, text: (r) => t(`siteMasterCols.review_reason_${r.reason}`), cell: (r) => t(`siteMasterCols.review_reason_${r.reason}`) },
+                {
+                  id: 'decide', label: '', w: 130, action: true, text: () => '',
+                  cell: (r) => (
+                    <button type="button" className="btn btn-ghost" data-testid={`siteMasterCols-review-decide-${r.id}`}
+                      onClick={() => { setDecideErr(null); setDecision('accept_system'); setDeciding(r); }}>
+                      {t('siteMasterCols.review_decide')}
+                    </button>
+                  ),
+                },
+              ] satisfies StdCol<SiteHubStructureReviewItem>[]} />
           )}
         </section>
       ) : null}

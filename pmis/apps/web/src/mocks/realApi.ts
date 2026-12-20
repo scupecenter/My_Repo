@@ -2739,6 +2739,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/plc/project-copy/approve'],
   ['post', '/pmo/plc/project-copy/preview'],
   ['post', '/pmo/plc/relations/plan'],
+  ['post', '/pmo/plc/site-hub/automation/plan'],
+  ['post', '/pmo/plc/site-hub/automation/source-event'],
   ['post', '/pmo/plc/template/preview'],
   ['post', '/pmo/plc/trace/plan'],
   ['post', '/pmo/plc32/records'],

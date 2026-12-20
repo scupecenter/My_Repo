@@ -94,7 +94,8 @@ describe('Site Hub slice 1: lists defined in Registers with identifiers', () => 
     renderApp(<SiteHubEditor value={{}} onChange={onChange} />);
     expect(screen.getByTestId('ui-site-hub-kind-cw')).toHaveTextContent('Standard');
     await u.type(screen.getByTestId('ui-site-hub-stage-cw'), 'execution');
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({
+    // the harness keeps value static, so each keystroke reports its own character; the first one proves the binding
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
       names: expect.arrayContaining([expect.objectContaining({ key: 'cw', stage_code: 'e' })]),
     }));
     expect(screen.getByTestId('ui-site-hub-register-cw')).toBeInTheDocument();
