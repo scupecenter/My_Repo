@@ -1,6 +1,6 @@
--- 9982_test2_transport_activation_pmo14 (TEST2-20261218-28/29/31: P01/P02/P04).
--- Mirror: db/sql/9982_test2_transport_activation_pmo14.sql (kept byte-identical).
--- 9982 sorts after 12225/12077/12079 in lexicographic order, so on a fresh database
+-- 99901_test2_transport_activation_pmo14 (TEST2-20261218-28/29/31: P01/P02/P04).
+-- Mirror: db/sql/99901_test2_transport_activation_pmo14.sql (kept byte-identical).
+-- 99901 sorts after 12225/12077/12079 in lexicographic order, so on a fresh database
 -- this runs after the transport store and the ai48 settings core it builds on.
 --
 -- P01: the SMTP/VAPID activation gate is lifted. effective_enabled is the stored

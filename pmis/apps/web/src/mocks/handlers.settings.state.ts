@@ -1009,6 +1009,7 @@ export const PMO_PORTFOLIOS_ROLLUP = {
 };
 export let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
 export const bandsView = () => ({ ...bandsState });
+export let shwState = { version: 0, tasks: 40, docs: 20, snags: 25, delay: 15, updated_at: null as string | null, updated_by: null as null };
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type InSrc = import('@/api/inbound').InboundSource;
 export let inState = { sources: [] as InSrc[] };
@@ -1531,6 +1532,7 @@ export const setFmState = (v: typeof fmState) => { fmState = v; };
 export const setExceptionState = (v: typeof exceptionState) => { exceptionState = v; };
 export const setInsightState = (v: typeof insightState) => { insightState = v; };
 export const setBandsState = (v: typeof bandsState) => { bandsState = v; };
+export const setShwState = (v: typeof shwState) => { shwState = v; };
 export const setInState = (v: typeof inState) => { inState = v; };
 export const setObState = (v: typeof obState) => { obState = v; };
 export const setChState = (v: typeof chState) => { chState = v; };

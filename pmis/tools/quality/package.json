@@ -16,6 +16,7 @@
     "check:medium-architecture": "node check-medium-architecture.mjs",
     "check:architecture": "node architecture/check-architecture.mjs",
     "generate:diagrams": "node architecture/generate-diagrams.mjs",
+    "check:diagrams": "node architecture/generate-diagrams.mjs --check",
     "check:ratchet": "node check-ratchet.mjs",
     "test:ratchet": "node --test check-ratchet.test.mjs",
     "check:lockfile-identity": "node check-lockfile-identity.mjs",

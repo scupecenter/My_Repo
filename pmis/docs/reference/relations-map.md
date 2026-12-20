@@ -55,6 +55,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Optical Fiber record | Procurement records of the site | register link, many (`hlc_pr_links`, Q150) | `pr_no`, `hlc_approval_date`, `procurement_record_id` | derived |
 | Dashboard layout of a user | Dashboard card catalogue | personal state, no register | `dash_user_layouts` (`order`, `hidden`), `dash_user_templates` | chosen by the user; a card the catalogue no longer has is dropped when a template is applied (0717) |
 | Site health (dashboard card) | Sites, open current-stage tasks, document slots, snags, shared thresholds store | read only, computed | `GET /dashboard/site-health`, `common/site-health.ts`, contexts `site_tasks_late_pct`, `site_open_snags`, `site_docs_missing_pct`, `site_sla_breach_pct` | derived; the colour is the worst enabled site-health context, null while all are off (9999) |
+| Site health score (dashboard) | Sites, task SLA clocks, document slots, snags, task delay periods | read only, computed | `site_health_detail()` | derived; weights in setting `dashboard.site_health_weights`, bands in `dashboard.health_bands` (0884) |
 | Dismantle part (outsourced) | Procurement order | register link | `procurement_order_id`, contractor | contractor derived from the order |
 | Navigation gadgets (back to top, focus mode, quick-toggle bar, collapse or expand all) | Settings > Screens > Interface, this browser | local view choice (`pmis.nav.gadgets`) | four on/off switches | chosen, never sent to the server |
 | Dashboard card tools | Site Master list (`/sites?dashboard_status=`), the card's own figures | derived link; notes are local (`pmis.dash.card_notes`) | click a part of the status chart to open the matching sites; per-card note and one-card PDF | notes chosen, kept in this browser only |
@@ -198,7 +199,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1004 migration folders under `pmis/apps/api/prisma/migrations` on main
+Generated from the 1006 migration folders under `pmis/apps/api/prisma/migrations` on main
 (681 tables, 1037 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
