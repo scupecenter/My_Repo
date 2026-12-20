@@ -14,8 +14,8 @@ export const settingsRegistryRegisterSchema = z
     group: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/),
     kind: z.enum(["bool", "int", "text", "int_list", "array", "object"]),
     default: z.unknown(),
-    owner_door: ownerDoorSchema.nullable().optional(),
-    screen: screenSchema.nullable().optional(),
+    owner_door: ownerDoorSchema,
+    screen: screenSchema,
     description: descriptionSchema.nullable().optional(),
     reason: reasonSchema,
   })
@@ -23,8 +23,8 @@ export const settingsRegistryRegisterSchema = z
 
 export const settingsRegistryUpdateSchema = z
   .object({
-    owner_door: ownerDoorSchema.nullable(),
-    screen: screenSchema.nullable(),
+    owner_door: ownerDoorSchema,
+    screen: screenSchema,
     description: descriptionSchema.nullable(),
     reason: reasonSchema,
   })

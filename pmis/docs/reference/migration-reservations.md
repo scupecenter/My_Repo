@@ -181,6 +181,7 @@ migrations are documented exceptions below, not renames.
 | 9941 | ai_config_union | main |
 | 9942 | data_quality_trends_registry | main |
 | 9943 | report_calendar_registry_guard | main |
+| 9944 | settings_registry_policy_guard | #1676 (plan14 / Master decision 430, items 9639/9640: disable_effect + policy_version, owner_door/screen enforced NOT NULL; sorts after 9639/9640 in lexicographic order) |
 | 9945 | ai_write_config_keep | main |
 | 9946 | ai_qc_governed_write | main |
 | 9947 | ai_ops_automation_draft | main |

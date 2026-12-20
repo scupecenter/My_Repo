@@ -3890,6 +3890,7 @@
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
     "section_data_registry": "Settings registry",
+    "section_data_registry-readonly": "Settings registry (read only)",
     "section_data_file-limits": "Files and exports limits",
     "section_data_scoped": "Settings lists",
     "section_data_pmo-type": "PMO type",
@@ -20301,5 +20302,19 @@
     "landscape": "Landscape",
     "margins": "Margins (mm)",
     "print_note": "The shared A4 print layout (header, logo, table, footer) is derived from the elements."
+  },
+  "setreg": {
+    "title": "Settings registry",
+    "note": "Every settings key, its description and who changed it last. Read only: edit each key on its own Settings screen.",
+    "search": "Search keys",
+    "count": "Showing {{shown}} of {{total}}",
+    "col_key": "Key",
+    "col_description": "Description",
+    "col_changed": "Changed",
+    "col_by": "By",
+    "col_value": "Value",
+    "show": "Show",
+    "hide": "Hide",
+    "empty": "No settings key matches."
   }
 }

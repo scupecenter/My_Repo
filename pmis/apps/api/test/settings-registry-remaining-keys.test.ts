@@ -126,7 +126,7 @@ describe('settings registry remaining keys (9654)', () => {
 
   it('key validation accepts the live uppercase suffix and writes honour the declarations', async () => {
     const dup = await admin.api.call('post', '/settings/registry',
-      { key: 'forms.blank_rows.DN', group: 'forms', kind: 'int', default: 3, reason: 'registry remaining keys test' });
+      { key: 'forms.blank_rows.DN', group: 'forms', kind: 'int', default: 3, owner_door: 'admin_save_setting', screen: '/settings/registry', reason: 'registry remaining keys test' });
     expect(dup.status).toBe(422);
     expect(JSON.stringify(dup.body)).toContain('already_registered');
     const belowMin = await admin.api.call('put', '/settings/engine/value',

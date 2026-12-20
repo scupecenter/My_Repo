@@ -28,8 +28,10 @@ export interface SettingsRegistryItem {
   is_set: boolean;
   /** If-Match version of the global row; 0 when no admin set a value yet. */
   value_version: number;
-  owner_door: string | null;
-  screen: string | null;
+  owner_door: string;
+  screen: string;
+  disable_effect: string;
+  policy_version: number;
   description: string | null;
   scopes: string[];
   validation: { enum?: unknown[]; min?: number; max?: number; pattern?: string; max_length?: number; required_keys?: string[] };
@@ -58,6 +60,8 @@ export interface SettingsRegistryCompleteness {
   in_scoped_missing: string[];
   rows_missing_owner: string[];
   rows_missing_screen: string[];
+  rows_missing_disable_effect: string[];
+  rows_missing_policy_version: string[];
   no_screen: string[];
 }
 
