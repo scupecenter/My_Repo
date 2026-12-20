@@ -377,3 +377,4 @@ historical exceptions so the gate can run on any tree.
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
 | 12637 | pmo_unification_custom_registers | #1902 (PMO register unification, decision 397; renumbered from 12631, companies #1556 keeps 12631) |
+| 12638 | custom_register_delete_definer_policies | #1902 (re-issues the 2030 delete-door grants/policies to sham_definer after the 8853/8856 role rename; sorts after 12637) |
