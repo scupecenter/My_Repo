@@ -30,16 +30,19 @@ const newUserBody = (over: Record<string, unknown> = {}) => {
 describe('POST /users (createLocalUser)', () => {
   it('creates a pending local account and returns the generated temporary password once', async () => {
     const { admin, api } = await adminWithStepUp();
-    const body = newUserBody({ employee_id: '7123', phone: '+218913334455' });
-    const emp = await db.query("SELECT 1 FROM users WHERE employee_id = '7123' OR phone = '+218913334455'");
-    if (emp.rowCount) await db.query("UPDATE users SET employee_id = NULL, phone = NULL WHERE employee_id = '7123' OR phone = '+218913334455'");
+    // Unique per run: fixed employee_id/phone literals collide with parallel
+    // test files sharing one database (409 duplicate) despite a pre-clear.
+    const uniq = Math.floor(10000000 + Math.random() * 90000000).toString();
+    const employeeId = `7${uniq}`;
+    const phone = `+2189${uniq}`;
+    const body = newUserBody({ employee_id: employeeId, phone });
     const res = await api.call('post', '/users', body);
     expect(res.status).toBe(201);
     expect(res.headers['content-type']).toMatch(/application\/json/);
     const tmp: string = res.body.temporary_password;
     expect(tmp).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789]{16}$/);
     expect(res.body.user).toMatchObject({
-      display_name: body.display_name, email: (body.email as string).toLowerCase(), employee_id: '7123', phone: '+218913334455',
+      display_name: body.display_name, email: (body.email as string).toLowerCase(), employee_id: employeeId, phone,
       status: 'pending_assignment', local_sign_in: true, must_change_password: true,
     });
 
@@ -60,7 +63,7 @@ describe('POST /users (createLocalUser)', () => {
 
     // the new person signs in with it (by employee ID) and must change it; their account is pending
     const person = new Api(app);
-    const login = await person.login('7123', tmp);
+    const login = await person.login(employeeId, tmp);
     expect(login.status).toBe(200);
     expect(login.body).toMatchObject({ must_change_password: true, status: 'pending_assignment' });
     expect((await person.call('get', '/groups')).body.code).toBe('password_change_required');
