@@ -42,9 +42,9 @@ for (const c of CASES) {
     });
 
     test('dismantle: a closed part without its RN reference shows the server rule', async ({ page }) => {
-      await page.getByTestId('nav-dismantle').click();
+      // Dismantle has no independent register entry (it is a Site Hub sub-menu); its creation form is reached as ?record=new, as from the site tab
+      await page.goto('/registers/dismantle?record=new');
       await expect(page.getByTestId('page-register-dismantle')).toBeVisible();
-      await page.getByTestId('register-new').click();
       await page.getByTestId('reg-site-search').fill('WM103');
       await page.getByTestId('reg-site-opt-WM103').click();
       await page.getByTestId('reg-record-type').selectOption('te');
