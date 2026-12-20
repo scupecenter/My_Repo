@@ -1,7 +1,7 @@
-## تحديث الوثائق: design وscripts
+## Documentation refresh: design and scripts
 
-### إضافة
-- ملف README لمجلد design ولمجلد scripts.
+### Added
+- A README file for the design folder and for the scripts folder.
 
-### تعديل
-- README نماذج CW يذكر قالب SNAG الذي لا يولّده make_templates.py. لا تغيير في السلوك.
+### Changed
+- The CW templates README mentions the SNAG template, which make_templates.py does not generate. No behavior change.

@@ -1,4 +1,4 @@
-## 2026-12-03 (أداء): شاشات المستودع وطلب المواد
-**تحسين**
-- طلب المواد في المستودع يقرأ كل المواقع باستعلام واحد بدل استعلام لكل موقع، بالنتيجة نفسها.
-- قوائم المستودع (الأصناف والمخزون والحركات والإرسال وسجل البوابة) تنبّه الآن عندما تكون القائمة مقطوعة وتطلب تضييق البحث، بدل أن تظهر كأنها كاملة.
+## 2026-12-03 (performance): Warehouse and material-request screens
+**Improvement**
+- The warehouse material request reads all sites with one query instead of a query per site, with the same result.
+- The warehouse lists (items, stock, movements, dispatch and the gate log) now warn when the list is truncated and ask to narrow the search, instead of appearing complete.

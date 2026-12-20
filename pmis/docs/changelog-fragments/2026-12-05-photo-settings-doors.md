@@ -1,10 +1,10 @@
-## 2026-12-05: مفتاح اشتراط كاميرا التطبيق لصور المشاكل (MB-04)
+## 2026-12-05: Switch requiring the in-app camera for snag photos (MB-04)
 
-### إضافة
-- بطاقة «قاعدة كاميرا صور المشاكل» في الإعدادات > المستندات > الوسائط: مفتاح اشتراط كاميرا التطبيق (الافتراضي مُعطَّل).
-- المسار نفسه `GET/PUT /settings/documents-qc` يقبل الحقل `require_in_app_camera` بنفس الصلاحيات والسبب والنسخة (If-Match) والتسجيل في سجل التدقيق.
+### Added
+- A "Snag photo camera rule" card in Settings > Documents > Media: the switch requiring the in-app camera (default disabled).
+- The same route `GET/PUT /settings/documents-qc` accepts the field `require_in_app_camera` with the same permissions, reason, version (If-Match) and audit-log recording.
 
-### قرارات
-- حين يكون المفتاح مفعّلاً يرفض رفع صورة الإصلاح (`POST /snags/{id}/photos`) أي صورة لا تحمل علامة كاميرا التطبيق (422، السبب `in_app_camera_required`). المفتاح مُعطَّل افتراضياً فيبقى السلوك كما هو.
-- نصف قطر النطاق الجغرافي وبطاقته (صور الإثبات) من الفرع الرئيسي (الترحيل 7220)، فأُزيل التكرار منه هنا. رقم الترحيل 8034 لأنه يرقّع نص دوال 7220 ويجب أن يعمل بعده.
-- لا تغيير في الأدوار ولا مفاتيح الصلاحيات ولا المنح.
+### Decisions
+- When the switch is enabled, uploading a fix photo (`POST /snags/{id}/photos`) rejects any photo that does not carry the in-app camera marker (422, reason `in_app_camera_required`). The switch is disabled by default, so behaviour stays as it is.
+- The geofence radius and its card (proof photos) come from the main branch (migration 7220), so the duplication was removed from here. The migration number is 8034 because it patches the function text of 7220 and must run after it.
+- No change to roles, permission keys or grants.

@@ -1,5 +1,5 @@
-## 2026-12-04 (DS-7، UX-1): شريط الأوامر v2
+## 2026-12-04 (DS-7, UX-1): Command bar v2
 
-**تعديل**
-- شريط الأوامر يتحدث: أيقونات وشارات وتلميحات مفاتيح.
-- لا تغيير في الصلاحيات.
+**Changed**
+- The command bar is updated: icons, badges, and key hints.
+- No change to rights.

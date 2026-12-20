@@ -1,7 +1,7 @@
-## 2026-12-04: شاشات التقارير والتصدير: حالات التحميل والخطأ
-**إصلاح**
-- مفتاح «التصدير المجدول بلا حضور» في إعدادات التصدير كان يظهر «مُطفأ» ويخفي أزراره عند فشل قراءته؛ الآن يعرض حالة الخطأ المعتادة مع إعادة المحاولة.
-- أقسام «عدم تطابق الفريق والنطاق» و«اكتمال بيانات المقاولين» و«ترتيب نقاط الشركات» في تقارير المقاولين كانت تعرض بطاقة فارغة أثناء التحميل أو عند الخطأ؛ الآن تعرض حالة التحميل/الخطأ المعتادة (403 ما زال يخفي القسم كما كان).
-- صنفا التنسيق text-bad وtext-warn المستعملان في أسطر الأخطاء والتنبيهات على 11 شاشة لم يكونا معرّفين في إعداد Tailwind فكان النص يظهر بلا لون؛ عُرّفا الآن على لونَي الخطأ والتنبيه المعتمدين.
-**أمان**
-- لا تغيير في تقييم الصلاحيات ولا في العقد؛ لا ترحيل.
+## 2026-12-04: Report and export screens: loading and error states
+**Fixed**
+- The "unattended scheduled export" switch in export settings used to show "off" and hide its buttons when its read failed; it now shows the usual error state with retry.
+- The "team and scope mismatch", "contractor data completeness" and "company score ranking" sections in contractor reports used to show an empty card while loading or on error; they now show the usual loading/error state (403 still hides the section as before).
+- The text-bad and text-warn style classes used in error and warning lines on 11 screens were not defined in the Tailwind configuration, so the text showed uncoloured; they are now defined on the approved error and warning colours.
+**Security**
+- No change to permission evaluation or the contract; no migration.
