@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.9984
+  version: 0.15.12314
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12314 (2026-12-19): E-signature provider auth + test-send and envelope lifecycle (migration 12314, mirror `db/sql/12314_esign_envelope_lifecycle.sql`; one record, renumbered: 9627 is taken on main by custom channels, 12311 by positions catalogue on main, 12312 by trust core in #1536 and 12313 by daily-plan photo read doors in #4065; contract version moves from 0.15.9982). Additive, off by default. The esign setting gains provider-specific auth fields (`provider` already stored; `esign_account_id`, `esign_auth_mode` bearer / OAuth client-credentials / DocuSign JWT, `esign_oauth_client_id`, `esign_oauth_token_url`, `esign_oauth_scope`, `esign_oauth_user_id`, `esign_userinfo_url`); the secret stays the single encrypted slot (plain API key / bearer token, or a JSON envelope {"api_key", "oauth_client_secret?"} for OAuth modes) and is never returned. `POST /integrations/esign/test-send` validates the configured credentials without sending an envelope (reason, audited; the run is recorded in `esign_test_runs`) and `GET /integrations/esign/tests` lists the runs. Table `esign_test_runs`; guarded trigger, RLS definer-only, data-reset KEEP. `POST /integrations/esign/envelopes/{envelope_id}/send` now authenticates per provider (DocuSign bearer token, Dropbox Sign HTTP Basic with the API key, OAuth access token) and sends `provider` + `account_id` with the envelope. Signers as rows with sequential/parallel routing and quorum, deadline and reminders, signed idempotent provider webhook (`X-Signature`, optional `X-Timestamp`, `X-Idempotency-Key`; forged/stale 401, duplicate returned unchanged, late/out-of-order 409), signed copy lands once as a slot version, per-scope provider adapters and policy rules (party/project/document_type/role/global; disabling an adapter blocks new work only, old evidence stays verifiable), void (second approver for completed/policy) and supersede with return reason, approval-level journey with approving entity in `GET /integrations/esign/envelopes/{envelope_id}/verify`, full automation (policy auto_send, hourly esign_sweep job: expiry, reminders, escalation, landing retry, bounded auto-supersede + send). New paths: `POST /integrations/esign/envelopes/{envelope_id}/void`, `POST /integrations/esign/envelopes/{envelope_id}/supersede`, `GET /integrations/esign/envelopes/{envelope_id}/verify`, `GET /integrations/esign/envelopes/{envelope_id}/events`, `POST /integrations/esign/sweep`, `GET|PUT /integrations/esign/adapters`, `GET|PUT /integrations/esign/policies`. Tables `esign_provider_adapters`, `esign_policy_rules`, `esign_signers`, `esign_webhook_events`; guarded triggers, RLS definer-only, data-reset KEEP.
     - 0.15.9984 (2026-12-19): PDF reading for the AI document reader (migrations 9733 + 9984 late binding, mirrors `db/sql/9733_ai_doc_pdf_feature.sql` and `db/sql/9984_ai_doc_pdf_late_binding.sql`; specs `docs/spec/ai-foundation.md` and `docs/spec/ai-answer-citations.md`). `POST /ai/doc-reading` also takes `application/pdf` (same 10 MB cap, `content_base64` up to 14,000,000 characters): up to 50 pages, pages with text sent as text and scanned pages as images through the same vision path, and the answer cites file and page. New switch `doc_pdf` in `ai.config.features` (default off; works only with `doc_reading` on and the mode not off). 9733 widens the feature lists and 9984 re-applies the union after the later definers (9735/9937/9970) so a fresh install keeps `doc_pdf`; no table, grant or permission change. Every call is an `ai_calls` row with feature `doc_pdf`.
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
@@ -3389,6 +3390,35 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteExternalIntegration
+      summary: Delete one external integration setting/link completely (reason, audited)
+      description: |
+        0.15.12314. System Admin (403 `action_forbidden` otherwise). Wipes the stored config and the sealed secret and switches the integration off, read back so nothing resurrects; for `esign` every per-scope adapter config/secret is wiped too. Envelope and test history stay as audit evidence. `reason` 3 to 1000 characters.
+      x-db-path: ext_integration_save
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted (config and secret wiped, off).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external/{kind}/sync/links:
     get:
       tags: [settings]
@@ -3644,7 +3674,22 @@ paths:
                       name: {type: string, minLength: 1, maxLength: 200}
                       email: {type: string, format: email, maxLength: 320}
                       role: {type: string, maxLength: 60}
+                      user_id: {type: string, format: uuid}
                     additionalProperties: false
+                routing_mode: {type: string, enum: [sequential, parallel]}
+                quorum: {type: integer, minimum: 1, maximum: 20}
+                requirement: {type: string, enum: [mandatory, optional, conditional]}
+                assurance_level: {type: integer, minimum: 0, maximum: 3}
+                expiry_days: {type: integer, minimum: 1, maximum: 365}
+                reminder_interval_hours: {type: integer, minimum: 1, maximum: 720}
+                max_reminders: {type: integer, minimum: 0, maximum: 20}
+                party_ref: {type: string, maxLength: 200}
+                project_ref: {type: string, maxLength: 200}
+                document_type_code: {type: string, maxLength: 200}
+                policy_role: {type: string, maxLength: 200}
+                approval_level: {type: string, maxLength: 80}
+                document_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+                source_file_id: {type: string, format: uuid}
                 reason: {type: string, minLength: 3, maxLength: 1000}
               additionalProperties: false
       responses:
@@ -4224,6 +4269,8 @@ paths:
       security: []
       parameters:
       - {name: X-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Timestamp, in: header, required: false, schema: {type: string}}
+      - {name: X-Idempotency-Key, in: header, required: false, schema: {type: string}}
       requestBody:
         required: true
         content:
@@ -4236,6 +4283,186 @@ paths:
             application/json:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/esign/test-send:
+    post:
+      tags: [integrations]
+      operationId: testEsignSend
+      summary: Validate the e-signature provider credentials without sending (reason, audited)
+      description: |
+        0.15.12314. FT-39. System Admin (403 `action_forbidden` otherwise). Connection test before and after activation: the entered data is probed exactly as stored, on or off. The provider auth (bearer, OAuth client-credentials or DocuSign JWT) is resolved and the provider account/userinfo endpoint called when a provider is configured; the trust services (certificates, PAdES/CAdES engine self-test, RFC 3161 TSA, OCSP, CRL) are tested independently, so a trust-only setup tests without a provider. No envelope is created and nothing is sent. The run is recorded in `esign_test_runs` and returned with `provider_check` and `trust_checks` (never a secret or token). `reason` 3 to 1000 characters.
+      x-db-path: esign_test_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Tested (ok or failed, recorded).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/esign/tests:
+    get:
+      tags: [integrations]
+      operationId: listEsignTests
+      summary: The e-signature test-send runs
+      description: |
+        0.15.12314. FT-39. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The test runs.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/esign/envelopes/{envelope_id}/void:
+    post:
+      tags: [integrations]
+      operationId: voidEsignEnvelope
+      summary: Void an e-signature envelope (reason, audited; second approver when required)
+      description: |
+        0.15.12314. Void never erases evidence; the envelope returns to the raising level with a reason and later callbacks are rejected.
+      x-db-path: esign_envelope_void
+      parameters:
+      - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                second_approver_id: {type: string, format: uuid}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200': {description: Voided., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/esign/envelopes/{envelope_id}/supersede:
+    post:
+      tags: [integrations]
+      operationId: supersedeEsignEnvelope
+      summary: Replace an envelope and re-request signing (reason, audited)
+      description: |
+        0.15.12314. The old envelope is superseded (linked both ways); the replacement inherits subject, document, scope and signers unless overridden.
+      x-db-path: esign_envelope_supersede
+      parameters:
+      - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], additionalProperties: true}
+      responses:
+        '200': {description: Superseded., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/esign/envelopes/{envelope_id}/verify:
+    get:
+      tags: [integrations]
+      operationId: verifyEsignEnvelope
+      summary: Verify envelope evidence and read the approval level and approving entity
+      description: |
+        0.15.12314. Valid only when completed with quorum; independent of the provider adapter still being enabled. `Cache-Control: no-store`.
+      parameters:
+      - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Verification., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /integrations/esign/envelopes/{envelope_id}/events:
+    get:
+      tags: [integrations]
+      operationId: listEsignEnvelopeEvents
+      summary: The provider webhook ledger of one envelope
+      description: |
+        0.15.12314. Processed and rejected deliveries with idempotency outcome. `Cache-Control: no-store`.
+      parameters:
+      - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Events., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/esign/sweep:
+    post:
+      tags: [integrations]
+      operationId: sweepEsignEnvelopes
+      summary: Run the expiry, reminder, escalation and landing sweep now
+      description: |
+        0.15.12314. The same pass the hourly esign_sweep job runs automatically.
+      x-db-path: esign_envelope_reminder
+      responses:
+        '200': {description: Swept., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/esign/adapters:
+    get:
+      tags: [integrations]
+      operationId: listEsignAdapters
+      summary: Provider adapters per scope
+      description: |
+        0.15.12314. Secrets are never returned. `Cache-Control: no-store`.
+      responses:
+        '200': {description: Adapters., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [integrations]
+      operationId: saveEsignAdapter
+      summary: Save a provider adapter for a scope (System Admin, reason, audited)
+      description: |
+        0.15.12314. Scope party/project/document_type/role/global; disabling blocks new envelopes only.
+      x-db-path: esign_adapter_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [provider, reason], additionalProperties: true}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/esign/policies:
+    get:
+      tags: [integrations]
+      operationId: listEsignPolicies
+      summary: Signing policy rules per scope with resolved defaults
+      description: |
+        0.15.12314. `Cache-Control: no-store`.
+      responses:
+        '200': {description: Policies., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [integrations]
+      operationId: saveEsignPolicy
+      summary: Save a signing policy rule for a scope (System Admin, reason, audited)
+      description: |
+        0.15.12314. Requirement, assurance 0-3, routing, quorum, deadline, reminders, automation and approval level.
+      x-db-path: esign_policy_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], additionalProperties: true}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /integrations/sync/{kind}/webhook:
     post:
       tags: [integrations]
