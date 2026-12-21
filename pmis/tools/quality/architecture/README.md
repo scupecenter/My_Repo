@@ -14,7 +14,16 @@ changing the installed `dist/` layout); ARCHITECTURE.md snapshot drift or a
 phantom queue/cache claim; `app.module.ts` growing past its import ceiling;
 new raw SQL outside `db/` and `engines/` beyond the shrink-only baseline in
 `baseline.json`; a new direct PMO to DbService import beyond the baseline, or
-engines importing PMO; an unresolved relative import in api/web source
+engines importing PMO; an undeclared or duplicate API unit, an unresolved
+unit-to-engine link, a forbidden layer direction (platform/engine/PMO/
+steering/feature, see `module-boundaries.mjs`), or a new import cycle beyond
+the exact shrink-only cycle baseline in `module-boundaries.json` (ARCH46-12:
+134 units declared with layer and engine concern, 896 unit edges, the two
+recorded cycles only shrink); a duplicate engine key, an engine concern
+without exactly one owner unit, an unmapped engine file, or a parallel
+engine path in a unit other than the concern owner beyond the shrink-only
+parallel baseline (ARCH46-13: 47 orchestration engines, one owner each,
+27 engine files mapped); an unresolved relative import in api/web source
 (generated Prisma client and generated OpenAPI schema exempt); and OpenAPI
 paths differing from the generated `schema.d.ts` paths.
 
