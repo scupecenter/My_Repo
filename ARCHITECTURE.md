@@ -124,7 +124,7 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 ## 8. Numbers and how to recount them
 
 <!-- architecture-snapshot: {"migrations": 1028, "mirrors": 1028, "models": 238, "enums": 35, "paths": 2194, "operations": 2748, "apiDirs": 131, "webPages": 458, "apiTests": 840, "webTests": 702} -->
-| Fact | Value on 2026-12-20 | Recount |
+| Fact | Value on 2026-12-21 | Recount |
 |---|---|---|
 | Prisma migrations | 1028 folders, highest `99994` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
 | SQL mirrors | 1028 files, highest `99994` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
