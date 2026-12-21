@@ -544,7 +544,7 @@ export function votingBlockedError(
  * provider, or an out-of-range duration/retry window. */
 export function connectBridgeErrors(b: Record<string, unknown>): string[] {
   const errors: string[] = [];
-  if (b.meeting_required === true) errors.push("meeting_must_stay_optional");
+  if ((b as Record<string, unknown>).meeting_required === true) errors.push("meeting_must_stay_optional");
   if (b.alert_payload !== undefined && b.alert_payload !== "alert_link_only") errors.push("alert_payload_must_be_alert_link_only");
   if (b.default_provider !== undefined && !["none", "zoom", "google_meet", "teams", "other"].includes(String(b.default_provider)))
     errors.push("unknown_meeting_provider");
