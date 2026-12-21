@@ -200,7 +200,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 <!-- generated:fk-appendix:start -->
 Generated from the 1021 migration folders under `pmis/apps/api/prisma/migrations` on main
-(706 tables, 1095 foreign keys) by
+(706 tables, 1096 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -302,7 +302,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **pmo_contracts**: `pmo_contract_amendments` (contract_id), `pmo_contract_events` (contract_id)
 - **pmo_demands**: `pmo_demand_scores` (demand_id)
 - **pmo_evm_control_accounts**: `pmo_evm_periods` (control_account_id)
-- **pmo_funding_sources**: `pmo_funding_disbursements` (source_id)
+- **pmo_funding_sources**: `pmo_funding_disbursements` (source_id), `pmo_hub_allocations` (funding_source_id)
 - **pmo_hub_allocations**: `pmo_hub_disbursements` (allocation_id)
 - **pmo_ledger_entries**: `pmo_ledger_matches` (entry_id)
 - **pmo_lessons**: `pmo_lesson_suggestions` (lesson_id)
