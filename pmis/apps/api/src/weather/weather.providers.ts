@@ -79,7 +79,7 @@ interface MetStep {
   };
 }
 
-/** The calendar day of an instant in the given IANA zone (Libya has no daylight saving, so a day is stable). */
+/** The calendar day of an instant in the given IANA zone (the deployment zone has no daylight saving, so a day is stable). */
 function dayIn(iso: string, zone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 }
