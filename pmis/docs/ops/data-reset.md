@@ -313,6 +313,8 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
 | release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
 | teams_messages | KEEP | Team chat messages (migration 9619): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
+| teams_meeting_links | KEEP | Teams Graph link per Connect meeting (migration 99986): status, Graph event/meeting ids, join link, recording/transcript/attendance, error. Organisation record, never deleted by a reset. |
+| teams_connection_tests | KEEP | Recorded Teams connection tests (migration 99986): ok flag and per-check detail. Evidence, never deleted by a reset. |
 | guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |
 | user_totp | KEEP | Two-factor secrets and the enforced flag. |
@@ -356,6 +358,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | user_role_assignment_regions | KEEP unless `roles` | Deleted. |
 | user_role_assignment_modules | KEEP unless `roles` | Deleted. |
 | user_role_assignment_profiles | KEEP unless `roles` | Deleted (the profiles themselves stay). |
+| user_role_assignment_projects | KEEP unless `roles` | Deleted (the assignment project scope, 12312). |
 | delegations | KEEP unless `roles` | Deleted. |
 | delegation_grants | KEEP unless `roles` | Deleted. |
 | delegation_regions | KEEP unless `roles` | Deleted. |
@@ -619,6 +622,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_responses | KEEP | Answers (append-only). |
 | email_in_drafts | KEEP | Inbound mail staged for review (0901). Discarding one is a review decision, not a reset. |
 | saved_views | KEEP | Saved views (user preferences). |
+| report_layouts | KEEP | Per-user report layouts (10101, user preferences). |
+| report_external_sources | KEEP | Report Center external data sources (10102): organisation configuration and sealed secret, kept like ext_integration_settings. |
 | portfolios | KEEP | FT-02 (migration 4253): named groupings of sites for leadership roll-up; owned by users, who are deactivated, never deleted. |
 | portfolio_sites | KEEP | FT-02 (migration 4253): the sites of a portfolio with their priority and owner; a row still goes with its site by the cascade. |
 | portfolio_status_updates | KEEP | FT-02 (migration 4253): weekly status updates posted on a portfolio (audit evidence). |
@@ -912,6 +917,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_budget_cost_class | The CapEx/OpEx class of a budget line (migration 9613), deleted with the sites part. |
 | pmo_ledger_entries | Ledger entries of PMO finance (migration 9613), deleted with the sites part. |
 | pmo_ledger_matches | The match of a ledger entry to an invoice (migration 9613), deleted with the sites part; it follows its entry (ON DELETE CASCADE). |
+| pmo_requests | Unified requests to the PMO (migration 12526), deleted with the sites part. |
+| pmo_request_events | The state history of a unified PMO request (migration 12526), deleted with the sites part. |
+| daily_plan_row_needs | What a Daily Plan row needs from the PMO cycle (migration 12527), deleted with the sites part. |
+| pmo_assignment_drafts | Assignment letter drafts of the PMO cycle (migration 12527), deleted with the sites part. |
+| pmo_request_escalations | The escalation link of a PMO assignment request to its one Issue (migration 12527), deleted with the sites part. |
 
 Outside the `public` schema nothing is touched (`sham_admin.migrations`, the installer's record of applied migrations, stays).
 

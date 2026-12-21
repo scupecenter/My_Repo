@@ -758,6 +758,11 @@ BEGIN
   SELECT * INTO ident FROM public.sso_identities WHERE provider = p_provider AND external_id = v_ext FOR UPDATE;
   IF FOUND THEN
     SELECT * INTO u FROM public.users WHERE id = ident.user_id FOR UPDATE;
+    -- ARCH46-23 (one SSO stack, containment of the competing carriers): no SSO door signs a
+    -- System Admin or break-glass account in, and such an account is never a link target.
+    IF u.is_break_glass OR public.app_user_is_system_admin(u.id) THEN
+      PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Single sign-on never signs a System Admin account in; use local sign-in.'));
+    END IF;
     -- The link is keyed by external_id; the display name follows the IdP, the email stays as provisioned.
     UPDATE public.users SET display_name = left(v_name, 200), updated_at = now() WHERE id = u.id;
     UPDATE public.sso_identities SET display_name = left(v_name, 200), updated_at = now()
@@ -765,6 +770,9 @@ BEGIN
   ELSE
     SELECT * INTO u FROM public.users WHERE lower(email) = v_mail FOR UPDATE;
     IF FOUND THEN
+      IF u.is_break_glass OR public.app_user_is_system_admin(u.id) THEN
+        PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Single sign-on never signs a System Admin account in; use local sign-in.'));
+      END IF;
       IF EXISTS (SELECT 1 FROM public.sso_identities WHERE user_id = u.id AND provider = p_provider) THEN
         PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'This account is already linked to another external account.'));
       END IF;
@@ -817,6 +825,7 @@ BEGIN
     RAISE EXCEPTION 'invalid session token' USING ERRCODE = 'invalid_parameter_value';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_user AND u.deleted_at IS NULL AND NOT u.is_break_glass
+                 AND NOT public.app_user_is_system_admin(u.id)
                  AND u.status IN ('active', 'pending_assignment')) THEN
     RAISE EXCEPTION 'account may not sign in' USING ERRCODE = 'insufficient_privilege';
   END IF;

@@ -54,7 +54,7 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) { setWasOpen(open); if (!open) { setReason(''); setTouched(false); setTyped(false); } }
   // saved and closed by the parent: the draft is done
-  useEffect(() => { if (!open && sent.current && !error) dr.clear(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!open && sent.current && !error) dr.clear(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- draft cleared when the dialog closes after a save; dr/error are read at close time
   const close = () => ask(() => { reset(); onClose(); });
   if (inline) return open ? <InlinePanel onClose={onClose} title={title} testid={testid} onSubmit={onSubmit} submitLabel={submitLabel} busy={busy} error={error} disabled={disabled} withReason={withReason}>{children}</InlinePanel> : null;
   return (

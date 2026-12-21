@@ -4,7 +4,7 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
 import { parse, uuidSchema } from "../common/zod";
-import { problems } from "../common/problem";
+import { ProblemException, problems } from "../common/problem";
 import { DbService } from "../db/db.service";
 import { PmoJsonDoorService } from "../platform/pmo-json-door.service";
 import {
@@ -20,15 +20,19 @@ import {
   plcAutomationEventPreviewSchema,
   plcAutomationPlanSchema,
   plcAutomationTriggerPlanSchema,
+  plcProjectCopyApproveSchema,
   plcProjectCopyPreviewSchema,
   plcRelationsPlanSchema,
   plcTracePlanSchema,
+  siteHubAutomationPlanSchema,
+  siteHubSourceEventSchema,
   plcTemplatePreviewSchema,
   pmoPathSettingsPutSchema,
   portfolioReviewDecideSchema,
   settlementSettleSchema,
   tickEnableSchema,
 } from "./pmo-path.schema";
+import { assertPlcDecisionAllowed } from "./plc-core";
 import {
   plcProjectCopyPreview,
   plcTemplateCatalogue,
@@ -44,6 +48,11 @@ import {
   plcRelationsCatalogue,
   plcRelationsPlan,
 } from "./plc-relations-wiring";
+import {
+  buildSiteHubSourceEvent,
+  siteHubActionEmitsEvent,
+  siteHubGenerationDecision,
+} from "./site-hub-automation.rules";
 import {
   assessPlcHandoverClosure,
   assessPlcRequirementTrace,
@@ -473,58 +482,137 @@ export class PmoPathService extends PmoJsonDoorService {
     }
   }
 
+  /**
+   * The preview/approval input of one project copy. Site Hub slice 1: the list definition
+   * pinned at submit/approval is the live one read here on the server (Settings > Registers
+   * alone, ui.features site_hub names) with its ui.features version (0 is the seeded
+   * definition); the caller never supplies the lists, so a forged definition cannot enter
+   * the frozen copy. Approval additionally stores the pin (migration 12416), and the storage
+   * door reads the same definition again and refuses a stale pin.
+   */
+  private async plcProjectCopyInput(b: z.infer<typeof plcProjectCopyPreviewSchema>) {
+    const hubRows = await this.db.tx.$queryRaw<{ j: { version?: number; sections?: { site_hub?: { names?: unknown } } } }[]>`
+      SELECT ui_features_json() AS j`;
+    const hub = hubRows[0]?.j;
+    const hubNames = Array.isArray(hub?.sections?.site_hub?.names) ? hub.sections.site_hub.names : undefined;
+    return {
+      projectId: b.project_id,
+      createdBy: b.created_by,
+      template: b.template,
+      copyStages: b.copy_stages,
+      customisation: {
+        beforeApproval: b.customisation.before_approval,
+        explicitlyPermitted: b.customisation.explicitly_permitted,
+        addsOptional: b.customisation.adds_optional,
+        disablesOptional: b.customisation.disables_optional,
+        reorders: b.customisation.reorders,
+        removesMandatory: b.customisation.removes_mandatory,
+        quorum: b.customisation.quorum,
+        quorumFloor: b.customisation.quorum_floor,
+        toleranceCap: b.customisation.tolerance_cap,
+        toleranceFloor: b.customisation.tolerance_floor,
+        governanceFloorBreached: b.customisation.governance_floor_breached,
+      },
+      materialReasons: b.material_reasons,
+      settings: b.settings,
+      siteHub: hubNames ? { lists: hubNames as never, definitionVersion: hub?.version ?? 0 } : undefined,
+      submittedBy: b.submitted_by,
+      submittedAt: b.submitted_at,
+      migration: b.migration
+        ? {
+            previewedImpact: b.migration.previewed_impact,
+            approved: b.migration.approved,
+            elementMapping: b.migration.element_mapping,
+            unmappedElements: b.migration.unmapped_elements,
+            previousVersionRetained: b.migration.previous_version_retained,
+            revalidated: b.migration.revalidated,
+          }
+        : undefined,
+      scopeUnits: b.scope_units?.map((u) => ({
+        kind: u.kind,
+        projectId: u.project_id,
+        planProjectId: u.plan_project_id,
+        hasParallelLifecycle: u.has_parallel_lifecycle,
+        progressDiffersWithinStage: u.progress_differs_within_stage,
+        settingsAllowDivergentProgress: u.settings_allow_divergent_progress,
+        gatesRespected: u.gates_respected,
+      })),
+    };
+  }
+
   /** POST /pmo/plc/project-copy/preview — PLC-010..PLC-016, no write. */
   async plcProjectCopyPreview(auth: AuthContext, raw: unknown) {
     await this.read(auth);
     const b = parse(plcProjectCopyPreviewSchema, raw ?? {});
     try {
-      return plcProjectCopyPreview({
-        projectId: b.project_id,
-        createdBy: b.created_by,
-        template: b.template,
-        copyStages: b.copy_stages,
-        customisation: {
-          beforeApproval: b.customisation.before_approval,
-          explicitlyPermitted: b.customisation.explicitly_permitted,
-          addsOptional: b.customisation.adds_optional,
-          disablesOptional: b.customisation.disables_optional,
-          reorders: b.customisation.reorders,
-          removesMandatory: b.customisation.removes_mandatory,
-          quorum: b.customisation.quorum,
-          quorumFloor: b.customisation.quorum_floor,
-          toleranceCap: b.customisation.tolerance_cap,
-          toleranceFloor: b.customisation.tolerance_floor,
-          governanceFloorBreached: b.customisation.governance_floor_breached,
-        },
-        materialReasons: b.material_reasons,
-        settings: b.settings,
-        submittedBy: b.submitted_by,
-        submittedAt: b.submitted_at,
-        migration: b.migration
-          ? {
-              previewedImpact: b.migration.previewed_impact,
-              approved: b.migration.approved,
-              elementMapping: b.migration.element_mapping,
-              unmappedElements: b.migration.unmapped_elements,
-              previousVersionRetained: b.migration.previous_version_retained,
-              revalidated: b.migration.revalidated,
-            }
-          : undefined,
-        scopeUnits: b.scope_units?.map((u) => ({
-          kind: u.kind,
-          projectId: u.project_id,
-          planProjectId: u.plan_project_id,
-          hasParallelLifecycle: u.has_parallel_lifecycle,
-          progressDiffersWithinStage: u.progress_differs_within_stage,
-          settingsAllowDivergentProgress: u.settings_allow_divergent_progress,
-          gatesRespected: u.gates_respected,
-        })),
-      });
+      return plcProjectCopyPreview(await this.plcProjectCopyInput(b));
     } catch (e) {
+      if (e instanceof ProblemException) throw e;
       throw problems.validation([
         { path: "/template", code: "plc_project_copy_preview", message: (e as Error).message },
       ]);
     }
+  }
+
+  /**
+   * POST /pmo/plc/project-copy/approve — approval of the PLC project copy (migration 12416).
+   * The same frozen copy the preview builds (customisation floors, material reasons, submit
+   * freeze, Site Hub definition pinned from the live server reading) is approved by the
+   * signed-in actor: admin.settings edit, never the creator/submitter, right checked current.
+   * The storage door stores the pin (definition, version, fingerprint) and checks the
+   * definition again server-side, so publishing a newer definition afterwards changes the
+   * live lists only and never this project. Approval is not activation.
+   */
+  async plcProjectCopyApprove(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(plcProjectCopyApproveSchema, raw ?? {});
+    let preview;
+    try {
+      preview = plcProjectCopyPreview(await this.plcProjectCopyInput(b));
+      assertPlcDecisionAllowed({
+        snapshot: {
+          projectId: preview.copy.projectId,
+          lifecycleVersion: preview.frozenAtSubmit.lifecycleVersion,
+          fingerprint: preview.frozenAtSubmit.fingerprint,
+          policy: preview.frozenAtSubmit.policy,
+          submittedBy: preview.frozenAtSubmit.submittedBy,
+          submittedAt: preview.frozenAtSubmit.submittedAt,
+        },
+        copy: {
+          projectId: preview.copy.projectId,
+          templateCode: preview.copy.templateCode,
+          lifecycleVersion: preview.copy.lifecycleVersion,
+          stages: preview.copy.stages,
+          currentStage: preview.copy.currentStage,
+          state: "submitted",
+          createdBy: b.created_by,
+          fingerprint: preview.copy.fingerprint,
+        },
+        deciderId: auth.user.id,
+        deciderCurrentlyAuthorised: true,
+      });
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      throw problems.validation([
+        { path: "/template", code: "plc_project_copy_approve", message: (e as Error).message },
+      ]);
+    }
+    const pin = preview.frozenAtSubmit.siteHub;
+    if (!pin) {
+      throw problems.validation([
+        { path: "/sections/site_hub/names", code: "invalid", message: "The Site Hub definition is defined." },
+      ]);
+    }
+    const stored = await this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT plc_site_hub_pin_approve(
+          ${b.project_id}::uuid, ${preview.copy.templateCode}::text,
+          ${preview.copy.lifecycleVersion}::int, ${preview.copy.fingerprint}::text,
+          ${preview.copy.stages.map((s) => s.code)}::text[],
+          ${pin.definition_version}::int, ${JSON.stringify(pin.lists)}::jsonb,
+          ${pin.fingerprint}::text, ${b.reason}::text) AS j`,
+    );
+    return { ...preview, writes: true, approved: true, activated: false, stored_pin: stored, site_hub_pin: pin };
   }
 
   /** GET /pmo/plc/automation — PLC-079..PLC-105 reference, read-only. */
@@ -570,6 +658,125 @@ export class PmoPathService extends PmoJsonDoorService {
         { path: "/operation", code: "plc_automation_plan", message: (e as Error).message },
       ]);
     }
+  }
+
+  /**
+   * POST /pmo/plc/site-hub/automation/plan — Site Hub generation guard
+   * (decision 450, item 9662, slice 3), compute-only. With plan_id the
+   * blockers are read live from the database guard
+   * (site_hub_generation_blockers, migration 12415), which includes
+   * automation_disabled / flow_disabled, so this door can never say
+   * allowed while the automation or its flow is disabled; an explicit
+   * automationEnabled/flowEnabled false from the caller is honoured
+   * on top of the database list, never overridden by it. Without
+   * plan_id the
+   * supplied facts are decided by the same pure rules. Opening,
+   * renaming or reordering the sub-menu list emits no event.
+   */
+  async siteHubAutomationPlan(auth: AuthContext, raw: unknown) {
+    await this.read(auth);
+    const b = parse(siteHubAutomationPlanSchema, raw ?? {});
+    const action = b.action ?? "generation";
+    if (b.plan_id) {
+      const row = await this.one<{ blockers: string[] }>(
+        this.db.tx.$queryRaw<{ j: { blockers: string[] } }[]>`
+          SELECT site_hub_generation_blockers(${b.plan_id}::uuid) AS j`,
+      );
+      const blockers = [...row.blockers];
+      if (b.automationEnabled === false && !blockers.includes("automation_disabled")) {
+        blockers.unshift("automation_disabled");
+      }
+      if (b.flowEnabled === false && !blockers.includes("flow_disabled")) {
+        blockers.splice(blockers.includes("automation_disabled") ? 1 : 0, 0, "flow_disabled");
+      }
+      return {
+        plan_id: b.plan_id,
+        action,
+        emits_event: siteHubActionEmitsEvent(action),
+        allowed: blockers.length === 0,
+        blockers,
+        writes: false,
+      };
+    }
+    const decision = siteHubGenerationDecision({
+      automationEnabled: b.automationEnabled ?? false,
+      flowEnabled: b.flowEnabled ?? false,
+      projectActivated: b.projectActivated ?? false,
+      siteOrWaveJoinedToPlan: b.siteOrWaveJoinedToPlan ?? false,
+      gatePassed: b.gatePassed ?? false,
+      packageClosedOrCancelled: b.packageClosedOrCancelled ?? false,
+      siteMoved: b.siteMoved ?? false,
+      siteMoveApproved: b.siteMoveApproved ?? false,
+    });
+    return { action, emits_event: siteHubActionEmitsEvent(action), ...decision };
+  }
+
+  /**
+   * POST /pmo/plc/site-hub/automation/source-event — the explicit
+   * emit/retry door for one saved Site Hub source write. List actions
+   * (open/rename/reorder) emit nothing. A source write is read back from
+   * register_records (never trusted from the caller; no event type is
+   * accepted from the caller either) and emitted once
+   * through the existing automation_emit_event intake with its
+   * deterministic, event-type-free dedupe key: a repeat is a duplicate, a disabled
+   * automation/flow prevents firing, and a consumer failure stays in
+   * the existing fire log/outbox for a retry that delivers once.
+   * Admin only, like the other automation emit door.
+   */
+  async siteHubSourceEvent(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(siteHubSourceEventSchema, raw ?? {});
+    if (!siteHubActionEmitsEvent(b.action)) {
+      return { action: b.action, emitted: false, reason: "list_presentation_only" };
+    }
+    if (!b.record_id) {
+      throw problems.validation([
+        { path: "/record_id", code: "required", message: "record_id names the saved source record." },
+      ]);
+    }
+    const rows = await this.db.tx.$queryRaw<{
+      id: string; entity_id: string; register_key: string;
+      version_no: number; version: number; site_id: string | null;
+      region_id: number | null; project_id: string | null;
+    }[]>`
+      SELECT r.id::text AS id, r.entity_id::text AS entity_id, r.register_key,
+             r.version_no, r.version, r.site_id::text AS site_id, r.region_id,
+             s.project_id::text AS project_id
+        FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
+       WHERE r.id = ${b.record_id}::uuid`;
+    const rec = rows[0];
+    if (!rec) throw problems.notFound();
+    let event;
+    try {
+      event = buildSiteHubSourceEvent({
+        action: "source_write",
+        recordId: rec.id,
+        entityId: rec.entity_id,
+        registerKey: rec.register_key,
+        versionNo: rec.version_no,
+        version: rec.version,
+        siteId: rec.site_id,
+        projectId: rec.project_id,
+        regionId: rec.region_id,
+        actorId: auth.user.id,
+      });
+    } catch (e) {
+      throw problems.validation([
+        { path: "/record_id", code: "site_hub_source_event", message: (e as Error).message },
+      ]);
+    }
+    const emit = await this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT automation_emit_event(${event.source}::text, ${event.event}::text,
+          ${JSON.stringify(event.subject)}::jsonb, ${event.occurrenceKey}::text) AS j`,
+    );
+    return {
+      action: b.action,
+      emitted: emit.status !== "off",
+      event: event.event,
+      occurrence_key: event.occurrenceKey,
+      emit,
+    };
   }
 
   /** GET /pmo/plc/relations — PLC-074..PLC-078 reference, read-only. */

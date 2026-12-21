@@ -20,6 +20,7 @@ import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
 import { TaskSourceRules } from './TaskSourceRules';
 import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
+import { SiteMasterColumns } from './SiteMasterColumns';
 import { LoadingSkeleton } from '@/components/States';
 
 type Dlg =
@@ -110,6 +111,10 @@ function StreamPage({ menu }: { menu: StreamMenu }) {
         <h2 className="font-bold">{t('regcols.title')}</h2>
         <ColumnsPicker value={STREAM_PREFIX + menu} onChange={(k) => setSp({ register: k }, { replace: true })} />
         <StreamColumns menu={menu} />
+      </div>
+      {/* The Master column menus (formerly Workflow > Columns) live in this one register editor. */}
+      <div className="card space-y-3 p-4">
+        <SiteMasterColumns />
       </div>
     </section>
   );
@@ -205,6 +210,7 @@ function RegisterColumnsOf() {
             <p className="text-xs text-mute">{t('regcols.inline_hint')}</p>
           </div>
           <table className="w-full text-sm" data-testid="regcols-table">
+            <caption className="sr-only">{t('regcols.title')}</caption>
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('regcols.code')}</th><th className="p-2 text-start">{t('regcols.label_en')}</th><th className="p-2 text-start">{t('regcols.type')}</th>
               <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.warn_duplicates')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />

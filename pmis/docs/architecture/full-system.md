@@ -14,29 +14,29 @@ manifest is refreshed with `--update-tags`.
 ```mermaid
 flowchart TB
   subgraph L0["Steering and intelligence"]
-    nsteering["Steering Committee<br/>open #4050"]
+    nsteering["Steering Committee<br/>merged"]
     ncommittee_links["Committee decision links and report<br/>open #3980"]
     npending_decisions["Pending decisions list<br/>merged"]
     ntask_approvals["Task and register approvals<br/>open #2119"]
     ndashboard["Dashboard and PMO templates<br/>merged"]
-    nreport_center["Report Center drill-down and layouts<br/>open #3990"]
+    nreport_center["Report Center drill-down and layouts<br/>merged"]
   end
   subgraph L1["PMO governance"]
     nregisters["Central registers, two perspectives<br/>open #4068"]
-    nassignment["Assignment scope and seeded roles<br/>open #1257"]
+    nassignment["Assignment scope and seeded roles<br/>merged"]
     nbenefits["Benefits and PMO templates<br/>open #4011"]
     nautomation["Automation path and intake channels<br/>merged"]
   end
   L0 --> L1
   subgraph L2["Project execution (PMIS)"]
-    nplan["Plan cycle and specialist closure<br/>open #1399"]
-    nsite_hub["Site Hub lists and dismantle<br/>open #1156"]
+    nplan["Plan cycle and specialist closure<br/>merged"]
+    nsite_hub["Site Hub lists and dismantle<br/>merged"]
     nprojects["Projects, tasks and site workflow<br/>merged"]
   end
   L1 --> L2
   subgraph L3["Connect, notifications, AI, settings"]
     nconnect_framework["Connect integration framework<br/>merged"]
-    nteams["Connect: Teams<br/>open #4055"]
+    nteams["Connect: Teams<br/>merged"]
     nslack["Connect: Slack<br/>open #3883"]
     nzoom["Connect: Zoom<br/>open #4052"]
     ncalendar["Connect: Calendar sync<br/>open #3884"]
@@ -65,21 +65,21 @@ flowchart TB
 
 | Layer | Component | State | Carrier |
 |---|---|---|---|
-| Steering and intelligence | Steering Committee | open | #4050 |
+| Steering and intelligence | Steering Committee | merged | #4050 |
 | Steering and intelligence | Committee decision links and report | open | #3980 |
 | Steering and intelligence | Pending decisions list | merged | #2105 |
 | Steering and intelligence | Task and register approvals | open | #2119 |
 | Steering and intelligence | Dashboard and PMO templates | merged | #3977 |
-| Steering and intelligence | Report Center drill-down and layouts | open | #3990 |
+| Steering and intelligence | Report Center drill-down and layouts | merged | #3990 |
 | PMO governance | Central registers, two perspectives | open | #4068 |
-| PMO governance | Assignment scope and seeded roles | open | #1257 |
+| PMO governance | Assignment scope and seeded roles | merged | #1257 |
 | PMO governance | Benefits and PMO templates | open | #4011 |
 | PMO governance | Automation path and intake channels | merged | #3916 |
-| Project execution (PMIS) | Plan cycle and specialist closure | open | #1399 |
-| Project execution (PMIS) | Site Hub lists and dismantle | open | #1156 |
+| Project execution (PMIS) | Plan cycle and specialist closure | merged | #1399 |
+| Project execution (PMIS) | Site Hub lists and dismantle | merged | #1156 |
 | Project execution (PMIS) | Projects, tasks and site workflow | merged | - |
 | Connect, notifications, AI, settings | Connect integration framework | merged | #4054 |
-| Connect, notifications, AI, settings | Connect: Teams | open | #4055 |
+| Connect, notifications, AI, settings | Connect: Teams | merged | #4055 |
 | Connect, notifications, AI, settings | Connect: Slack | open | #3883 |
 | Connect, notifications, AI, settings | Connect: Zoom | open | #4052 |
 | Connect, notifications, AI, settings | Connect: Calendar sync | open | #3884 |
@@ -100,4 +100,4 @@ flowchart TB
 | Platform and data | C4 inventory refresh carrier | open | #4060 |
 | Platform and data | Top-level sham/ directory move (merges last) | open | #3497 |
 
-Components: 34 (11 merged, 23 open).
+Components: 34 (17 merged, 17 open).

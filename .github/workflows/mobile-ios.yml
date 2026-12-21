@@ -10,10 +10,23 @@ name: Connect Mobile iOS
 on:
   workflow_dispatch:
     inputs:
+      # checkov:skip=CKV_GHA_7: server_url is an intentional, documented build input: it only selects the production server origin baked into the mobile build, is restricted to a bare https origin (host and optional port, no path, query or whitespace) in the resolve step below, and blank falls back to the CONNECT_SERVER_URL repository variable. Removing it would remove a required build function.
       server_url:
         description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
         required: false
         type: string
+  # Pull requests that touch the native shell, the Capacitor config or the
+  # Connect Mobile package prove the build before merge (no base-branch
+  # filter, so stacked carriers are covered); ordinary web changes do not
+  # queue a native build. Not a required check: see .github/BRANCH_PROTECTION.md.
+  pull_request:
+    paths:
+      - '.github/workflows/mobile-ios.yml'
+      - 'pmis/apps/web/ios/**'
+      - 'pmis/apps/web/capacitor.config.ts'
+      - 'pmis/apps/web/package.json'
+      - 'pmis/apps/web/package-lock.json'
+      - 'pmis/apps/connectmobile/**'
   push:
     branches: [main, build/siteconnect-foundation]
     paths:
@@ -54,7 +67,9 @@ jobs:
         run: |
           SERVER_URL="${INPUT_SERVER_URL:-$VAR_SERVER_URL}"
           if [ -n "$SERVER_URL" ]; then
-            case "$SERVER_URL" in https://*) ;; *) echo "server_url must be https"; exit 1;; esac
+            if ! [[ "$SERVER_URL" =~ ^https://(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9.-]+)(:[0-9]{1,5})?/?$ ]]; then
+              echo "server_url must be a bare https origin, e.g. https://pmis.example.com"; exit 1
+            fi
             echo "VITE_API_BASE_URL=${SERVER_URL%/}/api/v1" >> "$GITHUB_ENV"
             echo "production server: ${SERVER_URL%/}"
           else

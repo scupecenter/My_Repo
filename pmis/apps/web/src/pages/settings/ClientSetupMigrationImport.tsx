@@ -128,7 +128,7 @@ function RunView({ run }: { run: ClientImportRun }) {
       </div>
       {rows.length > 0 && (
         <div className="overflow-x-auto">
-          <Table className="w-full text-sm" data-testid={`${P}-rows`}>
+          <Table className="w-full text-sm" caption={t('clientSetup.import_title')} data-testid={`${P}-rows`}>
             <THead><Tr className="text-start text-mute">
               <Th className="p-1 text-start">{t('clientSetup.row_no')}</Th><Th className="p-1 text-start">{t('clientSetup.source_key')}</Th>
               <Th className="p-1 text-start">{t('clientSetup.action')}</Th><Th className="p-1 text-start">{t('clientSetup.status')}</Th>

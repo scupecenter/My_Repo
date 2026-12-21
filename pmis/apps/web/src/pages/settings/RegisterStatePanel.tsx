@@ -41,6 +41,7 @@ export function RegisterStatePanel() {
       {!q.data && <QueryFallback queries={[q]} testid="regstate-loading" />}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('regstate.title')}</caption>
           <thead><tr className="text-start text-mute">
             <th className="p-2 text-start">{t('regstate.register')}</th>
             <th className="p-2 text-start">{t('regstate.records')}</th>

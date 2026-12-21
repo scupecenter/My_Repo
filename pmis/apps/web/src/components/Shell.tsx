@@ -159,7 +159,7 @@ function ShellFrame() {
   const logo: { version: number } | null = ident.data ? (ident.data.logo?.enabled ? { version: ident.data.logo.version } : null) : loadPref(LOGO_KEY, null);
   const appBranding = brandingOn(clientBranding, 'app');
   const brandMark = logo
-    ? <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} alt="" data-testid="sidebar-logo" className="carbon-shell-brand-mark h-8 w-8 shrink-0 object-contain" />
+    ? <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} width={32} height={32} alt="" data-testid="sidebar-logo" className="carbon-shell-brand-mark h-8 w-8 shrink-0 object-contain" />
     : <span className="carbon-shell-brand-mark grid h-8 w-8 shrink-0 place-items-center bg-accent text-accentInk"
         style={appBranding && clientBranding?.primary_color ? { background: 'var(--client-primary)', color: '#fff', boxShadow: 'inset 0 -3px 0 var(--client-accent, transparent)' } : undefined}>
         {appBranding && clientBranding?.short_name ? clientBranding.short_name.slice(0, 2) : 'G'}</span>;
@@ -183,7 +183,7 @@ function ShellFrame() {
     let local: string[] = [];
     try { const raw = JSON.parse(localStorage.getItem('sham.nav.favs') ?? '[]'); if (Array.isArray(raw)) local = raw.filter((x): x is string => typeof x === 'string'); } catch { /* nothing to move */ }
     if (local.length) savePins(local.slice(0, 20));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- per-user shell setup keyed by the user id; callbacks must not retrigger it
   }, [me.data?.user.id]);
 
   // 0.15.42: the language and theme saved on the server follow the user to a new device

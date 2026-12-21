@@ -391,6 +391,16 @@ describe('SSO settings (9632)', () => {
     }
   });
 
+  it('no SSO door signs a System Admin in or links one (ARCH46-23)', async () => {
+    const rows = await db.query(
+      `SELECT proname, prosrc FROM pg_proc WHERE proname IN ('sso_identity_provision', 'auth_session_create_sso')`);
+    expect(rows.rows).toHaveLength(2);
+    for (const r of rows.rows) {
+      expect(r.prosrc).toContain('app_user_is_system_admin');
+      expect(r.prosrc).toContain('is_break_glass');
+    }
+  });
+
   it('the public door names nothing of a carrier that is off (9632)', async () => {
     const { api } = await adminApi(app, db);
     const got = await api.call('get', '/settings/sso');
