@@ -35786,6 +35786,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/link-triggers/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Declare a link rule that opens a draft (0.15.4922)
+         * @description 0.15.4922 (migration 4922). System Admin, with a reason. Off unless `enabled` is true. One draft rule per link (422 `duplicate`); a rule that would close a loop of registers is refused (422 `loop`); at most 5 enabled rules per approved register (422 `limit`).
+         */
+        post: operations["createLinkRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    "/settings/link-triggers/rules/{trigger_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change or switch a link rule that opens a draft (0.15.4922)
+         * @description 0.15.4922 (migration 4922). System Admin, with a reason. The link of a rule never changes; `register_key` and `field_code` must repeat it.
+         */
+        put: operations["updateLinkRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     "/settings/link-triggers/{trigger_id}": {
         parameters: {
             query?: never;
@@ -70706,6 +70744,23 @@ export interface components {
             };
             position: number;
         };
+        LinkRuleInput: {
+            /** @description The register that opens the draft (the one that holds the declared link). */
+            register_key: string;
+            /** @description The declared link of register_key; the draft opens when a record of the register it points to is approved. */
+            field_code: string;
+            /** @description A record type of register_key. */
+            record_type?: string | null;
+            map?: {
+                /** @description A field of the approved register. */
+                from: string;
+                /** @description A field of the draft; the same type. */
+                to: string;
+            }[];
+            /** @default 50 */
+            daily_cap: number;
+            enabled?: boolean;
+            reason: string;
         LinkTriggerInput: {
             register_key: string;
             /** @description The declared link (a field of register_key). */
@@ -139292,6 +139347,67 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    createLinkRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    updateLinkRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trigger_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
     createLinkTrigger: {
         parameters: {
             query?: never;
