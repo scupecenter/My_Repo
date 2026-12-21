@@ -416,6 +416,8 @@ export const salesProtectionSettingsSchema = z
     enforce_seats: z.boolean(),
     enforce_modules: z.boolean(),
     enforce_expiry: z.boolean(),
+    enforce_installation_binding: z.boolean(),
+    require_installation_binding: z.boolean(),
     warn_days: z.number().int().min(0).max(365),
     notify_on_reject: z.boolean(),
     notify_on_gate: z.boolean(),
