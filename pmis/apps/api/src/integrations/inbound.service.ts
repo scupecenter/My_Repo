@@ -72,6 +72,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer: NodeJS.Timeout | undefined;
   private pullTimer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
+  private lastNonceExpireMs = 0;
 
   constructor(
     private readonly db: DbService,
@@ -333,6 +334,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       await this.reject(src.id, keyId, ip, "body_not_json");
       return { http: 400, body: { code: "validation_failed", detail: "The body is not JSON." } };
     }
+    await this.expireReplayNonces();
     const r = await this.inJob((tx) =>
       tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT inbound_receive(${src.id}::uuid, ${keyId}::text, ${ip}::text, ${nonce}::text, ${bodySha256(text)}::text, ${JSON.stringify(body)}::jsonb) AS j`),
     );
@@ -374,6 +376,18 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     );
     const j = r[0]!.j as { http: number; status: string; reason?: string | null; file_id?: string };
     return { http: j.http, body: { status: j.status, reason: j.reason ?? null, file_id: j.file_id ?? null } };
+  }
+
+  /** ARCH46-27: throttled nonce expiry (99997); a failure never blocks a signed request. */
+  private async expireReplayNonces(): Promise<void> {
+    const now = Date.now();
+    if (now - this.lastNonceExpireMs < 60_000) return;
+    this.lastNonceExpireMs = now;
+    try {
+      await this.inJob((tx) => tx.$queryRaw`SELECT public.inbound_replay_expire() AS n`);
+    } catch {
+      // Expiry is housekeeping; dedup inside the window is the unique index.
+    }
   }
 
   private async lookup(code: string): Promise<SourceRow | null> {
