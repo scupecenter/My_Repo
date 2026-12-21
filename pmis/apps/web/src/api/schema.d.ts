@@ -18513,26 +18513,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/ai/calls": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The per-use audit of AI calls of one day (admin) (0.15.9892)
-         * @description Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
-         */
-        get: operations["getAiCalls"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/ai/key/clear": {
         parameters: {
             query?: never;
