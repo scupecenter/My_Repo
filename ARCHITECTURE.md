@@ -119,7 +119,7 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1015, "mirrors": 1015, "models": 237, "enums": 35, "paths": 2003, "operations": 2519, "apiDirs": 129, "webPages": 453, "apiTests": 829, "webTests": 694} -->
+<!-- architecture-snapshot: {"migrations": 1016, "mirrors": 1016, "models": 237, "enums": 35, "paths": 2003, "operations": 2519, "apiDirs": 129, "webPages": 453, "apiTests": 829, "webTests": 694} -->
 | Fact | Value on 2026-12-20 | Recount |
 |---|---|---|
 | Prisma migrations | 1013 folders, highest `99989` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
@@ -141,3 +141,4 @@ The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.
 ## 9. Where to read next
 
 [`pmis/docs/README.md`](pmis/docs/README.md) is the index of every document folder. New here: read [`pmis/README.md`](pmis/README.md), then [`pmis/HANDOVER.md`](pmis/HANDOVER.md).
+
