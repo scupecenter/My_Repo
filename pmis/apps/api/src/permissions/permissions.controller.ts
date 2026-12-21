@@ -50,6 +50,27 @@ export class PermissionsController {
     return this.permissions.catalogue();
   }
 
+  @Get('permissions/decision')
+  decision(@Auth() auth: AuthContext, @Query() query: Record<string, unknown>) {
+    return this.permissions.decision(auth, query);
+  }
+
+  @Get('permissions/denies')
+  listDenies() {
+    return this.permissions.listDenies();
+  }
+
+  @Post('permissions/denies')
+  @HttpCode(201)
+  createDeny(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.permissions.createDeny(auth, body);
+  }
+
+  @Post('permissions/denies/:id/revoke')
+  revokeDeny(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.permissions.revokeDeny(auth, id, body);
+  }
+
   @Get('permission-profiles')
   list(@Auth() auth: AuthContext, @Query() query: Record<string, unknown>): Promise<{ items: ProfileDto[] }> {
     return this.permissions.list(auth, query);
