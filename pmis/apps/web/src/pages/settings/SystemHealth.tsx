@@ -6,7 +6,7 @@ import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } fro
 import { QueryFallback } from '@/components/States';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { useHealthCheckSettings, useSaveHealthCheckSettings, type HealthCheckSettings } from '@/api/settingsCoverage';
+import { useExternalMonitorSettings, useHealthCheckSettings, useSaveExternalMonitorSettings, useSaveHealthCheckSettings, type ExternalMonitorSettings, type HealthCheckSettings } from '@/api/settingsCoverage';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
@@ -91,6 +91,7 @@ export function SystemHealth() {
         )}
       </div>
       <HealthCheckSettingsSlice />
+      <ExternalMonitorSlice />
     </section>
   );
 }
@@ -134,6 +135,50 @@ function HealthCheckSettingsSlice() {
       <FormDialog open={open} onClose={() => setOpen(false)} title={t('health.settings_title')} testid="hc-save-dialog"
         busy={save.isPending} error={save.error ? errText(save.error, t) : null}
         onSubmit={(reason) => save.mutate({ ...row, reason }, { onSuccess: () => { toast(t('health.settings_saved')); setOpen(false); setDraft(null); } })}>
+        <p className="text-sm">{t('health.settings_confirm')}</p>
+      </FormDialog>
+    </div>
+  );
+}
+
+function ExternalMonitorSlice() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useExternalMonitorSettings();
+  const save = useSaveExternalMonitorSettings();
+  const [draft, setDraft] = useState<ExternalMonitorSettings | null>(null);
+  const [open, setOpen] = useState(false);
+  useUnsavedGuard({ scope: 'inline', dirty: draft !== null, label: t('health.monitor_title') });
+  if (!q.data) return <div data-testid="external-monitor"><QueryFallback queries={[q]} testid="external-monitor-loading" /></div>;
+  const row = draft ?? q.data;
+  const set = (patch: Partial<ExternalMonitorSettings>) => setDraft({ ...row, ...patch });
+  return (
+    <div className="space-y-2 border-t border-line pt-3" data-testid="external-monitor">
+      <h3 className="font-bold">{t('health.monitor_title')}</h3>
+      <p className="text-sm text-mute">{t('health.monitor_note')}</p>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" data-testid="em-enabled" checked={row.enabled} disabled={!row.can_edit}
+          onChange={(e) => set({ enabled: e.target.checked })} />{t('health.monitor_enabled')}
+      </label>
+      <div>
+        <label className="block text-sm font-semibold" htmlFor="em-url">{t('health.monitor_url')}</label>
+        <input id="em-url" data-testid="em-url" className="input" type="url" dir="ltr" maxLength={500} value={row.url} disabled={!row.can_edit}
+          onChange={(e) => set({ url: e.target.value })} />
+      </div>
+      <div>
+        <label className="block text-sm font-semibold" htmlFor="em-interval">{t('health.monitor_interval')} (1–1440)</label>
+        <input id="em-interval" data-testid="em-interval" className="input" type="number" min={1} max={1440} value={row.interval_minutes} disabled={!row.can_edit}
+          onChange={(e) => set({ interval_minutes: Number(e.target.value) })} />
+      </div>
+      <div>
+        <label className="block text-sm font-semibold" htmlFor="em-timeout">{t('health.monitor_timeout')} (1000–30000)</label>
+        <input id="em-timeout" data-testid="em-timeout" className="input" type="number" min={1000} max={30000} value={row.timeout_ms} disabled={!row.can_edit}
+          onChange={(e) => set({ timeout_ms: Number(e.target.value) })} />
+      </div>
+      {row.can_edit && <button type="button" className="btn btn-accent" data-testid="em-save" onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      <FormDialog open={open} onClose={() => setOpen(false)} title={t('health.monitor_title')} testid="em-save-dialog"
+        busy={save.isPending} error={save.error ? errText(save.error, t) : null}
+        onSubmit={(reason) => save.mutate({ ...row, reason }, { onSuccess: () => { toast(t('health.monitor_saved')); setOpen(false); setDraft(null); } })}>
         <p className="text-sm">{t('health.settings_confirm')}</p>
       </FormDialog>
     </div>

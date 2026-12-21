@@ -28017,6 +28017,27 @@ paths:
         '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/external-monitor:
+    get:
+      tags: [settings]
+      operationId: getExternalMonitorSettings
+      summary: External monitoring heartbeat settings (12433, off by default)
+      description: External monitoring heartbeat settings (12433, off by default; payload is status/version/uptime only)
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putExternalMonitorSettings
+      summary: Save external monitoring heartbeat settings (admin, reason, audited; https URL without credentials; omitted fields keep current values)
+      description: Save external monitoring heartbeat settings (admin, reason, audited; https URL without credentials; omitted fields keep current values)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {enabled: {type: boolean}, url: {type: string, maxLength: 500}, interval_minutes: {type: integer, minimum: 1, maximum: 1440}, timeout_ms: {type: integer, minimum: 1000, maximum: 30000}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/health-checks:
     get:
       tags: [settings]
