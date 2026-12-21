@@ -6,16 +6,17 @@
 The whole system, top layer first. Every component is tagged **merged**
 (on `main`) or **open #PR** (its carrier is still unmerged), so unmerged
 work is never presented as running reality. For merged code only see
-[merged-system.md](merged-system.md). CI checks the tags against GitHub
-on every push to `main`: a carrier that merged while still tagged open
-(or the reverse) fails the `architecture-diagrams` workflow until the
-manifest is refreshed with `--update-tags`.
+[merged-system.md](merged-system.md). CI regenerates the tags
+automatically on every push to `main` (`--update-tags`) and uploads the
+regenerated files as the `architecture-regenerated` artifact; the
+committed manifest is refreshed from that regeneration. Pull requests
+touching architecture inputs fail on stale tags or diagram drift.
 
 ```mermaid
 flowchart TB
   subgraph L0["Steering and intelligence"]
     nsteering["Steering Committee<br/>merged"]
-    ncommittee_links["Committee decision links and report<br/>merged #3980"]
+    ncommittee_links["Committee decision links and report<br/>merged"]
     npending_decisions["Pending decisions list<br/>merged"]
     ntask_approvals["Task and register approvals<br/>open #2119"]
     ndashboard["Dashboard and PMO templates<br/>merged"]
@@ -75,7 +76,7 @@ flowchart TB
     nidentity_rls["Identity RLS without permissive read policies<br/>open #2948"]
     noffline_install["Offline install package, explicit-failure rollback<br/>open #4030"]
     nbackup_restore["Backup on by default, restore drill, time consistency<br/>open #841"]
-    nmerge_gates["Exact-head merge gates, generated hot files, migration reservation<br/>merged #3980"]
+    nmerge_gates["Exact-head merge gates, generated hot files, migration reservation<br/>merged"]
     ncode_quality_gates["Behaviour tests, coverage, dead-code and giant-file gates<br/>open #3744"]
     ndependencies["Unified packages, lockfiles and Dependabot coverage<br/>open #849"]
   end
