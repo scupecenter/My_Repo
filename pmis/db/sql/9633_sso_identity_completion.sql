@@ -1209,7 +1209,7 @@ BEGIN
   GRANT SELECT, INSERT, UPDATE ON public.sso_identities TO pmis_identity_owner;
   GRANT SELECT, INSERT, UPDATE ON public.users TO pmis_identity_owner;
   GRANT EXECUTE ON FUNCTION public.sso_audit(text,text,text,jsonb,jsonb,text),
-    public.sso_settings_cfg(), public.wf_err(text, jsonb), public.log_audit_write(text,text,text,jsonb,jsonb,text),
+    public.sso_settings_cfg(), public.wf_err(text, jsonb), public.log_audit_write(text,text,text,jsonb,jsonb,text,uuid,integer,uuid,boolean),
     public.calc_require_reason(text), public.app_actor_is_system_admin() TO pmis_identity_owner;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.sso_settings_state(),

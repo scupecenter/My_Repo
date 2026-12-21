@@ -59,7 +59,7 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 131 tracked module folders.
+The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 132 tracked module folders.
 
 | Group | Modules |
 |---|---|

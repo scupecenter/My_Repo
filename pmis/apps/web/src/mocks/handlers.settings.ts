@@ -49,7 +49,7 @@ export const sso: {
 const SSO_DEFAULTS = JSON.parse(JSON.stringify(sso)) as typeof sso;
 /** Identity completion (9633) mock state: SAML IdPs and link consent, in memory. */
 export const samlIdps: Array<Record<string, unknown> & { id: string; label: string; entity_id: string; enabled: boolean; version: number; button_text_en: string; button_text_ar: string }> = [];
-export const ssoLinkAllowed = new Map<string, { oidc: boolean; saml: boolean; ldap: boolean }>();
+const ssoLinkAllowed = new Map<string, { oidc: boolean; saml: boolean; ldap: boolean }>();
 const m365View = () => ({
   config: {
     enabled: sso.enabled, tenant_id: sso.tenant_id,

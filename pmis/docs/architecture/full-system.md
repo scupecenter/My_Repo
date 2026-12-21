@@ -15,7 +15,7 @@ manifest is refreshed with `--update-tags`.
 flowchart TB
   subgraph L0["Steering and intelligence"]
     nsteering["Steering Committee<br/>merged"]
-    ncommittee_links["Committee decision links and report<br/>open #3980"]
+    ncommittee_links["Committee decision links and report<br/>merged"]
     npending_decisions["Pending decisions list<br/>merged"]
     ntask_approvals["Task and register approvals<br/>open #2119"]
     ndashboard["Dashboard and PMO templates<br/>merged"]
@@ -75,7 +75,7 @@ flowchart TB
     nidentity_rls["Identity RLS without permissive read policies<br/>open #2948"]
     noffline_install["Offline install package, explicit-failure rollback<br/>open #4030"]
     nbackup_restore["Backup on by default, restore drill, time consistency<br/>open #841"]
-    nmerge_gates["Exact-head merge gates, generated hot files, migration reservation<br/>open #3980"]
+    nmerge_gates["Exact-head merge gates, generated hot files, migration reservation<br/>merged"]
     ncode_quality_gates["Behaviour tests, coverage, dead-code and giant-file gates<br/>open #3744"]
     ndependencies["Unified packages, lockfiles and Dependabot coverage<br/>open #849"]
   end
@@ -85,7 +85,7 @@ flowchart TB
 | Layer | Component | State | Carrier |
 |---|---|---|---|
 | Steering and intelligence | Steering Committee | merged | #4050 |
-| Steering and intelligence | Committee decision links and report | open | #3980 |
+| Steering and intelligence | Committee decision links and report | merged | #3980 |
 | Steering and intelligence | Pending decisions list | merged | #2105 |
 | Steering and intelligence | Task and register approvals | open | #2119 |
 | Steering and intelligence | Dashboard and PMO templates | merged | #3977 |
@@ -134,7 +134,7 @@ flowchart TB
 | Platform and data | Identity RLS without permissive read policies | open | #2948 |
 | Platform and data | Offline install package, explicit-failure rollback | open | #4030 |
 | Platform and data | Backup on by default, restore drill, time consistency | open | #841 |
-| Platform and data | Exact-head merge gates, generated hot files, migration reservation | open | #3980 |
+| Platform and data | Exact-head merge gates, generated hot files, migration reservation | merged | #3980 |
 | Platform and data | Behaviour tests, coverage, dead-code and giant-file gates | open | #3744 |
 | Platform and data | Unified packages, lockfiles and Dependabot coverage | open | #849 |
 
