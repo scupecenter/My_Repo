@@ -11,7 +11,6 @@ on every push to `main`: a carrier that merged while still tagged open
 (or the reverse) fails the `architecture-diagrams` workflow until the
 manifest is refreshed with `--update-tags`.
 
-
 ```mermaid
 flowchart TB
   subgraph L0["Steering and intelligence"]
