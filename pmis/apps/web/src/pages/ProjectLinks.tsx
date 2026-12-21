@@ -5,6 +5,7 @@ import { useAddProjectRegisterLink, useProjectRegisterLinkSettings, useProjectRe
 import { useRegisterDefs } from '@/api/registers';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
+import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
@@ -34,24 +35,24 @@ export function ProjectLinksPage() {
       <div className={d.show_on_mobile ? '' : 'hidden md:block'}>
         {!d.links.length ? <EmptyState title={t('projectlinks.empty')} action={<button type="button" className="btn btn-accent" data-testid="project-links-add-empty" onClick={() => setDlg('add')}>{t('projectlinks.add')}</button>} /> : (
           <div className="overflow-auto rounded border border-line" data-testid="project-links-table-wrap">
-            <table className="w-full text-sm">
-              <thead><tr className="border-b border-line text-start">
-                <th className="p-2 text-start">{t('projectlinks.register')}</th><th className="p-2 text-start">{t('projectlinks.record')}</th>
-                <th className="p-2 text-start">{t('projectlinks.state')}</th><th className="p-2 text-start">{t('projectlinks.note')}</th>
-                <th className="p-2" />
-              </tr></thead>
-              <tbody>
+            <Table className="w-full text-sm">
+              <THead><Tr className="border-b border-line text-start">
+                <Th className="p-2 text-start">{t('projectlinks.register')}</Th><Th className="p-2 text-start">{t('projectlinks.record')}</Th>
+                <Th className="p-2 text-start">{t('projectlinks.state')}</Th><Th className="p-2 text-start">{t('projectlinks.note')}</Th>
+                <Th className="p-2" />
+              </Tr></THead>
+              <TBody>
                 {d.links.map((l) => (
-                  <tr key={l.id} className="border-b border-line align-top" data-testid={`project-link-${l.id}`}>
-                    <td className="p-2">{ar && l.register_name_ar ? l.register_name_ar : l.register_name_en}</td>
-                    <td className="p-2"><Link to={`/registers/${l.register_key}/records/${l.record_id}`} className="text-link">{l.record_id}</Link></td>
-                    <td className="p-2">{l.record_state ?? '—'}{l.record_is_current === false ? ` (${t('projectlinks.not_current')})` : ''}</td>
-                    <td className="p-2">{l.note ?? '—'}</td>
-                    <td className="p-2 text-end"><button type="button" className="btn" data-testid={`project-link-remove-${l.id}`} onClick={() => setDlg({ id: l.id, register_key: l.register_key, record_id: l.record_id })}>{t('projectlinks.remove')}</button></td>
-                  </tr>
+                  <Tr key={l.id} className="border-b border-line align-top" data-testid={`project-link-${l.id}`}>
+                    <Td className="p-2">{ar && l.register_name_ar ? l.register_name_ar : l.register_name_en}</Td>
+                    <Td className="p-2"><Link to={`/registers/${l.register_key}/records/${l.record_id}`} className="text-link">{l.record_id}</Link></Td>
+                    <Td className="p-2">{l.record_state ?? '—'}{l.record_is_current === false ? ` (${t('projectlinks.not_current')})` : ''}</Td>
+                    <Td className="p-2">{l.note ?? '—'}</Td>
+                    <Td className="p-2 text-end"><button type="button" className="btn" data-testid={`project-link-remove-${l.id}`} onClick={() => setDlg({ id: l.id, register_key: l.register_key, record_id: l.record_id })}>{t('projectlinks.remove')}</button></Td>
+                  </Tr>
                 ))}
-              </tbody>
-            </table>
+              </TBody>
+            </Table>
           </div>
         )}
       </div>

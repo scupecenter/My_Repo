@@ -4,6 +4,9 @@
 import type { TFunction } from 'i18next';
 
 const EXACT: Record<string, string> = {
+  "Committee policy changed: ": "t_committee_policy_changed",
+  "Project register link added: ": "t_project_register_link_added",
+  "Project register link removed: ": "t_project_register_link_removed",
   "Report quality alert": "t_report_quality_alert",
   "A new site was approved": "t_a_new_site_was_approved",
   "A report source turned critical": "t_a_report_source_turned_critical",

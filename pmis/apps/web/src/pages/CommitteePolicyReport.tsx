@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useCommitteePolicyReport, useCommitteePolicySettings, useSaveCommitteePolicySettings, useSetCommitteePolicyLink, type CommitteePolicyLink, type CommitteePolicySettings } from '@/api/admin';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
+import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
@@ -50,31 +51,31 @@ export function CommitteePolicyReport() {
       <div className={d.show_on_mobile ? '' : 'hidden md:block'}>
         {!d.items.length ? <EmptyState title={t('committeepolicy.empty')} /> : (
           <div className="overflow-auto rounded border border-line" data-testid="committee-policy-table-wrap">
-            <table className="w-full text-sm">
-              <thead><tr className="border-b border-line text-start">
-                <th className="p-2 text-start">{t('committeepolicy.policy')}</th><th className="p-2 text-start">{t('committeepolicy.carrier')}</th>
-                <th className="p-2 text-start">{t('committeepolicy.carrier_state')}</th><th className="p-2 text-start">{t('committeepolicy.owner')}</th>
-                <th className="p-2 text-start">{t('committeepolicy.review')}</th><th className="p-2" />
-              </tr></thead>
-              <tbody>
+            <Table className="w-full text-sm">
+              <THead><Tr className="border-b border-line text-start">
+                <Th className="p-2 text-start">{t('committeepolicy.policy')}</Th><Th className="p-2 text-start">{t('committeepolicy.carrier')}</Th>
+                <Th className="p-2 text-start">{t('committeepolicy.carrier_state')}</Th><Th className="p-2 text-start">{t('committeepolicy.owner')}</Th>
+                <Th className="p-2 text-start">{t('committeepolicy.review')}</Th><Th className="p-2" />
+              </Tr></THead>
+              <TBody>
                 {d.items.map((p) => (
-                  <tr key={p.key} className="border-b border-line align-top" data-testid={`committee-policy-${p.key}`}>
-                    <td className="p-2"><p className="font-semibold">{ar && p.policy_ar ? p.policy_ar : p.policy_en}</p>
+                  <Tr key={p.key} className="border-b border-line align-top" data-testid={`committee-policy-${p.key}`}>
+                    <Td className="p-2"><p className="font-semibold">{ar && p.policy_ar ? p.policy_ar : p.policy_en}</p>
                       <p className="text-xs text-mute">{p.evidence}</p>
                       {p.status_note && <p className="text-xs text-mute">{p.status_note}</p>}
-                      {d.steering_committee.route && <p className="text-xs"><Link to={p.steering_committee_route} className="text-link" data-testid={`committee-policy-steering-${p.key}`}>{t('committeepolicy.steering_decision')}</Link></p>}</td>
-                    <td className="p-2"><p>{ar && p.carrier_ar ? p.carrier_ar : p.carrier_en}</p>
-                      <p className="text-xs text-mute">{p.carrier_ref}</p></td>
-                    <td className="p-2">{t(`committeepolicy.cs_${p.carrier_status}`)}</td>
-                    <td className="p-2">{ROUTES[p.owner_path]
+                      {d.steering_committee.route && <p className="text-xs"><Link to={p.steering_committee_route} className="text-link" data-testid={`committee-policy-steering-${p.key}`}>{t('committeepolicy.steering_decision')}</Link></p>}</Td>
+                    <Td className="p-2"><p>{ar && p.carrier_ar ? p.carrier_ar : p.carrier_en}</p>
+                      <p className="text-xs text-mute">{p.carrier_ref}</p></Td>
+                    <Td className="p-2">{t(`committeepolicy.cs_${p.carrier_status}`)}</Td>
+                    <Td className="p-2">{ROUTES[p.owner_path]
                       ? <Link to={ROUTES[p.owner_path]} className="text-link">{p.owner_path}</Link>
-                      : <span>{p.owner_path}</span>}</td>
-                    <td className="p-2"><span className="chip">{t(`committeepolicy.rs_${p.review_status}`)}</span></td>
-                    <td className="p-2 text-end"><button type="button" className="btn" data-testid={`committee-policy-edit-${p.key}`} onClick={() => setDlg(p)}>{t('committeepolicy.change_review')}</button></td>
-                  </tr>
+                      : <span>{p.owner_path}</span>}</Td>
+                    <Td className="p-2"><span className="chip">{t(`committeepolicy.rs_${p.review_status}`)}</span></Td>
+                    <Td className="p-2 text-end"><button type="button" className="btn" data-testid={`committee-policy-edit-${p.key}`} onClick={() => setDlg(p)}>{t('committeepolicy.change_review')}</button></Td>
+                  </Tr>
                 ))}
-              </tbody>
-            </table>
+              </TBody>
+            </Table>
           </div>
         )}
       </div>

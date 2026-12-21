@@ -100,7 +100,7 @@ describe('committee policy link report', () => {
     expect(notes.rows[0].n).toBeGreaterThanOrEqual(1);
 
     const stale = await api.call('patch', '/reports/committee-policy/amount_authority', { review_status: 'current', note: 'done', version: 99, reason: 'stale version here' });
-    expect(stale.status).toBe(409);
+    expect(stale.status).toBe(412);
 
     // restore, so the suite is re-runnable
     const back = await api.call('patch', '/reports/committee-policy/amount_authority', { review_status: 'current', note: 'limits carried', version: rep.body.version, reason: 'restoring the review state' });
@@ -119,7 +119,7 @@ describe('committee policy link report', () => {
     const bad = await api.call('put', '/settings/committee-policy-links', { enabled: true, review_cadence_days: 0, notify_on_change: true, show_on_mobile: true, reason: 'bad cadence' }, { 'If-Match': String(s.headers['etag']) });
     expect(bad.status).toBe(422);
     const stale = await api.call('put', '/settings/committee-policy-links', { enabled: true, review_cadence_days: 90, notify_on_change: true, show_on_mobile: true, reason: 'stale version' }, { 'If-Match': '99' });
-    expect(stale.status).toBe(409);
+    expect(stale.status).toBe(412);
     const ok = await api.call('put', '/settings/committee-policy-links', { enabled: true, review_cadence_days: 90, notify_on_change: true, show_on_mobile: true, show_steering_link: false, reason: 'quarterly review' }, { 'If-Match': String(s.headers['etag']) });
     expect(ok.status).toBe(200);
     expect(ok.body.review_cadence_days).toBe(90);
@@ -148,9 +148,9 @@ describe('multi-project layer', () => {
     const reg = await testRegister();
     const projectId = randomUUID();
     const code = `K6-${Date.now().toString(36).toUpperCase()}`;
-    await db.query("INSERT INTO projects (id, code, name_en, status) VALUES ($1, $2, 'K6 link project', 'active')", [projectId, code]);
+    await db.query("INSERT INTO projects (id, code, name_en, status) VALUES ($1, $2, 'K6 link project', 'draft')", [projectId, code]);
     const otherProjectId = randomUUID();
-    await db.query("INSERT INTO projects (id, code, name_en, status) VALUES ($1, $2, 'K6 other project', 'active')", [otherProjectId, `${code}-B`]);
+    await db.query("INSERT INTO projects (id, code, name_en, status) VALUES ($1, $2, 'K6 other project', 'draft')", [otherProjectId, `${code}-B`]);
 
     const admin = await makeAdmin(db);
     const api = await loggedIn(app, admin);
