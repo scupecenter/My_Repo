@@ -351,7 +351,9 @@ jobs:
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
       - name: Migration reservations (one number one owner, canonical PMO settings)
-        run: node pmis/tools/checks/check-migration-reservations.mjs
+        run: |
+          node pmis/tools/checks/check-migration-reservations.mjs
+          node --test pmis/tools/checks/check-migration-reservations.test.mjs
       # Fails when schema.prisma declares a model/column no migration creates
       # (migrations run through the installer's psql runner, not prisma migrate).
       - name: Schema drift (schema.prisma against the migration history)
@@ -375,6 +377,13 @@ jobs:
         run: |
           node pmis/tools/checks/check-system-identifier.mjs
           node --test pmis/tools/checks/check-system-identifier.test.mjs
+      # Merge waves by ancestor and priority with the rename carrier last, and the
+      # hot-file registry (fragment/generated/union/serialize) with restack of the
+      # affected carriers only. Self-check proves the union drivers are in place.
+      - name: Merge waves and hot files (planners, registry, union drivers)
+        run: |
+          node --test pmis/tools/checks/merge-batches.test.mjs pmis/tools/checks/hot-files.test.mjs
+          node pmis/tools/checks/hot-files.mjs --self-check
       # Shrink-only ratchet: eslint-disable comments in production sources, per rule,
       # never above tools/checks/eslint-disables-baseline.json.
       - name: eslint-disable inventory (shrink-only ratchet)
