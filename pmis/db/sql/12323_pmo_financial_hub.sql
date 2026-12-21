@@ -55,9 +55,14 @@
 -- migration 1221 (pmo_assert_financial_advisor(actor, project), guarded), so
 -- an advisor scoped to one project's region cannot give another project's money.
 --   7. ADVISOR PROJECT SCOPE, fail closed: a FIN_ADVISOR assignment counts at the
---      hub doors only when project_scope_enforced is true, which only the hub
---      assign door below sets (an assignment made through the old generic
---      idm_assign door alone grants no hub right). The advisor's authorized
+--      hub doors only when the hub assign door below recorded its scope in
+--      pmo_hub_advisor_scopes (an assignment made through the generic
+--      idm_assign door alone, named projects or not, grants no hub right).
+--      Named projects are written to user_role_assignment_projects by the
+--      identity-owner door below with project_scope_enforced true (the 12312
+--      rule); a region-scoped advisor names no project, so that flag stays
+--      false and the 12312 deferred scope check (enforced needs all_projects
+--      or a named project) is never tripped. The advisor's authorized
 --      projects are the intersection of the assignment region scope with the
 --      explicitly named projects (user_role_assignment_projects) when any are
 --      named; each project right is independent. The centre report and the
@@ -178,6 +183,22 @@ BEGIN
       ON UPDATE CASCADE ON DELETE CASCADE;
   END IF;
 END $$;
+-- The hub's own scope record: one row per assignment the hub assign door
+-- enforced, saying whether its projects were named one by one (then
+-- user_role_assignment_projects lists them) or the region scope itself names
+-- the authorized projects. Central PMO data, in the hub ledger's house; no
+-- second assignment engine and no second request table.
+CREATE TABLE IF NOT EXISTS public.pmo_hub_advisor_scopes (
+  assignment_id  uuid PRIMARY KEY REFERENCES public.user_role_assignments (id) ON DELETE CASCADE,
+  named_projects boolean NOT NULL,
+  created_by     uuid REFERENCES users (id) ON UPDATE CASCADE,
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  updated_at     timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.pmo_hub_advisor_scopes ENABLE ROW LEVEL SECURITY; -- no policy: only the doors below
+REVOKE ALL ON public.pmo_hub_advisor_scopes FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_hub_advisor_scopes TO pmis_definer;
+
 -- No backfill, deliberately: an assignment that already exists when this
 -- migration lands was made through the generic idm_assign door alone, with no
 -- project_ids named at the hub door, so it stays unenforced
@@ -220,8 +241,8 @@ END $$;
 
 -- The assignments that make p_actor the advisor at the hub doors: active
 -- FIN_ADVISOR position, valid window, active non-deleted non-break-glass
--- user, and project_scope_enforced. An unenforced assignment (made through
--- the generic idm_assign door alone) is not listed: fail closed.
+-- user, and a hub scope record. An assignment made through the generic
+-- idm_assign door alone has no hub record and is not listed: fail closed.
 CREATE OR REPLACE FUNCTION public.pmo_hub_advisor_assignment_ids(p_actor uuid) RETURNS SETOF uuid
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
@@ -231,8 +252,8 @@ BEGIN
       FROM public.user_role_assignments a
       JOIN public.roles r ON r.id = a.role_id
       JOIN public.users u ON u.id = a.user_id
+      JOIN public.pmo_hub_advisor_scopes hs ON hs.assignment_id = a.id
      WHERE a.user_id = p_actor AND r.code = 'FIN_ADVISOR' AND r.is_active
-       AND a.project_scope_enforced
        AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
        AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass;
 END $$;
@@ -250,12 +271,12 @@ BEGIN
     SELECT 1
       FROM public.pmo_hub_advisor_assignment_ids(p_actor) AS aid(id)
       JOIN public.user_role_assignments a ON a.id = aid.id
+      JOIN public.pmo_hub_advisor_scopes hs ON hs.assignment_id = a.id
       JOIN public.projects p ON p.id = p_project
      WHERE (a.all_regions
             OR EXISTS (SELECT 1 FROM public.user_role_assignment_regions rr
                         WHERE rr.assignment_id = a.id AND rr.region_id = p.region_id))
-       AND (NOT EXISTS (SELECT 1 FROM public.user_role_assignment_projects sp
-                         WHERE sp.assignment_id = a.id)
+       AND (NOT hs.named_projects
             OR EXISTS (SELECT 1 FROM public.user_role_assignment_projects sp
                         WHERE sp.assignment_id = a.id AND sp.project_id = p_project))
   ) INTO ok;
@@ -452,9 +473,11 @@ BEGIN
   IF NOT public.pmo_hub_advisor_project_allowed(public.app_actor(), alloc.project_id) THEN
     RAISE EXCEPTION 'only the Financial Advisor for this project gives money out of the Financial Hub' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  IF to_regprocedure('public.pmo_assert_financial_advisor(uuid,uuid)') IS NOT NULL THEN
-    PERFORM public.pmo_assert_financial_advisor(public.app_actor(), alloc.project_id);
-  END IF;
+  -- No pmo_assert_financial_advisor(project) here: that 12312 door also
+  -- requires project membership, and the Financial Advisor is a central PMO
+  -- position whose authority is the hub scope checked just above (region
+  -- scope, narrowed to the named projects when any were named), never
+  -- project membership. is_advisor above still applies the one holder door.
   IF alloc.status <> 'active' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/allocation_id', 'closed', 'A closed allocation gives no more money.')));
   END IF;
@@ -682,29 +705,37 @@ BEGIN
 END $$;
 
 -- Enforce one assignment's project scope. Identity tables are written only
--- through idm_* doors (0009 backstop trigger: pmis_identity_owner or seeding
--- only), so the hub assign door (owner pmis_definer) cannot set
--- project_scope_enforced itself -- that direct UPDATE is refused 403. This
--- one-column door is owned by pmis_identity_owner, executable only by
--- pmis_definer (never the app role or PUBLIC), re-checks the hub admin right
--- and that the assignment is an active FIN_ADVISOR assignment, and sets
--- exactly that flag and nothing else.
-CREATE OR REPLACE FUNCTION public.pmo_hub_enforce_assignment_scope(p_assignment uuid) RETURNS void
+-- through idm_* doors (0009/12312 backstop triggers: pmis_identity_owner or
+-- seeding only), so the hub assign door (owner pmis_definer) cannot write
+-- user_role_assignment_projects or project_scope_enforced itself. This door
+-- is owned by pmis_identity_owner, executable only by pmis_definer (never
+-- the app role or PUBLIC), re-checks the hub admin right and that the
+-- assignment is an active FIN_ADVISOR assignment, replaces the named
+-- project rows with exactly p_project_ids, and sets project_scope_enforced
+-- only when projects were named -- a region-scoped advisor (no named
+-- project) keeps the flag false, so the 12312 deferred scope check
+-- (enforced needs all_projects or a named project) holds either way.
+CREATE OR REPLACE FUNCTION public.pmo_hub_enforce_assignment_scope(p_assignment uuid, p_project_ids uuid[]) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE named uuid[] := ARRAY(SELECT DISTINCT x FROM unnest(coalesce(p_project_ids, ARRAY[]::uuid[])) AS x WHERE x IS NOT NULL);
 BEGIN
   IF public.app_actor() IS NULL
      OR NOT public.app_actor_is_admin('settings', 'edit')
      OR public.app_actor_region_filter('settings', 'edit') IS NOT NULL THEN
     RAISE EXCEPTION 'only a hub admin enforces an advisor project scope' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  UPDATE public.user_role_assignments a SET project_scope_enforced = true
-   WHERE a.id = p_assignment
-     AND EXISTS (SELECT 1 FROM public.roles r
-                  WHERE r.id = a.role_id AND r.code = 'FIN_ADVISOR' AND r.is_active)
-     AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now());
-  IF NOT FOUND THEN
+  IF NOT EXISTS (SELECT 1 FROM public.user_role_assignments a
+                  JOIN public.roles r ON r.id = a.role_id AND r.code = 'FIN_ADVISOR' AND r.is_active
+                 WHERE a.id = p_assignment
+                   AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())) THEN
     RAISE EXCEPTION 'no active Financial Advisor assignment with this id' USING ERRCODE = 'insufficient_privilege';
   END IF;
+  DELETE FROM public.user_role_assignment_projects WHERE assignment_id = p_assignment;
+  INSERT INTO public.user_role_assignment_projects (assignment_id, project_id)
+    SELECT p_assignment, x FROM unnest(named) AS x;
+  UPDATE public.user_role_assignments
+     SET project_scope_enforced = cardinality(named) > 0, all_projects = false
+   WHERE id = p_assignment;
 END $$;
 
 -- Assign the advisor position to a user. Admin only (System Admin or an all-regions
@@ -752,7 +783,8 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/project_ids', 'out_of_scope', 'A named project must sit inside the named region scope.')));
     END IF;
   END LOOP;
-  SELECT a.id, a.project_scope_enforced INTO existing
+  SELECT a.id, EXISTS (SELECT 1 FROM public.pmo_hub_advisor_scopes hs
+                        WHERE hs.assignment_id = a.id) AS project_scope_enforced INTO existing
     FROM public.user_role_assignments a
    WHERE a.user_id = p_user AND a.role_id = r.id
      AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
@@ -770,7 +802,6 @@ BEGIN
       coalesce(p_all_modules, false),
       CASE WHEN coalesce(p_all_modules, false) THEN ARRAY[]::text[] ELSE p_module_keys END,
       ARRAY[r.default_profile_id], btrim(p_reason));
-    DELETE FROM public.user_role_assignment_projects WHERE assignment_id = aid;
   ELSE
     aid := public.idm_assign(p_user, r.id, 'entry', r.team, now(), NULL, true,
       coalesce(p_all_regions, false),
@@ -779,11 +810,11 @@ BEGIN
       CASE WHEN coalesce(p_all_modules, false) THEN ARRAY[]::text[] ELSE p_module_keys END,
       ARRAY[r.default_profile_id], btrim(p_reason));
   END IF;
-  PERFORM public.pmo_hub_enforce_assignment_scope(aid);
-  INSERT INTO public.user_role_assignment_projects (assignment_id, project_id)
-    SELECT aid, x FROM (SELECT DISTINCT unnest(coalesce(p_project_ids, ARRAY[]::uuid[])) AS x) d
-   WHERE x IS NOT NULL
-  ON CONFLICT DO NOTHING;
+  PERFORM public.pmo_hub_enforce_assignment_scope(aid, coalesce(p_project_ids, ARRAY[]::uuid[]));
+  INSERT INTO public.pmo_hub_advisor_scopes (assignment_id, named_projects, created_by)
+  VALUES (aid, coalesce(array_length(p_project_ids, 1), 0) > 0, public.app_actor())
+  ON CONFLICT (assignment_id) DO UPDATE
+     SET named_projects = EXCLUDED.named_projects, updated_at = now();
   PERFORM public.log_audit_write('pmo_hub_advisor_assigned', 'user_role_assignment', aid::text, NULL,
     jsonb_build_object('assignment_id', aid, 'user_id', p_user, 'role_id', r.id, 'role_code', r.code,
       'all_regions', coalesce(p_all_regions, false),
@@ -944,11 +975,11 @@ BEGIN
        WHERE proname = 'idm_update_assignment' AND pronamespace = 'public'::regnamespace
        ORDER BY oid LIMIT 1));
   END IF;
-  -- The one-column enforce door belongs to the identity owner (0009 backstop);
+  -- The enforce door belongs to the identity owner (0009/12312 backstops);
   -- only pmis_definer (the hub assign door) may execute it, never the app role.
-  ALTER FUNCTION public.pmo_hub_enforce_assignment_scope(uuid) OWNER TO pmis_identity_owner;
-  REVOKE ALL ON FUNCTION public.pmo_hub_enforce_assignment_scope(uuid) FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION public.pmo_hub_enforce_assignment_scope(uuid) TO pmis_definer;
+  ALTER FUNCTION public.pmo_hub_enforce_assignment_scope(uuid, uuid[]) OWNER TO pmis_identity_owner;
+  REVOKE ALL ON FUNCTION public.pmo_hub_enforce_assignment_scope(uuid, uuid[]) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.pmo_hub_enforce_assignment_scope(uuid, uuid[]) TO pmis_definer;
 END $$;
 
 -- ---------------------------------------------------------------------------
@@ -957,7 +988,7 @@ END $$;
 -- the plan never errors on an undecided table. Idempotent, like 9613.
 -- ---------------------------------------------------------------------------
 GRANT SELECT, DELETE ON public.pmo_hub_allocations, public.pmo_hub_disbursements,
-  public.user_role_assignment_projects TO pmis_reset_owner;
+  public.pmo_hub_advisor_scopes, public.user_role_assignment_projects TO pmis_reset_owner;
 
 DO $$
 DECLARE def text;
@@ -970,7 +1001,8 @@ BEGIN
     END IF;
     def := replace(def, marker, marker
       || ' (''pmo_hub_allocations'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),'
-      || ' (''pmo_hub_disbursements'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+      || ' (''pmo_hub_disbursements'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),'
+      || ' (''pmo_hub_advisor_scopes'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
     EXECUTE def;
   END IF;
 END $$;
@@ -984,7 +1016,7 @@ BEGIN
       found := true;
     ELSIF position('''pmo_funding_disbursements'', ''pmo_funding_sources'',' IN def) > 0 THEN
       def := replace(def, '''pmo_funding_disbursements'', ''pmo_funding_sources'',',
-        '''pmo_hub_disbursements'', ''pmo_hub_allocations'', ''pmo_funding_disbursements'', ''pmo_funding_sources'',');
+        '''pmo_hub_advisor_scopes'', ''pmo_hub_disbursements'', ''pmo_hub_allocations'', ''pmo_funding_disbursements'', ''pmo_funding_sources'',');
       EXECUTE def;
       found := true;
     ELSIF position('''register_record_locks'', ''register_records'',' IN def) > 0 THEN
@@ -993,7 +1025,7 @@ BEGIN
       -- 9613 anchor substring intact so its later patch still applies and
       -- puts the funding tables before register_records.
       def := replace(def, '''register_record_locks'', ''register_records'',',
-        '''register_record_locks'', ''register_records'', ''pmo_hub_disbursements'', ''pmo_hub_allocations'',');
+        '''register_record_locks'', ''register_records'', ''pmo_hub_advisor_scopes'', ''pmo_hub_disbursements'', ''pmo_hub_allocations'',');
       EXECUTE def;
       found := true;
     END IF;
