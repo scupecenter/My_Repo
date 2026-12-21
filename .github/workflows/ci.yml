@@ -6,10 +6,23 @@
 name: CI
 
 on:
+  # TEST2-20261218-37 (A01): no base-branch filter — stacked carriers (base = another carrier branch)
+  # get the same real CI as main-based ones instead of only the neutral Graphify context.
   pull_request:
-    branches: [main]
   push:
     branches: [main]
+  # Manual quiet measurement (SKILLS-FIX-20261218-18): dispatch on any branch
+  # with perf_only to run only the Performance budgets job on that exact head
+  # (bundle chunks by name + Web Vitals/LCP on a GitHub runner), without a
+  # restack and without queueing the full suite. A dispatch without perf_only
+  # runs the whole workflow, exactly as a push to main does.
+  workflow_dispatch:
+    inputs:
+      # checkov:skip=CKV_GHA_7: perf_only is a boolean job selector only; it is read solely in job if: conditions, never interpolated into a shell command, path or build output, and a dispatch without it runs the whole workflow. Removing it would remove the documented quiet performance measurement.
+      perf_only:
+        description: 'Measure performance only (bundle + Web Vitals/LCP), skip every other job'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,6 +42,7 @@ jobs:
   # both jobs run. A job skipped by its `if:` counts as passed for a required check (the check name is unchanged).
   changes:
     name: Changed areas
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.perf_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -41,32 +55,20 @@ jobs:
           fetch-depth: 2
 
       # On a pull request HEAD is the merge commit, so HEAD^1 is main: the diff is exactly what the pull request changes.
-      # API is skipped only when every changed file is under pmis/apps/web or pmis/docs (docs/ops stays: a test reads it).
-      # Web is skipped only when every changed file is under pmis/apps/api/test, pmis/db, pmis/infra or pmis/docs
-      # (the web tests read apps/api/src, apps/api/prisma/migrations and the contract, so those always run it).
+      # The path table lives in .github/scripts/changed-areas.sh and its table test runs first, so a
+      # table error fails this job (and the heavy jobs fail open) instead of silently skipping a job.
+      - name: Changed-areas path table test
+        run: bash .github/scripts/changed-areas.test.sh
       - id: scope
         env:
           EVENT: ${{ github.event_name }}
         run: |
-          api=true; web=true
           if [ "$EVENT" = pull_request ] && files=$(git diff --name-only --no-renames HEAD^1 HEAD 2>/dev/null) && [ -n "$files" ]; then
-            api=false; web=false
-            while IFS= read -r f; do
-              case "$f" in
-                pmis/apps/web/*) ;;
-                pmis/docs/ops/*) api=true ;;
-                pmis/docs/*) ;;
-                *) api=true ;;
-              esac
-              case "$f" in
-                pmis/apps/api/test/*|pmis/db/*|pmis/infra/*|pmis/docs/*) ;;
-                *) web=true ;;
-              esac
-            done <<< "$files"
+            printf '%s\n' "$files" | bash .github/scripts/changed-areas.sh >> "$GITHUB_OUTPUT"
+          else
+            printf '' | bash .github/scripts/changed-areas.sh >> "$GITHUB_OUTPUT"
           fi
-          echo "api=$api" >> "$GITHUB_OUTPUT"
-          echo "web=$web" >> "$GITHUB_OUTPUT"
-          echo "api=$api web=$web"
+          cat "$GITHUB_OUTPUT"
 
   # !cancelled(), not always(): with always() a run cancelled by the concurrency group
   # still starts API/Web once runners free up, holding the group and leaving the new
@@ -74,7 +76,7 @@ jobs:
   api:
     name: API (typecheck, lint, build, tests on PostgreSQL 16)
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.api == 'true') }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || !inputs.perf_only) && (needs.changes.result != 'success' || needs.changes.outputs.api == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -203,14 +205,15 @@ jobs:
   web:
     name: Web (typecheck, lint, unit tests, build, Playwright e2e)
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.web == 'true') }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || !inputs.perf_only) && (needs.changes.result != 'success' || needs.changes.outputs.web == 'true') }}
     runs-on: ubuntu-24.04
-    # Measured budget, not a hang: with lazy route chunks (N-020) each e2e navigation loads its route
-    # chunk from the Vite dev server, so the same 204 tests that took 2429 s of test time on main took
-    # 4596 s here (1.89x, run 49733388968 attempt 1: 204/244 passed, 0 failed, when the old 60-minute
-    # job limit cancelled e2e at 38.8 min; main Web finished in 48.4 min with e2e 29.1 min). The
-    # remaining 40 tests are 809 s on main, projecting a ~75-minute job; 100 covers slower runners.
-    # No test, assertion or per-test timeout changes.
+    # Measured budget, not a hang: e2e used to run against the Vite dev server, which transforms
+    # the lazy route chunks (N-020) on navigation; that took 58.3 min of e2e and first-touch pages
+    # stayed on the Loading skeleton past the 30s expect budget (2026-12-18: run 50360147928,
+    # 4 failed; main run 50351664923, 7 failed, counterparts passing). The suite now runs against
+    # the built app with the mock layer on, served by vite preview (playwright.config.ts, the same
+    # arrangement as the perf job below). The 100-minute ceiling stays until the built-app duration
+    # is measured. No test, assertion or per-test timeout changes.
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
@@ -270,6 +273,8 @@ jobs:
           echo "PW_CHROMIUM_PATH=$CHROME" >> "$GITHUB_ENV"
           echo "Chromium: $CHROME"
 
+      # playwright.config.ts builds the app with the mock layer on and serves it with vite preview
+      # in CI; the Build step above stays the mock-free production build verification.
       - name: End-to-end tests
         working-directory: pmis/apps/web
         env:
@@ -289,6 +294,7 @@ jobs:
 
   contract:
     name: OpenAPI contract lint
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.perf_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -305,8 +311,17 @@ jobs:
         working-directory: pmis
         run: npx -y @redocly/cli@1 lint contracts/openapi.yaml --config contracts/redocly.yaml --format=stylish
 
+      # Every route a controller serves is in the contract, and every contract
+      # operation is served or documented contract-only (shrink-only baseline).
+      - name: Served routes match the OpenAPI contract
+        working-directory: pmis
+        run: |
+          node tools/checks/check-openapi-routes.mjs
+          node --test tools/checks/check-openapi-routes.test.mjs
+
   rls-coverage:
     name: RLS coverage
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.perf_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -321,12 +336,12 @@ jobs:
       - name: Every table has RLS or an allow-list entry
         working-directory: pmis
         run: node tools/check-rls.mjs
-      # Fails on a new no-RLS table still writable by pmis_app, a DEFINER without search_path, or an app_grants.sql
-      # REVOKE on a missing table; warns on a new writing DEFINER with no caller check (security review v3).
+      # Fails on a new no-RLS table still writable by pmis_app, a DEFINER without search_path, an app_grants.sql
+      # REVOKE on a missing table, or a new writing DEFINER with no caller check (ARCH46-28: blocking, --strict).
       - name: Database grants (no-RLS tables narrowed, DEFINER caller checks)
         working-directory: pmis
         run: |
-          node tools/checks/check-db-grants.mjs
+          node tools/checks/check-db-grants.mjs --strict
           node --test tools/checks/check-db-grants.test.mjs
       # Fails on a NEW dead web export beyond tools/checks/dead-web-exports-baseline.txt (C-02 item 5);
       # a cleanup that removes a dead export deletes its baseline row in the same PR.
@@ -337,14 +352,39 @@ jobs:
         run: bash pmis/tools/checks/check-mirrors.sh
       - name: Migration reservations (one number one owner, canonical PMO settings)
         run: node pmis/tools/checks/check-migration-reservations.mjs
+      # Fails when schema.prisma declares a model/column no migration creates
+      # (migrations run through the installer's psql runner, not prisma migrate).
+      - name: Schema drift (schema.prisma against the migration history)
+        run: |
+          node pmis/tools/checks/check-schema-drift.mjs
+          node --test pmis/tools/checks/check-schema-drift.test.mjs
+      # Verb-segment ratchet: action segments are classified in
+      # pmis/docs/reference/api-verb-segments.md; growth needs a row there first.
+      - name: API verb segments (classified inventory, no silent growth)
+        run: |
+          node pmis/tools/checks/check-verb-segments.mjs
+          node --test pmis/tools/checks/check-verb-segments.test.mjs
+      # Every icon-only button carries an accessible name (ui/IconButton
+      # forces aria-label by type; this covers the raw <button> majority).
+      - name: Icon-only buttons (accessible name on every one)
+        run: |
+          node pmis/tools/checks/check-icon-buttons.mjs
+          node --test pmis/tools/checks/check-icon-buttons.test.mjs
       # One code identifier defined once; Sham EPM default display name; sapphire design profile.
       - name: System identity (one identifier, Sham EPM default, sapphire design)
         run: |
           node pmis/tools/checks/check-system-identifier.mjs
           node --test pmis/tools/checks/check-system-identifier.test.mjs
+      # Shrink-only ratchet: eslint-disable comments in production sources, per rule,
+      # never above tools/checks/eslint-disables-baseline.json.
+      - name: eslint-disable inventory (shrink-only ratchet)
+        run: |
+          node pmis/tools/checks/check-eslint-disables.mjs
+          node --test pmis/tools/checks/check-eslint-disables.test.mjs
 
   installer:
     name: Installer scripts (syntax and shellcheck)
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.perf_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -534,21 +574,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  # DB security suite, report-only (P-24): continue-on-error until the suite is
-  # green on main; flip to blocking only then, by deleting the continue-on-error
-  # line and nothing else. Same pinned pgvector image and CI-only role values as
-  # the api job; the runner creates its own scratch database and applies every
-  # migration plus db/sql/app_grants.sql.
-  # Strix 2026-12-18 (item 15): this mitigation is TEMPORARY with a fixed expiry
-  # condition, not an open-ended softening: the first change that makes this suite
-  # green on main must delete the continue-on-error line in that same change, and
-  # no new report-only job may be added without the same documented expiry (the
-  # Strix merge gate S3 fails any undocumented continue-on-error in workflows).
+  # DB security suite, BLOCKING (ARCH46-28): the report-only expiry condition is met by this change
+  # (99993 closes the definer-door and PUBLIC EXECUTE debt), so the continue-on-error line is deleted and a
+  # suite failure now fails the workflow. Same pinned pgvector image and CI-only role values as the api job;
+  # the runner creates its own scratch database and applies every migration plus db/sql/app_grants.sql.
   db-security:
-    name: DB security suite (report-only)
+    name: DB security suite
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
