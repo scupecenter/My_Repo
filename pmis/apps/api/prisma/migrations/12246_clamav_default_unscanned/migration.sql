@@ -95,7 +95,7 @@ BEGIN
     'unscanned', count(*) FILTER (WHERE scan_status = 'unscanned'),
     'pending_rescan', count(*) FILTER (WHERE scan_status = 'pending_rescan'),
     'infected', count(*) FILTER (WHERE scan_status = 'infected'),
-    'rescan_due', count(*) FILTER (WHERE rescan_due AND scan_status <> 'infected')))
+    'rescan_due', count(*) FILTER (WHERE rescan_due AND scan_status <> 'infected'))
   INTO r FROM public.stored_object_meta;
   RETURN r || jsonb_build_object('signature_version',
     (SELECT value -> 'version' FROM public.settings WHERE key = 'security.malware_signature'));
