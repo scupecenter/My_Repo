@@ -284,12 +284,33 @@ function relationsMap() {
 // ---------- GitHub tag checks ----------
 async function prState(n) {
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
-  const res = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY || "scupecenter/My_Repo"}/pulls/${n}`, {
-    headers: { Accept: "application/vnd.github+json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-  });
-  if (!res.ok) throw new Error(`GitHub PR #${n}: HTTP ${res.status}`);
-  const d = await res.json();
-  return d.merged_at ? "merged" : d.state === "open" ? "open" : "closed-unmerged";
+  // GitHub intermittently answers a single PR read with 502/503/504 (seen
+  // 2026-12-21: #3916 failed this gate in CI with HTTP 503 while the
+  // diagrams themselves were current, and #3886 answered 503 once locally
+  // before succeeding). Retry only those transient failures, with a short
+  // backoff, instead of failing the drift gate on them; any other HTTP
+  // status still fails immediately, and a transient failure that survives
+  // every attempt still fails the gate.
+  let lastError;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, attempt * 2000));
+    let res;
+    try {
+      res = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY || "scupecenter/My_Repo"}/pulls/${n}`, {
+        headers: { Accept: "application/vnd.github+json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      });
+    } catch (error) {
+      lastError = error;
+      continue;
+    }
+    if (res.ok) {
+      const d = await res.json();
+      return d.merged_at ? "merged" : d.state === "open" ? "open" : "closed-unmerged";
+    }
+    lastError = new Error(`GitHub PR #${n}: HTTP ${res.status}`);
+    if (![502, 503, 504].includes(res.status)) throw lastError;
+  }
+  throw lastError;
 }
 async function checkTags(manifest, update) {
   let drift = 0;
