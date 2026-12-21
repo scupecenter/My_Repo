@@ -1,23 +1,21 @@
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
-import type { MailConfig, WebPushConfig } from '../config/config';
-import type { AppConfig } from '../config/config';
+import { applyContext, jobContext } from '../common/context';
+import type { AppConfig, MailConfig, WebPushConfig } from '../config/config';
 import type { DbService } from './db.service';
 import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 
 /**
- * The sealed SMTP and VAPID settings store (migration 12225; activation gate lifted by
- * TEST2-20261218-28 / P01, migration 9982). The admin enters the complete values in
- * Settings and switches the channel on; the secret is sealed here (AES-256-GCM, the
- * channel is the authenticated data, the same pattern as outbound_channels.secret_enc)
- * and never returned over HTTP. At send time the runtime reads the enabled stored row
- * through the definer door notification_transport_runtime and unseals the secret inside
- * the server only; the server environment stays the fallback when the stored row is
- * off or incomplete, so entering values and activating is the whole job — no env file
- * edit and no restart.
+ * The sealed SMTP and VAPID settings (migrations 12225/12412). The admin enters the complete values in
+ * Settings, switches the channel on and saves: the channel then works at once from these values, with no
+ * server environment file and no restart. The secret is sealed here (AES-256-GCM, the channel is the
+ * authenticated data, the same pattern as outbound_channels.secret_enc) and is never returned to a screen
+ * (has_secret only); the runtime reads it inside the server through the signed notification_transport job
+ * door (loadTransportRuntime). Both rows start OFF; while a row is off, incomplete or cleared the channel
+ * stays off (fail-closed) — there is no server-environment fallback. JOBS is untouched.
  */
 export type TransportChannel = 'smtp' | 'vapid';
 
@@ -63,7 +61,7 @@ async function run(db: DbService, sql: Prisma.Sql): Promise<Record<string, unkno
   }
 }
 
-/** GET the stored row (masked: has_secret only; effective_enabled is the stored truth). */
+/** GET the stored row (masked: has_secret only; effective_enabled is the stored switch, activation_gate is settings). */
 export function getTransport(db: DbService, channel: TransportChannel): Promise<Record<string, unknown>> {
   return run(db, Prisma.sql`SELECT admin_notification_transport(${channel}::text) AS j`);
 }
@@ -93,36 +91,35 @@ export async function saveTransport(
   );
 }
 
+/** The switched-on settings as the runtime uses them; the secret exists only inside this process. */
 export interface TransportRuntime {
-  enabled: boolean;
+  enabled: true;
   config: Record<string, unknown>;
   secret: string | null;
 }
 
 /**
- * The enabled stored row for the sender, secret unsealed in-server only. Returns
- * null when the row is off, incomplete, unreadable or the seal does not open —
- * the caller then falls back to the environment and says why in its status,
- * never silently pretending the stored settings are live.
+ * Loads the channel settings when the admin switched them on in Settings (migration 12412), decrypting the
+ * sealed secret in-process. Null when the row is off, incomplete or unreadable: the caller then stays off
+ * (fail-closed, never a server-environment fallback). The read carries the signed notification_transport job context,
+ * so no signed-in session can call the door; the secret never reaches a response or a log.
  */
-export async function runtimeTransport(
-  db: DbService,
-  config: AppConfig,
-  channel: TransportChannel,
-): Promise<TransportRuntime | null> {
+export async function loadTransportRuntime(db: DbService, config: AppConfig, channel: TransportChannel): Promise<TransportRuntime | null> {
   try {
-    const rows = await db.client.$queryRaw<{ j: Record<string, unknown> | null }[]>(
-      Prisma.sql`SELECT notification_transport_runtime(${channel}::text) AS j`,
-    );
+    const rows = await db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('notification_transport'));
+      return tx.$queryRaw<{ j: Record<string, unknown> | null }[]>(
+        Prisma.sql`SELECT notification_transport_runtime(${channel}::text) AS j`);
+    });
     const j = rows[0]?.j;
     if (!j || j.enabled !== true) return null;
-    const cfg = (j.config ?? {}) as Record<string, unknown>;
     let secret: string | null = null;
-    if (typeof j.secret_enc === 'string' && j.secret_enc) {
+    if (typeof j.secret_enc === 'string' && j.secret_enc !== '') {
       const key = parseEncKey(config.totpEncKey);
       if (!key) return null;
       secret = decryptSecret(key, `notification-transport:${channel}`, j.secret_enc).toString('utf8');
     }
+    const cfg = (j.config ?? {}) as Record<string, unknown>;
     return { enabled: true, config: cfg, secret };
   } catch {
     return null;
@@ -131,7 +128,12 @@ export async function runtimeTransport(
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
-/** Stored SMTP row -> the mail sender config, or null when a required field is missing. */
+/**
+ * Stored SMTP row -> the mail sender config, or null when a required field is missing
+ * (TEST2 P01 mapper, kept fail-closed here: null means the channel stays off, never an
+ * environment fallback). The sealed password never crosses an unencrypted connection
+ * without the admin's explicit allow_plain_auth consent in Settings.
+ */
 export function smtpFromTransport(rt: TransportRuntime | null): MailConfig | null {
   if (!rt) return null;
   const c = rt.config;
@@ -149,16 +151,17 @@ export function smtpFromTransport(rt: TransportRuntime | null): MailConfig | nul
     port,
     tls,
     user: username || undefined,
-    pass: rt.secret ?? undefined,
+    pass: username ? (rt.secret ?? undefined) : undefined,
     fromAddress: from,
     fromHeader: from,
     rejectUnauthorized: c.verify_certificate !== false,
+    allowPlainAuth: c.allow_plain_auth === true,
     timeoutMs: typeof c.timeout_ms === 'number' ? c.timeout_ms : 15_000,
     heloName: str(c.helo_name) || 'sham.localdomain',
   };
 }
 
-/** Stored VAPID row -> the web-push config, or null when a required field is missing. */
+/** Stored VAPID row -> the web-push config, or null when a required field is missing (fail-closed). */
 export function vapidFromTransport(rt: TransportRuntime | null): WebPushConfig | null {
   if (!rt) return null;
   const publicKey = str(rt.config.public_key);

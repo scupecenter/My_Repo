@@ -61,8 +61,8 @@ describe('PROCESS_ROLE (Report2 A1)', () => {
   it('external channels stay off by default in every role', () => {
     for (const role of ['api', 'worker', 'all']) {
       const c = loadConfig(env({ PROCESS_ROLE: role }));
-      expect(c.mail?.enabled).toBe(false);
-      expect(c.webPush.enabled).toBe(false);
+      expect('mail' in c).toBe(false);
+      expect('webPush' in c).toBe(false);
       expect(c.scan.mode).toBe('off');
     }
   });

@@ -45,6 +45,7 @@
     "**/dist/**",
     "**/generated/**",
     "**/node_modules/**",
-    "../../apps/web/src/api/schema.d.ts"
+    "../../apps/web/src/api/schema.d.ts",
+    "architecture/generate-diagrams.mjs"
   ]
 }

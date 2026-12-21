@@ -27,6 +27,22 @@ export class MailController {
     return this.mail.saveTransport(body);
   }
 
+  @Get('templates')
+  templates() {
+    return this.mail.templates();
+  }
+
+  @Put('templates/:kind')
+  saveTemplate(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.mail.saveTemplate(kind, body);
+  }
+
+  @Post('templates/:kind/reset')
+  @HttpCode(200)
+  resetTemplate(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.mail.resetTemplate(kind, body);
+  }
+
   @Post('test')
   @HttpCode(200)
   test(@Auth() auth: AuthContext) {

@@ -15,7 +15,11 @@ info:
     - 0.15.9984 (2026-12-19): PDF reading for the AI document reader (migrations 9733 + 9984 late binding, mirrors `db/sql/9733_ai_doc_pdf_feature.sql` and `db/sql/9984_ai_doc_pdf_late_binding.sql`; specs `docs/spec/ai-foundation.md` and `docs/spec/ai-answer-citations.md`). `POST /ai/doc-reading` also takes `application/pdf` (same 10 MB cap, `content_base64` up to 14,000,000 characters): up to 50 pages, pages with text sent as text and scanned pages as images through the same vision path, and the answer cites file and page. New switch `doc_pdf` in `ai.config.features` (default off; works only with `doc_reading` on and the mode not off). 9733 widens the feature lists and 9984 re-applies the union after the later definers (9735/9937/9970) so a fresh install keeps `doc_pdf`; no table, grant or permission change. Every call is an `ai_calls` row with feature `doc_pdf`.
     - 0.15.9490 (2026-12-19, migration 9490, mirror `db/sql/9490_pmo_unification_attendance.sql`): PMO register unification for attendance and timesheets (decision 397, item 23). One central PMO-owned register, two perspectives: new `GET /admin/attendance/register` (`perspective=pmo` all the caller is allowed, or `perspective=project&project_id=` only that project's records; rows, search, totals and timesheets from the same filtered set) and `POST /admin/attendance/linkage` (admin.settings; all-or-none project/plan/request/responsible/due linkage, fake or mismatched references refused, audited). Restrictive project-isolation RLS on both tables; no second register, no per-project copy, no new permission key.
     - 0.15.12413 (2026-12-19, PMO cycle dashboard): one PMO dashboard with a tab per hub on `GET /pmo/dashboards/hubs` (`PmoHubDashboard`, migration 12413): Financial Hub, Car Dispatcher Hub and requests/assignment letters, every card a live reading of the funding tables and the car_dispatcher/financial_advances registers, each card linking to its filtered list. No hand-written numbers; advance amounts follow the register visibility rule.
+    - 0.15.12418 (2026-12-19): editable email templates, one per mail kind (migration 12418, mirror `db/sql/12418_mail_templates.sql`). Additive. `GET /admin/mail/templates` lists every seeded kind with the placeholders; `PUT /admin/mail/templates/{kind}` saves a wrapper template and `POST /admin/mail/templates/{kind}/reset` restores the seeded default (admin.settings, a reason, the version last read, audited). A template wraps the composed subject and body with the one template engine; the body template must keep the body placeholder, so a secret link is never edited away, and an unknown placeholder answers 422 before anything is saved. The seeded default is exactly the composed subject and body, so mail is unchanged until an admin edits a template in Settings; a disabled template never suppresses mail. Every kind the code and the database send is seeded, and a notification mail falls back to the one notification template. No new permission key or role.
+    - 0.15.12412 (2026-12-19, AUTO-ACT-SMTP-VAPID-JOBS completion): SMTP and Web Push activate directly from Settings. The sealed transport settings of 12225 are now the runtime source when switched on (migration 12412, mirror `db/sql/12412_notification_transport_activation.sql`): the admin enters host/port/TLS/from/username/password or the VAPID public/private/subject in Settings, switches the channel on and saves, and mail/push work at once with no server environment file and no restart; off, incomplete or cleared settings fail closed, with no server-environment fallback. `effective_enabled` is the stored switch, `activation_gate` is `settings`, the secret stays write-only and is read only inside the server through the signed `notification_transport` job door. The test mail and browser subscription use the active settings. Google Maps paid features were already settings-only (9635) and are unchanged.
+    - 0.15.9496 (2026-12-09, AUTO-ACT-SMTP-VAPID-JOBS): (1) a failed test mail is one-shot: `mail_mark` sends a `mail.test` that failed straight to `dead` with its error instead of the retry ladder (`mail.retry_minutes`), so a test never keeps retrying when the request that sent it died between claim and mark (migration 9496, mirror `db/sql/9496_auto_act_smtp_vapid_jobs.sql`). Every other kind keeps the back-off ladder. (2) New `GET /admin/push-providers` (`PushProvidersStatus`, System Admin): the registration status of what Web Push delivery needs - the VAPID keys (as today), the Firebase project (`FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY`) and the Supabase project (`SUPABASE_URL` / `SUPABASE_ANON_KEY`). Each is registered only when its own environment set is complete; the answer carries booleans and the project/url identities, never the keys. Local build only: the values are entered on the server later; nothing here asks for them.
     - 0.15.0884 (2026-12-19): site health score detail and weights (migration 0884, mirrors `db/sql/0884_site_health_score.sql` and `db/sql/884_site_health_score.sql`). Additive. `GET /dashboard/site-health/{site_id}` (`getSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): the four factors behind one site's score (tasks on time, documents, open snags, delay periods), coloured by the existing `dashboard.health_bands`. `GET`/`PUT /settings/dashboard/site-health-weights` (`getSiteHealthWeights`, `setSiteHealthWeights`, `admin.settings` edit, reason, If-Match, audited `site_health_weights_update`): the setting `dashboard.site_health_weights` (default 40, 20, 25, 15). The dashboard list colour stays the thresholds store of 0.15.9999; this score is the named second reading. No new table.
+
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
     - 0.15.10602 (2026-12-19, migration 10602, #3980 reconciled over #4050): committee policy link report `GET /reports/committee-policy` (the 11 policies of #3321 as data with carrier, evidence, carrier state and owning records path; downstream reader of the one steering decision reference `steering_decisions.decision_ref`, latest 20 gated by `show_steering_link`, referral only to `/steering-committee`, no second committee/quorum/vote) and `PATCH /reports/committee-policy/{key}` (settings-edit, reason, step-up, If-Match version, audited, change notifies System Admins); multi-project layer `GET`/`POST /projects/{projectId}/register-links`, `DELETE /projects/{projectId}/register-links/{linkId}` and reverse `GET /registers/{key}/records/{id}/projects` (project identity `projects.id`, code display only, register module right plus project membership, foreign-project record refused, duplicate refused); settings `GET`/`PUT /settings/committee-policy-links` and `GET`/`PUT /settings/project-register-links` (System Admin, If-Match, reason, audited; `show_on_mobile` default true on both).
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
@@ -6383,8 +6387,8 @@ paths:
     get:
       tags: [notifications]
       operationId: getWebPushTransportSetting
-      summary: the stored VAPID settings (sealed dormant store, migration 12225)
-      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      summary: the VAPID settings (sealed store, migrations 12225/12412)
+      description: 0.15.12412. OFF by default; the secret is write-only (has_secret only). Saving with enabled=true activates the channel at once from these settings (effective_enabled=true, activation_gate=settings); the sealed Settings entry is the only source; off or cleared fails closed, with no server-environment fallback.
       responses:
         '200':
           description: The stored row.
@@ -6397,7 +6401,7 @@ paths:
       tags: [notifications]
       operationId: saveWebPushTransportSetting
       summary: Save the stored VAPID settings (admin.settings, reason, audited)
-      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      description: 0.15.12412. The secret is sealed write-only; clear_secret removes it. Saving with enabled=true activates at once; switching off or clearing the secret fails closed; the server environment is never a fallback.
       requestBody:
         required: true
         content:
@@ -6412,6 +6416,40 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/web-push/test-send:
+    post:
+      tags: [notifications]
+      operationId: testSendAdminWebPush
+      summary: Send one real VAPID test push to the admin's own browsers (DIRECT-ACT-41)
+      description: |
+        0.15.12412. Sends one fixed-payload test push with the sealed VAPID keys entered and switched
+        on in Settings, to the requesting System Admin's own subscribed browsers only. Nothing is sent
+        while the Settings entry is off or cleared (server-environment keys are never read) or when the
+        admin has no subscribed browser; the answer says which, with browser, sent and failed counts.
+        No endpoint, browser key or secret is returned, and no notification cursor moves.
+      x-db-path: push_my_subscriptions_for_test
+      responses:
+        '200':
+          description: The test-send result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WebPushTestSend'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/push-providers:
+    get:
+      tags: [notifications]
+      operationId: getAdminPushProviders
+      summary: Registration status of the push providers (System Admin)
+      description: '0.15.9496 (AUTO-ACT-SMTP-VAPID-JOBS, migration 9496). Whether Web Push (VAPID keys), the Firebase project and the Supabase project are registered on the server. Booleans and the project/url identities only; the keys themselves are never read out. A provider is registered only when its own environment set is complete. 403 for anyone but a System Admin.'
+      responses:
+        '200':
+          description: The registration status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PushProvidersStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /admin/document-search-index:
     get:
       tags: [documents]
@@ -17886,7 +17924,7 @@ paths:
       tags: [system]
       operationId: getMailStatus
       summary: Mail delivery status (0.12.3, Q167)
-      description: System Admin or `view` on `admin.system_log`. The SMTP settings come from the server environment (`SMTP_*` in the env file) and are never edited here; the password is never shown.
+      description: System Admin or `view` on `admin.system_log`. The SMTP settings are entered and switched on in Settings (migration 12412, sealed secret, write-only); there is no server-environment fallback and the password is never shown.
       responses:
         '200':
           description: Status.
@@ -17899,8 +17937,8 @@ paths:
     get:
       tags: [notifications]
       operationId: getMailTransportSetting
-      summary: the stored SMTP settings (sealed dormant store, migration 12225)
-      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      summary: the SMTP settings (sealed store, migrations 12225/12412)
+      description: 0.15.12412. OFF by default; the secret is write-only (has_secret only). Saving with enabled=true activates the channel at once from these settings (effective_enabled=true, activation_gate=settings); the sealed Settings entry is the only source; off or cleared fails closed, with no server-environment fallback.
       responses:
         '200':
           description: The stored row.
@@ -17913,7 +17951,7 @@ paths:
       tags: [notifications]
       operationId: saveMailTransportSetting
       summary: Save the stored SMTP settings (admin.settings, reason, audited)
-      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      description: 0.15.12412. The secret is sealed write-only; clear_secret removes it. Saving with enabled=true activates at once; switching off or clearing the secret fails closed; the server environment is never a fallback. With tls none and a username, config.allow_plain_auth must be true (the admin's explicit consent in Settings) or mail fails closed and the sealed password is never sent unencrypted.
       requestBody:
         required: true
         content:
@@ -17927,6 +17965,68 @@ paths:
               schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/mail/templates:
+    get:
+      tags: [notifications]
+      operationId: listMailTemplates
+      summary: the email templates, one per mail kind (migration 12414)
+      description: '0.15.12418. admin.settings. Every seeded kind with its wrapper template, plus the placeholder names. The seeded default is exactly the composed subject and body, so mail is unchanged until an admin edits one in Settings.'
+      responses:
+        '200':
+          description: The templates.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailTemplates'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/mail/templates/{kind}:
+    put:
+      tags: [notifications]
+      operationId: saveMailTemplate
+      summary: Save one email template (admin.settings, reason, audited)
+      description: '0.15.12418. The template wraps the composed subject and body at send time. The body template must keep the body placeholder, so a secret link inside the composed body is never edited away; an unknown placeholder answers 422 and nothing is saved. A disabled template never suppresses mail: the mail goes as composed. The body carries the version last read (412 precondition_failed when it moved).'
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9_.]{1,59}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailTemplateInput'}
+      responses:
+        '200':
+          description: The stored template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/mail/templates/{kind}/reset:
+    post:
+      tags: [notifications]
+      operationId: resetMailTemplate
+      summary: Restore one email template to its seeded default (admin.settings, reason, audited)
+      description: '0.15.12418. Reset re-enables the template and restores the seeded wrapper, which is exactly the composed subject and body. The body carries a reason and the version last read (412 precondition_failed when it moved).'
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9_.]{1,59}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailTemplateResetInput'}
+      responses:
+        '200':
+          description: The stored template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/mail/test:
     post:
@@ -68721,6 +68821,41 @@ components:
         subscriptions: { type: integer }
         users: { type: integer }
         last_pushed_at: { type: [string, 'null'], format: date-time }
+    WebPushTestSend:
+      type: object
+      additionalProperties: false
+      required: [ok, browsers, sent, failed, detail]
+      properties:
+        ok: { type: boolean }
+        browsers: { type: integer }
+        sent: { type: integer }
+        failed: { type: integer }
+        detail: { type: string }
+    PushProvidersStatus:
+      type: object
+      additionalProperties: false
+      required: [webpush, firebase, supabase]
+      properties:
+        webpush:
+          type: object
+          additionalProperties: false
+          required: [enabled]
+          properties:
+            enabled: { type: boolean }
+        firebase:
+          type: object
+          additionalProperties: false
+          required: [registered, project_id]
+          properties:
+            registered: { type: boolean }
+            project_id: { type: [string, 'null'] }
+        supabase:
+          type: object
+          additionalProperties: false
+          required: [registered, url]
+          properties:
+            registered: { type: boolean }
+            url: { type: [string, 'null'] }
     PmoTile:
       type: object
       properties:
@@ -88106,11 +88241,43 @@ components:
         clear_secret: { type: boolean }
         reason: { type: string }
         version: { type: integer }
+    MailTemplate:
+      type: object
+      required: [kind, enabled, subject_template, body_template, version, updated_at, updated_by]
+      properties:
+        kind: { type: string, examples: [identity.password_reset, mail.test, notification] }
+        enabled: { type: boolean, description: 'A disabled template never suppresses mail: the mail goes as composed.' }
+        subject_template: { type: string, maxLength: 300 }
+        body_template: { type: string, maxLength: 4000, description: 'Must keep the body placeholder, so the composed mail and any secret link in it are never lost.' }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+    MailTemplates:
+      type: object
+      required: [items, placeholders]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MailTemplate' } }
+        placeholders: { type: array, items: { type: string, enum: [subject, body, kind, app_url] } }
+    MailTemplateInput:
+      type: object
+      required: [enabled, subject_template, body_template, reason]
+      properties:
+        enabled: { type: boolean }
+        subject_template: { type: string, minLength: 1, maxLength: 300 }
+        body_template: { type: string, minLength: 1, maxLength: 4000 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        version: { type: integer, minimum: 1 }
+    MailTemplateResetInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        version: { type: integer, minimum: 1 }
     MailStatus:
       type: object
       required: [enabled, state, settings, verified_at, counts, last_sent_at, last_error]
       properties:
-        enabled: { type: boolean, description: 'SMTP_HOST is set.' }
+        enabled: { type: boolean, description: 'SMTP is entered and switched on in Settings (migration 12412); no server-environment fallback.' }
         state: { type: string, enum: [disabled, unverified, verified, failing], description: '`verified` only after a test mail went out with the current settings; `failing` when a mail was given up in the last 24 hours.' }
         settings:
           oneOf:

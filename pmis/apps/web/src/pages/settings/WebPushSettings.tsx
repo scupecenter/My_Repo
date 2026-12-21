@@ -1,23 +1,26 @@
 import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
-import { useAdminWebPush } from '@/api/push';
+import { useAdminPushProviders, useAdminWebPush, useWebPushTestSend } from '@/api/push';
 import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
 import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
 
 /**
- * Settings > Alerts > Web push (item 13, contract 0.15.105), System Admin. Says plainly whether Web Push is on. It is on only when the server
- * has its VAPID keys in the environment. Migrations 9623/12225 add the COMPLETE dormant VAPID settings surface
- * below — public key, private key (sealed write-only in the dormant store), subject — all present and OFF.
- * Nothing is activated here: web push stays dormant until the activation gate is lifted.
+ * Settings > Alerts > Web push (item 13, contract 0.15.105), System Admin. The VAPID public/private keys and
+ * subject are entered here (private key sealed write-only); switching them on and saving activates web push
+ * at once (migrations 12225/12412), with no server file and no restart. OFF by default. The registration
+ * cards (0.15.9496) report the external Firebase/Supabase registrations, status only.
  */
 export function WebPushSettings() {
   const { t, i18n } = useTranslation();
   const q = useAdminWebPush();
+  const prov = useAdminPushProviders();
   const stored = useTransportSetting('vapid');
   const saveStored = useSaveTransportSetting('vapid');
+  const testSend = useWebPushTestSend();
+  const [testResult, setTestResult] = useState('');
   const toast = useToast();
   const [publicKey, setPublicKey] = useState('');
   const [privateKey, setPrivateKey] = useState('');
@@ -37,6 +40,14 @@ export function WebPushSettings() {
   }
   if (!q.data) return <QueryFallback queries={[q]} />;
   const d = q.data;
+  const provData = prov.data;
+  const provCard = (key: string, on: boolean, what: string | null) => (
+    <div className={`card p-3 ${on ? '' : 'border-warn'}`} data-testid={`wps-prov-${key}`}>
+      <dt className="text-sm text-mute">{t(`wps.prov_${key}`)}</dt>
+      <dd className="text-sm font-semibold">{t(on ? 'wps.prov_on' : 'wps.prov_off')}</dd>
+      {what && <dd className="mono text-xs text-mute" dir="ltr">{what}</dd>}
+    </div>
+  );
   const errs: Record<string, string> = {};
   if (!/^[A-Za-z0-9_-]{80,100}$/.test(publicKey.trim())) errs.publicKey = 'wps.err_public_key';
   if (privateKey.trim() && !/^[A-Za-z0-9_-]{40,50}$/.test(privateKey.trim())) errs.privateKey = 'wps.err_private_key';
@@ -52,6 +63,17 @@ export function WebPushSettings() {
         <div className="card p-3" data-testid="wps-people"><dt className="text-sm text-mute">{t('wps.people')}</dt><dd className="text-xl font-bold">{d.users}</dd></div>
       </dl>
       <p className="text-sm text-mute">{d.last_pushed_at ? t('wps.last', { at: new Date(d.last_pushed_at).toLocaleString(i18n.language) }) : t('wps.never')}</p>
+      <section className="space-y-2" data-testid="wps-providers">
+        <h3 className="font-semibold">{t('wps.prov_title')}</h3>
+        <p className="text-xs text-mute">{t('wps.prov_note')}</p>
+        {prov.isError ? <p role="alert" className="text-sm text-lateInk" data-testid="wps-prov-error">{errText(prov.error, t)}</p> : !provData ? null : (
+          <dl className="grid max-w-xl gap-2 sm:grid-cols-3">
+            {provCard('webpush', provData.webpush.enabled, null)}
+            {provCard('firebase', provData.firebase.registered, provData.firebase.project_id)}
+            {provCard('supabase', provData.supabase.registered, provData.supabase.url)}
+          </dl>
+        )}
+      </section>
       <fieldset className="card max-w-xl space-y-2 p-4" data-testid="wps-vapid">
         <legend className="px-1 text-sm font-semibold">{t('wps.vapid_title')}</legend>
         <p className="text-xs text-mute">{t('wps.vapid_note')}</p>
@@ -89,6 +111,23 @@ export function WebPushSettings() {
             { onSuccess: () => { setChecked(true); setPrivateKey(''); toast(t('wps.saved')); },
               onError: (err) => toast(errText(err, t)) })}>{t('wps.save')}</button>
         {saveStored.isError && <p className="text-xs text-danger" data-testid="wps-save-error">{errText(saveStored.error, t)}</p>}
+        <button className="btn" data-testid="wps-delete" disabled={reason.trim().length < 3 || saveStored.isPending}
+          onClick={() => {
+            if (!window.confirm(t('wps.delete_confirm'))) return;
+            saveStored.mutate(
+              { enabled: false, reason: reason.trim(), version: stored.data?.version, clear_secret: true, config: {} },
+              { onSuccess: () => {
+                  setPublicKey(''); setPrivateKey(''); setSubject('');
+                  setEnabled(false); setClearSecret(false); setChecked(false);
+                  toast(t('wps.deleted'));
+                },
+                onError: (err) => toast(errText(err, t)) });
+          }}>{t('wps.delete')}</button>
+        <button className="btn" data-testid="wps-test-send" disabled={testSend.isPending}
+          onClick={() => testSend.mutate(undefined, {
+            onSuccess: (r) => setTestResult(`${r.ok ? '✓' : '✗'} ${r.detail}`),
+            onError: (err) => setTestResult(errText(err, t)) })}>{t('wps.test_send')}</button>
+        {testResult && <p className="text-sm" role="status" data-testid="wps-test-result">{testResult}</p>}
         {checked && (
           <div className="text-sm" data-testid="wps-checked">
             <p className="font-semibold">{t('wps.checked_ok')}</p>

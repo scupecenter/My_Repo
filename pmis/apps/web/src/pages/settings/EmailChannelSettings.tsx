@@ -3,17 +3,16 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMailStatus, useSendTestMail } from '@/api/logs';
 import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
+import { useMailTemplates, useResetMailTemplate, useSaveMailTemplate } from '@/api/mailTemplates';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 /**
- * Settings > Alerts > Mail: the COMPLETE email (SMTP) channel settings (migration 9623). Every field the activation
- * needs is present — host, port, TLS mode, username, password (write-only), from address, certificate check — and the
- * channel is OFF by default. The values are entered here and kept in the sealed dormant store (migration 12225:
- * the password is sealed write-only, has_secret only). Nothing is activated here:
- * with no SMTP configured mail is only logged, and the test-mail endpoint answers 422 mail_not_configured. When the
- * admin enters the values on the server, the page shows them, the test mail proves them, and the channel works at once.
+ * Settings > Alerts > Mail: the COMPLETE email (SMTP) channel settings. Host, port, TLS mode, username,
+ * password (sealed write-only), from address and certificate check are entered here; switching the channel
+ * on and saving activates mail at once from these values (migrations 12225/12412), with no server file and
+ * no restart. OFF by default; while off, mail is only logged and the test mail answers 422.
  */
 export function EmailChannelSettings() {
   const { t, i18n } = useTranslation();
@@ -30,6 +29,7 @@ export function EmailChannelSettings() {
   const [password, setPassword] = useState('');
   const [from, setFrom] = useState('');
   const [verifyCert, setVerifyCert] = useState(true);
+  const [allowPlainAuth, setAllowPlainAuth] = useState(false);
   const [checked, setChecked] = useState(false);
   const [seeded, setSeeded] = useState(false);
   const [enabled, setEnabled] = useState(false);
@@ -42,6 +42,7 @@ export function EmailChannelSettings() {
     setSeeded(true);
     setHost(String(c.host ?? '')); setPort(c.port ? String(c.port) : ''); setTls(String(c.tls ?? 'starttls'));
     setFrom(String(c.from ?? '')); setUsername(String(c.username ?? '')); setVerifyCert(c.verify_certificate !== false);
+    setAllowPlainAuth(c.allow_plain_auth === true);
     setEnabled(stored.data.enabled);
   } else if (!seeded && s) {
     setSeeded(true);
@@ -123,6 +124,12 @@ export function EmailChannelSettings() {
           <input type="checkbox" data-testid="emailchan-verify-cert" checked={verifyCert} onChange={(e) => setVerifyCert(e.target.checked)} />
           {t('emailchan.verify_cert')}
         </label>
+        {tls === 'none' && username.trim() && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid="emailchan-allow-plain-auth" checked={allowPlainAuth} onChange={(e) => setAllowPlainAuth(e.target.checked)} />
+            {t('emailchan.allow_plain_auth')}
+          </label>
+        )}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" data-testid="emailchan-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
           {t('emailchan.enabled')}
@@ -141,12 +148,25 @@ export function EmailChannelSettings() {
             { enabled, reason: reason.trim(), version: stored.data?.version, clear_secret: clearSecret,
               ...(password ? { secret: password } : {}),
               config: { host: host.trim(), port: portN, tls, from: from.trim(), verify_certificate: verifyCert,
+                allow_plain_auth: tls === 'none' && allowPlainAuth,
                 ...(username.trim() ? { username: username.trim() } : {}) } },
             { onSuccess: () => { setChecked(true); setPassword(''); toast(t('emailchan.saved')); },
               onError: (err) => toast(errText(err, t)) })}>
           {t('emailchan.save')}
         </button>
         {saveStored.isError && <p className="text-xs text-danger" data-testid="emailchan-save-error">{errText(saveStored.error, t)}</p>}
+        <button className="btn" data-testid="emailchan-delete" disabled={reason.trim().length < 3 || saveStored.isPending}
+          onClick={() => {
+            if (!window.confirm(t('emailchan.delete_confirm'))) return;
+            saveStored.mutate(
+              { enabled: false, reason: reason.trim(), version: stored.data?.version, clear_secret: true, config: {} },
+              { onSuccess: () => {
+                  setHost(''); setPort(''); setTls('starttls'); setUsername(''); setPassword(''); setFrom('');
+                  setVerifyCert(true); setAllowPlainAuth(false); setEnabled(false); setClearSecret(false); setChecked(false);
+                  toast(t('emailchan.deleted'));
+                },
+                onError: (err) => toast(errText(err, t)) });
+          }}>{t('emailchan.delete')}</button>
         {checked && !bad && (
           <div className="text-sm" data-testid="emailchan-checked">
             <p className="font-semibold">{t('emailchan.checked_ok')}</p>
@@ -169,6 +189,95 @@ export function EmailChannelSettings() {
           </p>
         )}
       </div>
+
+      <MailTemplatesSection />
     </section>
+  );
+}
+
+/**
+ * Email templates (migration 12418): one per mail kind. A template wraps the subject and body the
+ * system composed — {{subject}}, {{body}}, {{kind}}, {{app_url}} — and the default is exactly
+ * {{subject}} / {{body}}, so mail is unchanged until an admin edits a template here. The body
+ * template must keep {{body}} so a secret link in the composed mail is never edited away.
+ */
+function MailTemplatesSection() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useMailTemplates();
+  const save = useSaveMailTemplate();
+  const reset = useResetMailTemplate();
+  const items = q.data?.items ?? [];
+  const [kind, setKind] = useState('');
+  const current = items.find((i) => i.kind === kind) ?? items[0];
+  const [enabled, setEnabled] = useState(true);
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [reason, setReason] = useState('');
+  const [seededFor, setSeededFor] = useState('');
+  if (current && seededFor !== `${current.kind}:${current.version}`) {
+    setSeededFor(`${current.kind}:${current.version}`);
+    setEnabled(current.enabled);
+    setSubject(current.subject_template);
+    setBody(current.body_template);
+  }
+  const sample = { subject: t('emailchan.tpl_sample_subject'), body: t('emailchan.tpl_sample_body'), kind: current?.kind ?? '', app_url: 'https://example.test' };
+  const preview = (tpl: string) => tpl.replace(/\{\{\s*(subject|body|kind|app_url)\s*\}\}/g, (_m, k: string) => sample[k as keyof typeof sample]);
+  const bodyBad = !body.includes('{{body}}');
+  const bad = !current || bodyBad || subject.trim() === '' || reason.trim().length < 3;
+  return (
+    <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="mail-templates">
+      <legend className="px-1 text-sm font-semibold">{t('emailchan.tpl_title')}</legend>
+      <p className="text-xs text-mute">{t('emailchan.tpl_note')}</p>
+      {!current ? (
+        <p className="text-xs text-mute" data-testid="mail-templates-loading">{t('emailchan.tpl_loading')}</p>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm">{t('emailchan.tpl_kind')}
+              <select className="input mt-1 w-full" dir="ltr" data-testid="mailtpl-kind" value={current.kind}
+                onChange={(e) => { setKind(e.target.value); setSeededFor(''); }}>
+                {items.map((i) => <option key={i.kind} value={i.kind}>{i.kind}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" data-testid="mailtpl-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+              {t('emailchan.tpl_enabled')}
+            </label>
+          </div>
+          <label className="block text-sm">{t('emailchan.tpl_subject')}
+            <input className="input mt-1 w-full" data-testid="mailtpl-subject" value={subject} maxLength={300} onChange={(e) => setSubject(e.target.value)} />
+          </label>
+          <label className="block text-sm">{t('emailchan.tpl_body')}
+            <textarea className="input mt-1 w-full" data-testid="mailtpl-body" rows={5} value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} />
+            <span className="text-xs text-mute">{t('emailchan.tpl_placeholders')}</span>
+            {bodyBad && <span className="block text-xs text-danger" data-testid="mailtpl-body-error">{t('emailchan.tpl_err_body')}</span>}
+          </label>
+          <div className="rounded-md border border-line p-3 text-sm" data-testid="mailtpl-preview">
+            <p className="font-semibold">{t('emailchan.tpl_preview')}</p>
+            <p data-testid="mailtpl-preview-subject">{preview(subject)}</p>
+            <p className="whitespace-pre-wrap text-mute" data-testid="mailtpl-preview-body">{preview(body)}</p>
+          </div>
+          <label className="block text-sm">{t('emailchan.reason')}
+            <input className="input mt-1 w-full" data-testid="mailtpl-reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <div className="flex gap-2">
+            <button className="btn" data-testid="mailtpl-save" disabled={bad || save.isPending}
+              onClick={() => save.mutate(
+                { kind: current.kind, body: { enabled, subject_template: subject.trim(), body_template: body, reason: reason.trim(), version: current.version } },
+                { onSuccess: () => toast(t('emailchan.tpl_saved')), onError: (err) => toast(errText(err, t)) })}>
+              {t('emailchan.save')}
+            </button>
+            <button className="btn" data-testid="mailtpl-reset" disabled={reason.trim().length < 3 || reset.isPending}
+              onClick={() => reset.mutate(
+                { kind: current.kind, reason: reason.trim(), version: current.version },
+                { onSuccess: () => toast(t('emailchan.tpl_reset_done')), onError: (err) => toast(errText(err, t)) })}>
+              {t('emailchan.tpl_reset')}
+            </button>
+          </div>
+          {save.isError && <p className="text-xs text-danger" data-testid="mailtpl-save-error">{errText(save.error, t)}</p>}
+        </>
+      )}
+    </fieldset>
   );
 }

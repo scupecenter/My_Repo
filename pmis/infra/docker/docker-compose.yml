@@ -68,12 +68,6 @@ services:
       CLAMD_HOST: ${CLAMD_HOST:-clamav}
       CLAMD_PORT: ${CLAMD_PORT:-3310}
       SCAN_FAILURE: ${SCAN_FAILURE:-fail_closed}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_TLS: ${SMTP_TLS:-starttls}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASS: ${SMTP_PASS:-}
-      SMTP_FROM: ${SMTP_FROM:-}
     volumes:
       - storage:/var/lib/sham/storage
       - anchors:/var/lib/sham/log-anchors

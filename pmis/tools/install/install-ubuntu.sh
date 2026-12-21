@@ -682,16 +682,9 @@ grep -q '^FILE_ENC_KEY_ID=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_
 # DIRECT-ACT-48: the PDF engine activation (enabled, Chromium path, sandbox switch) is the
 # pmo_exports screen setting in Settings > PMO export, never the server environment. The old
 # PDF environment lines are not kept above, so an update drops them from the env file.
-# Outbound mail (owner answer Q167, migration 0055) and the integrity anchors (Q171). The SMTP lines are filled by IT on the server and are kept as
-# they are on every update; a first install writes them empty (mail off: GSDN Workspace records what it would have sent). See tools/install/README.md.
-MAIL_LINES=$( [[ -r $SYSTEM_ENV_FILE ]] && grep -E '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_FROM|SMTP_TLS|SMTP_TLS_REJECT_UNAUTHORIZED|SMTP_CA_FILE|SMTP_ALLOW_PLAIN_AUTH|SMTP_TIMEOUT_MS|SMTP_HELO_NAME|APP_BASE_URL)=' "$SYSTEM_ENV_FILE" || true )
-grep -q '^SMTP_HOST=' <<<"$MAIL_LINES" || MAIL_LINES="${MAIL_LINES:+$MAIL_LINES
-}SMTP_HOST=
-SMTP_PORT=587
-SMTP_TLS=starttls
-SMTP_USER=
-SMTP_PASS=
-SMTP_FROM="
+# Outbound mail (owner answer Q167, migration 0055) activates in Settings only (no SMTP environment lines);
+# APP_BASE_URL and the integrity anchors (Q171) are kept as they are on every update. See tools/install/README.md.
+MAIL_LINES=$( [[ -r $SYSTEM_ENV_FILE ]] && grep -E '^APP_BASE_URL=' "$SYSTEM_ENV_FILE" || true )
 ANCHOR_DIR=$( [[ -r $SYSTEM_ENV_FILE ]] && sed -n 's/^LOG_ANCHOR_DIR=//p' "$SYSTEM_ENV_FILE" || true )
 ANCHOR_DIR=${ANCHOR_DIR:-$SYSTEM_ANCHOR_DIR}
 # SEC-3: Content-Security-Policy mode. enforce (default on a fresh server) blocks what the policy does not allow;
@@ -722,7 +715,7 @@ FILE_ENC_KEY=$FILE_ENC_KEY
 PMIS_CONTEXT_KEY=$PMIS_CONTEXT_KEY
 $KEEP_LINES
 $S3_LINES
-# Mail: fill SMTP_HOST, SMTP_FROM (and SMTP_USER / SMTP_PASS when the relay needs them), then: sudo systemctl restart $SYSTEM_API_UNIT
+# Mail and Web Push: enter the SMTP / VAPID values in Settings > Alerts and switch them on (no server environment values).
 $MAIL_LINES
 LOG_ANCHOR_DIR=$ANCHOR_DIR
 EOF
