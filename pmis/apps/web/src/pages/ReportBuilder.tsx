@@ -148,6 +148,7 @@ export function ReportBuilderPage() {
             reportId={open?.id}
             onInstantiated={(r) => { void saved.refetch().then((res) => { const v = res.data?.items.find((x) => x.id === r.id); if (v) load(v); }); }}
           />
+          <p className="text-xs"><Link to="/reports/committee-policy" className="text-link" data-testid="reports-committee-policy-link">{t('reports.committee_policy_link')}</Link></p>
         </aside>
         <section className="card space-y-4 p-4" aria-label={t('reports.builder')}>
           <label className="block text-sm font-semibold">{t('reports.name')}
