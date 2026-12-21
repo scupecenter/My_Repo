@@ -67,11 +67,17 @@ export class SessionService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
+  private mint(ip: string | null, userAgent: string | undefined): { token: string; csrf: string; ipValue: string | null; ua: string | null } {
+    return {
+      token: randomBytes(32).toString('base64url'),
+      csrf: randomBytes(32).toString('base64url'),
+      ipValue: ip && isIP(ip) ? ip : null,
+      ua: userAgent ? userAgent.slice(0, 400) : null,
+    };
+  }
+
   async create(userId: string, method: AuthMethod, ip: string | null, userAgent: string | undefined): Promise<{ token: string; csrf: string; id: string }> {
-    const token = randomBytes(32).toString('base64url');
-    const csrf = randomBytes(32).toString('base64url');
-    const ipValue = ip && isIP(ip) ? ip : null;
-    const ua = userAgent ? userAgent.slice(0, 400) : null;
+    const { token, csrf, ipValue, ua } = this.mint(ip, userAgent);
     // 10860: an expired trial set to block sign-in refuses every new session (local, two-factor, passkey,
     // device code, enrolment, SSO) at this one door; a System Admin is exempt inside the function.
     // Enforce SSO (9633, slice 2): every local session door (password, two-factor, passkey,
@@ -104,10 +110,7 @@ export class SessionService {
 
   /** SSO sign-in (9632): the session after a verified IdP token; the proof is checked by auth_session_create_sso. */
   async createSso(userId: string, ip: string | null, userAgent: string | undefined): Promise<{ token: string; csrf: string; id: string }> {
-    const token = randomBytes(32).toString('base64url');
-    const csrf = randomBytes(32).toString('base64url');
-    const ipValue = ip && isIP(ip) ? ip : null;
-    const ua = userAgent ? userAgent.slice(0, 400) : null;
+    const { token, csrf, ipValue, ua } = this.mint(ip, userAgent);
     // auth_session_create_sso (migration 9632) checks the account and the SSO proof recorded in the same minute,
     // and sets the 12-hour limit. The local creator (0014) still refuses the 'm365' method.
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`

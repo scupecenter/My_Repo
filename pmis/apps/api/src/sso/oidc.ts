@@ -206,7 +206,7 @@ export async function fetchGenericDiscovery(issuerUrl: string): Promise<OidcDisc
  * Client authentication is client_secret_post, exactly as registered in
  * Settings; the pinned fetch above is the only transport it ever uses.
  */
-export function oidcConfiguration(
+function oidcConfiguration(
   discovery: OidcDiscovery, clientId: string, clientSecret: string,
 ): client.Configuration {
   const config = new client.Configuration(
@@ -351,8 +351,8 @@ async function fetchJwks(uri: string, force = false): Promise<JWK[]> {
  * URL, which would turn the sign-in return into an open redirect.
  */
 export function safeRedirectAfter(value: unknown): string {
-  // eslint-disable-next-line no-control-regex -- refusing control characters in the redirect is the point
-  if (typeof value !== 'string' || !value || value.includes('\\') || /[\u0000-\u0020\u007f]/.test(value)) return '/';
+  if (typeof value !== 'string' || !value || value.includes('\\')
+    || [...value].some((ch) => ch.charCodeAt(0) <= 0x20 || ch.charCodeAt(0) === 0x7f)) return '/';
   return value === '/' || /^\/[^/]/.test(value) ? value : '/';
 }
 
@@ -375,7 +375,7 @@ export interface IdTokenOpts { issuer: string; clientId: string; tenantId: strin
  * before this is called; everything here is a claim the product itself
  * requires on top.
  */
-export function verifiedFromClaims(claims: Record<string, unknown>, opts: { tenantId: string }): VerifiedIdToken {
+function verifiedFromClaims(claims: Record<string, unknown>, opts: { tenantId: string }): VerifiedIdToken {
   if (opts.tenantId && claims.tid !== opts.tenantId) throw new Error('The id token tenant does not match.');
   if (typeof claims.sub !== 'string' || !claims.sub) throw new Error('The id token has no subject.');
   const email = claims.email ?? claims.preferred_username;
@@ -426,23 +426,8 @@ export async function exchangeOidcCode(
   return verifiedFromClaims(claims as Record<string, unknown>, { tenantId: opts.tenantId });
 }
 
-/** Verifies the RS256 id_token (signature, issuer, audience, expiry, nonce, tenant) and reads the verified email. */
-export async function verifyIdToken(idToken: string, opts: IdTokenOpts): Promise<VerifiedIdToken> {
-  if (!isHttpsPublicUrl(opts.jwksUri)) throw new Error('The key set URL is not an https public address.');
-  let keys = await fetchJwks(opts.jwksUri);
-  try {
-    return await verifyIdTokenWithKeys(idToken, opts, keys);
-  } catch (e) {
-    // Key rotation: an unknown kid may mean the provider rotated keys inside the cache
-    // window. Refetch the key set once, then refuse for real.
-    if (!(e instanceof Error) || e.message !== 'No signing key matches the id token.') throw e;
-    keys = await fetchJwks(opts.jwksUri, true);
-    return verifyIdTokenWithKeys(idToken, opts, keys);
-  }
-}
-
 /**
- * The pure half of verifyIdToken: the same checks against an already-fetched
+ * The RS256 id_token checks against an already-fetched
  * key set, verified by `jose` (RS256 only; an unknown kid is refused, never
  * silently verified against another key). Error wording is this product's,
  * mapped from the library's failure so callers and audits stay stable.

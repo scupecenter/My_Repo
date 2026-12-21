@@ -36,7 +36,7 @@ export interface LdapAuthConfig extends LdapTestConfig {
   group_name_attribute: string;
 }
 
-export interface LdapEntry { dn: string; attributes: Record<string, string[]> }
+interface LdapEntry { dn: string; attributes: Record<string, string[]> }
 
 export type LdapAuthResult =
   | { ok: true; dn: string; attributes: Record<string, string[]>; groups: string[] }
