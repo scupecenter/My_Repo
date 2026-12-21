@@ -11,7 +11,7 @@
     ]},
     { "name": "PMO governance", "components": [
       { "id": "registers", "name": "Central registers, two perspectives", "state": "open", "pr": 4068 },
-      { "id": "assignment", "name": "Assignment scope and seeded roles", "state": "open", "pr": 1257 },
+      { "id": "assignment", "name": "Assignment scope and seeded roles", "state": "merged", "pr": 1257 },
       { "id": "benefits", "name": "Benefits and PMO templates", "state": "open", "pr": 4011 },
       { "id": "automation", "name": "Automation path and intake channels", "state": "merged", "pr": 3916 }
     ]},
