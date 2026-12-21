@@ -1,0 +1,829 @@
+{
+  "note": "ARCH46-12/13 declared module boundaries and one-engine-per-concern ownership. Baselines are shrink-only: never add an entry to make new code pass; remove the violation and its baseline entry in the same change. Generated from the tree on main 5d72fe4 then reviewed unit by unit.",
+  "units": [
+    {
+      "unit": "acceptance",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "access",
+      "layer": "platform",
+      "engine": null
+    },
+    {
+      "unit": "advanced-ops",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "ai",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "ai-design48",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "ai-governance52",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "ai-qal22",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "announcements",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "app.factory.ts",
+      "layer": "entry",
+      "engine": null
+    },
+    {
+      "unit": "app.module.ts",
+      "layer": "entry",
+      "engine": null
+    },
+    {
+      "unit": "approvals",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "approvals-engine",
+      "layer": "engine",
+      "engine": "state_approval"
+    },
+    {
+      "unit": "ask",
+      "layer": "feature",
+      "engine": "ai_ask"
+    },
+    {
+      "unit": "assignments",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "attendance",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "auth",
+      "layer": "platform",
+      "engine": "identity_auth"
+    },
+    {
+      "unit": "automation-ops",
+      "layer": "engine",
+      "engine": "automation"
+    },
+    {
+      "unit": "bi",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "board-pack",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "calendar",
+      "layer": "engine",
+      "engine": "time"
+    },
+    {
+      "unit": "capacity",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "cli.ts",
+      "layer": "entry",
+      "engine": null
+    },
+    {
+      "unit": "comments",
+      "layer": "feature",
+      "engine": "comments"
+    },
+    {
+      "unit": "common",
+      "layer": "platform",
+      "engine": null
+    },
+    {
+      "unit": "config",
+      "layer": "platform",
+      "engine": null
+    },
+    {
+      "unit": "connect-advanced",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "connect-ask",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "connect-mobile",
+      "layer": "feature",
+      "engine": "offline_sync"
+    },
+    {
+      "unit": "contract-lifecycle",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "contractors",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "custom-fields",
+      "layer": "engine",
+      "engine": "registers"
+    },
+    {
+      "unit": "custom-registers",
+      "layer": "engine",
+      "engine": "numbering"
+    },
+    {
+      "unit": "daily-plan",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "dashboard",
+      "layer": "feature",
+      "engine": "metrics"
+    },
+    {
+      "unit": "data-hub",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "data-quality",
+      "layer": "feature",
+      "engine": "data_quality"
+    },
+    {
+      "unit": "db",
+      "layer": "platform",
+      "engine": null
+    },
+    {
+      "unit": "delegations",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "departments",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "documents",
+      "layer": "feature",
+      "engine": "attachment"
+    },
+    {
+      "unit": "engines",
+      "layer": "engine",
+      "engine": "scoring_health"
+    },
+    {
+      "unit": "engines-hub",
+      "layer": "engine",
+      "engine": "data_quality"
+    },
+    {
+      "unit": "entity-locks",
+      "layer": "engine",
+      "engine": "locks"
+    },
+    {
+      "unit": "excel",
+      "layer": "engine",
+      "engine": "excel_file_protection"
+    },
+    {
+      "unit": "exports",
+      "layer": "engine",
+      "engine": "export_print"
+    },
+    {
+      "unit": "field-forms",
+      "layer": "engine",
+      "engine": "template_form"
+    },
+    {
+      "unit": "file-limits",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "finance-hub",
+      "layer": "feature",
+      "engine": "finance_evm"
+    },
+    {
+      "unit": "follow",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "gis",
+      "layer": "feature",
+      "engine": "gis_maps"
+    },
+    {
+      "unit": "groups",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "health",
+      "layer": "platform",
+      "engine": null
+    },
+    {
+      "unit": "imports",
+      "layer": "engine",
+      "engine": "import"
+    },
+    {
+      "unit": "insights",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "intake",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "integrations",
+      "layer": "feature",
+      "engine": "integration"
+    },
+    {
+      "unit": "invitations",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "issues",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "jobs",
+      "layer": "engine",
+      "engine": "automation"
+    },
+    {
+      "unit": "kanban",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "knowledge",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "knowledge-base",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "labels",
+      "layer": "feature",
+      "engine": "labels_i18n"
+    },
+    {
+      "unit": "library",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "logs",
+      "layer": "platform",
+      "engine": "audit_logs"
+    },
+    {
+      "unit": "mail",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "mailbox",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "main.ts",
+      "layer": "entry",
+      "engine": null
+    },
+    {
+      "unit": "maps",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "master-import",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "matrix",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "me",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "media",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "meeting-carry",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "meetings",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "messages",
+      "layer": "feature",
+      "engine": "connect_messaging"
+    },
+    {
+      "unit": "notifications",
+      "layer": "engine",
+      "engine": "notifications"
+    },
+    {
+      "unit": "ops",
+      "layer": "platform",
+      "engine": "backup_dr"
+    },
+    {
+      "unit": "pdf",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "perf",
+      "layer": "platform",
+      "engine": null
+    },
+    {
+      "unit": "permissions",
+      "layer": "platform",
+      "engine": "permissions"
+    },
+    {
+      "unit": "platform",
+      "layer": "platform",
+      "engine": "design_carbon"
+    },
+    {
+      "unit": "pmo",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "pmo-allocation",
+      "layer": "pmo",
+      "engine": "allocation_capacity"
+    },
+    {
+      "unit": "pmo-baseline",
+      "layer": "pmo",
+      "engine": "plc_lifecycle"
+    },
+    {
+      "unit": "pmo-benefits",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "pmo-demand",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "pmo-exports",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "pmo-features",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "pmo-foundation",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "pmo-governance",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "pmo-integration",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "pmo-path",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "pmo-predictive",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "pmo-reports",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "pmo-risk",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "pmo-wbs",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "pmo-wbs21",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "pmo14",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "portfolio-insight",
+      "layer": "pmo",
+      "engine": null
+    },
+    {
+      "unit": "portfolios",
+      "layer": "pmo",
+      "engine": "project_portfolio"
+    },
+    {
+      "unit": "presence",
+      "layer": "feature",
+      "engine": "presence_realtime"
+    },
+    {
+      "unit": "push",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "qc",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "reassignment",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "record-templates",
+      "layer": "engine",
+      "engine": "template_form"
+    },
+    {
+      "unit": "regions",
+      "layer": "platform",
+      "engine": null
+    },
+    {
+      "unit": "registers",
+      "layer": "engine",
+      "engine": "registers"
+    },
+    {
+      "unit": "relations",
+      "layer": "engine",
+      "engine": "relations_graph"
+    },
+    {
+      "unit": "reports",
+      "layer": "engine",
+      "engine": "report_center"
+    },
+    {
+      "unit": "roles",
+      "layer": "platform",
+      "engine": "positions_permissions"
+    },
+    {
+      "unit": "rollout-plan",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "sales-readiness",
+      "layer": "feature",
+      "engine": "branding_client_setup"
+    },
+    {
+      "unit": "scenario",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "schedules",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "search",
+      "layer": "engine",
+      "engine": "search"
+    },
+    {
+      "unit": "security",
+      "layer": "platform",
+      "engine": "trust_signing"
+    },
+    {
+      "unit": "settings",
+      "layer": "engine",
+      "engine": "settings"
+    },
+    {
+      "unit": "site-master",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "sites",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "sla",
+      "layer": "engine",
+      "engine": "time"
+    },
+    {
+      "unit": "staff-registry",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "status-updates",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "steering-committee",
+      "layer": "steering",
+      "engine": "steering_committee"
+    },
+    {
+      "unit": "template-engine",
+      "layer": "engine",
+      "engine": "template_form"
+    },
+    {
+      "unit": "templates",
+      "layer": "engine",
+      "engine": "template_form"
+    },
+    {
+      "unit": "time",
+      "layer": "engine",
+      "engine": "time"
+    },
+    {
+      "unit": "users",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "views",
+      "layer": "feature",
+      "engine": "saved_views"
+    },
+    {
+      "unit": "voice",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "warehouse",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "weather",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "wiki",
+      "layer": "feature",
+      "engine": null
+    },
+    {
+      "unit": "workflow",
+      "layer": "engine",
+      "engine": "state_approval"
+    }
+  ],
+  "engineOwners": {
+    "settings": "settings",
+    "state_approval": "approvals-engine",
+    "time": "time",
+    "notifications": "notifications",
+    "metrics": "dashboard",
+    "import": "imports",
+    "export_print": "exports",
+    "template_form": "template-engine",
+    "search": "search",
+    "scoring_health": "engines",
+    "validation_contract": "engines",
+    "labels_i18n": "labels",
+    "attachment": "documents",
+    "permissions": "permissions",
+    "audit_logs": "logs",
+    "registers": "registers",
+    "branding_client_setup": "sales-readiness",
+    "relations_graph": "relations",
+    "locks": "entity-locks",
+    "automation": "automation-ops",
+    "integration": "integrations",
+    "report_center": "reports",
+    "connect_messaging": "messages",
+    "comments": "comments",
+    "data_quality": "data-quality",
+    "allocation_capacity": "pmo-allocation",
+    "finance_evm": "finance-hub",
+    "project_portfolio": "portfolios",
+    "widget_kpi": "dashboard",
+    "identity_auth": "auth",
+    "numbering": "custom-registers",
+    "retention_archive": "documents",
+    "backup_dr": "ops",
+    "offline_sync": "connect-mobile",
+    "presence_realtime": "presence",
+    "saved_views": "views",
+    "entity_merge_dedupe": "data-quality",
+    "documents_esign": "documents",
+    "ai_ask": "ask",
+    "excel_file_protection": "excel",
+    "trust_signing": "security",
+    "steering_committee": "steering-committee",
+    "app_marketplace": "sales-readiness",
+    "gis_maps": "gis",
+    "positions_permissions": "roles",
+    "design_carbon": "platform",
+    "plc_lifecycle": "pmo-baseline"
+  },
+  "engineFiles": {
+    "pmis/apps/api/src/approvals-engine/approval-engine.controller.ts": "state_approval",
+    "pmis/apps/api/src/approvals-engine/approval-engine.providers.ts": "state_approval",
+    "pmis/apps/api/src/approvals-engine/approval-engine.service.ts": "state_approval",
+    "pmis/apps/api/src/approvals-engine/sod.ts": "state_approval",
+    "pmis/apps/api/src/comments/comment-engine.ts": "comments",
+    "pmis/apps/api/src/contractors/company-score.engine.ts": "scoring_health",
+    "pmis/apps/api/src/db/pdf-engine-config.ts": "export_print",
+    "pmis/apps/api/src/engines/document-esign.ts": "documents_esign",
+    "pmis/apps/api/src/engines/engines-catalogue.controller.ts": "relations_graph",
+    "pmis/apps/api/src/engines/engines-catalogue.service.ts": "relations_graph",
+    "pmis/apps/api/src/engines/engines.controller.ts": "scoring_health",
+    "pmis/apps/api/src/engines/engines.schema.ts": "scoring_health",
+    "pmis/apps/api/src/engines/engines.service.ts": "scoring_health",
+    "pmis/apps/api/src/engines/graph.ts": "relations_graph",
+    "pmis/apps/api/src/engines/orchestration.ts": "registers",
+    "pmis/apps/api/src/engines/platform-integration-test-matrix.ts": "integration",
+    "pmis/apps/api/src/engines/unified-search-completion.ts": "search",
+    "pmis/apps/api/src/engines-hub/hub.controller.ts": "data_quality",
+    "pmis/apps/api/src/engines-hub/hub.dispatch.ts": "data_quality",
+    "pmis/apps/api/src/engines-hub/hub.rules.ts": "data_quality",
+    "pmis/apps/api/src/engines-hub/hub.service.ts": "data_quality",
+    "pmis/apps/api/src/excel/excel-engine.ts": "excel_file_protection",
+    "pmis/apps/api/src/settings/settings-engine.controller.ts": "settings",
+    "pmis/apps/api/src/settings/settings-engine.schema.ts": "settings",
+    "pmis/apps/api/src/settings/settings-engine.service.ts": "settings",
+    "pmis/apps/api/src/template-engine/engines.controller.ts": "template_form",
+    "pmis/apps/api/src/template-engine/template-engine.ts": "template_form"
+  },
+  "layerViolationBaseline": [
+    "auth->mail",
+    "db->pdf",
+    "health->pdf",
+    "logs->documents",
+    "logs->excel",
+    "logs->file-limits",
+    "logs->jobs",
+    "logs->views",
+    "perf->ai-design48",
+    "perf->settings",
+    "security->delegations",
+    "security->imports",
+    "security->jobs",
+    "security->users",
+    "settings->pmo-path"
+  ],
+  "cycleBaseline": [
+    [
+      "ai",
+      "ai-design48",
+      "ai-governance52",
+      "ai-qal22",
+      "announcements",
+      "approvals-engine",
+      "auth",
+      "contractors",
+      "daily-plan",
+      "dashboard",
+      "delegations",
+      "documents",
+      "engines",
+      "excel",
+      "exports",
+      "file-limits",
+      "finance-hub",
+      "imports",
+      "integrations",
+      "jobs",
+      "logs",
+      "mail",
+      "master-import",
+      "me",
+      "media",
+      "notifications",
+      "permissions",
+      "platform",
+      "pmo-path",
+      "pmo-wbs",
+      "push",
+      "registers",
+      "security",
+      "settings",
+      "site-master",
+      "sites",
+      "template-engine",
+      "templates",
+      "users",
+      "views",
+      "workflow"
+    ],
+    [
+      "pmo",
+      "pmo-governance"
+    ]
+  ],
+  "parallelEngineBaseline": [
+    "data_quality:engines-hub",
+    "documents_esign:engines",
+    "export_print:db",
+    "integration:engines",
+    "registers:engines",
+    "relations_graph:engines",
+    "scoring_health:contractors",
+    "search:engines"
+  ]
+}
