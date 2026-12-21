@@ -491,7 +491,7 @@ import { PackVersionsController } from './reports/pmo-pack-versions.controller';
 import { PackVersionsService } from './reports/pmo-pack-versions.service';
 import { AbsencesController, ReassignmentController } from './reassignment/reassignment.controller';
 import { AbsencesService } from './reassignment/absences.service';
-import { DailyPlanController, DailyPlanSettingsController } from './daily-plan/daily-plan.controller';
+import { DailyPlanController, DailyPlanSettingsController, PmoRequestsController } from './daily-plan/daily-plan.controller';
 import { DailyPlanService } from './daily-plan/daily-plan.service';
 import { DataHubController } from './data-hub/data-hub.controller';
 import { FinanceBudgetController } from './finance-hub/finance-budget.controller';
@@ -647,7 +647,7 @@ GuestAccessController,
       ReportSettingsInsightsController, // 10301 (C1-10): report settings impact preview, where-used and header preview
       PackVersionsController, // 10300 (C1-9): PMO pack versions and archive
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
-      DailyPlanController, DailyPlanSettingsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7)
+      DailyPlanController, DailyPlanSettingsController, PmoRequestsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7); PMO cycle requests (12527)
       StaffRegistryController, // 0.15.56 (0142): staff registry card, visibility, edit
       DataResetController, // 0.15.62 (0146): project data reset in Settings, two System Admins
       LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
