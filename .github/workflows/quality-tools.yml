@@ -7,7 +7,7 @@
 # manual dispatch as a temporary server inside the job, with no account and
 # no stored secret. Since 2026-12-16 every tool is a shrink-only ratchet
 # gate, not advisory: counts are compared with the baseline measured on main
-# in pmis/tools/quality/ratchet-baseline.json and any growth fails the job.
+# in sham/tools/quality/ratchet-baseline.json and any growth fails the job.
 # When a fix lowers a count, lower the baseline in the same pull request;
 # never raise a baseline. SonarQube coverage is measured from lcov generated
 # by the real API and web test suites in the sonar job.
@@ -90,28 +90,28 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: |
-            pmis/tools/quality/package-lock.json
-            pmis/apps/api/package-lock.json
-            pmis/apps/web/package-lock.json
+            sham/tools/quality/package-lock.json
+            sham/apps/api/package-lock.json
+            sham/apps/web/package-lock.json
 
       # Zero-baseline gate (C4-20261215-21/22): ADR index complete, every
       # api folder described in api-folders.json, 0 identical ts/tsx files.
       - name: Architecture docs gate (ADR index, api folders, duplicates)
-        run: node pmis/tools/quality/check-architecture-docs.mjs
+        run: node sham/tools/quality/check-architecture-docs.mjs
 
       # Medium architecture gate (C4-20261215-10..19): declared engine,
       # report and notification folders, shrink-only fetch/mocks/migration
       # baselines, mobile NodeNext imports, settings doors, the
       # DashboardShare cycle, and Prisma/SQL object parity.
       - name: Medium architecture gate (C4 medium items)
-        run: node pmis/tools/quality/check-medium-architecture.mjs
+        run: node sham/tools/quality/check-medium-architecture.mjs
 
       # High architecture gate (C4-20261215-02/03/04/07/08/09): web->api
       # imports, shared twins, ARCHITECTURE snapshot, app.module ceiling,
       # raw-SQL and PMO->Db shrink-only baselines, unresolved imports,
       # OpenAPI/schema path parity.
       - name: High architecture gate (C4 high items)
-        run: node pmis/tools/quality/architecture/check-architecture.mjs
+        run: node sham/tools/quality/architecture/check-architecture.mjs
 
       # Lockfile root-identity gate: every package-lock.json must name
       # the same package (and version) as the package.json beside it, so
@@ -119,14 +119,14 @@ jobs:
       # unrelated public package (the forms lockfile false positive).
       - name: Lockfile identity gate (lockfile root matches package.json)
         run: |
-          node pmis/tools/quality/check-lockfile-identity.mjs
-          node --test pmis/tools/quality/check-lockfile-identity.test.mjs
+          node sham/tools/quality/check-lockfile-identity.mjs
+          node --test sham/tools/quality/check-lockfile-identity.test.mjs
 
       - name: Install quality tools and app dependencies
         run: |
-          (cd pmis/tools/quality && npm ci --ignore-scripts --no-audit --no-fund)
-          (cd pmis/apps/api && npm ci --ignore-scripts --no-audit --no-fund)
-          (cd pmis/apps/web && npm ci --ignore-scripts --no-audit --no-fund)
+          (cd sham/tools/quality && npm ci --ignore-scripts --no-audit --no-fund)
+          (cd sham/apps/api && npm ci --ignore-scripts --no-audit --no-fund)
+          (cd sham/apps/web && npm ci --ignore-scripts --no-audit --no-fund)
 
       # Derived-files registry + stale doc-snapshot ratchet
       # (SKILLS-FIX-20261218-31/36): every generated file many carriers touch
@@ -134,43 +134,43 @@ jobs:
       # in docs may only shrink.
       - name: Derived files registry and doc snapshot ratchet
         run: |
-          node pmis/tools/quality/check-derived-files.mjs
-          node pmis/tools/quality/check-realapi-contract.mjs
-          node --test pmis/tools/quality/check-realapi-contract.test.mjs
-          node pmis/tools/quality/check-doc-snapshots.mjs
+          node sham/tools/quality/check-derived-files.mjs
+          node sham/tools/quality/check-realapi-contract.mjs
+          node --test sham/tools/quality/check-realapi-contract.test.mjs
+          node sham/tools/quality/check-doc-snapshots.mjs
 
       # schema.d.ts is generated from contracts/openapi.yaml (gen:api);
       # regenerating must be a no-op or the committed copy has drifted.
       - name: Generated API types match the contract (gen:api drift)
         run: |
-          (cd pmis/apps/web && npm run gen:api)
-          git diff --exit-code -- pmis/apps/web/src/api/schema.d.ts
+          (cd sham/apps/web && npm run gen:api)
+          git diff --exit-code -- sham/apps/web/src/api/schema.d.ts
 
       - name: Knip (unused files, exports, dependencies)
-        working-directory: pmis/tools/quality
+        working-directory: sham/tools/quality
         run: npm run knip
 
       - name: jscpd (copy-paste clones)
-        working-directory: pmis/tools/quality
+        working-directory: sham/tools/quality
         run: npm run jscpd
 
       # Spectral is a gate, not advisory: the contract reached 0 errors and
       # 0 warnings on 2026-12-15 (TOOLS4-FIND-20261215-03), so any new
       # finding at warn or above fails the job. Never raise the baseline.
       - name: Spectral (OpenAPI contract)
-        working-directory: pmis/tools/quality
+        working-directory: sham/tools/quality
         run: |
           npm run spectral
           test -s quality-reports/spectral.json
 
       - name: Ratchet gate tests
-        working-directory: pmis/tools/quality
+        working-directory: sham/tools/quality
         run: node --test check-ratchet.test.mjs
 
       # Shrink-only ratchet: any Knip/jscpd/Spectral count above the baseline
       # measured on main (ratchet-baseline.json) fails the job.
       - name: Ratchet gate (Knip + jscpd + Spectral counts vs baseline)
-        working-directory: pmis/tools/quality
+        working-directory: sham/tools/quality
         run: node check-ratchet.mjs
 
       # Always publish, even when an architecture gate above failed before
@@ -178,7 +178,7 @@ jobs:
       # summary instead of throwing, and still exits non-zero for them.
       - name: Publish the counts on the run page
         if: always()
-        working-directory: pmis/tools/quality
+        working-directory: sham/tools/quality
         run: npm run summary >> "$GITHUB_STEP_SUMMARY"
 
       # Guarantee the artifact below always has a summary file to upload,
@@ -187,13 +187,13 @@ jobs:
       - name: Ensure the quality reports summary exists
         if: always()
         run: |
-          mkdir -p pmis/tools/quality/quality-reports
-          if [ ! -s pmis/tools/quality/quality-reports/summary.md ]; then
+          mkdir -p sham/tools/quality/quality-reports
+          if [ ! -s sham/tools/quality/quality-reports/summary.md ]; then
             printf '%s\n' \
               '## Code quality tools (shrink-only ratchet gate)' \
               '' \
               'Summary was not generated: an earlier step failed before the quality reports were produced. See the failed step above for the cause.' \
-              > pmis/tools/quality/quality-reports/summary.md
+              > sham/tools/quality/quality-reports/summary.md
           fi
 
       - name: Upload the full reports
@@ -201,7 +201,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: code-quality-reports
-          path: pmis/tools/quality/quality-reports/
+          path: sham/tools/quality/quality-reports/
           if-no-files-found: error
           retention-days: 30
 
@@ -262,32 +262,32 @@ jobs:
           image="$pulled"
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
             "$image" \
-            validate -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl
+            validate -workspace /usr/local/structurizr/sham/docs/architecture/c4/workspace.dsl
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
             "$image" \
-            export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
+            export -workspace /usr/local/structurizr/sham/docs/architecture/c4/workspace.dsl \
             -format mermaid -output /usr/local/structurizr/structurizr-c4-reports
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
             "$image" \
-            export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
+            export -workspace /usr/local/structurizr/sham/docs/architecture/c4/workspace.dsl \
             -format json -output /usr/local/structurizr/structurizr-c4-reports
           test -n "$(ls -A structurizr-c4-reports)"
 
       # The generated diagram files are committed in docs
-      # (pmis/docs/architecture/c4/diagrams/, ARCHPLAN-20261214-08), not
+      # (sham/docs/architecture/c4/diagrams/, ARCHPLAN-20261214-08), not
       # only in the run artifact: a model change that does not regenerate
       # them in the same pull request fails here instead of leaving stale
       # diagrams in the repository.
       - name: Committed diagram exports in docs match the model
         run: |
-          if ! diff -r pmis/docs/architecture/c4/diagrams structurizr-c4-reports; then
-            echo "::error::pmis/docs/architecture/c4/diagrams is stale: regenerate the Mermaid/JSON exports from workspace.dsl in this pull request (see pmis/docs/architecture/c4/README.md)"
+          if ! diff -r sham/docs/architecture/c4/diagrams structurizr-c4-reports; then
+            echo "::error::sham/docs/architecture/c4/diagrams is stale: regenerate the Mermaid/JSON exports from workspace.dsl in this pull request (see sham/docs/architecture/c4/README.md)"
             exit 1
           fi
           echo "Committed C4 diagram exports match the fresh export."
 
       - name: Drift check against the recorded inventory
-        working-directory: pmis/tools/quality
+        working-directory: sham/tools/quality
         run: npm run check:c4
 
       - name: Upload the C4 exports
@@ -392,8 +392,8 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: |
-            pmis/apps/api/package-lock.json
-            pmis/apps/web/package-lock.json
+            sham/apps/api/package-lock.json
+            sham/apps/web/package-lock.json
 
       # Real coverage for SonarQube (was structural 0.0 with no lcov wired):
       # run the actual API suite on PostgreSQL 16 and the web unit suite with
@@ -413,7 +413,7 @@ jobs:
           SQL
 
       - name: API tests with lcov coverage
-        working-directory: pmis/apps/api
+        working-directory: sham/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
@@ -425,7 +425,7 @@ jobs:
           test -s coverage/lcov.info
 
       - name: Web unit tests with lcov coverage
-        working-directory: pmis/apps/web
+        working-directory: sham/apps/web
         run: |
           npm ci --no-audit --no-fund
           vitest_version="$(node -p "require('./node_modules/vitest/package.json').version")"
@@ -440,10 +440,10 @@ jobs:
       # after the lcov files exist; coverage paths stay in place.
       - name: Remove installed dependency trees before scanning
         run: |
-          test -s pmis/apps/api/coverage/lcov.info
-          test -s pmis/apps/web/coverage/lcov.info
-          wc -l pmis/apps/api/coverage/lcov.info pmis/apps/web/coverage/lcov.info
-          rm -rf pmis/apps/api/node_modules pmis/apps/web/node_modules
+          test -s sham/apps/api/coverage/lcov.info
+          test -s sham/apps/web/coverage/lcov.info
+          wc -l sham/apps/api/coverage/lcov.info sham/apps/web/coverage/lcov.info
+          rm -rf sham/apps/api/node_modules sham/apps/web/node_modules
 
       - name: Scan with SonarScanner
         run: |
@@ -513,7 +513,7 @@ jobs:
       # at the recorded 0 baseline, duplication density not above baseline,
       # and coverage a real measured value above 0 (lcov wired above).
       - name: SonarQube ratchet gate
-        run: node pmis/tools/quality/check-ratchet.mjs --sonar sonar-reports
+        run: node sham/tools/quality/check-ratchet.mjs --sonar sonar-reports
 
       # Measures (with the coverage value), the full issue export, and the
       # lcov files the coverage was measured from, so coverage > 0 is
@@ -525,8 +525,8 @@ jobs:
           name: sonarqube-reports
           path: |
             sonar-reports/
-            pmis/apps/api/coverage/lcov.info
-            pmis/apps/web/coverage/lcov.info
+            sham/apps/api/coverage/lcov.info
+            sham/apps/web/coverage/lcov.info
           if-no-files-found: warn
           retention-days: 30
 

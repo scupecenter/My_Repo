@@ -10,7 +10,7 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /pmis/apps/api
+    directory: /sham/apps/api
     schedule:
       interval: weekly
     cooldown:
@@ -31,7 +31,7 @@ updates:
       - dependency-name: typescript
         versions: ['>=6']
   - package-ecosystem: npm
-    directory: /pmis/apps/web
+    directory: /sham/apps/web
     schedule:
       interval: weekly
     cooldown:
@@ -61,7 +61,7 @@ updates:
       - dependency-name: typescript
         versions: ['>=6']
   - package-ecosystem: npm
-    directory: /pmis/apps/connectmobile
+    directory: /sham/apps/connectmobile
     schedule:
       interval: weekly
     cooldown:
@@ -73,7 +73,7 @@ updates:
         patterns: ['*']
         update-types: ['patch', 'minor']
   - package-ecosystem: npm
-    directory: /pmis/design/forms
+    directory: /sham/design/forms
     schedule:
       interval: weekly
     cooldown:
@@ -85,7 +85,7 @@ updates:
         patterns: ['*']
         update-types: ['patch', 'minor']
   - package-ecosystem: npm
-    directory: /pmis/packages/contracts
+    directory: /sham/packages/contracts
     schedule:
       interval: weekly
     cooldown:
@@ -97,7 +97,7 @@ updates:
         patterns: ['*']
         update-types: ['patch', 'minor']
   - package-ecosystem: npm
-    directory: /pmis/tools/depgraph
+    directory: /sham/tools/depgraph
     schedule:
       interval: weekly
     cooldown:
@@ -109,7 +109,7 @@ updates:
         patterns: ['*']
         update-types: ['patch', 'minor']
   - package-ecosystem: npm
-    directory: /pmis/tools/quality
+    directory: /sham/tools/quality
     schedule:
       interval: weekly
     cooldown:
@@ -129,7 +129,7 @@ updates:
     open-pull-requests-limit: 5
     labels: [dependencies]
   - package-ecosystem: docker
-    directory: /pmis/infra/docker
+    directory: /sham/infra/docker
     schedule:
       interval: weekly
     cooldown:

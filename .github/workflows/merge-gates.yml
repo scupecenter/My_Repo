@@ -45,9 +45,9 @@ jobs:
         with:
           node-version: '24'
       - name: Merge-gate and branch-protection unit tests
-        run: node --test pmis/tools/checks/merge-gates.test.mjs pmis/tools/checks/branch-protection.test.mjs
+        run: node --test sham/tools/checks/merge-gates.test.mjs sham/tools/checks/branch-protection.test.mjs
       - name: Migration reservations and collisions (one number, one owner)
-        run: node pmis/tools/checks/check-migration-reservations.mjs
+        run: node sham/tools/checks/check-migration-reservations.mjs
       # Blocking, against live main: a number this carrier claims that main
       # or main's registry already holds for another migration fails here,
       # so the losing claimant renumbers instead of merging over the winner.
@@ -55,27 +55,27 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node pmis/tools/checks/merge-gates.mjs collisions-live --pr ${{ github.event.pull_request.number }}
+        run: node sham/tools/checks/merge-gates.mjs collisions-live --pr ${{ github.event.pull_request.number }}
       - name: Database security (grants, DEFINER caller checks)
-        working-directory: pmis
+        working-directory: sham
         run: |
           node tools/checks/check-db-grants.mjs
           node --test tools/checks/check-db-grants.test.mjs
       - name: Generated architecture files match their source (drift blocks)
-        run: node pmis/tools/quality/architecture/generate-diagrams.mjs --check
+        run: node sham/tools/quality/architecture/generate-diagrams.mjs --check
       - name: Ancestor chain has green exact-head CI (no building on unchecked work)
         if: github.event_name == 'pull_request'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node pmis/tools/checks/merge-gates.mjs ancestors-live --pr ${{ github.event.pull_request.number }}
+        run: node sham/tools/checks/merge-gates.mjs ancestors-live --pr ${{ github.event.pull_request.number }}
       - name: Hot/generated files in this carrier (regenerated at merge, never hand-merged)
         if: github.event_name == 'pull_request'
         run: |
           files=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" 2>/dev/null || git diff --name-only HEAD^1 HEAD)
           echo "$files" | while IFS= read -r f; do
             case "$f" in
-              pmis/HANDOVER.md|pmis/apps/web/src/i18n/ar.json|pmis/apps/web/src/i18n/en.json|pmis/contracts/openapi.yaml|pmis/apps/api/prisma/schema.prisma|pmis/apps/web/src/api/schema.d.ts|pmis/docs/reference/migration-reservations.md|pmis/docs/architecture/full-system.md|pmis/docs/architecture/merged-system.md|pmis/docs/reference/relations-map.md|ARCHITECTURE.md)
-                echo "::warning file=$f::hot/generated file - it is regenerated from its single source at merge time (pmis/tools/checks/merge-gates.mjs HOT_FILES); keep only the source change in this carrier" ;;
+              sham/HANDOVER.md|sham/apps/web/src/i18n/ar.json|sham/apps/web/src/i18n/en.json|sham/contracts/openapi.yaml|sham/apps/api/prisma/schema.prisma|sham/apps/web/src/api/schema.d.ts|sham/docs/reference/migration-reservations.md|sham/docs/architecture/full-system.md|sham/docs/architecture/merged-system.md|sham/docs/reference/relations-map.md|ARCHITECTURE.md)
+                echo "::warning file=$f::hot/generated file - it is regenerated from its single source at merge time (sham/tools/checks/merge-gates.mjs HOT_FILES); keep only the source change in this carrier" ;;
             esac
           done
       # Report only until the merge owner applies it: protection can only be
@@ -88,8 +88,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          node pmis/tools/checks/branch-protection.mjs --check || true
-          node pmis/tools/checks/branch-protection.mjs --measure || true
+          node sham/tools/checks/branch-protection.mjs --check || true
+          node sham/tools/checks/branch-protection.mjs --measure || true
 
   wave-plan:
     name: Merge wave plan (ancestors first, ready first, rename last)
@@ -106,7 +106,7 @@ jobs:
       - name: Plan merge waves from live carriers
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node pmis/tools/checks/merge-gates.mjs waves-live --size 25 | tee wave-plan.txt
+        run: node sham/tools/checks/merge-gates.mjs waves-live --size 25 | tee wave-plan.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: merge-wave-plan

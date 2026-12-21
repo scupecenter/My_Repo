@@ -1,0 +1,2 @@
+# Placeholder: replace at packaging with the vendor Ed25519 public key
+# (node sham/tools/install/code-integrity.mjs keygen). The private key never ships.

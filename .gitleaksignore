@@ -4,17 +4,17 @@ f1a8650db2355959ad0f615c4a494ee2e1027bcd:pmis/apps/web/src/mocks/handlers.settin
 652b2c719595c30a42375d58479248e4bca6a3ba:pmis/tools/capacity-sizer/index.html:generic-api-key:382
 # L-6: the API test files hold synthetic keys and passwords for throwaway test databases. Each finding is listed here by fingerprint,
 # so the path exclusion in .gitleaks.toml can be dropped and a new secret in a test file is caught. Working-tree scan (path:rule:line):
-pmis/apps/api/test/calc-admin.test.ts:generic-api-key:344
-pmis/apps/api/test/calc-admin.test.ts:generic-api-key:349
-pmis/apps/api/test/documents-unit.test.ts:generic-api-key:196
-pmis/apps/api/test/helpers.ts:generic-api-key:19
-pmis/apps/api/test/inbound-integrations.test.ts:generic-api-key:56
-pmis/apps/api/test/log-hygiene.test.ts:generic-api-key:81
-pmis/apps/api/test/session-context.test.ts:generic-api-key:70
-pmis/apps/api/test/session-context.test.ts:generic-api-key:85
-pmis/apps/api/test/user-invitations.test.ts:generic-api-key:141
-pmis/apps/api/test/users.test.ts:generic-api-key:183
-pmis/apps/api/test/users.test.ts:generic-api-key:186
+sham/apps/api/test/calc-admin.test.ts:generic-api-key:344
+sham/apps/api/test/calc-admin.test.ts:generic-api-key:349
+sham/apps/api/test/documents-unit.test.ts:generic-api-key:196
+sham/apps/api/test/helpers.ts:generic-api-key:19
+sham/apps/api/test/inbound-integrations.test.ts:generic-api-key:56
+sham/apps/api/test/log-hygiene.test.ts:generic-api-key:81
+sham/apps/api/test/session-context.test.ts:generic-api-key:70
+sham/apps/api/test/session-context.test.ts:generic-api-key:85
+sham/apps/api/test/user-invitations.test.ts:generic-api-key:141
+sham/apps/api/test/users.test.ts:generic-api-key:183
+sham/apps/api/test/users.test.ts:generic-api-key:186
 # Git history scan (commit:path:rule:line):
 119733382222067ba68d04ffbc86a91bb85aaa9c:pmis/apps/api/test/calc-admin.test.ts:generic-api-key:339
 119733382222067ba68d04ffbc86a91bb85aaa9c:pmis/apps/api/test/calc-admin.test.ts:generic-api-key:344
@@ -36,7 +36,7 @@ f7cd16d61af842c726abe34aaa5f75cbd8adecf1:pmis/apps/api/test/documents-unit.test.
 # (generic-api-key on a feature key name), commit bea2004 on
 # agent/pmo-bundle-j4-features (PR #3915). Not a credential.
 bea2004136545ebc6788241a35f49c90ae3cb596:pmis/apps/web/src/mocks/handlers.settings.ts:generic-api-key:823
-pmis/apps/web/src/mocks/handlers.settings.ts:generic-api-key:823
+sham/apps/web/src/mocks/handlers.settings.ts:generic-api-key:823
 
 # PMO J-2 (#3916): a comment in migration 9676 named the approval engine state in a key=value
 # shape that generic-api-key flags; the comment is rephrased at head, these fingerprints cover
@@ -50,28 +50,28 @@ fffa2b19c28d193363032a2ed548cf5c170a6841:pmis/db/sql/9676_pmo_approval_areas.sql
 
 # PMO J-2 (#3916): settings key names (plc22.creation, plc28.foundation, plc15.surfaces)
 # in key=/p_key= shape flag generic-api-key. They are setting identifiers, not credentials.
-pmis/apps/api/prisma/migrations/12075_plc_surfaces15_persisted/migration.sql:generic-api-key:413
-pmis/apps/api/prisma/migrations/12075_plc_surfaces15_persisted/migration.sql:generic-api-key:414
-pmis/apps/api/prisma/migrations/12080_plc_foundation28_persisted/migration.sql:generic-api-key:426
-pmis/apps/api/prisma/migrations/12080_plc_foundation28_persisted/migration.sql:generic-api-key:427
-pmis/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:181
-pmis/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:208
-pmis/apps/api/src/pmo-path/plc-creation22/creation22.service.ts:generic-api-key:19
-pmis/apps/api/src/pmo-path/plc-creation22/persisted.ts:generic-api-key:73
-pmis/apps/api/src/pmo-path/plc-foundation28/foundation28.service.ts:generic-api-key:9
-pmis/apps/api/src/pmo-path/plc-surfaces15/surfaces15.service.ts:generic-api-key:8
-pmis/db/sql/12075_plc_surfaces15_persisted.sql:generic-api-key:413
-pmis/db/sql/12075_plc_surfaces15_persisted.sql:generic-api-key:414
-pmis/db/sql/12080_plc_foundation28_persisted.sql:generic-api-key:426
-pmis/db/sql/12080_plc_foundation28_persisted.sql:generic-api-key:427
-pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:181
-pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:208
-pmis/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:512
-pmis/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:513
-pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:512
-pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:513
-pmis/apps/api/prisma/migrations/12083_plc_initiation_steering/migration.sql:generic-api-key:566
-pmis/db/sql/12083_plc_initiation_steering.sql:generic-api-key:566
+sham/apps/api/prisma/migrations/12075_plc_surfaces15_persisted/migration.sql:generic-api-key:413
+sham/apps/api/prisma/migrations/12075_plc_surfaces15_persisted/migration.sql:generic-api-key:414
+sham/apps/api/prisma/migrations/12080_plc_foundation28_persisted/migration.sql:generic-api-key:426
+sham/apps/api/prisma/migrations/12080_plc_foundation28_persisted/migration.sql:generic-api-key:427
+sham/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:181
+sham/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:208
+sham/apps/api/src/pmo-path/plc-creation22/creation22.service.ts:generic-api-key:19
+sham/apps/api/src/pmo-path/plc-creation22/persisted.ts:generic-api-key:73
+sham/apps/api/src/pmo-path/plc-foundation28/foundation28.service.ts:generic-api-key:9
+sham/apps/api/src/pmo-path/plc-surfaces15/surfaces15.service.ts:generic-api-key:8
+sham/db/sql/12075_plc_surfaces15_persisted.sql:generic-api-key:413
+sham/db/sql/12075_plc_surfaces15_persisted.sql:generic-api-key:414
+sham/db/sql/12080_plc_foundation28_persisted.sql:generic-api-key:426
+sham/db/sql/12080_plc_foundation28_persisted.sql:generic-api-key:427
+sham/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:181
+sham/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:208
+sham/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:512
+sham/apps/api/prisma/migrations/12082_plc_creation22_persisted/migration.sql:generic-api-key:513
+sham/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:512
+sham/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:513
+sham/apps/api/prisma/migrations/12083_plc_initiation_steering/migration.sql:generic-api-key:566
+sham/db/sql/12083_plc_initiation_steering.sql:generic-api-key:566
 
 # Git history scan (commit:path:rule:line) for the same settings key names:
 9db506a3e47fe829506e2cb467733b64597b350e:pmis/apps/api/prisma/migrations/12075_plc_surfaces15_persisted/migration.sql:generic-api-key:407
@@ -107,13 +107,13 @@ c52a8eb85a194059d947434726335bf0cbba6c5a:.github/semgrep/p-default.yml:private-k
 # #4060 union: verified false positives by fingerprint only — a settings key name in the
 # 9990 migration and its mirror, entries of the common-password deny list, the PMO14
 # settings key name, and a spec sentence. None is credential material.
-pmis/apps/api/prisma/migrations/99901_test2_transport_activation_pmo14/migration.sql:generic-api-key:80
-pmis/db/sql/99901_test2_transport_activation_pmo14.sql:generic-api-key:80
-pmis/apps/api/src/auth/common-passwords.ts:generic-api-key:222
-pmis/apps/api/src/auth/common-passwords.ts:generic-api-key:265
-pmis/apps/api/src/auth/common-passwords.ts:generic-api-key:391
-pmis/apps/api/src/pmo14/pmo14.service.ts:generic-api-key:8
-pmis/docs/specs/project-initiation.md:generic-api-key:157
+sham/apps/api/prisma/migrations/99901_test2_transport_activation_pmo14/migration.sql:generic-api-key:80
+sham/db/sql/99901_test2_transport_activation_pmo14.sql:generic-api-key:80
+sham/apps/api/src/auth/common-passwords.ts:generic-api-key:222
+sham/apps/api/src/auth/common-passwords.ts:generic-api-key:265
+sham/apps/api/src/auth/common-passwords.ts:generic-api-key:391
+sham/apps/api/src/pmo14/pmo14.service.ts:generic-api-key:8
+sham/docs/specs/project-initiation.md:generic-api-key:157
 # History-scan fingerprints for the same #4060 false positives at their introducing commits:
 f782fa6f79bc85d89a4394fa0f285bd83e31150b:pmis/apps/api/prisma/migrations/9990_test2_transport_activation_pmo14/migration.sql:generic-api-key:78
 f782fa6f79bc85d89a4394fa0f285bd83e31150b:pmis/apps/api/prisma/migrations/9990_test2_transport_activation_pmo14/migration.sql:generic-api-key:80

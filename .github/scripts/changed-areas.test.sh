@@ -17,20 +17,20 @@ check() { # name expected-api expected-web files...
     echo "ok $name (api=$api web=$web)"
   fi
 }
-check web-only        false true  pmis/apps/web/src/App.tsx
-check web-and-docs    false true  pmis/apps/web/src/App.tsx pmis/docs/guide.md
-check docs-only       false false pmis/docs/guide.md
-check docs-ops        true  false pmis/docs/ops/runbook.md
-check api-src         true  true  pmis/apps/api/src/app.module.ts
-check api-test-only   true  false pmis/apps/api/test/app.e2e-spec.ts
-check db-only         true  false pmis/db/sql/0001_init.sql
-check infra-only      true  false pmis/infra/docker/Dockerfile.api
-check contract        true  true  pmis/contracts/openapi.yaml
-check contracts-pkg   true  true  pmis/packages/contracts/src/index.ts
-check connectmobile   true  true  pmis/apps/connectmobile/src/index.ts
+check web-only        false true  sham/apps/web/src/App.tsx
+check web-and-docs    false true  sham/apps/web/src/App.tsx sham/docs/guide.md
+check docs-only       false false sham/docs/guide.md
+check docs-ops        true  false sham/docs/ops/runbook.md
+check api-src         true  true  sham/apps/api/src/app.module.ts
+check api-test-only   true  false sham/apps/api/test/app.e2e-spec.ts
+check db-only         true  false sham/db/sql/0001_init.sql
+check infra-only      true  false sham/infra/docker/Dockerfile.api
+check contract        true  true  sham/contracts/openapi.yaml
+check contracts-pkg   true  true  sham/packages/contracts/src/index.ts
+check connectmobile   true  true  sham/apps/connectmobile/src/index.ts
 check workflow        true  true  .github/workflows/ci.yml
 check root-file       true  true  README.md
-check mixed-web-db    true  true  pmis/apps/web/src/App.tsx pmis/db/sql/0001_init.sql
+check mixed-web-db    true  true  sham/apps/web/src/App.tsx sham/db/sql/0001_init.sql
 check unknown         true  true  some/new/area/file.txt
 # Empty input (no diff could be read) must fail open to both jobs.
 out="$(printf '' | bash "$here/changed-areas.sh")"
