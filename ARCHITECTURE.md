@@ -59,7 +59,7 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API modules under `pmis/apps/api/src` are grouped below by area.
+The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 130 tracked module folders.
 
 | Group | Modules |
 |---|---|
@@ -70,6 +70,10 @@ The API modules under `pmis/apps/api/src` are grouped below by area.
 | Work and collaboration | `daily-plan`, `follow`, `status-updates`, `messages`, `announcements`, `notifications`, `push`, `mail` |
 | Dashboards and insight | `dashboard`, `insights`, `me` |
 | Platform | `settings`, `logs`, `jobs`, `ops`, `config`, `db`, `common` |
+| PMO and governance | `pmo`, `pmo-allocation`, `pmo-baseline`, `pmo-benefits`, `pmo-demand`, `pmo-exports`, `pmo-features`, `pmo-foundation`, `pmo-governance`, `pmo-integration`, `pmo-path`, `pmo-predictive`, `pmo-reports`, `pmo-risk`, `pmo-wbs`, `pmo-wbs21`, `pmo14`, `approvals`, `approvals-engine`, `portfolio-insight`, `portfolios`, `steering-committee` |
+| Engines and shared surfaces | `engines`, `engines-hub`, `template-engine`, `entity-locks`, `excel`, `pdf`, `gis`, `maps`, `weather`, `health` |
+| AI, Ask and Connect | `ai`, `ai-design48`, `ai-governance52`, `ai-qal22`, `ask`, `connect-advanced`, `connect-ask`, `connect-mobile`, `integrations`, `imports` |
+| Operations and insight | `acceptance`, `advanced-ops`, `attendance`, `automation-ops`, `bi`, `board-pack`, `capacity`, `comments`, `contract-lifecycle`, `field-forms`, `file-limits`, `intake`, `knowledge`, `knowledge-base`, `labels`, `mailbox`, `meeting-carry`, `meetings`, `perf`, `platform`, `record-templates`, `relations`, `reports`, `rollout-plan`, `sales-readiness`, `schedules`, `time`, `voice`, `wiki` |
 
 Each module has its endpoints in the contract, its tests in `pmis/apps/api/test` and, where it has a screen, its page in `pmis/apps/web/src/pages`.
 
@@ -119,17 +123,17 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1026, "mirrors": 1026, "models": 238, "enums": 35, "paths": 2022, "operations": 2539, "apiDirs": 130, "webPages": 455, "apiTests": 833, "webTests": 697} -->
+<!-- architecture-snapshot: {"migrations": 1028, "mirrors": 1028, "models": 238, "enums": 35, "paths": 2187, "operations": 2738, "apiDirs": 130, "webPages": 456, "apiTests": 836, "webTests": 703} -->
 | Fact | Value on 2026-12-20 | Recount |
 |---|---|---|
-| Prisma migrations | 1026 folders, highest `99991` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1026 files, highest `99991` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1028 folders, highest `99992` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1028 files, highest `99992` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 238 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2022 and 2539 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API paths and operations | 2187 and 2738 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 130 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 455 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 833 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 697 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| Web pages | 456 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 836 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 703 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);

@@ -24,7 +24,7 @@
  *     [--vitals apps/web/test-results/perf-vitals.json] \
  *     [--out perf-report.md] [--json-out perf-report.json]
  */
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
@@ -58,22 +58,45 @@ export function activeExemption(config, metric, profile, route, today = new Date
 export function measureBundle(dir) {
   const files = [];
   const walk = (d) => {
-    for (const name of readdirSync(d)) {
-      const p = join(d, name);
-      if (statSync(p).isDirectory()) walk(p);
-      else {
-        const buf = readFileSync(p);
-        files.push({ path: relative(dir, p), bytes: buf.length, gzipBytes: gzipSync(buf).length });
+    for (const entry of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, entry.name);
+      if (entry.isDirectory()) walk(p);
+      else if (entry.isFile()) {
+        // One descriptor: fstat and read the same open file, never stat-then-read by path.
+        const fd = openSync(p, 'r');
+        try {
+          if (!fstatSync(fd).isFile()) continue;
+          const buf = readFileSync(fd);
+          files.push({ path: relative(dir, p), bytes: buf.length, gzipBytes: gzipSync(buf).length });
+        } finally {
+          closeSync(fd);
+        }
       }
     }
   };
   walk(dir);
   files.sort((a, b) => b.gzipBytes - a.gzipBytes);
+  // SKILLS-FIX-20261218-18: the entry chunk and the two locale catalogue
+  // chunks are named explicitly, so a build measurement proves the entry
+  // size on /login and that ar/en ship as their own lazy chunks (neither
+  // catalogue inside the entry), instead of leaving both to the largest-15
+  // list where a locale chunk could hide below the cut.
+  const named = (re) => files.filter((f) => re.test(f.path.split('/').pop()));
+  const sum = (xs) => ({
+    files: xs.map((f) => f.path),
+    bytes: xs.reduce((n, f) => n + f.bytes, 0),
+    gzipBytes: xs.reduce((n, f) => n + f.gzipBytes, 0),
+  });
   return {
     fileCount: files.length,
     totalBytes: files.reduce((n, f) => n + f.bytes, 0),
     totalGzipBytes: files.reduce((n, f) => n + f.gzipBytes, 0),
     largest: files.slice(0, 15),
+    namedChunks: {
+      entry: sum(named(/^index-[^/]+\.js$/)),
+      ar: sum(named(/^ar-[^/]+\.js$/)),
+      en: sum(named(/^en-[^/]+\.js$/)),
+    },
   };
 }
 
@@ -150,6 +173,14 @@ export function renderReport(config, bundle, bundleEval, vitalsRows) {
     lines.push('| Asset | Raw | Gzip |', '|---|---|---|');
     for (const f of bundle.largest) lines.push(`| ${f.path} | ${kb(f.bytes)} | ${kb(f.gzipBytes)} |`);
     lines.push('');
+    if (bundle.namedChunks) {
+      lines.push('Named chunks (entry on first paint; ar/en lazy locale catalogues):', '');
+      lines.push('| Chunk | Files | Raw | Gzip |', '|---|---|---|---|');
+      for (const [name, c] of Object.entries(bundle.namedChunks)) {
+        lines.push(`| ${name} | ${c.files.join(', ') || 'MISSING'} | ${kb(c.bytes)} | ${kb(c.gzipBytes)} |`);
+      }
+      lines.push('');
+    }
   }
   if (vitalsRows.length > 0) {
     const b = config.vitalsBudgets;
@@ -192,6 +223,11 @@ export function main() {
   const bundle = bundleDir && existsSync(bundleDir) ? measureBundle(bundleDir) : null;
   if (bundleDir && !bundle) console.log(`::warning::bundle directory not found: ${bundleDir} (skipped)`);
   const bundleEval = bundle ? evaluateBundle(config, bundle) : { violations: [] };
+  if (bundle?.namedChunks) {
+    for (const [name, c] of Object.entries(bundle.namedChunks)) {
+      if (c.files.length === 0) console.log(`::warning::perf bundle: named chunk missing: ${name} (entry/ar/en must ship as separate chunks)`);
+    }
+  }
 
   let runs = [];
   if (vitalsPath && existsSync(vitalsPath)) runs = JSON.parse(readFileSync(vitalsPath, 'utf8'));

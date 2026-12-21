@@ -222,6 +222,7 @@ p = u.urlsplit(sys.stdin.read().strip()); print(p.port or 5432, p.path.lstrip("/
   fi
   PREV_LOG_HMAC_KEY=$(sed -n 's/^LOG_HMAC_KEY=//p' "$SYSTEM_ENV_FILE")
   PREV_TOTP_ENC_KEY=$(sed -n 's/^TOTP_ENC_KEY=//p' "$SYSTEM_ENV_FILE")
+  PREV_INTEGRATION_ENC_KEY=$(sed -n 's/^INTEGRATION_ENC_KEY=//p' "$SYSTEM_ENV_FILE")
   PREV_PMIS_CONTEXT_KEY=$(sed -n 's/^PMIS_CONTEXT_KEY=//p' "$SYSTEM_ENV_FILE")
   PREV_FILE_ENC_KEY=$(sed -n 's/^FILE_ENC_KEY=//p' "$SYSTEM_ENV_FILE")
   PREV_API_PORT=${PREV_API_PORT:-$(sed -n 's/^PORT=//p' "$SYSTEM_ENV_FILE")}
@@ -566,7 +567,7 @@ say "Building the API"
 id -u "$SERVICE_USER" >/dev/null 2>&1 || useradd --system --home-dir $SYSTEM_OPT_DIR --shell /usr/sbin/nologin "$SERVICE_USER"
 cd "$API_SRC"
 npm ci --no-audit --no-fund
-npx prisma generate >/dev/null
+npx --no-install prisma generate >/dev/null
 npm run build
 # 2026-11-10 (owner report): with a strict root umask (077) "install -d" made $SYSTEM_STATE_DIR 0700 root, so the API (the service user) could not
 # reach the document store below it (EACCES on mkdir). A service folder is created with umask 022, its own parent of the GSDN Workspace data root is
@@ -667,6 +668,10 @@ DB_URL_PW=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.s
 LOG_HMAC_KEY=${PREV_LOG_HMAC_KEY:-$(openssl rand -hex 32)}
 # Two-factor secrets are encrypted with this key (32 bytes). An update keeps the existing one and creates it for an installation that lacks it. Never regenerate a key that is in use: every enrolled user would have to enrol again.
 TOTP_ENC_KEY=${PREV_TOTP_ENC_KEY:-$(openssl rand -hex 32)}
+# External-integration secrets (SCIM/esign/ERP/Jira/release/teams) have their own key, never the TOTP key (TEST2-09).
+# Kept on update; an installation that lacks it gets a fresh one here and still reads its older rows through the
+# service fallback (derived key, then the pre-fix TOTP key), while every new save uses this dedicated key.
+INTEGRATION_ENC_KEY=${PREV_INTEGRATION_ENC_KEY:-$(openssl rand -hex 32)}
 # Stored files are encrypted with this key (32 bytes, ADR 0008 amendment). Kept on update; never regenerate a key in use (the stored files
 # could not be read). Settings of the optional steps (virus scan, key id, old keys) and the template upload limits are kept
 # from the previous file as they are.
@@ -705,6 +710,7 @@ COOKIE_SECURE=true
 DATABASE_URL=postgresql://sham_app:$DB_URL_PW@127.0.0.1:$DB_PORT/$DB_NAME
 LOG_HMAC_KEY=$LOG_HMAC_KEY
 TOTP_ENC_KEY=$TOTP_ENC_KEY
+INTEGRATION_ENC_KEY=$INTEGRATION_ENC_KEY
 FILE_ENC_KEY=$FILE_ENC_KEY
 PMIS_CONTEXT_KEY=$PMIS_CONTEXT_KEY
 $KEEP_LINES
@@ -958,6 +964,7 @@ data and every user signs up for two-factor again. The values are in $SYSTEM_ENV
   - FILE_ENC_KEY        encrypts the uploaded documents (keep FILE_ENC_KEY_ID and FILE_ENC_OLD_KEYS with it)
   - LOG_HMAC_KEY        masks identifiers in the security log
   - TOTP_ENC_KEY        encrypts the two-factor secrets
+  - INTEGRATION_ENC_KEY encrypts the external-integration secrets
   - PMIS_CONTEXT_KEY    signs each database session
 When install-db-backup.sh ran, also copy the backup cipher keys in /etc/pgbackrest/conf.d/secret.conf; a backup
 cannot be read without them.

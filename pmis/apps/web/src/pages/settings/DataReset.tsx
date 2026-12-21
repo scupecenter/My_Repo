@@ -323,6 +323,7 @@ function PlanTable({ rows, title, col, testid }: { rows: DataResetPlanTable[]; t
     <div className="overflow-x-auto">
       {title && <h4 className="mb-1 text-sm font-semibold">{title}</h4>}
       <table className="w-full text-sm" data-testid={testid}>
+        <caption className="sr-only">{t('dr.run_title')}</caption>
         <thead className="text-mute"><tr><th className="p-1 text-start">{t('dr.col_table')}</th><th className="p-1 text-end">{t('dr.col_rows')}</th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.table} className="border-t border-line" data-testid={`dr-row-${r.table}`}><td className="mono p-1 text-xs" dir="ltr">{r.table}</td><td className="p-1 text-end">{col(r)}</td></tr>)}</tbody>
       </table>

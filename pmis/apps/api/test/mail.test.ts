@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig, type MailConfig } from '../src/config/config';
 import { MailService } from '../src/mail/mail.service';
 import { SmtpError, buildMessage, encodeHeader, smtpSend } from '../src/mail/smtp';
+import { smtpFromTransport, vapidFromTransport } from '../src/db/transport-settings';
 import { FakeSmtp } from './fake-smtp';
 import { TEST_CONTEXT_KEY } from './global-setup';
 import { API, TEST_FILE_ENC_KEY, TEST_TOTP_ENC_KEY, adminApi, loggedIn, makeUser, startApp, type Api } from './helpers';
@@ -618,3 +619,18 @@ describe('email templates (12418)', () => {
     expect(nBack.status).toBe(200);
   });
 });
+
+describe('stored transport activation mappers (TEST2 P01, fail-closed: null stays off, no environment fallback)', () => {
+  it('a complete enabled SMTP row becomes the sender config; incomplete stays null (channel off)', () => {
+    const cfg = smtpFromTransport({ enabled: true, secret: 'pw', config: { host: 'mail.example.ly', port: 587, tls: 'starttls', from: 'pmis@example.ly', username: 'relay' } });
+    expect(cfg).toMatchObject({ enabled: true, host: 'mail.example.ly', port: 587, tls: 'starttls', fromAddress: 'pmis@example.ly', user: 'relay', pass: 'pw' });
+    expect(smtpFromTransport({ enabled: true, secret: null, config: { host: 'h', port: 587, tls: 'starttls', from: 'a@b.ly', username: 'relay' } })).toBeNull();
+    expect(smtpFromTransport(null)).toBeNull();
+  });
+  it('a complete enabled VAPID row becomes the push config; a missing secret stays null', () => {
+    expect(vapidFromTransport({ enabled: true, secret: 'priv', config: { public_key: 'pub', subject: 'mailto:a@b.ly' } }))
+      .toEqual({ enabled: true, publicKey: 'pub', privateKey: 'priv', subject: 'mailto:a@b.ly' });
+    expect(vapidFromTransport({ enabled: true, secret: null, config: { public_key: 'pub', subject: 'mailto:a@b.ly' } })).toBeNull();
+  });
+});
+

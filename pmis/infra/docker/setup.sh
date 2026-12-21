@@ -25,10 +25,15 @@ DB_SUPER_PASSWORD=$(openssl rand -hex 24)
 DB_APP_PASSWORD=$(openssl rand -hex 24)
 LOG_HMAC_KEY=$(openssl rand -hex 32)
 TOTP_ENC_KEY=$(openssl rand -hex 32)
+INTEGRATION_ENC_KEY=$(openssl rand -hex 32)
 FILE_ENC_KEY=$(openssl rand -hex 32)
 FILE_ENC_KEY_ID=k1
 SHAM_CONTEXT_KEY=$(openssl rand -hex 32)
-# Outbound mail (SMTP) and Web Push (VAPID) are activated in Settings only; virus scan is off until a scanner is added.
-MALWARE_SCAN=off
+# Outbound mail (SMTP) and Web Push (VAPID) are activated in Settings only. Virus scan is ON by default
+# (clamav service in docker-compose.yml, fail_closed like the Ubuntu installer; Strix 2026-12-18).
+MALWARE_SCAN=clamd
+CLAMD_HOST=clamav
+CLAMD_PORT=3310
+SCAN_FAILURE=fail_closed
 EOT
 echo "Wrote $ENV_FILE. Next: ADMIN_NAME=... ADMIN_EMAIL=... ADMIN_PASSWORD=... docker compose -f $HERE/docker-compose.yml up -d --build"

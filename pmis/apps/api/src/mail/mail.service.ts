@@ -15,7 +15,7 @@ import { gated } from '../jobs/job-gate';
 import { SmtpError, smtpSend } from './smtp';
 import type { UserMailPort } from '../common/user-mail.port';
 import { placeholderErrors, renderTemplate } from '../template-engine/template-engine';
-import { getTransport, loadTransportRuntime, saveTransport } from '../db/transport-settings';
+import { getTransport, loadTransportRuntime, saveTransport, smtpFromTransport } from '../db/transport-settings';
 import { DEFAULT_DISPLAY_NAME } from '../settings/system-identifier';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
@@ -81,27 +81,9 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
    * Settings fail closed: mail is only logged and never falls back to server-environment SMTP values.
    */
   async effectiveCfg(): Promise<MailConfig> {
-    const rt = await loadTransportRuntime(this.db, this.config, 'smtp');
-    if (!rt) { this.lastEnabled = false; return DISABLED_MAIL; }
-    const c = rt.config;
-    const host = typeof c.host === 'string' ? c.host : '';
-    const port = typeof c.port === 'number' ? c.port : 0;
-    const tls = c.tls === 'starttls' || c.tls === 'tls' || c.tls === 'none' ? c.tls : null;
-    const from = typeof c.from === 'string' ? c.from : '';
-    if (!host || !port || !tls || !from) { this.lastEnabled = false; return DISABLED_MAIL; }
-    const user = typeof c.username === 'string' && c.username !== '' ? c.username : undefined;
-    if (user && !rt.secret) { this.lastEnabled = false; return DISABLED_MAIL; }
-    // The sealed password never crosses an unencrypted connection without the admin's explicit
-    // allow_plain_auth consent in Settings: tls 'none' with a username and no consent fails closed.
-    if (user && tls === 'none' && c.allow_plain_auth !== true) { this.lastEnabled = false; return DISABLED_MAIL; }
-    this.lastEnabled = true;
-    return {
-      enabled: true, host, port, tls, user, pass: user ? (rt.secret ?? undefined) : undefined,
-      fromAddress: from, fromHeader: from, rejectUnauthorized: c.verify_certificate !== false,
-      allowPlainAuth: c.allow_plain_auth === true,
-      timeoutMs: typeof c.timeout_ms === 'number' ? c.timeout_ms : 15_000,
-      heloName: typeof c.helo_name === 'string' && c.helo_name !== '' ? c.helo_name : 'sham.localdomain',
-    };
+    const cfg = smtpFromTransport(await loadTransportRuntime(this.db, this.config, 'smtp'));
+    this.lastEnabled = cfg !== null;
+    return cfg ?? DISABLED_MAIL;
   }
 
   /** Identifies the settings a test mail was sent with (host, port, TLS mode, sender, whether it authenticates); never a secret. */

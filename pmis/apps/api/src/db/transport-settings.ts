@@ -2,7 +2,7 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { applyContext, jobContext } from '../common/context';
-import type { AppConfig } from '../config/config';
+import type { AppConfig, MailConfig, WebPushConfig } from '../config/config';
 import type { DbService } from './db.service';
 import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
@@ -93,6 +93,7 @@ export async function saveTransport(
 
 /** The switched-on settings as the runtime uses them; the secret exists only inside this process. */
 export interface TransportRuntime {
+  enabled: true;
   config: Record<string, unknown>;
   secret: string | null;
 }
@@ -119,8 +120,52 @@ export async function loadTransportRuntime(db: DbService, config: AppConfig, cha
       secret = decryptSecret(key, `notification-transport:${channel}`, j.secret_enc).toString('utf8');
     }
     const cfg = (j.config ?? {}) as Record<string, unknown>;
-    return { config: cfg, secret };
+    return { enabled: true, config: cfg, secret };
   } catch {
     return null;
   }
+}
+
+const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+/**
+ * Stored SMTP row -> the mail sender config, or null when a required field is missing
+ * (TEST2 P01 mapper, kept fail-closed here: null means the channel stays off, never an
+ * environment fallback). The sealed password never crosses an unencrypted connection
+ * without the admin's explicit allow_plain_auth consent in Settings.
+ */
+export function smtpFromTransport(rt: TransportRuntime | null): MailConfig | null {
+  if (!rt) return null;
+  const c = rt.config;
+  const host = str(c.host);
+  const from = str(c.from);
+  const port = typeof c.port === 'number' ? c.port : Number(c.port);
+  const tls = c.tls === 'tls' || c.tls === 'none' ? c.tls : c.tls === 'starttls' ? 'starttls' : null;
+  if (!host || !from || !Number.isInteger(port) || port < 1 || port > 65535 || !tls) return null;
+  const username = str(c.username);
+  if (username && !rt.secret) return null;
+  if (username && tls === 'none' && c.allow_plain_auth !== true) return null;
+  return {
+    enabled: true,
+    host,
+    port,
+    tls,
+    user: username || undefined,
+    pass: username ? (rt.secret ?? undefined) : undefined,
+    fromAddress: from,
+    fromHeader: from,
+    rejectUnauthorized: c.verify_certificate !== false,
+    allowPlainAuth: c.allow_plain_auth === true,
+    timeoutMs: typeof c.timeout_ms === 'number' ? c.timeout_ms : 15_000,
+    heloName: str(c.helo_name) || 'sham.localdomain',
+  };
+}
+
+/** Stored VAPID row -> the web-push config, or null when a required field is missing (fail-closed). */
+export function vapidFromTransport(rt: TransportRuntime | null): WebPushConfig | null {
+  if (!rt) return null;
+  const publicKey = str(rt.config.public_key);
+  const subject = str(rt.config.subject);
+  if (!publicKey || !subject || !rt.secret) return null;
+  return { enabled: true, publicKey, privateKey: rt.secret, subject };
 }

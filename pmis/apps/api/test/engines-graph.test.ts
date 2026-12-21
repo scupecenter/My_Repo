@@ -95,8 +95,14 @@ describe('documents / e-sign vocabulary', () => {
 
 describe('orchestration registry (one list gathers every engine)', () => {
   it('is complete and internally consistent: PMIS + PMO + both, links resolve, settings doors named', () => {
-    expect(ENGINE_REGISTRY.length).toBe(38);
-    expect(EXPECTED_ENGINE_COUNT).toBe(38);
+    expect(ENGINE_REGISTRY.length).toBe(47);
+    expect(EXPECTED_ENGINE_COUNT).toBe(47);
+    // TEST2-20261218-30 (P03): the nine topics the 38-row registry was blind to are present,
+    // and no row still names a merged carrier (open PRs verified live 2026-12-18).
+    for (const key of ['ai_ask', 'excel_file_protection', 'trust_signing', 'steering_committee', 'app_marketplace', 'gis_maps', 'positions_permissions', 'design_carbon', 'plc_lifecycle'])
+      expect(ENGINE_REGISTRY.some((e) => e.key === key), key).toBe(true);
+    expect(ENGINE_REGISTRY.filter((e) => e.carrier !== 'main').map((e) => e.carrier).sort())
+      .toEqual(['#1934', '#1942', '#3713', '#3898', '#3906', '#3926', '#4016', '#4050', '#4051', '#4059']);
     expect(registryErrors()).toEqual([]);
     expect(ENGINE_REGISTRY.some((e) => e.layer === 'pmo')).toBe(true);
     expect(ENGINE_REGISTRY.some((e) => e.layer === 'both')).toBe(true);

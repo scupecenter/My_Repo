@@ -11,7 +11,7 @@ import { DbService } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
-import { getTransport, loadTransportRuntime, saveTransport } from '../db/transport-settings';
+import { getTransport, loadTransportRuntime, saveTransport, vapidFromTransport } from '../db/transport-settings';
 
 const PUSH_EVERY_MS = 30_000;
 const PUSH_BATCH = 50;
@@ -97,17 +97,9 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
    * in Settings. Off, incomplete, cleared or unreadable settings fail closed — never an environment fallback.
    */
   async effectiveVapid(): Promise<{ enabled: boolean; publicKey: string; privateKey: string; subject: string }> {
-    const rt = await loadTransportRuntime(this.db, this.config, 'vapid');
-    if (rt) {
-      const publicKey = typeof rt.config.public_key === 'string' ? rt.config.public_key : '';
-      const subject = typeof rt.config.subject === 'string' ? rt.config.subject : '';
-      if (publicKey && subject && rt.secret) {
-        this.lastEnabled = true;
-        return { enabled: true, publicKey, privateKey: rt.secret, subject };
-      }
-    }
-    this.lastEnabled = false;
-    return { enabled: false, publicKey: '', privateKey: '', subject: '' };
+    const v = vapidFromTransport(await loadTransportRuntime(this.db, this.config, 'vapid'));
+    this.lastEnabled = v !== null;
+    return v ?? { enabled: false, publicKey: '', privateKey: '', subject: '' };
   }
 
   onApplicationBootstrap(): void {
