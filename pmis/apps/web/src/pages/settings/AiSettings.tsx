@@ -9,7 +9,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { AiWriteSettings } from './AiWriteSettings';
 
-const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection'] as const;
+const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection'] as const;
 /** Ready-made connections: picking one fills only the endpoint; the admin adds model names and the sealed key.
  * Local servers and paid providers share this screen; Anthropic/Azure wire shapes are detected server-side. */
 const PRESETS: Record<AiProviderKind, { key: string; endpoint: string }[]> = {
@@ -429,6 +429,7 @@ export function AiSettings() {
         <div>
           <h3 className="font-medium">{t('aiset.calls_title')}</h3>
           <table className="w-full text-sm" data-testid="aiset-calls">
+            <caption className="sr-only">{t('aiset.calls_title')}</caption>
             <thead><tr><th>{t('aiset.c_when')}</th><th>{t('aiset.c_user')}</th><th>{t('aiset.c_feature')}</th><th>{t('aiset.c_provider')}</th><th>{t('aiset.c_status')}</th><th>{t('aiset.c_bytes')}</th></tr></thead>
             <tbody>
               {calls.data.items.map((c) => (

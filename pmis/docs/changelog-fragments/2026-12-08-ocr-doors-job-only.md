@@ -1,1 +1,1 @@
-- بوابتا قراءة المستندات الممسوحة (التعرف الضوئي) وكتابة نصها لم تعودا تعملان إلا ضمن مهمة خلفية موقّعة. لا تغيير على الصلاحيات الممنوحة ولا على عمل الخدمة.
+- The two doors for reading scanned documents (OCR) and writing their text now work only within a signed background job. No change to granted permissions or to the service work.

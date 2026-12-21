@@ -1,6 +1,6 @@
 # Route planner on the site map (N-081, migration 0863, contract 0.15.863)
 
-Status (checked against main 2026-12-04): built, code found: `apps/web/src/components/RoutePlanner.tsx`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Pick sites for a visit day, order them, and open the route as a map link. One build for the "team visit route" and the "daily crew route" requests.
 

@@ -1,4 +1,4 @@
-// Sham PMIS - Prisma schema (PostgreSQL 16)
+// Sham EPM - Prisma schema (PostgreSQL 16)
 // Migrations only: never hand-edit the database. Raw SQL (append-only trigger, RLS) lives in db/sql/ and is
 // applied through a Prisma migration (prisma migrate dev --create-only, then paste the SQL file).
 // Field names are snake_case on purpose: they match db/sql, the importer mapping.csv and the API contract.
@@ -261,6 +261,8 @@ enum PermissionAction {
   administer
   manage_users // migration 0045
   view_security_log // migration 0045
+  comment // migration 12310: independent of approve
+  recommend // migration 12310: independent of approve
 }
 
 enum LogLevel {
@@ -334,6 +336,7 @@ model Project {
 
   sites             Site[]
   members           ProjectMember[]
+  assignment_scopes UserRoleAssignmentProject[]
   portfolioProjects PmoPortfolioProject[]
   rebalanceItems    PmoRebalanceItem[]
   terminations      PmoTermination[]
@@ -355,6 +358,7 @@ model ProjectMember {
 
   @@id([project_id, user_id])
   @@index([user_id])
+  @@index([created_by])
   @@map("project_members")
 }
 
@@ -380,6 +384,7 @@ model Role {
   assignments     UserRoleAssignment[]
   field_perms     FieldPermission[]
   delegations     Delegation[]
+  @@index([default_profile_id])
 
   @@map("roles")
 }
@@ -391,6 +396,7 @@ model RoleDefaultRegion {
   region    Region @relation(fields: [region_id], references: [id])
 
   @@id([role_id, region_id])
+  @@index([region_id])
   @@map("role_default_regions")
 }
 
@@ -405,7 +411,7 @@ model RoleDefaultModule {
 
 model User {
   id                   String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  m365_object_id       String?     @unique // Entra ID oid claim; null for an account created in Sham PMIS (local sign-in, migration 0010)
+  m365_object_id       String?     @unique // Entra ID oid claim; null for an account created in Sham EPM (local sign-in, migration 0010)
   email                String      @unique // lower case (check constraint)
   phone                String?     @unique // E.164, a local sign-in identifier
   manager_id           String?     @db.Uuid // direct manager (migration 0011); set only through idm_set_user_org
@@ -423,7 +429,7 @@ model User {
   status               UserStatus  @default(pending_assignment)
   locale               String      @default("en")
   theme                String      @default("light")
-  ui_brand             String? // 0130: current | sham | executive | field | obsidian | sahara (0164) | primer (9667); null = the organization default (setting ui.identity). Only through idm_update_own_profile
+  ui_brand             String? // 0130/9731: current | sapphire | executive | field | obsidian | sahara (0164) | carbon (9667); null = the organization default (setting ui.identity). Only through idm_update_own_profile
   is_break_glass       Boolean     @default(false)
   totp_secret_enc      String? // break-glass admin only, encrypted
   last_login_at        DateTime?   @db.Timestamptz(6)
@@ -467,6 +473,7 @@ model User {
   @@index([department_id], map: "users_department_idx")
   project_memberships ProjectMember[] @relation("ProjectMemberships")
   project_memberships_created ProjectMember[] @relation("ProjectMembershipCreator")
+  @@index([deleted_by])
 
   @@map("users")
 }
@@ -485,6 +492,7 @@ model LocalCredential {
 
   user   User  @relation("LocalCredentialUser", fields: [user_id], references: [id], onDelete: Cascade)
   setter User? @relation("LocalCredentialSetBy", fields: [set_by], references: [id])
+  @@index([set_by])
 
   @@map("local_credentials")
 }
@@ -510,6 +518,8 @@ model UserSession {
 
   user    User  @relation("SessionUser", fields: [user_id], references: [id])
   revoker User? @relation("SessionRevokedBy", fields: [revoked_by], references: [id])
+  @@index([revoked_by])
+  @@index([user_id], map: "user_sessions_user_id_idx")
 
   @@map("user_sessions")
 }
@@ -530,6 +540,7 @@ model UserTotp {
 
   user   User  @relation("TotpUser", fields: [user_id], references: [id], onDelete: Cascade)
   setter User? @relation("TotpSetBy", fields: [set_by], references: [id])
+  @@index([set_by])
 
   @@map("user_totp")
 }
@@ -593,6 +604,8 @@ model UserRoleAssignment {
   valid_to         DateTime?       @db.Timestamptz(6) // null = until removed
   all_regions      Boolean         @default(false) // explicit opt-in to every region; false + no region rows = no regions
   all_modules      Boolean         @default(false) // explicit opt-in to every module
+  all_projects     Boolean         @default(false) // explicit delegated portfolio authority (migration 12312): reaches exactly the projects of the portfolios the person is an explicit member of, never every project and never inferred from a role name; false + no project rows = no projects
+  project_scope_enforced Boolean   @default(false) // project scope was set through idm_assign/idm_update_assignment: deferred check refuses an active row with none
   is_primary       Boolean         @default(false) // at most one per user (partial unique index, migration 0004)
   assigned_by      String?         @db.Uuid
   assigned_at      DateTime        @default(now()) @db.Timestamptz(6)
@@ -602,10 +615,12 @@ model UserRoleAssignment {
   assigner                  User?                       @relation("AssignmentAssignedBy", fields: [assigned_by], references: [id])
   regions                   UserRoleAssignmentRegion[]
   modules                   UserRoleAssignmentModule[]
+  projects                  UserRoleAssignmentProject[]
   UserRoleAssignmentProfile UserRoleAssignmentProfile[]
 
   @@index([user_id, valid_to])
   @@index([role_id])
+  @@index([assigned_by])
   @@map("user_role_assignments")
 }
 
@@ -620,6 +635,19 @@ model UserRoleAssignmentRegion {
   @@id([assignment_id, region_id])
   @@index([region_id])
   @@map("user_role_assignment_regions")
+}
+
+// Rows here, or all_projects = true on the assignment; otherwise no projects (fail closed, migration 12312).
+// One assignment per (position, project set, level): rights are independent per project and never union across rows.
+model UserRoleAssignmentProject {
+  assignment_id String             @db.Uuid
+  project_id    String             @db.Uuid
+  assignment    UserRoleAssignment @relation(fields: [assignment_id], references: [id], onDelete: Cascade)
+  project       Project            @relation(fields: [project_id], references: [id], onDelete: Restrict)
+
+  @@id([assignment_id, project_id])
+  @@index([project_id])
+  @@map("user_role_assignment_projects")
 }
 
 // Rows here, or all_modules = true on the assignment; otherwise no modules.
@@ -691,6 +719,8 @@ model Delegation {
   @@index([target_user_id, revoked])
   @@index([target_role_id, revoked])
   @@index([target_group_id, revoked])
+  @@index([from_user_id])
+  @@index([parent_delegation_id])
   @@map("delegations")
 }
 
@@ -711,6 +741,7 @@ model DelegationRegion {
   region        Region     @relation(fields: [region_id], references: [id])
 
   @@id([delegation_id, region_id])
+  @@index([region_id])
   @@map("delegation_regions")
 }
 
@@ -798,6 +829,7 @@ model Site {
   @@index([delivery_scenario])
   @@index([project_phase, delivery_batch])
   @@index([custom], type: Gin)
+  @@index([workflow_version_id])
   @@map("sites")
 }
 
@@ -893,6 +925,7 @@ model PmoRebalanceRun {
 
   strategy PmoStrategy       @relation(fields: [strategy_id], references: [id], onDelete: Cascade)
   items    PmoRebalanceItem[]
+  @@index([strategy_id])
 
   @@map("pmo_rebalance_runs")
 }
@@ -976,6 +1009,7 @@ model PmoMetricValue {
 
   @@id([scope_key, metric_key, ref_date])
   @@index([scope_key, ref_date])
+  @@index([metric_key])
   @@map("pmo_metric_values")
 }
 
@@ -1117,6 +1151,7 @@ model Portfolio {
   creator User                   @relation("PortfolioCreatedBy", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   sites PortfolioSite[]
   status_updates PortfolioStatusUpdate[]
+  @@index([created_by])
 
   @@map("portfolios")
 }
@@ -1136,6 +1171,8 @@ model PortfolioSite {
 
   @@id([portfolio_id, site_id])
   @@index([site_id], map: "portfolio_sites_site_idx")
+  @@index([owner_id])
+  @@index([added_by])
   @@map("portfolio_sites")
 }
 
@@ -1154,6 +1191,7 @@ model PortfolioStatusUpdate {
   author    User      @relation(fields: [author_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([portfolio_id, week_start], map: "portfolio_status_updates_portfolio_idx")
+  @@index([author_id])
   @@map("portfolio_status_updates")
 }
 
@@ -1215,6 +1253,7 @@ model StageDefinition {
   @@unique([id, workflow_id])
   @@index([workflow_id, stream_code], map: "stage_definitions_stream_idx")
   @@index([custom], type: Gin)
+  @@index([stream_code])
   @@map("stage_definitions")
 }
 
@@ -1261,6 +1300,7 @@ model WorkflowViewMember {
   view WorkflowView @relation(fields: [workflow_id, view_code], references: [workflow_id, code], onDelete: Cascade)
 
   @@id([workflow_id, view_code, member_kind, member_code])
+  @@index([view_code])
   @@map("workflow_view_members")
 }
 
@@ -1374,6 +1414,7 @@ model TaskInstance {
   @@index([sla_rule_id])
   @@index([due_date])
   @@index([custom], type: Gin)
+  @@index([external_party_id])
   @@map("task_instances")
 }
 
@@ -1452,6 +1493,7 @@ model MatrixCell {
 
   @@unique([stage_id, task_def_id, level, region_id])
   @@index([stage_id, level])
+  @@index([task_def_id])
   @@map("matrix_cells")
 }
 
@@ -1565,6 +1607,7 @@ model DocumentTypePlacement {
 
   @@index([doc_type_id])
   @@index([task_def_id])
+  @@index([snag_type_id])
   @@map("document_type_placements")
 }
 
@@ -1593,6 +1636,7 @@ model DocumentSlot {
   @@index([task_id])
   @@index([site_id, doc_type_id])
   @@index([region_id, status])
+  @@index([doc_type_id])
   @@map("document_slots")
 }
 
@@ -1673,6 +1717,7 @@ model DocumentBlankForm {
   uploaded_at   DateTime @default(now()) @db.Timestamptz(6)
 
   doc_type DocumentType @relation(fields: [doc_type_id], references: [id])
+  @@index([doc_type_id])
 
   @@map("document_blank_forms")
 }
@@ -1767,6 +1812,7 @@ model Snag {
   @@index([site_id, status])
   @@index([region_id, status])
   @@index([task_id, status])
+  @@index([snag_type_id])
   @@map("snags")
 }
 
@@ -1892,6 +1938,7 @@ model ImportBatch {
 
   @@index([status, created_at])
   @@index([uploaded_by])
+  @@index([template_version_id])
   @@map("import_batches")
 }
 
@@ -1971,6 +2018,7 @@ model TemplateTaskField {
   master_column MasterColumn? @relation(fields: [master_col], references: [letter], onUpdate: Cascade)
 
   @@unique([task_code, field_key])
+  @@index([master_col], map: "template_task_fields_master_col_idx")
   @@map("template_task_fields")
 }
 
@@ -1987,7 +2035,7 @@ model RegionAlias {
   @@map("region_aliases")
 }
 
-// Q8 (0060): a Master StaffRole value and Sham PMIS role it means (mapped, ambiguous or unmapped). Never a grant. Written only by imp_alias_save.
+// Q8 (0060): a Master StaffRole value and Sham EPM role it means (mapped, ambiguous or unmapped). Never a grant. Written only by imp_alias_save.
 model RoleAlias {
   alias      String   @id
   label      String
@@ -2133,6 +2181,7 @@ model Comment {
 
   @@index([task_id, created_at])
   @@index([entity_type, entity_id])
+  @@index([region_id])
   @@map("comments")
 }
 
@@ -2158,6 +2207,7 @@ model Notification {
   snoozed_until DateTime?  @db.Timestamptz(6) // X1 (migration 0031): hidden from the inbox until then
   region_id  Int? // 0040: where it points (task region or record region); the inbox hides it when the caller can no longer read that
   module_key String? // 0040: sites, or the register's module
+  project_id String? @db.Uuid // 12312: the project it points at; the inbox hides it (and its unread count) outside the caller's project scope
   sent_at    DateTime?     @db.Timestamptz(6)
   created_at DateTime      @default(now()) @db.Timestamptz(6)
 
@@ -2234,6 +2284,7 @@ model SlaRule {
 
   @@index([task_def_id, effective_from])
   @@index([region_id])
+  @@index([calendar_id])
   @@map("sla_rules")
 }
 
@@ -2367,7 +2418,7 @@ model SiteScopeException {
   @@map("site_scope_exceptions")
 }
 
-// Migration 0052 (Q14): the 45 columns D:AV of the Master SLA sheet and Sham PMIS task that measures each.
+// Migration 0052 (Q14): the 45 columns D:AV of the Master SLA sheet and Sham EPM task that measures each.
 model SlaMasterColumn {
   seq            Int     @id
   master_column  String  @unique
@@ -2559,6 +2610,7 @@ model ProgressSnapshot {
 
   @@index([snapshot_date, weight_set_id])
   @@index([region_id, snapshot_date])
+  @@index([weight_set_id])
   @@map("progress_snapshots")
 }
 
@@ -2980,6 +3032,7 @@ model MessageThread {
   participants MessageParticipant[]
   messages     Message[]
   attachments  MessageAttachment[]
+  @@index([created_by])
 
   @@map("message_threads")
 }
@@ -3014,6 +3067,7 @@ model Message {
   attachments MessageAttachment[]
 
   @@index([thread_id, created_at], map: "messages_thread_idx")
+  @@index([author_id])
   @@map("messages")
 }
 
@@ -3037,6 +3091,7 @@ model MessageAttachment {
 
   @@index([thread_id, created_at], map: "message_attachments_thread_idx")
   @@index([message_id], map: "message_attachments_message_idx")
+  @@index([uploaded_by], map: "message_attachments_uploaded_by_idx")
   @@map("message_attachments")
 }
 
@@ -3051,6 +3106,7 @@ model Announcement {
   creator    User                    @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   targets    AnnouncementTarget[]
   recipients AnnouncementRecipient[]
+  @@index([created_by])
 
   @@map("announcements")
 }
@@ -3091,6 +3147,7 @@ model AnnouncementResponse {
   recipient AnnouncementRecipient @relation(fields: [announcement_id, user_id], references: [announcement_id, user_id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([announcement_id, user_id])
+  @@index([user_id])
   @@map("announcement_responses")
 }
 
@@ -3163,6 +3220,7 @@ model ListValue {
   groups         String[] @default([])
   sort_order     Int      @default(0)
   is_active      Boolean  @default(true)
+  kind           String   @default("neutral") // 1382 (FR-4): open, progress, waiting, done, late, rejected, neutral
   version        Int      @default(1)
   created_at     DateTime @default(now()) @db.Timestamptz(6)
   updated_at     DateTime @default(now()) @db.Timestamptz(6)
@@ -3440,6 +3498,110 @@ model IntakeStaged {
   @@map("intake_staged")
 }
 
+// ISDP-08 (12308): the GIS network layer, project -> network -> site, over the merged map and
+// geofence. RLS-closed; reads and writes go only through the gis_* SECURITY DEFINER doors.
+model GisNetwork {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_code String    @default("program")
+  project_id   String?   @db.Uuid
+  code         String
+  name_en      String
+  name_ar      String?
+  kind         String    @default("network") // network | coverage | backhaul | access | custom
+  region_id    Int?
+  color        String    @default("#0f766e")
+  geometry     Json? // GeoJSON Point/LineString/Polygon/MultiLineString/MultiPolygon
+  is_active    Boolean   @default(true)
+  sort_order   Int       @default(0)
+  row_version  Int       @default(1)
+  created_by   String?   @db.Uuid
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  assignments  GisSiteAssignment[]
+  collections  GisFieldCollection[]
+  ai_drafts    GisAiDraft[]
+
+  @@unique([project_code, code])
+  @@map("gis_networks")
+}
+
+model GisLayer {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code            String   @unique
+  name_en         String
+  name_ar         String?
+  kind            String // networks | sites | tasks | geofence | routes | field | custom
+  visible_default Boolean  @default(true)
+  min_zoom        Int      @default(0)
+  max_zoom        Int      @default(19)
+  opacity         Decimal  @default(1) @db.Decimal(3, 2)
+  color           String   @default("#0f766e")
+  sort_order      Int      @default(0)
+  settings        Json     @default("{}") @db.JsonB
+  is_active       Boolean  @default(true)
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("gis_layers")
+}
+
+model GisSiteAssignment {
+  network_id  String   @db.Uuid
+  site_id     String   @db.Uuid
+  region_id   Int
+  role        String   @default("node") // hub | node | leaf | gateway
+  assigned_by String?  @db.Uuid
+  assigned_at DateTime @default(now()) @db.Timestamptz(6)
+  network     GisNetwork @relation(fields: [network_id], references: [id], onDelete: Cascade)
+
+  @@id([network_id, site_id])
+  @@index([site_id])
+  @@map("gis_site_assignments")
+}
+
+model GisFieldCollection {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id       String   @unique // offline outbox idempotency key
+  network_id      String?  @db.Uuid
+  site_id         String   @db.Uuid
+  task_id         String?  @db.Uuid
+  collector_id    String   @db.Uuid
+  kind            String   @default("point")
+  latitude        Decimal  @db.Decimal(9, 6)
+  longitude       Decimal  @db.Decimal(9, 6)
+  accuracy_m      Decimal? @db.Decimal(10, 2)
+  distance_m      Decimal? @db.Decimal(12, 2)
+  geofence_status String   @default("unknown") // inside | outside | unknown
+  payload         Json     @default("{}") @db.JsonB
+  state           String   @default("pending") // pending | reviewed | accepted | rejected
+  reviewed_by     String?  @db.Uuid
+  reviewed_at     DateTime? @db.Timestamptz(6)
+  review_note     String?
+  captured_at     DateTime @default(now()) @db.Timestamptz(6)
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  network         GisNetwork? @relation(fields: [network_id], references: [id], onDelete: SetNull)
+
+  @@index([site_id, created_at(sort: Desc)])
+  @@index([network_id])
+  @@map("gis_field_collections")
+}
+
+model GisAiDraft {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_code String   @default("program")
+  network_id   String?  @db.Uuid
+  site_id      String?  @db.Uuid
+  requested_by String   @db.Uuid
+  prompt       String
+  draft        Json     @default("{}") @db.JsonB
+  state        String   @default("draft") // draft | approved | rejected; approval applies nothing
+  decided_by   String?  @db.Uuid
+  decided_at   DateTime? @db.Timestamptz(6)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  network      GisNetwork? @relation(fields: [network_id], references: [id], onDelete: SetNull)
+  @@index([network_id])
+
+  @@map("gis_ai_drafts")
+}
 
 model PmoConnector {
   key             String    @id
@@ -3490,6 +3652,8 @@ model PmoBaselineCost {
   site    Site            @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
 
   @@unique([version_id, site_id, currency])
+  @@index([site_id])
+  @@index([region_id])
   @@map("pmo_baseline_costs")
 }
 
@@ -3514,6 +3678,8 @@ model PmoBaselineCostMatch {
   period  PmoFinancialPeriod? @relation(fields: [period_id], references: [id], onUpdate: Cascade)
 
   @@unique([version_id, site_id, currency])
+  @@index([region_id])
+  @@index([period_id])
   @@map("pmo_baseline_cost_matches")
 }
 
@@ -3757,6 +3923,7 @@ model Attachment {
   downloads          AttachmentDownload[]
 
   @@index([owner_type, owner_id, created_at(sort: Desc)], map: "attachments_owner_idx")
+  @@index([profile_key])
   @@map("attachments")
 }
 
@@ -3767,6 +3934,7 @@ model AttachmentDownload {
   downloaded_by String?    @db.Uuid
   purpose       String?
   created_at    DateTime   @default(now()) @db.Timestamptz(6)
+  @@index([attachment_id])
 
   @@map("attachment_downloads")
 }
@@ -4693,4 +4861,24 @@ model PmoPortfolioReview {
   updated_at   DateTime  @default(now()) @db.Timestamptz(6)
 
   @@map("pmo_portfolio_reviews")
+}
+// 10300 (C1-9): one row per recorded version of a scheduled PMO pack. Written only by pmo_pack_version_record(); never updated (trigger).
+model PmoPackVersion {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pack_key   String
+  version_no Int
+  as_of      DateTime @db.Date
+  scope      String   @default("portfolio")
+  scope_ref  String?
+  kind       String   @default("weekly")
+  format     String   @default("xlsx")
+  owner_id   String?  @db.Uuid
+  snapshot   Json     @default("{}")
+  created_by String?  @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([pack_key, version_no])
+  @@index([pack_key, created_at(sort: Desc)])
+  @@index([scope, kind, as_of(sort: Desc)])
+  @@map("pmo_pack_versions")
 }

@@ -153,7 +153,7 @@ function Details({ p }: { p: MyProfile }) {
       <form onSubmit={submit} className="space-y-3" noValidate data-testid="profile-details-form">
         <div>
           <label className="block text-sm font-semibold" htmlFor="pf-name">{t('profile.display_name')}</label>
-          <input id="pf-name" data-testid="pf-name" className="input mt-1" value={f.name} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} aria-invalid={bad.name} />
+          <input id="pf-name" data-testid="pf-name" className="input mt-1" value={f.name} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} aria-invalid={bad.name} aria-describedby={bad.name ? 'pf-name-error' : undefined} />
           <Err id="pf-name-error" msg={bad.name ? t('profile.err_name') : null} />
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -218,7 +218,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
     paint(shown);
     paintTheme(theme);
     return () => { paint(p.appearance); paintTheme(currentTheme()); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- preview paint keyed by the shown values and theme; cleanup restores the saved appearance
   }, [JSON.stringify(shown), theme]);
   const patch: { ui_prefs?: Appearance; theme?: 'light' | 'dark' } = {
     ...(JSON.stringify(draft) !== JSON.stringify(sanitizeAppearance(p.ui_prefs)) ? { ui_prefs: draft } : {}),
@@ -315,11 +315,11 @@ function SidebarSection({ p }: { p: MyProfile }) {
   // the live preview: the cached /me carries the draft, so the menu draws it at once; on leave without Apply the saved set comes back
   useEffect(() => {
     qc.setQueryData<Me | undefined>(['me'], (d) => (d ? { ...d, user: { ...d.user, ui_prefs: { ...d.user.ui_prefs, sidebar: draft } } } : d));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- live sidebar preview keyed by draftKey; qc/draft identity must not retrigger the cache write
   }, [draftKey]);
   useEffect(() => () => {
     qc.setQueryData<Me | undefined>(['me'], (d) => (d ? { ...d, user: { ...d.user, ui_prefs: { ...d.user.ui_prefs, sidebar: saved } } } : d));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- unmount-only restore of the saved sidebar prefs
   }, []);
 
   const libTemplates = useLibraryForms().data?.can_configure === true;
@@ -483,7 +483,7 @@ function EmailSection({ p }: { p: MyProfile }) {
           <form onSubmit={submit} className="space-y-3" noValidate data-testid="pf-email-form">
             <div>
               <label className="block text-sm font-semibold" htmlFor="pf-new-email">{t('profile.email_new')}</label>
-              <input id="pf-new-email" data-testid="pf-new-email" className="input mt-1" dir="ltr" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={badEmail} />
+              <input id="pf-new-email" data-testid="pf-new-email" className="input mt-1" dir="ltr" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={badEmail} aria-describedby={badEmail ? 'pf-new-email-error' : undefined} />
               <Err id="pf-new-email-error" msg={badEmail ? t('profile.err_email') : null} />
             </div>
             <div>
@@ -574,7 +574,7 @@ function PhoneSection({ p }: { p: MyProfile }) {
           <form onSubmit={submit} className="space-y-3" noValidate data-testid="pf-phone-form">
             <div>
               <label className="block text-sm font-semibold" htmlFor="pf-new-phone">{t('profile.phone_new')}</label>
-              <input id="pf-new-phone" data-testid="pf-new-phone" className="input mt-1" dir="ltr" type="tel" placeholder="+218911234567" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={bad} />
+              <input id="pf-new-phone" data-testid="pf-new-phone" className="input mt-1" dir="ltr" type="tel" placeholder="+218911234567" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={bad} aria-describedby={bad ? 'pf-new-phone-error' : undefined} />
               <p className="mt-1 text-xs text-mute">{t('profile.phone_hint')}</p>
               <Err id="pf-new-phone-error" msg={bad ? t('profile.err_phone') : null} />
             </div>

@@ -12,6 +12,7 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parseSiteSearch, pastedSearchResult, siteScope, siteSearchCond } from '../common/site-search';
 import { DbService } from '../db/db.service';
+import { fetchSiteHealthInputs } from '../common/site-health';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { HAS_COORDINATES } from '../common/site-coordinates';
 import { RegistersService } from '../registers/registers.service';
@@ -912,5 +913,73 @@ export class SitesService {
       });
       if (fields.length > 0) t.register_fields = fields;
     }
+  }
+
+  /**
+   * Dashboard site health list read (contract 0.15.9999, GET /dashboard/site-health): every active, non-cancelled site in the
+   * caller's dashboard regions with its current stage column (col) and closed flag, plus the shared site-health inputs for the
+   * open placed sites. Owned here with the sites queries (siteStageCtes) so the dashboard service adds no new raw SQL file.
+   */
+  async dashboardSiteHealth(regions: number[] | null, regionId: number | undefined, search: string | null) {
+    const placed = await this.db.tx.$queryRaw<
+      { site_id: string; site_code: string; site_name: string; region_id: number; col: string | null; closed: boolean }[]
+    >(Prisma.sql`
+      WITH vis AS (
+        SELECT s.id, s.site_code, s.name, s.region_id, s.workflow_version_id, s.overall_status::text AS overall_status
+        FROM sites s
+        WHERE s.is_active AND s.overall_status <> 'cancelled'
+          ${regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`}
+          ${regionId === undefined ? Prisma.empty : Prisma.sql`AND s.region_id = ${regionId}::int`}
+          ${search === null ? Prisma.empty : Prisma.sql`AND (s.site_code ILIKE ${search} ESCAPE '\' OR s.name ILIKE ${search} ESCAPE '\')`}
+      ), ${siteStageCtes()}
+      SELECT vis.id::text AS site_id, vis.site_code, vis.name AS site_name, vis.region_id,
+        CASE WHEN vis.overall_status = 'completed' OR (coalesce(ss.all_done, false) AND coalesce(ss.has_work, false)) THEN NULL
+          ELSE coalesce(ss.cur_stage, (SELECT st.code FROM stage_definitions st WHERE st.workflow_id = vis.workflow_version_id AND st.is_active ORDER BY st.seq LIMIT 1)) END AS col,
+        (vis.overall_status = 'completed' OR (coalesce(ss.all_done, false) AND coalesce(ss.has_work, false))) AS closed
+      FROM vis LEFT JOIN ss ON ss.site_id = vis.id`);
+    const open = placed.filter((x) => !x.closed && x.col !== null);
+    const inputs = await fetchSiteHealthInputs(this.db.tx, open.map((x) => ({ id: x.site_id, col: x.col! })), undefined, { healthOnly: true });
+    return { placed, inputs };
+  }
+
+  /**
+   * Site health score detail and weights (contract 0.15.0884, migration 0884): the four factors of one site and the editable
+   * weights setting, read and written through the guarded database doors. Owned here with the sites queries so the dashboard
+   * service adds no new raw SQL file. The list colour stays the thresholds store (0.15.9999); this score is a second reading.
+   */
+  private async siteHealthOne<T>(sql: Prisma.Sql): Promise<T> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
+      return rows[0]?.r as T;
+    } catch (e) {
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+  }
+
+  async siteHealthDetail(siteId: string, regions: number[] | null) {
+    return this.siteHealthOne<unknown>(Prisma.sql`SELECT site_health_detail(${siteId}::uuid, ${regions}::int[]) AS r`);
+  }
+
+  private async siteHealthWeightsDto(j: Record<string, unknown>) {
+    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
+    if (j.updated_by) {
+      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by as string}::uuid`;
+      updated_by = { id: j.updated_by as string, display_name: u[0]?.display_name ?? "", employee_id: u[0]?.employee_id?.trim() ?? null };
+    }
+    return { version: j.version as number, tasks: j.tasks as number, docs: j.docs as number, snags: j.snags as number, delay: j.delay as number, updated_at: (j.updated_at as string | null) ?? null, updated_by };
+  }
+
+  async siteHealthWeights() {
+    return this.siteHealthWeightsDto(await this.siteHealthOne<Record<string, unknown>>(Prisma.sql`SELECT site_health_weights_json() AS r`));
+  }
+
+  async saveSiteHealthWeights(b: { tasks: number; docs: number; snags: number; delay: number; reason: string }, version: number | null) {
+    return this.siteHealthWeightsDto(
+      await this.siteHealthOne<Record<string, unknown>>(
+        Prisma.sql`SELECT admin_save_site_health_weights(${b.tasks}::int, ${b.docs}::int, ${b.snags}::int, ${b.delay}::int, ${b.reason}::text, ${version}::int) AS r`,
+      ),
+    );
   }
 }

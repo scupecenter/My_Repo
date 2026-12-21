@@ -6,14 +6,18 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { appModuleFor } from './app.module';
 import { redactPathForLog } from './common/redact';
+import { methodNotAllowedMiddleware } from './common/method-not-allowed';
 import { requestIdMiddleware, securityHeaders } from './common/request-id';
 import { MaintenanceService } from './settings/maintenance.service';
 import type { AppConfig } from './config/config';
+import { configureExcelSigningSecret } from './imports/excel-identity';
 
 const API_PREFIX = 'api/v1';
 
 /** Builds the HTTP app. main.ts listens on it; the tests call it with a test configuration. */
 export async function createApp(config: AppConfig, opts: { logger?: boolean } = {}): Promise<NestExpressApplication> {
+  // Template identity signing derives its key from the configured context key (see excel-identity).
+  configureExcelSigningSecret(config.contextKey);
   const app = await NestFactory.create<NestExpressApplication>(appModuleFor(config), {
     logger: opts.logger === false ? false : ['error', 'warn', 'log'],
     bodyParser: true,
@@ -23,10 +27,34 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.disable('x-powered-by');
   // nginx sits in front on this host: believe X-Forwarded-For from the loopback address only.
   app.set('trust proxy', 'loopback');
+  // Request id + security headers (CSP included) run before every parser
+  // and rejection below, so even a refused body answers with them.
+  app.use(requestIdMiddleware);
+  app.use(securityHeaders);
+  // The bare root is not a route: answer the same problem+json 404 as any
+  // unknown route instead of the framework's default page, which names it.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path !== '/' && req.path !== '') return next();
+    res.status(404).type('application/problem+json').json({
+      type: 'https://pmis.aljeel.internal/problems/not_found',
+      title: 'Not found', status: 404, code: 'not_found',
+      request_id: (req as Request & { id?: string }).id ?? '',
+    });
+  });
   // The document-reading AI feature carries one image as base64 JSON (10 MB decoded, ~14 MB on the wire); that one path gets a bigger parser, everything else stays at 100kb. Registered first: body-parser skips a request a parser already read.
-  app.use(`/${API_PREFIX}/ai/doc-reading`, json({ limit: '15mb' }));
+  // TEST2-20261218-01: the two large parsers below run before the session guard, so a cheap
+  // credential-presence + per-address pre-limit check runs first (same pattern as inbound files):
+  // a request with no cookie and no bearer token never makes the server buffer megabytes.
+  const largeBodyPreLimit = createPreLimiter(30);
+  const largeBodyPrecheck = (req: Request, res: Response, next: NextFunction): void => {
+    const hasCredential = Boolean(req.headers.cookie) || /^Bearer \S+$/.test(req.headers.authorization ?? '');
+    if (!hasCredential) { res.status(401).json({ code: 'unauthenticated', detail: 'Not accepted.' }); return; }
+    if (!largeBodyPreLimit(req.ip ?? 'unknown')) { res.status(429).json({ code: 'rate_limited', detail: 'Not accepted.' }); return; }
+    next();
+  };
+  app.use(`/${API_PREFIX}/ai/doc-reading`, largeBodyPrecheck, json({ limit: '15mb' }));
   // 12234 (ISDP-09): visual inspection carries up to 4 images as base64 JSON (10 MB each decoded); that path only.
-  app.use(`/${API_PREFIX}/ai/visual-inspection`, json({ limit: '56mb' }));
+  app.use(`/${API_PREFIX}/ai/visual-inspection`, largeBodyPrecheck, json({ limit: '56mb' }));
   // 4296 + FT-14 (4263): rawBody (above) keeps the exact bytes next to the parsed body, so the HMAC-signed
   // integration webhooks (inbound sync, e-sign callback, GitHub, team/channel chat) verify over the bytes the provider sent.
   // Nest 12 owns the parser's verify hook when rawBody is on, so useBodyParser no longer accepts one.
@@ -43,8 +71,6 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
     res.status(bad).json({ code: bad === 413 ? 'payload_too_large' : bad === 429 ? 'rate_limited' : 'unauthenticated', detail: 'Not accepted.' });
   });
   app.use(`/${API_PREFIX}/inbound`, raw({ type: 'application/octet-stream', limit: '8mb' }));
-  app.use(requestIdMiddleware);
-  app.use(securityHeaders);
   // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
   app.use(app.get(MaintenanceService).middleware());
   app.setGlobalPrefix(API_PREFIX);
@@ -56,5 +82,11 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
       next();
     });
   }
+  // SKILLS-FIX-20261218-05: registered last among the factory middleware, so
+  // request-id, security headers, maintenance and the access log have run,
+  // but before the router Nest mounts at init(): a known route with a wrong
+  // method answers 405 method_not_allowed with Allow (RFC 9110), an unknown
+  // route passes on to the problem filter's 404 not_found.
+  app.use(methodNotAllowedMiddleware(app.getHttpAdapter().getInstance(), `/${API_PREFIX}`));
   return app;
 }

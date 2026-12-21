@@ -7,7 +7,7 @@ import { readEnvWithFallback } from '../common/env-fallback';
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
-  // Database connections the API opens (Prisma connection_limit). Used only when DATABASE_URL has no connection_limit of its own. Keep it well under PostgreSQL max_connections.
+  // Database connections the API opens: the pg Pool `max` (Prisma 7 driver adapter; a connection_limit URL parameter is ignored by pg). Keep it well under PostgreSQL max_connections.
   DB_POOL_SIZE: z.coerce.number().int().min(2).max(100).default(10),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   HOST: z.string().min(1).default('127.0.0.1'),
@@ -15,6 +15,12 @@ const schema = z.object({
   LOG_HMAC_KEY: z.string().min(16, 'LOG_HMAC_KEY must be at least 16 characters'),
   // 32 bytes (64 hex characters or base64): AES-256-GCM key for the TOTP secrets and base of the recovery-code hash key. Generate: openssl rand -hex 32
   TOTP_ENC_KEY: z.string().refine((v) => parseEncKey(v) !== null, 'TOTP_ENC_KEY must be 32 bytes: 64 hex characters (openssl rand -hex 32) or base64'),
+  // TEST2-20261218-09 (B09): integration secrets get their own key, separate from the TOTP key, so rotating or
+  // leaking one does not touch the other. Optional for existing installs: while unset, a domain-separated key
+  // is derived from TOTP_ENC_KEY (HKDF, never the TOTP key itself); once set, new secrets encrypt under it and
+  // old ones still decrypt through the derived/legacy fallbacks until re-saved. The installer and setup.sh
+  // write a dedicated value. Generate: openssl rand -hex 32
+  INTEGRATION_ENC_KEY: z.string().refine((v) => v.trim() === '' || parseEncKey(v) !== null, 'INTEGRATION_ENC_KEY must be 32 bytes: 64 hex characters (openssl rand -hex 32) or base64').optional(),
   // Session context key (migration 0069, ADR 0003 section 6): 32 bytes as 64 hex characters. The API signs every transaction's context with it; the database holds the
 
   // same key in sham_context_keys and verifies. Generate once: openssl rand -hex 32. Never log it.
@@ -114,7 +120,7 @@ interface MobilePushConfig {
   fcmServiceAccountJson: string;
 }
 
-interface WebPushConfig {
+export interface WebPushConfig {
   enabled: boolean;
   publicKey: string;
   privateKey: string;
@@ -134,6 +140,8 @@ export interface AppConfig {
   logHmacKey: string;
   /** Raw text of TOTP_ENC_KEY (validated: 32 bytes). */
   totpEncKey: string;
+  /** Raw text of INTEGRATION_ENC_KEY (validated: 32 bytes) when set; absent/empty derives a domain-separated key from TOTP_ENC_KEY (B09). Test literals may omit it. */
+  integrationEncKey?: string;
   /** SHAM_CONTEXT_KEY (validated: 64 hex characters). Signs the session context of every transaction (migration 0069). */
   contextKey: string;
   /** Runs the daily job (SLA versions due, tentative-holiday reminder) at start-up and at 02:00 Africa/Tripoli. False in the api role. */
@@ -159,7 +167,7 @@ export interface AppConfig {
 
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 
-/** "Sham PMIS <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
+/** "Sham EPM <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
 function parseFrom(v: string): { address: string; header: string } | null {
   const t = v.trim();
   const m = /^([^<>"\r\n]{1,80}?)\s*<([^<>\s]+)>$/.exec(t);
@@ -257,6 +265,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     cookieSecure: v.COOKIE_SECURE,
     logHmacKey: v.LOG_HMAC_KEY,
     totpEncKey: v.TOTP_ENC_KEY,
+    integrationEncKey: v.INTEGRATION_ENC_KEY && v.INTEGRATION_ENC_KEY.trim() !== '' ? v.INTEGRATION_ENC_KEY : undefined,
     contextKey: v.SHAM_CONTEXT_KEY.trim(),
     processRole: v.PROCESS_ROLE,
     jobsEnabled: v.PROCESS_ROLE !== 'api' && (v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true'),

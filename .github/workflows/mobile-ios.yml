@@ -10,10 +10,23 @@ name: Connect Mobile iOS
 on:
   workflow_dispatch:
     inputs:
+      # checkov:skip=CKV_GHA_7: server_url is an intentional, documented build input: it only selects the production server origin baked into the mobile build, is restricted to a bare https origin (host and optional port, no path, query or whitespace) in the resolve step below, and blank falls back to the CONNECT_SERVER_URL repository variable. Removing it would remove a required build function.
       server_url:
         description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
         required: false
         type: string
+  # Pull requests that touch the native shell, the Capacitor config or the
+  # Connect Mobile package prove the build before merge (no base-branch
+  # filter, so stacked carriers are covered); ordinary web changes do not
+  # queue a native build. Not a required check: see .github/BRANCH_PROTECTION.md.
+  pull_request:
+    paths:
+      - '.github/workflows/mobile-ios.yml'
+      - 'pmis/apps/web/ios/**'
+      - 'pmis/apps/web/capacitor.config.ts'
+      - 'pmis/apps/web/package.json'
+      - 'pmis/apps/web/package-lock.json'
+      - 'pmis/apps/connectmobile/**'
   push:
     branches: [main, build/siteconnect-foundation]
     paths:
@@ -33,11 +46,11 @@ jobs:
     runs-on: xcode-27 # Capacitor 9 requires Xcode 27; macos-15/26 images stop at Xcode 16/26
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: '24'
           cache: npm
@@ -54,7 +67,9 @@ jobs:
         run: |
           SERVER_URL="${INPUT_SERVER_URL:-$VAR_SERVER_URL}"
           if [ -n "$SERVER_URL" ]; then
-            case "$SERVER_URL" in https://*) ;; *) echo "server_url must be https"; exit 1;; esac
+            if ! [[ "$SERVER_URL" =~ ^https://(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9.-]+)(:[0-9]{1,5})?/?$ ]]; then
+              echo "server_url must be a bare https origin, e.g. https://pmis.example.com"; exit 1
+            fi
             echo "VITE_API_BASE_URL=${SERVER_URL%/}/api/v1" >> "$GITHUB_ENV"
             echo "production server: ${SERVER_URL%/}"
           else
@@ -101,7 +116,7 @@ jobs:
           zip -qry connect-mobile-ios-unsigned.ipa Payload
           ls -l connect-mobile-ios-unsigned.ipa
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: connect-mobile-ios
           path: ${{ runner.temp }}/connect-mobile-ios-unsigned.ipa

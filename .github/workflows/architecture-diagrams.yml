@@ -1,0 +1,52 @@
+# Architecture diagrams: two diagrams, never mixed.
+#   merged-system.md - merged code on main only, generated from the C4 export
+#   full-system.md   - merged + unmerged, every component tagged merged/open #PR
+# plus the relations-map foreign-key appendix, generated from the current
+# migrations. Runs on EVERY push to main (every merge, no path filter) and
+# on pull requests that touch architecture inputs (no base-branch filter:
+# stacked carriers get the same gate as main-based ones): regeneration must match
+# the committed files byte for byte and full-system tags must match live
+# GitHub carrier states, otherwise the job fails on drift.
+name: Architecture diagrams
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'pmis/docs/architecture/**'
+      - 'pmis/docs/reference/relations-map.md'
+      - 'pmis/apps/api/prisma/migrations/**'
+      - 'pmis/db/sql/**'
+      - 'pmis/tools/quality/architecture/**'
+      - 'pmis/tools/quality/structurizr/inventory.json'
+      - 'ARCHITECTURE.md'
+      - '.github/workflows/architecture-diagrams.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: architecture-diagrams-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  diagrams:
+    name: Regenerate diagrams and fail on drift
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: '24'
+      - name: Regenerate merged diagram, full diagram and relations appendix; fail on drift
+        run: node pmis/tools/quality/architecture/generate-diagrams.mjs --check
+      - name: Check full-system merged/open tags against live carrier states
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags

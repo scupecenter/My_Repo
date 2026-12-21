@@ -1,7 +1,7 @@
-# البحث في الدردشة
+# Chat search
 
-- صندوق بحث جديد في ترويسة الرسائل وصندوق آخر داخل كل محادثة: يجد الرسائل في محادثاتك وقنواتك بنفس طيّ الحروف العربية المعتاد، مع تظليل مواضع المطابقة في سطر النتيجة.
-- النتائج الدقيقة أولًا؛ وعندما لا تكفي تضيف مرحلة تقريبية تتسامح مع الأخطاء الإملائية وتُعلَّم نتائجها بأنها «نتائج تقريبية».
-- ترشيحات: من شخص باسمه أو رقمه الوظيفي، حسب المحتوى (مرفق، رابط، صوت)، وحسب الفترة الزمنية، مع صفحات نتائج أقدم/أحدث.
-- الضغط على النتيجة يفتح المحادثة عند الرسالة نفسها مظللة، واختصار «/» ينقلك إلى صندوق البحث مباشرة.
-- كل ذلك خلف مفتاح جديد في الإعدادات > كونكت > البحث في الدردشة، معطّل افتراضيًا: التفعيل، المطابقة التقريبية، عدد النتائج في الصفحة، أقصر استعلام، وتضمين القنوات المؤرشفة. كل تغيير موثّق مع السبب.
+- A new search box in the messages header and another box inside every conversation: it finds messages in your conversations and channels with the usual Arabic letter folding, highlighting the match positions in the result line.
+- Exact results first; when they are not enough, a fuzzy stage is added that tolerates spelling errors, and its results are marked "Approximate results".
+- Filters: by person, by their name or employee number; by content (attachment, link, voice); and by time period, with older/newer result pages.
+- Pressing a result opens the conversation at the message itself, highlighted, and the "/" shortcut takes you straight to the search box.
+- All of this sits behind a new switch in Settings > Connect > Chat search, disabled by default: activation, fuzzy matching, results per page, shortest query, and including archived channels. Every change is documented with its reason.

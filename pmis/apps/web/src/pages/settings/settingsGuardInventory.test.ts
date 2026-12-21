@@ -13,12 +13,12 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'DailyPlanSettings.tsx', 'DashboardSettings.tsx', 'DataQuality.tsx',
   'DeriveRules.tsx', 'DisplaySettings.tsx', 'DocumentMarksSettings.tsx', 'EmailIn.tsx',
   'EnginesSettings.tsx', 'FieldFormsSettings.tsx', 'FileLimitsSettings.tsx', 'FlowSettings.tsx', 'GecolOrderWarnings.tsx', 'GoalsSettings.tsx', 'GuestAccess.tsx',
-  'HealthBands.tsx', 'Identity.tsx', 'Imports.tsx', 'InterfaceSettings.tsx', 'KanbanWip.tsx', 'KnowledgeBaseSettings.tsx',
+  'HealthBands.tsx', 'Identity.tsx', 'Imports.tsx', 'IntegrationFramework.tsx', 'InterfaceSettings.tsx', 'KanbanWip.tsx', 'KnowledgeBaseSettings.tsx',
   'LinkFills.tsx', 'LoginPage.tsx', 'MailKinds.tsx', 'MailPolicy.tsx', 'MediaGeoSettings.tsx',
   'MediaSettings.tsx', 'MeetingCarrySettings.tsx', 'NewDeviceCode.tsx', 'Notifications.tsx',
   'OpsLimits.tsx', 'PartyTypeMap.tsx', 'Passkeys.tsx', 'PmSchedulesSettings.tsx',
   'ReadyNotifyRules.tsx', 'SchedulesSettings.tsx', 'ScopeFlags.tsx',
-  'SecurityLocks.tsx', 'SecurityPages.tsx', 'SigninBlock.tsx', 'SlaE2eBounds.tsx',
+  'SecurityLocks.tsx', 'SecurityPages.tsx', 'SigninBlock.tsx', 'SiteHealthWeights.tsx', 'SlaE2eBounds.tsx',
   'SlaRules.tsx', 'StaffVisibility.tsx', 'SupportAccess.tsx',
   'SystemValues.tsx', 'TaskSourceRules.tsx', 'TeamScopeMatch.tsx', 'TrainingMode.tsx',
   'ViewLog.tsx', 'WarrantyDefaultMonths.tsx', 'WeatherSettings.tsx', 'WikiPagesSettings.tsx',
@@ -43,7 +43,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'PmoRiskSettings.tsx',
   'PmoType.tsx',
   'PortfolioSettings.tsx',
-  'RegistryKeyCards.tsx',
+  'RegistryKeyCards.tsx', 'ReportCatalogueSettings.tsx',
   'Retention.tsx',
   'StructurePolicyCard.tsx',
   'ChannelsSettings.tsx',
@@ -69,8 +69,8 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
   // dirty-only: each saves through its own dialog or button, never through the guard
-  'AiWriteSettings.tsx', 'ExpiryRadar.tsx', 'WarehouseLots.tsx', 'ApiPerfSettings.tsx', 'ClientErrorSettings.tsx',
-  'SystemHealth.tsx', 'SettingsCoverage.tsx',
+  'AiWriteSettings.tsx', 'AttendanceSettings.tsx', 'ExpiryRadar.tsx', 'WarehouseLots.tsx', 'ApiPerfSettings.tsx', 'ClientErrorSettings.tsx',
+  'SystemHealth.tsx', 'SettingsCoverage.tsx', 'ApprovalEngineSettings.tsx', 'ClientSetupChecklist.tsx', 'ClientSetupMigrationImport.tsx',
 ];
 const EXCLUDED: Record<string, string> = {
   // the edit state only selects the row whose edit dialog is open: the dialog is a FormDialog, which guards its own typed input

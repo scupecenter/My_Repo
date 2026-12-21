@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import { writeExcelWorkbook, type ExcelCellInput, type ExcelRowInput, type ExcelSheet } from '../excel/excel-engine';
 import { escapeHtml } from '../pdf/pdf.service';
 import { safeCell, type PmoSitePackageData } from './pmo-export-formats';
 
@@ -19,7 +19,7 @@ function packageCoverLines(data: PmoSitePackageData): [string, string][] {
 /**
  * A worksheet name Excel accepts: at most 31 characters, none of * ? : \ / [ ], never blank, and unique in the workbook
  * (case-insensitive, and never the reserved Cover). Section labels are register names such as
- * "Procurement (PR / PO / WO)" — the slashes would make ExcelJS throw and fail the whole package, so they become dashes.
+ * "Procurement (PR / PO / WO)" — the slashes would make the engine throw and fail the whole package, so they become dashes.
  */
 function sitePackageSheetName(label: string, key: string, used: Set<string>): string {
   const clean = (s: string): string => s.replace(/[*?:\\/[\]]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 31).trim();
@@ -39,7 +39,13 @@ function sectionTable(s: PmoSitePackageData['sections'][number]): string {
   const head = s.columns.map((c) => `<th>${escapeHtml(c.label_en)} / ${escapeHtml(c.label_ar)}</th>`).join('');
   const body = s.rows.map((r) => `<tr>${s.columns.map((c) => `<td>${escapeHtml(r[c.code])}</td>`).join('')}</tr>`).join('');
   const note = s.capped ? `<p>Showing ${s.rows.length} of ${s.total} rows (cut at the per-part cap).</p>` : '';
-  return `<h2>${escapeHtml(s.label_en)} / ${escapeHtml(s.label_ar)}</h2>${note}<table><thead><tr>${head}</tr></thead><tbody>${body || `<tr><td colspan="${s.columns.length}">No records.</td></tr>`}</tbody></table>`;
+  // The requester's saved print widths (already resolved and clamped to
+  // 40..600 by resolvePrintColumns) size the printed columns; with no saved
+  // print layout there is no colgroup and the page is exactly as before.
+  const colgroup = s.columns.some((c) => typeof c.width === 'number' && Number.isFinite(c.width))
+    ? `<colgroup>${s.columns.map((c) => (typeof c.width === 'number' && Number.isFinite(c.width) ? `<col style="width:${Math.round(c.width)}px">` : '<col>')).join('')}</colgroup>`
+    : '';
+  return `<h2>${escapeHtml(s.label_en)} / ${escapeHtml(s.label_ar)}</h2>${note}<table>${colgroup}<thead><tr>${head}</tr></thead><tbody>${body || `<tr><td colspan="${s.columns.length}">No records.</td></tr>`}</tbody></table>`;
 }
 
 /** The site package as one HTML page: cover, contents, one table per section. The PDF and the Word document render this same page. */
@@ -58,19 +64,33 @@ export function sitePackageDocxHtml(data: PmoSitePackageData, includeCover = tru
 
 /** The site package as a workbook: a Cover sheet and one sheet per section, the same rows as the PDF. */
 export async function sitePackageXlsx(data: PmoSitePackageData, includeCover = true): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
   const used = new Set<string>();
+  const sheets: ExcelSheet[] = [];
   if (includeCover) {
-    const cover = wb.addWorksheet(sitePackageSheetName('Cover', 'cover', used));
-    for (const [k, v] of packageCoverLines(data)) cover.addRow([k, v]);
+    sheets.push({
+      name: sitePackageSheetName('Cover', 'cover', used),
+      protection: false,
+      rows: packageCoverLines(data),
+    });
   }
   for (const s of data.sections) {
-    const sheet = wb.addWorksheet(sitePackageSheetName(s.label_en, s.key, used));
-    sheet.addRow(s.columns.map((c) => `${c.label_en} / ${c.label_ar}`)).font = { bold: true };
-    for (const r of s.rows) sheet.addRow(s.columns.map((c) => safeCell(r[c.code])));
-    if (s.capped) sheet.addRow([`Showing ${s.rows.length} of ${s.total} rows (cut at the per-part cap).`]).font = { bold: true };
+    const rows: ExcelRowInput[] = [{
+      cells: s.columns.map((c): ExcelCellInput => ({ value: `${c.label_en} / ${c.label_ar}`, style: { font: { bold: true } } })),
+    }];
+    for (const r of s.rows) rows.push(s.columns.map((c) => safeCell(r[c.code])));
+    if (s.capped) {
+      rows.push({ cells: [{ value: `Showing ${s.rows.length} of ${s.total} rows (cut at the per-part cap).`, style: { font: { bold: true } } }] });
+    }
+    // The same resolved print widths as the PDF page, in spreadsheet units
+    // (about 7 pixels per unit): the exported columns match the printed
+    // ones in selection, order and width, only the file format differs.
+    const columns = s.columns.some((c) => typeof c.width === 'number' && Number.isFinite(c.width))
+      ? s.columns.map((c) => (typeof c.width === 'number' && Number.isFinite(c.width) ? { width: Math.min(255, Math.max(1, Math.round(c.width / 7))) } : {}))
+      : undefined;
+    sheets.push({ name: sitePackageSheetName(s.label_en, s.key, used), protection: false, rows, ...(columns ? { columns } : {}) });
   }
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  if (!sheets.length) sheets.push({ name: 'Cover', protection: false, rows: [] });
+  return writeExcelWorkbook({ protection: { structure: false, sheets: false }, sheets });
 }
 
 /** The picture height of a site package, in pixels: the cover plus one line per row, within the engine limits (600 to 8000). */

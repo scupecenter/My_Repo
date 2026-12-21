@@ -46,12 +46,17 @@ provider signature plus delivery-id dedup; the generic inbound receiver keeps it
 |---|---|---|---|
 | Outbound webhook destination | HMAC over `<ts>.<nonce>.<delivery>.<body>` | fresh per attempt, 300s window | stable delivery id |
 | Custom channel (`hmac_sha256`) | HMAC over `<ts>.<nonce>.<delivery key>.<body>`; header names are definition settings (`timestamp_header`/`nonce_header`/`delivery_header`/`auth_header`) | fresh per attempt | stable delivery key |
-| Generic inbound receiver | HMAC over `<ts>.<nonce>.<body>` (9996) | 300s window, nonce stored | nonce + key dedup in the database |
-| ERP/tracker sync + e-sign callback | HMAC; with `x-sham-timestamp`/`x-sham-nonce` it covers `<ts>.<nonce>.<body>` and expires | window setting `webhook_replay_window_seconds` (60-900, default 300); `webhook_require_fresh` in Settings makes the fresh form mandatory | body-hash dedup (sync) / terminal-state, no-regress door (e-sign): a legacy replay is a no-op |
+| Generic inbound receiver | HMAC over `<ts>.<nonce>.<body>` (9996) | per-source window setting `replay_window_seconds` (60-900, default 300) in Settings, nonce stored permanently (stronger than a retention expiry) | nonce + key dedup in the database, rejections logged |
+| ERP/tracker sync + e-sign callback | HMAC over `<ts>.<nonce>.<body>` (`x-sham-timestamp`/`x-sham-nonce`), required by default | window `webhook_replay_window_seconds` (60-900, default 300) and nonce retention `webhook_nonce_retention_seconds` (900-2592000, default 86400) in Settings; `webhook_require_fresh=false` is the only legacy opt-out | nonce claimed once in `webhook_nonces` (99993, hash only, pruned at expiry): a replay inside the window is 409; body-hash dedup (sync) / terminal-state door (e-sign) keep a new-nonce retry idempotent; claims and refusals audited |
 | Teams incoming webhook | provider HMAC (base64, body only — the provider form) | provider sends none | body-hash dedup, duplicate answered without reprocessing |
 | GitHub webhook | provider HMAC over the raw body | provider sends none | delivery-id dedup, idempotent dispatch |
 | Chat (Slack/Teams) destination | the URL is the secret | n/a | notice title only, no state change at the receiver |
 
 A provider that sends fresh headers is always verified fresh — a legacy body-only signature beside
-fresh headers is refused, never downgraded. Turning `webhook_require_fresh` on closes the legacy
-form entirely for that integration.
+fresh headers is refused, never downgraded. The fresh form is mandatory by default; only an explicit
+`webhook_require_fresh=false` in Settings (a provider that cannot send the headers) reopens the legacy
+form, whose replay the dedup/state doors still turn into a no-op. A safe retry after a refusal or a
+processing failure sends a new timestamp and a new nonce with the same body: the nonce claim refuses
+the replay, the body-hash/state dedup answers the retry without applying it twice. Refused signatures,
+stale timestamps and refused replays are audited (`webhook_refused` / `webhook_replay_refused`), as is
+every claimed nonce (`webhook_nonce_claimed`).

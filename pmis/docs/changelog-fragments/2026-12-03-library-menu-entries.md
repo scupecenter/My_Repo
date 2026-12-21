@@ -1,4 +1,4 @@
-## قوالب المستندات ومعرض الصور في قائمة المكتبة
+## Document templates and photo gallery in the Library menu
 
-### إضافة
-- قائمة المكتبة تضيف مدخلي «قوالب المستندات» و«معرض الصور» (الهجرة 981).
+### Added
+- The Library menu adds the two entries "Document templates" and "Photo gallery" (migration 981).

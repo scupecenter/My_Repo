@@ -150,4 +150,3 @@ export function PlcRiskPanel() {
   );
 }
 
-export default PlcRiskPanel;

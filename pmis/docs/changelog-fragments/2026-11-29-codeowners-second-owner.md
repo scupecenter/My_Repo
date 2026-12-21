@@ -1,4 +1,4 @@
-## 2026-11-29 (S-11): مالك ثانٍ في CODEOWNERS
+## 2026-11-29 (S-11): Second owner in CODEOWNERS
 
-**أمان**
-- القاعدة العامة `*` في `.github/CODEOWNERS` تسمّي الآن @scupecenter و@mscit-admin معاً، فلا يبقى أي تغيير بلا مراجع بديل. قواعد العقود وقاعدة البيانات الأضيق تبقى باسم المالك وحده كما هي.
+**Security**
+- The general `*` rule in `.github/CODEOWNERS` now names @scupecenter and @mscit-admin together, so no change remains without an alternate reviewer. The narrower contract and database rules remain in the owner name alone as they are.
