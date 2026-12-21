@@ -69,17 +69,12 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition 
   -- global reference, identity and log tables: read-only for sham_app (SELECT only), no regional scope to enforce
     ('audit_log'),
     ('contractor_rules'),
-    ('delegation_grants'),
-    ('delegation_regions'),
-    ('delegations'),
     ('departments'),
     ('dlp_versions'),
     ('document_site_overrides'),
     ('external_party_contracts'),
     ('external_party_type_map'),
     ('external_team_specializations'),
-    ('group_members'),
-    ('groups'),
     ('master_columns'),
     ('nav_item_catalogue'),
     ('system_log'),
@@ -91,12 +86,7 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition 
     ('template_parts'),
     ('template_task_fields'),
     ('template_task_rules'),
-    ('user_role_assignment_modules'),
-    ('user_role_assignment_profiles'),
-    ('user_role_assignment_regions'),
-    ('user_role_assignments'),
     ('user_sessions'),
-    ('users'),
     -- closed auth tables (migrations 0292, 0890): no RLS and no grant at all for sham_app, reached only through the auth_device_* and api_token_* doors
     -- closed auth tables (passkeys): credential ids, public keys and challenge hashes; no grant for sham_app (migration 4065), reached only through the auth_passkey_* doors
     -- alert engine (migration 4065): rule definitions and run state written only by the alert functions (owner sham_definer); no row-level scope exists, sham_app has no write and reads only alert_rules (Start checklist count)
@@ -161,17 +151,12 @@ FROM (VALUES
   ('secsuite_ids'),
   ('audit_log'),
   ('contractor_rules'),
-  ('delegation_grants'),
-  ('delegation_regions'),
-  ('delegations'),
   ('departments'),
   ('dlp_versions'),
   ('document_site_overrides'),
   ('external_party_contracts'),
   ('external_party_type_map'),
   ('external_team_specializations'),
-  ('group_members'),
-  ('groups'),
   ('inbound_keys'),
   ('inbound_requests'),
   ('inbound_sources'),
@@ -186,12 +171,7 @@ FROM (VALUES
   ('template_parts'),
   ('template_task_fields'),
   ('template_task_rules'),
-  ('user_role_assignment_modules'),
-  ('user_role_assignment_profiles'),
-  ('user_role_assignment_regions'),
-  ('user_role_assignments'),
   ('user_sessions'),
-  ('users'),
   -- closed auth tables (migrations 0292, 0890): no RLS and no grant at all for pmis_app, reached only through the auth_device_* and api_token_* doors
   -- closed auth tables (passkeys): credential ids, public keys and challenge hashes; no grant for pmis_app (migration 4065), reached only through the auth_passkey_* doors
   -- alert engine (migration 4065): rule definitions and run state written only by the alert functions (owner pmis_definer); no row-level scope exists, pmis_app has no write and reads only alert_rules (Start checklist count)
@@ -312,4 +292,29 @@ FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) AS pr(p)
 WHERE n.nspname = 'public' AND c.relname IN ('pmo_allocations', 'pmo_allocation_simulations', 'pmo_allocation_simulation_items', 'pmo_qualification_exemptions')
   AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity OR has_table_privilege('pmis_app', c.oid, p));
+-- @end
+
+-- @case RL-INV-06
+-- @title Identity tables: RLS enabled+forced and no nominal USING (true) read policy (architecture item 22)
+-- @category grants-rls
+-- @expect output none
+SELECT coalesce(string_agg(x, ', ' ORDER BY x), 'none') FROM (
+  SELECT c.relname || ':not-forced' AS x
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public'
+     AND c.relname IN ('users','groups','group_members','delegations','delegation_grants',
+       'delegation_regions','user_role_assignments','user_role_assignment_regions',
+       'user_role_assignment_modules','user_role_assignment_profiles','roles',
+       'role_default_regions','role_default_modules','permission_profiles',
+       'permission_grants','field_permissions')
+     AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
+  UNION ALL
+  SELECT tablename || ':nominal-true-read' FROM pg_policies
+   WHERE schemaname = 'public' AND cmd = 'SELECT' AND qual = 'true'
+     AND tablename IN ('users','groups','group_members','delegations','delegation_grants',
+       'delegation_regions','user_role_assignments','user_role_assignment_regions',
+       'user_role_assignment_modules','user_role_assignment_profiles','roles',
+       'role_default_regions','role_default_modules','permission_profiles',
+       'permission_grants','field_permissions')
+) bad;
 -- @end
