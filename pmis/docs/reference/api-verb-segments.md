@@ -36,7 +36,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `run` | 26 | `POST /ai/design48/ask29/run` |
 | `sync` | 7 | `GET /settings/integrations/external/:kind/sync/links` |
-| `test` | 5 | `POST /admin/mail/test` |
+| `test` | 6 | `POST /admin/mail/test` |
 | `evaluate` | 3 | `POST /approval-quorum/evaluate` |
 | `generate` | 3 | `POST /library/forms/:id/generate` |
 | `scan` | 1 | `POST /media/geo/scan` |
@@ -66,7 +66,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `login` | 1 | `POST /auth/local/login` |
 | `logout` | 1 | `POST /auth/logout` |
-| `verify` | 4 | `POST /me/email-change/verify` |
+| `verify` | 6 | `POST /me/email-change/verify` |
 | `activate` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/activate` |
 | `deactivate` | 4 | `POST /saved-views/:id/deactivate` |
 | `enable` | 1 | `POST /custom-registers/:key/enable` |
@@ -87,13 +87,14 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `pin` | 3 | `POST /messages/actions/:id/pin` |
 | `unpin` | 1 | `POST /saved-views/:id/unpin` |
 | `hide` | 2 | `POST /messages/:id/link-previews/hide` |
-| `copy` | 1 | `POST /assignments/copy` |
+| `copy` | 2 | `POST /assignments/copy` |
 | `move` | 1 | `POST /files/:file_id/move` |
 | `merge` | 3 | `GET /settings/imports/merge` |
 | `remove` | 3 | `POST /engines/search/index/remove` |
 | `propose` | 1 | `POST /engines/scoring/schema/propose` |
 | `validate` | 2 | `POST /engines/contracts/validate` |
 | `send` | 2 | `POST /integrations/esign/envelopes/:id/send` |
+| `wipe` | 1 | `POST /settings/trust-activation/wipe` |
 
 ## Completion audit additions (same scan, unambiguous single-word verbs)
 

@@ -65527,6 +65527,358 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /documents/signoffs:
+    get:
+      tags: [documents]
+      operationId: listDocumentSignoffs
+      summary: Sign-offs of one document
+      description: '0.15.1453 (migration 1453). The rows (sign and revoke) of one document in time order, with `steps` (the levels it needs: the setting capped by the approval levels of its task), `can_sign` and `next_level` for the caller. While the switch is off the answer is `enabled: false` only. A document the caller cannot see is 404.'
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [file, generated] } }
+        - { name: ref, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The sign-offs of the document.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignoffList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [documents]
+      operationId: signDocument
+      summary: Sign a document (level 1, then level 2 by another person)
+      description: '0.15.1453 (migration 1453). `sign_documents` of the document module in the document region (403 `action_forbidden`), a password step-up (401 `step_up_required`), the switch on (409 `feature_off`). Signs a COPY: a PDF gains a stamp (the level, the signer, the time and the original SHA-256) on the configured corner and page, level 2 above level 1; a PDF that cannot be stamped and any other type gain a one-page PDF certificate beside the document; a photo is refused (422 `not_supported` on `/doc_ref`). The original file is never touched. The signer, the name and the employee id come from the session, never from the request. Level 1 first; level 2 by another person; a level is never signed twice while the first is active (409 `invalid_transition`). Audited (`document_signoff`).'
+      x-db-path: document_signoffs_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignoffSignInput' }
+      responses:
+        '201':
+          description: Signed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signoff' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: 'Off, or the level order forbids it (`feature_off`, `invalid_transition`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413':
+          description: 'The file is too large to stamp (`file_too_large`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /documents/signoffs/lifecycle:
+    post:
+      tags: [documents]
+      operationId: lifecycleSignoff
+      summary: Void, supersede or expire a sign-off (a new row, never erasure)
+      description: '12312. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede names a newer active replacement of the same document and level and re-requests signing; expire only when due. Audited and delivered as a trust event through central notifications.'
+      x-db-path: document_signoffs_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [signoff_id, event, reason], additionalProperties: false, properties: { signoff_id: { type: string, format: uuid }, event: { type: string, enum: [void, supersede, expire] }, replacement_id: { type: string, format: uuid, description: 'Required for supersede, refused otherwise.' }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
+      responses:
+        '201': { description: The lifecycle row. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /documents/signoffs/revocations:
+    post:
+      tags: [documents]
+      operationId: revokeDocumentSignoff
+      summary: Revoke a sign-off (a new row; the table is insert-only)
+      description: '0.15.1453 (migration 1453). The signer or a System Admin (403 `action_forbidden`), a reason of 3 to 1000 characters, a password step-up. No `sign_documents` right and no live document are needed (a withdrawn or replaced file can still be revoked). Level 1 is revoked only after level 2 is revoked (409 `invalid_transition`). Audited (`document_signoff_revoke`).'
+      x-db-path: document_signoffs_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignoffRevokeInput' }
+      responses:
+        '201':
+          description: Revoked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signoff' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: 'Off, or level 2 is still active (`feature_off`, `invalid_transition`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /documents/signoffs/{signoff_id}/copy:
+    get:
+      tags: [documents]
+      operationId: downloadSignoffCopy
+      summary: Download the signed copy (a PDF)
+      description: '0.15.1453 (migration 1453). The stamped copy or the certificate of one sign-off; the region rule of the sign-off row decides who reads it (404 outside). Always `Content-Type: application/pdf`, `Content-Disposition: attachment`, `Cache-Control: no-store`.'
+      parameters:
+        - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The signed copy.
+          content:
+            application/pdf:
+              schema: { type: string, contentMediaType: application/pdf }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /documents/signoffs/{signoff_id}/verify:
+    get:
+      tags: [documents]
+      operationId: verifySignoff
+      summary: Independently verify a frozen signed copy (SHA-256, state, assurance floor)
+      description: '12312. Read-only: always re-hashes the stored signed copy server-side; a presented SHA-256 is compared with the copy hash, never trusted, and nothing is recorded on a GET. `valid` needs integrity, a live state and a passing gate at the document-derived scope; `digitally_signed` only with provider assurance (2+) at or above the policy floor. No caller-supplied esign or floor value is accepted.'
+      x-db-path: trust_gate
+      parameters:
+        - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: presented_sha256, in: query, required: false, schema: { type: string, pattern: '^[0-9a-fA-F]{64}$' } }
+      responses:
+        '200': { description: The verification result. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [documents]
+      operationId: recordSignoffVerification
+      summary: Verify and record a failure as trust evidence (step-up, deduplicated)
+      description: '12312. The explicit recording door: same server verdict as the GET, and a failure is written to the hash-chained evidence once per sign-off and presented hash per day, so repeats cannot flood the chain or the notifications.'
+      x-db-path: trust_record_verification
+      parameters:
+        - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { presented_sha256: { type: string, pattern: '^[0-9a-fA-F]{64}$' } } }
+      responses:
+        '200': { description: The verification result and whether a failure was recorded. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /documents/trust/evidence:
+    get:
+      tags: [documents]
+      operationId: listTrustEvidence
+      summary: Hash-chained trust evidence of one document, with whole-chain verification
+      description: |
+        Returns the hash-chained trust evidence entries of one document (by kind and
+        reference) together with the whole-chain verification verdict, so a reader can
+        prove the evidence was not altered after it was recorded. Card 19: the verdict
+        is scoped — a non-admin reader gets ok alone; broken_seq, checked and head_hash
+        are System Admin or job only.
+      x-db-path: trust_verify_chain
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [file, generated] } }
+        - { name: ref, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The evidence entries and chain verdict. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /documents/trust/key-purposes:
+    get:
+      tags: [documents]
+      operationId: listTrustKeyPurposes
+      summary: The separated key-purpose register (purposes and status only, no key material)
+      description: |
+        Lists every separated signing key purpose with its status and rotation facts.
+        Purposes and status only: no key material, private or public, is ever returned.
+      x-db-path: trust_key_purposes_list
+      responses:
+        '200': { description: The key purposes. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/document-signoff:
+    get:
+      tags: [settings]
+      operationId: getDocumentSignoffSetting
+      summary: Settings > Documents > Electronic sign-off (the switch and the stamp)
+      description: '0.15.1453 (migration 1453). System Admin.'
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignoffSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setDocumentSignoffSetting
+      summary: Set the document sign-off switch and the stamp
+      description: '0.15.1453: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`, `steps` (1 or 2), `corner` (bottom_right or bottom_left), `page` (first or last); `unknown_key` at its path. Audited (`docs_signoff_settings_update`, before and after).'
+      x-db-path: admin_save_signoff_settings
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignoffSettingPut' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignoffSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/trust-policy:
+    get:
+      tags: [documents]
+      operationId: getTrustPolicy
+      summary: The effective scoped assurance policy, with its visible source
+      description: '12312. Scope priority entity (organization), project, document type, role, global by specificity; latest row per scope wins. Also returns the trust-event catalogue, the separated key purposes and the activation state.'
+      x-db-path: trust_resolve_policy
+      parameters:
+        - { name: document_type, in: query, required: false, schema: { type: string } }
+        - { name: project, in: query, required: false, schema: { type: string } }
+        - { name: role, in: query, required: false, schema: { type: string } }
+        - { name: organization, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: The resolved policy. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [documents]
+      operationId: putTrustPolicy
+      summary: Append a scoped assurance policy row (System Admin, step-up, reason)
+      description: '12312. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.'
+      x-db-path: admin_save_trust_policy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [assurance, requirement, enabled, allow_exception, allow_override, exception_max_days, second_approver_required, settings, reason], additionalProperties: false, properties: { entity_key: { type: [string, 'null'], maxLength: 200 }, project_key: { type: [string, 'null'], maxLength: 200 }, doc_type_code: { type: [string, 'null'], maxLength: 200 }, role_code: { type: [string, 'null'], maxLength: 200 }, assurance: { type: integer, minimum: 0, maximum: 3 }, requirement: { type: string, enum: [mandatory, optional, conditional] }, enabled: { type: boolean }, allow_exception: { type: boolean }, allow_override: { type: boolean }, exception_max_days: { type: integer, minimum: 1, maximum: 365 }, second_approver_required: { type: boolean }, settings: { type: object }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
+      responses:
+        '200': { description: The appended policy row id and source. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/trust-policy/exceptions:
+    post:
+      tags: [documents]
+      operationId: postTrustException
+      summary: Grant a bounded trust exception, or decide one as its second approver
+      description: '12312. The grantor must hold authority (System Admin, or the document sign_documents right; scope-wide is System Admin only) and must name a document or a scope key, never a global waiver. With a second approver required the exception is pending and counts for nothing until that designated, authorised approver approves in person with step-up (action approve/reject). An expired or rejected exception never passes; an exception waives a level, never repairs invalid evidence.'
+      x-db-path: trust_grant_exception
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - { type: object, required: [kind, expires_at, reason], additionalProperties: false, properties: { kind: { type: string, enum: [exception, override] }, doc_kind: { type: string, enum: [file, generated] }, doc_ref: { type: string, format: uuid }, scope: { type: object, additionalProperties: false, properties: { entity_key: { type: [string, 'null'] }, project_key: { type: [string, 'null'] }, doc_type_code: { type: [string, 'null'] }, role_code: { type: [string, 'null'] } } }, second_approver_id: { type: string, format: uuid }, expires_at: { type: string, format: date-time }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
+                - { type: object, required: [action, exception_id, reason], additionalProperties: false, properties: { action: { type: string, enum: [approve, reject] }, exception_id: { type: string, format: uuid }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
+      responses:
+        '201': { description: The granted (pending or active) or decided exception. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/trust-activation:
+    put:
+      tags: [documents]
+      operationId: putTrustActivation
+      summary: Save trust activation settings (System Admin, step-up, reason)
+      description: '12312 trust activation over trust.settings; evidence and policy history are never erased.'
+      x-db-path: admin_save_trust_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], additionalProperties: false, properties: { reason: { type: string, minLength: 3, maxLength: 1000 }, version: { type: integer, minimum: 0 }, enabled: { type: boolean }, evidence_retention_days: { type: integer, minimum: 365, maximum: 36500 }, anchor_period_days: { type: integer, minimum: 1, maximum: 365 }, verify_public: { type: boolean }, exception_max_days: { type: integer, minimum: 1, maximum: 365 }, channels: { type: object, additionalProperties: false, properties: { in_app: { type: boolean }, email: { type: boolean } } } } }
+      responses:
+        '200': { description: The saved activation state. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/trust-activation/test:
+    post:
+      tags: [documents]
+      operationId: testTrustActivation
+      summary: Live trust chain and policy test
+      description: '12312 live server-side test: ok only when the evidence chain verifies AND trust is activated; checks name each part. Mandatory trust doors fail closed while activation is off.'
+      x-db-path: trust_verify_chain
+      responses:
+        '200': { description: 'The chain, policy and activation verdicts with the server test time.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/trust-activation/anchor:
+    post:
+      tags: [documents]
+      operationId: anchorTrustChain
+      summary: Anchor the verified trust evidence chain head (card 19)
+      description: '12312. System Admin, step-up, reason. Anchors the verified head hash into the evidence chain once per anchor_period_days from the activation settings (force overrides the period, never the verification: a broken chain is never anchored, reason chain_broken; not yet due answers anchored false, reason not_due, with next_due_at). The anchor payload records evidence_retention_days and retention_until; evidence rows are insert-only. A job may call trust_anchor_chain directly on the same terms.'
+      x-db-path: trust_anchor_chain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], additionalProperties: false, properties: { reason: { type: string, minLength: 3, maxLength: 1000 }, force: { type: boolean } } }
+      responses:
+        '200': { description: 'The anchor verdict (anchored, or not_due / chain_broken with the chain state).' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/trust-activation/wipe:
+    post:
+      tags: [documents]
+      operationId: wipeTrustActivation
+      summary: Wipe trust activation to inert defaults and deactivate
+      description: '12312 wipe of trust activation to the inert defaults through the audited door; evidence and policy history are never erased.'
+      x-db-path: admin_save_trust_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], additionalProperties: false, properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }
+      responses:
+        '200': { description: 'The inert activation state, wiped and deactivated.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /signoff-settings:
+    get:
+      tags: [documents]
+      operationId: getSignoffView
+      summary: Whether electronic document sign-off is switched on
+      description: '0.15.1453 (migration 1453). Every signed-in user. While `enabled` is false the screens show no sign-off.'
+      responses:
+        '200':
+          description: The public view of the sign-off setting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignoffView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /documents/trust/key-purposes/status:
+    post:
+      tags: [documents]
+      operationId: setTrustKeyPurposeStatus
+      summary: Set one separated key purpose status (System Admin, step-up, reason)
+      description: '12312. Changes only the purpose status in the separated register; no key material, private or public, is entered or returned.'
+      x-db-path: admin_set_key_purpose_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [purpose, status, reason], additionalProperties: false, properties: { purpose: { type: string, minLength: 1, maxLength: 80 }, status: { type: string, enum: [active, rotating, retired, compromised] }, reason: { type: string, minLength: 3, maxLength: 500 } } }
+      responses:
+        '200': { description: The updated key purpose. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
 components:
   securitySchemes:
     cookieAuth:
@@ -65887,6 +66239,96 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    SignoffView:
+      type: object
+      required: [enabled, steps]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        steps: { type: integer, enum: [1, 2] }
+    SignoffSetting:
+      type: object
+      required: [enabled, steps, corner, page, version, updated_at, updated_by]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        steps: { type: integer, enum: [1, 2] }
+        corner: { type: string, enum: [bottom_right, bottom_left] }
+        page: { type: string, enum: [first, last] }
+        version: { type: integer, minimum: 0 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by:
+          type: [object, 'null']
+          required: [id, display_name]
+          additionalProperties: false
+          properties:
+            id: { type: string, format: uuid }
+            display_name: { type: string }
+    SignoffSettingPut:
+      type: object
+      required: [reason, enabled, steps, corner, page]
+      additionalProperties: false
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        enabled: { type: boolean }
+        steps: { type: integer, enum: [1, 2] }
+        corner: { type: string, enum: [bottom_right, bottom_left] }
+        page: { type: string, enum: [first, last] }
+    SignoffSignInput:
+      type: object
+      required: [doc_kind, doc_ref, level]
+      additionalProperties: false
+      properties:
+        doc_kind: { type: string, enum: [file, generated] }
+        doc_ref: { type: string, format: uuid }
+        level: { type: integer, enum: [1, 2] }
+        expires_at: { type: string, format: date-time }
+        supersedes_id: { type: string, format: uuid, description: 'The active sign-off of the same document and level this signing replaces; the supersede lifecycle row then ends it.' }
+    SignoffRevokeInput:
+      type: object
+      required: [signoff_id, reason]
+      additionalProperties: false
+      properties:
+        signoff_id: { type: string, format: uuid }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    Signoff:
+      type: object
+      required: [id, event, level, revokes_id, signer_name, signer_employee_id, reason, copy_kind, created_at, assurance, frozen_sha256, target_id, policy_source, state]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        event: { type: string, enum: [sign, revoke, void, supersede, expire] }
+        level: { type: integer, enum: [1, 2] }
+        revokes_id: { type: [string, 'null'], format: uuid }
+        signer_name: { type: string }
+        signer_employee_id: { type: [string, 'null'] }
+        reason: { type: [string, 'null'] }
+        copy_kind: { type: [string, 'null'], enum: [stamped, certificate, null] }
+        created_at: { type: string, format: date-time }
+        assurance: { type: integer, minimum: 0, maximum: 3 }
+        frozen_sha256: { type: [string, 'null'] }
+        target_id: { type: [string, 'null'], format: uuid }
+        policy_source: { type: object }
+        state: { type: string }
+    SignoffList:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        steps: { type: integer, enum: [1, 2] }
+        can_sign: { type: boolean }
+        current: { type: boolean }
+        next_level: { type: [integer, 'null'], enum: [1, 2, null] }
+        signoffs:
+          type: array
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/Signoff' }
+              - type: object
+                required: [revoked, may_revoke]
+                properties:
+                  revoked: { type: boolean }
+                  may_revoke: { type: boolean }
     DrillTrailStep:
       type: object
       required: [label, path]
@@ -70015,6 +70457,7 @@ components:
         - restricted_document
         - gone
         - conflict
+        - feature_off
         - unauthenticated
         - mfa_required
         - step_up_required
@@ -70627,7 +71070,7 @@ components:
       examples: [sites, sites.documents, approvals, my_work, dashboard, procurement, contractors, rf_design, acquisition, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness, as_built, meetings, templates, reports, admin.users, admin.matrix, admin.workflow, admin.settings, audit, views]
     PermissionAction:
       type: string
-      enum: [view, create, edit, delete, approve, export, import, download_documents, view_audit, administer, manage_users, view_security_log]
+      enum: [view, create, edit, delete, approve, comment, recommend, export, import, download_documents, view_audit, administer, manage_users, view_security_log, sign_documents]
       description: '`manage_users` (module `admin.users`) opens the active-sessions list and session revoke; `view_security_log` (module `admin.security_log`) opens the security log (0.2.5).'
     PermissionLevel:
       type: string

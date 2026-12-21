@@ -44,7 +44,7 @@ describe('a full delegation limited to modules (gap 34)', () => {
 
     // idm_delegate accepted the grant set: 12 actions x 2 modules, stored as grants, not is_full
     const stored = await db.query(`SELECT count(*)::int AS n FROM delegation_grants WHERE delegation_id = $1`, [res.body.id]);
-    expect(stored.rows[0]!.n).toBe(28); // 2 modules x 14 actions (comment and recommend included since 12310)
+    expect(stored.rows[0]!.n).toBe(30); // 2 modules x 14 actions (comment and recommend included since 12310)
     const head = await db.query(`SELECT is_full FROM delegations WHERE id = $1`, [res.body.id]);
     expect(head.rows[0]!.is_full).toBe(false);
 

@@ -480,3 +480,5 @@ BEGIN
   END LOOP;
   RAISE NOTICE '9998 readers re-tightened: % reader function overload(s) patched, % already carrying the door, % constant locked', patched, skipped, locked;
 END $reader_retighten$;
+REVOKE UPDATE, DELETE, TRUNCATE ON document_signoffs FROM sham_app, pmis_app;  -- 1453: sign-offs are insert-only evidence (a revoke is a new row); the app role has SELECT and INSERT only, under row-level security
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON trust_key_purposes, trust_key_purpose_events, trust_event_catalog, trust_evidence_log, trust_assurance_policies, trust_exceptions, trust_subject_links FROM sham_app, pmis_app;  -- 12312: trust core tables are insert-only evidence/policy, written only through trust_*/admin_* doors; the app role reads under row-level security
