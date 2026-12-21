@@ -8,7 +8,10 @@ import { api } from '@/api/client';
 export function reportClientError(p: { message: string; route?: string; stack?: string }): void {
   void api
     .post('/client-errors', { body: { message: p.message.slice(0, 500), route: p.route ?? window.location.pathname, stack: p.stack?.slice(0, 4000) } })
-    .catch(() => undefined);
+    .catch((error: unknown) => {
+      // ARCH46-35: a failed report is logged, never swallowed silently.
+      console.error('[client-error-report-failed]', error instanceof Error ? error.message : String(error));
+    });
 }
 
 const seen = new Map<string, number>();

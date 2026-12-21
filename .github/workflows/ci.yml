@@ -282,6 +282,11 @@ jobs:
           node --test tools/checks/check-db-grants.test.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
+      # ARCH46-35: no new silent catches beyond the ratchet baseline; structured errors only.
+      - name: Silent catches (no new swallowed failures)
+        run: |
+          node pmis/tools/checks/check-silent-catch.mjs
+          node --test pmis/tools/checks/check-silent-catch.test.mjs
 
   installer:
     name: Installer scripts (syntax and shellcheck)
