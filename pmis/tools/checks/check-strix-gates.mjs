@@ -57,6 +57,7 @@ export const READER_BASELINE = new Set((
   'app_resolve_project_ids pmo_financial_advisor_ids ' + // class C: internal assignment-scope/recipient helpers called by definer doors (12312, merged #1257)
   'pmo_cycle_advisor_exists pmo_cycle_assignment_covers pmo_cycle_cfg pmo_cycle_has_role ' + // class C: internal PMO plan-cycle helpers called by definer doors (12527, merged #1399)
   'notification_transport_json ' + // class B: admin transport-settings reader (99901, merged #4060); returns config + has_secret only, secret_enc never leaves the sender door
+  'committee_policy_links_settings_json project_register_links_settings_json ' + // class B: settings-config readers (10602, merged #3980); return enabled/display flags + version only, no secret values
 
   'access_request_text admin_override_alert_scan approval_limit_holder attendance_approvals attendance_daily ' +
   'attendance_distance_report attendance_exceptions attendance_payroll audit_log_id_range_hash ' +
