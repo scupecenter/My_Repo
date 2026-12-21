@@ -1,6 +1,4 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
@@ -9,10 +7,11 @@ import { problems } from '../common/problem';
 import { ExportAction } from '../security/export-lock';
 import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageTaskProposalDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
 import type { Query as QueryParams } from '../common/query';
+import { streamUpload, type StreamedFile } from '../common/stream-upload';
 
-const attachmentUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 + 1024, files: 1, fields: 2, parts: 4 } });
-const chatUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: CHAT_MAX_FILE_BYTES, files: 1, fields: 10, parts: 12 } });
-type Uploaded = { buffer: Buffer; originalname: string } | undefined;
+const attachmentUpload = () => streamUpload({ hardBytes: 100 * 1024 * 1024 + 1024, fields: 2, parts: 4 });
+const chatUpload = () => streamUpload({ hardBytes: CHAT_MAX_FILE_BYTES, fields: 10, parts: 12 });
+type Uploaded = StreamedFile | undefined;
 
 @Controller('messages')
 export class MessagesController {

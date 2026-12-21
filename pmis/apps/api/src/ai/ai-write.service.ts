@@ -14,6 +14,7 @@ import { RegistersService } from "../registers/registers.service";
 import { WorkflowService } from "../workflow/workflow.service";
 import { AiService } from "./ai.service";
 import { evaluateOutputQc, evaluateQc, QC_DEFAULTS, type QcConfig } from "./ai-qc";
+import { removeStreamed, spoolBuffer } from "../common/stream-upload";
 import { planOps } from "./ai-ops";
 import { plcExternalAssess, PLC_EXTERNAL_SETTINGS_DEFAULT, PLC_EXTERNAL_STORAGE, type PlcExternalSettings } from "./plc-external-read.rules";
 import { guardUntrustedMail, meetingTranscriptionGate, proposeInboxTriage, reviewMeetingProposals } from "./meeting-mail-guard";
@@ -507,8 +508,11 @@ export class AiWriteService {
         return { moved: p.action };
       case "task_document": {
         const name = `${String(p.title).replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 80) || "ai-document"}.txt`;
-        const f = await this.documents.upload(auth, p.task_id as string, p.slot_id as string, { buffer: Buffer.from(String(p.text), "utf8"), originalname: name }, {});
-        return { id: (f as { id?: string }).id ?? null };
+        const spooled = await spoolBuffer(Buffer.from(String(p.text), "utf8"), name);
+        try {
+          const f = await this.documents.upload(auth, p.task_id as string, p.slot_id as string, spooled, {});
+          return { id: (f as { id?: string }).id ?? null };
+        } finally { await removeStreamed(spooled); }
       }
       default: throw new Error("kind not allowed");
     }

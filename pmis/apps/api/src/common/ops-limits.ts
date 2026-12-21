@@ -30,6 +30,12 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
   'registers.custom_max': 20,
+  // 1581 (item 24): one optional upload size limit for all uploads; 0 = no change, above 0 it only lowers a cap
+  'upload.max_mb': 0,
+  // ARCH46-24: how many large uploads may stream at once; the rest are refused 429, never buffered
+  'upload.max_concurrent': 4,
+  // ARCH46-24: one AI provider answer (stream or embeddings) may not exceed this many KB on the wire
+  'ai.max_response_kb': 1024,
   // 1636 (Settings deep review item 12A): the failed-jobs lookback of the admin alerts strip
   'jobs.alert_lookback_hours': 24,
 } as const;
@@ -60,6 +66,12 @@ export function applyLimits(values: Record<string, unknown>, explicit: string[])
     if ((k as OpsLimitKey) in OPS_LIMIT_DEFAULTS && typeof v === 'number' && Number.isFinite(v)) next[k as OpsLimitKey] = v;
   }
   current = next;
+}
+
+/** upload.max_mb (migration 1581): 0 = no change; above 0 it can only lower a cap, never raise it. */
+export function capUploadBytes(bytes: number): number {
+  const mb = limit('upload.max_mb');
+  return mb > 0 ? Math.min(bytes, mb * 1024 * 1024) : bytes;
 }
 
 export function resetLimits(): void {

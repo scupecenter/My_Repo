@@ -15,6 +15,7 @@ import { sniff } from "../documents/sniff";
 import { DocumentsService } from "../documents/documents.service";
 import { bodySha256, nonceOk, signInbound, timestampFresh, verifyInbound } from "./inbound.signing";
 import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from "./outbound.service";
+import { removeStreamed, spoolBuffer } from "../common/stream-upload";
 
 const RETRY_EVERY_MS = 60_000;
 const PULL_EVERY_MS = 60_000;
@@ -222,7 +223,8 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     const rows = await this.db.tx.$queryRaw<{ name: string; register_key: string; record_id: string; data: Buffer }[]>(Prisma.sql`SELECT * FROM admin_inbound_file_data(${fid}::uuid)`);
     const f = rows[0];
     if (!f) throw problems.notFound();
-    await this.docs.uploadRecord(auth, f.register_key, f.record_id, b.slot_id, { buffer: Buffer.from(f.data), originalname: f.name }, {});
+    const spooled = await spoolBuffer(Buffer.from(f.data), f.name);
+    try { await this.docs.uploadRecord(auth, f.register_key, f.record_id, b.slot_id, spooled, {}); } finally { await removeStreamed(spooled); }
     const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT admin_inbound_file_decide(${fid}::uuid, 'attached'::text, ${b.slot_id}::uuid, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }

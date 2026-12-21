@@ -567,6 +567,9 @@ export const OPS_CATALOGUE: { key: string; group: string; unit: string; default:
   { key: 'rate.search_per_minute', group: 'rates', unit: 'per_minute', default: 60, min: 0, max: 6000 },
   { key: 'registers.custom_max', group: 'registers', unit: 'registers', default: 20, min: 1, max: 100 },
   { key: 'jobs.alert_lookback_hours', group: 'system', unit: 'hours', default: 24, min: 1, max: 168 },
+  { key: 'upload.max_mb', group: 'media', unit: 'mb', default: 0, min: 0, max: 200 },
+  { key: 'upload.max_concurrent', group: 'media', unit: 'entries', default: 4, min: 1, max: 32 },
+  { key: 'ai.max_response_kb', group: 'system', unit: 'kb', default: 1024, min: 64, max: 16384 },
 ];
 export const opsLimits: { stored: Record<string, number>; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { stored: {}, version: 1, updated_at: null, updated_by: null };

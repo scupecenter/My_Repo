@@ -23,6 +23,7 @@ import { attachmentHeader, cleanOriginalName } from '../documents/naming';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { MailService } from '../mail/mail.service';
+import { hashFile, readFileHead, type StreamedFile } from '../common/stream-upload';
 import { PasswordService } from '../auth/password.service';
 import { passwordPolicyErrors } from '../auth/password.policy';
 import type { UserRef } from '../me/users.repo';
@@ -707,23 +708,24 @@ export class MessagesService extends FeatureSettingsService {
   }
 
   /** POST /messages/uploads: one file for a later message (scan pipeline of the encrypted store). */
-  async upload(auth: AuthContext, file: { buffer: Buffer; originalname: string } | undefined): Promise<MessageAttachmentDto> {
+  async upload(auth: AuthContext, file: StreamedFile | undefined): Promise<MessageAttachmentDto> {
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
-    const voice = sniffVoice(file.buffer);
-    const sn = voice ? { ok: true as const, ext: voice.ext, mime: voice.mime } : sniffMessageFile(file.buffer, file.originalname);
+    const head = await readFileHead(file.path);
+    const voice = sniffVoice(head);
+    const sn = voice ? { ok: true as const, ext: voice.ext, mime: voice.mime } : sniffMessageFile(head, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason } });
-    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const sha256 = await hashFile(file.path);
     const key = newObjectKey('docs');
     // P-L11: the caller's own unsent uploads older than a day go first, bytes included, so the pending quota frees up
     const stale = (await this.db.tx.$queryRaw<{ k: string[] }[]>`SELECT msg_pending_purge() AS k`)[0]?.k ?? [];
     for (const k of stale) await this.storage.store.remove(k).catch(() => undefined);
-    await this.storage.store.put(key, file.buffer);
+    await this.storage.store.putUploadedFile(key, file.path, file.size, sha256);
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
         Prisma.sql`SELECT msg_attachment_register(${JSON.stringify({
-          original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length, sha256, storage_key: key,
+          original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.size, sha256, storage_key: key,
         })}::jsonb)::text AS id`);
-      return { id: rows[0]!.id, original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
+      return { id: rows[0]!.id, original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.size };
     } catch (e) {
       await this.storage.store.remove(key).catch(() => undefined);
       throw mapDbError(e) ?? e;
@@ -1541,28 +1543,28 @@ export class MessagesService extends FeatureSettingsService {
    * archives, macros and unknown types — and it knows no audio format, so a voice file cannot arrive as a generic attachment (voice
    * notes are open PR #2003). The database row is recorded only after the bytes are stored; a failed record removes the stored object.
    */
-  async uploadAttachment(auth: AuthContext, threadId: string | null, file: { buffer: Buffer; originalname: string } | undefined): Promise<MessageAttachmentDto> {
+  async uploadAttachment(auth: AuthContext, threadId: string | null, file: StreamedFile | undefined): Promise<MessageAttachmentDto> {
     if (threadId !== null && !(await this.thread(auth, threadId))) throw problems.notFound();
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
     // Settings > Messaging (messaging.features): once the switch is on, the size and the type list of the settings apply here as they do
     // for POST /messages/uploads; the 25 MB of a chat file stays the ceiling, and while the switch is off the default (25 MB, sniff) stands.
     const fx = (await this.db.tx.$queryRaw<{ f: { enabled?: boolean; max_attachment_size_mb?: number; allowed_attachment_types?: string[] } }[]>`SELECT messaging_features() AS f`)[0]?.f ?? {};
     const maxMb = fx.enabled === true && typeof fx.max_attachment_size_mb === 'number' ? Math.min(25, fx.max_attachment_size_mb) : 25;
-    if (file.buffer.length > Math.min(CHAT_MAX_FILE_BYTES, maxMb * 1048576)) {
+    if (file.size > Math.min(CHAT_MAX_FILE_BYTES, maxMb * 1048576)) {
       throw new ProblemException(413, 'file_too_large', { detail: `A chat file may be ${maxMb} MB at most.`, extra: { max_size_mb: maxMb } });
     }
-    const sn = sniffMessageFile(file.buffer, file.originalname);
+    const sn = sniffMessageFile(await readFileHead(file.path), file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
     if (fx.enabled === true && Array.isArray(fx.allowed_attachment_types) && !fx.allowed_attachment_types.includes(sn.ext)) {
       throw new ProblemException(422, 'file_rejected', { detail: 'Files of this type are not allowed in messages.', extra: { reason: 'type_not_allowed' }, errors: [{ path: '/file', code: 'type_not_allowed', message: 'Files of this type are not allowed in messages.' }] });
     }
-    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const sha256 = await hashFile(file.path);
     const key = newObjectKey('chat');
-    await this.storage.store.put(key, file.buffer);
+    await this.storage.store.putUploadedFile(key, file.path, file.size, sha256);
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-        SELECT msg_attach_upload(${threadId}::uuid, ${key}::text, ${cleanOriginalName(file.originalname)}::text, ${sn.mime}::text, ${sn.ext}::text, ${file.buffer.length}::int, ${sha256}::text)::text AS id`);
-      return { id: rows[0]!.id, original_name: cleanOriginalName(file.originalname) || 'file', ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
+        SELECT msg_attach_upload(${threadId}::uuid, ${key}::text, ${cleanOriginalName(file.originalname)}::text, ${sn.mime}::text, ${sn.ext}::text, ${file.size}::int, ${sha256}::text)::text AS id`);
+      return { id: rows[0]!.id, original_name: cleanOriginalName(file.originalname) || 'file', ext: sn.ext, mime_type: sn.mime, size_bytes: file.size };
     } catch (e) {
       await this.storage.store.remove(key).catch(() => undefined);
       throw e;

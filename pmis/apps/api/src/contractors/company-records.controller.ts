@@ -1,15 +1,14 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Put, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { CompanyRecordsService, COMPANY_FILE_MAX_BYTES } from './company-records.service';
 import { ExportAction } from '../security/export-lock';
+import { streamUpload, type StreamedFile } from '../common/stream-upload';
 
-const upload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: COMPANY_FILE_MAX_BYTES + 1024, files: 1, fields: 12, parts: 14 } });
-type Uploaded = { buffer: Buffer; originalname: string } | undefined;
+const upload = () => streamUpload({ hardBytes: COMPANY_FILE_MAX_BYTES + 1024, fields: 12, parts: 14 });
+type Uploaded = StreamedFile | undefined;
 
 /** Companies proposal K3 (migration 0745): company contacts, documents with expiry, compliance, and the document types of Settings. */
 @Controller()

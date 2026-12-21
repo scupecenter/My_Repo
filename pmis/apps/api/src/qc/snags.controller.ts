@@ -1,16 +1,14 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { createHash } from 'node:crypto';
-import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { IdempotencyService } from '../db/idempotency.service';
 import { SnagsService } from './snags.service';
+import { hashFile, streamUpload, type StreamedFile } from '../common/stream-upload';
 
-const photoUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 200 * 1024 * 1024 + 1024, files: 1, fields: 10, parts: 12 } });
-type Uploaded = { buffer: Buffer; originalname: string } | undefined;
+const photoUpload = () => streamUpload({ hardBytes: 200 * 1024 * 1024 + 1024, fields: 10, parts: 12 });
+type Uploaded = StreamedFile | undefined;
 
 /** QC snags and the photos of their fix (tag qc; owner answers Q131 / Q132). */
 @Controller()
@@ -85,9 +83,9 @@ export class SnagsController {
   @Post('snags/:id/photos')
   @HttpCode(201)
   @UseInterceptors(photoUpload())
-  photo(@Auth() auth: AuthContext, @Param('id') id: string, @UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined, @Headers('idempotency-key') key: string | undefined) {
+  async photo(@Auth() auth: AuthContext, @Param('id') id: string, @UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined, @Headers('idempotency-key') key: string | undefined) {
     // 0.15.340 (field PWA): a queued photo that is replayed after a lost response returns the first answer instead of a second photo
-    const sha = file ? createHash('sha256').update(file.buffer).digest('hex') : null;
+    const sha = file ? await hashFile(file.path) : null;
     return this.idem.run(auth.user.id, 'uploadSnagPhoto', key, { id, sha, fields: body ?? null }, () => this.snags.uploadPhoto(auth, id, file, body));
   }
 

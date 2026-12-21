@@ -1,6 +1,7 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { isBlockedAddress } from "../integrations/outbound.service";
+import { limit } from "../common/ops-limits";
 
 /**
  * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to a configured provider
@@ -13,6 +14,32 @@ import { isBlockedAddress } from "../integrations/outbound.service";
  */
 
 const MAX_RESPONSE_CHARS = 200_000;
+
+/** ARCH46-24: one provider answer on the wire, bounded by the ai.max_response_kb setting (Settings > Security > Limits). */
+export function aiResponseCapBytes(): number {
+  return Math.max(1, limit("ai.max_response_kb")) * 1024;
+}
+
+/** A whole provider body read by streaming under the cap; past it the read is cancelled and refused. */
+export async function readCappedText(res: Response): Promise<string> {
+  if (!res.body) throw new Error("empty reply");
+  const cap = aiResponseCapBytes();
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let total = 0;
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > cap) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error(`response too large (over ${Math.round(cap / 1024)} KB)`);
+    }
+    text += dec.decode(value, { stream: true });
+  }
+  return text + dec.decode();
+}
 
 export type AiProviderKind = "local" | "external";
 export interface AiProviderCfg { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number; embeddings_model?: string }
@@ -121,16 +148,25 @@ export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string |
 export interface AiImage { mime: string; data_base64: string }
 export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[]; temperature?: number }
 
-/** Reads one server-sent-events body (provider-compatible streaming): `data: {...}` lines, `data: [DONE]` ends. */
-async function readStream(res: Response, onToken: ((token: string) => void) | undefined): Promise<string> {
+/** Reads one server-sent-events body (provider-compatible streaming): `data: {...}` lines, `data: [DONE]` ends.
+ * ARCH46-24: the wire bytes are capped by ai.max_response_kb, so a provider that never sends a newline or never
+ * stops sending tokens is cancelled and refused instead of filling memory; tokens past the text cap are not forwarded. */
+export async function readAiStream(res: Response, onToken: ((token: string) => void) | undefined): Promise<string> {
   if (!res.body) throw new Error("empty reply");
+  const cap = aiResponseCapBytes();
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = "";
   let text = "";
+  let total = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
+    total += value.byteLength;
+    if (total > cap) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error(`response too large (over ${Math.round(cap / 1024)} KB)`);
+    }
     buf += dec.decode(value, { stream: true });
     let nl: number;
     while ((nl = buf.indexOf("\n")) >= 0) {
@@ -142,9 +178,10 @@ async function readStream(res: Response, onToken: ((token: string) => void) | un
       try {
         const j = JSON.parse(data) as { choices?: { delta?: { content?: unknown }; message?: { content?: unknown } }[]; delta?: { type?: string; text?: unknown }; content_block?: { text?: unknown } };
         const piece = String(j.choices?.[0]?.delta?.content ?? j.choices?.[0]?.message?.content ?? (j.delta?.type === "text_delta" ? j.delta.text : undefined) ?? j.content_block?.text ?? "");
-        if (piece) {
-          text = (text + piece).slice(0, MAX_RESPONSE_CHARS);
-          onToken?.(piece);
+        if (piece && text.length < MAX_RESPONSE_CHARS) {
+          const kept = piece.slice(0, MAX_RESPONSE_CHARS - text.length);
+          text += kept;
+          if (kept) onToken?.(kept);
         }
       } catch {
         throw new Error("bad stream");
@@ -176,7 +213,7 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
       body, signal: ac.signal,
     });
     if (!res.ok) throw new Error(`http ${res.status}`);
-    const text = await res.text();
+    const text = await readCappedText(res);
     const parsed = JSON.parse(text) as { data?: { embedding?: number[] }[] };
     const vector = parsed.data?.[0]?.embedding;
     if (!Array.isArray(vector) || vector.length === 0 || !vector.every((x) => typeof x === "number")) throw new Error("empty reply");
@@ -206,7 +243,7 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
       body, signal: ac.signal,
     });
     if (!res.ok) throw new Error(`http ${res.status}`);
-    const text = (await readStream(res, opts.onToken)).slice(0, MAX_RESPONSE_CHARS);
+    const text = (await readAiStream(res, opts.onToken)).slice(0, MAX_RESPONSE_CHARS);
     if (!text) throw new Error("empty reply");
     return { text, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
   } finally {
