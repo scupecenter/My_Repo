@@ -5124,6 +5124,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Identity page aggregate - preset, SSO settings, SAML SP + IdPs, SCIM status (migration 9633)
+         * @description Settings admin read of the four Identity panels in one answer; secrets are never returned.
+         */
         get: operations["getSsoIdentity"];
         put?: never;
         post?: never;
@@ -5140,7 +5144,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Admin-consent link state of one account (migration 9633) */
         get: operations["getSsoLinkState"];
+        /** Allow or withdraw the one-time consent for an existing account to link to SSO (System Admin, step-up, migration 9633) */
         put: operations["allowSsoLink"];
         post?: never;
         delete?: never;
@@ -5156,7 +5162,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Microsoft 365 / Entra ID preset (migration 9633)
+         * @description The preset subset of the SSO settings - tenant, issuer template and carrier choices.
+         */
         get: operations["getM365Sso"];
+        /**
+         * Change the Microsoft 365 preset (System Admin, reason, step-up, If-Match, migration 9633)
+         * @description Merges the preset subset into the full SSO settings; no other setting or sealed secret is touched.
+         */
         put: operations["setM365Sso"];
         post?: never;
         delete?: never;
@@ -5172,6 +5186,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** SAML service provider and identity providers (migration 9633) */
         get: operations["getSamlOverview"];
         put?: never;
         post?: never;
@@ -5189,6 +5204,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Change the SAML service provider half (settings admin, reason, step-up, If-Match, migration 9633) */
         put: operations["setSamlSp"];
         post?: never;
         delete?: never;
@@ -5205,8 +5221,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Create (id = new) or change one SAML identity provider (settings admin, reason, step-up, If-Match, migration 9633)
+         * @description Complete per-IdP settings; the certificate is write-only, metadata XML/URL import fills entity, URLs and certificate.
+         */
         put: operations["saveSamlIdp"];
         post?: never;
+        /** Delete one SAML identity provider (refused while accounts link to it, migration 9633) */
         delete: operations["deleteSamlIdp"];
         options?: never;
         head?: never;
@@ -5220,6 +5241,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Enabled SAML identity providers for the sign-in page (public, migration 9633) */
         get: operations["samlProviders"];
         put?: never;
         post?: never;
@@ -5236,6 +5258,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Start SAML sign-in at one identity provider (public, migration 9633)
+         * @description Redirects (302) to that IdP with a deflated AuthnRequest; the ACS picks the IdP by issuer.
+         */
         get: operations["samlLoginIdp"];
         put?: never;
         post?: never;
@@ -87203,6 +87229,7 @@ export interface operations {
         parameters: {
             query?: {
                 redirect_after?: string;
+                login_hint?: string;
             };
             header?: never;
             path?: never;
@@ -87546,13 +87573,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The Identity panels. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        preset: Record<string, never>;
+                        settings: Record<string, never>;
+                        saml: Record<string, never>;
+                        scim: Record<string, never>;
                     };
                 };
             };
@@ -87571,13 +87602,20 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Consent flags and current links. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        /** Format: uuid */
+                        user_id: string;
+                        email?: string;
+                        oidc_link_allowed: boolean;
+                        saml_link_allowed: boolean;
+                        ldap_link_allowed: boolean;
+                        linked: Record<string, never>[];
                     };
                 };
             };
@@ -87598,6 +87636,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
                     provider: "oidc" | "saml" | "ldap";
                     allow: boolean;
                     reason: string;
@@ -87605,13 +87644,20 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The updated consent state. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        /** Format: uuid */
+                        user_id: string;
+                        provider: string;
+                        link_allowed: boolean;
+                        oidc_link_allowed?: boolean;
+                        saml_link_allowed?: boolean;
+                        ldap_link_allowed?: boolean;
                     };
                 };
             };
@@ -87630,13 +87676,27 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The preset. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        config: {
+                            enabled: boolean;
+                            tenant_id: string;
+                            issuer_template: string;
+                            oidc_enabled: boolean;
+                            saml_enabled: boolean;
+                            scim_enabled: boolean;
+                            jit_provision: boolean;
+                            allowed_domains: string[];
+                        };
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        can_edit: boolean;
                     };
                 };
             };
@@ -87648,7 +87708,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "If-Match"?: string;
+                "If-Match": string;
             };
             path?: never;
             cookie?: never;
@@ -87656,19 +87716,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    config: { [key: string]: unknown };
+                    config: {
+                        enabled: boolean;
+                        tenant_id: string;
+                        issuer_template: string;
+                        oidc_enabled: boolean;
+                        saml_enabled: boolean;
+                        scim_enabled: boolean;
+                        jit_provision: boolean;
+                        allowed_domains: string[];
+                    };
                     reason: string;
                 };
             };
         };
         responses: {
+            /** @description The saved preset. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        config: Record<string, never>;
+                        version: number;
+                        can_edit: boolean;
                     };
                 };
             };
@@ -87687,13 +87759,20 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The SP half and every IdP (certificates never returned). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        sp: {
+                            entity_id: string;
+                            acs_url: string;
+                            enabled: boolean;
+                            version: number;
+                        };
+                        items: Record<string, never>[];
                     };
                 };
             };
@@ -87705,7 +87784,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "If-Match"?: string;
+                "If-Match": string;
             };
             path?: never;
             cookie?: never;
@@ -87721,13 +87800,17 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The saved SP half. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        entity_id: string;
+                        acs_url: string;
+                        enabled: boolean;
+                        version: number;
                     };
                 };
             };
@@ -87739,7 +87822,7 @@ export interface operations {
     saveSamlIdp: {
         parameters: {
             query?: never;
-            header: {
+            header?: {
                 "If-Match"?: string;
             };
             path: {
@@ -87761,7 +87844,10 @@ export interface operations {
                     display_name_attribute: string;
                     groups_attribute: string;
                     group_sync_enabled?: boolean;
-                    group_mapping?: { idp_group: string; local_group: string }[];
+                    group_mapping?: {
+                        idp_group: string;
+                        local_group: string;
+                    }[];
                     jit_provision: boolean;
                     jit_require_allowed_domain?: boolean;
                     enforce_sso: boolean;
@@ -87779,13 +87865,27 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The saved identity provider. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        /** Format: uuid */
+                        id: string;
+                        label: string;
+                        entity_id: string;
+                        sso_url?: string;
+                        slo_url?: string;
+                        cert_set?: boolean;
+                        enabled: boolean;
+                        enforce_sso?: boolean;
+                        jit_provision?: boolean;
+                        allowed_domains?: string[];
+                        version: number;
+                        linked_users: number;
+                        login_url?: string;
                     };
                 };
             };
@@ -87798,7 +87898,7 @@ export interface operations {
     deleteSamlIdp: {
         parameters: {
             query?: never;
-            header: {
+            header?: {
                 "If-Match"?: string;
             };
             path: {
@@ -87814,13 +87914,16 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Deleted. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        /** Format: uuid */
+                        id: string;
+                        deleted: boolean;
                     };
                 };
             };
@@ -87839,13 +87942,21 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Enabled providers, label and login address only. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            button_text_en?: string;
+                            button_text_ar?: string;
+                            login_url: string;
+                        }[];
                     };
                 };
             };
@@ -87854,7 +87965,7 @@ export interface operations {
     };
     samlLoginIdp: {
         parameters: {
-            query: {
+            query?: {
                 redirect_after?: string;
             };
             header?: never;
@@ -87865,6 +87976,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Redirect to the identity provider. */
             302: {
                 headers: {
                     [name: string]: unknown;
