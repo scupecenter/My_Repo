@@ -42,7 +42,7 @@
       { "id": "engines", "name": "Unified engines and Excel engine", "state": "merged" },
       { "id": "database", "name": "PostgreSQL, RLS, migrations", "state": "merged" },
       { "id": "storage", "name": "Object storage", "state": "merged" },
-      { "id": "c4-inventory", "name": "C4 inventory refresh carrier", "state": "open", "pr": 4060 },
+      { "id": "c4-inventory", "name": "C4 inventory refresh carrier", "state": "merged", "pr": 4060 },
       { "id": "sham-dir", "name": "Top-level sham/ directory move (merges last)", "state": "open", "pr": 3497 }
     ]}
   ]
