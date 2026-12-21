@@ -64,6 +64,16 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
 test('safe-area: bottom tab bar inside phone viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'pm');
+  // The phone tab bar is off by default (field_first.tab_bar); turn it on
+  // through the settings API so the rendered bar can be measured.
+  await page.evaluate(async () => {
+    const cur = await (await fetch('/api/v1/settings/ui-features', { credentials: 'include' })).json();
+    await fetch('/api/v1/settings/ui-features', {
+      method: 'PUT', credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ version: cur.version ?? 0, body: { sections: { field_first: { tab_bar: true, pull_refresh: false, one_hand: false } }, reason: 'Safe-area e2e' } }),
+    });
+  });
   await page.goto('/dashboard');
   const bar = page.getByTestId('tabbar');
   await expect(bar).toBeVisible({ timeout: 30_000 });
