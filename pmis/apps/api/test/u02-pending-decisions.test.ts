@@ -52,14 +52,6 @@ describe('pending_decisions_work (4530)', () => {
     await db.query('ROLLBACK');
   });
 
-  const as = async (u: string): Promise<{ kind: string; ref: string; door: string }[]> => {
-    await db.query('BEGIN');
-    await beginAs(db, u);
-    const rows = (await db.query(`SELECT kind, ref, door FROM pending_decisions_work(NULL, 200)`)).rows as { kind: string; ref: string; door: string }[];
-    await db.query('ROLLBACK');
-    return rows;
-  };
-
   // Same read inside a transaction the test already opened around its matrix cell and rows, so a
   // parallel suite rewriting the shared (task, region, level) cell cannot replace the holders
   // between setup and assertion; the cell delete locks the row until rollback.
