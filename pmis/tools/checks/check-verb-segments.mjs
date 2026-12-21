@@ -36,7 +36,7 @@ export const BASELINE = {
   cancel: 5,
   check: 1,
   claim: 5,
-  close: 1,
+  close: 2,
   commit: 1,
   compare: 3,
   complete: 1,
