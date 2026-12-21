@@ -8,22 +8,10 @@
 name: Dependency graph
 
 on:
+  # TEST2-20261218-37/39 (A01/A03): stacked carriers run it; no paths trap for a required check.
   pull_request:
-    branches: [main]
-    paths:
-      - 'pmis/apps/api/src/**'
-      - 'pmis/apps/web/src/**'
-      - 'pmis/tools/depgraph/**'
-      - 'pmis/contracts/openapi.yaml'
-      - '.github/workflows/dependency-graph.yml'
   push:
     branches: [main]
-    paths:
-      - 'pmis/apps/api/src/**'
-      - 'pmis/apps/web/src/**'
-      - 'pmis/tools/depgraph/**'
-      - 'pmis/contracts/openapi.yaml'
-      - '.github/workflows/dependency-graph.yml'
   workflow_dispatch:
 
 permissions:
@@ -39,15 +27,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: pmis/tools/depgraph/package-lock.json
+
+      # ARCH46-20261221-39: every package/Dockerfile/Gradle directory must be
+      # covered by Dependabot and every npm package must carry its lockfile.
+      - name: Dependabot coverage gate
+        run: |
+          node pmis/tools/quality/check-dependabot-coverage.mjs
+          node --test pmis/tools/quality/check-dependabot-coverage.test.mjs
 
       - name: Install dependency graph tools
         working-directory: pmis/tools/depgraph
@@ -63,7 +58,7 @@ jobs:
 
       - name: Upload the generated graph
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: dependency-graph
           path: pmis/docs/dev/dependency-graph/
