@@ -8,7 +8,7 @@ import { DbService } from '../db/db.service';
 import { buildGroups, ENTITY_KINDS, regionAllows, unionRegions, type EntityKind, type RawRow, type Regions, type RelatedGroup } from './entity-related.rules';
 
 const ROW_CAP = 200;
-type Row = { grp: string; register_key: string | null; region_id: number | null; is_global: boolean | null; id: string; title: string | null; state: string | null; href: string | null };
+type Row = { grp: string; register_key: string | null; region_id: number | null; is_global: boolean | null; site_id: string | null; id: string; title: string | null; state: string | null; href: string | null };
 
 /**
  * 0.15.904: the records linked to a Site, Company, Task, Snag, Document or Warehouse item, read from the foreign keys that already exist (no table, no
@@ -37,7 +37,23 @@ export class EntityRelatedService {
     for (const r of rows) needed.add(r.register_key ? (modOf.get(r.register_key) ?? 'admin') : this.moduleOf(r.grp));
     const have = new Map<string, Regions>();
     for (const m of needed) have.set(m, await regs(m));
-    const raw: RawRow[] = rows.map((r) => ({
+    // Project door (12312), per row module: a linked record of an excluded project is
+    // absent from the groups and their counts, exactly as in its own register list.
+    const projsOf = new Map<string, string[] | null>();
+    for (const m of needed) projsOf.set(m, await this.access.projects(m, 'view'));
+    const siteIds = [...new Set(rows.map((r) => r.site_id).filter((x): x is string => !!x))];
+    const siteProject = new Map<string, string | null>(siteIds.length
+      ? (await this.db.tx.$queryRaw<{ id: string; project_id: string | null }[]>`SELECT id::text AS id, project_id::text AS project_id FROM sites WHERE id = ANY(${siteIds}::uuid[])`).map((s) => [s.id, s.project_id])
+      : []);
+    const visibleRows = rows.filter((r) => {
+      const m = r.register_key ? (modOf.get(r.register_key) ?? 'admin') : this.moduleOf(r.grp);
+      const projs = projsOf.get(m);
+      if (projs === undefined) return false;
+      if (projs === null || !r.site_id) return true;
+      const projectId = siteProject.get(r.site_id) ?? null;
+      return projectId === null || projs.includes(projectId);
+    });
+    const raw: RawRow[] = visibleRows.map((r) => ({
       group: r.grp, register_key: r.register_key, region_id: r.region_id, is_global: r.is_global === true,
       item: { id: r.id, title: r.title ?? r.id, state: r.state, href: r.href },
     }));
@@ -57,9 +73,19 @@ export class EntityRelatedService {
 
   /** The anchor row: it must exist and be readable by the caller, else 404 (a hidden record is not told apart from a missing one). */
   private async anchor(kind: EntityKind, id: string): Promise<{ site_id?: string | null; task_id?: string | null; region_id?: number | null }> {
-    const q = async (m: string, rows: { region_id: number | null }[]) => {
+    const q = async (m: string, rows: { region_id: number | null; site_id?: string | null }[]) => {
       const r = await this.access.requireRegions(m, 'view');
       if (!rows[0] || !regionAllows(r, rows[0].region_id, true)) throw problems.notFound();
+      // The anchor itself passes the project door (12312): an excluded project's
+      // site/task/snag/document answers 404, never its linked records.
+      if (rows[0].site_id) {
+        const projs = await this.access.projects(m, 'view');
+        if (projs !== null) {
+          const s = await this.db.tx.$queryRaw<{ project_id: string | null }[]>`SELECT project_id::text AS project_id FROM sites WHERE id = ${rows[0].site_id}::uuid`;
+          const projectId = s[0]?.project_id ?? null;
+          if (projectId !== null && !projs.includes(projectId)) throw problems.notFound();
+        }
+      }
       return rows[0];
     };
     switch (kind) {
@@ -87,21 +113,21 @@ export class EntityRelatedService {
 
   private async read(kind: EntityKind, id: string, a: { site_id?: string | null; task_id?: string | null }): Promise<Row[]> {
     const parts: Prisma.Sql[] = [];
-    const reg = (where: Prisma.Sql) => Prisma.sql`SELECT 'register' AS grp, r.register_key, r.region_id, r.is_global, r.entity_id::text AS id,
+    const reg = (where: Prisma.Sql) => Prisma.sql`SELECT 'register' AS grp, r.register_key, r.region_id, r.is_global, r.site_id::text AS site_id, r.entity_id::text AS id,
         coalesce(nullif(r.data ->> 'record_code', ''), nullif(r.data ->> 'title', ''), r.entity_id::text) AS title, r.state, '/registers/' || r.register_key || '?record=' || r.entity_id::text AS href
       FROM register_records r WHERE r.is_current AND ${where}`;
-    const tasks = (where: Prisma.Sql) => Prisma.sql`SELECT 'task' AS grp, NULL::text AS register_key, t.region_id, false AS is_global, t.id::text AS id,
+    const tasks = (where: Prisma.Sql) => Prisma.sql`SELECT 'task' AS grp, NULL::text AS register_key, t.region_id, false AS is_global, t.site_id::text AS site_id, t.id::text AS id,
         coalesce(d.code || ' ' || d.name_en, t.id::text) AS title, t.state::text AS state, '/sites/' || t.site_id::text || '?task=' || t.id::text AS href
       FROM task_instances t JOIN task_definitions d ON d.id = t.task_def_id WHERE ${where}`;
-    const snags = (where: Prisma.Sql) => Prisma.sql`SELECT 'snag' AS grp, NULL::text AS register_key, s.region_id, false AS is_global, s.id::text AS id,
+    const snags = (where: Prisma.Sql) => Prisma.sql`SELECT 'snag' AS grp, NULL::text AS register_key, s.region_id, false AS is_global, s.site_id::text AS site_id, s.id::text AS id,
         s.title, s.status::text AS state, '/sites/' || s.site_id::text || '?snag=' || s.id::text AS href FROM snags s WHERE ${where}`;
-    const docs = (where: Prisma.Sql) => Prisma.sql`SELECT 'document' AS grp, NULL::text AS register_key, x.region_id, false AS is_global, x.id::text AS id,
+    const docs = (where: Prisma.Sql) => Prisma.sql`SELECT 'document' AS grp, NULL::text AS register_key, x.region_id, false AS is_global, x.site_id::text AS site_id, x.id::text AS id,
         coalesce(dt.name_en, x.id::text) AS title, x.status::text AS state, '/sites/' || x.site_id::text || '?doc=' || x.id::text AS href
       FROM document_slots x JOIN document_types dt ON dt.id = x.doc_type_id WHERE ${where}`;
     switch (kind) {
       case 'site':
         parts.push(reg(Prisma.sql`r.site_id = ${id}::uuid`), tasks(Prisma.sql`t.site_id = ${id}::uuid`), snags(Prisma.sql`s.site_id = ${id}::uuid`), docs(Prisma.sql`x.site_id = ${id}::uuid`),
-          Prisma.sql`SELECT 'warehouse_movement' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.id::text AS id, m.record_type || ' ' || m.id::text AS title, m.status AS state,
+          Prisma.sql`SELECT 'warehouse_movement' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.site_id::text AS site_id, m.id::text AS id, m.record_type || ' ' || m.id::text AS title, m.status AS state,
             '/warehouse?movement=' || m.id::text AS href FROM wh_movements m WHERE m.site_id = ${id}::uuid`);
         break;
       case 'task':
@@ -119,7 +145,7 @@ export class EntityRelatedService {
           reg(Prisma.sql`EXISTS (SELECT 1 FROM register_fields f WHERE f.register_key = r.register_key AND (f.field_type = 'external_team' OR f.code = 'supplier_party_id') AND r.data ->> f.code = ${id})`));
         break;
       default:
-        parts.push(Prisma.sql`SELECT 'warehouse_movement' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.id::text AS id, m.record_type || ' ' || m.id::text AS title, m.status AS state,
+        parts.push(Prisma.sql`SELECT 'warehouse_movement' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.site_id::text AS site_id, m.id::text AS id, m.record_type || ' ' || m.id::text AS title, m.status AS state,
           '/warehouse?movement=' || m.id::text AS href FROM wh_movements m JOIN wh_movement_lines l ON l.movement_id = m.id WHERE l.item_id = ${id}::uuid`);
     }
     const out: Row[] = [];
