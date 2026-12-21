@@ -69,7 +69,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON committee_policy_links TO pmis_definer;
 
 CREATE TABLE IF NOT EXISTS project_register_links (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  project_id     uuid NOT NULL, -- FK to public.projects bound by guard 99992 (10602 replays before 9643 projects)
+  project_id     uuid NOT NULL, -- FK to public.projects bound by guard 99993 (10602 replays before 9643 projects)
   register_key   text NOT NULL CHECK (register_key ~ '^[a-z][a-z0-9_]{0,63}$'),
   record_entity_id uuid NOT NULL,
   note           text CHECK (note IS NULL OR char_length(note) BETWEEN 1 AND 1000),

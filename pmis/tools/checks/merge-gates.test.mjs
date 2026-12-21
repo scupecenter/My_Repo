@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   HOT_FILES, isHotFile, classifyConflict, ancestorChain, planWaves,
   migrationNumbersIn, migrationCollisions, nextFreeMigration, exactHeadGate,
+  migrationClaimsIn, parseRegistry, claimConflicts, GUARD_FLOOR,
 } from './merge-gates.mjs';
 
 const pr = (number, baseRef, headRef, extra = {}) => ({
@@ -76,6 +77,42 @@ test('migrationNumbersIn + collisions across open carriers', () => {
 test('nextFreeMigration: automatic reservation skips used, reserved and contested numbers', () => {
   assert.equal(nextFreeMigration({ used: [13000, 13001], reserved: [13002], contested: [13003], floor: 13000 }), 13004);
   assert.equal(nextFreeMigration({ used: [], reserved: [], contested: [], floor: 9600 }), 9600);
+});
+
+test('nextFreeMigration: never a low gap, and normal/guard ranges never steal each other', () => {
+  // 9600 is free but far below the highest claim: allocating it would replay
+  // the new migration before the objects it builds on (lexicographic order).
+  assert.equal(nextFreeMigration({ used: [9600, 12611], reserved: [12340], floor: 9600 }), 12612);
+  assert.equal(nextFreeMigration({ used: [12611, 99992], floor: 9600 }), 12612, 'guards do not push normal allocation');
+  assert.equal(nextFreeMigration({ used: [12611, 99991, 99992], floor: GUARD_FLOOR }), 99993);
+  assert.equal(nextFreeMigration({ used: [], floor: GUARD_FLOOR }), GUARD_FLOOR);
+});
+
+test('claimConflicts: same number different name on main or in the registry blocks; same claim passes', () => {
+  const registry = parseRegistry('| 12340 | steering_committee | main |\n| 10602 | committee_policy_links | #3980 |');
+  assert.equal(registry.get(12340), 'steering_committee');
+  const mainClaims = migrationClaimsIn([
+    'pmis/apps/api/prisma/migrations/12340_steering_committee/migration.sql',
+    'pmis/db/sql/12340_steering_committee.sql',
+    'pmis/apps/api/prisma/migrations/9669_pmo_allocation/migration.sql',
+    'pmis/apps/api/prisma/migrations/9669_settings_registry_ai_reader/migration.sql',
+  ]);
+  assert.deepEqual(mainClaims.map((c) => `${c.number}_${c.name}`),
+    ['9669_pmo_allocation', '9669_settings_registry_ai_reader', '12340_steering_committee']);
+  // Re-union of the already-merged steering migration: no collision.
+  assert.deepEqual(claimConflicts([{ number: 12340, name: 'steering_committee' }], { mainClaims, registry }), []);
+  // A second committee claiming the steering number under another name blocks twice over.
+  const hits = claimConflicts([{ number: 12340, name: 'second_committee' }], { mainClaims, registry });
+  assert.equal(hits.length, 2);
+  assert.ok(hits.every((h) => h.number === 12340 && h.claim === 'second_committee'));
+  // Reserved in the registry but not yet on main: still blocks a different name.
+  assert.equal(claimConflicts([{ number: 10602, name: 'other' }], { mainClaims, registry }).length, 1);
+  assert.deepEqual(claimConflicts([{ number: 10602, name: 'committee_policy_links' }], { mainClaims, registry }), []);
+  // Historical duplicate on main: an existing claimant passes, a third blocks.
+  assert.deepEqual(claimConflicts([{ number: 9669, name: 'pmo_allocation' }], { mainClaims, registry }), []);
+  assert.equal(claimConflicts([{ number: 9669, name: 'third_claimant' }], { mainClaims, registry }).length, 1);
+  // A genuinely free number passes.
+  assert.deepEqual(claimConflicts([{ number: 12612, name: 'new_work' }], { mainClaims, registry }), []);
 });
 
 test('exactHeadGate: only all-success on the exact head passes; cancelled/pending/failure block', () => {

@@ -13,48 +13,14 @@
 name: Code quality tools
 
 on:
-  pull_request: # every base branch: stacked carriers get CI on their exact head too (audit item 3)
+  # Every base branch and no path filter (audit items 3 and 6): the quality
+  # gate is a required branch-protection check, and a path-filtered required
+  # check never reports on carriers that do not touch its paths, stranding
+  # them behind a gate that cannot pass. It therefore always runs.
+  pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths:
-      - 'pmis/apps/api/src/**'
-      - 'pmis/apps/api/test/**'
-      - 'pmis/apps/web/src/**'
-      - 'pmis/apps/web/e2e/**'
-      - 'pmis/contracts/openapi.yaml'
-      - 'pmis/tools/quality/**'
-      - 'ARCHITECTURE.md'
-      - 'pmis/packages/**'
-      - 'pmis/docs/architecture/c4/**'
-      - 'pmis/docs/adr/**'
-      - 'pmis/tools/checks/**'
-      - '.jscpd.json'
-      - '.spectral.yaml'
-      - 'sonar-project.properties'
-      - '.github/workflows/**'
-      - '.github/tool-pins.json'
-      - '.github/scripts/**'
-      - '.github/semgrep/**'
   push:
     branches: [main]
-    paths:
-      - 'pmis/apps/api/src/**'
-      - 'pmis/apps/api/test/**'
-      - 'pmis/apps/web/src/**'
-      - 'pmis/apps/web/e2e/**'
-      - 'pmis/contracts/openapi.yaml'
-      - 'pmis/tools/quality/**'
-      - 'ARCHITECTURE.md'
-      - 'pmis/packages/**'
-      - 'pmis/docs/architecture/c4/**'
-      - 'pmis/docs/adr/**'
-      - 'pmis/tools/checks/**'
-      - '.jscpd.json'
-      - '.spectral.yaml'
-      - 'sonar-project.properties'
-      - '.github/workflows/**'
-      - '.github/tool-pins.json'
-      - '.github/scripts/**'
-      - '.github/semgrep/**'
   schedule:
     - cron: '43 3 * * 1'
   workflow_dispatch:
