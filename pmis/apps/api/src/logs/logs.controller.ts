@@ -110,6 +110,12 @@ export class SecurityLogController {
 export class LogsAdminController {
   constructor(private readonly logs: LogsService, private readonly integrityJobs: IntegrityService) {}
 
+  /** SEC27-07: one newest-first stream over the Audit Log and the security log (source=audit|security|all). */
+  @Get('security-audit-log')
+  unified(@Query() q: Q) {
+    return this.logs.unifiedList(q);
+  }
+
   @Get('system-log')
   systemLog(@Query() q: Q) {
     return this.logs.systemList(q);
