@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
@@ -13,6 +13,7 @@ import { DbService } from '../db/db.service';
 import { FeatureSettingsService } from '../platform/feature-settings.service';
 import type { UserRef } from '../me/users.repo';
 import type { SiteMeetingSummary, SiteMeetingView } from './meetings.types';
+import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
 export type { SiteMeetingSummary, SiteMeetingView };
 
@@ -61,7 +62,7 @@ const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, di
 
 @Injectable()
 export class MeetingsService extends FeatureSettingsService {
-  constructor(db: DbService, stepUp: StepUpService) {
+  constructor(db: DbService, stepUp: StepUpService, @Optional() private readonly ext?: ExternalIntegrationsService) {
     super(db, stepUp, {
       stateSql: Prisma.sql`SELECT meetings_features_state() AS r`,
       saveSql: (value, reason, etag) =>
@@ -167,6 +168,8 @@ export class MeetingsService extends FeatureSettingsService {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT meeting_create(${b.title}::text, ${b.body ?? ''}::text, ${b.site_id ?? null}::uuid, ${b.starts_at}::timestamptz, ${b.ends_at}::timestamptz,
           ${b.provider ?? 'none'}::text, ${b.join_url ?? null}::text, ${b.location ?? null}::text, ${JSON.stringify(b.participants)}::jsonb)::text AS id`);
+      // 99986: a Teams meeting is created automatically when the admin switches say so (never blocks creation).
+      if ((b.provider ?? 'none') === 'teams') await this.ext?.teamsAutoCreate(rows[0]!.id);
       return this.get(auth, rows[0]!.id);
     } catch (e) {
       throw mapDbError(e) ?? e;
@@ -180,6 +183,7 @@ export class MeetingsService extends FeatureSettingsService {
       await this.db.tx.$executeRaw(Prisma.sql`
         SELECT meeting_update(${id}::uuid, ${b.title}::text, ${b.body ?? ''}::text, ${b.site_id ?? null}::uuid, ${b.starts_at}::timestamptz, ${b.ends_at}::timestamptz,
           ${b.provider ?? 'none'}::text, ${b.join_url ?? null}::text, ${b.location ?? null}::text, ${parseIfMatch(ifMatch)}::int)`);
+      if ((b.provider ?? 'none') === 'teams') await this.ext?.teamsAutoUpdate(id);
       return this.get(auth, id);
     } catch (e) {
       throw mapDbError(e) ?? e;
@@ -191,6 +195,7 @@ export class MeetingsService extends FeatureSettingsService {
     if (!(await this.peek(auth, id))) throw problems.notFound();
     try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT meeting_cancel(${id}::uuid, ${b.reason ?? null}::text)`);
+      await this.ext?.teamsAutoCancel(id);
       return this.get(auth, id);
     } catch (e) {
       throw mapDbError(e) ?? e;

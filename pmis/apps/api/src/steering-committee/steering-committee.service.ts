@@ -391,3 +391,4 @@ export class SteeringCommitteeService {
     return this.door(Prisma.sql`SELECT steering_events_export(${pid}::uuid) AS j`);
   }
 }
+

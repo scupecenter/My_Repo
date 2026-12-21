@@ -1,4 +1,4 @@
-## 2026-12-02 (إضافة): مجموعة تقييم الذكاء الاصطناعي (ضمن أساس 1661)
-**إضافة**
-- مجموعة حالات ذهبية لكل ميزة (سؤال وما يجب أن تحققه الإجابة) مع مشغّل يمرّرها ويعطي نجاح/فشل لكل حالة بأسبابها: بعد تبديل النموذج أو تغيير الصياغة يظهر فورًا أي حالة انكسرت وبأي سبب.
-- في الاختبارات تعمل ضد خادم وهمي بإجابات مسجلة، وضد النموذج الحقيقي تعمل بنفس المشغّل من اتصال الإعدادات.
+## 2026-12-02 (added): AI evaluation set (within foundation 1661)
+**Added**
+- A set of golden cases per feature (a question and what the answer must achieve) with a runner that passes them through and gives pass/fail per case with its reasons: after switching the model or changing the wording, which case broke and why shows immediately.
+- In tests it runs against a mock server with recorded answers, and against the real model it runs with the same runner from the Settings connection.

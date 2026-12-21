@@ -1,9 +1,9 @@
-## 2026-12-04: «موقع الـ Uplink غير جاهز» كسبب تلقائي للمشاكل
+## 2026-12-04: "Uplink site not ready" as an automatic issue reason
 
-### إضافة
-- كل موقع قيد التنفيذ يكون موقع الـ Uplink الخاص به غير مشغَّل (On-Air) يظهر الآن ضمن صفوف «المواقع المتوقفة» (`GET /issues/stopped-rows`) بتصنيف «معدات الاتصالات» وسبب «موقع الـ Uplink غير جاهز». صف واحد لكل موقع: الموقع الذي له مهمة متأخرة أو مرفوضة يحتفظ بصفه ويحمل علامة الـ Uplink.
-- تظهر الصفوف في لوحة للقراءة فقط أعلى سجل المشاكل الحالي، دون صفحة جديدة.
-- يُغلق الصف تلقائياً عند تشغيل موقع الـ Uplink، أو انتهاء الموقع أو إلغائه، أو تغيير موقع الـ Uplink.
+### Added
+- Every site under execution whose uplink site is not On-Air now appears among the "stopped sites" rows (`GET /issues/stopped-rows`) under the "Telecom equipment" category with the reason "Uplink site not ready". One row per site: a site that has a late or rejected task keeps its row and carries the uplink marker.
+- The rows appear in a read-only panel above the current Issues register, with no new page.
+- The row closes automatically when the uplink site goes On-Air, or the site finishes or is cancelled, or the uplink site changes.
 
-### قرارات
-- الصفوف محسوبة وغير مخزنة (كما في قرار صفوف التوقف)، فلا تكرار ولا تنظيف. لا ترحيل ولا جدول ولا إعداد ولا صلاحية جديدة.
+### Decisions
+- The rows are computed, not stored (as in the stopped-rows decision), so there is no duplication and no cleanup. No migration, table, setting or new permission.

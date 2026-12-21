@@ -1,3 +1,3 @@
-## 2026-12-11: ميزانية تصدير لوحة المعلومات أربع ثوانٍ بدل ثانيتين
-**تغيير**
-- تصدير لوحة المعلومات إلى xlsx له الآن ميزانية أربع ثوانٍ بدل ثانيتين: التصدير ليس صفحة بل مصنف من ثلاثة حسابات كاملة للوحة في آن واحد (العرض على الشاشة وCW وTE) مع بناء المصنف؛ القياس 3107 م.ث منفرداً وما يصل إلى 3589 م.ث في التشغيل الكامل على 2026-12-11. ميزانيات الصفحات بقيت ثانيتين، والاختبار التشخيصي بقي كما هو.
+## 2026-12-11: dashboard export budget four seconds instead of two seconds
+**Change**
+- Exporting the dashboard to xlsx now has a four-second budget instead of two seconds: the export is not a page but a workbook of three full dashboard calculations at once (on-screen display, CW and TE) with workbook building; measured 3107 ms alone and up to 3589 ms in the full run on 2026-12-11. Page budgets stayed two seconds, and the diagnostic test stayed as it was.

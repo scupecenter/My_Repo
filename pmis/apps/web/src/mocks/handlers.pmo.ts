@@ -1,4 +1,4 @@
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse, type PathParams } from "msw";
 import { API_BASE } from "@/api/client";
 import { problem } from "./handlers";
 
@@ -108,12 +108,10 @@ const steeringNow = () => new Date().toISOString();
 const steeringReport = () => {
   const countBy = (rows: SteeringRow[], key: string) => rows.reduce<Record<string, number>>(
     (acc, r) => ({ ...acc, [String(r[key])]: (acc[String(r[key])] ?? 0) + 1 }), {});
-  const decisions = steeringSubmissions.flatMap((s) =>
-    ((s.decisions as SteeringRow[] | undefined) ?? []).map((d) =>
-      ({ ...d, submission: s } as SteeringRow & { submission: SteeringRow })));
-  const actions = decisions.flatMap((d) =>
-    ((d.actions as SteeringRow[] | undefined) ?? []).map((a) =>
-      ({ ...a, decision: d } as SteeringRow & { decision: SteeringRow & { submission: SteeringRow } })));
+  const decisions: Array<SteeringRow & { submission: SteeringRow }> = steeringSubmissions.flatMap((s) =>
+    ((s.decisions as SteeringRow[] | undefined) ?? []).map((d) => ({ ...d, submission: s })));
+  const actions: Array<SteeringRow & { decision: SteeringRow & { submission: SteeringRow } }> = decisions.flatMap((d) =>
+    ((d.actions as SteeringRow[] | undefined) ?? []).map((a) => ({ ...a, decision: d })));
   const open = actions.filter((a) => ['open', 'overdue', 'escalated'].includes(String(a.status)));
   const overdue = (a: SteeringRow) => a.status === 'overdue'
     || (a.status === 'open' && String(a.due_at) < steeringNow());
@@ -159,7 +157,7 @@ const steeringEvent = (s: SteeringRow, event: string, detail: SteeringRow) => {
   (s.events as SteeringRow[]).push({ event, actor_id: null, detail, created_at: steeringNow() });
 };
 const steeringDoor = (fn: (s: SteeringRow, b: SteeringRow) => void, status = 200) =>
-  async ({ params, request }: { params: { id: string }; request: Request }) => {
+  async ({ params, request }: { params: PathParams; request: Request }) => {
     const s = steeringFind(String(params.id));
     if (!s) return problem(404, "not_found", "No such submission");
     const b = (await request.json().catch(() => ({}))) as SteeringRow;
@@ -632,3 +630,4 @@ export const pmoHandlers = [
   }),
 
 ];
+

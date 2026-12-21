@@ -12,7 +12,6 @@ import { createHash } from "node:crypto";
 export const MEMBER_ROLES = ["chair", "vice_chair", "member", "sponsor", "pmo_secretary", "presenter", "observer"] as const;
 type MemberRole = (typeof MEMBER_ROLES)[number];
 export const SUBMISSION_KINDS = ["business_case", "charter", "plan", "report", "risk", "change", "gate_pmbok", "gate_prince2", "document", "other"] as const;
-export type SubmissionKind = (typeof SUBMISSION_KINDS)[number];
 export const EVIDENCE_KINDS = ["business_case", "charter", "plan", "report", "risk", "change", "gate", "document", "other"] as const;
 type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 export const VOTE_CHOICES = ["approve", "reject", "veto", "advice", "abstain", "recuse"] as const;
@@ -31,10 +30,10 @@ export const AUTOMATION_FLAGS = [
 type AutomationFlag = (typeof AUTOMATION_FLAGS)[number];
 /** Completeness keys (act25): one switch per mandatory file field. A field
  *  switched off is not a deficiency in PMO review or auto-triage. */
-export const COMPLETENESS_FIELDS = [
+const COMPLETENESS_FIELDS = [
   "evidence_pinned", "deviation_summary", "risks", "options", "recommendation",
 ] as const;
-export type CompletenessField = (typeof COMPLETENESS_FIELDS)[number];
+type CompletenessField = (typeof COMPLETENESS_FIELDS)[number];
 export type CompletenessSettings = Record<CompletenessField, boolean>;
 
 export interface SteeringSettings {
@@ -108,7 +107,7 @@ export interface SteeringSettings {
  * Activation only: the admin enters meeting data and framework
  * destination/channel data and switches them on; nothing else is needed.
  */
-export interface ConnectBridgeSettings {
+interface ConnectBridgeSettings {
   enabled: boolean;
   allow_formal_meeting: boolean;
   /** Locked false: voting and deciding never require a meeting. */
@@ -522,8 +521,8 @@ export function outcomeBinding(outcome: DecisionOutcome): boolean {
   return outcome === "approved" || outcome === "approved_with_conditions" || outcome === "rejected";
 }
 /** Responses are registered and notified only: no quorum, no activation. */
-export function responseActivates(_kind: ResponseKind): boolean {
-  void _kind;
+export function responseActivates(kind: ResponseKind): boolean {
+  void kind;
   return false;
 }
 export interface Completeness { evidence_pinned: boolean; deviation_summary: boolean; risks: boolean; options: boolean; recommendation: boolean }
@@ -543,7 +542,7 @@ export function votingBlockedError(
 /** Bridge settings that would contradict the contract are refused, never
  * silently applied: a required meeting, a wider external payload, an unknown
  * provider, or an out-of-range duration/retry window. */
-export function connectBridgeErrors(b: Partial<ConnectBridgeSettings> & Record<string, unknown>): string[] {
+export function connectBridgeErrors(b: Record<string, unknown>): string[] {
   const errors: string[] = [];
   if ((b as Record<string, unknown>).meeting_required === true) errors.push("meeting_must_stay_optional");
   if (b.alert_payload !== undefined && b.alert_payload !== "alert_link_only") errors.push("alert_payload_must_be_alert_link_only");
@@ -646,3 +645,4 @@ export function conditionTaskKeys(decisionId: string, conditionCount: number): s
   if (!Number.isInteger(conditionCount) || conditionCount < 0) throw new Error("condition count");
   return Array.from({ length: conditionCount }, (_, i) => `${decisionReference(decisionId)}:${conditionEffectKind("condition", i)}`);
 }
+

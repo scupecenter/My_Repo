@@ -22,6 +22,7 @@ import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
 import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
 import { ReportSettingsInsightsPage } from '@/pages/reports/ReportSettingsInsights';
+import { ReportDrillDownPage } from '@/pages/ReportDrillDown';
 import { ReportDesignerPage } from '@/pages/ReportDesigner';
 import { PackArchivePage } from '@/pages/reports/PackArchive';
 import { Pending } from '@/pages/Pending';
@@ -51,6 +52,7 @@ const AiPlcExternal = lazy(() => import('@/pages/AiPlcExternal').then((m) => ({ 
 const PeopleAdminLayout = lazy(() => import('@/components/PeopleAdmin').then((m) => ({ default: m.PeopleAdminLayout })));
 const StaffRegistry = lazy(() => import('@/pages/StaffRegistry').then((m) => ({ default: m.StaffRegistry })));
 const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default: m.Approvals })));
+const PendingDecisions = lazy(() => import('@/pages/PendingDecisions').then((m) => ({ default: m.PendingDecisions })));
 const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field })));
 const PerfSettings = lazy(() => import('@/pages/PerfSettings').then((m) => ({ default: m.PerfSettings })));
 const AiDesign48Mobile = lazy(() => import('@/pages/AiDesign48Mobile').then((m) => ({ default: m.AiDesign48Mobile })));
@@ -99,6 +101,7 @@ const RegisterBatch = lazy(() => import('@/pages/RegisterBatch').then((m) => ({ 
 const DataHubPage = lazy(() => import('@/pages/DataHub').then((m) => ({ default: m.DataHubPage })));
 const ReportBuilderPage = lazy(() => import('@/pages/ReportBuilder').then((m) => ({ default: m.ReportBuilderPage })));
 const FinanceHubPage = lazy(() => import('@/pages/FinanceHub').then((m) => ({ default: m.FinanceHubPage })));
+const PmoDashboardsPage = lazy(() => import('@/pages/PmoDashboards').then((m) => ({ default: m.PmoDashboardsPage })));
 const ContractLifecycle = lazy(() => import('@/pages/ContractLifecycle').then((m) => ({ default: m.ContractLifecycle })));
 const CustomRegistersHub = lazy(() => import('./pages/CustomRegistersHub').then((m) => ({ default: m.CustomRegistersHub })));
 const TemplatesPage = lazy(() => import('@/pages/Templates').then((m) => ({ default: m.TemplatesPage })));
@@ -152,6 +155,16 @@ export function SettingsAlias() {
   const { pathname, search, hash } = useLocation();
   const rest = pathname.replace(/^\/settings\/?/, '');
   return <Navigate to={{ pathname: rest ? `/admin/settings/${rest}` : '/admin/settings/all', search, hash }} replace />;
+}
+
+/** Dismantle is a Site Hub sub-menu (project execution, like CW), not an independent register: its old register address opens the Hub with the Dismantle
+ * scope on. A record link (`?record=`) still opens that record page, so existing links and relations keep working. */
+function DismantleRedirect() {
+  const { search } = useLocation();
+  const record = new URLSearchParams(search).get('record');
+  // Creating a record stays the same form (the drawer), reached from the site's Dismantle tab; only the independent list presentation is gone.
+  if (record === 'new') return <RegisterPage registerKey="dismantle" />;
+  return <Navigate to={record ? `/registers/dismantle/records/${record}` : '/sites?layout=hub&scope=dismantle'} replace />;
 }
 
 /** The template mapping screen now lives in Settings > Data > Mapping (one home for settings); the old address keeps working. */
@@ -255,6 +268,7 @@ function staffRoutes() {
         <Route path="mail" element={<Mail />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />
+        <Route path="approvals/requests" element={<PendingDecisions />} />
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<Field />} />
@@ -272,6 +286,7 @@ function staffRoutes() {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="pmo/dashboards" element={<PmoDashboardsPage />} />
         <Route path="pmo/risks" element={<PmoRiskPage />} />
         <Route path="ask" element={<Ask />} />
         <Route path="ai/governance" element={<AiGovernance52 />} />
@@ -303,6 +318,7 @@ function staffRoutes() {
         <Route path="sites/new" element={<NewSite />} />
         <Route path="sites/:siteId" element={<Site />} />
         <Route path="menu/:id" element={<MenuGroup />} />
+        <Route path="registers/dismantle" element={<DismantleRedirect />} />
         <Route path="registers/:key" element={<RegisterPage />} />
         {/* V5: a record on its own page (the person chose so in Settings > Screens > Records) */}
         <Route path="registers/:key/records/:id" element={<RegisterRecordPage />} />
@@ -316,6 +332,7 @@ function staffRoutes() {
         <Route path="reports/center" element={<ReportCenter />} />
         <Route path="reports/ai-report22" element={<AiDesign48Report22 />} />
         <Route path="reports/settings-insights" element={<ReportSettingsInsightsPage />} />
+        <Route path="reports/drill/:kind/:id" element={<ReportDrillDownPage />} />
         <Route path="reports/designer/:reportKey" element={<ReportDesignerPage />} />
         <Route path="reports/packs" element={<PackArchivePage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />

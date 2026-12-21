@@ -86,7 +86,7 @@ The dashboard finds each column by its three header rows, never by its position 
   - `ids`.
 - **Pipeline node click** (LD L1362): opens the list with chips for Achieved / In work / Waiting for readiness / Behind baseline / (Achieved in period).
 - **Site card** (LD L632–L676):
-  - "where the site is" text, built from the next milestone, its state, the age, the gate hint, the RFI holds (GECOL pending, HLC pending, CW PAC not dated) and the baseline overdue;
+  - "where the site is" text, built from the next milestone, its state, the age, the gate hint, the RFI holds (Grid Power pending, Optical Fiber pending, CW PAC not dated) and the baseline overdue;
   - a 10-milestone timeline of baseline, actual and variance;
   - the issue;
   - the site facts.
@@ -156,9 +156,9 @@ The config is at LD L917–L930.
 ### 4.2 Tab 2, Milestones and checkpoints (LD L1001–L1039)
 - **SC-12, Pipeline:** as SC-07.
 - **SC-13, Detailed checkpoints.** For each step it shows Applicable, Done, Pending (due), Not due and % done. Steps:
-  - CW (12): CW access, CW survey, Report submitted, Report approved, CW DN approved, CW MOS, CW start, CW completion, CW PAC, GECOL power, HLC fiber, Site RFI.
+  - CW (12): CW access, CW survey, Report submitted, Report approved, CW DN approved, CW MOS, CW start, CW completion, CW PAC, Grid Power, Optical Fiber, Site RFI.
   - TE (22): TE access … HOTO.
-  - Pending = this step is not done but its predecessor (or gate) is done, or the BW/BX status reads "Pending". Not due = the predecessor is not done. GECOL and HLC apply only where AC or AD = Yes.
+  - Pending = this step is not done but its predecessor (or gate) is done, or the BW/BX status reads "Pending". Not due = the predecessor is not done. Grid Power and Optical Fiber apply only where AC or AD = Yes.
   - Workspace must differ:
     - D67 sets CW 17 steps, TE 22 and Post-HOTO 3 (DF-16).
     - Done means approved (DF-01).
@@ -240,7 +240,7 @@ The config is at LD L917–L930.
   - past target (Target Date < T);
   - blocking (Blocking = Yes).
   - Workspace: Status and Blocking come from the Quality register rules (D54; RG-QI).
-- **SC-30, SC-31 (CW), GECOL and HLC:** Done vs Pending counts from BW and BX.
+- **SC-30, SC-31 (CW), Grid Power and Optical Fiber:** Done vs Pending counts from BW and BX.
 - **SC-32 (TE), From On-Air to TE PAC.** Over the On-Air sites: SSV done (DS not blank) with % Pass; HWID; EIR; PAT; As-Built (dates ≤ T); TE PAC; TE FAC; TE snags raised (EG) and cleared (EH).
 - **SC-33 (TE), MW link RSL deviation:** a histogram of CZ (values with |x| < 40 only), with bins < −9, −9…−6, −6…−3, −3…−1, ±1, 1…3, 3…6, 6…9, > 9, and the "deviate by more than **3 dB**" count. Workspace must differ: the Master Setting "MW RSL tolerance" = **2 dB** (DF-15).
 - **SC-34 (TE), Cutover:** Success (DF matches success, pass or ok) vs rolled back or failed.

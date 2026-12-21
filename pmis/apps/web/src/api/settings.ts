@@ -853,6 +853,11 @@ export interface AlertRuleDryRun { rule_id: string; would_fire: number; notifica
 export interface AlertRuleLog { runs: { run_at: string; fired: number }[]; fires: { fired_at: string; period_key: string; target: string }[] }
 export const getAlertRuleDryRun = (id: string) => api.get<AlertRuleDryRun>(`/settings/alert-rules/${id}/dry-run`);
 export const getAlertRuleLog = (id: string) => api.get<AlertRuleLog>(`/settings/alert-rules/${id}/log`);
+export interface DeviationAlertScope { id: string; code: string; kind: string; enabled: boolean; project_id: string | null; exception_report_key: string; notification_type: string; link: string | null; last_test_status: string | null; last_test_at: string | null; last_test_detail: string | null; version: number }
+export const getDeviationScope = (id: string) => api.get<DeviationAlertScope>(`/settings/alert-rules/${id}/deviation-scope`);
+export const useSaveDeviationScope = () => { const qc = useQueryClient(); return useMutation<DeviationAlertScope, ApiError, { id: string; project_id: string | null; exception_report_key: string; notification_type: string; reason: string }>({ mutationFn: ({ id, ...body }) => api.put(`/settings/alert-rules/${id}/deviation-scope`, { body }), onSettled: () => refresh(qc, 'alertRules') }); };
+export const useTestDeviationAlert = () => { const qc = useQueryClient(); return useMutation<DeviationAlertScope & { test_status: string; channels: string[] }, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, ...body }) => api.post(`/settings/alert-rules/${id}/test-alert`, { body }), onSettled: () => refresh(qc, 'alertRules') }); };
+export const useDeleteAlertRule = () => { const qc = useQueryClient(); return useMutation<{ id: string; deleted: boolean }, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.del(`/settings/alert-rules/${id}`, { body: { reason } }), onSettled: () => refresh(qc, 'alertRules') }); };
 export const useCreateAlertRule = () => {
   const qc = useQueryClient();
   return useMutation<AlertRuleSaved, ApiError, AlertRuleInput & { reason: string }>({
@@ -985,7 +990,40 @@ export const useSaveExternalIntegration = () => {
   });
 };
 
+/** Teams Graph (99986): connection test, dispatch, meeting link create/update/cancel/sync. */
+type TeamsMeetingLink = { exists?: boolean; id?: string; meeting_id: string; status?: string; join_url?: string | null; recording_url?: string | null; transcript_url?: string | null; transcript_text?: string | null; attendance?: { email: string | null; role: string | null; total_seconds: number | null }[]; error?: string | null; synced_at?: string | null };
+type TeamsConnectionTest = { ok: boolean; checks: { name: string; ok: boolean; detail: string }[]; missing: string[] };
+export const useTeamsTestConnection = () => useMutation<TeamsConnectionTest, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/teams/test-connection', { body }),
+});
+export const useTeamsDispatch = () => {
+  const qc = useQueryClient();
+  return useMutation<{ messages_sent: number; messages_failed: number; meetings_created: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/teams/dispatch', { body }),
+    onSettled: () => refresh(qc, 'teams-messages'),
+  });
+};
+export const useTeamsMeetingLink = (meetingId: string, enabled = true) => useQuery({
+  queryKey: ['teams-meeting-link', meetingId], enabled, retry: false,
+  queryFn: () => api.get<TeamsMeetingLink>(`/settings/integrations/external/teams/meetings/${meetingId}`),
+});
+export const useTeamsMeetingAction = (meetingId: string) => {
+  const qc = useQueryClient();
+  return useMutation<TeamsMeetingLink, ApiError, { action: 'create' | 'update' | 'cancel' | 'sync'; reason: string }>({
+    mutationFn: ({ action, reason }) => api.post(`/settings/integrations/external/teams/meetings/${meetingId}/${action}`, { body: { reason } }),
+    onSettled: () => { void refresh(qc, 'teams-meeting-link'); void refresh(qc, 'meeting'); void refresh(qc, 'meetings'); },
+  });
+};
+
 /** Team chat (migration 9619): message log + post a notification now. */
+export const useGoogleMeetTest = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { reason: string }) =>
+      api.post<{ ok: boolean; missing: string[]; enabled: boolean }>('/settings/integrations/external/google-meet/test-connection', { body }),
+    onSettled: () => refresh(qc, 'external-integrations'),
+  });
+};
 export const useTeamsMessages = () => useQuery({ queryKey: ['teams-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/teams/messages') });
 export const useTeamsNotify = () => {
   const qc = useQueryClient();

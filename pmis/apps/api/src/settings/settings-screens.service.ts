@@ -8,6 +8,7 @@ import { FieldError, ProblemException, problems } from '../common/problem';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { DUE_DATE_ESCALATION_DEFAULT, DUE_DATE_LABELS, inQuietHours, overdueAction, type DueDateEscalationPolicy } from '../jobs/due-date-escalation';
+import { PLC_TELECOM_TEMPLATE } from '../pmo-path/plc-core';
 
 /** A body of a settings save: an object; the reason is sent to the database apart from the closed rest. */
 function split(raw: unknown): { reason: string | null; rest: Record<string, unknown> } {
@@ -194,10 +195,55 @@ export class SettingsScreensService {
   }
 
   /** PUT /settings/ui-features (If-Match) */
-  setUiFeatures(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+  async setUiFeatures(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
     const version = parseIfMatch(ifMatch);
     const { reason, rest } = split(raw);
+    await this.assertSiteHubIdentifiersExist(rest);
     return this.one(Prisma.sql`SELECT admin_set_ui_features(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
+  /**
+   * Site Hub slice 1: a list identifier must name a real thing, not merely match a pattern. The database
+   * validator (migration 12414) checks the shape; here, before the save door, register_key/field_codes are
+   * checked against the one register catalogue (register_definitions/register_fields, active rows), stage_code
+   * against the PLC template stages (#3916) and package_code against live WBS work packages (#3873, through
+   * the definer door of migration 12414 because the application role holds no grant on pmo_wbs_nodes).
+   * An unknown identifier is refused 422 at /sections/site_hub/names, the same path the shape validator uses.
+   */
+  private async assertSiteHubIdentifiersExist(rest: Record<string, unknown>): Promise<void> {
+    const sections = rest.sections as Record<string, unknown> | undefined;
+    const hub = sections?.site_hub as Record<string, unknown> | undefined;
+    const names = Array.isArray(hub?.names) ? (hub.names as Record<string, unknown>[]) : [];
+    const rows = names.filter((n) => n && typeof n === 'object');
+    if (!rows.some((n) => n.register_key !== undefined || n.stage_code !== undefined || n.package_code !== undefined)) return;
+    const errs: FieldError[] = [];
+    const bad = (what: string) => errs.push({ path: '/sections/site_hub/names', code: 'invalid', message: `Site Hub list identifier ${what} does not exist.` });
+    const regKeys = [...new Set(rows.map((n) => n.register_key).filter((v): v is string => typeof v === 'string'))];
+    if (regKeys.length) {
+      const found = await this.db.tx.$queryRaw<{ register_key: string }[]>(Prisma.sql`
+        SELECT register_key FROM register_definitions WHERE register_key = ANY(${regKeys}::text[]) AND is_active`);
+      const known = new Set(found.map((r) => r.register_key));
+      for (const k of regKeys) if (!known.has(k)) bad(`register_key ${k}`);
+      const fieldPairs = rows.flatMap((n) => (typeof n.register_key === 'string' && Array.isArray(n.field_codes)
+        ? n.field_codes.filter((f): f is string => typeof f === 'string').map((f) => ({ reg: n.register_key as string, field: f }))
+        : []));
+      if (fieldPairs.length) {
+        const fields = await this.db.tx.$queryRaw<{ register_key: string; code: string }[]>(Prisma.sql`
+          SELECT register_key, code FROM register_fields
+          WHERE register_key = ANY(${[...new Set(fieldPairs.map((p) => p.reg))]}::text[])
+            AND code = ANY(${[...new Set(fieldPairs.map((p) => p.field))]}::text[]) AND is_active`);
+        const knownFields = new Set(fields.map((f) => `${f.register_key}\u0000${f.code}`));
+        for (const p of fieldPairs) if (!knownFields.has(`${p.reg}\u0000${p.field}`)) bad(`field_code ${p.field} of register ${p.reg}`);
+      }
+    }
+    const stages = new Set(PLC_TELECOM_TEMPLATE.map((s) => s.code));
+    for (const n of rows) if (typeof n.stage_code === 'string' && !stages.has(n.stage_code)) bad(`stage_code ${n.stage_code}`);
+    const pkgs = [...new Set(rows.map((n) => n.package_code).filter((v): v is string => typeof v === 'string'))];
+    for (const code of pkgs) {
+      const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT site_hub_package_code_exists(${code}::text) AS ok`);
+      if (r[0]?.ok !== true) bad(`package_code ${code}`);
+    }
+    if (errs.length) throw problems.validation(errs);
   }
 
   // ------------------------------------------------------------------ one-click grant (K-4, migration 10600)

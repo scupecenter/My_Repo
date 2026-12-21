@@ -251,6 +251,13 @@ export class PmoPathController {
     return this.svc.plcProjectCopyPreview(auth, body);
   }
 
+  /** Approval of the project copy: stores its pinned Site Hub definition (12416). */
+  @Post("plc/project-copy/approve")
+  @HttpCode(200)
+  async plcProjectCopyApprove(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.plcProjectCopyApprove(auth, body);
+  }
+
   /** PLC-079..PLC-105: the numbered trigger/automation reference (read-only). */
   @Get("plc/automation")
   async plcAutomation(@Auth() auth: AuthContext) {
@@ -276,6 +283,20 @@ export class PmoPathController {
   @HttpCode(200)
   async plcAutomationPlan(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.plcAutomationPlan(auth, body);
+  }
+
+  /** Site Hub slice 3: generation guard plan, compute-only. */
+  @Post("plc/site-hub/automation/plan")
+  @HttpCode(200)
+  async siteHubAutomationPlan(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.siteHubAutomationPlan(auth, body);
+  }
+
+  /** Site Hub slice 3: one source-write event through the existing intake. */
+  @Post("plc/site-hub/automation/source-event")
+  @HttpCode(200)
+  async siteHubSourceEvent(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.siteHubSourceEvent(auth, body);
   }
 
   /** PLC-074..PLC-078: the numbered relations reference (read-only). */

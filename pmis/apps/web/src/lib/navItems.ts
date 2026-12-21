@@ -1,26 +1,39 @@
 import type { Concept } from '@/lib/icons';
 
-export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'work' | 'site_register' | 'registers' | 'data' | 'library' | 'admin' | 'logs' }[] = [
+/**
+ * Menu hierarchy (PMO register unification, cross-cutting item 41): Dashboard (display only) > Steering Committee
+ * (above PMO; its entry is added by its own carrier and pinned to 'steering' in navLayout) > PMO (the central
+ * registers and operational hubs: Car Dispatcher, Financial Hub, Assignment Hub; Custody and Invoices stay
+ * independent registers that the Financial Hub reads, never a third register) > Projects (Plan, Tasks, Site Hub;
+ * Dismantle is a Site Hub sub-menu inside the project, never PMO) > Connect > Notifications (one central unit,
+ * not part of Connect) > AI/Ask > Work/Data/Library/Logs > Settings. Group ids 'home', 'registers',
+ * 'site_register' and 'admin' are kept from the previous layout so saved layouts and catalogue rows stay valid;
+ * their labels now read Dashboard, PMO, Projects and Settings. Keys and routes are unchanged.
+ */
+
+export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'steering' | 'registers' | 'site_register' | 'connect' | 'notifications' | 'ai' | 'work' | 'data' | 'library' | 'logs' | 'admin' }[] = [
   { key: 'my_work', to: '/my-work', icon: 'home', group: 'work' },
   // 0149 (W7): My Work > Daily Plan
-  { key: 'daily_plan', to: '/my-work/daily-plan', icon: 'dailyPlan', group: 'work' },
-  { key: 'inbox', to: '/inbox', icon: 'inbox', group: 'work' },
-  { key: 'mail', to: '/mail', icon: 'mail', group: 'work' }, // 2200 (M5): the Mail section
-  { key: 'approvals', to: '/approvals', icon: 'approval', group: 'work' },
-  { key: 'workload', to: '/workload', icon: 'workload', group: 'work' },
-  { key: 'portfolios', to: '/portfolios', icon: 'dashboard', group: 'work' },
+  { key: 'daily_plan', to: '/my-work/daily-plan', icon: 'dailyPlan', group: 'site_register' },
+  { key: 'inbox', to: '/inbox', icon: 'inbox', group: 'registers' },
+  { key: 'mail', to: '/mail', icon: 'mail', group: 'connect' }, // 2200 (M5): the Mail section
+  { key: 'approvals', to: '/approvals', icon: 'approval', group: 'registers' },
+  { key: 'workload', to: '/workload', icon: 'workload', group: 'registers' },
+  { key: 'portfolios', to: '/portfolios', icon: 'dashboard', group: 'site_register' },
   { key: 'status_updates', to: '/status-updates', icon: 'weekly', group: 'work' },
   { key: 'dashboard', to: '/dashboard', icon: 'dashboard', group: 'home' },
-  // 12340: the steering committee is its own menu entry above PMO (the highest approval authority, not a PMO sub-screen)
-  { key: 'steering_committee', to: '/steering-committee', icon: 'approval', group: 'home' },
-  { key: 'pmo', to: '/pmo', icon: 'dashboard', group: 'home' },
+  // PMO dashboards (3977): display-only live readings; every card opens the owning hub, no work is done here
+  // 12340: the steering committee is its own heading above PMO (the highest approval authority, not a PMO sub-screen)
+  { key: 'steering_committee', to: '/steering-committee', icon: 'approval', group: 'steering' },
+  { key: 'pmo_dashboards', to: '/pmo/dashboards', icon: 'dashboard', group: 'home' },
+  { key: 'pmo', to: '/pmo', icon: 'dashboard', group: 'registers' },
   // Ask (3210/9939): drawn only while the one Ask gate (useAskGate) is visible (Shell and the command palette filter it otherwise)
-  { key: 'ask', to: '/ask', icon: 'ask', group: 'work' },
-  { key: 'messages', to: '/messages', icon: 'message', group: 'work' },
+  { key: 'ask', to: '/ask', icon: 'ask', group: 'ai' },
+  { key: 'messages', to: '/messages', icon: 'message', group: 'connect' },
   // 0.15.1661: the AI screen (one tab per feature); opens for anyone with the ai module view right
-  { key: 'ai', to: '/ai', icon: 'message', group: 'work' },
+  { key: 'ai', to: '/ai', icon: 'message', group: 'ai' },
   { key: 'sites', to: '/sites', icon: 'site', group: 'site_register' },
-  { key: 'dismantle', to: '/registers/dismantle', icon: 'dismantle', group: 'registers' },
+  // Dismantle has no entry here: it is a Site Hub sub-menu inside Projects (project execution, like CW), reached under Site 360°, never an independent register and never PMO.
   { key: 'procurement', to: '/registers/procurement', icon: 'procurement', group: 'registers' },
   { key: 'gecol', to: '/registers/gecol', icon: 'power', group: 'registers' },
   { key: 'hlc', to: '/registers/hlc', icon: 'fiber', group: 'registers' },
@@ -80,9 +93,9 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'admin.groups', to: '/admin/groups', icon: 'group', group: 'admin' },
   { key: 'admin.delegation', to: '/admin/delegation', icon: 'delegation', group: 'admin' },
   // 0666: resource capacity planning (crews and skills against the planned tasks)
-  { key: 'capacity', to: '/capacity', icon: 'capacity', group: 'work' },
+  { key: 'capacity', to: '/capacity', icon: 'capacity', group: 'registers' },
   // 9669 (PMO-04): dated resource allocation by hours or percentages, request-and-commit, conflicts and simulation
-  { key: 'pmo_allocation', to: '/pmo/allocation', icon: 'capacity', group: 'work' },
+  { key: 'pmo_allocation', to: '/pmo/allocation', icon: 'capacity', group: 'registers' },
   { key: 'absence', to: '/absence', icon: 'absence', group: 'work' },
   // 0411: Work > Field mode (the narrow offline screen of the site teams; the entry shows only while the setting is on)
   { key: 'timesheet', to: '/my-work/timesheet', icon: 'dailyPlan', group: 'work' },
@@ -90,7 +103,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'admin.matrix', to: '/admin/matrix', icon: 'matrix', group: 'admin' },
   { key: 'admin.settings', to: '/admin/settings', icon: 'settings', group: 'admin' },
   { key: 'admin.online', to: '/admin/online', icon: 'online', group: 'admin' },
-  { key: 'announcements', to: '/admin/announcements', icon: 'announcement', group: 'admin' },
+  { key: 'announcements', to: '/admin/announcements', icon: 'announcement', group: 'notifications' },
   { key: 'audit', to: '/audit', icon: 'audit', group: 'logs' },
   { key: 'logs.field_changes', to: '/admin/logs/field-changes', icon: 'fieldChanges', group: 'logs' },
   { key: 'admin.security_log', to: '/admin/security-log', icon: 'securityLog', group: 'logs' },
@@ -114,7 +127,7 @@ export const ANY_OF: Record<string, string[]> = { contractors: ['procurement', '
  * Entries opened by `view` on a module that is not a screen of the server's module list (the rule of the API: a System Admin, or view on the module; a full
  * delegation holds view on every module). The System Log (owner request 2026-11-09): GET /system-log answers 403 to anyone else (log_can_read_ops).
  */
-export const BY_MODULE_VIEW: Record<string, string> = { 'steering_committee': 'dashboard', 'pmo': 'dashboard', 'ai': 'ai', 'logs.system': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents', 'library.media': 'sites.documents', 'library.templates': 'sites.documents', 'library.wiki': 'library', 'library.docs': 'library' };
+export const BY_MODULE_VIEW: Record<string, string> = { 'steering_committee': 'dashboard', 'pmo_dashboards': 'dashboard', 'pmo': 'dashboard', 'ai': 'ai', 'logs.system': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents', 'library.media': 'sites.documents', 'library.templates': 'sites.documents', 'library.wiki': 'library', 'library.docs': 'library' };
 /** Entries only a System Admin sees (the server answers 403 to anyone else). */
 export const ADMIN_ONLY = new Set(['master_import', 'data_reset', 'recycle_bin', 'logs.online', 'logs.alerts', 'logs.job_runs', 'logs.deployments', 'logs.integrity', 'logs.mail']);
 export type NavItem = (typeof NAV)[number];

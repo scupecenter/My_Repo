@@ -799,19 +799,19 @@ export function SteeringCommittee() {
                 .map((n) => `${n.channel}:${n.status}`).filter((v, i, arr) => arr.indexOf(v) === i).join(' · ')}
             </p>)}
           <p className="text-xs text-mute">{L('Evidence pack fingerprint', 'بصمة حزمة الأدلة')}: {sel.evidence_pack_sha256}</p>
-          <table className="w-full text-sm" data-testid="steering-evidence">
-            <thead><tr className="border-b border-line text-start">
-              <th className="p-2 text-start">{L('Evidence', 'الدليل')}</th><th className="p-2 text-start">{L('Version', 'النسخة')}</th>
-              <th className="p-2 text-start">{L('Fingerprint', 'البصمة')}</th><th className="p-2 text-start">{L('Status', 'الحالة')}</th>
-            </tr></thead>
-            <tbody>{sel.evidence.map((e) => (
-              <tr key={e.id} className="border-b border-line">
-                <td className="p-2">{e.kind} · {e.title || e.ref}<p className="text-xs text-mute">{e.ref}</p></td>
-                <td className="p-2">{e.version_label}</td>
-                <td className="p-2 text-xs">{e.sha256.slice(0, 16)}…</td>
-                <td className="p-2">{e.status}</td>
-              </tr>))}</tbody>
-          </table>
+          <ul className="w-full text-sm" data-testid="steering-evidence">
+            <li className="grid grid-cols-4 border-b border-line text-start font-semibold">
+              <span className="p-2">{L('Evidence', 'الدليل')}</span><span className="p-2">{L('Version', 'النسخة')}</span>
+              <span className="p-2">{L('Fingerprint', 'البصمة')}</span><span className="p-2">{L('Status', 'الحالة')}</span>
+            </li>
+            {sel.evidence.map((e) => (
+              <li key={e.id} className="grid grid-cols-4 border-b border-line">
+                <span className="p-2">{e.kind} · {e.title || e.ref}<span className="block text-xs text-mute">{e.ref}</span></span>
+                <span className="p-2">{e.version_label}</span>
+                <span className="p-2 text-xs">{e.sha256.slice(0, 16)}…</span>
+                <span className="p-2">{e.status}</span>
+              </li>))}
+          </ul>
 
           <div data-testid="steering-votes">
             <h3 className="font-semibold">{L('Votes and quorum', 'التصويت والنصاب')} — {represented}/{needed}</h3>
@@ -930,7 +930,7 @@ export function SteeringCommittee() {
             })()}
             {(sel.connect_bridge?.decision_alerts ?? []).length > 0 && (
               <ul className="text-xs text-mute" data-testid="steering-decision-alerts">
-                {sel.connect_bridge.decision_alerts.map((al) => (
+                {(sel.connect_bridge?.decision_alerts ?? []).map((al) => (
                   <li key={`${al.decision_id}-${al.event_kind}`}>
                     {L('Decision alert', 'تنبيه القرار')}: {al.outcome} · {al.status}
                     {' · '}{L('framework deliveries', 'تسليمات الإطار')} {al.deliveries}
