@@ -13,10 +13,16 @@
  *    module that is not a declared owner fails CI. Legacy doors stay
  *    behind their switches in the engines hub (merged), never a parallel
  *    engine.
- * 15 Mirror/contracts: check-architecture also fails on a Prisma model
- *    without exactly one @@map or a duplicated @@map table, and
- *    check-mirrors.sh fails on an orphan SQL mirror (mirror without its
- *    migration) as well as a missing/differing one.
+ * 15 Mirror/contracts (three layers, one source each): the SQL migration
+ *    is the source and pmis/db/sql its generated mirror (sync-mirrors.sh
+ *    writes missing/differing mirrors and prunes orphans; check-mirrors.sh
+ *    fails on missing, differing or orphan mirrors). Prisma is a view of
+ *    that SQL: every model has exactly one @@map, no table is mapped
+ *    twice, and every mapped table is created by a migration
+ *    (prismaSqlDrift). OpenAPI is the contract source and the web
+ *    schema.d.ts its generated mirror: paths AND operations must match
+ *    exactly (contractOperationDrift), so a method added to the contract
+ *    without regenerating the client fails CI.
  * 16 Settings: one registry, one read door, one write door (merged
  *    settings engine). check-architecture fails on any direct write to
  *    the settings table from api/src: consumers read through the resolver
@@ -161,4 +167,84 @@ export function validateModuleBoundaries(modules, edges, ceilings) {
     warnings.push(`module cycles shrank (SCCs ${sccs.length}/${ceilings.maxSccCount}, largest ${maxSize}/${ceilings.maxSccSize}); shrink moduleCycleCeilings in baseline.json`);
   }
   return { failures, warnings, sccs };
+}
+
+const CONTRACT_METHODS = ['get', 'post', 'put', 'patch', 'delete'];
+
+/** OpenAPI operations as "METHOD /path" (paths section only). */
+export function openApiOperations(openapiText) {
+  const ops = new Set();
+  let inPaths = false;
+  let current = null;
+  for (const line of openapiText.split('\n')) {
+    if (line === 'paths:') { inPaths = true; continue; }
+    if (inPaths && /^[a-z]/.test(line)) break;
+    if (!inPaths) continue;
+    const path = line.match(/^ {2}(\/\S+):/);
+    if (path) { current = path[1]; continue; }
+    const method = line.match(/^ {4}(get|post|put|patch|delete):/);
+    if (method && current) ops.add(`${method[1].toUpperCase()} ${current}`);
+  }
+  return ops;
+}
+
+/** Generated schema.d.ts operations as "METHOD /path" (`x?: never` is absent). */
+export function schemaDtsOperations(schemaDtsText) {
+  const ops = new Set();
+  let current = null;
+  for (const line of schemaDtsText.split('\n')) {
+    const path = line.match(/^ {4}"(\/[^"]+)": \{/);
+    if (path) { current = path[1]; continue; }
+    const method = line.match(/^ {8}(get|post|put|patch|delete): operations\[/);
+    if (method && current) ops.add(`${method[1].toUpperCase()} ${current}`);
+  }
+  return ops;
+}
+
+/**
+ * Item 15 contract drift: the generated web client must carry exactly the
+ * operations of the OpenAPI source — a path present in both with a method
+ * missing on one side is drift, not parity.
+ */
+export function contractOperationDrift(openapiText, schemaDtsText) {
+  const contract = openApiOperations(openapiText);
+  const generated = schemaDtsOperations(schemaDtsText);
+  const failures = [];
+  for (const op of [...contract].sort()) {
+    if (!generated.has(op)) failures.push(`schema.d.ts missing OpenAPI operation ${op}; run gen:api`);
+  }
+  for (const op of [...generated].sort()) {
+    if (!contract.has(op)) failures.push(`schema.d.ts has operation not in OpenAPI ${op}; run gen:api`);
+  }
+  return failures;
+}
+
+/** Tables a migration creates (comments never create anything). */
+export function sqlCreatedTables(sqlTexts) {
+  const created = new Set();
+  for (const text of sqlTexts) {
+    const live = text.replace(/--.*$/gm, '');
+    for (const m of live.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?(?:public\.)?"?([a-z_][a-z0-9_]*)"?/gi)) {
+      created.add(m[1].toLowerCase());
+    }
+  }
+  return created;
+}
+
+/**
+ * Item 15 Prisma/SQL drift: Prisma models are a view of the SQL source, so
+ * every @@map table must be created by a migration. SQL-only tables (the
+ * database doors) are the third layer by design and are not drift.
+ */
+export function prismaSqlDrift(schemaPrismaText, sqlTexts) {
+  const created = sqlCreatedTables(sqlTexts);
+  const failures = [];
+  for (const [, name, body] of schemaPrismaText.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)) {
+    for (const [, table] of body.matchAll(/@@map\("([^"]+)"\)/g)) {
+      if (!created.has(table.toLowerCase())) {
+        failures.push(`prisma model ${name} maps to ${table}, which no migration creates (item 15)`);
+      }
+    }
+  }
+  return failures;
 }

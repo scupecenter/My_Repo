@@ -15018,7 +15018,11 @@ export interface paths {
          */
         put: operations["updateAlertRule"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete an alert rule, audited (9995)
+         * @description DIRECT-ACT-49 (migration 9995): System Admin, reason, audited. A deleted rule never fires.
+         */
+        delete: operations["deleteAlertRule"];
         options?: never;
         head?: never;
         patch?: never;
@@ -74226,9 +74230,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -99340,6 +99342,38 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteAlertRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     updateAlertRule: {

@@ -118,6 +118,11 @@ jobs:
       - name: High architecture gate (C4 high items)
         run: node pmis/tools/quality/architecture/check-architecture.mjs
 
+      # Architecture audit 12/13/15/16 unit tests: module boundaries, engine
+      # ownership, contract-operation and Prisma/SQL drift (item 15).
+      - name: Architecture boundary and drift tests
+        run: node --test pmis/tools/quality/architecture/module-boundaries.test.mjs
+
       - name: Install quality tools and app dependencies
         run: |
           (cd pmis/tools/quality && npm ci --ignore-scripts --no-audit --no-fund)

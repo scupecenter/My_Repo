@@ -383,11 +383,12 @@ export class RegistersService {
    * Applied to list, counts, search and direct-id reads alike, so an
    * unauthorized project's record does not leak by any of those paths.
    */
-  private pmoProjectScope(auth: AuthContext): Prisma.Sql {
+  private pmoProjectScope(auth: AuthContext, alias = 'r'): Prisma.Sql {
     if (auth.state.isAdmin) return Prisma.sql`true`;
-    return Prisma.sql`(r.is_global OR EXISTS (
+    const a = Prisma.raw(alias);
+    return Prisma.sql`(${a}.is_global OR EXISTS (
       SELECT 1 FROM sites ps JOIN project_members pm ON pm.project_id = ps.project_id AND pm.user_id = ${auth.user.id}::uuid
-      WHERE ps.id = r.site_id))`;
+      WHERE ps.id = ${a}.site_id))`;
   }
 
   /** The one-project filter of the PMIS perspective (?project_id=): validated, never ignored. */
@@ -407,9 +408,10 @@ export class RegistersService {
    * membership scope above, naming a project the caller is not a member of
    * returns no site-scoped record at all (no leak, no revealing error).
    */
-  private oneProjectScope(projectId: string): Prisma.Sql {
-    return Prisma.sql`(r.is_global OR EXISTS (
-      SELECT 1 FROM sites ps WHERE ps.id = r.site_id AND ps.project_id = ${projectId}::uuid))`;
+  private oneProjectScope(projectId: string, alias = 'r'): Prisma.Sql {
+    const a = Prisma.raw(alias);
+    return Prisma.sql`(${a}.is_global OR EXISTS (
+      SELECT 1 FROM sites ps WHERE ps.id = ${a}.site_id AND ps.project_id = ${projectId}::uuid))`;
   }
 
   async list(auth: AuthContext): Promise<{ items: unknown[] }> {
@@ -1009,8 +1011,16 @@ export class RegistersService {
     return m;
   }
 
-  /** GET /registers/{key}/duplicate-check?field=&value=&entity_id= : while typing, how many other records already hold this number (B2, warn only). */
-  async duplicateCheck(_auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ field: string; count: number; sites: string[] }> {
+  /**
+   * GET /registers/{key}/duplicate-check?field=&value=&entity_id= : while typing, how many other records already hold this number (B2, warn only).
+   * Architecture item 14: the count and the site codes follow the same
+   * perspective / one-project scope as the list, counts, search and direct
+   * read of the one register — a duplicate hint must never reveal another
+   * project's record or site to a perspective reader.
+   */
+  async duplicateCheck(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ field: string; count: number; sites: string[] }> {
+    const perspective = this.perspectiveParam(key, oneParam(q, 'perspective'));
+    const projectId = this.projectParam(oneParam(q, 'project_id'));
     const fields = (await this.warnedFields([key])).get(key);
     const field = oneParam(q, 'field');
     if (!fields || !field || !fields.includes(field)) throw problems.validation([{ path: '/field', code: 'invalid', message: 'This register and field are not checked for duplicate numbers.' }]);
@@ -1027,6 +1037,8 @@ export class RegistersService {
       WHERE x.register_key = ${key} AND x.is_current AND x.state <> 'voided' AND lower(btrim(x.data ->> ${field})) = ${value}
         AND (${entity ?? null}::uuid IS NULL OR x.entity_id <> ${entity ?? null}::uuid) AND app_region_read(x.is_global, x.region_id)
         AND ${this.projectReach('x', projs)}
+        ${perspective ? Prisma.sql`AND ${this.pmoProjectScope(auth, 'x')}` : Prisma.empty}
+        ${projectId ? Prisma.sql`AND ${this.oneProjectScope(projectId, 'x')}` : Prisma.empty}
       ORDER BY x.entity_id LIMIT 50`);
     return { field, count: rows.length, sites: [...new Set(rows.map((r) => r.site_code).filter((c): c is string => !!c))].slice(0, 5) };
   }
@@ -1573,9 +1585,11 @@ export class RegistersService {
   }
 
   // ------------------------------------------------------------------ Q111: the explicit conversion of the old free text of a meeting
-  async legacyProposal(auth: AuthContext, key: string, id: string): Promise<Record<string, unknown>> {
+  async legacyProposal(auth: AuthContext, key: string, id: string, perspectiveValue?: unknown, projectValue?: unknown): Promise<Record<string, unknown>> {
     if (key !== 'meetings') throw problems.notFound('Only a meeting has old text to convert.');
-    const { row } = await this.rowFor(auth, key, id);
+    // Item 14: a perspective / one-project read of the proposal answers 404
+    // for another project's meeting, exactly like the record read itself.
+    const { row } = await this.rowFor(auth, key, id, 'view', this.perspectiveParam(key, perspectiveValue), this.projectParam(projectValue));
     const d = row.data as Record<string, unknown>;
     const str = (k: string) => (typeof d[k] === 'string' ? (d[k] as string) : null);
     const done = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`

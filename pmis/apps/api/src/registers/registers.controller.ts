@@ -251,8 +251,8 @@ export class RegistersController {
   }
 
   @Get(':key/records/:id/legacy-conversion')
-  legacy(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string) {
-    return this.registers.legacyProposal(auth, key, id);
+  legacy(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Query('perspective') perspective: string | undefined, @Query('project_id') projectId: string | undefined) {
+    return this.registers.legacyProposal(auth, key, id, perspective, projectId);
   }
 
   @Post(':key/records/:id/legacy-conversion')

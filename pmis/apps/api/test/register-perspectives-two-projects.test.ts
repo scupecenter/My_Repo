@@ -21,7 +21,7 @@ let app: NestExpressApplication;
 let db: PgClient;
 
 const REGION = 7;
-const MODULES = ['procurement', 'warehouse', 'contract_boq', 'contractors', 'tenders', 'tools_equipment'];
+const MODULES = ['procurement', 'warehouse', 'contract_boq', 'contractors', 'tenders', 'tools_equipment', 'meetings'];
 const grants = MODULES.flatMap((m) => G(m, 'view', 'create', 'edit', 'delete', 'approve'));
 const suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
 const MARK_A = `PMO4068A-${suffix}`;
@@ -111,6 +111,7 @@ beforeAll(async () => {
   rec.contract_boq = { global: await seedRecord('contract_boq', null, MARK_A) };
   rec.contractors = { global: await seedRecord('contractors', null, MARK_A, 'company') };
   rec.tenders = { global: await seedRecord('tenders', null, MARK_B) };
+  rec.meetings = { b: await seedRecord('meetings', siteB, MARK_B) };
   const mv = async (site: string, marker: string): Promise<string> => {
     const r = await db.query(
       `INSERT INTO wh_movements (entity_id, record_id, record_type, kind, status, site_id, region_id, is_global, doc_no, posted_at)
@@ -237,4 +238,21 @@ describe('PMO perspectives: two projects, no leak (7 domains)', () => {
     expect((await both.api.call('get', '/registers/procurement/records?perspective=pmis&project_id=sideways')).status).toBe(422);
     expect((await both.api.call('get', `/registers/procurement/records/${rec.procurement!.a}?perspective=pmis&project_id=sideways`)).status).toBe(422);
   });
+  it('duplicate-check and legacy-conversion follow the same perspective scope (item 14)', async () => {
+    // both is a member of A and B: inside project A the duplicate hint must
+    // not reveal B's record count or site code; unscoped it still warns.
+    const scoped = await both.api.call('get', `/registers/procurement/duplicate-check?field=pr_no&value=${MARK_B}&perspective=pmis&project_id=${projA}`);
+    expect(scoped.status).toBe(200);
+    expect(scoped.body).toMatchObject({ field: 'pr_no', count: 0, sites: [] });
+    const own = await both.api.call('get', `/registers/procurement/duplicate-check?field=pr_no&value=${MARK_B}&perspective=pmis&project_id=${projB}`);
+    expect(own.body.count).toBeGreaterThanOrEqual(1);
+    // a PMO reader authorized for A only gets no hint of B either
+    const pmo = await pmoA.api.call('get', `/registers/procurement/duplicate-check?field=pr_no&value=${MARK_B}&perspective=pmo`);
+    expect(pmo.body).toMatchObject({ count: 0, sites: [] });
+    // the legacy-conversion proposal of B's meeting answers 404 inside A
+    expect((await both.api.call('get', `/registers/meetings/records/${rec.meetings!.b}/legacy-conversion?perspective=pmis&project_id=${projA}`)).status).toBe(404);
+    expect((await both.api.call('get', `/registers/meetings/records/${rec.meetings!.b}/legacy-conversion?perspective=pmis&project_id=${projB}`)).status).toBe(200);
+    expect((await aOnly.api.call('get', `/registers/meetings/records/${rec.meetings!.b}/legacy-conversion?perspective=pmo`)).status).toBe(404);
+  });
+
 });

@@ -16,14 +16,17 @@
  *    engines/ imports a pmo* folder (layer direction PMO -> engines -> DB);
  *  - a relative import in api/src or web/src does not resolve (generated
  *    Prisma client and the generated OpenAPI schema are exempt);
- *  - OpenAPI paths and the generated web schema.d.ts paths differ.
+ *  - OpenAPI paths/operations and the generated web schema.d.ts differ
+ *    (item 15: the contract is the source, schema.d.ts its mirror);
+ *  - a Prisma model maps to a table no SQL migration creates, or maps
+ *    twice / not at all (item 15: Prisma views the SQL source).
  * Baseline entries that no longer violate are reported as warnings so the
  * baseline is shrunk in the same change that removes a violation.
  */
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validateModuleBoundaries } from './module-boundaries.mjs';
+import { contractOperationDrift, prismaSqlDrift, validateModuleBoundaries } from './module-boundaries.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../../..');
@@ -202,12 +205,22 @@ for (const f of [...apiFiles, ...webFiles]) {
   }
 }
 
-// 09: OpenAPI paths == generated schema.d.ts paths.
+// 09/15: OpenAPI paths AND operations == generated schema.d.ts (a method
+// missing from the generated client is contract drift, not parity).
 const oaPaths = new Set([...openapi.matchAll(/^ {2}(\/\S+):/gm)].map((m) => m[1]));
 const schemaDts = read(join(webSrc, 'api/schema.d.ts'));
 const sdPaths = new Set([...schemaDts.matchAll(/^ {4}"(\/[^"]+)":/gm)].map((m) => m[1]));
 for (const p of oaPaths) if (!sdPaths.has(p)) failures.push(`schema.d.ts missing OpenAPI path ${p}; run gen:api`);
 for (const p of sdPaths) if (!oaPaths.has(p)) failures.push(`schema.d.ts has path not in OpenAPI ${p}; run gen:api`);
+failures.push(...contractOperationDrift(openapi, schemaDts));
+// 15: every Prisma @@map table is created by the SQL migration source.
+{
+  const migrationsDir = join(root, 'pmis/apps/api/prisma/migrations');
+  const sqlTexts = readdirSync(migrationsDir)
+    .filter((n) => /^[0-9]/.test(n) && existsSync(join(migrationsDir, n, 'migration.sql')))
+    .map((n) => read(join(migrationsDir, n, 'migration.sql')));
+  failures.push(...prismaSqlDrift(schemaPrisma, sqlTexts));
+}
 
 for (const w of warnings) console.log(`warn: ${w}`);
 if (failures.length) {

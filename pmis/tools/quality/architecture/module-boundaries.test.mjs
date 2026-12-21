@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   ENGINE_OWNERS,
   MODULE_LAYERS,
+  contractOperationDrift,
+  prismaSqlDrift,
   stronglyConnectedComponents,
   validateModuleBoundaries,
 } from './module-boundaries.mjs';
@@ -58,4 +60,51 @@ test('SCC computation is exact on a known graph', () => {
     ['e', new Set(['d'])],
   ]);
   assert.deepEqual(stronglyConnectedComponents(edges), [['a', 'b'], ['d', 'e']]);
+});
+
+test('contract drift: an OpenAPI operation missing from schema.d.ts fails (item 15)', () => {
+  const openapi = [
+    'paths:',
+    '  /settings/alert-rules/{id}:',
+    '    delete:',
+    '      operationId: deleteAlertRule',
+    '    put:',
+    '      operationId: updateAlertRule',
+    'components:',
+  ].join('\n');
+  const schemaDts = [
+    'export interface paths {',
+    '    "/settings/alert-rules/{id}": {',
+    '        put: operations["updateAlertRule"];',
+    '        delete?: never;',
+    '    };',
+    '}',
+  ].join('\n');
+  assert.deepEqual(contractOperationDrift(openapi, schemaDts), [
+    'schema.d.ts missing OpenAPI operation DELETE /settings/alert-rules/{id}; run gen:api',
+  ]);
+  const regenerated = schemaDts.replace('delete?: never;', 'delete: operations["deleteAlertRule"];');
+  assert.deepEqual(contractOperationDrift(openapi, regenerated), []);
+  // the reverse direction is drift too, never a silent extra operation
+  assert.deepEqual(contractOperationDrift(openapi.replace('    delete:\n      operationId: deleteAlertRule\n', ''), regenerated), [
+    'schema.d.ts has operation not in OpenAPI DELETE /settings/alert-rules/{id}; run gen:api',
+  ]);
+});
+
+test('prisma/sql drift: every mapped table is created by the SQL source (item 15)', () => {
+  const schema = [
+    'model Benefit {',
+    '  id String @id',
+    '  @@map("benefits_realization")',
+    '}',
+    'model Ghost {',
+    '  id String @id',
+    '  @@map("ghost_table")',
+    '}',
+  ].join('\n');
+  const sql = ['CREATE TABLE IF NOT EXISTS public.benefits_realization (id uuid);', '-- CREATE TABLE ghost_table (id uuid);'];
+  assert.deepEqual(prismaSqlDrift(schema, sql), [
+    'prisma model Ghost maps to ghost_table, which no migration creates (item 15)',
+  ]);
+  assert.deepEqual(prismaSqlDrift(schema, [...sql, 'CREATE TABLE "ghost_table" (id uuid);']), []);
 });
