@@ -10,7 +10,7 @@ import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { applyContext, type RequestContext } from '../common/context';
+import { applyContext, jobContext, type RequestContext } from '../common/context';
 import { makeQuarantine, quarantineFiles, thumbKeysFor } from './data-reset-files';
 import { MaintenanceService } from './maintenance.service';
 import { JobRunsService } from '../jobs/job-runs.service';
@@ -93,7 +93,15 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     // Report2 A2: the timer pass writes one job_runs row; the request-path call from state() does not.
     const run = record ? await this.runs.start('data_reset_cooloff') : null;
     try {
-      const rows = await this.db.client.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT data_reset_cooloff_notify() AS n`);
+      // data_reset_cooloff_notify is an internal definer door (migration 9998):
+      // it refuses a call with no signed context. The timer and the state read
+      // have no user transaction, so run it in its own signed job context -
+      // calling it on the bare client silently returned 0 and the notice
+      // before the run was never sent (main CI, settings-data-reset).
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('data_reset_cooloff'));
+        return tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT data_reset_cooloff_notify() AS n`);
+      });
       const n = rows[0]?.n ?? 0;
       if (record) await this.runs.finish(run, 'ok', n, null);
       return n;
