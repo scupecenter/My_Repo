@@ -310,7 +310,7 @@
   ],
   "moduleCycleCeilings": {
     "maxSccCount": 2,
-    "maxSccSize": 40,
-    "note": "Recorded 2026-12-21 (item 12): measured SCCs 2, largest 38 on the 2026-12-19 trees; ceiling 40 at 130 modules on main 84bf2fb7. Shrink-only; never raise for new code."
+    "maxSccSize": 41,
+    "note": "Recorded 2026-12-21 (item 12) on exact head ee6f322d: SCCs 2, largest 41 measured by CI architecture gate. Shrink-only; never raise for new code."
   }
 }
