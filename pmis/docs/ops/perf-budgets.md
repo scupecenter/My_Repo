@@ -48,9 +48,14 @@ lives in `tools/perf/perf-budgets.json`; the evaluator is
 `dash-seed.sql` generator) and 2,000 projects, then reports median-of-3
 timings for `/dashboard`, `/dashboard/site-map`,
 `/project-status?group_by=region`, `/sites?limit=50` and `/search?q=LD`.
-Correctness (counts, HTTP 200) is asserted; timings are reported only, until
-a baseline exists. Opt-in because seeding takes minutes; throwaway test
-database only:
+Correctness (counts, HTTP 200) is asserted and, since architecture item 20,
+the median timings **fail the suite** over the blocking budgets in
+`tools/perf/perf-budgets.json` (`largeData.budgetsMs`, mode `enforce`,
+scaled linearly past 5,000 sites / 2,000 projects; `LARGE_DATA_ENFORCE=0`
+makes one run report-only for diagnosis). The same evaluation runs outside
+the suite as `node tools/perf/check-perf-budgets.mjs --large-data <report.json>`
+and exits non-zero over budget. Opt-in because seeding takes minutes;
+throwaway test database only:
 
 ```
 cd pmis/apps/api
@@ -76,6 +81,11 @@ adding an index now would be guesswork. Instead, the measurement path is:
 3. A statement is an index **candidate** only past the thresholds in
    `perf-budgets.json` (`slowQuery.candidateThresholds`: calls >= 100,
    mean >= 50 ms, >= 1% of total recorded time), on representative data.
+   A statement called >= 1000 times with mean <= 5 ms and >= 1% of total time
+   is an **N+1 candidate** instead (`slowQuery.nPlusOneThresholds`): fix it by
+   batching/joining at the caller, never by adding an index.
+   `evaluateSlowQueries` in `tools/perf/check-perf-budgets.mjs` classifies
+   measured statements into exactly these two kinds.
 4. Acceptance for a candidate index, all recorded in the change that adds it:
    - `EXPLAIN (ANALYZE, BUFFERS)` of the exact statement **before and after**
      on representative data volume, showing the plan change and time saved;
@@ -100,3 +110,15 @@ skeletons, smaller/lazy images, and slow-network classification with a
 warn-first p75 request budget of 2500 ms. This job runs the
 connectmobile contract tests (including Slow 3G/4G simulation) beside
 the bundle/vitals measurement.
+
+## System limits: raisable or removable (item 20)
+
+No data-volume limit is a code ceiling. In Settings > Security > Limits a
+System Admin can raise every volume limit (assignments/import/master-import/
+register-import/prefill rows and sites, export rows, idempotency entries,
+custom registers) to 1,000,000,000 or remove it entirely with `0`
+(migration 99993; defaults unchanged, every save reasoned, step-up at the
+API, If-Match and audited). Safety limits (sessions, step-up window, sign-in
+attempts, per-minute rates) keep their ranges: they are protection, not
+volume. Removing a limit never removes a feature; resetting the field to its
+default restores the old cap.
