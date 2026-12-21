@@ -9,7 +9,7 @@ site = open(sys.argv[1]).read()
 # the installer and the templates together carry the settings checked below
 s = ''.join(open(sys.argv[2] + '/' + n).read() for n in ('install-ubuntu.sh', '../../infra/templates/nginx-site.conf.tpl', '../../infra/templates/nginx-tiles.location.tpl'))
 assert 'listen @@HTTPS_PORT@@ ssl;' in site, 'HTTPS server not found in the nginx site template'
-need = ['X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Strict-Transport-Security']
+need = ['X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Strict-Transport-Security', 'Permissions-Policy', 'Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy', 'Cross-Origin-Resource-Policy']  # SEC27-05
 csp = 'include @@NGX_CSP_INC@@;'  # SEC-3: the page policy include the systemd unit rewrites (sham-pmis-csp-mode)
 https = site.split('listen @@HTTPS_PORT@@ ssl;')[1]
 bad = []
@@ -43,6 +43,7 @@ checks = [
     ('deb.nodesource.com/setup_' not in s, 'Node: no curl-piped setup script'),
     ('node_24.x' in s and '6F71F525282841EEDAF851B42F59B5F99B1BE0B4' in s, 'Node: 24.x repository, pinned key fingerprint'),
     ('PDF_CHROMIUM_NO_SANDBOX=0' in s, 'PDF: Chromium sandbox on by default'),
+    ('CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-${PREV_CORS_ALLOWED_ORIGINS:-}}' in s, 'SEC27-06: CORS empty by default in the installer'),
 ]
 # A mode an administrator set in Settings (written only to the state file) must survive the next upgrade: the installer reads the state file
 # before it resolves CSP_MODE. Run the real lines against a temporary state file.
