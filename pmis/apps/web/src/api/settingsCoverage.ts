@@ -47,6 +47,19 @@ export function useSaveHealthCheckSettings() {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['health-check-settings'] }); void qc.invalidateQueries({ queryKey: ['health'] }); },
   });
 }
+export interface ExternalMonitorSettings {
+  enabled: boolean; url: string; interval_minutes: number; timeout_ms: number; can_edit: boolean;
+}
+export const useExternalMonitorSettings = () =>
+  useQuery({ queryKey: ['external-monitor-settings'], retry: false, queryFn: () => api.get<ExternalMonitorSettings>('/settings/external-monitor') });
+export function useSaveExternalMonitorSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Partial<ExternalMonitorSettings> & { reason: string }) =>
+      api.put<ExternalMonitorSettings>('/settings/external-monitor', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['external-monitor-settings'] }),
+  });
+}
 export const useClientErrorSettings = () =>
   useQuery({ queryKey: ['client-error-settings'], retry: false, queryFn: () => api.get<ClientErrorSettings>('/settings/client-errors') });
 export function useSaveClientErrorSettings() {

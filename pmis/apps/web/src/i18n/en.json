@@ -16802,7 +16802,14 @@
     "backup_check_hours": "Backup check every (hours)",
     "purge_interval_hours": "Log purge every (hours)",
     "settings_saved": "Saved",
-    "settings_confirm": "A reason is required and the change is audited."
+    "settings_confirm": "A reason is required and the change is audited.",
+    "monitor_title": "External monitoring heartbeat",
+    "monitor_note": "Off by default. When enabled, the worker sends status, version and uptime only to the https URL you enter — no secrets, no record data.",
+    "monitor_enabled": "Enable heartbeat",
+    "monitor_url": "Monitor URL (https, no credentials)",
+    "monitor_interval": "Interval (minutes)",
+    "monitor_timeout": "Request timeout (ms)",
+    "monitor_saved": "External monitoring heartbeat settings saved."
   },
   "mfa_banner": {
     "title": "Two-factor is off for your administrator account.",

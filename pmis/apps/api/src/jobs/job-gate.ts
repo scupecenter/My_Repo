@@ -19,12 +19,12 @@ export const JOB_REGISTRY_CODES = [
   'dashboard_snapshot', 'calendar_year_reset', 'alert_rules', 'link_triggers', 'module_no_grants', 'expiry_radar',
   'template_change_notice', 'automation_flows', 'sales_readiness', 'security_alerts', 'backup_check', 'historical_waiver_expire', 'daily_plan', 'log_purge',
   'integrity_chain', 'storage_purge', 'malware_rescan', 'mail_send', 'web_push', 'outbound_send', 'document_text_index',
-  'document_ocr', 'import_batch_resume', 'export_schedules', 'weather_refresh', 'data_reset_cooloff', 'ai_retention', 'pmo_ticks', 'ai_ask_memory', 'pmo_report_schedules',
+  'document_ocr', 'import_batch_resume', 'export_schedules', 'weather_refresh', 'data_reset_cooloff', 'ai_retention', 'pmo_ticks', 'ai_ask_memory', 'pmo_report_schedules', 'external_monitor',
 ] as const;
 export type JobRegistryCode = (typeof JOB_REGISTRY_CODES)[number];
 
 /** Codes seeded OFF in job_registry: the seed is an activation lock, so the gate fails closed for them. */
-const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set(['sales_readiness']);
+const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set(['sales_readiness', 'external_monitor']);
 
 /**
  * True when the registry allows this loop. Seeded-ON codes fail open (a missing row or a read error never stops a
