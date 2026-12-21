@@ -83132,13 +83132,21 @@ components:
         previous_entity_id: {type: [string, 'null'], format: uuid}
     FileLimitsInput:
       type: object
-      required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
+      description: 'ARCH46-24 (0.15.12624): upload_max_mb, upload_concurrent_max, upload_inflight_max_mb and ai_concurrent_max accept 0, which removes that limit without switching its feature off (uploads stream to disk either way). A PUT may omit the ARCH46-24 keys; their saved values are kept.'
+      required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows, upload_max_mb, upload_concurrent_max, upload_inflight_max_mb, json_body_max_kb, ai_doc_json_max_mb, ai_visual_json_max_mb, ai_concurrent_max]
       additionalProperties: false
       properties:
         company_file_max_mb: {type: integer, minimum: 1, maximum: 200}
         media_export_max_items: {type: integer, minimum: 10, maximum: 5000}
         presence_minutes: {type: integer, minimum: 1, maximum: 60}
         finance_scan_max_rows: {type: integer, minimum: 50, maximum: 5000}
+        upload_max_mb: {type: integer, minimum: 0, maximum: 1024}
+        upload_concurrent_max: {type: integer, minimum: 0, maximum: 256}
+        upload_inflight_max_mb: {type: integer, minimum: 0, maximum: 8192}
+        json_body_max_kb: {type: integer, minimum: 16, maximum: 1024}
+        ai_doc_json_max_mb: {type: integer, minimum: 1, maximum: 128}
+        ai_visual_json_max_mb: {type: integer, minimum: 1, maximum: 256}
+        ai_concurrent_max: {type: integer, minimum: 0, maximum: 64}
     FileLimitRange:
       type: object
       required: [default, min, max]
@@ -83164,12 +83172,19 @@ components:
           updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
           ranges:
             type: object
-            required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
+            required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows, upload_max_mb, upload_concurrent_max, upload_inflight_max_mb, json_body_max_kb, ai_doc_json_max_mb, ai_visual_json_max_mb, ai_concurrent_max]
             properties:
               company_file_max_mb: {$ref: '#/components/schemas/FileLimitRange'}
               media_export_max_items: {$ref: '#/components/schemas/FileLimitRange'}
               presence_minutes: {$ref: '#/components/schemas/FileLimitRange'}
               finance_scan_max_rows: {$ref: '#/components/schemas/FileLimitRange'}
+              upload_max_mb: {$ref: '#/components/schemas/FileLimitRange'}
+              upload_concurrent_max: {$ref: '#/components/schemas/FileLimitRange'}
+              upload_inflight_max_mb: {$ref: '#/components/schemas/FileLimitRange'}
+              json_body_max_kb: {$ref: '#/components/schemas/FileLimitRange'}
+              ai_doc_json_max_mb: {$ref: '#/components/schemas/FileLimitRange'}
+              ai_visual_json_max_mb: {$ref: '#/components/schemas/FileLimitRange'}
+              ai_concurrent_max: {$ref: '#/components/schemas/FileLimitRange'}
           environment:
             type: array
             items: {$ref: '#/components/schemas/FileLimitEnvironment'}

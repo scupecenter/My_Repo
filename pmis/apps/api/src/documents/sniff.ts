@@ -86,13 +86,17 @@ function imageOk(data: Buffer, ext: string): SniffResult {
 }
 
 function sniffZip(data: Buffer): SniffResult {
-  let names: string[] = [];
+  const names: string[] = [];
   try {
     unzipSync(new Uint8Array(data), { filter: (f) => { names.push(f.name); return false; } });
   } catch {
     return no('archive', 'Archives are not accepted.');
   }
-  names = names.filter((n) => n !== '');
+  return zipNamesVerdict(names.filter((n) => n !== ''));
+}
+
+/** The Office-package verdict from entry names alone (shared by the in-memory and the streamed zip checks). */
+function zipNamesVerdict(names: string[]): SniffResult {
   if (names.some((n) => n.startsWith('/') || n.includes('..') || n.includes('\\') || /^[a-z]:/i.test(n))) return no('archive', 'Archives with paths are not accepted.');
   if (!names.includes('[Content_Types].xml')) return no('archive', 'Archives are not accepted.');
   if (names.some((n) => /vbaproject\.bin$/i.test(n) || /\/macros\//i.test(n) || /vbadata\.xml$/i.test(n) || /\.(exe|dll|bat|cmd|js|vbs|ps1|sh|jar)$/i.test(n) || /^.*\/embeddings\/.*\.bin$/i.test(n))) {
@@ -184,4 +188,125 @@ export function sniff(data: Buffer, fileName = ''): SniffResult {
 export function formatAllowed(s: Sniffed, formats: string[]): boolean {
   const allowed = new Set(formats.map(canonicalExt));
   return allowed.has(s.ext);
+}
+
+/**
+ * ARCH46-24 (12624): the same verdict as sniff(), for a file that arrived on disk by streaming, without loading it
+ * whole into memory. Small files are read and sniffed exactly as before. A large file is judged from its head
+ * magic, and the whole-file security scans still run over every byte, in chunks with an overlap so a marker split
+ * across chunks is still seen: the image polyglot scan, the SVG script scan, whole-file UTF-8 validation for text,
+ * and for a zip the entry names are read from the central directory (no entry is decompressed).
+ */
+export const SNIFF_IN_MEMORY_BYTES = 16 * 1024 * 1024;
+
+export async function sniffFile(path: string, size: number, fileName = ''): Promise<SniffResult> {
+  const { createReadStream, promises: fs } = await import('node:fs');
+  if (size <= SNIFF_IN_MEMORY_BYTES) return sniff(await fs.readFile(path), fileName);
+  const fh = await fs.open(path, 'r');
+  let head: Buffer;
+  try {
+    head = Buffer.alloc(64 * 1024);
+    const { bytesRead } = await fh.read(head, 0, head.length, 0);
+    head = head.subarray(0, bytesRead);
+  } finally {
+    await fh.close();
+  }
+  if (SCRIPT_EXT.test(fileName.trim())) return no('script', 'Programs and scripts are not accepted.');
+  if (startsWith(head, [0x4d, 0x5a]) || startsWith(head, [0x7f, 0x45, 0x4c, 0x46]) || startsWith(head, [0xfe, 0xed, 0xfa, 0xce]) || startsWith(head, [0xfe, 0xed, 0xfa, 0xcf]) ||
+      startsWith(head, [0xce, 0xfa, 0xed, 0xfe]) || startsWith(head, [0xcf, 0xfa, 0xed, 0xfe]) || startsWith(head, [0xca, 0xfe, 0xba, 0xbe]) || startsWith(head, [0x23, 0x21])) {
+    return no('executable', 'Programs and scripts are not accepted.');
+  }
+  if (head.subarray(0, 1024).includes('%PDF-')) return ok('pdf');
+  const imageExt =
+    startsWith(head, [0xff, 0xd8, 0xff]) ? 'jpg'
+    : startsWith(head, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) ? 'png'
+    : ascii(head, 0, 4) === 'GIF8' ? 'gif'
+    : ascii(head, 0, 4) === 'RIFF' && ascii(head, 8, 12) === 'WEBP' ? 'webp'
+    : startsWith(head, [0x49, 0x49, 0x2a, 0x00]) || startsWith(head, [0x4d, 0x4d, 0x00, 0x2a]) ? 'tiff'
+    : ascii(head, 4, 8) === 'ftyp' && HEIC_BRANDS.has(ascii(head, 8, 12).toLowerCase()) ? 'heic'
+    : null;
+  if (imageExt) {
+    // The polyglot scan over every byte, chunked with overlap (markers are far shorter than the overlap).
+    let carry = '';
+    for await (const chunk of createReadStream(path, { highWaterMark: 1024 * 1024 })) {
+      const text = carry + (chunk as Buffer).toString('latin1');
+      if (IMAGE_POLYGLOT.test(text) || scripty(text)) return no('script', 'Images with embedded scripts or web pages are not accepted.');
+      carry = text.slice(-8192);
+    }
+    return ok(imageExt);
+  }
+  if (startsWith(head, [0x1a, 0x45, 0xdf, 0xa3])) return ok('webm');
+  if (ascii(head, 4, 8) === 'ftyp' && MP4_BRANDS.has(ascii(head, 8, 12).toLowerCase())) return ascii(head, 8, 12).toLowerCase() === 'qt  ' ? ok('mov') : ok('mp4');
+  if (startsWith(head, [0x50, 0x4b, 0x03, 0x04]) || startsWith(head, [0x50, 0x4b, 0x05, 0x06])) return sniffZipFile(path, size, fs);
+  if (ascii(head, 0, 4) === 'Rar!' || startsWith(head, [0x37, 0x7a, 0xbc, 0xaf]) || startsWith(head, [0x1f, 0x8b]) || ascii(head, 0, 3) === 'BZh' ||
+      startsWith(head, [0xfd, 0x37, 0x7a, 0x58, 0x5a]) || ascii(head, 257, 262) === 'ustar') {
+    return no('archive', 'Archives are not accepted.');
+  }
+  if (startsWith(head, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) {
+    return /\.msg$/i.test(fileName) ? ok('msg') : no('macro', 'Old Office files can carry macros and are not accepted.');
+  }
+  // Text: the head checks of sniffText, then whole-file UTF-8 validation and (for SVG) the script scan, streamed.
+  if (head.includes(0)) return no('unknown_type', 'The file type is not recognised.');
+  const headText = head.toString('utf8');
+  const trimmed = (headText.charCodeAt(0) === 0xfeff ? headText.slice(1) : headText).trimStart();
+  const lower = trimmed.slice(0, 2000).toLowerCase();
+  const isSvg = /^<svg[\s>]/.test(lower) || (/^<\?xml/.test(lower) && /<svg[\s>]/.test(lower));
+  if (!isSvg) {
+    if (/^(<!doctype\s+html|<html|<head|<body|<script|<iframe|<meta)/.test(lower) || /<script[\s>]/i.test(trimmed.slice(0, 5000))) {
+      return no('html', 'Web pages and scripts are not accepted.');
+    }
+    if (/<\?php|<\?=|<%[@!=]|<jsp:/i.test(headText)) return no('script', 'Programs and scripts are not accepted.');
+  }
+  const dec = new TextDecoder('utf-8', { fatal: true });
+  let carry = '';
+  try {
+    for await (const chunk of createReadStream(path, { highWaterMark: 1024 * 1024 })) {
+      const text = dec.decode(chunk as Buffer, { stream: true });
+      if (isSvg) {
+        const scanned = carry + text;
+        if (scripty(scanned)) return no('script', 'SVG files with scripts are not accepted.');
+        carry = scanned.slice(-8192);
+      }
+    }
+    dec.decode();
+  } catch {
+    return no('unknown_type', 'The file type is not recognised.');
+  }
+  if (isSvg) return ok('svg');
+  const headerLines = trimmed.split(/\r?\n/).slice(0, 40).filter((l) => /^(received|from|to|cc|bcc|subject|date|message-id|mime-version|return-path|delivered-to|content-type|x-[\w-]+|reply-to|in-reply-to|references):/i.test(l));
+  if (headerLines.length >= 2 && /^(received|from|to|subject|date|message-id|mime-version|return-path|delivered-to|x-[\w-]+):/i.test(trimmed)) return ok('eml');
+  return ok('txt');
+}
+
+/** Zip entry names from the central directory only; nothing is decompressed and no name is trusted as a path. */
+async function sniffZipFile(path: string, size: number, fs: typeof import('node:fs').promises): Promise<SniffResult> {
+  const fh = await fs.open(path, 'r');
+  try {
+    const tailLen = Math.min(size, 22 + 65535);
+    const tail = Buffer.alloc(tailLen);
+    await fh.read(tail, 0, tailLen, size - tailLen);
+    let eocd = -1;
+    for (let i = tailLen - 22; i >= 0; i--) {
+      if (tail.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) return no('archive', 'Archives are not accepted.');
+    const cdSize = tail.readUInt32LE(eocd + 12);
+    const cdOffset = tail.readUInt32LE(eocd + 16);
+    if (cdSize > 64 * 1024 * 1024 || cdOffset + cdSize > size) return no('archive', 'Archives are not accepted.');
+    const cd = Buffer.alloc(cdSize);
+    await fh.read(cd, 0, cdSize, cdOffset);
+    const names: string[] = [];
+    let off = 0;
+    while (off + 46 <= cdSize && cd.readUInt32LE(off) === 0x02014b50) {
+      const nameLen = cd.readUInt16LE(off + 28);
+      const extraLen = cd.readUInt16LE(off + 30);
+      const commentLen = cd.readUInt16LE(off + 32);
+      names.push(cd.subarray(off + 46, off + 46 + nameLen).toString('utf8'));
+      off += 46 + nameLen + extraLen + commentLen;
+      if (names.length > 100000) return no('archive', 'Archives are not accepted.');
+    }
+    return zipNamesVerdict(names.filter((n) => n !== ''));
+  } finally {
+    await fh.close();
+  }
 }

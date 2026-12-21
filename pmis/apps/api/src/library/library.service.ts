@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { uploadedBytes, type UploadedStreamFile } from '../common/streaming-upload';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -250,9 +251,9 @@ export class LibraryMenuService {
   }
 
   /** POST /library/form-templates (multipart): the HTML file and the fields of the form; the database checks them (closed body, field errors). */
-  async saveTemplateUpload(file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined) {
+  async saveTemplateUpload(file: UploadedStreamFile | undefined, body: Record<string, unknown> | undefined) {
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the HTML template as the multipart field "file".' }]);
-    const html = file.buffer.toString('utf8');
+    const html = (await uploadedBytes(file)).toString('utf8'); // bounded by the 3 MB route cap
     if (html.includes('\u0000') || !/\.(html?|htm)$/i.test(file.originalname || '')) {
       throw problems.validation([{ path: '/file', code: 'invalid', message: 'An HTML file (.html), UTF-8 text.' }]);
     }

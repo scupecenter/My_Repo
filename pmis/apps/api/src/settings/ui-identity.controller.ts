@@ -1,12 +1,11 @@
 import { Body, Controller, Get, Headers, Param, Patch, Put, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { manifestOf, UI_LOGO_MAX_BYTES, UiAssetDto, UiIdentityDto, UiIdentityService, UiProductNameDto, UiPublicIdentityDto } from './ui-identity.service';
 import { downloadHeaders } from '../documents/naming';
+import { StreamingUpload, StreamingUploadInterceptor, uploadedBytes, type UploadedStreamFile } from '../common/streaming-upload';
 
 /** Contract `settings` (0.15.41, migration 0130): GET and PUT /settings/identity, the organization default UI design. */
 @Controller('settings/identity')
@@ -37,9 +36,10 @@ export class UiIdentityController {
 
   /** 0243: upload the workspace logo (multipart `file` + `reason`); an upload always enables it. */
   @Put('logo')
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: UI_LOGO_MAX_BYTES + 4096, files: 1, fields: 5, parts: 8 } }))
-  async putLogo(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @UploadedFile() file: { mimetype: string; buffer: Buffer } | undefined, @Body() body: Record<string, unknown> | undefined, @Res({ passthrough: true }) res: Response): Promise<UiAssetDto> {
-    const r = await this.svc.putLogo(auth, ifMatch, file, body?.reason);
+  @StreamingUpload({ routeCapBytes: UI_LOGO_MAX_BYTES + 4096, fields: 5, parts: 8 })
+  @UseInterceptors(StreamingUploadInterceptor)
+  async putLogo(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @UploadedFile() file: UploadedStreamFile | undefined, @Body() body: Record<string, unknown> | undefined, @Res({ passthrough: true }) res: Response): Promise<UiAssetDto> {
+    const r = await this.svc.putLogo(auth, ifMatch, file ? { mimetype: file.mimetype ?? '', buffer: await uploadedBytes(file) } : undefined, body?.reason);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }

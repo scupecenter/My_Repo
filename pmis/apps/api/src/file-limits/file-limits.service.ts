@@ -16,6 +16,13 @@ interface LimitsJson {
   media_export_max_items: number;
   presence_minutes: number;
   finance_scan_max_rows: number;
+  upload_max_mb: number;
+  upload_concurrent_max: number;
+  upload_inflight_max_mb: number;
+  json_body_max_kb: number;
+  ai_doc_json_max_mb: number;
+  ai_visual_json_max_mb: number;
+  ai_concurrent_max: number;
   version: number;
   updated_at: string | null;
   updated_by: string | null;

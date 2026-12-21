@@ -17,7 +17,8 @@ import { TS_TEXT, boolParam, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { exifWallToInstant, readExifDate } from '../documents/exif';
-import { sniff } from '../documents/sniff';
+import { sniff, sniffFile } from '../documents/sniff';
+import { storeUploaded, uploadedBytes, uploadedHead, uploadedSha256, uploadedSize, type UploadedStreamFile } from '../common/streaming-upload';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../documents/task-view.service';
 
@@ -494,7 +495,7 @@ export class SnagsService {
     return this.get(auth, id);
   }
 
-  async uploadPhoto(auth: AuthContext, id: string, file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined): Promise<Record<string, unknown>> {
+  async uploadPhoto(auth: AuthContext, id: string, file: UploadedStreamFile | undefined, body: Record<string, unknown> | undefined): Promise<Record<string, unknown>> {
     const snag = await this.get(auth, id);
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the photo as the multipart field "file".' }]);
     const actions = snag.allowed_actions as string[];
@@ -510,14 +511,15 @@ export class SnagsService {
     if (!(body?.in_app_camera === 'true' || body?.in_app_camera === true) && (await this.db.tx.$queryRaw<{ r: boolean }[]>`SELECT qc_require_in_app_camera() AS r`)[0]?.r === true) {
       reject('in_app_camera_required', 'A photo of this fix must be taken with the in-app camera (Settings > Documents > Media).');
     }
-    if (file.buffer.length > rules.max_size_mb * 1024 * 1024) {
+    const fileSize = uploadedSize(file);
+    if (fileSize > rules.max_size_mb * 1024 * 1024) {
       throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${rules.max_size_mb} MB at most.`, extra: { max_size_mb: rules.max_size_mb } });
     }
-    const sn = sniff(file.buffer, file.originalname);
+    const sn = file.path ? await sniffFile(file.path, fileSize, file.originalname) : sniff(file.buffer!, file.originalname);
     if (!sn.ok) return reject(sn.reason, sn.detail);
     const ext = sn.ext === 'jpeg' ? 'jpg' : sn.ext;
     if ((!sn.image && !sn.video) || !rules.formats.map((f) => f.toLowerCase()).includes(ext)) reject('format_not_allowed', `Photos of this snag type are ${rules.formats.join(', ')}.`, { allowed: rules.formats });
-    const wall = ['jpg', 'tiff', 'heic'].includes(ext) ? readExifDate(file.buffer) : null;
+    const wall = ['jpg', 'tiff', 'heic'].includes(ext) ? readExifDate(await uploadedHead(file, 1024 * 1024)) : null;
     // Q232: the EXIF wall clock is read in Africa/Tripoli; the tolerance is the setting qc.exif_tolerance_hours (the database checks again)
     const capture = wall ? exifWallToInstant(wall) : null;
     const tolMs = Number((await this.db.tx.$queryRaw<{ h: number }[]>`SELECT extract(epoch FROM qc_exif_tolerance())::float8 / 3600 AS h`)[0]?.h ?? EXIF_TOLERANCE_HOURS_DEFAULT) * 3600 * 1000;
@@ -530,34 +532,34 @@ export class SnagsService {
     // MB-02: the stamp of the in-app camera is stored with the photo and drawn on the image (the EXIF date above was read from the original bytes)
     const parsedStamp = parseStamp(body?.stamp);
     if (parsedStamp.errors.length) throw problems.validation(parsedStamp.errors);
-    let bytes = file.buffer;
+    let burnedBytes: Buffer | null = null;
     let stampMeta: Record<string, unknown> | null = null;
     if (parsedStamp.stamp) {
       // the site fields and the engineer are written from the database, never taken from the client
       const trusted = await serverStamp(this.db.tx, parsedStamp.stamp, String(snag.site_code), { taskId: snag.task_id ? String(snag.task_id) : null, fallback: String(snag.title ?? '') });
-      const burned = await burnStamp(file.buffer, sn.mime, trusted);
+      const burned = fileSize <= 32 * 1024 * 1024 ? await burnStamp(await uploadedBytes(file), sn.mime, trusted) : null;
       const usable = burned !== null && burned.length <= rules.max_size_mb * 1024 * 1024;
-      if (usable) bytes = burned;
+      if (usable) burnedBytes = burned;
       stampMeta = { ...trusted, burned_in: usable };
     }
     const shot = typeof body?.shot_type === 'string' && body.shot_type.trim() !== '' ? body.shot_type.trim() : null;
     const num = (v: unknown): number | null => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
-    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const sha256 = burnedBytes ? createHash('sha256').update(burnedBytes).digest('hex') : await uploadedSha256(file);
     const key = newObjectKey('docs');
-    await this.storage.store.put(key, bytes);
+    if (burnedBytes) await this.storage.store.put(key, burnedBytes); else await storeUploaded(this.storage.store, key, file);
     try {
       const meta = {
-        storage_key: key, mime_type: sn.mime, ext, size_bytes: bytes.length, stamp: stampMeta, sha256, shot_type: shot, exif_date: capture ? capture.toISOString() : null,
+        storage_key: key, mime_type: sn.mime, ext, size_bytes: burnedBytes ? burnedBytes.length : fileSize, stamp: stampMeta, sha256, shot_type: shot, exif_date: capture ? capture.toISOString() : null,
         in_app_camera: body?.in_app_camera === 'true' || body?.in_app_camera === true, device_lat: num(body?.device_lat), device_lon: num(body?.device_lon),
       };
       // MB-03: the point of the photo is the device point of the in-app camera, else the GPS point inside the file; the database writes the distance to the site and the geofence result
       if (sn.image && (meta.device_lat === null || meta.device_lon === null)) {
-        const g = readMediaGeo(file.buffer, sn.mime, { panorama: false, panorama_min_ratio: 2, panorama_min_width_px: 4000, drone_makes: [] });
+        const g = readMediaGeo(await uploadedHead(file, 1024 * 1024), sn.mime, { panorama: false, panorama_min_ratio: 2, panorama_min_width_px: 4000, drone_makes: [] });
         if (g.lat !== null && g.lon !== null) { meta.device_lat = g.lat; meta.device_lon = g.lon; }
       }
       const pid = await this.call<string>(auth, Prisma.sql`SELECT qc_attach_photo(${id}::uuid, ${JSON.stringify(meta)}::jsonb)::text AS r`);
       // Media geotag (0477): the point of the file, else the device point of the in-app camera (never fails the upload)
-      if (sn.image) await this.geo.record('snag_photo', pid, bytes, sn.mime, { lat: meta.device_lat, lon: meta.device_lon });
+      if (sn.image) await this.geo.record('snag_photo', pid, burnedBytes ?? await uploadedHead(file, 1024 * 1024), sn.mime, { lat: meta.device_lat, lon: meta.device_lon });
       const after = await this.get(auth, id);
       const photo = (after.photos as { id: string }[]).find((p) => p.id === pid);
       if (!photo) throw problems.notFound();

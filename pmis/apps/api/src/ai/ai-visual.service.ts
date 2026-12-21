@@ -15,7 +15,7 @@ const MIMES = ["image/jpeg", "image/png", "image/webp"] as const;
 const imageBody = z.object({
   filename: z.string().trim().min(1).max(200),
   mime: z.enum(MIMES),
-  content_base64: z.string().min(8).max(14_000_000),
+  content_base64: z.string().min(8), // ARCH46-24: length bounded by the ai_visual_json_max_mb parser cap; decoded size checked against max_image_mb below
 }).strict();
 const requestBody = z.object({
   site_id: z.string().uuid().optional(),

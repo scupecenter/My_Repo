@@ -65489,6 +65489,13 @@ export interface components {
             media_export_max_items: number;
             presence_minutes: number;
             finance_scan_max_rows: number;
+            upload_max_mb: number;
+            upload_concurrent_max: number;
+            upload_inflight_max_mb: number;
+            json_body_max_kb: number;
+            ai_doc_json_max_mb: number;
+            ai_visual_json_max_mb: number;
+            ai_concurrent_max: number;
         };
         FileLimitRange: {
             default: number;
@@ -65511,6 +65518,13 @@ export interface components {
                 media_export_max_items: components["schemas"]["FileLimitRange"];
                 presence_minutes: components["schemas"]["FileLimitRange"];
                 finance_scan_max_rows: components["schemas"]["FileLimitRange"];
+                upload_max_mb: components["schemas"]["FileLimitRange"];
+                upload_concurrent_max: components["schemas"]["FileLimitRange"];
+                upload_inflight_max_mb: components["schemas"]["FileLimitRange"];
+                json_body_max_kb: components["schemas"]["FileLimitRange"];
+                ai_doc_json_max_mb: components["schemas"]["FileLimitRange"];
+                ai_visual_json_max_mb: components["schemas"]["FileLimitRange"];
+                ai_concurrent_max: components["schemas"]["FileLimitRange"];
             };
             environment: components["schemas"]["FileLimitEnvironment"][];
         };

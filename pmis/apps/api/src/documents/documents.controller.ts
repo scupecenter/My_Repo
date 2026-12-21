@@ -1,17 +1,17 @@
 import { ExportAction } from '../security/export-lock';
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors, Patch } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { DocumentsService, HARD_MAX_BYTES } from './documents.service';
+import { DocumentsService } from './documents.service';
+import { StreamingUpload, StreamingUploadInterceptor, type UploadedStreamFile } from '../common/streaming-upload';
 import { LibraryService } from './library.service';
 import { ZipService } from './zip.service';
 
-const upload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: HARD_MAX_BYTES, files: 1, fields: 10, parts: 12 } });
-type Uploaded = { buffer: Buffer; originalname: string } | undefined;
+// ARCH46-24 (12624): streamed to disk under the admin's upload limits; the slot's own max_size_mb still applies in the service.
+const upload = () => StreamingUpload({ routeCapBytes: null, fields: 10, parts: 12 });
+type Uploaded = UploadedStreamFile | undefined;
 
 @Controller()
 export class DocumentsController {
@@ -39,7 +39,8 @@ export class DocumentsController {
 
   @Post('tasks/:id/slots/:slotId/files')
   @HttpCode(201)
-  @UseInterceptors(upload())
+  @upload()
+  @UseInterceptors(StreamingUploadInterceptor)
   uploadFile(@Auth() auth: AuthContext, @Param('id') id: string, @Param('slotId') slotId: string, @UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
     return this.docs.upload(auth, id, slotId, file, body);
   }
@@ -63,7 +64,8 @@ export class DocumentsController {
 
   @Post('registers/:key/records/:id/slots/:slotId/files')
   @HttpCode(201)
-  @UseInterceptors(upload())
+  @upload()
+  @UseInterceptors(StreamingUploadInterceptor)
   uploadRecordFile(
     @Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Param('slotId') slotId: string, @UploadedFile() file: Uploaded,
     @Body() body: Record<string, unknown> | undefined,
@@ -84,7 +86,8 @@ export class DocumentsController {
 
   @Post('photo-slots/daily-plan/files')
   @HttpCode(201)
-  @UseInterceptors(upload())
+  @upload()
+  @UseInterceptors(StreamingUploadInterceptor)
   uploadDailyPlanPhoto(@UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
     return this.docs.uploadDailyPlanPhoto(file, body);
   }
@@ -101,7 +104,8 @@ export class DocumentsController {
 
   @Post('photo-slots/status-update/files')
   @HttpCode(201)
-  @UseInterceptors(upload())
+  @upload()
+  @UseInterceptors(StreamingUploadInterceptor)
   uploadStatusUpdatePhoto(@UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
     return this.docs.uploadStatusUpdatePhoto(file, body);
   }
@@ -208,7 +212,8 @@ export class LibraryController {
 
   @Post(':id/blank-form')
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 21 * 1024 * 1024, files: 1, fields: 5, parts: 7 } }))
+  @StreamingUpload({ routeCapBytes: 21 * 1024 * 1024, fields: 5, parts: 7 })
+  @UseInterceptors(StreamingUploadInterceptor)
   async attachBlank(
     @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @UploadedFile() file: Uploaded,
     @Body() body: Record<string, unknown> | undefined, @Res({ passthrough: true }) res: Response,

@@ -1,8 +1,5 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req, Res, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
-import { createHash } from 'node:crypto';
-import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader, parseIfMatch } from '../common/etag';
@@ -10,9 +7,11 @@ import { IdempotencyService } from '../db/idempotency.service';
 import { VoiceService } from './voice.service';
 import { downloadHeaders } from '../documents/naming';
 import { parseRange } from './voice-sniff';
+import { StreamingUpload, StreamingUploadInterceptor, uploadedSha256, type UploadedStreamFile } from '../common/streaming-upload';
 
 type Json = Record<string, unknown>;
-const voiceUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 + 1024, files: 1, fields: 6, parts: 8 } });
+// ARCH46-24 (12624): streamed to disk; the voice max_mb setting still applies in the service.
+const voiceUpload = () => StreamingUpload({ routeCapBytes: 25 * 1024 * 1024, fields: 6, parts: 8 });
 
 /** Voice notes (contract 0.15.2520, tag voice). Off by default. Settings are admin.settings doors; the rest follow the rights of the record. */
 @Controller()
@@ -41,10 +40,11 @@ export class VoiceController {
 
   @Post('voice-notes')
   @HttpCode(201)
-  @UseInterceptors(voiceUpload())
-  add(@Auth() auth: AuthContext, @UploadedFile() file: { buffer: Buffer } | undefined, @Body() body: Record<string, unknown> | undefined, @Headers('idempotency-key') key: string | undefined) {
+  @voiceUpload()
+  @UseInterceptors(StreamingUploadInterceptor)
+  async add(@Auth() auth: AuthContext, @UploadedFile() file: UploadedStreamFile | undefined, @Body() body: Record<string, unknown> | undefined, @Headers('idempotency-key') key: string | undefined) {
     // a note recorded in the field and replayed after a lost answer is stored once
-    const sha = file ? createHash('sha256').update(file.buffer).digest('hex') : null;
+    const sha = file ? await uploadedSha256(file) : null;
     return this.idem.run(auth.user.id, 'addVoiceNote', key, { sha, fields: body ?? null }, () => this.svc.add(file, body));
   }
 
