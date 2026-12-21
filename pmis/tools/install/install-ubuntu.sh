@@ -789,24 +789,43 @@ if (( CLAM_ON )); then say "Setting up the ClamAV virus scan"; bash "$SYSTEM_DIR
 # an AUTO update used to default both backups OFF when they were not already configured, silently.
 # Now AUTO enables them; they are off only by an explicit owner choice - SHAM_BACKUP_FILES=off /
 # SHAM_BACKUP_DB=off on the command line, or BACKUP_FILES=off / BACKUP_DB=off already recorded in
-# $SYSTEM_ENV_FILE_NAME - and that choice is recorded and warned about, never silent. Schedule and
-# retention are settings in Settings > Backup; restore is drilled by infra/backup/drill-logical.sh.
+# $SYSTEM_ENV_FILE_NAME - and that choice is recorded and warned about, never silent. An explicit
+# choice always wins, even over an already-configured backup, and SHAM_BACKUP_*=on re-enables a
+# backup the owner had turned off before. Schedule and retention are settings in Settings >
+# Backup; a missing backup raises the backup_missing alert; restore is drilled from Settings >
+# Backup and by infra/backup/drill-logical.sh.
 DB_BACKUP_ENV=${DB_BACKUP_ENV:-/etc/pgbackrest/db-backup.env}
-if [[ -r $CONF_DIR/backup.env ]]; then BACKUP_ON=1
-elif [[ ${SHAM_BACKUP_FILES-} == off ]] || grep -q '^BACKUP_FILES=off' "$SYSTEM_ENV_FILE" 2>/dev/null; then
-  BACKUP_ON=0
-  grep -q '^BACKUP_FILES=' "$SYSTEM_ENV_FILE" 2>/dev/null || echo 'BACKUP_FILES=off' >> "$SYSTEM_ENV_FILE"
-  warn "Nightly backup of the stored files: OFF by the owner's explicit choice (SHAM_BACKUP_FILES=off). Not recommended for production."
-else BACKUP_ON=1; fi
-if [[ -r $DB_BACKUP_ENV ]]; then DBBACKUP_ON=1
-elif [[ ${SHAM_BACKUP_DB-} == off ]] || grep -q '^BACKUP_DB=off' "$SYSTEM_ENV_FILE" 2>/dev/null; then
-  DBBACKUP_ON=0
-  grep -q '^BACKUP_DB=' "$SYSTEM_ENV_FILE" 2>/dev/null || echo 'BACKUP_DB=off' >> "$SYSTEM_ENV_FILE"
-  warn "Database backup (pgBackRest): OFF by the owner's explicit choice (SHAM_BACKUP_DB=off). Not recommended for production."
-else DBBACKUP_ON=1; fi
+# backup_choice RECORDED_KEY EXPLICIT LABEL: sets BACKUP_CHOICE_ON (1/0) by the precedence above
+# and records an explicit on/off choice in $SYSTEM_ENV_FILE, replacing any earlier record.
+backup_choice() {
+  local key=$1 explicit=$2 label=$3
+  if [[ $explicit == on || $explicit == off ]]; then
+    if grep -q "^$key=" "$SYSTEM_ENV_FILE" 2>/dev/null; then
+      sed -i "s/^$key=.*/$key=$explicit/" "$SYSTEM_ENV_FILE"
+    else
+      echo "$key=$explicit" >> "$SYSTEM_ENV_FILE"
+    fi
+  fi
+  if [[ $explicit == off ]] || { [[ $explicit != on ]] && grep -q "^$key=off" "$SYSTEM_ENV_FILE" 2>/dev/null; }; then
+    BACKUP_CHOICE_ON=0
+    warn "$label: OFF by the owner's explicit choice ($key=off). Not recommended for production."
+  else
+    BACKUP_CHOICE_ON=1
+  fi
+}
+backup_choice BACKUP_FILES "${SHAM_BACKUP_FILES-}" "Nightly backup of the stored files"
+BACKUP_ON=$BACKUP_CHOICE_ON
+backup_choice BACKUP_DB "${SHAM_BACKUP_DB-}" "Database backup (pgBackRest)"
+DBBACKUP_ON=$BACKUP_CHOICE_ON
 # END backup-default
-if (( BACKUP_ON )); then say "Setting up the nightly backup of the stored files"; bash "$SYSTEM_DIR/tools/install/install-file-backup.sh"; fi
-if (( DBBACKUP_ON )); then say "Setting up the database backup (pgBackRest)"; bash "$SYSTEM_DIR/tools/install/install-db-backup.sh"; fi
+if (( BACKUP_ON )); then say "Setting up the nightly backup of the stored files"; bash "$SYSTEM_DIR/tools/install/install-file-backup.sh"
+else systemctl disable -q --now "$SYSTEM_FILES_BACKUP_UNIT.timer" 2>/dev/null || true; fi
+if (( DBBACKUP_ON )); then say "Setting up the database backup (pgBackRest)"; bash "$SYSTEM_DIR/tools/install/install-db-backup.sh"
+else
+  for _t in basebackup check basebackup-weekly basebackup-monthly dump; do
+    systemctl disable -q --now "$SYSTEM_DB_JOB_PREFIX-$_t.timer" 2>/dev/null || true
+  done
+fi
 
 # ---------------------------------------------------------------- web app
 say "Building the web app"
@@ -982,6 +1001,7 @@ Documents:       $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MI
 Settings:        $SYSTEM_ENV_FILE (secrets; readable by root and the API service only)
 Upgrade later:   git pull, then run this script again and press Enter at each question
 Security:        $( [[ ${HARDENING:-on} != off ]] && echo "automatic security updates on, fail2ban watches SSH" || echo "host hardening skipped (HARDENING=off)" )
+Backup:          files $( (( BACKUP_ON )) && echo "on, nightly (restic)" || echo "OFF by the owner's explicit choice (BACKUP_FILES=off)" ); database $( (( DBBACKUP_ON )) && echo "on (pgBackRest)" || echo "OFF by the owner's explicit choice (BACKUP_DB=off)" ); schedule and restore drill in Settings > Backup
 EOF
 cat <<EOF
 
