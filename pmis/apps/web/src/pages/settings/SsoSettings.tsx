@@ -2,7 +2,8 @@ import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDeleteSsoSettings, useSetSsoSettings, useSsoSettings, useTestSsoConnection } from '@/api/settings';
-import { useDeleteSamlIdp, useIdentity, useM365Sso, useSaml, useSaveSamlIdp, useSetM365Sso } from '@/api/identity';
+import { useDeleteSamlIdp, useIdentity, useM365Sso, useSaml, useSaveSamlIdp, useSetM365Sso, useSetSsoLink, useSsoLinkState, useTestSamlIdp } from '@/api/identity';
+import { usePicker } from '@/api/admin';
 import type { SsoTestResult } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -600,11 +601,37 @@ export function SsoSettings() {
 }
 
 /**
- * Identity panels (9633): the Microsoft 365 preset, the SAML identity providers and the SCIM status,
- * beside the OIDC/SAML/LDAP settings above. Every change is reasoned, step-up checked and audited.
+ * Identity panels (9633, completed 9634): the Microsoft 365 preset with full editing, the SAML
+ * identity providers with full per-IdP editing and a test connection per provider, admin-consent
+ * linking granted from the screen, and the SCIM status, beside the OIDC/SAML/LDAP settings above.
+ * Every change is reasoned, step-up checked and audited; secrets are write-only.
  */
+type IdpDraft = {
+  id: string | null; version: number; label: string; label_ar: string; sort_order: number;
+  entity_id: string; sso_url: string; slo_url: string; certificate: string; clear_cert: boolean;
+  nameid_format: string; email_attribute: string; display_name_attribute: string;
+  first_name_attribute: string; last_name_attribute: string; groups_attribute: string;
+  group_sync_enabled: boolean; group_mapping: string; jit_provision: boolean;
+  jit_require_allowed_domain: boolean; enforce_sso: boolean; allowed_domains: string;
+  require_signed_assertions: boolean; clock_skew_seconds: number; metadata_url: string;
+  metadata_xml: string; import_from_metadata_url: boolean; button_text_en: string;
+  button_text_ar: string; enabled: boolean;
+};
+const emptyIdp = (): IdpDraft => ({
+  id: null, version: 0, label: '', label_ar: '', sort_order: 0, entity_id: '', sso_url: '',
+  slo_url: '', certificate: '', clear_cert: false,
+  nameid_format: 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
+  email_attribute: 'email', display_name_attribute: 'displayName',
+  first_name_attribute: 'givenName', last_name_attribute: 'surname', groups_attribute: 'groups',
+  group_sync_enabled: false, group_mapping: '', jit_provision: false,
+  jit_require_allowed_domain: true, enforce_sso: false, allowed_domains: '',
+  require_signed_assertions: true, clock_skew_seconds: 300, metadata_url: '', metadata_xml: '',
+  import_from_metadata_url: false, button_text_en: 'Sign in with SAML',
+  button_text_ar: 'تسجيل الدخول عبر SAML', enabled: true,
+});
+
 function IdentityPanels({ ro }: { ro: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const preset = useM365Sso();
   const setPreset = useSetM365Sso();
@@ -612,88 +639,189 @@ function IdentityPanels({ ro }: { ro: boolean }) {
   const identity = useIdentity();
   const saveIdp = useSaveSamlIdp();
   const deleteIdp = useDeleteSamlIdp();
-  const [label, setLabel] = useState('');
-  const [entityId, setEntityId] = useState('');
-  const [ssoUrl, setSsoUrl] = useState('');
-  const [metadataXml, setMetadataXml] = useState('');
-  const [cert, setCert] = useState('');
-  const [tenant, setTenant] = useState<string | null>(null);
-  const [domains, setDomains] = useState('');
-  const [jit, setJit] = useState(false);
-  const [enforce, setEnforce] = useState(false);
-  const [idpEnabled, setIdpEnabled] = useState(true);
-  const [dialog, setDialog] = useState<'preset' | 'idp' | null>(null);
+  const testIdp = useTestSamlIdp();
+  const [presetDraft, setPresetDraft] = useState<null | {
+    enabled: boolean; tenant_id: string; issuer_template: string; oidc_enabled: boolean;
+    saml_enabled: boolean; scim_enabled: boolean; jit_provision: boolean; allowed_domains: string;
+  }>(null);
+  const [draft, setDraft] = useState<IdpDraft>(emptyIdp());
+  const [dialog, setDialog] = useState<'preset' | 'idp' | 'consent' | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; version: number; label: string } | null>(null);
+  const [testResults, setTestResults] = useState<Record<string, { ok: boolean; detail: string }>>({});
+  const [consentSearch, setConsentSearch] = useState('');
+  const [consentUser, setConsentUser] = useState<{ id: string; display_name: string } | null>(null);
+  const [consentProvider, setConsentProvider] = useState<'oidc' | 'saml' | 'ldap'>('oidc');
+  const [consentAllow, setConsentAllow] = useState(true);
+  const picker = usePicker(consentUser ? '' : consentSearch);
+  const linkState = useSsoLinkState(consentUser?.id ?? null);
+  const setLink = useSetSsoLink();
   const cfg = preset.data?.config;
+  const pv = presetDraft ?? (cfg ? {
+    enabled: cfg.enabled, tenant_id: cfg.tenant_id, issuer_template: cfg.issuer_template,
+    oidc_enabled: cfg.oidc_enabled, saml_enabled: cfg.saml_enabled, scim_enabled: cfg.scim_enabled,
+    jit_provision: cfg.jit_provision, allowed_domains: cfg.allowed_domains.join(', '),
+  } : null);
   const items = saml.data?.items ?? [];
+  const patchPreset = (p: Partial<NonNullable<typeof pv>>) => { if (pv) setPresetDraft({ ...pv, ...p }); };
+  const patch = (p: Partial<IdpDraft>) => setDraft((d) => ({ ...d, ...p }));
   const savePreset = (reason: string) => {
-    if (!preset.data || !cfg) return;
-    setPreset.mutate({ version: preset.data.version, config: { ...cfg, tenant_id: (tenant ?? cfg.tenant_id).trim() }, reason }, {
-      onSuccess: () => { toast(t('settings.audited')); setDialog(null); },
-    });
+    if (!preset.data || !pv) return;
+    setPreset.mutate({
+      version: preset.data.version, reason,
+      config: {
+        enabled: pv.enabled, tenant_id: pv.tenant_id.trim(),
+        issuer_template: pv.issuer_template.trim(), oidc_enabled: pv.oidc_enabled,
+        saml_enabled: pv.saml_enabled, scim_enabled: pv.scim_enabled,
+        jit_provision: pv.jit_provision,
+        allowed_domains: pv.allowed_domains.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean),
+      },
+    }, { onSuccess: () => { toast(t('settings.audited')); setDialog(null); setPresetDraft(null); } });
   };
-  const saveNewIdp = (reason: string) => {
+  const editIdp = (i: (typeof items)[number]) => setDraft({
+    id: i.id, version: i.version, label: i.label, label_ar: i.label_ar ?? '',
+    sort_order: i.sort_order ?? 0, entity_id: i.entity_id, sso_url: i.sso_url, slo_url: i.slo_url,
+    certificate: '', clear_cert: false, nameid_format: i.nameid_format,
+    email_attribute: i.email_attribute, display_name_attribute: i.display_name_attribute,
+    first_name_attribute: i.first_name_attribute ?? 'givenName',
+    last_name_attribute: i.last_name_attribute ?? 'surname', groups_attribute: i.groups_attribute,
+    group_sync_enabled: i.group_sync_enabled,
+    group_mapping: i.group_mapping.map((m) => `${m.idp_group} = ${m.local_group}`).join('\n'),
+    jit_provision: i.jit_provision, jit_require_allowed_domain: i.jit_require_allowed_domain,
+    enforce_sso: i.enforce_sso, allowed_domains: i.allowed_domains.join(', '),
+    require_signed_assertions: i.require_signed_assertions,
+    clock_skew_seconds: i.clock_skew_seconds, metadata_url: i.metadata_url, metadata_xml: '',
+    import_from_metadata_url: false, button_text_en: i.button_text_en,
+    button_text_ar: i.button_text_ar, enabled: i.enabled,
+  });
+  const saveDraftIdp = (reason: string) => {
     saveIdp.mutate({
-      version: 0, label: label.trim(), entity_id: entityId.trim(), sso_url: ssoUrl.trim(),
-      nameid_format: 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
-      email_attribute: 'email', display_name_attribute: 'displayName', groups_attribute: 'groups',
-      jit_provision: jit, enforce_sso: enforce, enabled: idpEnabled,
-      allowed_domains: domains.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean),
-      ...(cert.trim() ? { certificate: cert.trim() } : {}),
-      ...(metadataXml.trim() ? { metadata_xml: metadataXml.trim() } : {}),
+      ...(draft.id ? { id: draft.id } : {}), version: draft.version,
+      label: draft.label.trim(), label_ar: draft.label_ar.trim(), sort_order: draft.sort_order,
+      entity_id: draft.entity_id.trim(), sso_url: draft.sso_url.trim(),
+      ...(draft.slo_url.trim() ? { slo_url: draft.slo_url.trim() } : {}),
+      ...(draft.certificate.trim() ? { certificate: draft.certificate.trim() } : {}),
+      ...(draft.clear_cert ? { clear_cert: true } : {}),
+      nameid_format: draft.nameid_format, email_attribute: draft.email_attribute.trim(),
+      display_name_attribute: draft.display_name_attribute.trim(),
+      first_name_attribute: draft.first_name_attribute.trim(),
+      last_name_attribute: draft.last_name_attribute.trim(),
+      groups_attribute: draft.groups_attribute.trim(),
+      group_sync_enabled: draft.group_sync_enabled,
+      group_mapping: draft.group_mapping.split('\n').map((l) => l.trim()).filter(Boolean)
+        .map((l) => { const [a, ...rest] = l.split('='); return { idp_group: (a ?? '').trim(), local_group: rest.join('=').trim() }; })
+        .filter((m) => m.idp_group && m.local_group),
+      jit_provision: draft.jit_provision,
+      jit_require_allowed_domain: draft.jit_require_allowed_domain,
+      enforce_sso: draft.enforce_sso, enabled: draft.enabled,
+      allowed_domains: draft.allowed_domains.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean),
+      require_signed_assertions: draft.require_signed_assertions,
+      clock_skew_seconds: draft.clock_skew_seconds,
+      ...(draft.metadata_url.trim() ? { metadata_url: draft.metadata_url.trim() } : {}),
+      ...(draft.metadata_xml.trim() ? { metadata_xml: draft.metadata_xml.trim() } : {}),
+      ...(draft.import_from_metadata_url ? { import_from_metadata_url: true } : {}),
+      button_text_en: draft.button_text_en.trim(), button_text_ar: draft.button_text_ar.trim(),
       reason,
     }, {
-      onSuccess: () => {
-        toast(t('settings.audited')); setDialog(null);
-        setLabel(''); setEntityId(''); setSsoUrl(''); setMetadataXml(''); setCert(''); setDomains('');
-      },
+      onSuccess: () => { toast(t('settings.audited')); setDialog(null); setDraft(emptyIdp()); },
     });
   };
+  const field = (labelKey: string, testid: string, value: string,
+    onChange: (v: string) => void, opts?: { ltr?: boolean; type?: string }) => (
+    <div>
+      <label className="block text-sm font-semibold" htmlFor={testid}>{t(labelKey)}</label>
+      <input id={testid} dir={opts?.ltr ? 'ltr' : undefined} type={opts?.type ?? 'text'}
+        className="input mt-1 w-full" data-testid={testid} value={value} disabled={ro}
+        onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+  const check = (labelKey: string, testid: string, checked: boolean, onChange: (v: boolean) => void) => (
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" data-testid={testid} checked={checked} disabled={ro}
+        onChange={(e) => onChange(e.target.checked)} />
+      {t(labelKey)}
+    </label>
+  );
+  const linkedProviders = new Set((linkState.data?.linked ?? []).map((l) => l.provider));
   return (
-    <div className="mt-3 space-y-4" data-testid="sso-identity-panels">
-      <div data-testid="sso-identity-preset">
+    <div className="mt-3 space-y-4" data-testid="identity-panels">
+      <div data-testid="identity-preset">
         <h3 className="text-sm font-semibold">{t('sso.identity_preset_title')}</h3>
         <p className="text-xs text-mute">{t('sso.identity_preset_note')}</p>
-        {cfg && (
-          <p className="mt-1 text-sm" data-testid="sso-identity-preset-state">
-            {cfg.enabled ? t('sso.identity_preset_on') : t('sso.identity_preset_off')}
-            {cfg.tenant_id ? ` · ${cfg.tenant_id}` : ''}
-            {` · OIDC ${cfg.oidc_enabled ? '✓' : '—'} · SAML ${cfg.saml_enabled ? '✓' : '—'} · SCIM ${cfg.scim_enabled ? '✓' : '—'}`}
-          </p>
-        )}
-        {cfg && (
-          <div className="mt-2">
-            <label className="block text-sm font-semibold" htmlFor="preset-tenant">{t('sso.tenant')}</label>
-            <input id="preset-tenant" dir="ltr" maxLength={253} className="input mt-1 w-full" data-testid="sso-identity-preset-tenant"
-              value={tenant ?? cfg.tenant_id} disabled={ro} placeholder={t('sso.tenant_placeholder')}
-              onChange={(e) => setTenant(e.target.value)} />
-            <p className="mt-1 text-xs text-mute">{t('sso.tenant_note')}</p>
-          </div>
-        )}
-        {!ro && cfg && (
-          <button className="btn mt-1" data-testid="sso-identity-preset-save" disabled={setPreset.isPending}
-            onClick={() => setDialog('preset')}>{t('sso.identity_preset_save')}</button>
+        {cfg && pv && (
+          <>
+            <p className="mt-1 text-sm" data-testid="identity-preset-state">
+              {cfg.enabled ? t('sso.identity_preset_on') : t('sso.identity_preset_off')}
+              {cfg.tenant_id ? ` · ${cfg.tenant_id}` : ''}
+              {` · OIDC ${cfg.oidc_enabled ? '✓' : '—'} · SAML ${cfg.saml_enabled ? '✓' : '—'} · SCIM ${cfg.scim_enabled ? '✓' : '—'}`}
+            </p>
+            {!ro && (
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {field('sso.tenant', 'identity-preset-tenant', pv.tenant_id, (v) => patchPreset({ tenant_id: v }), { ltr: true })}
+                {field('sso.identity_preset_issuer', 'identity-preset-issuer', pv.issuer_template, (v) => patchPreset({ issuer_template: v }), { ltr: true })}
+                {field('sso.domains', 'identity-preset-domains', pv.allowed_domains, (v) => patchPreset({ allowed_domains: v }), { ltr: true })}
+                <div className="grid gap-1">
+                  {check('sso.identity_preset_on', 'identity-preset-enabled', pv.enabled, (v) => patchPreset({ enabled: v }))}
+                  {check('sso.identity_preset_oidc', 'identity-preset-oidc', pv.oidc_enabled, (v) => patchPreset({ oidc_enabled: v }))}
+                  {check('sso.identity_preset_saml', 'identity-preset-saml', pv.saml_enabled, (v) => patchPreset({ saml_enabled: v }))}
+                  {check('sso.identity_preset_scim', 'identity-preset-scim', pv.scim_enabled, (v) => patchPreset({ scim_enabled: v }))}
+                  {check('sso.identity_idp_jit', 'identity-preset-jit', pv.jit_provision, (v) => patchPreset({ jit_provision: v }))}
+                </div>
+                <div>
+                  <button className="btn mt-1" data-testid="identity-preset-save" disabled={setPreset.isPending}
+                    onClick={() => setDialog('preset')}>{t('sso.identity_preset_save')}</button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
-      <div data-testid="sso-identity-idps">
+      <div data-testid="identity-idps">
         <h3 className="text-sm font-semibold">{t('sso.identity_idps_title')}</h3>
         <p className="text-xs text-mute">{t('sso.identity_idps_note')}</p>
         {items.length === 0
-          ? <p className="mt-1 text-sm text-mute" data-testid="sso-identity-idps-empty">{t('sso.identity_idps_empty')}</p>
+          ? <p className="mt-1 text-sm text-mute" data-testid="identity-idps-empty">{t('sso.identity_idps_empty')}</p>
           : (
-            <ul className="mt-1 space-y-1">
+            <ul className="mt-1 space-y-2">
               {items.map((i) => (
-                <li key={i.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`sso-idp-${i.id}`}>
-                  <span className="font-semibold">{i.label}</span>
-                  <span dir="ltr" className="text-mute">{i.entity_id}</span>
-                  <span>{i.enabled ? t('sso.identity_idp_enabled') : t('sso.identity_idp_disabled')}</span>
-                  <span className="text-mute">{t('sso.identity_idp_linked', { count: i.linked_users })}</span>
-                  {i.enforce_sso && <span>{t('sso.identity_enforce')}</span>}
-                  {!ro && (
-                    <button className="btn" data-testid={`sso-idp-delete-${i.id}`}
-                      onClick={() => setDeleteTarget({ id: i.id, version: i.version, label: i.label })}>
-                      {t('common.delete')}
-                    </button>
+                <li key={i.id} className="text-sm" data-testid={`identity-idp-${i.id}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">{i18n.language === 'ar' && i.label_ar ? i.label_ar : i.label}</span>
+                    <span dir="ltr" className="text-mute">{i.entity_id}</span>
+                    <span>{i.enabled ? t('sso.identity_idp_enabled') : t('sso.identity_idp_disabled')}</span>
+                    <span className="text-mute">{t('sso.identity_idp_linked', { count: i.linked_users })}</span>
+                    {i.enforce_sso && <span>{t('sso.identity_enforce')}</span>}
+                    {i.cert_expires_at && (
+                      <span className="text-mute" data-testid={`identity-idp-cert-${i.id}`}>
+                        {t('sso.identity_idp_cert_expires', { date: fmtDateTime(i.cert_expires_at, i18n.language === 'ar' ? 'ar' : 'en') })}
+                        {i.cert_fingerprint ? ` · ${i.cert_fingerprint.slice(0, 16)}…` : ''}
+                      </span>
+                    )}
+                    {!ro && (
+                      <>
+                        <button className="btn" data-testid={`identity-idp-edit-${i.id}`} onClick={() => editIdp(i)}>
+                          {t('common.edit')}
+                        </button>
+                        <button className="btn" data-testid={`identity-idp-test-${i.id}`}
+                          disabled={testIdp.isPending}
+                          onClick={() => testIdp.mutate({ id: i.id }, {
+                            onSuccess: (r) => setTestResults((prev) => ({ ...prev, [i.id]: r })),
+                            onError: (e) => setTestResults((prev) => ({ ...prev, [i.id]: { ok: false, detail: errText(e, t) } })),
+                          })}>
+                          {t('sso.identity_idp_test')}
+                        </button>
+                        <button className="btn" data-testid={`identity-idp-delete-${i.id}`}
+                          onClick={() => setDeleteTarget({ id: i.id, version: i.version, label: i.label })}>
+                          {t('common.delete')}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  {testResults[i.id] && (
+                    <p className="mt-1 text-sm" role="status" data-testid={`identity-idp-test-result-${i.id}`}>
+                      <span className={testResults[i.id]!.ok ? 'font-semibold text-state-done-fg' : 'font-semibold text-lateInk'}>
+                        {t(testResults[i.id]!.ok ? 'sso.test_ok' : 'sso.test_fail')}
+                      </span>{' '}{testResults[i.id]!.detail}
+                    </p>
                   )}
                 </li>
               ))}
@@ -701,76 +829,166 @@ function IdentityPanels({ ro }: { ro: boolean }) {
           )}
         {!ro && (
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {field('sso.identity_idp_label', 'identity-idp-label', draft.label, (v) => patch({ label: v }))}
+            {field('sso.identity_idp_label_ar', 'identity-idp-label-ar', draft.label_ar, (v) => patch({ label_ar: v }))}
+            {field('sso.identity_idp_sort', 'identity-idp-sort', String(draft.sort_order),
+              (v) => patch({ sort_order: Number.parseInt(v, 10) || 0 }), { type: 'number' })}
+            {field('sso.identity_idp_entity', 'identity-idp-entity', draft.entity_id, (v) => patch({ entity_id: v }), { ltr: true })}
+            {field('sso.identity_idp_sso_url', 'identity-idp-sso-url', draft.sso_url, (v) => patch({ sso_url: v }), { ltr: true })}
+            {field('sso.saml_idp_slo_url', 'identity-idp-slo-url', draft.slo_url, (v) => patch({ slo_url: v }), { ltr: true })}
+            {field('sso.saml_idp_metadata_url', 'identity-idp-metadata-url', draft.metadata_url, (v) => patch({ metadata_url: v }), { ltr: true })}
+            {field('sso.identity_idp_domains', 'identity-idp-domains', draft.allowed_domains, (v) => patch({ allowed_domains: v }), { ltr: true })}
             <div>
-              <label className="block text-sm font-semibold" htmlFor="idp-label">{t('sso.identity_idp_label')}</label>
-              <input id="idp-label" className="input mt-1 w-full" data-testid="sso-idp-new-label" value={label}
-                onChange={(e) => setLabel(e.target.value)} />
+              <label className="block text-sm font-semibold" htmlFor="identity-idp-nameid">{t('sso.saml_nameid')}</label>
+              <select id="identity-idp-nameid" className="input mt-1 w-full" data-testid="identity-idp-nameid"
+                value={draft.nameid_format} onChange={(e) => patch({ nameid_format: e.target.value })}>
+                {NAMEID_FORMATS.map((f) => <option key={f} value={f}>{f}</option>)}
+              </select>
             </div>
-            <div>
-              <label className="block text-sm font-semibold" htmlFor="idp-entity">{t('sso.identity_idp_entity')}</label>
-              <input id="idp-entity" dir="ltr" className="input mt-1 w-full" data-testid="sso-idp-new-entity" value={entityId}
-                onChange={(e) => setEntityId(e.target.value)} />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold" htmlFor="idp-sso-url">{t('sso.identity_idp_sso_url')}</label>
-              <input id="idp-sso-url" dir="ltr" className="input mt-1 w-full" data-testid="sso-idp-new-sso" value={ssoUrl}
-                onChange={(e) => setSsoUrl(e.target.value)} />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold" htmlFor="idp-domains">{t('sso.identity_idp_domains')}</label>
-              <input id="idp-domains" dir="ltr" className="input mt-1 w-full" data-testid="sso-idp-new-domains" value={domains}
-                onChange={(e) => setDomains(e.target.value)} />
+            {field('sso.identity_idp_email_attr', 'identity-idp-email-attr', draft.email_attribute, (v) => patch({ email_attribute: v }), { ltr: true })}
+            {field('sso.identity_idp_name_attr', 'identity-idp-name-attr', draft.display_name_attribute, (v) => patch({ display_name_attribute: v }), { ltr: true })}
+            {field('sso.identity_idp_first_attr', 'identity-idp-first-attr', draft.first_name_attribute, (v) => patch({ first_name_attribute: v }), { ltr: true })}
+            {field('sso.identity_idp_last_attr', 'identity-idp-last-attr', draft.last_name_attribute, (v) => patch({ last_name_attribute: v }), { ltr: true })}
+            {field('sso.identity_idp_groups_attr', 'identity-idp-groups-attr', draft.groups_attribute, (v) => patch({ groups_attribute: v }), { ltr: true })}
+            {field('sso.saml_clock_skew', 'identity-idp-skew', String(draft.clock_skew_seconds),
+              (v) => patch({ clock_skew_seconds: Number.parseInt(v, 10) || 0 }), { type: 'number' })}
+            {field('sso.identity_idp_button_en', 'identity-idp-button-en', draft.button_text_en, (v) => patch({ button_text_en: v }))}
+            {field('sso.identity_idp_button_ar', 'identity-idp-button-ar', draft.button_text_ar, (v) => patch({ button_text_ar: v }))}
+            <div className="sm:col-span-2">
+              <label className="block text-sm font-semibold" htmlFor="identity-idp-cert">{t('sso.saml_idp_cert')}</label>
+              <textarea id="identity-idp-cert" dir="ltr" className="input mt-1 w-full" rows={3}
+                data-testid="identity-idp-cert" value={draft.certificate}
+                onChange={(e) => patch({ certificate: e.target.value, clear_cert: false })} />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-semibold" htmlFor="idp-metadata">{t('sso.identity_idp_metadata')}</label>
-              <textarea id="idp-metadata" dir="ltr" className="input mt-1 w-full" rows={4} data-testid="sso-idp-new-metadata"
-                value={metadataXml} onChange={(e) => setMetadataXml(e.target.value)} />
+              <label className="block text-sm font-semibold" htmlFor="identity-idp-metadata">{t('sso.identity_idp_metadata')}</label>
+              <textarea id="identity-idp-metadata" dir="ltr" className="input mt-1 w-full" rows={4}
+                data-testid="identity-idp-metadata" value={draft.metadata_xml}
+                onChange={(e) => patch({ metadata_xml: e.target.value })} />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-semibold" htmlFor="idp-cert">{t('sso.saml_idp_cert')}</label>
-              <textarea id="idp-cert" dir="ltr" className="input mt-1 w-full" rows={3} data-testid="sso-idp-new-cert"
-                value={cert} onChange={(e) => setCert(e.target.value)} />
-              <p className="mt-1 text-xs text-mute">{t('sso.saml_idp_cert_note')}</p>
+              <label className="block text-sm font-semibold" htmlFor="identity-idp-group-mapping">{t('sso.saml_group_mapping')}</label>
+              <textarea id="identity-idp-group-mapping" dir="ltr" className="input mt-1 w-full" rows={2}
+                data-testid="identity-idp-group-mapping" value={draft.group_mapping}
+                onChange={(e) => patch({ group_mapping: e.target.value })} />
             </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="sso-idp-new-jit" checked={jit} onChange={(e) => setJit(e.target.checked)} />
-              {t('sso.identity_idp_jit')}
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="sso-idp-new-enforce" checked={enforce} onChange={(e) => setEnforce(e.target.checked)} />
-              {t('sso.identity_enforce')}
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="sso-idp-new-enabled" checked={idpEnabled} onChange={(e) => setIdpEnabled(e.target.checked)} />
-              {t('sso.identity_idp_enabled')}
-            </label>
-            <div>
-              <button className="btn" data-testid="sso-idp-add"
-                disabled={saveIdp.isPending || !label.trim() || (!metadataXml.trim() && (!entityId.trim() || !ssoUrl.trim()))}
-                onClick={() => setDialog('idp')}>{t('sso.identity_idp_add')}</button>
+            {check('sso.identity_idp_jit', 'identity-idp-jit', draft.jit_provision, (v) => patch({ jit_provision: v }))}
+            {check('sso.identity_idp_jit_domain', 'identity-idp-jit-domain', draft.jit_require_allowed_domain, (v) => patch({ jit_require_allowed_domain: v }))}
+            {check('sso.identity_enforce', 'identity-idp-enforce', draft.enforce_sso, (v) => patch({ enforce_sso: v }))}
+            {check('sso.identity_idp_enabled', 'identity-idp-enabled', draft.enabled, (v) => patch({ enabled: v }))}
+            {check('sso.saml_require_signed', 'identity-idp-signed', draft.require_signed_assertions, (v) => patch({ require_signed_assertions: v }))}
+            {check('sso.saml_group_sync', 'identity-idp-group-sync', draft.group_sync_enabled, (v) => patch({ group_sync_enabled: v }))}
+            {check('sso.saml_import_from_metadata_url', 'identity-idp-import-url', draft.import_from_metadata_url, (v) => patch({ import_from_metadata_url: v }))}
+            {draft.id && check('sso.saml_idp_cert_clear', 'identity-idp-cert-clear', draft.clear_cert, (v) => patch({ clear_cert: v }))}
+            <p className="text-xs text-mute sm:col-span-2" data-testid="identity-idp-domain-note">{t('sso.identity_idp_domain_note')}</p>
+            <div className="flex flex-wrap gap-2">
+              <button className="btn" data-testid="identity-idp-add"
+                disabled={saveIdp.isPending || !draft.label.trim()
+                  || (!draft.metadata_xml.trim() && !draft.import_from_metadata_url
+                    && (!draft.entity_id.trim() || !draft.sso_url.trim()))}
+                onClick={() => setDialog('idp')}>
+                {t(draft.id ? 'sso.identity_idp_save' : 'sso.identity_idp_add')}
+              </button>
+              {draft.id && (
+                <button className="btn" data-testid="identity-idp-new" onClick={() => setDraft(emptyIdp())}>
+                  {t('sso.identity_idp_new')}
+                </button>
+              )}
             </div>
           </div>
         )}
       </div>
-      <div data-testid="sso-identity-scim">
+      <div data-testid="identity-consent">
+        <h3 className="text-sm font-semibold">{t('sso.identity_consent_title')}</h3>
+        <p className="text-xs text-mute">{t('sso.identity_consent_note')}</p>
+        {!ro && (
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <div>
+              <label className="block text-sm font-semibold" htmlFor="identity-consent-search">{t('sso.identity_consent_user')}</label>
+              <input id="identity-consent-search" className="input mt-1 w-full" data-testid="identity-consent-search"
+                value={consentUser ? consentUser.display_name : consentSearch}
+                onChange={(e) => { setConsentUser(null); setConsentSearch(e.target.value); }} />
+              {!consentUser && (picker.data ?? []).length > 0 && (
+                <ul className="mt-1 space-y-1">
+                  {(picker.data ?? []).map((u) => (
+                    <li key={u.id}>
+                      <button className="btn" data-testid={`identity-consent-user-${u.id}`}
+                        onClick={() => setConsentUser({ id: u.id, display_name: u.display_name })}>
+                        {u.display_name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div>
+              <label className="block text-sm font-semibold" htmlFor="identity-consent-provider">{t('sso.identity_consent_provider')}</label>
+              <select id="identity-consent-provider" className="input mt-1 w-full" data-testid="identity-consent-provider"
+                value={consentProvider} onChange={(e) => setConsentProvider(e.target.value as 'oidc' | 'saml' | 'ldap')}>
+                <option value="oidc">OIDC</option>
+                <option value="saml">SAML</option>
+                <option value="ldap">LDAP</option>
+              </select>
+            </div>
+            {check('sso.identity_consent_allow', 'identity-consent-allow', consentAllow, setConsentAllow)}
+            <div>
+              <button className="btn" data-testid="identity-consent-save"
+                disabled={!consentUser || setLink.isPending
+                  || (consentAllow && linkedProviders.has(consentProvider))}
+                onClick={() => setDialog('consent')}>
+                {t('sso.identity_consent_save')}
+              </button>
+            </div>
+            {consentUser && linkState.data && (
+              <p className="text-sm sm:col-span-2" data-testid="identity-consent-state">
+                {linkState.data.email}
+                {` · OIDC ${linkState.data.oidc_link_allowed ? '✓' : '—'}`
+                  + ` · SAML ${linkState.data.saml_link_allowed ? '✓' : '—'}`
+                  + ` · LDAP ${linkState.data.ldap_link_allowed ? '✓' : '—'}`}
+                {linkedProviders.size > 0
+                  ? ` · ${t('sso.identity_consent_linked', { providers: [...linkedProviders].join(', ') })}`
+                  : ''}
+              </p>
+            )}
+            {consentUser && consentAllow && linkedProviders.has(consentProvider) && (
+              <p className="text-sm text-lateInk sm:col-span-2" role="alert" data-testid="identity-consent-already">
+                {t('sso.identity_consent_already')}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      <div data-testid="identity-scim">
         <h3 className="text-sm font-semibold">{t('sso.identity_scim_title')}</h3>
         <p className="text-sm">
           {identity.data?.scim.enabled ? t('sso.scim_enabled') : t('sso.scim_disabled')}{' '}
           {identity.data?.scim.has_token ? t('sso.scim_token_set') : t('sso.scim_token_missing')}
+          {identity.data?.scim.endpoint ? (
+            <>{' '}<span dir="ltr" className="text-mute" data-testid="identity-scim-endpoint">{identity.data.scim.endpoint}</span></>
+          ) : null}
         </p>
-        <p className="text-xs text-mute" data-testid="sso-identity-scim-endpoint" dir="ltr">{identity.data?.scim.endpoint ?? '/api/v1/scim/v2'}</p>
         <p className="text-xs text-mute">{t('sso.identity_scim_note')}</p>
       </div>
       {dialog && (
-        <FormDialog open onClose={() => setDialog(null)} testid={dialog === 'idp' ? 'sso-idp-dialog' : 'sso-preset-dialog'} title={t('sso.identity_title')}
-          busy={setPreset.isPending || saveIdp.isPending}
-          error={setPreset.isError ? errText(setPreset.error, t) : saveIdp.isError ? errText(saveIdp.error, t) : null}
-          onSubmit={(reason) => (dialog === 'preset' ? savePreset(reason) : saveNewIdp(reason))}>
+        <FormDialog open onClose={() => setDialog(null)} testid="identity-dialog" title={t('sso.identity_title')}
+          busy={setPreset.isPending || saveIdp.isPending || setLink.isPending}
+          error={setPreset.isError ? errText(setPreset.error, t)
+            : saveIdp.isError ? errText(saveIdp.error, t)
+            : setLink.isError ? errText(setLink.error, t) : null}
+          onSubmit={(reason) => {
+            if (dialog === 'preset') savePreset(reason);
+            else if (dialog === 'idp') saveDraftIdp(reason);
+            else if (consentUser) {
+              setLink.mutate(
+                { userId: consentUser.id, provider: consentProvider, allow: consentAllow, reason },
+                { onSuccess: () => { toast(t('settings.audited')); setDialog(null); } });
+            }
+          }}>
           <p className="text-sm text-mute">{t('sso.confirm')}</p>
         </FormDialog>
       )}
       {deleteTarget && (
-        <FormDialog open onClose={() => setDeleteTarget(null)} testid="sso-idp-delete-dialog"
+        <FormDialog open onClose={() => setDeleteTarget(null)} testid="identity-idp-delete-dialog"
           title={t('sso.identity_idp_delete')} busy={deleteIdp.isPending}
           error={deleteIdp.isError ? errText(deleteIdp.error, t) : null}
           onSubmit={(reason) => deleteIdp.mutate(
