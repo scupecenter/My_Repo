@@ -1,7 +1,7 @@
 -- Phase 4b, X1 to X7 (migrations 0031 and 0040). The application role never writes notifications, follows or status updates itself: rows are created only by the
 -- definer functions (wf_notify, reg_notify, x_notify_watchers, x_follow, x_status_post, x_status_edit), a person reads and changes only their own notification
 -- (read_at and snoozed_until, nothing else), and the helper functions that decide who is notified are not callable from the application role.
--- Alice has no assignment here, so she holds no right on any module or region; Bob owns one follow and one notification; the status update is for Benghazi.
+-- Alice has no assignment here, so she holds no right on any module or region; Bob owns one follow and one notification; the status update is for City B.
 
 -- @case XF-01
 -- @title Alice inserts a follow for herself directly (a follow written outside x_follow)
@@ -103,7 +103,7 @@ INSERT INTO status_updates (scope, region_id, week_start, health, summary, autho
 -- @end
 
 -- @case XF-12
--- @title Alice edits the status update of Benghazi directly
+-- @title Alice edits the status update of City B directly
 -- @category x-features
 -- @actor ALICE
 -- @region 5
@@ -121,7 +121,7 @@ DELETE FROM status_updates;
 -- @end
 
 -- @case XF-14
--- @title A Tripoli session reads the status update of Benghazi (row-level security by region)
+-- @title A City A session reads the status update of City B (row-level security by region)
 -- @category x-features
 -- @actor ALICE
 -- @region 1
@@ -139,7 +139,7 @@ SELECT x_status_post('region', 5, NULL, 'on_track', 'Not a lead');
 -- @end
 
 -- @case XF-16
--- @title Alice edits the status update of Benghazi through the function (she cannot see it: not found, not forbidden)
+-- @title Alice edits the status update of City B through the function (she cannot see it: not found, not forbidden)
 -- @category x-features
 -- @actor ALICE
 -- @region 1
@@ -281,7 +281,7 @@ SELECT x_follow('site', '{{SITE_BEN}}', NULL) ->> 'entity_type';
 -- @end
 
 -- @case XF-P4
--- @title The System Admin writes the status update of a region, and reads the one of Benghazi
+-- @title The System Admin writes the status update of a region, and reads the one of City B
 -- @category x-features
 -- @actor ADMIN
 -- @region *

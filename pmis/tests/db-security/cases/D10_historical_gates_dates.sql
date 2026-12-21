@@ -3,7 +3,7 @@
 -- overrides. The rule, the restores and the catch-up are decided only by definer code: hgd_* are internal (owner sham_definer, PUBLIC revoked, nothing granted
 -- to sham_app); the flags task_instances.historical_inferred_date and site_gate_state.historical_open_override are written only under the definer AND its
 -- transaction marker (guards hgd_guard_task and hgd_guard_gate; a GUC alone never passes); the overrides are admin_overrides rows (no right for sham_app),
--- taken back only through the existing door admin_override_revert. Alice: CW Team Lead in Tripoli, not a System Admin. ADMIN: the System Admin. Each case is
+-- taken back only through the existing door admin_override_revert. Alice: CW Team Lead in City A, not a System Admin. ADMIN: the System Admin. Each case is
 -- rolled back.
 
 -- @case HGD-01

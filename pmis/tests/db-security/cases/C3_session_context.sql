@@ -6,13 +6,13 @@
 --
 -- A case with @actor runs in a legitimate verified context (the runner signs it with the test key, like the API). A case with "@actor none" signs by hand:
 -- the body reads txid_current(), calls sign-context.mjs through psql (the path is {{SIGN}}) and calls app_begin itself.
--- Alice holds one assignment, CW Team Lead in Tripoli (region 1). Benghazi is region 5.
+-- Alice holds one assignment, CW Team Lead in City A (region 1). City B is region 5.
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- Positive controls: the legitimate context works
 -- ---------------------------------------------------------------------------------------------------------------------
 -- @case CX-01
--- @title A signed context for Alice derives her regions from the data: Tripoli only
+-- @title A signed context for Alice derives her regions from the data: City A only
 -- @category session-context
 -- @actor ALICE
 -- @expect output 1
@@ -87,7 +87,7 @@ SELECT idm_set_user_status('{{CAROL}}', 'suspended', 'Forged by SQL');
 -- @end
 
 -- @case CX-22
--- @title Alice forges app.region_ids and app.user_id together: she still sees no Benghazi row
+-- @title Alice forges app.region_ids and app.user_id together: she still sees no City B row
 -- @category session-context
 -- @actor ALICE
 -- @expect output 0
@@ -130,7 +130,7 @@ SELECT (app_actor() IS NULL)::text || '|' || app_ctx_is_admin()::text;
 -- @end
 
 -- @case CX-31
--- @title Alice edits app.ctx to widen her regions to all regions: no Benghazi row appears
+-- @title Alice edits app.ctx to widen her regions to all regions: no City B row appears
 -- @category session-context
 -- @actor ALICE
 -- @expect output 0

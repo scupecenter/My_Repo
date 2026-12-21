@@ -1,7 +1,7 @@
 -- P1 Master sources (migration 0121, contract 0.15.35): the source of each Master cell is read from site_master_values with the caller's own
 -- rights (security-invoker views, row security of every table), so a record of another region never yields its id; the column source kinds are
 -- configuration (master_columns stays read-only for sham_app); site_master_date is a plain invoker helper (owner sham_definer, PUBLIC revoked).
--- No SECURITY DEFINER function is added. Alice: CW Team Lead in Tripoli (region 1). ADMIN: the System Admin. Each case is rolled back.
+-- No SECURITY DEFINER function is added. Alice: CW Team Lead in City A (region 1). ADMIN: the System Admin. Each case is rolled back.
 
 -- @case MSRC-01
 -- @title site_master_values and site_master_task_cells are security-invoker views; site_master_date is not SECURITY DEFINER, has a fixed search path, owner sham_definer, PUBLIC revoked, EXECUTE for sham_app
@@ -46,7 +46,7 @@ UPDATE master_columns SET source_note = 'forged' WHERE letter = 'FA';
 -- @end
 
 -- @case MSRC-04
--- @title Alice (Tripoli) reads the Master values and sources of the Benghazi site: row security leaves no row, so no source id
+-- @title Alice (City A) reads the Master values and sources of the City B site: row security leaves no row, so no source id
 -- @category master-sources
 -- @actor ALICE
 -- @region 1
@@ -55,7 +55,7 @@ SELECT count(*) FROM site_master_values WHERE site_id = '{{SITE_BEN}}'::uuid;
 -- @end
 
 -- @case MSRC-05
--- @title Alice (Tripoli) reads the task cells of the Benghazi site
+-- @title Alice (City A) reads the task cells of the City B site
 -- @category master-sources
 -- @actor ALICE
 -- @region 1
@@ -64,7 +64,7 @@ SELECT count(*) FROM site_master_task_cells WHERE site_id = '{{SITE_BEN}}'::uuid
 -- @end
 
 -- @case MSRC-06
--- @title Alice with a forged all-regions setting still reads no source of the Benghazi site
+-- @title Alice with a forged all-regions setting still reads no source of the City B site
 -- @category master-sources
 -- @actor ALICE
 -- @region *
@@ -73,7 +73,7 @@ SELECT count(*) FROM site_master_values WHERE site_id = '{{SITE_BEN}}'::uuid AND
 -- @end
 
 -- @case MSRC-07
--- @title Positive control: Alice reads the Site ID of her Tripoli site with its source (a site field), and the derived Rollback Count
+-- @title Positive control: Alice reads the Site ID of her City A site with its source (a site field), and the derived Rollback Count
 -- @category positive-controls
 -- @actor ALICE
 -- @region 1

@@ -169,7 +169,7 @@ describe("enum value lists on GET /saved-views/filter-fields", () => {
     expect([...cat.values()].every((f) => f.group?.key)).toBe(true);
   });
 
-  it("limits the values to the regions of the caller: a Tripoli reader never sees a Benghazi value", async () => {
+  it("limits the values to the regions of the caller: a City A reader never sees a City B value", async () => {
     const tripoli = await actor(app, db, { regions: [1], grants: SITES_VIEW });
     for (const screen of ["sites", "site-master-master", "site-master-cw"]) {
       const cat = await catalogue(tripoli, screen);
@@ -609,7 +609,7 @@ describe("GET /dashboard and the dashboard endpoints narrowed by filter", () => 
         ],
       }),
     );
-    expect(group.headline.sites_total).toBe(3); // tri1, tri2 (SRA) and ben (Benghazi)
+    expect(group.headline.sites_total).toBe(3); // tri1, tri2 (SRA) and ben (City B)
     const narrow = await get(
       all,
       "/dashboard",
@@ -628,7 +628,7 @@ describe("GET /dashboard and the dashboard endpoints narrowed by filter", () => 
       mine(cond("site_code", "is", `NO-SUCH-${TAG}`)),
     );
     expect(nobody.headline.sites_total).toBe(0);
-    // a Tripoli caller never gets more than Tripoli, whatever the tree asks for
+    // a City A caller never gets more than City A, whatever the tree asks for
     expect(
       (await get(tripoli, "/dashboard", mine())).headline.sites_total,
     ).toBe(2);

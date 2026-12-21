@@ -76,7 +76,7 @@ SELECT idm_delegate('user', '{{CAROL}}', NULL, NULL, false, '[{"module":"users",
 -- @end
 
 -- @case SE-09
--- @title Region-limited delegate assigns Carol a role in Benghazi, outside his regions
+-- @title Region-limited delegate assigns Carol a role in City B, outside his regions
 -- @category self-escalation
 -- @actor DEL_TRI
 -- @region 1

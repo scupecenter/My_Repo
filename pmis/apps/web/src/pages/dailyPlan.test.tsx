@@ -42,7 +42,7 @@ describe('My Work > Daily Plan', () => {
     renderApp(<App />, { route: `/my-work/daily-plan?date=${DAY}` });
     expect(await screen.findByTestId('page-daily-plan')).toBeInTheDocument();
     expect(await screen.findByTestId('nav-daily_plan')).toHaveAttribute('href', '/my-work/daily-plan');
-    // the default region scope is "mine" (Tripoli for the demo PM): the Benghazi row is filtered out
+    // the default region scope is "mine" (City A for the demo PM): the City B row is filtered out
     expect(await screen.findByTestId('daily-plan-row-TR101')).toBeInTheDocument();
     expect(screen.queryByTestId('daily-plan-row-BG009')).toBeNull();
     expect(screen.getByTestId('daily-plan-count')).toHaveTextContent('2 sites');

@@ -3,7 +3,7 @@
 -- and done chunk by chunk (imp_async_step) under a signed context of the same person. The run table import_batch_jobs has no right for sham_app; the step-up of
 -- the run is the one stored at the request; nobody else can continue or stop the run of a person who can still act; the internal parts are closed.
 -- ADMIN holds L1 and L2 of the Matrix row site_creation (the System Admins group), so his own send of a New sites batch is a self-approval (B5).
--- Every case stages its own batch of 60 Tripoli rows in its own transaction, which the runner rolls back.
+-- Every case stages its own batch of 60 City A rows in its own transaction, which the runner rolls back.
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- The run table and the internal parts are closed to the application role

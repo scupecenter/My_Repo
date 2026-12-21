@@ -1,7 +1,7 @@
 -- F5 (migration 0118, contract 0.15.32): the sites board and the tasks board are read only and add no door that changes a site or a task.
 -- The only write is the WIP limits setting kanban.wip_limits, which changes only through admin_set_kanban_wip_limits (a System Admin or a
 -- delegate of settings edit for all regions, a reason, audited); a direct write, a delete, an insert and a rename are refused for every
--- session. The new functions follow the definer rules. Alice: CW Team Lead in Tripoli (region 1). ADMIN: the System Admin.
+-- session. The new functions follow the definer rules. Alice: CW Team Lead in City A (region 1). ADMIN: the System Admin.
 -- Each case runs in a transaction that the runner rolls back.
 
 -- @case F5-01

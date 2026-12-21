@@ -140,7 +140,7 @@ SELECT mi_sham_row('{{SITE_BEN}}');
 -- @end
 
 -- @case P3-16
--- @title Alice reads the Issue Log projection of a Benghazi site from Tripoli (Q11)
+-- @title Alice reads the Issue Log projection of a City B site from City A (Q11)
 -- @category p3-master-import
 -- @actor ALICE
 -- @region 1
@@ -149,7 +149,7 @@ SELECT coalesce(mx_issue_cells('{{SITE_BEN}}')::text, 'hidden');
 -- @end
 
 -- @case P3-17
--- @title Alice learns which tasks apply on a Benghazi site from Tripoli (Q205)
+-- @title Alice learns which tasks apply on a City B site from City A (Q205)
 -- @category p3-mapping
 -- @actor ALICE
 -- @region 1

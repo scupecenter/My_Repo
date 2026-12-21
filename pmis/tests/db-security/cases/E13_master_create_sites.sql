@@ -3,7 +3,7 @@
 -- decides it (mcs_offer, mcs_rights) at the request, in the background and on every row. The staging, the creation, the finish and the rights check are
 -- internal (owner sham_definer, PUBLIC revoked, nothing granted to sham_app); the only doors are mi_apply_run (8 arguments) and mcs_offer. The new columns
 -- (import_batches.master_run_id; mi_apply_jobs.create_sites, create_batch_id, create_total, create_done) are not writable by sham_app. Alice: CW Team Lead
--- in Tripoli, not a System Admin. Carol: no assignment. ADMIN: the System Admin. Each case is rolled back.
+-- in City A, not a System Admin. Carol: no assignment. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case MCS-01
 -- @title The System Admin stages the New sites batch of a run through the internal function (no step-up, no apply)
@@ -33,7 +33,7 @@ SELECT mcs_finish(gen_random_uuid());
 -- @end
 
 -- @case MCS-04
--- @title Alice asks the internal rights check whether she may create a site of Tripoli
+-- @title Alice asks the internal rights check whether she may create a site of City A
 -- @category master-create-sites
 -- @actor ALICE
 -- @region 1

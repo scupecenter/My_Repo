@@ -1,7 +1,7 @@
 -- The historical re-apply fix (migration 0125, owner report 2026-11-18): in the historical Master load approved directly, the Matrix entry holder (L1) does not
 -- stop a row of the System Admin, a dated row whose task already holds its values is sent, and a register value outside its list is kept as typed. The
 -- override is decided only by definer code: the staging mark (hrf_stage_marks, written only by mi_apply_run) and the checks hrf_staging / hrf_override_ok /
--- hrf_note_batches are internal (owner sham_definer, PUBLIC revoked, nothing granted to sham_app). Alice: CW Team Lead in Tripoli, not a System Admin.
+-- hrf_note_batches are internal (owner sham_definer, PUBLIC revoked, nothing granted to sham_app). Alice: CW Team Lead in City A, not a System Admin.
 -- ADMIN: the System Admin. Each case is rolled back.
 
 -- @case HRF-01
