@@ -6,6 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
 import { ProblemException } from '../common/problem';
 import { limit } from '../common/ops-limits';
+import { sniff } from '../documents/sniff';
 import { excelAuditContext, excelSecuritySettings } from './excel-security';
 
 export interface UploadedFile {
@@ -50,6 +51,30 @@ export class UploadInterceptor implements NestInterceptor {
         extra: { reason: code === 'LIMIT_FILE_SIZE' ? 'size_or_rows_exceeded' : 'not_xlsx' },
         commit: true,
       });
+    }
+    // Type is decided from the bytes, never the name or the declared
+    // content type: a workbook carrying macros (or another executable
+    // payload) is refused here, before any service or parser sees it, with
+    // the same macros_not_allowed reason the package guard answers. Any
+    // other non-xlsx file (a CSV, a text file, another document) passes to
+    // the importer, whose guard refuses it as not_xlsx and logs it under
+    // that importer's own source (holidays-import, template-check, ...).
+    const file = req.file;
+    if (file) {
+      const kind = sniff(file.buffer, file.originalname);
+      if (!kind.ok && (kind.reason === 'macro' || kind.reason === 'executable' || kind.reason === 'script')) {
+        const audit = req.auth ? excelAuditContext('rejected',
+          { reason: 'macros_not_allowed', sniff: kind.reason, size: file.size }) : null;
+        if (req.auth && audit) {
+          await this.syslog.write('warn', 'template upload rejected: macros_not_allowed',
+            audit, req.auth.user.id, req.id, 'template-check');
+        }
+        throw new ProblemException(422, 'template_rejected', {
+          detail: 'Only plain .xlsx workbooks made from Sham EPM template are accepted (no macros, no .xls, .xlsb or .xlsm).',
+          extra: { reason: 'macros_not_allowed' },
+          commit: true,
+        });
+      }
     }
     return next.handle();
   }

@@ -32,6 +32,7 @@ export function ContractorPerformance() {
       {!!q.data?.items.length && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
+            <caption className="sr-only">{t('contractorPerf.title')}</caption>
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('contractorPerf.contractor')}</th><th className="p-2 text-start">{t('contractorPerf.overall')}</th>
               <th className="p-2 text-start">{t('contractorPerf.delay_days')}</th><th className="p-2 text-start">{t('contractorPerf.overdue')}</th>

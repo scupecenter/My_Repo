@@ -7,6 +7,7 @@ import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { problems } from '../common/problem';
 import { oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
+import { safeLinkSchema } from '../common/safe-link';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { DbService } from '../db/db.service';
@@ -27,7 +28,9 @@ const meetingBody = z.object({
   starts_at: z.iso.datetime(),
   ends_at: z.iso.datetime(),
   provider: providerSchema.optional(),
-  join_url: z.url().max(500).nullable().optional(),
+  // TEST2-20 (FE08): z.url() alone accepts javascript:/data: URLs; a join link is https (or an
+  // internal path) only, refused at save time. Empty stays invalid, as before: use null for none.
+  join_url: safeLinkSchema(500).refine((v) => v !== '', 'A join link must be an https URL or an internal path starting with /.').nullable().optional(),
   location: z.string().trim().max(200).nullable().optional(),
 }).strict();
 const createSchema = meetingBody.extend({

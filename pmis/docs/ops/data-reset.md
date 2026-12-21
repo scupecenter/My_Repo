@@ -358,6 +358,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | user_role_assignment_regions | KEEP unless `roles` | Deleted. |
 | user_role_assignment_modules | KEEP unless `roles` | Deleted. |
 | user_role_assignment_profiles | KEEP unless `roles` | Deleted (the profiles themselves stay). |
+| user_role_assignment_projects | KEEP unless `roles` | Deleted (the assignment project scope, 12312). |
 | delegations | KEEP unless `roles` | Deleted. |
 | delegation_grants | KEEP unless `roles` | Deleted. |
 | delegation_regions | KEEP unless `roles` | Deleted. |
@@ -916,6 +917,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_budget_cost_class | The CapEx/OpEx class of a budget line (migration 9613), deleted with the sites part. |
 | pmo_ledger_entries | Ledger entries of PMO finance (migration 9613), deleted with the sites part. |
 | pmo_ledger_matches | The match of a ledger entry to an invoice (migration 9613), deleted with the sites part; it follows its entry (ON DELETE CASCADE). |
+| pmo_requests | Unified requests to the PMO (migration 12526), deleted with the sites part. |
+| pmo_request_events | The state history of a unified PMO request (migration 12526), deleted with the sites part. |
+| daily_plan_row_needs | What a Daily Plan row needs from the PMO cycle (migration 12527), deleted with the sites part. |
+| pmo_assignment_drafts | Assignment letter drafts of the PMO cycle (migration 12527), deleted with the sites part. |
+| pmo_request_escalations | The escalation link of a PMO assignment request to its one Issue (migration 12527), deleted with the sites part. |
 
 Outside the `public` schema nothing is touched (`sham_admin.migrations`, the installer's record of applied migrations, stays).
 

@@ -65,7 +65,7 @@ describe('login errors', () => {
     renderApp(<App />, { route: '/login' });
     await fillLogin(u, '+218 90 000 0001', DEMO_PASSWORDS.pm);
     // My Work is a lazy route chunk (N-020): its first load can outlast the 1s findBy default on a cold transform
-    expect(await screen.findByTestId('page-my-work', undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByTestId('page-my-work', undefined, { timeout: 15000 })).toBeInTheDocument();
   });
 });
 
@@ -235,6 +235,7 @@ describe('reset password', () => {
 describe('hybrid mode list', () => {
   it('passes exactly the agreed method + path patterns through, and nothing without the switch', () => {
     expect(REAL_API_AUTH_USERS.map(([m, p]) => `${m.toUpperCase()} ${p}`)).toEqual([
+      'GET /steering-committee', 'PUT /steering-committee', 'PUT /steering-committee/settings', 'POST /steering-committee/activation-wipe', 'POST /steering-committee/activation-test', 'POST /steering-committee/committee-clear', 'POST /steering-committee/submissions', 'POST /steering-committee/submissions/:id/review', 'POST /steering-committee/submissions/:id/vote', 'POST /steering-committee/submissions/:id/decide', 'POST /steering-committee/submissions/:id/evidence', 'GET /steering-committee/submissions/:id/verify', 'GET /steering-committee/submissions/:id/export', 'POST /steering-committee/actions/:id/close', 'POST /steering-committee/submissions/:id/acknowledge', 'POST /steering-committee/submissions/:id/escalate', 'POST /steering-committee/submissions/:id/respond', 'POST /steering-committee/submissions/:id/meeting', 'POST /steering-committee/submissions/:id/connect-meeting', 'POST /steering-committee/submissions/:id/connect-meeting/minutes-capture', 'POST /steering-committee/submissions/:id/effects/retry', 'POST /steering-committee/tick', 'GET /reports/committee-policy', 'PATCH /reports/committee-policy/:key', 'GET /projects/:projectId/register-links', 'POST /projects/:projectId/register-links', 'DELETE /projects/:projectId/register-links/:linkId', 'GET /registers/:key/records/:id/projects', 'GET /settings/committee-policy-links', 'PUT /settings/committee-policy-links', 'GET /settings/project-register-links', 'PUT /settings/project-register-links', 
       'GET /settings/engines-hub/surface', 'GET /settings/engines-hub/settings', 'PUT /settings/engines-hub/settings',
       'POST /settings/engines-hub/settings/rollback', 'GET /settings/engines-hub/settings/export', 'GET /settings/engines-hub/records',
       'POST /settings/engines-hub/records', 'POST /settings/engines-hub/records/:id/transition', 'POST /settings/engines-hub/tick',
@@ -258,7 +259,7 @@ describe('hybrid mode list', () => {
       'GET /messages/features', 'GET /messages/search', 'GET /messages/threads/:id/attachments/:sub', 'GET /settings/channels-features',
       'GET /settings/meetings-features', 'GET /settings/messaging-features', 'PATCH /meetings/:id', 'PATCH /messages/:id',
       'PATCH /messages/threads/:id', 'POST /meetings', 'POST /meetings/:id/cancel', 'POST /meetings/:id/decisions', 'POST /meetings/:id/respond',
-      'POST /meetings/decisions/:id/task', 'POST /messages/:id/forward', 'POST /messages/:id/read', 'POST /messages/attachments',
+      'POST /meetings/decisions/:id/task', 'POST /messages/attachments',
       'POST /messages/channels', 'POST /messages/threads/:id/archive', 'POST /messages/threads/:id/attachments', 'POST /messages/threads/:id/leave',
       'POST /messages/threads/:id/members', 'POST /messages/uploads', 'PUT /me/presence', 'PUT /meetings/:id/minutes',
       'PUT /messages/threads/:id/prefs', 'POST /messages/actions/:id/task-proposals', 'GET /messages/threads/:id/task-proposals',
@@ -946,13 +947,13 @@ describe('hybrid mode list', () => {
       'POST /companies/:id/documents', 'PATCH /companies/:id/documents/:doc_id', 'GET /companies/:id/documents/:doc_id/file',
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding',
       'POST /companies/onboarding-bulk', 'POST /companies/import', 'GET /companies/:id/onboarding',
-      'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets/:x', 'POST /client-errors',
+      'PUT /companies/:id/onboarding/:item', 'POST /client-errors',
       'GET /settings/coverage', 'GET /settings/client-errors', 'PUT /settings/client-errors',
       'GET /settings/health-checks', 'PUT /settings/health-checks', 'GET /settings/client-errors/alerts',
       'POST /settings/client-errors/alerts/:x/ack', 'GET /settings/api-perf', 'PUT /settings/api-perf',
-      'POST /settings/api-perf/alerts/:x/ack', 'POST /settings/coverage/backend-doors', 'GET /client-errors/settings/client-errors',
-      'GET /client-errors/settings/client-errors/alerts', 'GET /client-errors/settings/health-checks', 'POST /client-errors/settings/client-errors/alerts/:id/ack',
-      'PUT /client-errors/settings/client-errors', 'PUT /client-errors/settings/health-checks', 'GET /pmo/settings/perf57/records',
+      'POST /settings/api-perf/alerts/:x/ack', 'POST /settings/coverage/backend-doors', 
+      
+      'GET /pmo/settings/perf57/records',
       'GET /pmo/settings/perf57/settings', 'GET /pmo/settings/perf57/settings/export', 'GET /pmo/settings/perf57/surface',
       'POST /pmo/settings/perf57/records', 'POST /pmo/settings/perf57/records/:id/transition', 'POST /pmo/settings/perf57/run',
       'POST /pmo/settings/perf57/settings/rollback', 'POST /pmo/settings/perf57/tick', 'PUT /pmo/settings/perf57/settings',
@@ -972,7 +973,7 @@ describe('hybrid mode list', () => {
       'GET /integration/links/:id/health', 'GET /integration/runs/:id/rollback-preview', 'POST /integration/runs/:id/rollback',
       'GET /integration/record-refs', 'GET /integration/records/:id/provenance', 'GET /integration/attachments',
       'POST /integration/links/:id/reconcile', 'GET /integration/feeds/delta', 'GET /integration/feeds/tombstones',
-      'GET /bi/odata/:x', 'GET /bi/odata/:x/$count', 'GET /settings/due-date-escalation',
+      'GET /settings/due-date-escalation',
       'PUT /settings/due-date-escalation', 'GET /contract-lifecycle/summary', 'GET /contract-lifecycle/expiry',
       'GET /contract-lifecycle', 'GET /contract-lifecycle/:id', 'POST /contract-lifecycle',
       'PUT /contract-lifecycle/:id', 'POST /contract-lifecycle/:id/transition', 'POST /contract-lifecycle/:id/amendments',
@@ -1074,6 +1075,9 @@ describe('hybrid mode list', () => {
       'GET /settings/client-setup/commercial-checklist', 'PUT /settings/client-setup/commercial-checklist', 'GET /settings/client-setup/commercial-checklist/items',
       'POST /settings/client-setup/commercial-checklist/items', 'PATCH /settings/client-setup/commercial-checklist/items/:id', 'POST /settings/client-setup/commercial-checklist/reset',
       'GET /settings/imports/excel-security', 'PUT /settings/imports/excel-security',
+      'GET /pmo-requests', 'GET /pmo-requests/:id/letter', 'GET /pmo-requests/dashboard', 'GET /settings/pmo-cycle',
+      'POST /daily-plans/:date/regions/:region_id/generate-requests', 'POST /daily-plans/:date/regions/:region_id/sites/:site_id/needs',
+      'POST /pmo-requests/:id/transition', 'PUT /settings/pmo-cycle',
       'GET /pmo/dashboards/hubs', 'GET /pmo/dashboards/hubs/settings', 'PUT /pmo/dashboards/hubs/settings',
       'GET /pmo/dashboards/templates', 'PUT /pmo/dashboards/templates', 'GET /pmo/dashboards/templates/:key/preview',
       'GET /pmo/dashboards', 'POST /pmo/dashboards/from-template', 'GET /pmo/dashboards/mine',
@@ -1107,7 +1111,7 @@ describe('password helpers', () => {
 
 describe('Users & Roles tabs', () => {
   it('opens the first tab the person may use and keeps the order of the tabs', async () => {
-    const { firstPeopleTab, PEOPLE_TABS } = await import('@/components/PeopleAdmin');
+    const { firstPeopleTab, PEOPLE_TABS } = await import('@/lib/peopleTabs');
     expect(PEOPLE_TABS.map((p) => p.key)).toEqual(['admin.users', 'admin.online', 'admin.assignments', 'admin.staff_registry', 'admin.roles', 'admin.profiles', 'admin.groups', 'admin.delegation', 'admin.matrix']);
     const me = (nav: string[], grants: string[] = []) =>
       ({ is_system_admin: false, effective: { nav, grants: grants.map((action) => ({ module_key: 'admin.users', action, region_ids: 'all' })) } }) as never;

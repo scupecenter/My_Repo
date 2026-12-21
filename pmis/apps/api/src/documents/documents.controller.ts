@@ -195,8 +195,11 @@ export class LibraryController {
 
   @Get(':id/blank-form')
   async blank(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
-    await this.lib.get(auth, id).catch(() => undefined);
-    await this.docs.downloadRegions(); // explicit second layer: the download right on Documents, before the id is looked up
+    // The blank form's gate is the Documents download right (downloadBlank enforces it again
+    // and audits), checked before the id is looked up so ids cannot be enumerated. Library
+    // read is not required: a slot offers the blank form to download-right holders. No
+    // swallowed library read here — a failure must never pass silently.
+    await this.docs.downloadRegions();
     const fileId = await this.docs.blankFormId(id);
     const r = await this.docs.download(auth, fileId);
     for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v);

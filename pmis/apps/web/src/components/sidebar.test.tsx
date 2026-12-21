@@ -129,6 +129,11 @@ describe('Sidebar tree (N1-N12)', () => {
     const first = await screen.findByTestId('nav-dashboard');
     // Dashboard is its own first row (above Favourites, Recent and every group); the Home heading no longer draws it a second time
     expect(screen.getByTestId('nav-group-registers')).toContainElement(screen.getByTestId('nav-pmo')); // the PMO entry sits under the PMO heading of the hierarchy
+    expect(screen.getByTestId('nav-group-steering')).toContainElement(screen.getByTestId('nav-steering_committee')); // 12340: its own heading above PMO
+    const committee = screen.getByTestId('nav-steering_committee');
+    expect(committee).toHaveAttribute('href', '/steering-committee');
+    expect(committee).toHaveTextContent('Steering Committee');
+    expect(committee.compareDocumentPosition(screen.getByTestId('nav-pmo')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId('nav-group-home')).not.toContainElement(first); // Dashboard is not drawn a second time in home
     expect(screen.getByTestId('nav-first')).toContainElement(first);
     expect(screen.getByTestId('nav-group-work')).not.toContainElement(first);
