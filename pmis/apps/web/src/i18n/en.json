@@ -2338,6 +2338,8 @@
     "prot_src_settings": "protection settings field",
     "prot_enabled": "Enable protection gates",
     "prot_require_signed": "Require a vendor-signed license for entitlements",
+    "prot_enforce_installation_binding": "Enforce installation-fingerprint binding (mismatch refuses new use and import)",
+    "prot_require_installation_binding": "Require an installation-bound license (unbound refuses new use)",
     "prot_enforce_seats": "Enforce the signed seat limit",
     "prot_enforce_modules": "Enforce licensed modules",
     "prot_enforce_expiry": "Enforce expiry plus grace for new use",
