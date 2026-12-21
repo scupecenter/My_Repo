@@ -88,6 +88,7 @@ import { ApiPerfSettings } from './ApiPerfSettings';
 import { TrainingModeSettings } from './TrainingMode';
 import { AccessExplanationSettings } from './AccessExplanation';
 import { AccessReviewSettings } from './AccessReview';
+import { ProjectAuthoritySettings } from './ProjectAuthority';
 import { ViewLogSettingsPage } from './ViewLog';
 import { ConfigChanges } from './ConfigChanges';
 import { StructureByTemplate } from './StructureByTemplate';
@@ -99,7 +100,7 @@ import { ContractorMerge } from './ContractorMerge';
 import { KanbanWip } from './KanbanWip';
 import { NumberSequences } from './NumberSequences';
 import { Studio } from './studio/Studio';
-import { SiteMasterColumns } from './SiteMasterColumns';
+import { SiteHubRegistersSettings } from './SiteHubRegistersSettings';
 import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
 import { PmoAdvancedSettings } from './PmoAdvancedSettings';
@@ -111,6 +112,7 @@ import { ClientBrandingSettings, ClientFooterSettings, ClientTrialSettings } fro
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
 import { TrustSettings } from './TrustSettings';
+import { PmoCycleSettings } from './PmoCycleSettings';
 import { EmailInSettingsPage } from './EmailIn';
 import { WarehouseLots } from './WarehouseLots';
 import { FileLimitsSettings } from './FileLimitsSettings';
@@ -148,7 +150,7 @@ import { AutomationCentre } from './AutomationCentre';
 import { Orchestration } from './Orchestration';
 import { AutomationFlows } from './AutomationFlows';
 import { AlertSettingsPanel } from './AlertSettings';
-import { PEOPLE_TABS, peopleTabAllowed } from '@/components/PeopleAdmin';
+import { PEOPLE_TABS, peopleTabAllowed } from '@/lib/peopleTabs';
 import { TemplateMappingPanel } from '../TemplateMapping';
 import { LoginPageSettings } from './LoginPage';
 import { CapacitySettings } from './CapacitySettings';
@@ -247,9 +249,9 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   'documents/mail': 'alerts/mail',
   imports: 'data/imports',
   'historical-waiver': 'data/historical',
-  // W3 (2026-11-24): the SiteMaster tab is gone; its Master column menus live in Settings > Workflow > Columns, with the same rights.
-  site360: 'workflow/columns',
-  'site360-columns': 'workflow/columns',
+  // Site Hub slice 1 (decision 450): the Master column menus and the Site Hub lists are defined in Settings > Registers alone.
+  site360: 'registers/columns?register=stream:design_acq',
+  'site360-columns': 'registers/columns?register=stream:design_acq',
 };
 
 /** N-050: may the signed-in user open the security settings pages? Undefined (still loading) reads as visible, so the nav does not jump for admins; the API blocks either way. */
@@ -382,7 +384,8 @@ function TabFrame({ tab }: { tab: string }) {
 /** Keeps the search and hash of an old URL, so `register-columns?register=gecol` still opens that register. */
 function LegacyRedirect({ to }: { to: string }) {
   const { search, hash } = useLocation();
-  return <Navigate to={{ pathname: `/admin/settings/${to}`, search, hash }} replace />;
+  const [path, query] = to.split('?');
+  return <Navigate to={{ pathname: `/admin/settings/${path}`, search: search || (query ? `?${query}` : ''), hash }} replace />;
 }
 
 /** The first page of Settings (review item 11): every tab with its sections, so nobody has to guess where a setting lives. System-admin-only sections are hidden from others. */
@@ -515,6 +518,7 @@ export function SettingsRoutes() {
           <Route path="allocation" element={<PmoAllocationSettings />} />
           <Route path="reports" element={<PmoReportsSettings />} />
           <Route path="advanced" element={<PmoAdvancedSettings />} />
+          <Route path="cycle" element={<PmoCycleSettings />} />
         </Route>
         <Route path="mail" element={<TabFrame tab="mail" />}>
           <Route index element={<Navigate to="mailbox" replace />} />
@@ -543,7 +547,7 @@ export function SettingsRoutes() {
         <Route path="workflow" element={<TabFrame tab="workflow" />}>
           <Route index element={<Navigate to="editor" replace />} />
           <Route path="editor" element={<Studio />} />
-          <Route path="columns" element={<SiteMasterColumns />} />
+          <Route path="columns" element={<LegacyRedirect to="registers/columns?register=stream:design_acq" />} />
           <Route path="sequence" element={<SequenceSettings />} />
           <Route path="freeze" element={<Freeze />} />
           <Route path="idle" element={<Idle />} />
@@ -564,6 +568,7 @@ export function SettingsRoutes() {
         <Route path="registers" element={<TabFrame tab="registers" />}>
           <Route index element={<Navigate to="columns" replace />} />
           <Route path="columns" element={<RegisterColumns />} />
+          <Route path="site-hub" element={<SiteHubRegistersSettings />} />
           <Route path="custom" element={<CustomRegisters />} />
           <Route path="intake" element={<IntakeForms />} />
           <Route path="lists" element={<Lists />} />
@@ -660,6 +665,7 @@ export function SettingsRoutes() {
           <Route path="passkeys" element={<><Passkeys /><RequireMfaCard /></>} />
           <Route path="signinblock" element={<SigninBlockSettings />} />
           <Route path="explain" element={<AccessExplanationSettings />} />
+          <Route path="project-authority" element={<RequireSecurity><ProjectAuthoritySettings /></RequireSecurity>} />
           <Route path="review" element={<AccessReviewSettings />} />
           <Route path="viewlog" element={<ViewLogSettingsPage />} />
           <Route path="tokens" element={<ApiTokens />} />

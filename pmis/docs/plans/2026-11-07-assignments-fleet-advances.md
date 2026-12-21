@@ -1,6 +1,6 @@
 # Field assignments in Procurement, Car Dispatcher and Financial Advances (plan, 2026-11-07)
 
-Status (checked against main 2026-12-09): 54 of 54 points executed, 0 open.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 ## 0. Hard limits (owner instruction)
 - **No change** to the 10 milestones, the 9 phase gates, their conditions, stage order, Project Status weights, the SLA of existing tasks, or the Master-format export (the PR-PO sheet keeps its 15 columns).
@@ -57,12 +57,12 @@ Status (checked against main 2026-12-09): 54 of 54 points executed, 0 open.
 - The Procurement template gets a new version (normal behaviour when fields change); old versions are refused on upload with the usual message.
 
 ## 4. New registers (menu "Registers & Logs", two entry ways, L1/L2, own matrix row, custom fields, Export)
-### 4.1 `car_dispatcher`: Car Dispatcher (حجز وتوزيع السيارات), not site-scoped
+### 4.1 `car_dispatcher`: Car Dispatcher (car booking and dispatch), not site-scoped
 - Record type `vehicle` (fleet master): `plate_no` (unique), `vehicle_type`, `model`, `home_region`, `driver_user_id` or `driver_name`, `permit_expiry`, `insurance_expiry`, `inspection_date`, `vehicle_status` (`available`, `under_maintenance`, `out_of_service`). Derived `bookable` = active status and permit and insurance not expired.
 - Record type `booking`: `procurement_record_id` (required), `site_id`, `engineer_user_id`, `required_type`, `from_date`, `to_date`, `vehicle_id` (set by the dispatcher), `booking_state` (`requested`, `waiting_vehicle`, `reserved`, `on_trip`, `returned`, `cancelled`), `parent_booking_id` (extension), `waiting_reason`, `out_of_region` (derived warning).
 - **Database guarantee:** `vehicle_reservations` with a btree_gist EXCLUDE constraint: one vehicle is never reserved for overlapping dates (409 `vehicle_already_reserved`).
 
-### 4.2 `financial_advances`: Financial Advances (العهد المالية), site-scoped through the Procurement record
+### 4.2 `financial_advances`: Financial Advances (financial custodies), site-scoped through the Procurement record
 - Record type `advance`: `procurement_record_id` (required), `advance_scope` (`individual` | `group`), `custodian_user_id`, `beneficiaries` (group only), `advance_kind` (catalogue `ADVANCE_KIND`), `requested_amount`, `approved_amount`, `disbursed_amount`, currency LYD, `disbursed_date`, `payment_method`, `payment_ref`, payment-proof document slot, `period_from`, `period_to`, `parent_advance_id`, `advance_state` (`requested`, `approved_for_disbursement`, `disbursed`, `settlement_in_progress`, `settled`, `closed`, `cancelled`).
 - Record type `expense`: `advance_id`, `expense_date`, `expense_kind`, `description`, `amount`, receipt slot. Approved by the Finance L2; never by the custodian.
 - Record type `settlement`: `advance_id`, `returned_amount`, `settlement_note`. Derived `balance = disbursed − approved expenses − returned`. Closing needs balance 0 or an L2 note "exceptional handling".

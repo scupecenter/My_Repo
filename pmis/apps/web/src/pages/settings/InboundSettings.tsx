@@ -172,6 +172,7 @@ export function InboundSettings() {
           )}
           {watch === s.id && (
             <table className="w-full text-xs" data-testid="inbound-requests">
+              <caption className="sr-only">{t('inbound.title')}</caption>
               <tbody>
                 {(log.data?.items ?? []).map((r) => (
                   <tr key={r.id}>

@@ -26,6 +26,7 @@ export function EffectiveAccessCard({ userId }: { userId: string }) {
       <p className="mb-2 text-sm text-mute">{t('effAccess.hint')}</p>
       {rows.length === 0 ? <p className="text-sm text-mute" data-testid="effective-access-empty">{t('effAccess.none')}</p> : (
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('effAccess.title')}</caption>
           <thead><tr className="text-start text-mute"><th className="text-start">{t('effAccess.module')}</th><th className="text-start">{t('effAccess.rights')}</th><th className="text-start">{t('effAccess.regions')}</th></tr></thead>
           <tbody>{rows.map(([k, m]) => (
             <tr key={k} data-testid={`effective-row-${k}`}><td className="mono">{k === '*' ? t('effAccess.everything') : k}</td><td>{m.actions.join(', ')}</td><td>{[...m.regions].join(' / ')}</td></tr>

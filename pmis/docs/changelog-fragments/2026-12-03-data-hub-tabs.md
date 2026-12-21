@@ -1,4 +1,4 @@
-## تبويبات مركز البيانات: القوالب والاستيراد الرئيسي وربط الأعمدة
+## Data Hub tabs: templates, master import, and column mapping
 
-### إضافة
-- مركز البيانات ينظم القوالب والاستيراد الرئيسي وربط الأعمدة في تبويبات.
+### Added
+- The Data Hub organizes templates, master import, and column mapping into tabs.

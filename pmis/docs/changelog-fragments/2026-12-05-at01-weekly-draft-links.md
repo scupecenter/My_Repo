@@ -1,6 +1,6 @@
-## 2026-12-05: مسودة الحالة الأسبوعية تعرض حقولها كروابط (AT-01)
-**إضافة**
-- فوق نص المسودة في صفحة الموقع: المرحلة الحالية والتالية والتقدم تفتح صفحة الموقع، وكل مشكلة مفتوحة تفتح سجلها في سجل المشكلات، والمهمة المتوقفة تفتح المهمة. المسودة تبقى للقراءة والنسخ فقط؛ لا يُحفظ ولا يُرسل شيء.
-- الواجهة البرمجية: الحقلان `open_issues[].register_entity_id` و `stopped_at.task_id` (إضافة، العقد 0.15.6204، بلا ترحيل).
-**أمان**
-- لا تغيير في الصلاحيات أو الأدوار أو المنح.
+## 2026-12-05: The weekly status draft shows its fields as links (AT-01)
+**Added**
+- Above the draft text on the site page: the current and next stage and progress open the site page, each open issue opens its record in the Issues register, and the stopped task opens the task. The draft stays read-and-copy only; nothing is saved or sent.
+- The API: the two fields `open_issues[].register_entity_id` and `stopped_at.task_id` (added, contract 0.15.6204, no migration).
+**Security**
+- No change to permissions, roles or grants.
