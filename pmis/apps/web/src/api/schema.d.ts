@@ -46988,6 +46988,430 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/steering-committee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The steering committee unified screen (committees, members, settings, submission inbox)
+         * @description 0.15.12340. One screen payload: committees with members and resolved settings, and submissions with evidence, reviews, votes, signed decisions, actions, effects, notifications and the approval stamp. The optional submission query selects one submission. Needs view on dashboard or reports.
+         */
+        get: operations["getSteeringCommittee"];
+        /**
+         * Create or replace a steering committee and its members (admin, step-up, reason)
+         * @description 0.15.12340. Members are registered users with role, term, alternate, time-boxed delegation with caps and conflict-of-interest declaration. Settings admin edit plus step-up; the answer is the refreshed screen.
+         */
+        put: operations["putSteeringCommittee"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/activation-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Committee activation test
+         * @description Quota 3: internal committee above PMO; external secret stays in outbound settings. The real result is returned as-is, including ok=false with reasons (no_committee, no_enabled_committee, enabled_committee_without_active_chair), counts and resolved settings; the screen shows it verbatim.
+         */
+        post: operations["steeringActivationTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/activation-wipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wipe external alert configuration and deactivate
+         * @description Quota 3: internal committee above PMO; external secret stays in outbound settings.
+         */
+        post: operations["steeringActivationWipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/committee-clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear a committee and its settings from the screen, keeping history
+         * @description Act25. Settings admin edit plus step-up and a reason. The committee scoped settings rows are deleted; a committee with submissions is disabled and kept with its historical submissions, decisions and evidence, and only a committee with no submissions is deleted outright. Disabling a committee also stops voting and deciding mid-round (committee_disabled in the SQL vote/decide doors).
+         */
+        post: operations["steeringCommitteeClear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save steering committee settings at one layer over the global defaults (admin, step-up, reason)
+         * @description 0.15.12340. Flexible per committee, project, party, decision kind and role over global defaults: quorum, delegation and alternate rules, deadlines, signing, meeting mode, assurance, self-approval and conflict-of-interest blocks, chair weight and tie break, voting rounds and undecided handling, acknowledgement and membership-warning deadlines, per-field file completeness keys (evidence_pinned, deviation_summary, risks, options, recommendation), automation switches (auto_triage and the rest) and the Connect bridge (meeting_required stays false and the external alert stays alert and link only). Settings admin edit plus step-up; the answer is the refreshed screen.
+         */
+        put: operations["putSteeringCommitteeSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit an item to the steering committee inbox with pinned evidence
+         * @description 0.15.12340. From Business Case onward: charter, plans, reports, risks, changes, PMBOK/PRINCE2 gates and documents, each evidence item pinned by version and SHA-256 fingerprint (computed server-side when the document text is supplied). The route is computed from authority limits in the SQL door, never from the claimed flag. The answer is the refreshed screen.
+         */
+        post: operations["postSteeringCommitteeSubmissions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/submissions/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review a submission at one level (pass, return with deficiencies, or advice)
+         * @description 0.15.12340. The PMO verifies file completeness (document version, deviation, risks, options, recommendation) and raises only what exceeds its delegation; deficiencies return the submission before voting. The answer is the refreshed screen.
+         */
+        post: operations["postSteeringCommitteeSubmissionReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/submissions/{id}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cast a committee vote (own seat, alternate, or named delegate)
+         * @description 0.15.12340. An attached quorum policy mirrors the vote into the one quorum engine; expired membership, delegation caps, conflict-of-interest declaration and the voting deadline are enforced in the SQL door. The answer is the refreshed screen.
+         */
+        post: operations["postSteeringCommitteeSubmissionVote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/submissions/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the signed committee decision with its conditions and tasks (step-up)
+         * @description 0.15.12340. Outcomes: approved, approved with conditions, rejected, returned, advice (non-binding, never activates a project) and deferred. Quorum, delegation, alternate, reason and evidence version are enforced in the SQL door; the signed decision and minutes are bound to the evidence-pack fingerprint, and a repeated idempotency key creates one decision and one set of tasks. Step-up required; the answer is the refreshed screen.
+         */
+        post: operations["postSteeringCommitteeSubmissionDecide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/submissions/{id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace or revoke one evidence item of a submission
+         * @description 0.15.12340. Evidence changed after a decision suspends that decision and re-presents the submission; a changed pack never inherits a decision. The answer is the refreshed screen.
+         */
+        post: operations["postSteeringCommitteeSubmissionEvidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/submissions/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Verify the signed decision and minutes against the current evidence pack
+         * @description 0.15.12340. Recomputes the evidence-pack fingerprint and checks the signed decision and minutes bound to it; a tampered or changed pack answers invalid. Read only.
+         */
+        get: operations["getSteeringCommitteeSubmissionVerify"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/submissions/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the hash-chained event register of one submission
+         * @description 0.15.12340. The ordered events of the submission with their hash chain, for audit export. Read only.
+         */
+        get: operations["getSteeringCommitteeSubmissionExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/actions/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a condition, task or direction with closure evidence
+         * @description 0.15.12340. Closure evidence is required and stays visible back in the PMO; the committee does not manage execution. The answer is the refreshed screen.
+         */
+        post: operations["postSteeringCommitteeActionClose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/submissions/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge a committee decision at the caller's level
+         * @description 0.15.12340. Records the acknowledgement against the acknowledgement deadline; overdue acknowledgements escalate through the central notifications. The answer is the refreshed screen.
+         */
+        post: operations["postSteeringCommitteeSubmissionAcknowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/submissions/{id}/escalate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Escalate a submission to the next level with an updated pack summary
+         * @description 0.15.12340. Continuous levels presenter, PMO, sponsor, committee; the escalation carries the deviation, risks, options and recommendation upward. The answer is the refreshed screen.
+         */
+        post: operations["postSteeringCommitteeSubmissionEscalate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/submissions/{id}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Respond on a submission (opinion, recommendation, notification, information)
+         * @description 0.15.12340. Two-way PMO and committee responses on the same submission; a response is never a decision. The answer is the refreshed screen.
+         */
+        post: operations["postSteeringCommitteeSubmissionRespond"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/submissions/{id}/meeting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a meeting to a submission (async, virtual, hybrid or physical)
+         * @description 0.15.12340. Voting and deciding never require a meeting; a linked meeting is recorded against the evidence pack current at link time. The answer is the refreshed screen.
+         */
+        post: operations["postSteeringCommitteeSubmissionMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/submissions/{id}/connect-meeting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Schedule the formal Connect meeting for a submission
+         * @description 0.15.12340. Official online or physical meeting through Connect with participants from the committee seats; minutes, documents, decisions and tasks stay linked to the submission. A repeated idempotency key schedules once. The answer is the refreshed screen.
+         */
+        post: operations["postSteeringCommitteeSubmissionConnectMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/submissions/{id}/connect-meeting/minutes-capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Capture the Connect meeting minutes as evidence
+         * @description 0.15.12340. Minutes are evidence only, never approval; the captured minutes fingerprint joins the evidence pack. The answer is the refreshed screen.
+         */
+        post: operations["postSteeringCommitteeSubmissionMinutesCapture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/submissions/{id}/effects/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry the failed decision effects of a submission
+         * @description 0.15.12340. Idempotent PMIS-task and baseline effects with delivery-failure retry; a retry never creates a second task or baseline change. The answer is the refreshed screen.
+         */
+        post: operations["postSteeringCommitteeSubmissionEffectsRetry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the steering committee automation tick now
+         * @description 0.15.12340. Run-now only; the scheduled server-side tick lives in the jobs service. Deadlines, reminders, escalations and effect retries run once per due item. The answer is the tick counts.
+         */
+        post: operations["postSteeringCommitteeTick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/dashboards/hubs/settings": {
         parameters: {
             query?: never;
@@ -157677,6 +158101,901 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSteeringCommittee: {
+        parameters: {
+            query?: {
+                submission?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putSteeringCommittee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    code: string;
+                    name_en: string;
+                    name_ar?: string | null;
+                    /** @enum {string} */
+                    scope_kind?: "global" | "project" | "party" | "portfolio";
+                    project_code?: string | null;
+                    party_key?: string | null;
+                    /** Format: uuid */
+                    portfolio_id?: string | null;
+                    enabled?: boolean;
+                    members: {
+                        /** Format: uuid */
+                        user_id: string;
+                        /** @enum {string} */
+                        role: "chair" | "vice_chair" | "member" | "sponsor" | "pmo_secretary" | "presenter" | "observer";
+                        /** @enum {string} */
+                        status?: "active" | "suspended" | "ended";
+                        /** Format: date */
+                        term_start?: string;
+                        /** Format: date */
+                        term_end?: string | null;
+                        /** Format: uuid */
+                        alternate_user_id?: string | null;
+                        alternate_max_amount?: number | null;
+                        /** Format: uuid */
+                        delegate_user_id?: string | null;
+                        /** Format: date */
+                        delegate_from?: string | null;
+                        /** Format: date */
+                        delegate_to?: string | null;
+                        delegate_max_amount?: number | null;
+                        delegate_kinds?: string[];
+                        /** Format: date-time */
+                        delegation_revoked_at?: string | null;
+                        /** Format: date-time */
+                        coi_declared_at?: string | null;
+                        coi_note?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    steeringActivationTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    steeringActivationWipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    steeringCommitteeClear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** Format: uuid */
+                    committee_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putSteeringCommitteeSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** Format: uuid */
+                    committee_id?: string | null;
+                    project_code?: string | null;
+                    party_key?: string | null;
+                    /** Format: uuid */
+                    portfolio_id?: string | null;
+                    /** @enum {string|null} */
+                    decision_kind?: "business_case" | "charter" | "plan" | "report" | "risk" | "change" | "gate_pmbok" | "gate_prince2" | "document" | "other" | null;
+                    /** @enum {string|null} */
+                    role_key?: "chair" | "vice_chair" | "member" | "sponsor" | "pmo_secretary" | "presenter" | "observer" | null;
+                    is_exception?: boolean;
+                    /** Format: date-time */
+                    expires_at?: string | null;
+                    /** Format: uuid */
+                    exception_approved_by?: string | null;
+                    config: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeSubmissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** Format: uuid */
+                    committee_id: string;
+                    project_code?: string | null;
+                    party_key?: string | null;
+                    /** Format: uuid */
+                    portfolio_id?: string | null;
+                    /** Format: uuid */
+                    project_id?: string | null;
+                    /** Format: uuid */
+                    site_id?: string | null;
+                    /** @enum {string} */
+                    kind: "business_case" | "charter" | "plan" | "report" | "risk" | "change" | "gate_pmbok" | "gate_prince2" | "document" | "other";
+                    title: string;
+                    summary?: string;
+                    /** Format: uuid */
+                    sponsor_id?: string | null;
+                    /** Format: date-time */
+                    due_at?: string | null;
+                    deviation_summary?: string;
+                    risks_summary?: string;
+                    options_summary?: string;
+                    recommendation?: string;
+                    exceeds_pmo_delegation?: boolean;
+                    delegation_basis?: string;
+                    amount?: number | null;
+                    currency?: string | null;
+                    schedule_delta_days?: number | null;
+                    /** Format: uuid */
+                    quorum_policy_id?: string | null;
+                    baseline_ref?: string | null;
+                    previous_baseline_ref?: string | null;
+                    change_request_ref?: string | null;
+                    /** Format: uuid */
+                    baseline_version_id?: string | null;
+                    /** Format: uuid */
+                    board_id?: string | null;
+                    milestone_code?: string | null;
+                    /** Format: date */
+                    proposed_baseline_date?: string | null;
+                    /** Format: date */
+                    previous_baseline_date?: string | null;
+                    /** Format: uuid */
+                    parent_submission_id?: string | null;
+                    gate_ref?: string | null;
+                    /** @enum {string} */
+                    meeting_mode?: "async" | "virtual" | "hybrid" | "physical";
+                    evidence: {
+                        /** @enum {string} */
+                        kind: "business_case" | "charter" | "plan" | "report" | "risk" | "change" | "gate" | "document" | "other";
+                        ref: string;
+                        version_label: string;
+                        sha256?: string;
+                        content_text?: string;
+                        title?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeSubmissionReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** @enum {string} */
+                    outcome: "pass" | "return" | "advice";
+                    note?: string;
+                    deficiencies?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeSubmissionVote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** @enum {string} */
+                    choice: "approve" | "reject" | "veto" | "advice" | "abstain" | "recuse";
+                    coi_declared?: boolean;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeSubmissionDecide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** @enum {string} */
+                    outcome: "approved" | "approved_with_conditions" | "rejected" | "returned" | "advice" | "deferred";
+                    idempotency_key?: string;
+                    rationale: string;
+                    minutes_text?: string;
+                    break_glass?: {
+                        /** Format: uuid */
+                        second_approver_id: string;
+                    };
+                    trust_proof?: {
+                        esign_verify_valid: boolean;
+                        evidence_pack_sha256: string;
+                    };
+                    actions?: {
+                        /** @enum {string} */
+                        kind?: "condition" | "task" | "direction" | "work_package";
+                        pmis_task_ref?: string | null;
+                        /** Format: uuid */
+                        pmis_task_id?: string | null;
+                        /** Format: uuid */
+                        site_id?: string | null;
+                        /** Format: uuid */
+                        task_def_id?: string | null;
+                        evidence_required?: boolean;
+                        title: string;
+                        /** Format: uuid */
+                        owner_id: string;
+                        /** Format: date-time */
+                        due_at?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeSubmissionEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** @enum {string} */
+                    action: "replace" | "revoke";
+                    /** Format: uuid */
+                    evidence_id: string;
+                    new_evidence?: {
+                        /** @enum {string} */
+                        kind: "business_case" | "charter" | "plan" | "report" | "risk" | "change" | "gate" | "document" | "other";
+                        ref: string;
+                        version_label: string;
+                        sha256?: string;
+                        content_text?: string;
+                        title?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSteeringCommitteeSubmissionVerify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSteeringCommitteeSubmissionExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeActionClose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    evidence_note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeSubmissionAcknowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeSubmissionEscalate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    title?: string;
+                    summary?: string;
+                    deviation_summary?: string;
+                    risks_summary?: string;
+                    options_summary?: string;
+                    recommendation?: string;
+                    delegation_basis?: string;
+                    amount?: number;
+                    schedule_delta_days?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeSubmissionRespond: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** @enum {string} */
+                    kind: "opinion" | "recommendation" | "notification" | "info_request" | "info_reply";
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeSubmissionMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** @enum {string} */
+                    mode?: "async" | "virtual" | "hybrid" | "physical";
+                    /** Format: uuid */
+                    meeting_id?: string | null;
+                    /** Format: date-time */
+                    starts_at?: string;
+                    /** Format: date-time */
+                    ends_at?: string;
+                    /** @enum {string} */
+                    provider?: "none" | "zoom" | "google_meet" | "teams" | "other";
+                    join_url?: string | null;
+                    location?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeSubmissionConnectMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** Format: date-time */
+                    starts_at: string;
+                    /** Format: date-time */
+                    ends_at?: string;
+                    /** @enum {string} */
+                    provider?: "none" | "zoom" | "google_meet" | "teams" | "other";
+                    join_url?: string | null;
+                    location?: string | null;
+                    replace?: boolean;
+                    idempotency_key?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeSubmissionMinutesCapture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeSubmissionEffectsRetry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeTick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
