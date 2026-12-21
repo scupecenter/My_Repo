@@ -447,7 +447,10 @@ export class Api {
   call(method: 'get' | 'post' | 'patch' | 'delete' | 'put', path: string, body?: unknown, headers: Record<string, string> = {}): request.Test {
     const t = this.raw(method, path);
     if (this.csrf) t.set('X-CSRF-Token', this.csrf);
-    for (const [k, v] of Object.entries(headers)) t.set(k, v);
+    // ARCH46-34: mutating operations require an Idempotency-Key; tests send a fresh one unless
+    // the test names its own (replay tests) or opts out with an empty value (refusal tests).
+    if (method !== 'get' && headers['Idempotency-Key'] === undefined) t.set('Idempotency-Key', `test-${randomBytes(12).toString('hex')}`);
+    for (const [k, v] of Object.entries(headers)) if (v !== '') t.set(k, v);
     if (body !== undefined) t.send(body as object);
     return t;
   }

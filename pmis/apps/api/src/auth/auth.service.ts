@@ -274,15 +274,18 @@ export class AuthService {
       return this.db.runIn(tx, async () => {
         const tf = ok ? await this.twoFactor.state(row.user_id) : null;
         // Two-factor on: the password alone gives no session. A pending sign-in (5 minutes, single use) waits for the code or the enrolment.
-        // 0143 (ADR 0002 item 3): require_mfa on and no MFA exemption in force: a password alone gives no session (a TOTP code is Sham PMIS's MFA)
-        if (ok && !tf?.required && (await this.mfaRequired(row.user_id))) {
-          await this.syslog.write('warn', 'local_sign_in_mfa_required', { identifier_hmac: masked, ip }, row.user_id, requestId);
-          return { mfaRequired: true as const };
+        // ARCH46-31: require_mfa is enforced by default (migration 99993). A user who is not enrolled
+        // yet is routed into the enrolment pending flow instead of a dead-end refusal, so enforcing
+        // MFA never locks a legitimate account out; an enrolled user goes to the code step. A
+        // per-user exemption in force still skips both (auth_mfa_required already excludes it).
+        const mfaEnforced = ok && !tf?.required && (await this.mfaRequired(row.user_id));
+        if (mfaEnforced) {
+          await this.syslog.write('info', 'local_sign_in_mfa_enrolment', { identifier_hmac: masked, ip, enrolled: tf?.enrolled ?? false }, row.user_id, requestId);
         }
         // 0292 (opt-in, off by default): a password-only sign-in from a browser this account has not used needs an emailed code. Not for two-factor accounts.
         let deviceId = deviceCookie;
         let gate: Awaited<ReturnType<NewDeviceService['gate']>> | null = null;
-        if (ok && !tf?.required) {
+        if (ok && !tf?.required && !mfaEnforced) {
           deviceId = deviceId ?? this.newDevice.newDeviceId();
           gate = await this.newDevice.gate(row.user_id, deviceId, ip, newDeviceMailText, rememberMe);
           if (gate.kind === 'limited') return { deviceLimited: true as const };
@@ -296,7 +299,7 @@ export class AuthService {
           }
           if (gate.via === 'not_required') deviceId = deviceCookie;
         }
-        const next = tf?.required ? (tf.enrolled ? ('two_factor' as const) : ('enrol' as const)) : null;
+        const next = tf?.required || mfaEnforced ? (tf?.enrolled ? ('two_factor' as const) : ('enrol' as const)) : null;
         const pending = next ? await this.twoFactor.createPending(row.user_id, next, ip, rememberMe) : null;
         await this.syslog.write(ok ? 'info' : 'warn', !ok ? 'local_sign_in_failed' : pending ? 'local_sign_in_password_ok' : 'local_sign_in_ok',
           { identifier_hmac: masked, reason: ok ? undefined : 'bad_password', ip, ...(next ? { next } : {}) }, row.user_id, requestId);
