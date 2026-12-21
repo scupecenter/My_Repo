@@ -1,2 +1,7 @@
 # Placeholder: replace at packaging with the vendor Ed25519 public key
 # (node pmis/tools/install/code-integrity.mjs keygen). The private key never ships.
+# Until then root can provision the real integrity key beside the update key:
+#   sudo bash provision-vendor-key.sh --key-file vendor.pub --fingerprint <sha256-hex> \
+#     --integrity-key-file integrity.pub --integrity-fingerprint <sha256-hex>
+# and point the code-integrity settings public_key_path at
+# /etc/sham/integrity-public-key.pub (audit item 8).

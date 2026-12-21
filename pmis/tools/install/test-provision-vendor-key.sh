@@ -33,8 +33,29 @@ echo "ok fingerprint mismatch refused"
 bash provision-vendor-key.sh --install-dir "$tmp/etc" --key-file "$tmp/vendor.pub" --fingerprint "$fp" >/dev/null
 verify >/dev/null || { echo "FAIL: provisioned key did not verify"; exit 1; }
 echo "ok provisioned key verifies signed update"
-# revoke: refused again
+# rotation: a different vendor key replaces the trust root at once, so the
+# package signed by the old key is refused; rotating back verifies again
+openssl genpkey -algorithm ed25519 -out "$tmp/vendor2.key" 2>/dev/null
+openssl pkey -in "$tmp/vendor2.key" -pubout -out "$tmp/vendor2.pub" 2>/dev/null
+fp2=$(openssl pkey -pubin -in "$tmp/vendor2.pub" -outform DER 2>/dev/null | sha256sum | cut -d' ' -f1)
+bash provision-vendor-key.sh --install-dir "$tmp/etc" --key-file "$tmp/vendor2.pub" --fingerprint "$fp2" >/dev/null
+if verify >/dev/null 2>&1; then echo "FAIL: old key still verifies after rotation"; exit 1; fi
+echo "ok rotation refuses the old key"
+# integrity placeholder key: provisioned beside the update key, fingerprint
+# recorded; a mismatched integrity fingerprint installs nothing
+if bash provision-vendor-key.sh --install-dir "$tmp/etc" --key-file "$tmp/vendor.pub" --fingerprint "$fp" \
+     --integrity-key-file "$tmp/vendor2.pub" --integrity-fingerprint 0000000000000000000000000000000000000000000000000000000000000000 >/dev/null 2>&1; then
+  echo "FAIL: integrity fingerprint mismatch installed"; exit 1; fi
+if verify >/dev/null 2>&1; then echo "FAIL: half-provisioned update key verifies"; exit 1; fi
+bash provision-vendor-key.sh --install-dir "$tmp/etc" --key-file "$tmp/vendor.pub" --fingerprint "$fp" \
+  --integrity-key-file "$tmp/vendor2.pub" --integrity-fingerprint "$fp2" >/dev/null
+verify >/dev/null || { echo "FAIL: rotated-back key did not verify"; exit 1; }
+[[ $(cat "$tmp/etc/integrity-public-key.fingerprint") == "$fp2" ]] || { echo "FAIL: integrity fingerprint not recorded"; exit 1; }
+cmp -s "$tmp/vendor2.pub" "$tmp/etc/integrity-public-key.pub" || { echo "FAIL: integrity key not installed"; exit 1; }
+echo "ok integrity key provisioned with fingerprint"
+# revoke: refused again, integrity key removed too
 bash provision-vendor-key.sh --install-dir "$tmp/etc" --revoke >/dev/null
 if verify >/dev/null 2>&1; then echo "FAIL: revoked key still verifies"; exit 1; fi
+[[ ! -e "$tmp/etc/integrity-public-key.pub" && ! -e "$tmp/etc/integrity-public-key.fingerprint" ]] || { echo "FAIL: revoked integrity key remains"; exit 1; }
 echo "ok revoke refuses again"
 echo "provision-vendor-key: all cases pass"

@@ -69,6 +69,18 @@ procedure below.
   the vendor's problem, and a new key pair means customers paste the new public key. Replacing,
   disabling or wiping the key under an existing signed license needs an explicit confirm in
   the same screen, so a license is never orphaned silently.
+- The **signed-update and code-integrity vendor public keys** ship as release
+  placeholders (`trusted-update-key.pub`, `integrity-public-key.pub`), and while
+  they are placeholders signed updates are refused. The owner enters the real
+  vendor public key in Settings → Data → Activation, compares its fingerprint,
+  and root provisions it with that fingerprint confirmed:
+  `sudo bash provision-vendor-key.sh --key-file vendor.pub --fingerprint <sha256-hex>`
+  (add `--integrity-key-file integrity.pub --integrity-fingerprint <sha256-hex>`
+  for the integrity key, then point the code-integrity settings
+  `public_key_path` at `/etc/sham/integrity-public-key.pub`). Rotation is
+  provisioning the new key the same way (the old key stops verifying at once);
+  `provision-vendor-key.sh --revoke` removes both provisioned keys and updates
+  are refused again. Verification stays fail-closed throughout.
 - **First activation is data entry only** (no environment edit, no code): install the vendor
   public key as above, then in Settings → Data → Sales readiness use **Verify** on the signed
   license document, import it, and switch the license-expiry notices on in the license section.
