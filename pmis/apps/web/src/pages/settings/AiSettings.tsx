@@ -429,6 +429,7 @@ export function AiSettings() {
         <div>
           <h3 className="font-medium">{t('aiset.calls_title')}</h3>
           <table className="w-full text-sm" data-testid="aiset-calls">
+            <caption className="sr-only">{t('aiset.calls_title')}</caption>
             <thead><tr><th>{t('aiset.c_when')}</th><th>{t('aiset.c_user')}</th><th>{t('aiset.c_feature')}</th><th>{t('aiset.c_provider')}</th><th>{t('aiset.c_status')}</th><th>{t('aiset.c_bytes')}</th></tr></thead>
             <tbody>
               {calls.data.items.map((c) => (

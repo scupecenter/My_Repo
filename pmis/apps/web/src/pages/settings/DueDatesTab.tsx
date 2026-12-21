@@ -6,7 +6,7 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 /** Parse "7, 3, 1" into numbers; null when anything is not a whole number from 0 to 90 or there are more than 6. */
@@ -51,7 +51,7 @@ export function DueDatesTab() {
         <label className="flex flex-wrap items-center gap-2 text-sm">
           {t('dueDates.lead')}
           <input className="input w-40" disabled={!can || !v.enabled} data-testid="due-lead" value={text}
-            onChange={(e) => { setLeadText(e.target.value); const p = parseLeadDays(e.target.value); if (p) setF({ ...v, lead_days: p }); else if (!f) setF({ ...v }); }} />
+            onChange={(e) => { setLeadText(e.target.value); const p = parseLeadDays(e.target.value); if (p) setF({ ...v, lead_days: p }); else if (!f) setF({ ...v }); }}  {...fieldAria(errs, '/sections/due_dates/lead_days')}/>
         </label>
         <FieldErr errs={errs} path="/sections/due_dates/lead_days" />
         {bad && <p role="alert" className="text-sm text-lateInk" data-testid="due-lead-bad">{t('dueDates.lead_bad')}</p>}

@@ -5,6 +5,7 @@ import { AccessService } from '../access/access.service';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
+import { safeLinkSchema } from '../common/safe-link';
 import { DbDoorService } from '../platform/db-door';
 import { parseDelimited, parseExtractedXlsxRows, parseJsonRows, type ParsedFile } from './client-setup-onboarding.parse';
 import { runStagedImport } from '../imports/import-runner';
@@ -60,7 +61,8 @@ const checklistAddSchema = z.object({
   title_ar: z.string().trim().max(200).default(''),
   description_en: z.string().trim().max(1000).default(''),
   description_ar: z.string().trim().max(1000).default(''),
-  link: z.string().trim().max(500).default(''),
+  // TEST2-20 (FE08): stored links are https or an internal path only, refused at save time.
+  link: safeLinkSchema(500).default(''),
   sort_order: z.number().int().min(0).max(100000).default(100),
   reason,
 }).strict();
@@ -69,7 +71,7 @@ const checklistPatchSchema = z.object({
   status: z.enum(['pending', 'in_progress', 'done', 'blocked', 'not_applicable']).optional(),
   owner_id: uuidSchema.nullable().optional(),
   due_date: z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/).nullable().optional(),
-  evidence_link: z.string().trim().max(1000).nullable().optional(),
+  evidence_link: safeLinkSchema(1000).nullable().optional(),
   notes: z.string().trim().max(4000).nullable().optional(),
   reason,
   version: z.number().int().min(1),

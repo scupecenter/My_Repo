@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useRowIds } from '@/lib/rowIds';
 import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -11,7 +12,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { SwitchRow } from '@/components/SwitchRow';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 import { useAssignPmoHubAdvisor, usePmoHubAdvisor } from '@/api/pmoFinance';
 import { useUsers } from '@/api/admin';
@@ -151,6 +152,7 @@ export function FinanceHubSettings() {
   const [f, setF] = useState<UiFinanceHub | null>(null);
   const [open, setOpen] = useState(false);
   const pkgs = (useListCatalogues(false).data ?? []).find((c) => c.code === 'BoqPackage')?.values ?? [];
+  const agingIds = useRowIds((f ?? FINANCE_HUB_SEED).aging_days.length);
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="fh-settings-error">{errText(q.error, t)}</p>;
@@ -161,7 +163,7 @@ export function FinanceHubSettings() {
   const setNum = (key: 'settle_warn_days', raw: string) => setF({ ...v, [key]: Number(raw) });
   const setAging = (i: number, raw: string) => { const a = [...v.aging_days]; a[i] = Number(raw); setF({ ...v, aging_days: a }); };
   const addBand = () => { const a = [...v.aging_days]; a.push(Math.min(365, (a[a.length - 1] ?? 30) + 30)); setF({ ...v, aging_days: a }); };
-  const dropBand = (i: number) => setF({ ...v, aging_days: v.aging_days.filter((_, j) => j !== i) });
+  const dropBand = (i: number) => { agingIds.removeAt(i); setF({ ...v, aging_days: v.aging_days.filter((_, j) => j !== i) }); };
   return (
     <div className="space-y-4" data-testid="page-fh-settings">
       <AdvisorSettingsSection />
@@ -176,14 +178,14 @@ export function FinanceHubSettings() {
         <div><h2 className="font-bold">{t('fhs.thresholds_title')}</h2><p className="text-sm text-mute">{t('fhs.thresholds_note')}</p></div>
         <label className="flex items-center gap-2 text-sm">
           <span className="min-w-52">{t('fhs.settle_warn_days')}</span>
-          <input type="number" min={1} max={365} disabled={!can} data-testid="fh-settle-warn" className="input w-24" value={v.settle_warn_days} onChange={(e) => setNum('settle_warn_days', e.target.value)} />
+          <input type="number" min={1} max={365} disabled={!can} data-testid="fh-settle-warn" className="input w-24" value={v.settle_warn_days} onChange={(e) => setNum('settle_warn_days', e.target.value)}  {...fieldAria(errs, '/sections/finance_hub/settle_warn_days')}/>
         </label>
         <FieldErr errs={errs} path="/sections/finance_hub/settle_warn_days" />
         <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="fh-aging-list">
           <span className="min-w-52">{t('fhs.aging_days')}</span>
           {v.aging_days.map((d, i) => (
-            <span key={i} className="flex items-center gap-1">
-              <input type="number" min={1} max={365} disabled={!can} aria-label={t('fhs.aging_band', { n: i + 1 })} title={t('fhs.aging_band_hint')} data-testid={`fh-aging-${i}`} className="input w-24" value={d} onChange={(e) => setAging(i, e.target.value)} />
+            <span key={agingIds.ids[i]} className="flex items-center gap-1">
+              <input type="number" min={1} max={365} disabled={!can} aria-label={t('fhs.aging_band', { n: i + 1 })} title={t('fhs.aging_band_hint')} data-testid={`fh-aging-${i}`} className="input w-24" value={d} onChange={(e) => setAging(i, e.target.value)}  {...fieldAria(errs, '/sections/finance_hub/aging_days')}/>
               {can && v.aging_days.length > 2 && <button type="button" className="btn" aria-label={t('fhs.aging_drop')} title={t('fhs.aging_drop')} data-testid={`fh-aging-drop-${i}`} onClick={() => dropBand(i)}>×</button>}
             </span>
           ))}
@@ -192,11 +194,11 @@ export function FinanceHubSettings() {
         <FieldErr errs={errs} path="/sections/finance_hub/aging_days" />
         <label className="flex items-center gap-2 text-sm">
           <span className="min-w-52">{t('fhs.match_tolerance')}</span>
-          <input type="number" min={0} max={100} step="any" disabled={!can} data-testid="fh-tolerance" className="input w-24" value={v.match_tolerance_pct ?? 5} onChange={(e) => setF({ ...v, match_tolerance_pct: Number(e.target.value) })} />
+          <input type="number" min={0} max={100} step="any" disabled={!can} data-testid="fh-tolerance" className="input w-24" value={v.match_tolerance_pct ?? 5} onChange={(e) => setF({ ...v, match_tolerance_pct: Number(e.target.value) })}  {...fieldAria(errs, '/sections/finance_hub/match_tolerance_pct')}/>
         </label>
         <FieldErr errs={errs} path="/sections/finance_hub/match_tolerance_pct" />
         <label className="flex items-center gap-2 text-sm" title={t('fhs.block_payment_hint')}>
-          <input type="checkbox" disabled={!can} data-testid="fh-block-payment" checked={v.block_payment === true} onChange={(e) => setF({ ...v, block_payment: e.target.checked })} />
+          <input type="checkbox" disabled={!can} data-testid="fh-block-payment" checked={v.block_payment === true} onChange={(e) => setF({ ...v, block_payment: e.target.checked })}  {...fieldAria(errs, '/sections/finance_hub/block_payment')}/>
           {t('fhs.block_payment')}
         </label>
         <p className="text-xs text-mute">{t('fhs.block_payment_hint')}</p>

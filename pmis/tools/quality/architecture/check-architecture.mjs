@@ -23,6 +23,7 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CONFORMANCE_ITEMS, validateConformance } from './architecture-conformance.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../../..');
@@ -167,6 +168,9 @@ const schemaDts = read(join(webSrc, 'api/schema.d.ts'));
 const sdPaths = new Set([...schemaDts.matchAll(/^ {4}"(\/[^"]+)":/gm)].map((m) => m[1]));
 for (const p of oaPaths) if (!sdPaths.has(p)) failures.push(`schema.d.ts missing OpenAPI path ${p}; run gen:api`);
 for (const p of sdPaths) if (!oaPaths.has(p)) failures.push(`schema.d.ts has path not in OpenAPI ${p}; run gen:api`);
+
+// 12-21: architecture conformance registry (one owner per item, PMO registers).
+for (const f of validateConformance(CONFORMANCE_ITEMS)) failures.push(`conformance 12-21: ${f}`);
 
 for (const w of warnings) console.log(`warn: ${w}`);
 if (failures.length) {
