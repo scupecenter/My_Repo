@@ -250,7 +250,7 @@ export function useParseJob(batch: ImportBatch | undefined) {
     refetchInterval: (x) => { const j = x.state.data; return j && (j.status === 'done' || j.status === 'failed') ? false : BATCH_POLL.job; },
   });
   const ended = q.data?.status === 'done' || q.data?.status === 'failed';
-  useEffect(() => { if (ended && batch) void qc.invalidateQueries({ queryKey: ['import-batch', batch.id] }); }, [ended, batch?.id, qc]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ended && batch) void qc.invalidateQueries({ queryKey: ['import-batch', batch.id] }); }, [ended, batch?.id, qc]); // eslint-disable-line react-hooks/exhaustive-deps -- invalidate once when the import ends; batch identity beyond its id must not retrigger it
   return q.data;
 }
 

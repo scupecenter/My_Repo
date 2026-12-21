@@ -3,6 +3,8 @@
  * No map engine here: TileMap/SiteMap draw, RoutePlanner plans a visit day, and these
  * helpers only order stops, judge a geofence and shape an AI draft for human review.
  */
+import { isSafeLink } from '../common/safe-link';
+
 export interface GisPoint { lat: number; lon: number }
 export interface GisStop extends GisPoint {
   id: string;
@@ -60,9 +62,14 @@ export function orderStops(start: GisPoint, stops: GisStop[], maxStops: number):
   return out;
 }
 
-/** The external navigation link, only from the admin route-link template ({points}); empty when unset. */
+/**
+ * The external navigation link, only from the admin route-link template ({points}); empty when unset.
+ * TEST2-20 (FE08): the template is a stored setting rendered as an href, so only an https template
+ * is honoured; a javascript:/data:/protocol-relative template yields no link at all.
+ */
 export function navigationLink(template: string, stops: GisPoint[]): string {
   if (!template || !template.includes('{points}') || stops.length === 0) return '';
+  if (!template.startsWith('https://') || !isSafeLink(template.replaceAll('{points}', '0,0'))) return '';
   const points = stops.map((s) => `${s.lat},${s.lon}`).join('/');
   return template.replace('{points}', points);
 }

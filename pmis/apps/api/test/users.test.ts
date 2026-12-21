@@ -291,6 +291,11 @@ describe('GET /users and GET /users/{id}', () => {
     expect((await api.call('get', '/users?limit=201')).status).toBe(422);
     expect((await api.call('get', '/users?cursor=@@@')).status).toBe(400);
     expect((await api.call('get', `/users?q=${encodeURIComponent('%')}`)).body.page.total).toBe(0); // % is literal, not a wildcard
+    // `search` is an accepted alias of `q`: the same filter, never ignored;
+    // both together with different values is refused, not silently merged.
+    const bySearch = await api.call('get', `/users?search=${tag}&limit=200`);
+    expect(bySearch.body.page.total).toBe(all.body.page.total);
+    expect((await api.call('get', `/users?q=${tag}&search=other-${tag}`)).status).toBe(422);
   });
 
   it('is module_forbidden without view on admin.users and works with the grant', async () => {

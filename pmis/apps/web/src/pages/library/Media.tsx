@@ -192,7 +192,7 @@ export function LibraryMedia() {
     if (job.status === 'done' && job.result) { handled.current = jobId; void downloadFile(job.result.download_path).then(() => { toast(t('media.export_ready')); if (sp.has('export')) { const n = new URLSearchParams(sp); n.delete('export'); setSp(n, { replace: true }); } }).catch(() => toast(t('errors.generic'), 'err')); }
     else if (job.status === 'failed') { handled.current = jobId; toast(t('media.export_failed'), 'err'); }
     // the download starts once per finished job
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- poll/refresh keyed by job status and id; the refetch callback must not retrigger it
   }, [job?.status, jobId]);
   const gridCls = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6';
   const body: ReactNode = mode === 'list'

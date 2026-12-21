@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Header, Headers, Param, Put, Query, Res } from "@nestjs/common";
+import { ExternalCall } from '../common/decorators';
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -15,12 +16,14 @@ export class MapsGoogleController {
     return this.svc.status(auth);
   }
 
+  @ExternalCall()
   @Get("maps/google/geocode")
   @Header("Cache-Control", "no-store")
   geocode(@Auth() auth: AuthContext, @Query() query: unknown) {
     return this.svc.geocode(auth, query);
   }
 
+  @ExternalCall()
   @Get("maps/google/tiles/:layer/:z/:x/:y")
   async tile(@Auth() auth: AuthContext, @Param() params: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.tile(auth, params);

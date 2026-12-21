@@ -1,6 +1,6 @@
 # Workflow Studio: plan and progress (owner request 2026-11-22)
 
-Status (checked against main 2026-12-04): built, code found: `/workflow/versions/{v}` and `/workflow/site-migrations` routes, `apps/web/src/pages/settings/studio/`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Owner request: one screen in Settings to see the whole workflow and edit it directly, simply and professionally: every milestone, gate, task, Site Master column and dropdown, plus adding new ones with their place, values, inputs and relations. Approved design: 4 artboards: task selected, gate selected, review and publish, add new).
 

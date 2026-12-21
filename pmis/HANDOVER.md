@@ -195,7 +195,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
   createdb pmis_dev
   for d in apps/api/prisma/migrations/0*/; do psql -v ON_ERROR_STOP=1 pmis_dev -f "$d/migration.sql"; done
   ```
-  Or run `npx prisma migrate deploy` from `apps/api`.
+  Or run `npx --no-install prisma migrate deploy` from `apps/api`.
 - **Prototype:**
   ```
   cd design/src
