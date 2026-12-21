@@ -31,6 +31,17 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/steering-committee/submissions/:id/connect-meeting/minutes-capture'],
   ['post', '/steering-committee/submissions/:id/effects/retry'],
   ['post', '/steering-committee/tick'],
+  // Committee policy link report + multi-project layer (migration 10602, #3980 over #4050).
+  ['get', '/reports/committee-policy'],
+  ['patch', '/reports/committee-policy/:key'],
+  ['get', '/projects/:projectId/register-links'],
+  ['post', '/projects/:projectId/register-links'],
+  ['delete', '/projects/:projectId/register-links/:linkId'],
+  ['get', '/registers/:key/records/:id/projects'],
+  ['get', '/settings/committee-policy-links'],
+  ['put', '/settings/committee-policy-links'],
+  ['get', '/settings/project-register-links'],
+  ['put', '/settings/project-register-links'],
   ['get', '/settings/engines-hub/surface'], // ENG-27 engines hub (12085)
   ['get', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
   ['put', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
@@ -1454,6 +1465,16 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/settings/sso'],
   ['post', '/settings/sso/test-connection'],
   ['get', '/settings/sso/public'],
+  ['get', '/settings/sso/identity'],
+  ['get', '/settings/m365-sso'],
+  ['put', '/settings/m365-sso'],
+  ['get', '/settings/integrations/saml'],
+  ['put', '/settings/integrations/saml/sp'],
+  ['put', '/settings/integrations/saml/idps/:id'],
+  ['delete', '/settings/integrations/saml/idps/:id'],
+  ['get', '/auth/saml/providers'],
+  ['put', '/settings/sso/users/:user_id/link'],
+  ['get', '/settings/sso/users/:user_id/link'],
   // Contract 0.15.595 (migration 0666; apps/api: capacity): resource capacity planning (settings and the weekly plan).
   ['get', '/settings/capacity-plan'],
   ['put', '/settings/capacity-plan'],

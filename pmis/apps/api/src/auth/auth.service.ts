@@ -214,9 +214,17 @@ export class AuthService {
     if (ok) {
       const paused = await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, { ...ctx, userId: row.user_id });
-        const b = await tx.$queryRaw<{ b: boolean; t: string }[]>`SELECT signin_block_refused() AS b, client_trial_enforcement(${row.user_id}::uuid) AS t`;
-        return b[0]?.b === true ? 'paused' : b[0]?.t === 'block_signin' ? 'trial' : '';
+        const b = await tx.$queryRaw<{ b: boolean; t: string; e: boolean }[]>`SELECT signin_block_refused() AS b, client_trial_enforcement(${row.user_id}::uuid) AS t, sso_local_blocked(${row.user_id}::uuid) AS e`;
+        return b[0]?.e === true ? 'sso_enforced' : b[0]?.b === true ? 'paused' : b[0]?.t === 'block_signin' ? 'trial' : '';
       });
+      if (paused === 'sso_enforced') {
+        // Enforce SSO (9633): a linked account must use single sign-on. Checked only after the
+        // password passed and answered with the same 401 as a wrong password, so nothing leaks.
+        await failed();
+        await this.syslog.write('warn', 'local_sign_in_sso_enforced', { identifier_hmac: masked, ip }, row.user_id, requestId);
+        await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'sso_enforced' } });
+        throw problems.invalidCredentials();
+      }
       if (paused) {
         const trial = paused === 'trial';
         await this.syslog.write('warn', trial ? 'local_sign_in_trial_expired' : 'local_sign_in_paused', { identifier_hmac: masked, ip }, row.user_id, requestId);

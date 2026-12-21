@@ -4,6 +4,7 @@ info:
   version: 0.15.12417
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - SSO identity completion (2026-12-21, migration 9633, mirror `db/sql/9633_sso_identity_completion.sql`, carrier #4058): SSO identity completion, the seven unique items of the competing carriers #853/#3600 transferred into the one SSO stack. Multiple SAML IdPs (`saml_idps`, `GET /settings/integrations/saml`, `PUT /settings/integrations/saml/sp`, `PUT`/`DELETE /settings/integrations/saml/idps/{id}`, public `GET /auth/saml/providers` and `GET /auth/saml/login/{id}`, ACS picks the IdP by issuer), Enforce SSO (global and per-IdP; local password sign-in answers the same 401), admin-consent identity linking (`PUT`/`GET /settings/sso/users/{user_id}/link`, one-time allowance, soft-deleted accounts never link), the Identity page aggregate (`GET /settings/sso/identity`: Microsoft 365 preset, OIDC, SAML SP + IdPs, SCIM status), the Microsoft 365 preset door (`GET`/`PUT /settings/m365-sso`, merged into the SSO settings, guarded key), the integration doors gate (esign/sync) and the email_in_drafts RLS policy. SSO settings gain `enforce_sso`, `link_consent_required` (default on) and `scim_enabled`; the public read gains `saml_providers` and `enforce_sso`; OIDC login accepts `login_hint`. Additive, every carrier still off by default.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
     - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
@@ -16,6 +17,8 @@ info:
     - 0.15.9490 (2026-12-19, migration 9490, mirror `db/sql/9490_pmo_unification_attendance.sql`): PMO register unification for attendance and timesheets (decision 397, item 23). One central PMO-owned register, two perspectives: new `GET /admin/attendance/register` (`perspective=pmo` all the caller is allowed, or `perspective=project&project_id=` only that project's records; rows, search, totals and timesheets from the same filtered set) and `POST /admin/attendance/linkage` (admin.settings; all-or-none project/plan/request/responsible/due linkage, fake or mismatched references refused, audited). Restrictive project-isolation RLS on both tables; no second register, no per-project copy, no new permission key.
     - 0.15.12413 (2026-12-19, PMO cycle dashboard): one PMO dashboard with a tab per hub on `GET /pmo/dashboards/hubs` (`PmoHubDashboard`, migration 12413): Financial Hub, Car Dispatcher Hub and requests/assignment letters, every card a live reading of the funding tables and the car_dispatcher/financial_advances registers, each card linking to its filtered list. No hand-written numbers; advance amounts follow the register visibility rule.
     - 0.15.0884 (2026-12-19): site health score detail and weights (migration 0884, mirrors `db/sql/0884_site_health_score.sql` and `db/sql/884_site_health_score.sql`). Additive. `GET /dashboard/site-health/{site_id}` (`getSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): the four factors behind one site's score (tasks on time, documents, open snags, delay periods), coloured by the existing `dashboard.health_bands`. `GET`/`PUT /settings/dashboard/site-health-weights` (`getSiteHealthWeights`, `setSiteHealthWeights`, `admin.settings` edit, reason, If-Match, audited `site_health_weights_update`): the setting `dashboard.site_health_weights` (default 40, 20, 25, 15). The dashboard list colour stays the thresholds store of 0.15.9999; this score is the named second reading. No new table.
+    - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
+    - 0.15.10602 (2026-12-19, migration 10602, #3980 reconciled over #4050): committee policy link report `GET /reports/committee-policy` (the 11 policies of #3321 as data with carrier, evidence, carrier state and owning records path; downstream reader of the one steering decision reference `steering_decisions.decision_ref`, latest 20 gated by `show_steering_link`, referral only to `/steering-committee`, no second committee/quorum/vote) and `PATCH /reports/committee-policy/{key}` (settings-edit, reason, step-up, If-Match version, audited, change notifies System Admins); multi-project layer `GET`/`POST /projects/{projectId}/register-links`, `DELETE /projects/{projectId}/register-links/{linkId}` and reverse `GET /registers/{key}/records/{id}/projects` (project identity `projects.id`, code display only, register module right plus project membership, foreign-project record refused, duplicate refused); settings `GET`/`PUT /settings/committee-policy-links` and `GET`/`PUT /settings/project-register-links` (System Admin, If-Match, reason, audited; `show_on_mobile` default true on both).
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.9632 (2026-12-12): SSO carriers (migration 9632, mirror `db/sql/9632_sso_oidc_saml_scim.sql`). Additive, every carrier off by default. `GET`/`PUT /settings/sso` and `POST /settings/sso/test-connection` (OIDC, SAML 2.0, LDAP, SCIM status; secrets write-only), the SAML sign-in `GET /auth/sso/saml/login` + `GET /auth/sso/saml/metadata` + `POST /auth/sso/saml/acs` (SP-initiated, signed assertions required by default, IdP metadata URL/XML import, attribute/group mapping, SAML JIT), and the LDAP sign-in `POST /auth/sso/ldap/login`: search + bind or direct bind per the stored settings, attribute mapping (username, email, display name), the same identity link / JIT provisioning and proof-checked session as the OIDC callback, optional directory-group mapping to local groups of the same name, the local sign-in rate limits, and an audit row per attempt. Off or incompletely configured answers 403 before any network call; a wrong password, an unknown user and an unlinked account answer the same 401. Card 17 (2026-12-19): password policy (min/max length, required character classes), account lockout (attempts, minutes; 0 attempts = off) and invitation activation join Settings > Security > Limits with the previous numbers as defaults, enforced on every password door and in `auth_local_result`; allowed invitation domains (empty = every domain) behind `GET`/`PUT /users/invitations/domains` and `POST /users/invitations/domains/test` (System Admin, reason, step-up, If-Match, audited `invitation_domains_update`), enforced in `inv_create`/`inv_resend`. Additive.
@@ -6657,6 +6660,7 @@ paths:
       security: []
       parameters:
         - {name: redirect_after, in: query, required: false, schema: {type: string}}
+        - {name: login_hint, in: query, required: false, schema: {type: string, maxLength: 254}}
       responses:
         '302': {description: Redirect to Microsoft Entra ID.}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -6872,6 +6876,228 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
 
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/sso/identity:
+    get:
+      tags: [settings]
+      operationId: getSsoIdentity
+      summary: Identity page aggregate - preset, SSO settings, SAML SP + IdPs, SCIM status (migration 9633)
+      description: Settings admin read of the four Identity panels in one answer; secrets are never returned.
+      responses:
+        '200': {description: The Identity panels., content: {application/json: {schema: {type: object, required: [preset, settings, saml, scim], properties: {preset: {type: object}, settings: {type: object}, saml: {type: object}, scim: {type: object}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/sso/users/{user_id}/link:
+    get:
+      tags: [settings]
+      operationId: getSsoLinkState
+      summary: Admin-consent link state of one account (migration 9633)
+      parameters:
+        - {name: user_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Consent flags and current links., content: {application/json: {schema: {type: object, required: [user_id, oidc_link_allowed, saml_link_allowed, ldap_link_allowed, linked], properties: {user_id: {type: string, format: uuid}, email: {type: string}, oidc_link_allowed: {type: boolean}, saml_link_allowed: {type: boolean}, ldap_link_allowed: {type: boolean}, linked: {type: array, items: {type: object}}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [settings]
+      operationId: allowSsoLink
+      summary: Allow or withdraw the one-time consent for an existing account to link to SSO (System Admin, step-up, migration 9633)
+      parameters:
+        - {name: user_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, allow, reason]
+              additionalProperties: false
+              properties:
+                provider: {type: string, enum: [oidc, saml, ldap]}
+                allow: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: The updated consent state., content: {application/json: {schema: {type: object, required: [user_id, provider, link_allowed], properties: {user_id: {type: string, format: uuid}, provider: {type: string}, link_allowed: {type: boolean}, oidc_link_allowed: {type: boolean}, saml_link_allowed: {type: boolean}, ldap_link_allowed: {type: boolean}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /settings/m365-sso:
+    get:
+      tags: [settings]
+      operationId: getM365Sso
+      summary: Microsoft 365 / Entra ID preset (migration 9633)
+      description: The preset subset of the SSO settings - tenant, issuer template and carrier choices.
+      responses:
+        '200': {description: The preset., content: {application/json: {schema: {type: object, required: [config, version, can_edit], properties: {config: {type: object, required: [enabled, tenant_id, issuer_template, oidc_enabled, saml_enabled, scim_enabled, jit_provision, allowed_domains], properties: {enabled: {type: boolean}, tenant_id: {type: string}, issuer_template: {type: string}, oidc_enabled: {type: boolean}, saml_enabled: {type: boolean}, scim_enabled: {type: boolean}, jit_provision: {type: boolean}, allowed_domains: {type: array, items: {type: string}}}}, version: {type: integer}, updated_at: {type: [string, 'null'], format: date-time}, can_edit: {type: boolean}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setM365Sso
+      summary: Change the Microsoft 365 preset (System Admin, reason, step-up, If-Match, migration 9633)
+      description: Merges the preset subset into the full SSO settings; no other setting or sealed secret is touched.
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [config, reason]
+              additionalProperties: false
+              properties:
+                config:
+                  type: object
+                  required: [enabled, tenant_id, issuer_template, oidc_enabled, saml_enabled, scim_enabled, jit_provision, allowed_domains]
+                  additionalProperties: false
+                  properties:
+                    enabled: {type: boolean}
+                    tenant_id: {type: string, maxLength: 253}
+                    issuer_template: {type: string, maxLength: 300}
+                    oidc_enabled: {type: boolean}
+                    saml_enabled: {type: boolean}
+                    scim_enabled: {type: boolean}
+                    jit_provision: {type: boolean}
+                    allowed_domains: {type: array, maxItems: 50, items: {type: string}}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: The saved preset., content: {application/json: {schema: {type: object, required: [config, version, can_edit], properties: {config: {type: object}, version: {type: integer}, can_edit: {type: boolean}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/integrations/saml:
+    get:
+      tags: [settings]
+      operationId: getSamlOverview
+      summary: SAML service provider and identity providers (migration 9633)
+      responses:
+        '200': {description: The SP half and every IdP (certificates never returned)., content: {application/json: {schema: {type: object, required: [sp, items], properties: {sp: {type: object, required: [entity_id, acs_url, enabled, version], properties: {entity_id: {type: string}, acs_url: {type: string}, enabled: {type: boolean}, version: {type: integer}}}, items: {type: array, items: {type: object}}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/saml/sp:
+    put:
+      tags: [settings]
+      operationId: setSamlSp
+      summary: Change the SAML service provider half (settings admin, reason, step-up, If-Match, migration 9633)
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_id, acs_url, enabled, reason]
+              additionalProperties: false
+              properties:
+                entity_id: {type: string, maxLength: 500}
+                acs_url: {type: string, maxLength: 500}
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: The saved SP half., content: {application/json: {schema: {type: object, required: [entity_id, acs_url, enabled, version], properties: {entity_id: {type: string}, acs_url: {type: string}, enabled: {type: boolean}, version: {type: integer}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/integrations/saml/idps/{id}:
+    put:
+      tags: [settings]
+      operationId: saveSamlIdp
+      summary: Create (id = new) or change one SAML identity provider (settings admin, reason, step-up, If-Match, migration 9633)
+      description: Complete per-IdP settings; the certificate is write-only, metadata XML/URL import fills entity, URLs and certificate.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label, entity_id, sso_url, nameid_format, email_attribute, display_name_attribute, groups_attribute, jit_provision, enforce_sso, allowed_domains, enabled, reason]
+              additionalProperties: false
+              properties:
+                label: {type: string, minLength: 1, maxLength: 120}
+                entity_id: {type: string, minLength: 1, maxLength: 500}
+                sso_url: {type: string, maxLength: 500}
+                slo_url: {type: string, maxLength: 500}
+                certificate: {type: string, writeOnly: true}
+                clear_cert: {type: boolean}
+                nameid_format: {type: string}
+                email_attribute: {type: string}
+                display_name_attribute: {type: string}
+                groups_attribute: {type: string}
+                group_sync_enabled: {type: boolean}
+                group_mapping: {type: array, maxItems: 100, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
+                jit_provision: {type: boolean}
+                jit_require_allowed_domain: {type: boolean}
+                enforce_sso: {type: boolean}
+                allowed_domains: {type: array, maxItems: 20, items: {type: string}}
+                enabled: {type: boolean}
+                require_signed_assertions: {type: boolean}
+                clock_skew_seconds: {type: integer, minimum: 0, maximum: 900}
+                metadata_url: {type: string, maxLength: 500}
+                metadata_xml: {type: string, maxLength: 200000}
+                import_from_metadata_url: {type: boolean}
+                button_text_en: {type: string, maxLength: 100}
+                button_text_ar: {type: string, maxLength: 100}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: The saved identity provider., content: {application/json: {schema: {type: object, required: [id, label, entity_id, enabled, version, linked_users], properties: {id: {type: string, format: uuid}, label: {type: string}, entity_id: {type: string}, sso_url: {type: string}, slo_url: {type: string}, cert_set: {type: boolean}, enabled: {type: boolean}, enforce_sso: {type: boolean}, jit_provision: {type: boolean}, allowed_domains: {type: array, items: {type: string}}, version: {type: integer}, linked_users: {type: integer}, login_url: {type: string}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    delete:
+      tags: [settings]
+      operationId: deleteSamlIdp
+      summary: Delete one SAML identity provider (refused while accounts link to it, migration 9633)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, required: [id, deleted], properties: {id: {type: string, format: uuid}, deleted: {type: boolean}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /auth/saml/providers:
+    get:
+      tags: [auth]
+      operationId: samlProviders
+      summary: Enabled SAML identity providers for the sign-in page (public, migration 9633)
+      security: []
+      responses:
+        '200': {description: Enabled providers, label and login address only., content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, required: [id, label, login_url], properties: {id: {type: string, format: uuid}, label: {type: string}, button_text_en: {type: string}, button_text_ar: {type: string}, login_url: {type: string}}}}}}}}}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/saml/login/{id}:
+    get:
+      tags: [auth]
+      operationId: samlLoginIdp
+      summary: Start SAML sign-in at one identity provider (public, migration 9633)
+      description: Redirects (302) to that IdP with a deflated AuthnRequest; the ACS picks the IdP by issuer.
+      security: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: redirect_after, in: query, required: false, schema: {type: string}}
+      responses:
+        '302': {description: Redirect to the identity provider.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   # ------------------------------------------------------------------ auth
   /ask:
     post:
@@ -65888,6 +66114,178 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /reports/committee-policy:
+    get:
+      tags: [reports]
+      operationId: getCommitteePolicyReport
+      summary: Committee policy link report (0.15.10602)
+      description: 'The 11 policies of #3321 as data, each with its carrier, evidence, carrier state (on_main / open_pr / excluded) and owning records path, plus summary counts and the report settings. Downstream reader of the one steering decision reference: steering_decisions carries the latest 20 steering_decisions.decision_ref values (gated by show_steering_link) with a referral route into /steering-committee; no second committee, quorum or vote is created. Needs reports view.'
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/committee-policy/{key}:
+    patch:
+      tags: [reports]
+      operationId: patchCommitteePolicyLink
+      summary: Move one policy through the review workflow (0.15.10602)
+      description: 'Settings-edit right, reason, step-up and the report version (If-Match semantics in the body version); current / needs_review / superseded, audited as committee_policy_link_update, and a change notifies the System Admins when notify_on_change is on. The answer is the refreshed report.'
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{0,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [review_status, note, version, reason]
+              properties: {review_status: {type: string, enum: [current, needs_review, superseded]}, note: {type: string, minLength: 1, maxLength: 500}, version: {type: integer, minimum: 0}, reason: {type: string, minLength: 1, maxLength: 500}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /projects/{projectId}/register-links:
+    get:
+      tags: [projects]
+      operationId: getProjectRegisterLinks
+      summary: Register records linked to one project (0.15.10602)
+      description: 'Multi-project layer: links bind one current register record entity to the project identity (projects.id; the code is display only). Only registers the caller may view are listed, and only for a project member or System Admin, so a link never widens visibility.'
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [projects]
+      operationId: postProjectRegisterLink
+      summary: Link one current register record to the project (0.15.10602)
+      description: 'Register-module edit plus project membership (or System Admin), reason, step-up, audited as project_register_link_add; a duplicate, a non-current or unknown record, an unknown project, and a record whose site belongs to another project are refused. Adding notifies the System Admins when notify_on_link is on. The answer is the refreshed link list.'
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [register_key, record_id, reason]
+              properties: {register_key: {type: string, pattern: '^[a-z][a-z0-9_]{0,63}$'}, record_id: {type: string, format: uuid}, note: {type: string, maxLength: 500}, reason: {type: string, minLength: 1, maxLength: 500}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /projects/{projectId}/register-links/{linkId}:
+    delete:
+      tags: [projects]
+      operationId: deleteProjectRegisterLink
+      summary: Unlink one record from the project (0.15.10602)
+      description: 'Register-module edit plus project membership (or System Admin), reason, step-up, audited as project_register_link_remove. The link must belong to the project in the path; a link of another project answers 404. The answer is the refreshed link list.'
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: linkId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties: {reason: {type: string, minLength: 1, maxLength: 500}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{key}/records/{id}/projects:
+    get:
+      tags: [registers]
+      operationId: getRecordProjects
+      summary: Projects one register record is linked to (0.15.10602)
+      description: 'Reverse view shown on the register record page. The door is the register module view right; only projects the caller is a member of (or System Admin) are listed.'
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{0,63}$'}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/committee-policy-links:
+    get:
+      tags: [settings]
+      operationId: getCommitteePolicyLinkSettings
+      summary: Committee policy link report settings (0.15.10602)
+      description: 'Setting committee.policy_links (enabled, review_cadence_days default 30, notify_on_change, show_on_mobile, show_steering_link), with its version as ETag.'
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putCommitteePolicyLinkSettings
+      summary: Save committee policy link report settings (0.15.10602)
+      description: 'System Admin only in the database door, If-Match version, reason, audited. review_cadence_days 1-365.'
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [enabled, review_cadence_days, notify_on_change, show_on_mobile, reason]
+              properties: {enabled: {type: boolean}, review_cadence_days: {type: integer, minimum: 1, maximum: 365}, notify_on_change: {type: boolean}, show_on_mobile: {type: boolean}, show_steering_link: {type: boolean}, reason: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/project-register-links:
+    get:
+      tags: [settings]
+      operationId: getProjectRegisterLinkSettings
+      summary: Multi-project layer settings (0.15.10602)
+      description: 'Setting projects.register_links (enabled, show_on_mobile, notify_on_link), with its version as ETag.'
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putProjectRegisterLinkSettings
+      summary: Save multi-project layer settings (0.15.10602)
+      description: 'System Admin only in the database door, If-Match version, reason, audited. While enabled is false, link writes are refused.'
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [enabled, show_on_mobile, notify_on_link, reason]
+              properties: {enabled: {type: boolean}, show_on_mobile: {type: boolean}, notify_on_link: {type: boolean}, reason: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:

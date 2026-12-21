@@ -12,9 +12,12 @@ import { describe, expect, it } from 'vitest';
  * repair), #3539 (settings/sso door) and #3895 (SCIM test/verify).
  * This guard fails if a second implementation reappears in the tree, if a
  * door disappears, if a provider loses its settings/test door, or if the
- * hand-rolled protocol code the libraries replaced creeps back. Closing
- * the competing carriers still needs line-by-line duplication proof; this
- * test is the in-tree half of that proof.
+ * hand-rolled protocol code the libraries replaced creeps back. The seven
+ * unique items of #853/#3600 (multiple SAML IdPs, Enforce SSO, admin-consent
+ * linking, Identity page, Microsoft 365 preset, integration doors gate,
+ * email_in_drafts policy) were transferred into this stack by migration
+ * 9633, so those carriers close as fully contained; this test is the
+ * in-tree half of that proof.
  */
 const src = join(__dirname, '..', 'src');
 const read = (rel: string) => readFileSync(join(src, rel), 'utf8');
@@ -35,7 +38,12 @@ describe('single SSO stack (item 23)', () => {
     for (const door of ["@Get('public')", "@Get()", "@Put()", "@Delete()",
       "@Post('test-connection')", "@Get('oidc/login')", "@Get('oidc/callback')",
       "@Get('oidc/logout')", "@Get('saml/login')", "@Post('saml/acs')",
-      "@Get('saml/metadata')", "@Post('saml/slo')", "@Post('ldap/login')"]) {
+      "@Get('saml/metadata')", "@Post('saml/slo')", "@Post('ldap/login')",
+      // Identity completion (9633): preset, multiple IdPs, consent linking, Identity page.
+      "@Controller('settings/m365-sso')", "@Controller('settings/integrations/saml')",
+      "@Controller('auth/saml')", "@Get('identity')", "@Put('users/:user_id/link')",
+      "@Get('users/:user_id/link')", "@Put('sp')", "@Put('idps/:id')", "@Delete('idps/:id')",
+      "@Get('providers')", "@Get('login/:id')"]) {
       expect(c, door).toContain(door);
     }
   });
@@ -44,7 +52,8 @@ describe('single SSO stack (item 23)', () => {
     const s = read('sso/sso.service.ts');
     for (const key of ['tenant_id', 'oidc_enabled', 'oidc_client_id', 'oidc_issuer_url',
       'saml_enabled', 'saml_idp_sso_url', 'saml_idp_metadata_url', 'saml_group_mapping',
-      'ldap_enabled', 'ldap_url', 'jit_provision', 'allowed_domains']) {
+      'ldap_enabled', 'ldap_url', 'jit_provision', 'allowed_domains',
+      'enforce_sso', 'link_consent_required', 'scim_enabled']) {
       expect(s, key).toContain(key);
     }
     // SCIM stays the one ext-integrations kind; the SSO test door verifies it.

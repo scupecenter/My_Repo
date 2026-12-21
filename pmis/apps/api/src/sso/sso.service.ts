@@ -109,6 +109,10 @@ const putBody = z.object({
   ldap_direct_bind_dn: z.string().trim().max(500).optional(),
   ldap_group_sync_enabled: z.boolean().optional(),
   ldap_group_name_attribute: z.string().trim().max(100).optional(),
+  // Identity completion (9633): enforce SSO, admin-consent linking, Microsoft 365 preset SCIM choice
+  enforce_sso: z.boolean().optional(),
+  link_consent_required: z.boolean().optional(),
+  scim_enabled: z.boolean().optional(),
   reason,
 }).strict();
 
@@ -172,6 +176,9 @@ export interface SsoStored {
   ldap_direct_bind_dn: string;
   ldap_group_sync_enabled: boolean;
   ldap_group_name_attribute: string;
+  enforce_sso: boolean;
+  link_consent_required: boolean;
+  scim_enabled: boolean;
 }
 
 export interface SsoSettingsDto extends Record<string, unknown> {
@@ -393,6 +400,9 @@ export class SsoService {
     const cfg = await this.settingsForJob('sso_verify');
     const on = cfg.enabled === true;
     const samlOn = on && cfg.saml_enabled === true;
+    const providers = samlOn
+      ? ((await this.doorJob(Prisma.sql`SELECT saml_idps_public_json() AS r`, 'sso_verify')) as Json).items ?? []
+      : [];
     // Only what the sign-in page renders for a carrier that is actually on: a carrier that is
     // off names nothing here (no availability flag, no button text, no login URL).
     return {
@@ -404,6 +414,8 @@ export class SsoService {
       saml_button_text_ar: samlOn ? (cfg.saml_button_text_ar || 'تسجيل الدخول عبر SAML') : null,
       oidc_login_url: on && cfg.oidc_enabled === true ? '/api/v1/auth/sso/oidc/login' : null,
       ldap_login_url: on && cfg.ldap_enabled === true ? '/api/v1/auth/sso/ldap/login' : null,
+      saml_providers: providers,
+      enforce_sso: on && cfg.enforce_sso === true,
     };
   }
 
@@ -611,7 +623,7 @@ export class SsoService {
 
   // ---- OIDC (Microsoft Entra ID) ----
   /** GET /auth/sso/oidc/login: builds the Entra authorization URL (PKCE, state + nonce in a 10-minute server row). */
-  async oidcLogin(ip: string | null, redirectAfter: string): Promise<{ url: string; state: string }> {
+  async oidcLogin(ip: string | null, redirectAfter: string, loginHint?: string): Promise<{ url: string; state: string }> {
     const wait = await this.limiter.hit(`sso:oidc:ip:${ip ?? 'unknown'}`, SSO_PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
     const cfg = await this.settingsForJob('sso_login');
@@ -634,13 +646,16 @@ export class SsoService {
       Prisma.sql`SELECT sso_state_create(${sha256Hex(state)}::text, ${'oidc'}::text, ${nonce}::text, ${verifier}::text, ${redirectAfter}::text)`,
       'sso_login',
     );
+    const hint = (loginHint ?? '').trim().slice(0, 254);
+    const url = buildOidcAuthorizationUrl(discovery, {
+      clientId: cfg.oidc_client_id,
+      redirectUri: `${this.appBaseUrl()}/api/v1/auth/sso/oidc/callback`,
+      scope: cfg.oidc_scopes || 'openid profile email', state, nonce,
+      codeChallenge: challenge,
+    });
     return {
-      url: buildOidcAuthorizationUrl(discovery, {
-        clientId: cfg.oidc_client_id,
-        redirectUri: `${this.appBaseUrl()}/api/v1/auth/sso/oidc/callback`,
-        scope: cfg.oidc_scopes || 'openid profile email', state, nonce,
-        codeChallenge: challenge,
-      }),
+      url: hint && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(hint)
+        ? `${url}${url.includes('?') ? '&' : '?'}login_hint=${encodeURIComponent(hint)}` : url,
       state,
     };
   }
@@ -934,14 +949,27 @@ export class SsoService {
   }
 
   /** GET /auth/sso/saml/login: starts SP-initiated sign-in; the AuthnRequest id is the single-use state (10 minutes, cookie-bound). */
-  async samlLogin(ip: string | null, redirectAfter: string): Promise<{ url: string; state: string }> {
+  async samlLogin(ip: string | null, redirectAfter: string, idpId?: string): Promise<{ url: string; state: string }> {
     const wait = await this.limiter.hit(`sso:saml:ip:${ip ?? 'unknown'}`, SSO_PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
     const cfg = await this.settingsForJob('sso_login');
     if (!cfg.enabled || !cfg.saml_enabled) {
       throw problems.forbidden('action_forbidden', 'SAML sign-in is off. A System Admin turns it on in Settings first.');
     }
-    if (!this.samlReady(cfg)) {
+    let idpSsoUrl = cfg.saml_idp_sso_url;
+    let nameIdFormat = cfg.saml_nameid_format || 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress';
+    if (idpId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idpId)) {
+        throw problems.notFound('SAML identity provider');
+      }
+      const idp = await this.doorJob(
+        Prisma.sql`SELECT saml_idp_for_login(${idpId}::uuid) AS r`, 'sso_login') as Json;
+      if (!idp || typeof idp.sso_url !== 'string' || !idp.sso_url || !idp.cert_enc) {
+        throw new ProblemException(500, 'internal_error', { detail: 'SAML sign-in is not fully configured.' });
+      }
+      idpSsoUrl = idp.sso_url;
+      if (typeof idp.nameid_format === 'string' && idp.nameid_format) nameIdFormat = idp.nameid_format;
+    } else if (!this.samlReady(cfg)) {
       throw new ProblemException(500, 'internal_error', { detail: 'SAML sign-in is not fully configured.' });
     }
     const requestId = newSamlRequestId();
@@ -952,9 +980,9 @@ export class SsoService {
     return {
       state: requestId,
       url: await buildAuthnRedirectUrl({
-        idpSsoUrl: cfg.saml_idp_sso_url, requestId, spEntityId: this.samlEntityId(cfg),
+        idpSsoUrl, requestId, spEntityId: this.samlEntityId(cfg),
         acsUrl: this.samlAcsUrl(cfg),
-        nameIdFormat: cfg.saml_nameid_format || 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
+        nameIdFormat,
         relayState: redirectAfter,
       }),
     };
@@ -983,19 +1011,32 @@ export class SsoService {
     };
     const cfg = await this.settingsForJob('sso_callback');
     if (!cfg.enabled || !cfg.saml_enabled) return fail('sso_off');
-    if (!this.samlReady(cfg)) return fail('token_failed');
     const encoded = typeof body.SAMLResponse === 'string' ? body.SAMLResponse : '';
     if (!encoded || encoded.length > 512_000) { await auditFailure('missing_response', ip ?? 'unknown'); return fail('token_failed'); }
     const xml = Buffer.from(encoded, 'base64').toString('utf8');
-    const certPem = this.secret(cfg.saml_idp_cert_enc, 'sso:saml');
+    // Multiple IdPs (9633): the envelope issuer selects the configured IdP; the single-IdP settings
+    // of 9632 stay the default when the issuer matches them (or no IdP row matches).
+    const issuer = (xml.match(/<(?:[A-Za-z0-9_-]+:)?Issuer[^>]*>([^<]+)</)?.[1] ?? '').trim();
+    let idp: Json | null = null;
+    if (issuer && issuer !== cfg.saml_idp_entity_id) {
+      const found = await this.doorJob(
+        Prisma.sql`SELECT saml_idp_for_issuer(${issuer}::text) AS r`, 'sso_callback') as Json;
+      if (found && typeof found.id === 'string') idp = found;
+    }
+    if (!idp && !this.samlReady(cfg)) return fail('token_failed');
+    const certPem = this.secret(
+      (idp?.cert_enc as string | null | undefined) ?? cfg.saml_idp_cert_enc, 'sso:saml');
     if (!certPem) return fail('token_failed');
+    const expectedIssuer = (idp?.entity_id as string | undefined) ?? cfg.saml_idp_entity_id;
     let assertion;
     try {
       assertion = await verifySamlResponse({
-        xml, expectedIssuer: cfg.saml_idp_entity_id, expectedAudience: this.samlEntityId(cfg),
+        xml, expectedIssuer, expectedAudience: this.samlEntityId(cfg),
         acsUrl: this.samlAcsUrl(cfg), certificatePem: certPem,
-        requireSignedAssertion: cfg.saml_require_signed_assertions !== false,
-        clockSkewMs: (cfg.saml_clock_skew_seconds ?? 300) * 1000,
+        requireSignedAssertion: idp
+          ? idp.require_signed_assertions !== false
+          : cfg.saml_require_signed_assertions !== false,
+        clockSkewMs: ((idp?.clock_skew_seconds as number | undefined) ?? cfg.saml_clock_skew_seconds ?? 300) * 1000,
       });
     } catch (e) {
       await auditFailure(e instanceof Error ? e.message.slice(0, 200) : 'invalid_response', ip ?? 'unknown');
@@ -1021,9 +1062,11 @@ export class SsoService {
       return fail('token_failed');
     }
     const attr = (name: string): string => (assertion.attributes[name] ?? '').trim();
-    const email = (attr(cfg.saml_email_attribute || 'email')
+    const emailAttr = (idp?.email_attribute as string | undefined) || cfg.saml_email_attribute || 'email';
+    const nameAttr = (idp?.display_name_attribute as string | undefined) || cfg.saml_display_name_attribute || 'displayName';
+    const email = (attr(emailAttr)
       || (assertion.nameId.includes('@') ? assertion.nameId : '')).toLowerCase();
-    const displayName = attr(cfg.saml_display_name_attribute || 'displayName') || email.split('@')[0] || assertion.nameId;
+    const displayName = attr(nameAttr) || email.split('@')[0] || assertion.nameId;
     const emailParts = email.split('@');
       const emailDomain = emailParts.length === 2 ? emailParts[1]! : '';
       const emailOk = emailParts.length === 2 && emailParts[0]!.length > 0 && !/\s/.test(email)
@@ -1032,17 +1075,20 @@ export class SsoService {
       await auditFailure('no_email', assertion.nameId);
       return fail('not_linked');
     }
-    const domains = (cfg.allowed_domains ?? []) as string[];
+    const domains = ((idp?.allowed_domains as string[] | undefined) ?? cfg.allowed_domains ?? []) as string[];
     const domainOk = domains.length === 0 || domains.includes(email.split('@')[1] ?? '');
-    if (!domainOk && cfg.saml_jit_require_allowed_domain !== false) {
+    const requireDomain = idp ? idp.jit_require_allowed_domain !== false
+      : cfg.saml_jit_require_allowed_domain !== false;
+    if (!domainOk && requireDomain) {
       await auditFailure('domain_refused', assertion.nameId);
       return fail('domain_refused');
     }
-    const jit = cfg.saml_jit_enabled === true || cfg.jit_provision === true;
+    const jit = idp ? idp.jit_provision === true
+      : cfg.saml_jit_enabled === true || cfg.jit_provision === true;
     let linked: Json;
     try {
       linked = await this.doorJob(
-        Prisma.sql`SELECT sso_identity_provision(${'saml'}::text, ${assertion.nameId}::text, ${email}::text, ${displayName}::text, ${jit && domainOk}::boolean) AS r`,
+        Prisma.sql`SELECT sso_identity_provision_idp(${'saml'}::text, ${assertion.nameId}::text, ${email}::text, ${displayName}::text, ${jit && domainOk}::boolean, ${(idp?.id as string | undefined) ?? null}::uuid) AS r`,
         'sso_callback',
       );
     } catch (e) {
@@ -1055,10 +1101,13 @@ export class SsoService {
     }
     if (linked.status === 'disabled') { await auditFailure('account_disabled', assertion.nameId); return fail('account_disabled'); }
     const userId = linked.user_id;
-    if (cfg.saml_group_sync_enabled === true) {
+    const groupSync = idp ? idp.group_sync_enabled === true : cfg.saml_group_sync_enabled === true;
+    if (groupSync) {
+      const groupsAttr = (idp?.groups_attribute as string | undefined) || cfg.saml_groups_attribute || 'groups';
+      const mapping = (idp?.group_mapping as SamlGroupMapping[] | undefined) ?? cfg.saml_group_mapping;
       const groups = mapSamlGroups(
-        assertion.attributesAll[cfg.saml_groups_attribute || 'groups'] ?? [],
-        Array.isArray(cfg.saml_group_mapping) ? cfg.saml_group_mapping : []);
+        assertion.attributesAll[groupsAttr] ?? [],
+        Array.isArray(mapping) ? mapping : []);
       try {
         await this.doorJob(
           Prisma.sql`SELECT sso_saml_groups_sync(${userId}::uuid, ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(groups)}::jsonb))) AS r`,
@@ -1214,6 +1263,163 @@ export class SsoService {
         + '<noscript><button type="submit">Continue</button></noscript></form>'
         + '<script>document.forms[0].submit()</script>',
     };
+  }
+
+  // ---- Identity completion (9633): preset, multiple SAML IdPs, consent linking, Identity page ----
+
+  /** GET /settings/sso/identity: the four Identity panels in one read (preset, OIDC/SAML settings, SP + IdPs, SCIM). */
+  async identityState(): Promise<Json> {
+    await this.access.requireAdmin('settings', 'view');
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT sso_identity_state() AS r`);
+    return { ...(rows[0]?.r ?? {}), redirect_uris: this.redirectUris() };
+  }
+
+  /** GET /settings/m365-sso: the Microsoft 365 / Entra ID preset (record of tenant + carrier choices). */
+  async m365Get(): Promise<Json> {
+    await this.access.requireAdmin('settings', 'view');
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT m365_sso_state() AS r`);
+    return rows[0]?.r ?? {};
+  }
+
+  /** PUT /settings/m365-sso: System Admin, reason, step-up, If-Match; merges into the full SSO settings. */
+  async m365Set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(z.object({
+      config: z.object({
+        enabled: z.boolean(), tenant_id: tenantId, issuer_template: z.string().trim().max(300),
+        oidc_enabled: z.boolean(), saml_enabled: z.boolean(), scim_enabled: z.boolean(),
+        jit_provision: z.boolean(), allowed_domains: z.array(domain).max(50),
+      }).strict(),
+      reason,
+    }).strict(), raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(
+      Prisma.sql`SELECT admin_set_m365_sso(${JSON.stringify(b.config)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+    return rows[0]?.r ?? {};
+  }
+
+  /** GET /settings/integrations/saml: the SP half plus every configured IdP (certificate never returned). */
+  async samlOverview(): Promise<Json> {
+    await this.access.requireAdmin('settings', 'view');
+    const sp = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT saml_sp_json() AS r`);
+    const items = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT saml_idps_json() AS r`);
+    return { sp: sp[0]?.r ?? {}, items: (items[0]?.r ?? {}).items ?? [] };
+  }
+
+  /** PUT /settings/integrations/saml/sp: SP entity id, ACS URL and the SAML switch. */
+  async samlSpSet(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(z.object({
+      entity_id: z.string().trim().max(500), acs_url: httpsUrl, enabled: z.boolean(), reason,
+    }).strict(), raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(
+      Prisma.sql`SELECT admin_set_saml_sp(${b.entity_id}::text, ${b.acs_url}::text, ${b.enabled}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
+    return rows[0]?.r ?? {};
+  }
+
+  /** PUT /settings/integrations/saml/idps/:id ('new' creates): one IdP with complete settings. The
+   *  certificate is write-only (sealed here); metadata XML/URL import fills entity, URLs and certificate. */
+  async samlIdpSave(auth: AuthContext, ifMatch: string | undefined, id: string, raw: unknown): Promise<Json> {
+    const b = parse(z.object({
+      label: z.string().trim().min(1).max(120), entity_id: z.string().trim().min(1).max(500),
+      sso_url: httpsUrl, slo_url: httpsUrl.optional(), certificate: z.string().min(100).max(8000).optional(),
+      clear_cert: z.boolean().optional(), nameid_format: nameidFormat,
+      email_attribute: samlAttrName, display_name_attribute: samlAttrName, groups_attribute: samlAttrName,
+      group_sync_enabled: z.boolean().optional(),
+      group_mapping: z.array(z.object({
+        idp_group: z.string().trim().min(1).max(200), local_group: z.string().trim().min(1).max(200),
+      }).strict()).max(100).optional(),
+      jit_provision: z.boolean(), jit_require_allowed_domain: z.boolean().optional(),
+      enforce_sso: z.boolean(), allowed_domains: z.array(domain).max(20), enabled: z.boolean(),
+      require_signed_assertions: z.boolean().optional(),
+      clock_skew_seconds: z.number().int().min(0).max(900).optional(),
+      metadata_url: httpsUrl.optional(), metadata_xml: z.string().max(200_000).optional(),
+      import_from_metadata_url: z.boolean().optional(),
+      button_text_en: z.string().trim().min(1).max(100).optional(),
+      button_text_ar: z.string().trim().min(1).max(100).optional(),
+      first_name_attribute: samlAttrName.optional(), last_name_attribute: samlAttrName.optional(),
+      reason,
+    }).strict(), raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    const { reason: rsn, certificate, metadata_xml, import_from_metadata_url, first_name_attribute, last_name_attribute, ...rest } = b;
+    void first_name_attribute; void last_name_attribute;
+    const body: Json = { ...rest, slo_url: b.slo_url ?? '', metadata_url: b.metadata_url ?? '' };
+    let xml = metadata_xml;
+    if (import_from_metadata_url === true) {
+      const url = (b.metadata_url ?? '').trim();
+      if (!url) throw new ProblemException(422, 'validation_failed', { detail: 'Enter the IdP metadata URL first, then import from it.' });
+      xml = await fetchIdpMetadata(url);
+    }
+    if (xml !== undefined && xml.trim() !== '') {
+      let meta;
+      try { meta = parseIdpMetadata(xml); } catch {
+        throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata XML cannot be read: an EntityDescriptor with an IDPSSODescriptor, a SingleSignOnService and a signing certificate is needed.' });
+      }
+      body.metadata_xml = xml.trim();
+      body.entity_id = meta.entityId;
+      body.sso_url = meta.ssoUrl;
+      if (meta.sloUrl) body.slo_url = meta.sloUrl;
+      body.cert_enc = encryptSecret(this.encKey(), 'sso:saml', Buffer.from(meta.certificatePem, 'utf8'));
+    } else if (xml !== undefined) {
+      body.metadata_xml = '';
+    }
+    if (certificate !== undefined) {
+      try { new X509Certificate(certificate); } catch {
+        throw new ProblemException(422, 'validation_failed', { detail: 'The IdP signing certificate is not a readable X.509 certificate (PEM).' });
+      }
+      body.cert_enc = encryptSecret(this.encKey(), 'sso:saml', Buffer.from(certificate, 'utf8'));
+    }
+    const idpId = id === 'new' ? null : id;
+    if (idpId !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idpId)) {
+      throw problems.notFound('SAML identity provider');
+    }
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(
+      Prisma.sql`SELECT saml_idp_save(${idpId}::uuid, ${JSON.stringify(body)}::jsonb, ${rsn}::text, ${etag}::int) AS r`);
+    return rows[0]?.r ?? {};
+  }
+
+  /** DELETE /settings/integrations/saml/idps/:id: refused while accounts link to the IdP. */
+  async samlIdpDelete(auth: AuthContext, ifMatch: string | undefined, id: string, raw: unknown): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(
+      Prisma.sql`SELECT saml_idp_delete(${id}::uuid, ${b.reason}::text, ${etag}::int) AS r`);
+    return rows[0]?.r ?? {};
+  }
+
+  /** GET /auth/saml/providers: enabled IdPs for the sign-in page (label + login address only). */
+  async samlProviders(ip: string | null): Promise<Json> {
+    const wait = await this.limiter.hit(`sso:saml:ip:${ip ?? 'unknown'}`, SSO_PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    return this.doorJob(Prisma.sql`SELECT saml_idps_public_json() AS r`, 'sso_verify');
+  }
+
+  /** PUT /settings/sso/users/:user_id/link: a System Admin allows (or withdraws) the one-time consent
+   *  for an existing account to link at its next SSO sign-in. Step-up, reason, audited in the door. */
+  async linkAllow(auth: AuthContext, userId: string, raw: unknown): Promise<Json> {
+    const b = parse(z.object({
+      provider: z.enum(['oidc', 'saml', 'ldap']), allow: z.boolean(), reason,
+    }).strict(), raw);
+    await this.access.requireAdmin('settings', 'edit');
+    await this.stepUp.require(auth);
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(
+      Prisma.sql`SELECT admin_allow_sso_link(${userId}::uuid, ${b.provider}::text, ${b.allow}::boolean, ${b.reason}::text) AS r`);
+    return rows[0]?.r ?? {};
+  }
+
+  /** GET /settings/sso/users/:user_id/link: consent flags and current links of one account. */
+  async linkState(userId: string): Promise<Json> {
+    await this.access.requireAdmin('settings', 'view');
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(
+      Prisma.sql`SELECT sso_link_state(${userId}::uuid) AS r`);
+    return rows[0]?.r ?? {};
   }
 
 }

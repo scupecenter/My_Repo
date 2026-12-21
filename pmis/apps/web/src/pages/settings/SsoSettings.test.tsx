@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
-import { sso } from '@/mocks/handlers.settings';
+import { samlIdps, sso } from '@/mocks/handlers.settings';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
@@ -22,7 +22,9 @@ describe('SSO settings', () => {
       ldap_group_filter: '(member={dn})', ldap_timeout_ms: 5000, ldap_tls_reject_unauthorized: true,
       ldap_bind_mode: 'search', ldap_direct_bind_dn: '', ldap_group_sync_enabled: false, ldap_group_name_attribute: 'cn',
       oidc_group_sync_enabled: false, oidc_group_mapping: [], oidc_client_secret_expires_at: '', saml_idp_slo_url: '',
+      enforce_sso: false, link_consent_required: true, scim_enabled: false,
       is_set: false, version: 1, updated_at: null, updated_by: null });
+    samlIdps.length = 0;
   });
 
   it('a System Admin turns OIDC on with tenant, client id and a secret; the state shows it and the secret is never returned', async () => {
@@ -86,6 +88,29 @@ describe('SSO settings', () => {
     expect(st.is_set).toBe(false);
     expect(st.tenant_id).toBe('');
     expect(st.enabled).toBe(false);
+  });
+
+  it('the Identity panels show the preset, IdPs and SCIM, and an IdP can be added (9633)', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/sso' });
+    await screen.findByTestId('page-sso-settings');
+    expect(await screen.findByTestId('sso-identity-panels')).toBeInTheDocument();
+    expect(screen.getByTestId('sso-identity-preset-tenant')).toBeInTheDocument();
+    expect(screen.getByTestId('sso-identity-scim-endpoint').textContent).toContain('/api/v1/scim/v2');
+    expect(screen.getByTestId('sso-enforce')).toBeInTheDocument();
+    expect(screen.getByTestId('sso-link-consent')).toBeChecked();
+    await u.type(screen.getByTestId('sso-idp-new-label'), 'Okta');
+    await u.type(screen.getByTestId('sso-idp-new-entity'), 'https://okta.example.invalid/metadata');
+    await u.type(screen.getByTestId('sso-idp-new-sso'), 'https://okta.example.invalid/sso');
+    await u.type(screen.getByTestId('sso-idp-new-cert'), '-----BEGIN CERTIFICATE-----x-----END CERTIFICATE-----');
+    await u.click(screen.getByTestId('sso-idp-add'));
+    await screen.findByTestId('sso-idp-dialog');
+    await u.type(screen.getByTestId('sso-idp-dialog-reason'), 'add Okta IdP');
+    await u.click(screen.getByTestId('sso-idp-dialog-submit'));
+    expect(await screen.findByText('Okta')).toBeInTheDocument();
+    expect(samlIdps).toHaveLength(1);
   });
 
   it('is listed under the Security tab for a System Admin', async () => {

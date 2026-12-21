@@ -201,6 +201,9 @@ interface SsoSettingsCommon {
   ldap_direct_bind_dn: string;
   ldap_group_sync_enabled: boolean;
   ldap_group_name_attribute: string;
+  enforce_sso: boolean;
+  link_consent_required: boolean;
+  scim_enabled: boolean;
 }
 export interface SsoSettings extends SsoSettingsCommon {
   issuer_template: string;
@@ -260,6 +263,8 @@ export interface SsoPublic {
   saml_button_text_ar: string | null;
   oidc_login_url: string | null;
   ldap_login_url: string | null;
+  saml_providers?: Array<{ id: string; label: string; button_text_en: string; button_text_ar: string; login_url: string }>;
+  enforce_sso?: boolean;
 }
 export type LoginPageInput = Omit<S['LoginPageInput'], never>;
 export type SupportLink = S['SupportLink'];

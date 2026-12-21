@@ -42,18 +42,35 @@ is fetched through that transport and checked here (Entra answers a domain
 tenant with the GUID issuer); the validated metadata then configures the
 library. XXE/DOCTYPE documents are refused before any SAML parser runs.
 
+## Identity completion (migration 9633)
+
+The seven unique items of the competing carriers #853 and #3600 live here
+now, on the same approved libraries and complete settings: multiple SAML
+IdPs (`saml_idps`, per-IdP label/entity/SSO/SLO/certificate/NameID/
+attribute and group mapping/JIT/enforce/domains/button texts, providers
+list and per-IdP login, ACS picks the IdP by issuer), Enforce SSO (global
+and per-IdP; local password sign-in answers the same 401, System Admins
+never blocked), admin-consent identity linking (an existing account links
+by verified email only after a System Admin's one-time allowance, audited;
+soft-deleted accounts never link), the Identity page (Settings > Security
+> SSO identity panels: Microsoft 365 preset, OIDC, SAML SP + IdPs, SCIM
+status with its secret edited in External Integrations), the Microsoft 365
+preset door (`GET`/`PUT /settings/m365-sso`, merged into the SSO settings
+behind the guarded key), the integration doors gate (esign/sync) and the
+email_in_drafts RLS policy. See `identity-page.md`.
+
 ## Competing implementations
 
-These must not merge beside this stack: #853 (OIDC), #3906
-(OIDC/SAML/SCIM carriers, superseded by this restack), #3093/#3190/#3681
-(SAML auth stack), #3600 (auth/oidc + auth/saml repair), #3539
+These must not merge beside this stack: #3906 (OIDC/SAML/SCIM carriers,
+superseded by this restack), #3093/#3190/#3681 (SAML auth stack), #3539
 (settings/sso door), #3895 (SCIM test/verify, absorbed into the SSO test
-door). None is closed by this carrier: closure needs line-by-line
-duplication proof against this survivor, and several carry content this
-stack does not contain (their own migrations and, for #3539/#3600, the
-broader identity page), so that proof does not exist yet.
+door). #853 and #3600 close as fully contained after the 9633 transfer:
+their protocol, settings and UI content is superseded above and their
+seven unique items are transferred; the hand-rolled OIDC/SAML-XML crypto,
+the env-only allowed-domains switch and the old contract routes are
+contrary to the approved-library activation-only stack and are not carried.
 `apps/api/test/sso-single-stack.test.ts` is the in-tree guard: it fails if
 a second stack reappears, a door disappears, a provider loses its
 settings/test door, or the replaced hand-rolled code creeps back. Door
-tests: oidc-id-token, saml-sso, sso-settings, ldap-signin, scim-filter,
-scim-patch.
+tests: oidc-id-token, saml-sso, sso-settings, sso-identity-completion,
+ldap-signin, scim-filter, scim-patch.

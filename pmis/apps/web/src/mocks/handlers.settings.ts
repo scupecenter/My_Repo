@@ -21,6 +21,7 @@ export const sso: {
   ldap_timeout_ms: number; ldap_tls_reject_unauthorized: boolean;
   ldap_bind_mode: 'search' | 'direct'; ldap_direct_bind_dn: string;
   ldap_group_sync_enabled: boolean; ldap_group_name_attribute: string;
+  enforce_sso: boolean; link_consent_required: boolean; scim_enabled: boolean;
   is_set: boolean;
   version: number; updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
@@ -40,11 +41,24 @@ export const sso: {
   ldap_email_attribute: 'mail', ldap_display_name_attribute: 'displayName', ldap_group_base_dn: '',
   ldap_group_filter: '(member={dn})', ldap_timeout_ms: 5000, ldap_tls_reject_unauthorized: true,
   ldap_bind_mode: 'search', ldap_direct_bind_dn: '', ldap_group_sync_enabled: false, ldap_group_name_attribute: 'cn',
+  enforce_sso: false, link_consent_required: true, scim_enabled: false,
   is_set: false,
   version: 1, updated_at: null, updated_by: null,
 };
 /** The off-by-default SSO preset the delete returns to (nothing deleted revives). */
 const SSO_DEFAULTS = JSON.parse(JSON.stringify(sso)) as typeof sso;
+/** Identity completion (9633) mock state: SAML IdPs and link consent, in memory. */
+export const samlIdps: Array<Record<string, unknown> & { id: string; label: string; entity_id: string; enabled: boolean; version: number; button_text_en: string; button_text_ar: string }> = [];
+export const ssoLinkAllowed = new Map<string, { oidc: boolean; saml: boolean; ldap: boolean }>();
+const m365View = () => ({
+  config: {
+    enabled: sso.enabled, tenant_id: sso.tenant_id,
+    issuer_template: 'https://login.microsoftonline.com/{tenant}/v2.0',
+    oidc_enabled: sso.oidc_enabled, saml_enabled: sso.saml_enabled, scim_enabled: sso.scim_enabled,
+    jit_provision: sso.jit_provision, allowed_domains: sso.allowed_domains,
+  },
+  version: sso.version, updated_at: sso.updated_at, can_edit: true,
+});
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLogEntry, SlaTaskRule, TeamScopeMatch, TeamScopeMatchInput } from '@/api/types';
@@ -2497,7 +2511,7 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
   /** SSO (migration 9632): single sign-on with Microsoft 365 / Entra ID, in memory, off by default. Secrets are write-only and never returned. */
-  http.get(`${B}/settings/sso/public`, () => { const samlOn = sso.enabled && sso.saml_enabled; return HttpResponse.json({ oidc_enabled: sso.enabled && sso.oidc_enabled, saml_enabled: samlOn, saml_login_url: samlOn ? `${B}/auth/sso/saml/login` : null, saml_button_text_en: samlOn ? sso.saml_button_text_en : null, saml_button_text_ar: samlOn ? sso.saml_button_text_ar : null, ldap_enabled: sso.enabled && sso.ldap_enabled, oidc_login_url: sso.enabled && sso.oidc_enabled ? `${B}/auth/sso/oidc/login` : null, ldap_login_url: sso.enabled && sso.ldap_enabled ? `${B}/auth/sso/ldap/login` : null }); }),
+  http.get(`${B}/settings/sso/public`, () => { const samlOn = sso.enabled && sso.saml_enabled; return HttpResponse.json({ oidc_enabled: sso.enabled && sso.oidc_enabled, saml_enabled: samlOn, saml_login_url: samlOn ? `${B}/auth/sso/saml/login` : null, saml_button_text_en: samlOn ? sso.saml_button_text_en : null, saml_button_text_ar: samlOn ? sso.saml_button_text_ar : null, ldap_enabled: sso.enabled && sso.ldap_enabled, oidc_login_url: sso.enabled && sso.oidc_enabled ? `${B}/auth/sso/oidc/login` : null, ldap_login_url: sso.enabled && sso.ldap_enabled ? `${B}/auth/sso/ldap/login` : null, saml_providers: sso.enabled && sso.saml_enabled ? samlIdps.filter((i) => i.enabled).map((i) => ({ id: i.id, label: i.label, button_text_en: i.button_text_en, button_text_ar: i.button_text_ar, login_url: `${B}/auth/saml/login/${i.id}` })) : [], enforce_sso: sso.enabled && sso.enforce_sso }); }),
   http.post(`${B}/auth/sso/ldap/login`, () => (sso.enabled && sso.ldap_enabled
     ? problem(401, 'invalid_credentials', 'The identifier or the password is not correct.')
     : problem(403, 'action_forbidden', 'LDAP sign-in is off.'))),
@@ -2568,6 +2582,9 @@ export const settingsHandlers = [
       saml_idp_slo_url: ((b as Record<string, unknown>).saml_idp_slo_url as string ?? sso.saml_idp_slo_url).trim(),
       oidc_issuer_url: ((b as Record<string, unknown>).oidc_issuer_url as string ?? sso.oidc_issuer_url).trim(),
       ldap_ca_certificate_set: (b as Record<string, unknown>).clear_ldap_ca_certificate ? false : sso.ldap_ca_certificate_set || !!((b as Record<string, unknown>).ldap_ca_certificate as string)?.trim(),
+      enforce_sso: (b as Record<string, unknown>).enforce_sso === true,
+      link_consent_required: (b as Record<string, unknown>).link_consent_required !== false,
+      scim_enabled: (b as Record<string, unknown>).scim_enabled === true,
       is_set: true,
       version: sso.version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id },
@@ -2597,6 +2614,105 @@ export const settingsHandlers = [
       : b.provider === 'saml' ? !!sso.saml_idp_sso_url && !!sso.saml_idp_entity_id && sso.saml_idp_cert_set
       : false;
     return HttpResponse.json({ provider: b.provider, ok, ...(b.provider === 'oidc' ? { client_secret_valid: ok } : {}), detail: ok ? 'Reachable.' : 'Not reachable.', checked_at: new Date().toISOString() });
+  }),
+  // Identity completion (9633): preset, multiple SAML IdPs, consent linking, Identity aggregate.
+  http.get(`${B}/settings/m365-sso`, () => { const g = needAdmin(); if (g) return g; const j = m365View(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/m365-sso`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ config?: Record<string, unknown>; reason?: string }>(request);
+    if (!b.config || (b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, sso.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    Object.assign(sso, {
+      enabled: b.config.enabled === true, tenant_id: String(b.config.tenant_id ?? ''),
+      oidc_enabled: b.config.oidc_enabled === true, saml_enabled: b.config.saml_enabled === true,
+      scim_enabled: b.config.scim_enabled === true, jit_provision: b.config.jit_provision === true,
+      allowed_domains: Array.isArray(b.config.allowed_domains) ? b.config.allowed_domains as string[] : [],
+      is_set: true, version: sso.version + 1, updated_at: new Date().toISOString(),
+    });
+    const j = m365View();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/sso/identity`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({
+      preset: m365View(), settings: ssoView(),
+      saml: { sp: { entity_id: sso.saml_entity_id, acs_url: sso.saml_acs_url, enabled: sso.saml_enabled, version: sso.version }, items: samlIdps },
+      scim: { enabled: false, has_token: false, endpoint: '/api/v1/scim/v2' },
+    });
+  }),
+  http.get(`${B}/settings/integrations/saml`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ sp: { entity_id: sso.saml_entity_id, acs_url: sso.saml_acs_url, enabled: sso.saml_enabled, version: sso.version }, items: samlIdps });
+  }),
+  http.put(`${B}/settings/integrations/saml/sp`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ entity_id?: string; acs_url?: string; enabled?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    sso.saml_entity_id = (b.entity_id ?? '').trim(); sso.saml_acs_url = (b.acs_url ?? '').trim();
+    sso.saml_enabled = b.enabled === true; sso.version += 1;
+    return HttpResponse.json({ entity_id: sso.saml_entity_id, acs_url: sso.saml_acs_url, enabled: sso.saml_enabled, version: sso.version });
+  }),
+  http.put(`${B}/settings/integrations/saml/idps/:id`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown> & { reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const id = params.id === 'new' ? `idp-${samlIdps.length + 1}` : String(params.id);
+    const existing = samlIdps.find((i) => i.id === id);
+    const row = {
+      id, label: String(b.label ?? ''), entity_id: String(b.entity_id ?? ''), sso_url: String(b.sso_url ?? ''),
+      slo_url: String(b.slo_url ?? ''), cert_set: !!(b.certificate as string)?.trim() || !!existing?.cert_set,
+      nameid_format: String(b.nameid_format ?? ''), email_attribute: String(b.email_attribute ?? 'email'),
+      display_name_attribute: String(b.display_name_attribute ?? 'displayName'),
+      groups_attribute: String(b.groups_attribute ?? 'groups'),
+      group_sync_enabled: b.group_sync_enabled === true, group_mapping: Array.isArray(b.group_mapping) ? b.group_mapping : [],
+      jit_provision: b.jit_provision === true, jit_require_allowed_domain: b.jit_require_allowed_domain !== false,
+      enforce_sso: b.enforce_sso === true,
+      allowed_domains: Array.isArray(b.allowed_domains) ? b.allowed_domains as string[] : [],
+      require_signed_assertions: b.require_signed_assertions !== false,
+      clock_skew_seconds: typeof b.clock_skew_seconds === 'number' ? b.clock_skew_seconds : 300,
+      metadata_url: String(b.metadata_url ?? ''), metadata_xml_set: !!(b.metadata_xml as string)?.trim(),
+      button_text_en: String(b.button_text_en ?? 'Sign in with SAML'), button_text_ar: String(b.button_text_ar ?? 'تسجيل الدخول عبر SAML'),
+      enabled: b.enabled === true, version: (existing?.version ?? 0) + 1, linked_users: 0,
+      login_url: `${B}/auth/saml/login/${id}`,
+    };
+    if (existing) Object.assign(existing, row); else samlIdps.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.delete(`${B}/settings/integrations/saml/idps/:id`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request).catch(() => ({} as { reason?: string }));
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const at = samlIdps.findIndex((i) => i.id === String(params.id));
+    if (at < 0) return problem(404, 'not_found', 'Not found');
+    samlIdps.splice(at, 1);
+    return HttpResponse.json({ id: String(params.id), deleted: true });
+  }),
+  http.get(`${B}/auth/saml/providers`, () => HttpResponse.json({
+    items: sso.enabled && sso.saml_enabled
+      ? samlIdps.filter((i) => i.enabled).map((i) => ({ id: i.id, label: i.label, button_text_en: i.button_text_en, button_text_ar: i.button_text_ar, login_url: `${B}/auth/saml/login/${i.id}` }))
+      : [],
+  })),
+  http.put(`${B}/settings/sso/users/:user_id/link`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ provider?: string; allow?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3 || !['oidc', 'saml', 'ldap'].includes(b.provider ?? '')) return fields({ path: '/provider', code: 'invalid' });
+    if (!stepUpValid()) return stepUp();
+    const cur = ssoLinkAllowed.get(String(params.user_id)) ?? { oidc: false, saml: false, ldap: false };
+    cur[b.provider as 'oidc' | 'saml' | 'ldap'] = b.allow === true;
+    ssoLinkAllowed.set(String(params.user_id), cur);
+    return HttpResponse.json({ user_id: String(params.user_id), provider: b.provider, link_allowed: b.allow === true,
+      oidc_link_allowed: cur.oidc, saml_link_allowed: cur.saml, ldap_link_allowed: cur.ldap });
+  }),
+  http.get(`${B}/settings/sso/users/:user_id/link`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const cur = ssoLinkAllowed.get(String(params.user_id)) ?? { oidc: false, saml: false, ldap: false };
+    return HttpResponse.json({ user_id: String(params.user_id), email: '', oidc_link_allowed: cur.oidc,
+      saml_link_allowed: cur.saml, ldap_link_allowed: cur.ldap, linked: [] });
   }),
   /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */
   http.get(`${B}/settings/access-explanation`, ({ request }) => {
