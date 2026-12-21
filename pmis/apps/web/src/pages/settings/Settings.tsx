@@ -88,6 +88,7 @@ import { ApiPerfSettings } from './ApiPerfSettings';
 import { TrainingModeSettings } from './TrainingMode';
 import { AccessExplanationSettings } from './AccessExplanation';
 import { AccessReviewSettings } from './AccessReview';
+import { ProjectAuthoritySettings } from './ProjectAuthority';
 import { ViewLogSettingsPage } from './ViewLog';
 import { ConfigChanges } from './ConfigChanges';
 import { StructureByTemplate } from './StructureByTemplate';
@@ -662,6 +663,7 @@ export function SettingsRoutes() {
           <Route path="passkeys" element={<><Passkeys /><RequireMfaCard /></>} />
           <Route path="signinblock" element={<SigninBlockSettings />} />
           <Route path="explain" element={<AccessExplanationSettings />} />
+          <Route path="project-authority" element={<RequireSecurity><ProjectAuthoritySettings /></RequireSecurity>} />
           <Route path="review" element={<AccessReviewSettings />} />
           <Route path="viewlog" element={<ViewLogSettingsPage />} />
           <Route path="tokens" element={<ApiTokens />} />

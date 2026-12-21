@@ -4,6 +4,7 @@ info:
   version: 0.15.12417
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
     - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
     - 0.15.12340 (2026-12-17, migration 12340, item 11): the steering committee as the highest approval authority within its delegation, two-way with the PMO; reports and alerts are one-way (notification plus link only, the unified screen at /steering-committee is the sole decision place). Members are registered users (chair, vice chair, member, sponsor, PMO secretary, presenter, observer) with term, alternate, time-boxed delegation and conflict-of-interest declaration; an expired membership cannot vote. Submissions arrive from Business Case onward (charter, plans, reports, risks, changes, PMBOK/PRINCE2 gates, documents) pinned by version and SHA-256 fingerprint; levels run presenter, PMO, sponsor, committee with the approval stamp visible below on the exact document version. Outcomes are approved, approved with conditions, rejected, returned, advice (non-binding, never activates a project) and deferred; quorum, delegation, alternate, reason and evidence version are enforced in the SQL doors, the signed decision and minutes are bound to the evidence-pack fingerprint, and a repeated decision event creates one decision and one set of tasks. Conditions, tasks and directions carry owner, due date, central notifications, reminders, escalation and closure with evidence visible back in the PMO; evidence changed after a decision suspends it and re-presents the submission. Settings are flexible per committee, project, party and decision kind over global defaults, including the Connect meeting bridge (voting and deciding never require a meeting; minutes are evidence only; the external decision alert is alert and link only). New paths: `GET`/`PUT /steering-committee`, `PUT /steering-committee/settings`, `POST /steering-committee/submissions`, `POST /steering-committee/submissions/{id}/review`, `POST /steering-committee/submissions/{id}/vote`, `POST /steering-committee/submissions/{id}/decide`, `POST /steering-committee/submissions/{id}/evidence`, `GET /steering-committee/submissions/{id}/verify`, `GET /steering-committee/submissions/{id}/export`, `POST /steering-committee/actions/{id}/close`, `POST /steering-committee/submissions/{id}/acknowledge`, `POST /steering-committee/submissions/{id}/escalate`, `POST /steering-committee/submissions/{id}/respond`, `POST /steering-committee/submissions/{id}/meeting`, `POST /steering-committee/submissions/{id}/connect-meeting`, `POST /steering-committee/submissions/{id}/connect-meeting/minutes-capture`, `POST /steering-committee/submissions/{id}/effects/retry`, `POST /steering-committee/tick`, `POST /steering-committee/activation-test`, `POST /steering-committee/activation-wipe`, `POST /steering-committee/committee-clear`. Additive.
@@ -68140,7 +68141,7 @@ components:
       description: '`audit_full_reader` reads the whole Audit Log (seed: PM); `team_lead` reads the Audit Log of the modules and regions of its assignments while they are valid (seed: RFD_ACQ_TL, CW_TL, TE_TL). Neither gives the security log.'
     Assignment:
       type: object
-      required: [id, user, role, permission_level, region_ids, module_keys, profile_ids, valid_from, version]
+      required: [id, user, role, permission_level, region_ids, module_keys, project_ids, profile_ids, valid_from, version]
       properties:
         id: { type: string, format: uuid }
         user: { $ref: '#/components/schemas/UserRef' }
@@ -68159,6 +68160,19 @@ components:
               const: all
             - type: array
               items: { $ref: '#/components/schemas/ModuleKey' }
+        project_ids:
+          description: 'Project scope (12312): `all` = explicit delegated portfolio authority, bounded to that portfolio''s projects (portfolio membership required), a list = those projects only (one or several), an empty list = no project (fail closed).'
+          oneOf:
+            - type: string
+              const: all
+            - type: array
+              maxItems: 500
+              items: { type: string, format: uuid }
+        member_project_ids:
+          description: 'Projects the person is a member of (12312). Authority is membership AND the scoped assignment, so a named project outside this list grants nothing until membership is added; Settings previews that intersection before saving.'
+          type: array
+          maxItems: 500
+          items: { type: string, format: uuid }
         profile_ids: { type: array, items: { type: string, format: uuid } }
         is_primary: { type: boolean }
         valid_from: { type: string, format: date-time }
@@ -68187,6 +68201,15 @@ components:
             - type: array
               minItems: 1
               items: { $ref: '#/components/schemas/ModuleKey' }
+        project_ids:
+          description: 'Project scope (12312): `all` = explicit delegated portfolio authority, bounded to that portfolio''s projects (portfolio membership required), or a non-empty list of named projects. An empty list is refused; omit the field to leave the scope unchanged (patch) or unset and fail closed (assign).'
+          oneOf:
+            - type: string
+              const: all
+            - type: array
+              minItems: 1
+              maxItems: 500
+              items: { type: string, format: uuid }
         profile_ids: { type: array, minItems: 1, items: { type: string, format: uuid } }
         valid_from: { type: string, format: date-time }
         valid_to: { type: [string, 'null'], format: date-time }
@@ -68198,10 +68221,20 @@ components:
         user_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
         role_ids: { type: array, minItems: 1, maxItems: 50, items: { type: string, format: uuid } }
         defaults:
+          description: 'Defaults for every created row. `project_ids` names the project scope of the new rows: `all` (explicit portfolio delegation only), one project, or several named projects; an empty list is refused.'
           allOf:
             - $ref: '#/components/schemas/AssignmentPatch'
             - type: object
               required: [permission_level]
+              properties:
+                project_ids:
+                  oneOf:
+                    - type: string
+                      const: all
+                    - type: array
+                      minItems: 1
+                      maxItems: 500
+                      items: { type: string, format: uuid }
         reason: { $ref: '#/components/schemas/Reason' }
         dry_run: { type: boolean, default: false }
     PermissionCatalogue:
