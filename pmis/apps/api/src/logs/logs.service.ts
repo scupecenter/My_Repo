@@ -417,6 +417,39 @@ export class LogsService {
     return adv ? { ...out, page: { ...out.page, filter_window: { rows: LOG_FILTER_WINDOW, full: Number(rows[0]?.win_n ?? 0) >= LOG_FILTER_WINDOW } } } : out;
   }
 
+  /**
+   * SEC27-07 unified security/audit view: one newest-first stream over the Audit Log and the
+   * security log. It adds no reader of its own: each half is read through auditList/securityList,
+   * so the database reader rules, scoping and read-auditing of both logs apply unchanged (a caller
+   * who may read neither half gets that half's refusal; `source=audit|security` reads one half).
+   * Common filters only (from, to, q, ip); every row is tagged `source`. The newest `limit` rows
+   * of the merged stream are returned (each half is fetched at the same limit, which covers the
+   * merged page), with the per-source counts of the returned page.
+   */
+  async unifiedList(q: Query) {
+    const limit = parseLimit(q.limit);
+    const source = oneParam(q, 'source') ?? 'all';
+    if (!['all', 'audit', 'security'].includes(source)) throw fieldError('/source', 'source is all, audit or security.');
+    const common: Query = {};
+    for (const k of ['from', 'to', 'q', 'ip']) if (q[k] !== undefined) common[k] = q[k];
+    const sub: Query = { ...common, limit: String(limit) };
+    // Sequential: both halves read inside the one request transaction.
+    const audit = source === 'security' ? { items: [] as { at: string; id: number }[] } : await this.auditList(sub);
+    const security = source === 'audit' ? { items: [] as { at: string; id: number }[] } : await this.securityList(sub);
+    const items = [
+      ...audit.items.map((r) => ({ source: 'audit' as const, ...r })),
+      ...security.items.map((r) => ({ source: 'security' as const, ...r })),
+    ].sort((a, b) => (a.at === b.at ? (a.source === b.source ? Number(b.id) - Number(a.id) : a.source < b.source ? -1 : 1) : a.at < b.at ? 1 : -1))
+      .slice(0, limit);
+    return {
+      items,
+      page: {
+        limit, next_cursor: null,
+        sources: { audit: items.filter((i) => i.source === 'audit').length, security: items.filter((i) => i.source === 'security').length },
+      },
+    };
+  }
+
   // ------------------------------------------------------------------ System Log
   private async requireOps(): Promise<void> {
     const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT log_can_read_ops() AS ok`;
