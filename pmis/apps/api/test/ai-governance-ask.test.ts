@@ -122,7 +122,9 @@ describe('ARCH46-32 governance on by default', () => {
   it('defaults every governance section on, coherently, and validates', () => {
     const g = normalizeGovernance(undefined);
     expect(g.evaluation.enabled).toBe(true);
-    expect(g.evaluation.block_on_fail).toBe(true);
+    expect(g.evaluation.block_on_fail).toBe(false); // blocking is an admin switch once golden sets exist
+    expect(g.evaluation.gate_on_change).toBe(true);
+    expect(g.routing.fallback_chain).toEqual(['local', 'external']);
     expect(g.registry.enabled).toBe(true);
     expect(g.versioning.enabled).toBe(true);
     expect(g.analytics.enabled).toBe(true);
