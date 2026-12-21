@@ -5144,9 +5144,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admin-consent link state of one account (migration 9633) */
+        /**
+         * Admin-consent link state of one account (migration 9633)
+         * @description The consent flags and current SSO links of one account; settings admin read, no secret is returned.
+         */
         get: operations["getSsoLinkState"];
-        /** Allow or withdraw the one-time consent for an existing account to link to SSO (System Admin, step-up, migration 9633) */
+        /**
+         * Allow or withdraw the one-time consent for an existing account to link to SSO (System Admin, step-up, migration 9633)
+         * @description A System Admin allows or withdraws the one-time consent for an existing account to link to one SSO provider; audited with a reason.
+         */
         put: operations["allowSsoLink"];
         post?: never;
         delete?: never;
@@ -5186,7 +5192,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** SAML service provider and identity providers (migration 9633) */
+        /**
+         * SAML service provider and identity providers (migration 9633)
+         * @description The SAML service-provider half and every configured identity provider; certificates are never returned.
+         */
         get: operations["getSamlOverview"];
         put?: never;
         post?: never;
@@ -5204,7 +5213,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change the SAML service provider half (settings admin, reason, step-up, If-Match, migration 9633) */
+        /**
+         * Change the SAML service provider half (settings admin, reason, step-up, If-Match, migration 9633)
+         * @description Saves the SAML service-provider entity and ACS settings; settings admin, reason, step-up and If-Match, audited.
+         */
         put: operations["setSamlSp"];
         post?: never;
         delete?: never;
@@ -5227,7 +5239,10 @@ export interface paths {
          */
         put: operations["saveSamlIdp"];
         post?: never;
-        /** Delete one SAML identity provider (refused while accounts link to it, migration 9633) */
+        /**
+         * Delete one SAML identity provider (refused while accounts link to it, migration 9633)
+         * @description Deletes one SAML identity provider; refused while accounts link to it. Settings admin, reason, step-up and If-Match, audited.
+         */
         delete: operations["deleteSamlIdp"];
         options?: never;
         head?: never;
@@ -5261,7 +5276,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Enabled SAML identity providers for the sign-in page (public, migration 9633) */
+        /**
+         * Enabled SAML identity providers for the sign-in page (public, migration 9633)
+         * @description Public list of the enabled SAML identity providers for the sign-in page; label and login address only.
+         */
         get: operations["samlProviders"];
         put?: never;
         post?: never;
