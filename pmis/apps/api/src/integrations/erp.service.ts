@@ -445,11 +445,11 @@ export class ErpIntegrationService extends TickingJobService {
         await tx.$queryRaw(Prisma.sql`SELECT integration_outbox_done(${done.map(Number)}::bigint[])`);
       });
     }
-    let claimed: { id: string; link_id: string; target: string | null; secret_enc: string | null; payload: unknown; attempts: number }[];
+    let claimed: { id: string; link_id: string; target: string | null; secret_enc: string | null; payload: unknown; attempts: number; retry: { max_attempts?: number } | null }[];
     try {
       claimed = await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, jobContext("integration_send"));
-        return tx.$queryRaw<typeof claimed>(Prisma.sql`SELECT id::text AS id, link_id::text AS link_id, target, secret_enc, payload, attempts FROM integration_outbound_claim(10::int)`);
+        return tx.$queryRaw<typeof claimed>(Prisma.sql`SELECT id::text AS id, link_id::text AS link_id, target, secret_enc, payload, attempts, retry FROM integration_outbound_claim(10::int)`);
       });
     } catch (e) {
       this.log.warn(`integration claim failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
@@ -458,8 +458,40 @@ export class ErpIntegrationService extends TickingJobService {
     if (claimed.length === 0) return out;
     out.claimed = claimed.length;
     const run = await this.runs.start("integration_send");
+    // ARCH46-45: circuit breaker (migration 12645) over the drain. Settings
+    // (integrations.circuit_breaker: enabled, failure_threshold, open_seconds,
+    // half_open_probes, alert_on_open) are read by the database doors; opening
+    // alerts system admins through the central notifications unit and audits.
+    // An open breaker short-circuits without touching the downstream; the mark
+    // below still runs, so retry/backoff and the automatic dead-letter (9574)
+    // plus auto-requeue (9576) path decides the row. A breaker-door failure
+    // never stops deliveries (fail open to the previous behaviour).
+    let circuitOpen = 0;
+    let deadLettered = 0;
     for (const d of claimed) {
-      const r = await this.post(d);
+      let allowed = true;
+      try {
+        const rows = await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext("integration_send"));
+          return tx.$queryRaw<{ a: boolean }[]>(Prisma.sql`SELECT integration_circuit_allow(${d.link_id}::uuid) AS a`);
+        });
+        allowed = rows[0]?.a !== false;
+      } catch (e) {
+        this.log.warn(`integration circuit allow failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
+      }
+      const r = allowed ? await this.post(d) : { ok: false, http: null, error: "circuit_open" };
+      if (!allowed) circuitOpen++;
+      else {
+        try {
+          await this.db.client.$transaction(async (tx) => {
+            await applyContext(tx, jobContext("integration_send"));
+            await tx.$queryRaw(Prisma.sql`SELECT integration_circuit_record(${d.link_id}::uuid, ${r.ok}::boolean, ${r.error}::text) AS j`);
+          });
+        } catch (e) {
+          this.log.warn(`integration circuit record failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
+        }
+      }
+      if (!r.ok && d.attempts >= (d.retry?.max_attempts ?? 3)) deadLettered++;
       try {
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext("integration_send"));
@@ -471,7 +503,7 @@ export class ErpIntegrationService extends TickingJobService {
       if (r.ok) out.sent++;
       else out.failed++;
     }
-    await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} delivery(s) not delivered` : null, { sent: out.sent, failed: out.failed });
+    await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} delivery(s) not delivered` : null, { sent: out.sent, failed: out.failed, circuit_open: circuitOpen, dead_lettered: deadLettered });
     return out;
   }
 
