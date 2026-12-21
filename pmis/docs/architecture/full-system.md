@@ -29,7 +29,7 @@ flowchart TB
   end
   L0 --> L1
   subgraph L2["Project execution (PMIS)"]
-    nplan["Plan cycle and specialist closure<br/>open #1399"]
+    nplan["Plan cycle and specialist closure<br/>merged"]
     nsite_hub["Site Hub lists and dismantle<br/>merged"]
     nprojects["Projects, tasks and site workflow<br/>merged"]
   end
@@ -75,7 +75,7 @@ flowchart TB
 | PMO governance | Assignment scope and seeded roles | merged | #1257 |
 | PMO governance | Benefits and PMO templates | open | #4011 |
 | PMO governance | Automation path and intake channels | merged | #3916 |
-| Project execution (PMIS) | Plan cycle and specialist closure | open | #1399 |
+| Project execution (PMIS) | Plan cycle and specialist closure | merged | #1399 |
 | Project execution (PMIS) | Site Hub lists and dismantle | merged | #1156 |
 | Project execution (PMIS) | Projects, tasks and site workflow | merged | - |
 | Connect, notifications, AI, settings | Connect integration framework | merged | #4054 |
@@ -100,4 +100,4 @@ flowchart TB
 | Platform and data | C4 inventory refresh carrier | open | #4060 |
 | Platform and data | Top-level sham/ directory move (merges last) | open | #3497 |
 
-Components: 34 (16 merged, 18 open).
+Components: 34 (17 merged, 17 open).

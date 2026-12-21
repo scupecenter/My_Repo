@@ -17,8 +17,10 @@ info:
     - 0.15.0884 (2026-12-19): site health score detail and weights (migration 0884, mirrors `db/sql/0884_site_health_score.sql` and `db/sql/884_site_health_score.sql`). Additive. `GET /dashboard/site-health/{site_id}` (`getSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): the four factors behind one site's score (tasks on time, documents, open snags, delay periods), coloured by the existing `dashboard.health_bands`. `GET`/`PUT /settings/dashboard/site-health-weights` (`getSiteHealthWeights`, `setSiteHealthWeights`, `admin.settings` edit, reason, If-Match, audited `site_health_weights_update`): the setting `dashboard.site_health_weights` (default 40, 20, 25, 15). The dashboard list colour stays the thresholds store of 0.15.9999; this score is the named second reading. No new table.
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
-    - 0.15.99986 (2026-12-17): Microsoft Teams Graph completion (migration 99986, mirror db/sql/99986_teams_graph_complete.sql). Additive, off by default, admin-activated. Config gains graph_enabled, tenant_id, client_id, organizer_upn, team_id, channel_id, cloud (global/us_gov/china), timezone and the auto-create/sync/post/record/lobby switches; the secret envelope gains client_secret (encrypted, never returned). OAuth client-credentials; POST /settings/integrations/external/teams/test-connection (recorded), POST .../teams/dispatch, GET .../teams/meetings/{id}, POST .../teams/meetings/{id}/create|update|cancel|sync (idempotent link, invitees from participants, recording/transcript/attendance sync). Decision and meeting triggers queue Teams events and write the general integration outbox. Tables teams_meeting_links, teams_connection_tests; guarded, RLS definer-only, data-reset KEEP.
+    - 0.15.12527 (2026-12-19): PMO cycle over the Daily Plan (migration 12527, mirror `db/sql/12527_pmo_plan_cycle.sql`; carrier #1399). A plan row declares vehicle/custody/assignment needs; approving the plan generates the unified Request to the PMO, routed to the specialist inside the PMO (routing settings `pmo_cycle.settings`); only the specialist completes, the assignment draft is prepared inside the system and the PMO alone approves, issues, raises and closes; closing reflects on the plan row and the plan continues. New paths: `POST /daily-plans/{date}/regions/{region_id}/sites/{site_id}/needs`, `POST /daily-plans/{date}/regions/{region_id}/generate-requests`, `GET /pmo-requests`, `GET /pmo-requests/dashboard`, `GET /pmo-requests/{id}/letter`, `POST /pmo-requests/{id}/transition`, `GET`/`PUT /settings/pmo-cycle`.
     - 0.15.9987 (2026-12-18, migration 9987, mirror `db/sql/9987_external_integrations_zoom.sql`; renumbered from 12310 so it sorts after the external-integrations, Connect, job-registry and data-reset objects it binds in lexicographic migration order): the Zoom connector on the external-integrations framework. Additive, off by default, admin-activated. `POST /settings/integrations/external/zoom/test|oauth/start|queue/process`, `GET`/`POST .../zoom/meetings`, `POST .../zoom/meetings/{id}/invites|cancel|sync-artifacts` (System Admin, reason, audited), public `POST /integrations/zoom/webhook` (HMAC-signed) and `GET /integrations/zoom/oauth/callback` (single-use state). Meetings link to Connect and the entity; recordings and transcripts sync as artifacts; the automatic zoom_sync worker processes the queue. Connection test and OAuth connect work configured-but-off before activation; separate client_secret/webhook_secret_token fields with partial rotation merging over the sealed envelope; full configuration delete from Settings with no resurrection; actual attendance syncs from past-meeting participants and signed participant webhooks; all outbound calls through pinnedFetch to Zoom hosts only. Migrations renumbered 99986/9986/9987 for lexicographic order after their dependencies.
+    - 0.15.99986 (2026-12-17): Microsoft Teams Graph completion (migration 99986, mirror db/sql/99986_teams_graph_complete.sql). Additive, off by default, admin-activated. Config gains graph_enabled, tenant_id, client_id, organizer_upn, team_id, channel_id, cloud (global/us_gov/china), timezone and the auto-create/sync/post/record/lobby switches; the secret envelope gains client_secret (encrypted, never returned). OAuth client-credentials; POST /settings/integrations/external/teams/test-connection (recorded), POST .../teams/dispatch, GET .../teams/meetings/{id}, POST .../teams/meetings/{id}/create|update|cancel|sync (idempotent link, invitees from participants, recording/transcript/attendance sync). Decision and meeting triggers queue Teams events and write the general integration outbox. Tables teams_meeting_links, teams_connection_tests; guarded, RLS definer-only, data-reset KEEP.
+    - 0.15.1078 (2026-12-01): the Create-plan door gains its third source (migration 1078, mirror `db/sql/1078_plan_open_trip.sql`): a site with an open field trip is listed in `GET /daily-plans/needs-action` with why `open_trip`; the plan row also opens access-permit / exploratory-visit Site Requests drafts prefilled. Presentation only.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
@@ -22139,6 +22141,128 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /daily-plans/{date}/regions/{region_id}/sites/{site_id}/needs:
+    post:
+      tags: [daily-plan]
+      operationId: setDailyPlanRowNeeds
+      summary: Declare a plan row's PMO needs (vehicle / custody / assignment)
+      description: 'The Daily Plan entry holder of the region (or a System Admin), before the plan is approved. The needs carry the row project; approving (locking) the plan generates the unified PMO requests (12527).'
+      x-db-path: dp_set_row_needs
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The declared need., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /daily-plans/{date}/regions/{region_id}/generate-requests:
+    post:
+      tags: [daily-plan]
+      operationId: generateDailyPlanRequests
+      summary: Generate the unified PMO requests of an approved plan (idempotent)
+      description: 'The plan approver or the PMO. Locking the plan also generates; a second call generates nothing (12527).'
+      x-db-path: dp_generate_requests
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200': {description: How many requests were generated., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-requests:
+    get:
+      tags: [daily-plan]
+      operationId: listPmoRequests
+      summary: The unified PMO requests visible to the caller
+      description: 'Filter by `status` and `kind`. The PMO, the specialist, the requester and the plan entry holders see their requests (12527).'
+      x-db-path: pmo_requests_json
+      parameters:
+      - {name: status, in: query, required: false, schema: {type: string}}
+      - {name: kind, in: query, required: false, schema: {type: string, enum: [vehicle, advance, assignment]}}
+      responses:
+        '200': {description: The requests., content: {application/json: {schema: {type: array, items: {type: object, additionalProperties: true}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-requests/dashboard:
+    get:
+      tags: [daily-plan]
+      operationId: pmoRequestsDashboard
+      summary: PMO request counts by status and specialist (Dashboard feed)
+      description: 'Counts of the unified PMO requests by status and specialist for the Dashboard feed; display only, the requests themselves live in the PMO cycle register (12527).'
+      x-db-path: pmo_requests_dashboard
+      responses:
+        '200': {description: The counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-requests/{id}/letter:
+    get:
+      tags: [daily-plan]
+      operationId: pmoAssignmentLetter
+      summary: The issued assignment letter (system-generated, for printing)
+      description: 'The assignment letter generated and sealed inside the system for the issued request, returned as text for printing; the printed copy is never the record (12527).'
+      x-db-path: pmo_assignment_letter
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The letter text., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-requests/{id}/transition:
+    post:
+      tags: [daily-plan]
+      operationId: transitionPmoRequest
+      summary: Complete / reject / submit draft / approve / issue / close a PMO request
+      description: 'Only the specialist completes or rejects (reason mandatory); the assignment draft is prepared by the chosen PMO position; the PMO alone approves, issues, raises and closes (12527).'
+      x-db-path: pmo_request_transition
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [action], properties: {action: {type: string, enum: [complete, reject, submit_draft, approve, issue, close]}, reason: {type: string}, body: {type: string}}}
+      responses:
+        '200': {description: The request after the transition., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/pmo-cycle:
+    get:
+      tags: [settings, daily-plan]
+      operationId: getPmoCycleSettings
+      summary: Settings > PMO cycle routing
+      description: 'The PMO cycle routing settings: enabled switch, specialist routing, named assignees and the PMO approver position, with the settings version and ETag (12527).'
+      x-db-path: pmo_cycle_settings_json
+      responses:
+        '200': {description: The routing settings., headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings, daily-plan]
+      operationId: setPmoCycleSettings
+      summary: Set the PMO cycle routing (specialist roles, named assignees, PMO approver)
+      description: 'System Admin or a delegate of `admin.settings`, a reason and If-Match. Closed body: `enabled`, `routing`, `assignees`, `pmo_approver_role`. Audited (12527).'
+      x-db-path: admin_set_pmo_cycle_settings
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The routing settings., headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/daily-plan:
     get:
       tags: [settings, daily-plan]
@@ -75827,7 +75951,7 @@ components:
               site_code: {type: string}
               site_name: {type: [string, 'null']}
               overall_status: {type: string}
-              why: {type: array, items: {type: string, enum: [open_work, open_problem]}}
+              why: {type: array, items: {type: string, enum: [open_work, open_problem, open_trip]}}
               open_problems: {type: integer}
               blockers: {$ref: '#/components/schemas/FieldTripBlockers'}
               cw: {type: boolean}

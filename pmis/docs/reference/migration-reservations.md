@@ -379,6 +379,9 @@ historical exceptions so the gate can run on any tree.
 | 9983 | pmo_pack_versions_registry_guard | #3939 (registry declarations for the five 10300 pack settings keys and data-reset classification of pmo_pack_versions; 10300 replays before 9639 in lexical order) |
 | 9988 | report_designer_registry_guard | #3940 (registry declaration for reports.designer seeded by 10280; 10280 replays before 9639 in lexical order) |
 | 9989 | report_settings_registry_guard | #3941 (registry declarations for the thirteen reports.* keys seeded by 10301; 10301 replays before 9639 in lexical order) |
+| 9987 | pmo_cycle_registry_guard | #1399 (registry declarations for pmo.requests/pmo_cycle.settings seeded by 12526/12527; no second money ledger, custody money stays in the Financial Hub ledger #987 and vehicles in Car Dispatcher #3039; 1xxxx replays before 9639 in lexical order) |
+| 12526 | pmo_requests | #1399 (unified PMO requests register) |
+| 12527 | pmo_plan_cycle | #1399 (plan approval generates unified requests; specialist act closes, plan reflects, assignment letter in-system) |
 | 9733 | ai_doc_pdf_feature | #3804 (doc_pdf switch; late binding 9984 re-applies the union after 9735/9937/9970) |
 | 9984 | ai_doc_pdf_late_binding | #3804 (lexicographic order: 9733 replays before the later ai_cfg/admin_set_ai_config/ai_call_begin definers, so the doc_pdf union is final here) |
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |

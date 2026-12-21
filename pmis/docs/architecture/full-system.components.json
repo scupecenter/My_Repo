@@ -16,7 +16,7 @@
       { "id": "automation", "name": "Automation path and intake channels", "state": "merged", "pr": 3916 }
     ]},
     { "name": "Project execution (PMIS)", "components": [
-      { "id": "plan", "name": "Plan cycle and specialist closure", "state": "open", "pr": 1399 },
+      { "id": "plan", "name": "Plan cycle and specialist closure", "state": "merged", "pr": 1399 },
       { "id": "site-hub", "name": "Site Hub lists and dismantle", "state": "merged", "pr": 1156 },
       { "id": "projects", "name": "Projects, tasks and site workflow", "state": "merged" }
     ]},
