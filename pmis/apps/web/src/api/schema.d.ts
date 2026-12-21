@@ -15282,7 +15282,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Automation event bus health and dead letters (0.15.4298) */
+        /**
+         * Automation event bus health and dead letters (0.15.4298)
+         * @description 0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only). Writes nothing.
+         */
         get: operations["getAutomationEventBus"];
         put?: never;
         post?: never;
@@ -15301,7 +15304,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Replay one dead automation event (0.15.4298) */
+        /**
+         * Replay one dead automation event (0.15.4298)
+         * @description 0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off.
+         */
         post: operations["replayAutomationEvent"];
         delete?: never;
         options?: never;
@@ -28261,8 +28267,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One register, two perspectives for the procurement group
-         * @description Procurement, warehouse, contracts, companies, contractors, tenders and tools, each with its one source register (companies and contractors share the contractors register) and both perspective routes. A domain appears only when the caller already holds view on its module. The PMO perspective (?perspective=pmo on the existing doors) is read only on the server: every write sent with it on those domains is refused 403, PMO reads offer no write action, and a perspective read returns site-scoped records only for projects the caller is a member of.
+         * One register, two perspectives; every register classified once
+         * @description Procurement, warehouse, contracts, companies, contractors, tenders and tools, each with its one source register (companies and contractors share the contractors register) and both perspective routes. A domain appears only when the caller already holds view on its module. The response also classifies every active register exactly once from its single definition (pmo-central, project-site or global-master, with bilingual names) and names the shared dashboard/report scope; classification is descriptive only and creates no collective ownership, second register or second source, and a register is named only when its module may be viewed. The PMO perspective (?perspective=pmo on the existing doors) is read only on the server: every write sent with it on a classified register door or a dashboard/report door is refused 403, an unknown perspective value on those doors is refused 422, PMO reads offer no write action, and a perspective read returns site-scoped records only for projects the caller is a member of. Dashboard and Report summarise that same scope: PMO reads the authorized projects, PMIS the one project.
          */
         get: operations["listRegisterPerspectives"];
         put?: never;
@@ -39009,6 +39015,46 @@ export interface paths {
         get: operations["integrationJournal"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integration/circuits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The circuit-breaker board (0.15.99993)
+         * @description 0.15.99993. `admin.integrations` view. One row per integration key with state, consecutive failures, opened/last failure/last success, last error and total openings.
+         */
+        get: operations["integrationCircuits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integration/circuits/{key}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset one circuit breaker (0.15.99993)
+         * @description 0.15.99993. `admin.integrations` edit, reason, audited `integration_circuit_reset`. Closes the breaker at once.
+         */
+        post: operations["integrationCircuitReset"];
         delete?: never;
         options?: never;
         head?: never;
@@ -60332,6 +60378,10 @@ export interface components {
             outbox_max_attempts: number;
             outbox_retry_minutes: number;
             outbox_batch: number;
+            /** @description Automated dead-letter replay (OFF by default). */
+            outbox_dead_letter_auto: boolean;
+            outbox_dead_letter_delay_minutes: number;
+            outbox_dead_letter_max_replays: number;
             version: number;
         };
         GovernanceAutomationSettings: {
@@ -78045,7 +78095,9 @@ export interface components {
         DashboardFilterTree: string;
         /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
         DashboardProjectPhase: string;
+        /** @description PMO register unification (procurement group). pmo = read-only portfolio rollup over the projects the caller is a member of; the server refuses every write sent with perspective=pmo on those domains. pmis = the project/site door of the same register, scoped to the caller's authorized projects. Absent = the existing region door, unchanged. */
         RegisterPerspective: "pmo" | "pmis";
+        /** @description The one project of the PMIS perspective: a site-scoped record is returned only when its site belongs to this project, in the list, the counts, the search and the direct link alike; global master records belong to no project and stay visible by module grant. Combined with a perspective, naming a project the caller is not a member of returns no site-scoped record. A non-uuid value is refused 422, never ignored. */
         RegisterProject: string;
         Limit: number;
         /** @description Opaque cursor from `page.next_cursor`. */
@@ -78275,7 +78327,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -103580,38 +103634,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    deleteAlertRule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Deleted. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
     updateAlertRule: {
         parameters: {
             query?: never;
@@ -103780,6 +103802,28 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getGovernanceAutomationPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GovernanceAutomationPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getAutomationEventBus: {
         parameters: {
             query?: never;
@@ -103807,7 +103851,6 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** Format: int64 */
                 seq: number;
             };
             cookie?: never;
@@ -103830,28 +103873,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    getGovernanceAutomationPreview: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The preview. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GovernanceAutomationPreview"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     getAutomationFlowPreview: {
@@ -127856,7 +127877,9 @@ export interface operations {
                 all_versions?: boolean;
                 /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
                 q?: components["parameters"]["SiteSearch"];
+                /** @description PMO register unification (procurement group). pmo = read-only portfolio rollup over the projects the caller is a member of; the server refuses every write sent with perspective=pmo on those domains. pmis = the project/site door of the same register, scoped to the caller's authorized projects. Absent = the existing region door, unchanged. */
                 perspective?: components["parameters"]["RegisterPerspective"];
+                /** @description The one project of the PMIS perspective: a site-scoped record is returned only when its site belongs to this project, in the list, the counts, the search and the direct link alike; global master records belong to no project and stay visible by module grant. Combined with a perspective, naming a project the caller is not a member of returns no site-scoped record. A non-uuid value is refused 422, never ignored. */
                 project_id?: components["parameters"]["RegisterProject"];
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
@@ -144977,6 +145000,61 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    integrationCircuits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    integrationCircuitReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Unknown circuit key. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     integrationDeadLetter: {

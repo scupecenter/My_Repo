@@ -1,4 +1,4 @@
--- 99992_integration_circuit_deadletter (architecture audit item 45, 2026-12-21):
+-- 99993_integration_circuit_deadletter (architecture audit item 45, 2026-12-21):
 -- circuit breaker per integration + automated dead-letter + visible OAuth
 -- refresh-token expiry. Nothing parallel: the breaker state is ONE table
 -- keyed by the integration (erp:<link id>, outbound:<destination id>,
@@ -32,7 +32,7 @@
 --     provider states it), oauth_refresh_failed_at and
 --     oauth_refresh_error. A failed refresh is recorded, audited, evented
 --     and alerted — never silent — and the connection list shows it.
--- Mirror: apps/api/prisma/migrations/99992_integration_circuit_deadletter/migration.sql
+-- Mirror: apps/api/prisma/migrations/99993_integration_circuit_deadletter/migration.sql
 -- (byte-identical). Additive, SAFE TO REPEAT.
 
 -- ------------------------------------------------------------------ breaker

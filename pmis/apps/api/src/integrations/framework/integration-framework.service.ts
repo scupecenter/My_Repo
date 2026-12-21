@@ -167,7 +167,7 @@ export class IntegrationFrameworkService {
     )) ?? {};
   }
 
-  /** Visible failure record in its OWN transaction (99992): the refresh
+  /** Visible failure record in its OWN transaction (99993): the refresh
    * error still throws 422 and rolls the request transaction back, so the
    * expired/failed stamp, audit and alert must commit independently. */
   private async doorOwn(sql: Prisma.Sql): Promise<Json> {
@@ -462,7 +462,7 @@ export class IntegrationFrameworkService {
     const refresh = this.decrypt(key, c.oauth_refresh_enc);
     const circuitCfg = circuitSettings(((c.config as Json | null) ?? {}).circuit_breaker);
     if (!clientSecret || !refresh) {
-      // Visible, never silent (99992): recorded + audited + alerted.
+      // Visible, never silent (99993): recorded + audited + alerted.
       await this.doorOwn(Prisma.sql`SELECT intfw_oauth_refresh_failed(${key}::text, 'expired'::text,
         ${'No refresh token is stored; reconnect this connection.'}::text, ${reason}::text) AS j`).catch(() => undefined);
       throw problems.validation([{ path: '/oauth', code: 'invalid', message: 'No refresh token is stored; reconnect this connection.' }]);

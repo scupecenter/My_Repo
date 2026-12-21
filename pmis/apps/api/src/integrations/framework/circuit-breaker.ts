@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Circuit breaker per integration (migration 99992, architecture item 45).
+ * Circuit breaker per integration (migration 99993, architecture item 45).
  * The state machine lives in the database (integration_circuit_breakers,
  * one row per integration key) so every API/worker instance shares it;
  * this module owns the settings shape and the pure transition rules the

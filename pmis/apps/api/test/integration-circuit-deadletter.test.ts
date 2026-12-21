@@ -8,15 +8,15 @@ import {
 import { refreshTokens } from '../src/integrations/framework/oauth';
 
 /**
- * Architecture item 45 (migration 99992): circuit breaker per integration,
+ * Architecture item 45 (migration 99993): circuit breaker per integration,
  * automated dead-letter, visible refresh-token expiry. The event bus
  * (4298) already covered ordered retry + visible dead letters; these
  * checks pin the missing pieces and their negative paths.
  */
 const root = join(__dirname, '..', '..', '..');
 const migration = readFileSync(
-  join(__dirname, '..', 'prisma', 'migrations', '99992_integration_circuit_deadletter', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '99992_integration_circuit_deadletter.sql'), 'utf8');
+  join(__dirname, '..', 'prisma', 'migrations', '99993_integration_circuit_deadletter', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '99993_integration_circuit_deadletter.sql'), 'utf8');
 const cfg = circuitSettings({ failure_threshold: 3, open_seconds: 60, half_open_probes: 1, success_threshold: 1 });
 
 describe('circuit breaker rules (item 45)', () => {
@@ -70,7 +70,7 @@ describe('circuit breaker rules (item 45)', () => {
   });
 });
 
-describe('migration 99992 contract', () => {
+describe('migration 99993 contract', () => {
   it('migration and db/sql mirror are byte-identical', () => {
     expect(mirror).toBe(migration);
   });

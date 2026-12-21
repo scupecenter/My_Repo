@@ -123,16 +123,16 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1025, "mirrors": 1025, "models": 238, "enums": 35, "paths": 2185, "operations": 2736, "apiDirs": 130, "webPages": 456, "apiTests": 838, "webTests": 702} -->
+<!-- architecture-snapshot: {"migrations": 1026, "mirrors": 1026, "models": 238, "enums": 35, "paths": 2187, "operations": 2738, "apiDirs": 130, "webPages": 456, "apiTests": 839, "webTests": 702} -->
 | Fact | Value on 2026-12-20 | Recount |
 |---|---|---|
 | Prisma migrations | 1024 folders, highest `99992` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
 | SQL mirrors | 1024 files, highest `99992` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 238 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2185 and 2736 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API paths and operations | 2187 and 2738 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 130 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 456 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 838 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| API test files | 839 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
 | Web test files | 702 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
@@ -142,6 +142,38 @@ the same pull request, or the gate fails.
 
 The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
 
-## 9. Where to read next
+## 9. Latest audit state (2026-12-21)
+
+Rebuilt from the Master (decision 490) and live GitHub state. The 54-item
+security and architecture-audit scope is **53 executed and pushed plus 1
+remaining**: ARCH46-11, the `pmis/` to `sham/` rename (#3497), which merges
+absolutely last after every carrier still editing inside `pmis/`. Executed
+and pushed is not merged and not operationally accepted; checking and
+merging continue separately, by priority, on exact heads.
+
+What the audit changed in the picture: Steering Committee is merged on
+`main` above PMO (#4050), with committee decision links reading it (#3980);
+central registers live in the PMO layer as the single source of truth and
+appear inside each project filtered to that project's data and permissions
+(#4068), Site Hub and Dismantle being perspectives on the same source,
+never a second register (#1156 merged); one engine per concern behind
+declared module boundaries, one settings gateway, and one event bus with
+order, dedupe, retry and dead-letter handling (#4068); a single SSO stack
+(Entra/OIDC/SAML/SCIM, #4058) over identity RLS with no permissive read
+policies (#2948); secure payment and a licence bound to the installation
+fingerprint with sealed vendor keys (#4067); security headers,
+empty-default CORS, a production guard and a unified security/audit log
+(#1355); password policy (#3902), session security (#3378) and account
+recovery/lock (#3682) enforced from settings; AI/Ask governance with
+settings-raisable cost caps (#4059, #4056); signed Excel templates and
+webhook replay protection; published worker and backup with restore drill
+(#841), offline install and explicit-failure rollback (#4030), external
+monitoring (#2734), a blocking performance budget with no fixed system
+limit (#1488), declared permission precedence (#3455), and exact-head
+merge gates with generated hot files and reserved migration numbers.
+Component-by-component merged/open tags are in
+[`pmis/docs/architecture/full-system.md`](pmis/docs/architecture/full-system.md).
+
+## 10. Where to read next
 
 [`pmis/docs/README.md`](pmis/docs/README.md) is the index of every document folder. New here: read [`pmis/README.md`](pmis/README.md), then [`pmis/HANDOVER.md`](pmis/HANDOVER.md).
