@@ -3039,6 +3039,254 @@ paths:
         '200': {description: The quality history., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/ask:
+    post:
+      tags: [reports]
+      operationId: askReportAi
+      summary: Natural-language report question with plan and citations (0.15.11721)
+      description: Natural-language report question with plan and citations. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/conversations:
+    post:
+      tags: [reports]
+      operationId: createReportConversation
+      summary: Create a conversational customized report (0.15.11721)
+      description: Create a conversational customized report. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    get:
+      tags: [reports]
+      operationId: listReportConversations
+      summary: My report conversations (0.15.11721)
+      description: My report conversations. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      responses:
+        '200': {description: Conversations., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/ai/conversations/{id}:
+    get:
+      tags: [reports]
+      operationId: getReportConversation
+      summary: One conversation with structured state and turns (0.15.11721)
+      description: One conversation with structured state and turns. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    delete:
+      tags: [reports]
+      operationId: removeReportConversation
+      summary: Hide a conversation (0.15.11721)
+      description: Hide a conversation. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/conversations/{id}/turns:
+    post:
+      tags: [reports]
+      operationId: turnReportConversation
+      summary: Apply one dialogue turn and preview (0.15.11721)
+      description: Apply one dialogue turn and preview. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/conversations/{id}/save:
+    post:
+      tags: [reports]
+      operationId: saveReportConversation
+      summary: Save conversation definition as a versioned report (0.15.11721)
+      description: Save conversation definition as a versioned report. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/summary:
+    post:
+      tags: [reports]
+      operationId: summarizeReportAi
+      summary: Executive summary draft with citations (0.15.11721)
+      description: Executive summary draft with citations. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/variance:
+    post:
+      tags: [reports]
+      operationId: varianceReportAi
+      summary: Variance explainer with citations (0.15.11721)
+      description: Variance explainer with citations. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/anomaly-scan:
+    post:
+      tags: [reports]
+      operationId: scanReportAnomalies
+      summary: Anomaly and early-warning scan (0.15.11721)
+      description: Anomaly and early-warning scan. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/anomalies:
+    get:
+      tags: [reports]
+      operationId: listReportAnomalies
+      summary: Open report anomalies (0.15.11721)
+      description: Open report anomalies. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/ai/anomalies/{id}/acknowledge:
+    post:
+      tags: [reports]
+      operationId: acknowledgeReportAnomaly
+      summary: Acknowledge an anomaly (0.15.11721)
+      description: Acknowledge an anomaly. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/anomalies/{id}/dismiss:
+    post:
+      tags: [reports]
+      operationId: dismissReportAnomaly
+      summary: Dismiss an anomaly (0.15.11721)
+      description: Dismiss an anomaly. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/outputs:
+    get:
+      tags: [reports]
+      operationId: listReportAiOutputs
+      summary: Report AI outputs (0.15.11721)
+      description: Report AI outputs. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/ai/outputs/{id}:
+    get:
+      tags: [reports]
+      operationId: getReportAiOutput
+      summary: One report AI output (0.15.11721)
+      description: One report AI output. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/ai/outputs/{id}/confirm:
+    post:
+      tags: [reports]
+      operationId: confirmReportAiOutput
+      summary: Confirm a draft output (0.15.11721)
+      description: Confirm a draft output. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/outputs/{id}/send:
+    post:
+      tags: [reports]
+      operationId: sendReportAiOutput
+      summary: Send a confirmed output (0.15.11721)
+      description: Send a confirmed output. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/outputs/{id}/discard:
+    post:
+      tags: [reports]
+      operationId: discardReportAiOutput
+      summary: Discard an output (0.15.11721)
+      description: Discard an output. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/board-pack/assess:
+    post:
+      tags: [reports]
+      operationId: reportAiBoardPackAssess
+      summary: Assess board-pack assembly over the Report Center catalogue (compute only, writes nothing)
+      description: Ordered board-pack sections over existing catalogue reports plus narrative slots; a section whose report the caller may not view and required empty narratives are reported missing by name, never silently dropped. Settings are off by default; nothing is stored, sent or published.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/ai/settings:
+    get:
+      tags: [reports]
+      operationId: getReportAiSettings
+      summary: Report AI settings and kill switch (0.15.11721)
+      description: Report AI settings and kill switch. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: putReportAiSettings
+      summary: Save report AI settings (0.15.11721)
+      description: Save report AI settings. Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      parameters:
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/field-evidence/assess:
+    post:
+      tags: [reports]
+      operationId: reportAiFieldEvidenceAssess
+      summary: Contract/field AI and evidence rules assess (compute only, writes nothing)
+      description: Contract/field AI and evidence rules assess (compute only, writes nothing). Report AI runs through the AI door in the caller's scope; outputs are audited and need human confirmation before sending.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /reports/ready:
     get:
       tags: [reports]
