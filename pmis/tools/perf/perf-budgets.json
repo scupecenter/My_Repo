@@ -15,13 +15,21 @@
     "mid-mobile-slow-4g": {
       "device": "mid-range mobile (412x823 CSS px, deviceScaleFactor 2.625, touch)",
       "cpuThrottlingRate": 4,
-      "network": { "downloadKbps": 1600, "uploadKbps": 750, "latencyMs": 150 },
+      "network": {
+        "downloadKbps": 1600,
+        "uploadKbps": 750,
+        "latencyMs": 150
+      },
       "budgeted": true
     },
     "mid-mobile-slow-3g": {
       "device": "mid-range mobile (412x823 CSS px, deviceScaleFactor 2.625, touch)",
       "cpuThrottlingRate": 4,
-      "network": { "downloadKbps": 400, "uploadKbps": 400, "latencyMs": 400 },
+      "network": {
+        "downloadKbps": 400,
+        "uploadKbps": 400,
+        "latencyMs": 400
+      },
       "budgeted": false,
       "note": "Report-only: measured and published, never budgeted, so very slow networks stay visible without gating merges."
     }
@@ -48,6 +56,25 @@
       "minCalls": 100,
       "minMeanExecMs": 50,
       "minTotalExecSharePct": 1
+    },
+    "nPlusOneThresholds": {
+      "minCalls": 1000,
+      "maxMeanExecMs": 5,
+      "minTotalExecSharePct": 1,
+      "note": "A statement called at least minCalls times with a tiny mean time and a real share of total time is an N+1 candidate: fix it by batching/joining at the caller, never by adding an index. evaluateSlowQueries in check-perf-budgets.mjs classifies candidates from slow-query-report.sql output."
+    }
+  },
+  "largeData": {
+    "mode": "enforce",
+    "sites": 5000,
+    "projects": 2000,
+    "note": "Architecture item 20: performance is proven at thousands, not only 1000 sites. apps/api/test/large-data-perf.test.ts seeds this many sites/projects and FAILS when a median exceeds its budget (blocking, unlike the warn-first web budgets which still await a baseline). Budgets scale linearly when LARGE_DATA_SITES/PROJECTS exceed these counts; LARGE_DATA_ENFORCE=0 makes a run report-only for diagnosis. Raise a budget only with measured evidence in the same change.",
+    "budgetsMs": {
+      "/dashboard": 5000,
+      "/dashboard/site-map": 5000,
+      "/project-status?group_by=region": 5000,
+      "/sites?limit=50": 2000,
+      "/search?q=LD": 5000
     }
   }
 }
