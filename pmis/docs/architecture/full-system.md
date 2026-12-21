@@ -57,7 +57,7 @@ flowchart TB
     nengines["Unified engines and Excel engine<br/>merged"]
     ndatabase["PostgreSQL, RLS, migrations<br/>merged"]
     nstorage["Object storage<br/>merged"]
-    nc4_inventory["C4 inventory refresh carrier<br/>open #4060"]
+    nc4_inventory["C4 inventory refresh carrier<br/>merged #4060"]
     nsham_dir["Top-level sham/ directory move (merges last)<br/>open #3497"]
   end
   L3 --> L4
@@ -97,7 +97,7 @@ flowchart TB
 | Platform and data | Unified engines and Excel engine | merged | - |
 | Platform and data | PostgreSQL, RLS, migrations | merged | - |
 | Platform and data | Object storage | merged | - |
-| Platform and data | C4 inventory refresh carrier | open | #4060 |
+| Platform and data | C4 inventory refresh carrier | merged | #4060 |
 | Platform and data | Top-level sham/ directory move (merges last) | open | #3497 |
 
 Components: 34 (17 merged, 17 open).
