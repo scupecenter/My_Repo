@@ -42,3 +42,24 @@ Every limiter in the API (sign-in, two-factor, password reset, invitations, pass
 
 ## Access (hardening)
 Row security is on and forced on `rate_limit_events`. The application role (`pmis_app`) has no right on the table. The limiter reaches it only through five definer functions with EXECUTE for `pmis_app`: `rl_hit`, `rl_fail_state`, `rl_fail_add`, `rl_reset`, `rl_sweep` (the pattern of the Idempotency-Key store, 1406). This also satisfies the RLS coverage check without touching `tools/rls-allowlist.txt`. The table is KEEP in the data reset plan (transient state, no site data). `rl_reset` can wipe every window; it was already possible with the earlier plain grant.
+
+## Upload/AI memory budget (ARCH46-24, migration 99996)
+
+Uploads and AI image JSON allocate memory in proportion to their declared
+size, so they sit under an in-flight budget in Settings > Security > Limits,
+enforced before any body is read (a refusal allocates nothing, writes
+nothing, and answers 429 `memory_budget_exceeded` with `Retry-After`):
+
+| Key | Default | Range | Guards |
+|---|---|---|---|
+| `upload.json_max_kb` | 100 | 0-10240 | General JSON parser ceiling |
+| `upload.ai_doc_json_max_mb` | 15 | 0-256 | AI doc-reading JSON ceiling |
+| `upload.ai_visual_json_max_mb` | 56 | 0-512 | AI visual-inspection JSON ceiling |
+| `upload.inbound_file_max_mb` | 8 | 0-256 | Inbound raw file ceiling |
+| `upload.heavy_threshold_kb` | 1024 | 0-65536 | Declared size above which a request reserves budget |
+| `upload.heavy_max_concurrent` | 8 | 0-256 | Heavy requests in flight at once |
+| `upload.heavy_memory_budget_mb` | 256 | 0-8192 | Total declared heavy bytes in flight |
+
+0 removes any ceiling or cap. Undeclared (chunked) multipart/octet-stream
+bodies reserve their route ceiling, so chunking cannot walk around the
+budget. The reservation is per API process and ends with the response.
