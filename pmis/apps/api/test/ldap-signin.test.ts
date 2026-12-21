@@ -1,14 +1,15 @@
 import { createServer, type Server } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  ldapAuthenticate, ldapBindTest, ldapEncodeFilter, ldapEscapeDn, ldapEscapeFilter,
-  ldapGroupNamesFromMemberOf, ldapObjectGuidText, ldapStableId, parseLdapMessage, type LdapAuthConfig,
+  ldapAuthenticate, ldapBindTest, ldapEscapeDn, ldapEscapeFilter,
+  ldapGroupNamesFromMemberOf, ldapObjectGuidText, ldapStableId, type LdapAuthConfig,
 } from '../src/sso/ldap';
 
 /**
- * Migration 9632 LDAP sign-in carrier, without a directory: the BER filter encoding, the escaping,
+ * Migration 9632 LDAP sign-in carrier on the ldapts library, without a directory: the escaping,
  * the fake-safe refusals (test/example addresses and an empty password never reach the network), and
- * the search + bind / direct bind flows against a local fake LDAP server speaking just enough BER.
+ * the search + bind / direct bind flows against a local fake LDAP server speaking just enough BER
+ * (the small parser below is test scaffolding for that fake server, never product code).
  */
 
 const base: LdapAuthConfig = {
@@ -25,13 +26,6 @@ describe('LDAP encoding helpers (9632)', () => {
     expect(ldapEscapeDn(' a,b=c ')).toBe('\\ a\\,b\\=c\\ ');
   });
 
-  it('encodes compound, presence and substring filters; refuses extensible match', () => {
-    expect(ldapEncodeFilter('(&(sAMAccountName=john)(objectClass=user))')).not.toBeNull();
-    expect(ldapEncodeFilter('(mail=*)')).not.toBeNull();
-    expect(ldapEncodeFilter('(cn=jo*n)')).not.toBeNull();
-    expect(ldapEncodeFilter('(member:1.2.3.4:=cn=x)')).toBeNull();
-    expect(ldapEncodeFilter('not-a-filter')).toBeNull();
-  });
 
   it('keys the identity link by entryUUID or objectGUID, never the login name alone', () => {
     expect(ldapStableId({ entryuuid: ['123E4567-E89B-12D3-A456-426614174000'] }))
@@ -73,6 +67,45 @@ describe('LDAP fake-safe refusals (9632)', () => {
     expect(d).toMatchObject({ ok: false, reason: 'incomplete' });
   });
 });
+
+
+// Minimal BER reader for the fake directory below: one LDAPMessage at a time.
+interface BerNode { tag: number; value: Buffer; children: BerNode[] }
+function parseBer(buf: Buffer, offset: number): { node: BerNode; next: number } | null {
+  if (offset + 2 > buf.length) return null;
+  const tag = buf[offset]!;
+  let i = offset + 1;
+  const firstLen = buf[i++]!;
+  let length: number;
+  if (firstLen < 128) length = firstLen;
+  else {
+    const n = firstLen & 0x7f;
+    if (n === 0 || n > 4 || i + n > buf.length) return null;
+    length = 0;
+    for (let k = 0; k < n; k++) length = (length << 8) | buf[i++]!;
+  }
+  if (i + length > buf.length) return null;
+  const value = buf.subarray(i, i + length);
+  const children: BerNode[] = [];
+  if (tag & 0x20) {
+    let j = 0;
+    while (j < value.length) {
+      const child = parseBer(value, j);
+      if (!child) break;
+      children.push(child.node);
+      j = child.next;
+    }
+  }
+  return { node: { tag, value: Buffer.from(value), children }, next: i + length };
+}
+function parseLdapMessage(buf: Buffer): { id: number; opTag: number; children: BerNode[]; totalLength: number } | null {
+  const parsed = parseBer(buf, 0);
+  if (!parsed || parsed.node.tag !== 0x30 || parsed.node.children.length < 2) return null;
+  const [idNode, op] = parsed.node.children as [BerNode, BerNode];
+  let id = 0;
+  for (const b of idNode.value) id = (id << 8) | b;
+  return { id, opTag: op.tag, children: op.children, totalLength: parsed.next };
+}
 
 // A fake directory: service bind, user search, group search, and the person's own bind.
 const len = (n: number): Buffer => (n < 128 ? Buffer.from([n]) : Buffer.from([0x81, n]));
@@ -135,7 +168,7 @@ afterAll(async () => {
 
 const live = (): LdapAuthConfig => ({
   ...base,
-  url: `ldap://127.0.0.1:${port}`, start_tls: false,
+  url: `ldap://127.0.0.1:${port}`, start_tls: false, timeout_ms: 10_000,
   bind_dn: 'cn=svc,dc=x', bind_password: 'svc-password',
   base_dn: 'dc=x', direct_bind_dn: 'cn={username},ou=people,dc=x',
   group_sync_enabled: true, group_base_dn: 'ou=groups,dc=x',
@@ -163,6 +196,11 @@ describe('LDAP sign-in flows against a fake directory (9632)', () => {
     const r = await ldapAuthenticate({ ...live(), group_base_dn: 'ou=broken,dc=x' }, 'john', 'john-password');
     expect(r).toMatchObject({ ok: false, reason: 'unavailable' });
     if (!r.ok) expect(r.detail).toContain('group search failed');
+  });
+
+  it('a filter the library cannot parse is unavailable, never a guess', async () => {
+    const r = await ldapAuthenticate({ ...live(), user_filter: 'not-a-filter-{username}' }, 'john', 'john-password');
+    expect(r).toMatchObject({ ok: false, reason: 'unavailable' });
   });
 
   it('direct bind through the DN template reads the entry and groups', async () => {

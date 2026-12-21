@@ -14,6 +14,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, type ResolvedWebhookUrl } from './outbound.service';
+import { scimFilterUserName } from '../sso/scim';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
 
 type Json = Record<string, unknown>;
@@ -476,7 +477,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   async scimList(auth: string | undefined, ip: string | null, filter: string | undefined): Promise<Json> {
     await this.requireScim(auth, ip);
-    const email = /userName eq "([^"]+)"/.exec(filter ?? '')?.[1] ?? null;
+    const email = scimFilterUserName(filter);
     const r = await this.doorJob(Prisma.sql`SELECT scim_list(${email}::text) AS r`, 'scim_inbound');
     const items = ((r.items as Json[]) ?? []).map((i) => this.scimResource(i));
     return {

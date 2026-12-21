@@ -13,7 +13,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext, UA_MAX } from '../common/context';
-import { buildOidcLogoutUrl, checkDiscovery, entraIssuerTenant, fetchDiscovery, fetchGenericDiscovery, newNonce, newPkce, newState, postOidcTokenForm, probeOidcClientSecret, verifyIdToken } from './oidc';
+import { buildOidcAuthorizationUrl, buildOidcLogoutUrl, checkDiscovery, entraIssuerTenant, exchangeOidcCode, fetchDiscovery, fetchGenericDiscovery, newNonce, newPkce, newState, probeOidcClientSecret } from './oidc';
 import type { OidcDiscovery } from './oidc';
 import { ldapAuthenticate, ldapBindTest, ldapStableId } from './ldap';
 import { buildAuthnRedirectUrl, buildLogoutResponse, buildSamlLogoutRedirectUrl, buildSpMetadata, mapSamlGroups, newSamlRequestId, parseIdpMetadata, verifySamlLogoutRequest, verifySamlResponse } from './saml';
@@ -458,7 +458,7 @@ export class SsoService {
           return { provider: 'oidc', ok: false, issuer: d.issuer, jwks_reachable: true, client_secret_valid: false, detail: 'The stored client secret cannot be read. Enter it again, then test again.' };
         }
         const redirectUri = this.redirectUris()?.oidc_callback ?? '';
-        const probe = await probeOidcClientSecret(d.tokenEndpoint, cfg.oidc_client_id, clientSecret, redirectUri);
+        const probe = await probeOidcClientSecret(d.discovery, cfg.oidc_client_id, clientSecret, redirectUri);
         if (!probe.ok) {
           const detail = probe.code === 'secret_rejected'
             ? 'The identity provider refused the client id or the client secret. Check both against the app registration, save, then test again.'
@@ -627,20 +627,22 @@ export class SsoService {
     } catch {
       throw new ProblemException(502, 'internal_error', { detail: 'The identity provider cannot be reached. Try again later.' });
     }
-    const { verifier, challenge } = newPkce();
+    const { verifier, challenge } = await newPkce();
     const state = newState();
     const nonce = newNonce();
     await this.doorJob(
       Prisma.sql`SELECT sso_state_create(${sha256Hex(state)}::text, ${'oidc'}::text, ${nonce}::text, ${verifier}::text, ${redirectAfter}::text)`,
       'sso_login',
     );
-    const params = new URLSearchParams({
-      client_id: cfg.oidc_client_id, response_type: 'code',
-      redirect_uri: `${this.appBaseUrl()}/api/v1/auth/sso/oidc/callback`,
-      scope: cfg.oidc_scopes || 'openid profile email', state, nonce,
-      code_challenge: challenge, code_challenge_method: 'S256',
-    });
-    return { url: `${discovery.authorization_endpoint}?${params.toString()}`, state };
+    return {
+      url: buildOidcAuthorizationUrl(discovery, {
+        clientId: cfg.oidc_client_id,
+        redirectUri: `${this.appBaseUrl()}/api/v1/auth/sso/oidc/callback`,
+        scope: cfg.oidc_scopes || 'openid profile email', state, nonce,
+        codeChallenge: challenge,
+      }),
+      state,
+    };
   }
 
   /**
@@ -679,30 +681,20 @@ export class SsoService {
     } catch {
       return fail('token_failed');
     }
-    let tokenJson: Json | null;
+    let verified: Awaited<ReturnType<typeof exchangeOidcCode>>;
     try {
-      // strix-ssrf: token_endpoint comes from verified discovery (Entra host-pinned or generic https
-      // public) and the exchange itself is pinned HTTPS (resolved once, public addresses only, no
-      // redirect followed), so DNS rebinding cannot steer the client secret to a private address.
-      const res = await postOidcTokenForm(discovery.token_endpoint, new URLSearchParams({
-        grant_type: 'authorization_code', code, redirect_uri: `${this.appBaseUrl()}/api/v1/auth/sso/oidc/callback`,
-        client_id: cfg.oidc_client_id, client_secret: clientSecret, code_verifier: codeVerifier,
-      }));
-      if (res.status < 200 || res.status >= 300) return fail('token_failed');
-      tokenJson = res.body as Json | null;
-      if (!tokenJson || typeof tokenJson !== 'object') return fail('token_failed');
-    } catch {
-      return fail('token_failed');
-    }
-    if (typeof tokenJson.id_token !== 'string') return fail('token_failed');
-    let verified: Awaited<ReturnType<typeof verifyIdToken>>;
-    try {
-      verified = await verifyIdToken(tokenJson.id_token, {
-        // The tid check reads the GUID from the verified discovery issuer: a domain
-        // tenant entry (contoso.onmicrosoft.com) never equals the token's tid GUID.
-        issuer: discovery.issuer, clientId: cfg.oidc_client_id,
+      // strix-ssrf: token_endpoint and jwks_uri come from verified discovery (Entra host-pinned
+      // or generic https public) and the library's exchange itself runs over the pinned-HTTPS
+      // transport (resolved once, public addresses only, no redirect followed), so DNS
+      // rebinding cannot steer the client secret to a private address. The certified library
+      // validates the id_token (RS256/JWKS, issuer, audience, expiry, nonce, azp); the tid
+      // check reads the GUID from the verified discovery issuer, because a domain tenant
+      // entry (contoso.onmicrosoft.com) never equals the token's tid GUID.
+      verified = await exchangeOidcCode(discovery, {
+        clientId: cfg.oidc_client_id, clientSecret, code, state, nonce,
+        codeVerifier,
+        redirectUri: `${this.appBaseUrl()}/api/v1/auth/sso/oidc/callback`,
         tenantId: (cfg.oidc_issuer_url ?? '').trim() ? '' : entraIssuerTenant(discovery.issuer),
-        nonce, jwksUri: discovery.jwks_uri,
       });
     } catch {
       return fail('token_failed');
@@ -959,7 +951,7 @@ export class SsoService {
     );
     return {
       state: requestId,
-      url: buildAuthnRedirectUrl({
+      url: await buildAuthnRedirectUrl({
         idpSsoUrl: cfg.saml_idp_sso_url, requestId, spEntityId: this.samlEntityId(cfg),
         acsUrl: this.samlAcsUrl(cfg),
         nameIdFormat: cfg.saml_nameid_format || 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
@@ -999,7 +991,7 @@ export class SsoService {
     if (!certPem) return fail('token_failed');
     let assertion;
     try {
-      assertion = verifySamlResponse({
+      assertion = await verifySamlResponse({
         xml, expectedIssuer: cfg.saml_idp_entity_id, expectedAudience: this.samlEntityId(cfg),
         acsUrl: this.samlAcsUrl(cfg), certificatePem: certPem,
         requireSignedAssertion: cfg.saml_require_signed_assertions !== false,
@@ -1139,15 +1131,16 @@ export class SsoService {
     if (!cfg.enabled || !cfg.oidc_enabled || !externalId) {
       return { url: '/login' };
     }
-    let endSession: string;
+    let discovery: OidcDiscovery | null;
     try {
-      endSession = (await this.discovery(cfg)).end_session_endpoint ?? '';
-    } catch { endSession = ''; }
+      discovery = await this.discovery(cfg);
+    } catch { discovery = null; }
+    const endSession = discovery?.end_session_endpoint ?? '';
     await this.doorJob(
       Prisma.sql`SELECT sso_logout_revoke(${'oidc'}::text, ${externalId}::text, ${sid}::text) AS r`, 'sso_verify');
     if (!endSession || !cfg.oidc_client_id) return { url: '/login' };
     const base = this.config.appBaseUrl?.replace(/\/$/, '') ?? '';
-    return { url: buildOidcLogoutUrl(endSession, cfg.oidc_client_id, base ? `${base}/login` : '') };
+    return { url: buildOidcLogoutUrl(discovery!, cfg.oidc_client_id, base ? `${base}/login` : '') };
   }
 
   /**
@@ -1169,7 +1162,7 @@ export class SsoService {
     await this.doorJob(
       Prisma.sql`SELECT sso_logout_revoke(${'saml'}::text, ${nameId}::text, ${''}::text) AS r`, 'sso_verify');
     return {
-      url: buildSamlLogoutRedirectUrl({
+      url: await buildSamlLogoutRedirectUrl({
         idpSloUrl: cfg.saml_idp_slo_url, requestId: newSamlRequestId(),
         spEntityId: this.samlEntityId(cfg), nameId,
         nameIdFormat: cfg.saml_nameid_format, relayState: '/login',
@@ -1197,9 +1190,9 @@ export class SsoService {
       throw problems.forbidden('action_forbidden', 'The logout request cannot be read.');
     }
     const base = this.config.appBaseUrl?.replace(/\/$/, '') ?? '';
-    let req: ReturnType<typeof verifySamlLogoutRequest>;
+    let req: Awaited<ReturnType<typeof verifySamlLogoutRequest>>;
     try {
-      req = verifySamlLogoutRequest({
+      req = await verifySamlLogoutRequest({
         xml, expectedIssuer: cfg.saml_idp_entity_id,
         sloUrl: base ? `${base}/api/v1/auth/sso/saml/slo` : '', certificatePem: certPem,
       });

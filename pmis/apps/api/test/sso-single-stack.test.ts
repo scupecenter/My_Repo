@@ -3,14 +3,18 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Architecture item 23: ONE SSO stack. This carrier (#4058, src/sso/*) is the
- * canonical Entra/OIDC + SAML + SCIM + LDAP implementation; competing
+ * Architecture item 23: ONE SSO stack on approved libraries. This carrier
+ * (#4058, src/sso/*) is the canonical Entra/OIDC + SAML + SCIM + LDAP
+ * implementation — openid-client/jose for OIDC, @node-saml/node-saml for
+ * SAML, scimmy for the SCIM filter grammar, ldapts for LDAP; competing
  * implementations lived in #853 (OIDC), #3906 (OIDC/SAML/SCIM carriers),
- * #3600 (auth/oidc + auth/saml repair) and #3539 (settings/sso door).
+ * #3093/#3190/#3681 (SAML auth stack), #3600 (auth/oidc + auth/saml
+ * repair), #3539 (settings/sso door) and #3895 (SCIM test/verify).
  * This guard fails if a second implementation reappears in the tree, if a
- * door disappears, or if a provider loses its settings/test door. Closing
- * the competing carriers still needs Ahmed's approval with line-by-line
- * duplication proof; this test is the in-tree half of that proof.
+ * door disappears, if a provider loses its settings/test door, or if the
+ * hand-rolled protocol code the libraries replaced creeps back. Closing
+ * the competing carriers still needs line-by-line duplication proof; this
+ * test is the in-tree half of that proof.
  */
 const src = join(__dirname, '..', 'src');
 const read = (rel: string) => readFileSync(join(src, rel), 'utf8');
@@ -18,7 +22,7 @@ const read = (rel: string) => readFileSync(join(src, rel), 'utf8');
 describe('single SSO stack (item 23)', () => {
   it('only src/sso implements OIDC/SAML/LDAP; no competing auth/settings stack', () => {
     expect(readdirSync(join(src, 'sso')).sort()).toEqual(
-      ['ldap.ts', 'oidc.ts', 'saml.ts', 'sso.controller.ts', 'sso.service.ts']);
+      ['ldap.ts', 'oidc.ts', 'saml.ts', 'scim.ts', 'sso.controller.ts', 'sso.service.ts']);
     for (const rel of ['auth/oidc.ts', 'auth/saml.controller.ts', 'auth/saml.service.ts',
       'auth/sso-door.ts', 'auth/sso-signin.service.ts',
       'settings/sso.controller.ts', 'settings/sso.service.ts']) {
@@ -45,6 +49,28 @@ describe('single SSO stack (item 23)', () => {
     }
     // SCIM stays the one ext-integrations kind; the SSO test door verifies it.
     expect(s).toContain("'oidc' | 'saml' | 'scim' | 'ldap'");
+  });
+
+  it('each provider runs on its approved library, with no hand-rolled protocol code', () => {
+    expect(read('sso/oidc.ts')).toContain("from 'openid-client'");
+    expect(read('sso/oidc.ts')).toContain("from 'jose'");
+    expect(read('sso/saml.ts')).toContain("from '@node-saml/node-saml'");
+    expect(read('sso/scim.ts')).toContain("from 'scimmy'");
+    expect(read('sso/ldap.ts')).toContain("from 'ldapts'");
+    // The replaced hand-rolled pieces must not return: JWT verification by
+    // hand, XML canonicalization, BER encoding, regex SCIM filters.
+    const all = ['sso/oidc.ts', 'sso/saml.ts', 'sso/scim.ts', 'sso/ldap.ts']
+      .map((rel) => read(rel)).join('\n');
+    expect(all).not.toContain('createVerify');
+    expect(all).not.toContain('canonicalizeExclusive');
+    expect(all).not.toContain('parseLdapMessage');
+    expect(all).not.toContain('ldapEncodeFilter');
+    const pkg = JSON.parse(readFileSync(join(src, '..', 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>;
+    };
+    for (const dep of ['openid-client', 'jose', '@node-saml/node-saml', 'scimmy', 'ldapts']) {
+      expect(pkg.dependencies[dep], dep).toMatch(/^\d+\.\d+\.\d+$/);
+    }
   });
 
   it('secrets are write-only: no settings read returns a stored secret value', () => {
