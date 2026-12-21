@@ -57,7 +57,7 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API modules under `pmis/apps/api/src` are grouped below by area.
+The API modules under `pmis/apps/api/src` are grouped below by area. The complete folder inventory after the groups is generated from the code and drift-checked in CI (ARCH46-46); where the hand groups and the generated inventory disagree, the inventory and the code win.
 
 | Group | Modules |
 |---|---|
@@ -70,6 +70,138 @@ The API modules under `pmis/apps/api/src` are grouped below by area.
 | Platform | `settings`, `logs`, `jobs`, `ops`, `config`, `db`, `common` |
 
 Each module has its endpoints in the contract, its tests in `pmis/apps/api/test` and, where it has a screen, its page in `pmis/apps/web/src/pages`.
+
+<!-- architecture-map:start -->
+
+Generated from the code by `pmis/tools/quality/architecture/generate-architecture-map.mjs` — do not edit by hand; run it and commit the result. Drift fails `--check` in CI. 123 API module folders, 934 migrations, 933 SQL mirrors, 438 web page entries, 758 API test files.
+
+| API module folder | TypeScript files | Controllers | Services |
+|---|---:|---:|---:|
+| `acceptance` | 1 | 0 | 0 |
+| `access` | 1 | 0 | 1 |
+| `advanced-ops` | 2 | 1 | 1 |
+| `ai` | 29 | 7 | 7 |
+| `ai-design48` | 38 | 10 | 11 |
+| `ai-governance52` | 3 | 1 | 1 |
+| `ai-qal22` | 3 | 1 | 1 |
+| `announcements` | 2 | 1 | 1 |
+| `ask` | 9 | 1 | 1 |
+| `assignments` | 2 | 1 | 1 |
+| `attendance` | 6 | 2 | 2 |
+| `auth` | 27 | 2 | 15 |
+| `bi` | 12 | 3 | 3 |
+| `board-pack` | 3 | 1 | 1 |
+| `calendar` | 2 | 1 | 1 |
+| `capacity` | 2 | 1 | 1 |
+| `comments` | 1 | 0 | 0 |
+| `common` | 30 | 0 | 0 |
+| `config` | 2 | 0 | 0 |
+| `connect-advanced` | 2 | 1 | 1 |
+| `connect-ask` | 3 | 1 | 1 |
+| `connect-mobile` | 6 | 2 | 2 |
+| `contract-lifecycle` | 5 | 1 | 1 |
+| `contractors` | 12 | 4 | 5 |
+| `custom-fields` | 2 | 1 | 1 |
+| `custom-registers` | 2 | 1 | 1 |
+| `daily-plan` | 2 | 1 | 1 |
+| `dashboard` | 81 | 29 | 31 |
+| `data-hub` | 2 | 1 | 1 |
+| `data-quality` | 2 | 1 | 1 |
+| `db` | 9 | 0 | 4 |
+| `delegations` | 3 | 1 | 1 |
+| `departments` | 2 | 1 | 1 |
+| `documents` | 27 | 4 | 10 |
+| `engines` | 10 | 2 | 2 |
+| `engines-hub` | 4 | 1 | 1 |
+| `entity-locks` | 2 | 1 | 1 |
+| `exports` | 12 | 2 | 4 |
+| `field-forms` | 3 | 1 | 1 |
+| `file-limits` | 4 | 1 | 1 |
+| `finance-hub` | 7 | 3 | 4 |
+| `follow` | 2 | 1 | 1 |
+| `groups` | 2 | 1 | 1 |
+| `health` | 1 | 0 | 0 |
+| `imports` | 3 | 0 | 0 |
+| `insights` | 4 | 2 | 2 |
+| `intake` | 2 | 1 | 1 |
+| `integrations` | 15 | 5 | 5 |
+| `invitations` | 2 | 1 | 1 |
+| `issues` | 2 | 1 | 1 |
+| `jobs` | 10 | 1 | 4 |
+| `kanban` | 2 | 1 | 1 |
+| `knowledge` | 3 | 1 | 1 |
+| `knowledge-base` | 3 | 1 | 1 |
+| `labels` | 2 | 1 | 1 |
+| `library` | 4 | 1 | 1 |
+| `logs` | 5 | 2 | 2 |
+| `mail` | 6 | 1 | 1 |
+| `mailbox` | 3 | 1 | 1 |
+| `master-import` | 6 | 1 | 2 |
+| `matrix` | 2 | 1 | 1 |
+| `me` | 6 | 1 | 4 |
+| `media` | 6 | 3 | 3 |
+| `meeting-carry` | 3 | 1 | 1 |
+| `meetings` | 4 | 2 | 1 |
+| `messages` | 7 | 3 | 1 |
+| `notifications` | 15 | 2 | 3 |
+| `ops` | 4 | 2 | 2 |
+| `pdf` | 1 | 0 | 1 |
+| `perf` | 11 | 3 | 3 |
+| `permissions` | 4 | 1 | 1 |
+| `platform` | 12 | 0 | 8 |
+| `pmo` | 4 | 1 | 1 |
+| `pmo-allocation` | 7 | 1 | 1 |
+| `pmo-baseline` | 9 | 1 | 1 |
+| `pmo-benefits` | 5 | 1 | 1 |
+| `pmo-demand` | 2 | 1 | 1 |
+| `pmo-exports` | 5 | 1 | 1 |
+| `pmo-features` | 18 | 3 | 2 |
+| `pmo-foundation` | 5 | 2 | 1 |
+| `pmo-governance` | 4 | 1 | 1 |
+| `pmo-integration` | 2 | 1 | 1 |
+| `pmo-path` | 26 | 5 | 4 |
+| `pmo-predictive` | 3 | 1 | 1 |
+| `pmo-reports` | 6 | 2 | 2 |
+| `pmo-risk` | 6 | 1 | 1 |
+| `pmo-wbs` | 11 | 1 | 1 |
+| `pmo-wbs21` | 4 | 1 | 1 |
+| `pmo14` | 3 | 1 | 1 |
+| `portfolio-insight` | 4 | 1 | 1 |
+| `portfolios` | 2 | 1 | 1 |
+| `presence` | 1 | 1 | 0 |
+| `push` | 2 | 1 | 1 |
+| `qc` | 2 | 1 | 1 |
+| `reassignment` | 3 | 1 | 2 |
+| `record-templates` | 2 | 1 | 1 |
+| `regions` | 2 | 1 | 1 |
+| `registers` | 32 | 12 | 14 |
+| `relations` | 10 | 4 | 5 |
+| `reports` | 12 | 3 | 3 |
+| `roles` | 2 | 1 | 1 |
+| `rollout-plan` | 3 | 1 | 1 |
+| `sales-readiness` | 6 | 1 | 1 |
+| `scenario` | 2 | 1 | 1 |
+| `schedules` | 3 | 1 | 1 |
+| `search` | 3 | 1 | 1 |
+| `security` | 22 | 11 | 9 |
+| `settings` | 76 | 32 | 32 |
+| `site-master` | 6 | 2 | 2 |
+| `sites` | 9 | 3 | 5 |
+| `sla` | 2 | 1 | 1 |
+| `staff-registry` | 2 | 1 | 1 |
+| `status-updates` | 4 | 2 | 2 |
+| `template-engine` | 2 | 1 | 0 |
+| `templates` | 6 | 1 | 3 |
+| `time` | 2 | 1 | 1 |
+| `users` | 2 | 1 | 1 |
+| `views` | 6 | 1 | 2 |
+| `voice` | 4 | 1 | 1 |
+| `warehouse` | 7 | 2 | 5 |
+| `weather` | 4 | 1 | 1 |
+| `wiki` | 3 | 1 | 1 |
+| `workflow` | 17 | 3 | 8 |
+
+<!-- architecture-map:end -->
 
 ## 5. The data model
 
