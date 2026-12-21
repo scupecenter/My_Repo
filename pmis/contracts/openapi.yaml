@@ -6892,6 +6892,7 @@ paths:
       tags: [settings]
       operationId: getSsoLinkState
       summary: Admin-consent link state of one account (migration 9633)
+      description: The consent flags and current SSO links of one account; settings admin read, no secret is returned.
       parameters:
         - {name: user_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -6903,6 +6904,7 @@ paths:
       tags: [settings]
       operationId: allowSsoLink
       summary: Allow or withdraw the one-time consent for an existing account to link to SSO (System Admin, step-up, migration 9633)
+      description: A System Admin allows or withdraws the one-time consent for an existing account to link to one SSO provider; audited with a reason.
       parameters:
         - {name: user_id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -6974,6 +6976,7 @@ paths:
       tags: [settings]
       operationId: getSamlOverview
       summary: SAML service provider and identity providers (migration 9633)
+      description: The SAML service-provider half and every configured identity provider; certificates are never returned.
       responses:
         '200': {description: The SP half and every IdP (certificates never returned)., content: {application/json: {schema: {type: object, required: [sp, items], properties: {sp: {type: object, required: [entity_id, acs_url, enabled, version], properties: {entity_id: {type: string}, acs_url: {type: string}, enabled: {type: boolean}, version: {type: integer}}}, items: {type: array, items: {type: object}}}}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -6983,6 +6986,7 @@ paths:
       tags: [settings]
       operationId: setSamlSp
       summary: Change the SAML service provider half (settings admin, reason, step-up, If-Match, migration 9633)
+      description: Saves the SAML service-provider entity and ACS settings; settings admin, reason, step-up and If-Match, audited.
       parameters:
         - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
@@ -7060,6 +7064,7 @@ paths:
       tags: [settings]
       operationId: deleteSamlIdp
       summary: Delete one SAML identity provider (refused while accounts link to it, migration 9633)
+      description: Deletes one SAML identity provider; refused while accounts link to it. Settings admin, reason, step-up and If-Match, audited.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
         - {name: If-Match, in: header, required: false, schema: {type: string}}
@@ -7097,6 +7102,7 @@ paths:
       tags: [auth]
       operationId: samlProviders
       summary: Enabled SAML identity providers for the sign-in page (public, migration 9633)
+      description: Public list of the enabled SAML identity providers for the sign-in page; label and login address only.
       security: []
       responses:
         '200': {description: 'Enabled providers, label and login address only.', content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, required: [id, label, login_url], properties: {id: {type: string, format: uuid}, label: {type: string}, label_ar: {type: string}, sort_order: {type: integer}, button_text_en: {type: string}, button_text_ar: {type: string}, login_url: {type: string}}}}}}}}}
