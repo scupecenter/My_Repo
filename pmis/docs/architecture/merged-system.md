@@ -157,4 +157,3 @@ flowchart TB
 | Integrations | GitHub | Sync |
 | Worker | Database | Jobs, digests, escalations |
 | Worker | Object Storage | Thumbnails, exports |
-
