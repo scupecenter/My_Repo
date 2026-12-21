@@ -15872,6 +15872,53 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '410': { $ref: '#/components/responses/Gone' }
+  /security-audit-log:
+    get:
+      tags: [security, audit]
+      operationId: listSecurityAuditLog
+      summary: Unified security and audit log, one newest-first stream (SEC27-07)
+      description: |
+        One stream over the Audit Log and the security log. No reader of its own: each half keeps
+        its database reader rules, scoping and read-auditing (`GET /audit-log`, `GET /security-log`);
+        `source=audit|security` reads one half only, `all` (default) merges both. Common filters
+        only (`from`, `to`, `q`, `ip`); every row carries `source` (`audit` or `security`) plus the
+        fields of its own log entry. Returns the newest `limit` rows of the merged stream with
+        per-source counts in `page.sources`; `page.next_cursor` is null (page each log separately
+        for deeper history).
+      parameters:
+        - { name: source, in: query, schema: { type: string, enum: [all, audit, security], default: all } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: ip, in: query, schema: { type: string, description: 'An IPv4 or IPv6 address (exact match).' } }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Merged entries, newest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          oneOf:
+                            - allOf:
+                                - $ref: '#/components/schemas/AuditEntry'
+                                - type: object
+                                  properties: { source: { type: string, enum: [audit] } }
+                                  required: [source]
+                            - allOf:
+                                - $ref: '#/components/schemas/SecurityLogEntry'
+                                - type: object
+                                  properties: { source: { type: string, enum: [security] } }
+                                  required: [source]
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /admin/sessions:
     get:
       tags: [security]
