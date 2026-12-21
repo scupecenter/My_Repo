@@ -7,9 +7,9 @@ import { createHash } from 'node:crypto';
  * the policy table or the evidence log. The SQL doors in 12316 mirror these
  * pure rules so the database, not only the API, fails closed.
  */
-export type Assurance = 0 | 1 | 2 | 3;
-export type Requirement = 'mandatory' | 'optional' | 'conditional';
-export type EvidenceState = 'active' | 'revoked' | 'void' | 'superseded' | 'expired' | 'tampered' | 'marked_only' | 'none';
+type Assurance = 0 | 1 | 2 | 3;
+type Requirement = 'mandatory' | 'optional' | 'conditional';
+type EvidenceState = 'active' | 'revoked' | 'void' | 'superseded' | 'expired' | 'tampered' | 'marked_only' | 'none';
 
 export interface TrustScope {
   entity_key?: string | null;
@@ -201,7 +201,7 @@ export function verifyChain(entries: EvidenceEntry[]): { ok: boolean; broken_seq
  * One status vocabulary everywhere: this list, the SQL check in 12316, the API
  * body and the settings screen all use exactly these four states. */
 export const KEY_PURPOSE_STATUSES = ['active', 'rotating', 'retired', 'compromised'] as const;
-export type KeyPurposeStatus = (typeof KEY_PURPOSE_STATUSES)[number];
+type KeyPurposeStatus = (typeof KEY_PURPOSE_STATUSES)[number];
 export interface KeyPurpose {
   purpose: string;
   owner_module: string;
