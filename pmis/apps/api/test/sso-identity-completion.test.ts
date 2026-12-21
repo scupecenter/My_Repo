@@ -171,6 +171,24 @@ describe('SSO identity completion (9633)', () => {
     const login = await request(app.getHttpServer()).post(`${API}/auth/local/login`)
       .send({ identifier: user.email, password: user.password });
     expect(login.status).toBe(401);
+    // Slice 2: the right password, a wrong password and an unknown identifier answer the
+    // identical 401 body (dummy verify; the real password is never checked), an unlinked
+    // account still signs in locally, and a reset request is accepted but issues nothing.
+    const wrong = await request(app.getHttpServer()).post(`${API}/auth/local/login`)
+      .send({ identifier: user.email, password: 'Wrong-Password-123!' });
+    const unknown = await request(app.getHttpServer()).post(`${API}/auth/local/login`)
+      .send({ identifier: `nobody-${TAG}@example.test`, password: user.password });
+    expect(wrong.status).toBe(401);
+    expect(unknown.status).toBe(401);
+    expect(wrong.body).toEqual(login.body);
+    expect(unknown.body).toEqual(login.body);
+    const unlinked = await makeUser(db);
+    const localOk = await request(app.getHttpServer()).post(`${API}/auth/local/login`)
+      .send({ identifier: unlinked.email, password: unlinked.password });
+    expect(localOk.status).toBe(200);
+    const reset = await request(app.getHttpServer()).post(`${API}/auth/local/password-reset/request`)
+      .send({ identifier: user.email });
+    expect(reset.status).toBe(202);
     // Turn enforcement and SAML back off for the suites that follow.
     const got2 = await api.call('get', '/settings/sso');
     const off = await api.call('put', '/settings/sso', {

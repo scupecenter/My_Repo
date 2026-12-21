@@ -97,6 +97,7 @@ export function Login() {
         </div>
         {!msg && blockText && <p role="status" className="flex items-start gap-2 rounded-md bg-accentSoft p-3 text-sm text-accentText" data-testid="login-paused"><Info size={16} className="mt-0.5 shrink-0" aria-hidden />{blockText}</p>}
         {notice && <p role="status" className="flex items-start gap-2 rounded-md bg-accentSoft p-3 text-sm text-accentText" data-testid="login-notice"><Info size={16} className="mt-0.5 shrink-0" aria-hidden />{notice}</p>}
+        {ssoPublic?.enforce_sso && <p role="status" className="flex items-start gap-2 rounded-md bg-accentSoft p-3 text-sm text-accentText" data-testid="login-sso-enforced"><Info size={16} className="mt-0.5 shrink-0" aria-hidden />{t('login.sso_enforced')}</p>}
         <div>
           <label className="block text-sm font-semibold" htmlFor="identifier">{t('login.label')}</label>
           <input id="identifier" data-testid="login-identifier" className="input mt-1 w-full" dir="ltr" autoComplete="username" required aria-invalid={msg ? true : undefined} aria-describedby={msg ? 'login-error' : undefined} placeholder={t('login.placeholder')} value={id} onChange={(e) => setId(e.target.value)} />

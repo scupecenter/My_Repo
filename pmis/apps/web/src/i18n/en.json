@@ -2531,7 +2531,8 @@
     "busy": "Please wait…",
     "need_access": "Need access? Ask your Project Manager or a System Admin to create your account.",
     "session_ended": "You were signed out. Sign in again to continue.",
-    "paused": "Sign-ins are paused for maintenance. A System Admin can still sign in."
+    "paused": "Sign-ins are paused for maintenance. A System Admin can still sign in.",
+    "sso_enforced": "Single sign-on is enforced: accounts linked to it must use the company sign-in below. The password form stays for System Admins and accounts not linked to single sign-on."
   },
   "mock": {
     "title": "Company sign-in (mock)",
