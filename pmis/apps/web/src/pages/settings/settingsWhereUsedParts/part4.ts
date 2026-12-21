@@ -1,0 +1,50 @@
+/**
+ * Settings where-used entries, part 4 of 5 (ARCH46-20261221-37 giant-file split).
+ * Entries 'alerts/outbound' through 'screens/goals', in the original order; the barrel
+ * settingsWhereUsed.ts spreads the parts in order, so WHERE_USED is unchanged.
+ */
+import type { WhereUsed } from './types';
+
+export const WHERE_USED_PART_4: Readonly<Record<string, WhereUsed>> = {
+  'alerts/outbound': { en: 'Sends chosen notifications to a webhook or an email address (kind, title, ids and link only). Off until turned on. System administrators only.', ar: 'يرسل إشعارات مختارة إلى webhook أو بريد إلكتروني (النوع والعنوان والمعرّفات والرابط فقط). متوقف حتى يُشغَّل. لمسؤولي النظام فقط.' },
+  'alerts/inbound': { en: 'Lets another system send records to a register through a signed address. Off until turned on, and in dry run first. System administrators only.', ar: 'يتيح لنظام آخر إرسال سجلات إلى سجل عبر عنوان موقّع. متوقف حتى يتم تفعيله، وبتجربة أولا. لمديري النظام فقط.' },
+  'alerts/access-requests': { en: 'The wording shown to a person who asks for access to a page, and the texts of the decision notice. System administrators only.', ar: 'الصياغة التي تظهر لمن يطلب الوصول إلى صفحة، ونصوص إشعار القرار. لمديري النظام فقط.' },
+  'alerts/rules': { en: 'Alert rules that watch the data and notify people when a condition holds.', ar: 'قواعد تنبيه تراقب البيانات وتُبلغ الناس عند تحقق شرط.' },
+  'alerts/automation-flows': { en: 'Rules of the form "when a record reaches a state or a date, then notify", built from a closed list of triggers and one action, with a log of each run. System administrators only.', ar: 'قواعد بصيغة «عندما يصل سجل إلى حالة أو تاريخ، أبلغ» تُبنى من قائمة مغلقة من المحفزات وإجراء واحد، مع سجل لكل تشغيل. مديرو النظام فقط.' },
+  'alerts/automation': { en: 'Ready-made "when ... then" automations over the alert rules, with a log of each run. The only action is a notification. System administrators only.', ar: 'أتمتة جاهزة بصيغة «عندما ... إذن» فوق قواعد التنبيه مع سجل لكل تشغيل. الإجراء الوحيد إشعار. مديرو النظام فقط.' },
+  'alerts/orchestration': { en: 'The one registry of every engine: layer, triggers, links, its complete-settings door, scheduler codes and live health, with the driving doors (event intake, flows, scheduler, PMO ticks) linked. Read-only: nothing is activated here; activation stays in each engine settings door. admin.settings view only.', ar: 'السجل الواحد لكل المحركات: الطبقة والمشغلات والروابط وباب الإعدادات الكاملة وأكواد المجدول والحالة الصحية الحية، مع روابط أبواب القيادة (مدخل الأحداث والتدفقات والمجدول ومهام PMO). للقراءة فقط: لا يُفعَّل شيء من هنا؛ التفعيل يبقى في باب إعدادات كل محرك. لمن يملك عرض admin.settings فقط.' },
+  'alerts/triggers': { en: 'Per declared link, a daily proposal of a new version of the linked record when a date or list field differs. It never writes a record. System administrators only.', ar: 'لكل رابط معلن، اقتراح يومي لإصدار جديد من السجل المرتبط عندما يختلف حقل تاريخ أو قائمة. لا يكتب أي سجل بنفسه. مديرو النظام فقط.' },
+  'alerts/push': { en: 'Web push: the keys and whether browsers can subscribe.', ar: 'الدفع عبر المتصفح: المفاتيح وإمكانية اشتراك المتصفحات.' },
+  'alerts/approval-engine': { en: 'The approval engine: its switch, escalation workdays, stages per area and separation of duties. Off by default; system administrators only.', ar: 'محرك الاعتماد: مفتاحه وأيام عمل التصعيد ومراحل كل مجال وفصل الواجبات. متوقف افتراضيًا؛ لمديري النظام فقط.' },
+  'security/staff': { en: 'Which staff fields each role can see on people screens.', ar: 'حقول الموظفين التي يراها كل دور في شاشات الأشخاص.' },
+  'security/retention': { en: 'How long logs are kept before they are cleared.', ar: 'مدة حفظ السجلات قبل مسحها.' },
+  'security/dlp': { en: 'The months of history covered by the data-leak rules on exports and downloads.', ar: 'أشهر السجل التي تغطيها قواعد منع تسرب البيانات في التصدير والتنزيل.' },
+  'security/locks': { en: 'The lock keys of the security section: who can lock and unlock.', ar: 'مفاتيح القفل في قسم الأمان: من يستطيع القفل وفتح القفل.' },
+  'security/limits': { en: 'The operational limits of the system, applied across screens and jobs.', ar: 'الحدود التشغيلية للنظام، وتُطبق في الشاشات والمهام.' },
+  'security/alerts': { en: 'The security alert rules and what they flag.', ar: 'قواعد تنبيهات الأمان وما تُبلغ عنه.' },
+  'security/support': { en: 'Time-limited support access to the workspace.', ar: 'وصول الدعم المحدود بوقت إلى مساحة العمل.' },
+  'security/newdevice': { en: 'The code asked when someone signs in from a new device.', ar: 'الرمز المطلوب عند تسجيل الدخول من جهاز جديد.' },
+  'security/passkeys': { en: 'Whether people may sign in with passkeys.', ar: 'هل يستطيع الناس تسجيل الدخول بمفاتيح المرور.' },
+  'security/signinblock': { en: 'Pauses sign-in for everyone except System Admins, for example during an incident.', ar: 'إيقاف تسجيل الدخول مؤقتاً للجميع باستثناء مديري النظام، مثلاً أثناء حادث.' },
+  'security/explain': { en: 'Who may ask why a person can see a record, and whether each look at a record is logged.', ar: 'من يستطيع أن يسأل لماذا يرى شخص ما سجلاً، وهل يُسجَّل كل اطلاع على سجل.' },
+  'security/project-authority': { en: 'The project scope of each role assignment: which projects a person may see and act on for each module, edited on the Assignments screen and enforced on every project-scoped record.', ar: 'نطاق المشاريع لكل إسناد دور: المشاريع التي يستطيع الشخص رؤيتها والعمل عليها لكل وحدة، ويُحرَّر في شاشة الإسنادات ويُطبَّق على كل سجل مرتبط بمشروع.' },
+  'security/review': { en: 'Which people hold access that should be looked at again, and the record of each review.', ar: 'من يملك صلاحيات تحتاج إلى مراجعة جديدة، وسجل كل مراجعة.' },
+  'security/viewlog': { en: 'Who looked at which record and when: the log behind "who viewed this".', ar: 'من اطلع على أي سجل ومتى: السجل الذي تقوم عليه خاصية "من اطلع على هذا".' },
+  'security/pages': { en: 'Which people and roles may open the pages of the security settings.', ar: 'من هم الأشخاص والأدوار الذين يستطيعون فتح صفحات إعدادات الأمان.' },
+  'security/tokens': { en: 'Whether people may make personal read-only API tokens, how long they last and how many each person may hold.', ar: 'هل يستطيع الناس إنشاء رموز API شخصية للقراءة فقط، ومدة صلاحيتها، وعدد الرموز المسموح لكل شخص.' },
+  'security/integrations': { en: 'External integrations, off by default: team and channel chat, calendar and project schedule sync, each enabled by a System Admin with its own settings and secret.', ar: 'التكاملات الخارجية، متوقفة افتراضياً: دردشة الفريق والقناة ومزامنة التقويم وجدول المشروع، يفعّل كلاً منها مدير النظام بإعداداته وسره.' },
+  'security/emailin': { en: 'Turns incoming email into review drafts, with the allowed senders and the gateway token.', ar: 'تحويل البريد الوارد إلى مسودات للمراجعة، مع المرسلين المسموح بهم ورمز البوابة.' },
+  'security/guests': { en: 'Whether guest access is on: limited outside accounts that end on a date.', ar: 'هل الوصول للضيوف مفعّل: حسابات خارجية محدودة تنتهي في تاريخ محدد.' },
+  'screens/marketplace-approvals': { en: 'Requests to install, remove, suspend, resume or roll back a marketplace part, with who asked, who approved and who applied; the release records with their security scan and compatibility check. System administrators only.', ar: 'طلبات تثبيت أو إزالة أو تعليق أو استئناف أو تراجع عن جزء من سوق الإضافات، ومن طلب ومن وافق ومن نفّذ؛ وسجلات الإصدارات مع فحصها الأمني وفحص التوافق. لمديري النظام فقط.' },
+  'screens/pmo-benefits': { en: 'PMO benefits realization settings: review cadence, benefit plan requirement and post-closure review.', ar: 'إعدادات تحقيق منافع مكتب إدارة المشاريع: دورية المراجعة واشتراط خطة المنافع ومراجعة ما بعد الإغلاق.', to: '/pmo' },
+  'screens/voice': { en: 'Voice notes, dictation, voice commands and reading aloud in Arabic and English; nothing runs without your confirmation and raw audio is not kept by default.', ar: 'الملاحظات الصوتية والإملاء والأوامر الصوتية والقراءة بصوت عالٍ بالعربية والإنجليزية؛ لا شيء يُنفذ دون تأكيدك والصوت الخام لا يُحتفظ به افتراضيًا.' },
+  'screens/pmo-allocation': { en: 'PMO allocation: people allocated to sites, conflicts, simulations and reallocation preview.', ar: 'تخصيص مكتب إدارة المشاريع: الأشخاص المخصصون للمواقع والتعارضات والمحاكاة ومعاينة إعادة التخصيص.', to: '/pmo/allocation' },
+  'screens/dashboard': { en: 'The dashboard: targets, KPI colours, the cards of each tab and their order, health bands, custom metrics.', ar: 'لوحة المعلومات: المستهدفات وألوان المؤشرات وبطاقات كل تبويب وترتيبها وحدود الصحة والمؤشرات المخصصة.', to: '/dashboard' },
+  'screens/tables': { en: 'The Display menu of the tables: default columns, density and page size.', ar: 'قائمة العرض في الجداول: الأعمدة الافتراضية والكثافة وحجم الصفحة.' },
+  'screens/records': { en: 'How a record opens (page, side panel or dialog). Personal to each user.', ar: 'طريقة فتح السجل (صفحة أو لوحة جانبية أو نافذة). شخصي لكل مستخدم.' },
+  'screens/knowledge-base': { en: 'The Knowledge Base (SOP wiki): the on/off switch and the Help button in the top bar.', ar: 'قاعدة المعرفة (ويكي إجراءات العمل): مفتاح التشغيل وزر المساعدة في الشريط العلوي.' },
+  'screens/daily-plan': { en: 'The My Work Daily Plan: what it lists and in what order.', ar: 'الخطة اليومية في عملي: ما تعرضه وبأي ترتيب.' },
+  'ai/config': { en: 'The AI connection: the mode (off / read only / read and write, off by default), the active provider (a local server or an external provider) with its endpoint, model list and timeout, the per-feature switches, the daily limits and the per-use audit.', ar: 'اتصال الذكاء الاصطناعي: الوضع (مغلق / قراءة فقط / قراءة وكتابة، مغلق افتراضيًا) والمزوّد الفعّال (خادم محلي أو مزوّد خارجي) مع عنوانه وقائمة نماذجه ومهلته ومفاتيح الميزات والحدود اليومية وسجل كل استخدام.' },
+  'screens/ask': { en: 'The Ask page: whether it is on, the answer tier and the query confirmation step.', ar: 'صفحة اسأل: تشغيلها ومستوى الإجابة وخطوة تأكيد الاستعلام.', to: '/ask' },
+  'screens/goals': { en: 'The goals and targets shown in the goals progress card.', ar: 'الأهداف والمستهدفات في بطاقة تقدم الأهداف.' },
+};
