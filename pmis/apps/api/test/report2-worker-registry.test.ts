@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config/config';
 import type { DbService } from '../src/db/db.service';
-import { gated, JOB_REGISTRY_CODES, jobEnabled } from '../src/jobs/job-gate';
+import { gated, JOB_REGISTRY_CODES, jobEnabled, singleOperationKey } from '../src/jobs/job-gate';
 
 /** Report2 A1/A2 (migration 8040): process role defaults, the complete registry list and the shared gate. Pure checks, no database. */
 const root = join(__dirname, '..', '..', '..');
@@ -93,12 +93,14 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
 });
 
 describe('job gate', () => {
-  const dbWith = (on: boolean | Error): DbService => ({
+  const dbWith = (on: boolean | Error, lockOk = true): DbService => ({
     client: {
       $queryRaw: async () => {
         if (on instanceof Error) throw on;
         return [{ on }];
       },
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({ $queryRaw: async () => [{ ok: lockOk }] }),
     },
   }) as unknown as DbService;
 
@@ -109,6 +111,15 @@ describe('job gate', () => {
     await gated(dbWith(false), 'mail_send', async () => { ran += 1; });
     await gated(dbWith(true), 'mail_send', async () => { ran += 1; });
     expect(ran).toBe(1);
+  });
+  it('single operation (item 18): the worker that loses the advisory lock skips the pass', async () => {
+    let ran = 0;
+    expect(await gated(dbWith(true, false), 'mail_send', async () => { ran += 1; })).toBe(false);
+    expect(ran).toBe(0);
+    expect(await gated(dbWith(true, true), 'mail_send', async () => { ran += 1; })).toBe(true);
+    expect(ran).toBe(1);
+    expect(singleOperationKey('mail_send')).toBe(singleOperationKey('mail_send'));
+    expect(singleOperationKey('mail_send')).not.toBe(singleOperationKey('backup_check'));
   });
   it('fails open: a registry read error never stops a loop', async () => {
     expect(await jobEnabled(dbWith(new Error('db down')), 'security_alerts')).toBe(true);
