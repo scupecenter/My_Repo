@@ -7,10 +7,20 @@ registry/tree mismatches all fail).
 
 ## How to reserve
 
-1. Before writing a migration, pick a number that is not in the table below,
-   not contested, and not present on `main`.
+1. Before writing a migration, allocate its number automatically:
+   `node pmis/tools/checks/merge-gates.mjs allocate-migration --live`
+   (add `--guard` for a late-bound guard migration in the 99900 range). The
+   allocator returns one above the highest number used, reserved or
+   contested on `main` and in this tree - never a low gap, because
+   migrations apply in lexicographic name order and a gap number would
+   replay before the objects it builds on.
 2. Add your row to this table **in the same pull request** as the migration.
-   The row is the reservation; the first merged row wins the number.
+   The row is the reservation; the first merged row wins the number. The
+   merge-gate workflow checks every carrier's claims against live `main`
+   and this registry (`merge-gates.mjs collisions-live`) and blocks a
+   carrier whose number is already held for a different migration, and
+   strict branch protection means the losing claimant must update with
+   `main` - and renumber - before it can merge.
 3. If your number is contested (table at the end), renumber before merge:
    the pull request that keeps the number is the one named as keeper, every
    other claimant moves to a free number and updates its mirror, spec,
@@ -199,6 +209,7 @@ migrations are documented exceptions below, not renames.
 | 10521 | data_quality_trends | main |
 | 10522 | data_quality_anomaly | main |
 | 10570 | milestone_weight_suggestion | #4018 (after #3931, migration 10030) |
+| 10602 | committee_policy_project_links | #3980 (over #4050 steering committee 12340; decision_ref reader, sorts before 12340) |
 | 10800 | password_reset_min_timing | main |
 | 10860 | client_setup | #4024 (before #4025) |
 | 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |
@@ -396,6 +407,7 @@ historical exceptions so the gate can run on any tree.
 | 99975 | report_export_pdf_activation | #3990 (DIRECT-ACT-48: PDF engine activation in the pmo_exports setting — enabled, admin-entered Chromium path, sandbox switch, test and clear from Settings > PMO export; pdf_engine_cfg() is the no-session central reader for the PMO export, the weekly pack and the health check; no server environment; sorts after 9630/9959 and before 9998) |
 | 12340 | steering_committee | #4050 |
 | 99991 | steering_connect_bridge_guard | #4050 (Connect-bridge FK/triggers for 12340; 12340 replays before 2120_meetings in lexicographic order so connect_meetings does not exist yet; guard also declares steering.committee in the settings registry, registers the steering_committee job and grants the reset role on the steering tables; it defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
+| 99993 | committee_policy_links_guard | #3980 (late binding for 10602: project_register_links projects FK and settings-registry declarations for committee.policy_links and projects.register_links; 10602 replays before 9643 projects and 9639 settings registry in lexicographic order; defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
 
 | 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
 | 10285 | pmo_dashboard_templates | #3977 (PMO dashboard templates) |
