@@ -6,7 +6,7 @@ import { Copy, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCatalogue, useCreateProfile, useProfiles, useReplaceProfile, useRoles } from '@/api/admin';
+import { useCatalogue, useCreatePermissionDeny, useCreateProfile, usePermissionDecision, usePermissionDenies, usePicker, useProfiles, useReplaceProfile, useRevokePermissionDeny, useRoles, type PermissionDecision, type PermissionDeny } from '@/api/admin';
 import type { PermissionProfile, PermissionProfileInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
@@ -106,6 +106,175 @@ function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; 
   );
 }
 
+
+/**
+ * ARCH46-43: why is this access allowed or denied? One decision from
+ * GET /permissions/decision, judged by the declared precedence (system admin, explicit deny,
+ * delegation, project scope, region scope, role/profile grant, default deny), shown with its
+ * ordered trace. Your own trace always; another person's only as a System Admin (the server
+ * decides). Below it, the explicit denies themselves: list, create and revoke, System Admin
+ * only, reason + step-up + audit on the server. Nothing here grants access by itself.
+ */
+function PermissionDecisionPanel() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const cat = useCatalogue();
+  const decide = usePermissionDecision();
+  const [moduleKey, setModuleKey] = useState('');
+  const [action, setAction] = useState('view');
+  const [userQ, setUserQ] = useState('');
+  const [userId, setUserId] = useState('');
+  const picker = usePicker(userQ);
+  const [result, setResult] = useState<PermissionDecision | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [deniesOpen, setDeniesOpen] = useState(false);
+  const denies = usePermissionDenies(deniesOpen);
+  const createDeny = useCreatePermissionDeny();
+  const revokeDeny = useRevokePermissionDeny();
+  const [denyDlg, setDenyDlg] = useState<null | 'new' | PermissionDeny>(null);
+  const [denyUserQ, setDenyUserQ] = useState('');
+  const [denyUserId, setDenyUserId] = useState('');
+  const denyPicker = usePicker(denyUserQ);
+  const [denyModule, setDenyModule] = useState('*');
+  const [denyAction, setDenyAction] = useState('view');
+  const [denyValidTo, setDenyValidTo] = useState('');
+  const [denyErr, setDenyErr] = useState<string | null>(null);
+  const modules = cat.data?.modules ?? [];
+  const actions = cat.data?.actions ?? [];
+  const precedence = result?.precedence ?? cat.data?.precedence ?? [];
+  const stepLabel = (step: string) => {
+    const label = t(`profiles.decision_step.${step}`);
+    return label === `profiles.decision_step.${step}` ? step : label;
+  };
+  const check = () => {
+    if (!moduleKey) return;
+    setErr(null);
+    decide.mutate({ module_key: moduleKey, action, ...(userId ? { user_id: userId } : {}) }, {
+      onSuccess: (r) => setResult(r),
+      onError: (e) => { setResult(null); setErr(errText(e, t)); },
+    });
+  };
+  const submitDeny = (reason: string) => {
+    setDenyErr(null);
+    if (denyDlg === 'new') {
+      if (!denyUserId) return;
+      createDeny.mutate({ user_id: denyUserId, module_key: denyModule, action: denyAction, ...(denyValidTo ? { valid_to: new Date(denyValidTo).toISOString() } : {}), reason }, {
+        onSuccess: () => { toast(t('profiles.denies_saved')); setDenyDlg(null); },
+        onError: (e) => setDenyErr(errText(e, t)),
+      });
+    } else if (denyDlg) {
+      revokeDeny.mutate({ id: denyDlg.id, reason }, {
+        onSuccess: () => { toast(t('profiles.denies_revoked')); setDenyDlg(null); },
+        onError: (e) => setDenyErr(errText(e, t)),
+      });
+    }
+  };
+  return (
+    <section className="card mb-4 p-4" data-testid="permission-decision">
+      <h3 className="font-bold">{t('profiles.decision_title')}</h3>
+      <p className="mt-1 text-sm text-mute">{t('profiles.decision_note')}</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-4">
+        <label className="block text-sm font-semibold">{t('profiles.decision_module')}
+          <select className="input mt-1 font-normal" data-testid="decision-module" value={moduleKey} onChange={(e) => setModuleKey(e.target.value)}>
+            <option value="">{t('accessReq.choose')}</option>
+            {modules.map((m) => <option key={m.key} value={m.key}>{m.name_en}</option>)}
+          </select></label>
+        <label className="block text-sm font-semibold">{t('profiles.decision_action')}
+          <select className="input mt-1 font-normal" data-testid="decision-action" value={action} onChange={(e) => setAction(e.target.value)}>
+            {actions.map((a) => <option key={a} value={a}>{t(`profiles.action.${a}`)}</option>)}
+          </select></label>
+        <label className="block text-sm font-semibold">{t('profiles.decision_user')}
+          <input className="input mt-1 font-normal" data-testid="decision-user-search" placeholder={t('profiles.decision_user_search')}
+            value={userQ} onChange={(e) => { setUserQ(e.target.value); setUserId(''); }} />
+          {(picker.data ?? []).length > 0 && !userId && (
+            <select className="input mt-1 font-normal" data-testid="decision-user" value={userId} onChange={(e) => setUserId(e.target.value)}>
+              <option value="">{t('accessReq.choose')}</option>
+              {(picker.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.display_name}{u.employee_id ? ` (${u.employee_id})` : ''}</option>)}
+            </select>)}</label>
+        <div className="flex items-end">
+          <button type="button" className="btn btn-accent" data-testid="decision-check" disabled={!moduleKey || decide.isPending} onClick={check}>{t('profiles.decision_check')}</button>
+        </div>
+      </div>
+      {err && <p role="alert" className="mt-2 text-sm text-lateInk" data-testid="decision-error">{err}</p>}
+      {result && (
+        <div className="mt-3 text-sm" data-testid="decision-result" role="status">
+          <p><span className={`chip ${result.allowed ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{result.allowed ? t('profiles.decision_allowed') : t('profiles.decision_denied')}</span>
+            {' '}{t('profiles.decision_by')}: <b>{stepLabel(result.decided_by)}</b>
+            {' '}<span className="mono" dir="ltr">{result.module} / {result.action}</span></p>
+          <p className="mt-2 font-semibold">{t('profiles.decision_trace')}</p>
+          <ol className="list-decimal ps-5">
+            {result.trace.map((row, i) => <li key={i}>{stepLabel(row.step)} — {t(`profiles.decision_effect.${row.effect}`)}</li>)}
+          </ol>
+        </div>
+      )}
+      {precedence.length > 0 && (
+        <p className="mt-3 text-xs text-mute" data-testid="decision-precedence">
+          {t('profiles.decision_precedence')}: {precedence.map(stepLabel).join(' ← ')}
+        </p>
+      )}
+      <div className="mt-4 border-t border-line pt-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h4 className="font-semibold">{t('profiles.denies_title')}</h4>
+          <button type="button" className="btn" data-testid="denies-toggle" onClick={() => setDeniesOpen((v) => !v)}>
+            {deniesOpen ? t('profiles.denies_close') : t('profiles.denies_open')}
+          </button>
+          {deniesOpen && <button type="button" className="btn btn-accent" data-testid="deny-new" onClick={() => { setDenyDlg('new'); setDenyErr(null); }}>{t('profiles.denies_new')}</button>}
+        </div>
+        {deniesOpen && (
+          <>
+            <p className="mt-1 text-sm text-mute">{t('profiles.denies_note')}</p>
+            {denies.isError && <p role="alert" className="mt-2 text-sm text-lateInk" data-testid="denies-error">{errText(denies.error, t)}</p>}
+            <ul className="mt-2 space-y-1 text-sm" data-testid="denies-list">
+              {(denies.data ?? []).map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center gap-2" data-testid={`deny-row-${d.id}`}>
+                  <span className={`chip ${d.active ? 'bg-lockBg text-lockInk' : 'bg-doneBg text-doneInk'}`}>{d.active ? t('profiles.denies_active') : t('profiles.denies_ended')}</span>
+                  <span>{d.user_name}</span>
+                  <span className="mono" dir="ltr">{d.module_key === '*' ? t('profiles.denies_all_modules') : d.module_key} / {t(`profiles.action.${d.action}`)}</span>
+                  <span className="text-mute">{d.reason}</span>
+                  {d.active && <button type="button" className="btn" data-testid={`deny-revoke-${d.id}`} onClick={() => { setDenyDlg(d); setDenyErr(null); }}>{t('profiles.denies_revoke')}</button>}
+                </li>
+              ))}
+              {denies.isSuccess && !(denies.data ?? []).length && <li className="text-mute" data-testid="denies-empty">{t('profiles.denies_empty')}</li>}
+            </ul>
+          </>
+        )}
+      </div>
+      {denyDlg && (
+        <FormDialog open onClose={() => setDenyDlg(null)} testid="deny-dialog"
+          title={denyDlg === 'new' ? t('profiles.denies_new') : t('profiles.denies_revoke')}
+          disabled={denyDlg === 'new' && !denyUserId} busy={createDeny.isPending || revokeDeny.isPending}
+          error={denyErr} onSubmit={submitDeny}>
+          {denyDlg === 'new' ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="block text-sm font-semibold">{t('profiles.denies_user')}
+                <input className="input mt-1 font-normal" data-testid="deny-user-search" placeholder={t('profiles.decision_user_search')}
+                  value={denyUserQ} onChange={(e) => { setDenyUserQ(e.target.value); setDenyUserId(''); }} />
+                {(denyPicker.data ?? []).length > 0 && !denyUserId && (
+                  <select className="input mt-1 font-normal" data-testid="deny-user" value={denyUserId} onChange={(e) => setDenyUserId(e.target.value)}>
+                    <option value="">{t('accessReq.choose')}</option>
+                    {(denyPicker.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.display_name}{u.employee_id ? ` (${u.employee_id})` : ''}</option>)}
+                  </select>)}</label>
+              <label className="block text-sm font-semibold">{t('profiles.decision_module')}
+                <select className="input mt-1 font-normal" data-testid="deny-module" value={denyModule} onChange={(e) => setDenyModule(e.target.value)}>
+                  <option value="*">{t('profiles.denies_all_modules')}</option>
+                  {modules.map((m) => <option key={m.key} value={m.key}>{m.name_en}</option>)}
+                </select></label>
+              <label className="block text-sm font-semibold">{t('profiles.decision_action')}
+                <select className="input mt-1 font-normal" data-testid="deny-action" value={denyAction} onChange={(e) => setDenyAction(e.target.value)}>
+                  {actions.map((a) => <option key={a} value={a}>{t(`profiles.action.${a}`)}</option>)}
+                </select></label>
+              <label className="block text-sm font-semibold">{t('profiles.denies_valid_to')}
+                <input type="date" className="input mt-1 font-normal" data-testid="deny-valid-to" value={denyValidTo} onChange={(e) => setDenyValidTo(e.target.value)} /></label>
+            </div>
+          ) : (
+            <p className="text-sm">{denyDlg.user_name} — <span className="mono" dir="ltr">{denyDlg.module_key} / {denyDlg.action}</span></p>
+          )}
+        </FormDialog>
+      )}
+    </section>
+  );
+}
+
 export function Profiles() {
   const { t, i18n } = useTranslation();
   const [all, setAll] = useState(false);
@@ -117,6 +286,7 @@ export function Profiles() {
       <AccessRequestsPanel />
       <AccessRequestTexts />
       <UnopenableModulesNote />
+      <PermissionDecisionPanel />
       <div className="mb-4 flex items-center gap-3">
         <div className="me-auto"><h2 className="text-lg font-bold">{t('profiles.title')}</h2><p className="text-mute">{t('profiles.subtitle')}</p></div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="profiles-inactive" checked={all} onChange={(e) => setAll(e.target.checked)} />{t('profiles.include_inactive')}</label>
