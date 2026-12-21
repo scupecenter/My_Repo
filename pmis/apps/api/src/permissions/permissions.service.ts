@@ -12,6 +12,7 @@ import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
 import { DELEGABLE_RIGHTS, MODULE_KEYS, MODULES } from './catalogue';
 import { customModuleDefs, customModuleKeys } from './custom-modules';
+import { PERMISSION_PRECEDENCE } from './permission-precedence';
 
 /** The contract's PermissionAction. The database enum may hold fewer (manage_users and view_security_log are not in migration 0001). */
 const CONTRACT_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer', 'manage_users', 'view_security_log'] as const;
@@ -90,6 +91,9 @@ export class PermissionsService extends DoorService {
       })),
       actions,
       delegable_rights: DELEGABLE_RIGHTS,
+      // ARCH46-43: the declared decision precedence, highest first; the Profiles screen shows
+      // it next to the decision trace so an admin sees the order a decision was judged by.
+      precedence: PERMISSION_PRECEDENCE,
     };
   }
 
@@ -153,6 +157,57 @@ export class PermissionsService extends DoorService {
       items.push({ module_key: key, name_en: mod?.name_en ?? key, suggested_profile: prof ? { id: prof.id, code: prof.code, name_en: prof.name_en } : null });
     }
     return { items };
+  }
+
+  /**
+   * ARCH46-43: GET /permissions/decision?module_key=&action=[&user_id=] — why is this access
+   * allowed or denied, judged by the declared precedence (migration 12643). The database door
+   * decides and enforces who may ask: yourself always, someone else only as a System Admin
+   * (show_trace_to self/system_admin); no other person's assignments are ever read for a
+   * non-admin caller. The declared order travels with the answer.
+   */
+  async decision(auth: AuthContext, q: Query) {
+    const b = parse(z.object({
+      module_key: z.string().regex(/^(\*|[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*)$/),
+      action: z.enum(CONTRACT_ACTIONS),
+      user_id: z.string().uuid().optional(),
+    }).strict(), q);
+    const supported = await this.supportedActions();
+    if (!supported.has(b.action)) {
+      throw problems.validation([{ path: '/action', code: 'not_supported', message: `The database cannot store the action ${b.action} yet.` }]);
+    }
+    const userId = b.user_id ?? auth.user.id;
+    const r = await this.run<Record<string, unknown>>(Prisma.sql`SELECT app_permission_decision(${userId}::uuid, ${b.module_key}::text, ${b.action}::text) AS r`);
+    return { ...r, user_id: userId, precedence: PERMISSION_PRECEDENCE };
+  }
+
+  /** ARCH46-43: GET /permissions/denies — the explicit denies (System Admin only, the door decides). */
+  async listDenies() {
+    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin lists explicit permission denies.' });
+    return this.run<Record<string, unknown>>(Prisma.sql`SELECT admin_permission_denies_json() AS r`);
+  }
+
+  /** ARCH46-43: POST /permissions/denies — one explicit deny, reason + step-up + audit in the door. */
+  async createDeny(auth: AuthContext, raw: unknown) {
+    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin saves an explicit permission deny.' });
+    await this.stepUp.require(auth);
+    const b = parse(z.object({
+      user_id: z.string().uuid(),
+      module_key: z.string().regex(/^(\*|[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*)$/),
+      action: z.enum(CONTRACT_ACTIONS),
+      valid_to: z.string().datetime().optional(),
+      reason,
+    }).strict(), raw);
+    return this.run<Record<string, unknown>>(Prisma.sql`SELECT admin_permission_deny_save(${b.user_id}::uuid, ${b.module_key}::text, ${b.action}::text, ${b.reason}::text, ${b.valid_to ?? null}::timestamptz) AS r`);
+  }
+
+  /** ARCH46-43: POST /permissions/denies/:id/revoke — end a deny now, reason + step-up + audit. */
+  async revokeDeny(auth: AuthContext, id: string, raw: unknown) {
+    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin revokes an explicit permission deny.' });
+    await this.stepUp.require(auth);
+    parse(z.string().uuid(), id);
+    const b = parse(z.object({ reason }).strict(), raw);
+    return this.run<Record<string, unknown>>(Prisma.sql`SELECT admin_permission_deny_revoke(${id}::uuid, ${b.reason}::text) AS r`);
   }
 
   async list(auth: AuthContext, q: Query): Promise<{ items: ProfileDto[] }> {
