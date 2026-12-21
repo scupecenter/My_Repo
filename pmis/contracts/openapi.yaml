@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12417
+  version: 0.15.99992
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.99992 (2026-12-21, architecture audit item 45, migration 99992, mirror `db/sql/99992_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
     - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
@@ -52177,6 +52178,30 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/circuits:
+    get:
+      tags: [integration]
+      operationId: integrationCircuits
+      summary: The circuit-breaker board (0.15.99992)
+      description: 0.15.99992. `admin.integrations` view. One row per integration key with state, consecutive failures, opened/last failure/last success, last error and total openings.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/circuits/{key}/reset:
+    post:
+      tags: [integration]
+      operationId: integrationCircuitReset
+      summary: Reset one circuit breaker (0.15.99992)
+      description: 0.15.99992. `admin.integrations` edit, reason, audited `integration_circuit_reset`. Closes the breaker at once.
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Unknown circuit key.}
   /integration/dead-letter:
     get:
       tags: [integration]
@@ -78181,6 +78206,9 @@ components:
         outbox_max_attempts: { type: integer, minimum: 1, maximum: 20 }
         outbox_retry_minutes: { type: integer, minimum: 1, maximum: 1440 }
         outbox_batch: { type: integer, minimum: 1, maximum: 500 }
+        outbox_dead_letter_auto: { type: boolean, description: 'Automated dead-letter replay (OFF by default).' }
+        outbox_dead_letter_delay_minutes: { type: integer, minimum: 1, maximum: 10080 }
+        outbox_dead_letter_max_replays: { type: integer, minimum: 0, maximum: 10 }
         version: { type: integer }
     GovernanceAutomationSettings:
       type: object

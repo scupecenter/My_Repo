@@ -148,6 +148,9 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
       outbox_max_attempts: z.number().int().min(1).max(20).default(5),
       outbox_retry_minutes: z.number().int().min(1).max(1440).default(15),
       outbox_batch: z.number().int().min(1).max(500).default(100),
+      outbox_dead_letter_auto: z.boolean().default(false),
+      outbox_dead_letter_delay_minutes: z.number().int().min(1).max(10080).default(60),
+      outbox_dead_letter_max_replays: z.number().int().min(0).max(10).default(3),
       reason,
     }).strict();
     const b = parse(schema, raw);

@@ -348,11 +348,13 @@ export function AutomationFlows() {
   if (!q.data) return <section className="card p-4" data-testid="page-automation-flows"><QueryFallback queries={[q]} testid="am-loading" /></section>;
 
   const { rules, alert_rules, link_triggers, catalogue, orchestration, governance, event_bus } = q.data;
-  const orchVal = orch ?? Object.fromEntries(Object.entries(orchestration).filter(([k, val]) => k !== 'version' && typeof val === 'boolean').map(([k, val]) => [k, val === true]));
+  const orchVal = orch ?? { outbox_dead_letter_auto: false, ...Object.fromEntries(Object.entries(orchestration).filter(([k, val]) => k !== 'version' && typeof val === 'boolean').map(([k, val]) => [k, val === true])) };
   const orchNumVal = orchNums ?? {
     outbox_max_attempts: Number((orchestration as Record<string, unknown>).outbox_max_attempts ?? 5),
     outbox_retry_minutes: Number((orchestration as Record<string, unknown>).outbox_retry_minutes ?? 15),
     outbox_batch: Number((orchestration as Record<string, unknown>).outbox_batch ?? 100),
+    outbox_dead_letter_delay_minutes: Number((orchestration as Record<string, unknown>).outbox_dead_letter_delay_minutes ?? 60),
+    outbox_dead_letter_max_replays: Number((orchestration as Record<string, unknown>).outbox_dead_letter_max_replays ?? 3),
   };
   const errs = fieldErrors(create.error ?? update.error);
   const busy = create.isPending || update.isPending;
@@ -418,11 +420,11 @@ export function AutomationFlows() {
           ))}
         </div>
         <div className="flex flex-wrap gap-3">
-          {(['outbox_max_attempts', 'outbox_retry_minutes', 'outbox_batch'] as const).map((k) => (
+          {(['outbox_max_attempts', 'outbox_retry_minutes', 'outbox_batch', 'outbox_dead_letter_delay_minutes', 'outbox_dead_letter_max_replays'] as const).map((k) => (
             <label key={k} className="inline-flex items-center gap-1 text-sm">
               {t(`automationFlows.orch_${k}`, { defaultValue: k })}
               <input type="number" className="input w-24" data-testid={`am-orch-${k}`} value={orchNumVal[k]}
-                min={1} max={k === 'outbox_max_attempts' ? 20 : k === 'outbox_retry_minutes' ? 1440 : 500}
+                min={k === 'outbox_dead_letter_max_replays' ? 0 : 1} max={k === 'outbox_max_attempts' ? 20 : k === 'outbox_retry_minutes' ? 1440 : k === 'outbox_dead_letter_delay_minutes' ? 10080 : k === 'outbox_dead_letter_max_replays' ? 10 : 500}
                 onChange={(e) => setOrchNums({ ...orchNumVal, [k]: Number(e.target.value) })} />
             </label>
           ))}
@@ -747,7 +749,9 @@ export function AutomationFlows() {
           error={setOrch.isError ? errText(setOrch.error!, t) : null}
           onSubmit={(reason) => setOrch.mutate({ enabled: orchVal.enabled === true, assign: orchVal.assign === true, transition: orchVal.transition === true, create: orchVal.create === true, fill: orchVal.fill === true, comment: orchVal.comment === true, escalate: orchVal.escalate === true, email: orchVal.email === true, webhook: orchVal.webhook === true, event_intake: orchVal.event_intake === true, outbox: orchVal.outbox === true,
             outbox_max_attempts: orchNumVal.outbox_max_attempts, outbox_retry_minutes: orchNumVal.outbox_retry_minutes,
-            outbox_batch: orchNumVal.outbox_batch, reason },
+            outbox_batch: orchNumVal.outbox_batch, outbox_dead_letter_auto: orchVal.outbox_dead_letter_auto === true,
+            outbox_dead_letter_delay_minutes: orchNumVal.outbox_dead_letter_delay_minutes,
+            outbox_dead_letter_max_replays: orchNumVal.outbox_dead_letter_max_replays, reason },
             { onSuccess: () => { toast(t('settings.audited')); setAskOrchReason(false); setOrchState(null); }, onError: () => setAskOrchReason(false) })} />
       )}
       {askReason && (

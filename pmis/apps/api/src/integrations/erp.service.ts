@@ -100,8 +100,27 @@ export class ErpIntegrationService extends TickingJobService {
   async saveLink(id: string | undefined, ifMatch: string | undefined, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationLinkSaveSchema, body);
-    const { reason, ...payload } = b;
-    return this.door<J>(Prisma.sql`SELECT admin_save_integration_link(${id ?? null}::uuid, ${JSON.stringify(payload)}::jsonb, ${reason}, ${id ? parseIfMatch(ifMatch) : null}::int) AS j`);
+    const { reason, circuit, ...payload } = b;
+    const saved = await this.door<J>(Prisma.sql`SELECT admin_save_integration_link(${id ?? null}::uuid, ${JSON.stringify(payload)}::jsonb, ${reason}, ${id ? parseIfMatch(ifMatch) : null}::int) AS j`);
+    if (circuit && typeof saved.id === "string") {
+      // Circuit settings live on the link policies door (99992).
+      const pol = await this.door<J>(Prisma.sql`SELECT integration_link_policies_json(${saved.id}::uuid) AS j`);
+      await this.door<J>(Prisma.sql`SELECT admin_save_integration_link_policies(${saved.id}::uuid, ${JSON.stringify({ circuit })}::jsonb, ${reason}, ${Number(pol.version)}::int) AS j`);
+    }
+    return saved;
+  }
+
+  /** GET /integration/circuits: the breaker board (99992). */
+  async circuits() {
+    await this.access.requireAdmin("admin.integrations", "view");
+    return this.door<J>(Prisma.sql`SELECT integration_circuits_json() AS j`);
+  }
+
+  /** POST /integration/circuits/:key/reset: close one breaker (reason, audited). */
+  async circuitReset(key: string, body: unknown) {
+    await this.access.requireAdmin("admin.integrations", "edit");
+    const b = parse(integrationReasonOnlySchema, body);
+    return this.door<J>(Prisma.sql`SELECT admin_integration_circuit_reset(${key}::text, ${b.reason}::text) AS j`);
   }
 
   /** POST /settings/integration/links/:id/archive */
@@ -458,8 +477,35 @@ export class ErpIntegrationService extends TickingJobService {
     if (claimed.length === 0) return out;
     out.claimed = claimed.length;
     const run = await this.runs.start("integration_send");
+    const cfgByLink = new Map<string, J>();
     for (const d of claimed) {
+      // Circuit breaker per link (99992): open = defer, no attempt burned.
+      let cfg = cfgByLink.get(d.link_id);
+      if (!cfg) {
+        cfg = await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext("integration_send"));
+          const rows = await tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT integration_link_circuit_cfg(${d.link_id}::uuid) AS j`);
+          return rows[0]!.j;
+        }).catch(() => ({} as J));
+        cfgByLink.set(d.link_id, cfg);
+      }
+      const gate = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("integration_send"));
+        const rows = await tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT integration_circuit_allow(${"erp:" + d.link_id}::text, ${JSON.stringify(cfg)}::jsonb) AS j`);
+        return rows[0]!.j;
+      }).catch(() => ({ allowed: true } as J));
+      if (gate.allowed !== true) {
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext("integration_send"));
+          await tx.$queryRaw(Prisma.sql`SELECT integration_circuit_defer('erp'::text, ${d.id}::uuid, ${Number(gate.retry_after_seconds ?? 60)}::int) AS j`);
+        }).catch((e) => this.log.warn(`circuit defer failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
+        continue;
+      }
       const r = await this.post(d);
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("integration_send"));
+        await tx.$queryRaw(Prisma.sql`SELECT integration_circuit_record(${"erp:" + d.link_id}::text, ${JSON.stringify(cfg)}::jsonb, ${r.ok}::boolean, ${r.error}::text) AS j`);
+      }).catch((e) => this.log.warn(`circuit record failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
       try {
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext("integration_send"));

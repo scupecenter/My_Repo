@@ -510,9 +510,49 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   // ------------------------------------------------------------------ the worker
   /** Sends what is due: the webhooks, then the messenger channels. One job_runs row (`outbound_send`) per run that had something to send. Never throws. */
+  /** Circuit settings for outbound destinations/channels: integrations.global.circuit (99992). */
+  private async circuitCfg(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.client.$queryRaw<{ v: Record<string, unknown> | null }[]>(
+        Prisma.sql`SELECT value -> 'circuit' AS v FROM settings WHERE key = 'integrations.global'`);
+      return rows[0]?.v ?? {};
+    } catch { return {}; }
+  }
+
+  private async circuitGate(key: string, cfg: Record<string, unknown>): Promise<{ allowed: boolean; retryAfter: number }> {
+    try {
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("outbound_send"));
+        return tx.$queryRaw<{ j: { allowed?: boolean; retry_after_seconds?: number } }[]>(
+          Prisma.sql`SELECT integration_circuit_allow(${key}::text, ${JSON.stringify(cfg)}::jsonb) AS j`);
+      });
+      const j = rows[0]?.j ?? {};
+      return { allowed: j.allowed === true, retryAfter: Number(j.retry_after_seconds ?? 60) };
+    } catch { return { allowed: true, retryAfter: 0 }; }
+  }
+
+  private async circuitRecord(key: string, cfg: Record<string, unknown>, ok: boolean, error: string | null): Promise<void> {
+    await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext("outbound_send"));
+      await tx.$queryRaw(Prisma.sql`SELECT integration_circuit_record(${key}::text, ${JSON.stringify(cfg)}::jsonb, ${ok}::boolean, ${error}::text) AS j`);
+    }).catch((e) => this.log.warn(`circuit record failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
+  }
+
+  private async circuitDefer(id: string, retryAfter: number): Promise<void> {
+    await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext("outbound_send"));
+      await tx.$queryRaw(Prisma.sql`SELECT integration_circuit_defer('outbound'::text, ${id}::uuid, ${retryAfter}::int) AS j`);
+    }).catch((e) => this.log.warn(`circuit defer failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
+  }
+
   processQueue(): Promise<{ claimed: number; sent: number; failed: number }> {
     if (this.busy) return this.busy as Promise<{ claimed: number; sent: number; failed: number }>;
     const p = (async () => {
+      // Automated dead-letter requeue (99992), audited + alerted in the door.
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("outbound_send"));
+        await tx.$queryRaw(Prisma.sql`SELECT outbound_deadletter_auto() AS n`);
+      }).catch((e) => this.log.warn(`dead-letter sweep failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
       const a = await this.drain();
       const b = await this.drainChannels();
       return { claimed: a.claimed + b.claimed, sent: a.sent + b.sent, failed: a.failed + b.failed };
@@ -540,8 +580,12 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (claimed.length === 0) return out;
     out.claimed = claimed.length;
     const run = await this.runs.start("outbound_send");
+    const cfg = await this.circuitCfg();
     for (const d of claimed) {
+      const gate = await this.circuitGate(`channel:${d.channel}`, cfg);
+      if (!gate.allowed) { await this.circuitDefer(d.id, gate.retryAfter); continue; }
       const r = await this.sendOne(d);
+      await this.circuitRecord(`channel:${d.channel}`, cfg, r.ok, r.error ?? null);
       try {
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext("outbound_send"));
@@ -621,8 +665,12 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (claimed.length === 0) return out;
     out.claimed = claimed.length;
     const run = await this.runs.start("outbound_send");
+    const cfg = await this.circuitCfg();
     for (const d of claimed) {
+      const gate = await this.circuitGate(`outbound:${d.destination_id}`, cfg);
+      if (!gate.allowed) { await this.circuitDefer(d.id, gate.retryAfter); continue; }
       const r = await this.post(d);
+      await this.circuitRecord(`outbound:${d.destination_id}`, cfg, r.ok, r.error);
       try {
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext("outbound_send"));
