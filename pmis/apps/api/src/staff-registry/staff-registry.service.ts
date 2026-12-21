@@ -368,7 +368,12 @@ export class StaffRegistryService {
     const data = wb.worksheets.find((w) => w.name === 'Data') ?? wb.worksheets.find((w) => w.name !== '_tpl' && w.name !== 'Instructions');
     if (!data) return reject('tpl_invalid', 'The file has no Data sheet.');
     const headers = STAFF_IMPORT_HEADERS.map((_, i) => (cellText(data.getRow(1).getCell(i + 1)) ?? '').trim());
-    if (headers.some((h, i) => h !== STAFF_IMPORT_HEADERS[i])) {
+    // ARCH46-26: the issued structure is exact, an added column included.
+    let extraHeader = false;
+    for (let i = STAFF_IMPORT_HEADERS.length + 1; i <= Math.max(data.getRow(1).cellCount, STAFF_IMPORT_HEADERS.length + 1); i++) {
+      if ((cellText(data.getRow(1).getCell(i)) ?? '').trim() !== '') extraHeader = true;
+    }
+    if (extraHeader || headers.some((h, i) => h !== STAFF_IMPORT_HEADERS[i])) {
       return reject('tpl_invalid', `The header row must be exactly: ${STAFF_IMPORT_HEADERS.join(', ')}.`);
     }
     const rowCap = Math.max(1001, importMaxRows() + 1);

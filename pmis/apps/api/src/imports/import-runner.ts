@@ -187,7 +187,13 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
   if (!data) return reject('checksum_mismatch', 'The Data sheet is missing.');
   const columns = cur[0].columns;
   const head = data.getRow(1);
-  if (columns.some((c, i) => text(head.getCell(i + 1)) !== c.header)) {
+  // ARCH46-26: the issued structure is exact — a renamed/moved header and an added column
+  // beyond the issued ones both refuse the file before any row is read or written.
+  let extraHeader = false;
+  for (let i = columns.length + 1; i <= Math.max(head.cellCount, columns.length + 1); i++) {
+    if (text(head.getCell(i)) !== '') extraHeader = true;
+  }
+  if (extraHeader || columns.some((c, i) => text(head.getCell(i + 1)) !== c.header)) {
     return reject('checksum_mismatch', 'The header row of the file was changed. Use the template as it was issued, without adding, moving or renaming columns.');
   }
   const width = profile.width ? profile.width(columns) : columns.length;

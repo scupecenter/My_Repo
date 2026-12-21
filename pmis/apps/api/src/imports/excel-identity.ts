@@ -176,8 +176,19 @@ export function verifyTemplateIdentity(
   }
   const claimed = identityFromKv(kv);
   const parts = signature.split('.');
-  if (!claimed || parts.length !== 3 || parts[0] !== 'v1' || !parts[1] || !parts[2]) {
+  if (!claimed || parts.length !== 3 || parts[0] !== 'v1' || !parts[1] || !parts[2]
+    || !claimed.kind || !claimed.source || !claimed.header_checksum || !claimed.sheets.includes('_tpl')) {
     return { status: 'invalid', detail: 'The signed identity of this template is not readable. Download the template again from the system.' };
+  }
+  // ARCH46-26: the plain `_tpl` aliases a surface acts on are bound to the signed identity, so
+  // editing register_key/stream (the structure upload's target) or data_sheet (the sheet the
+  // template importer reads) cannot redirect a genuinely signed file to another register or
+  // sheet while its signature still verifies.
+  const aliasScope = [kv.get('register_key') ?? '', kv.get('stream') ?? ''].filter((s) => s !== '');
+  const dataSheet = kv.get('data_sheet') ?? '';
+  if (aliasScope.some((s) => s !== claimed.project_scope)
+    || (dataSheet !== '' && !claimed.sheets.includes(dataSheet))) {
+    return { status: 'invalid', detail: 'The identity rows of this template do not match its signed identity. Download the template again from the system.', key_id: parts[1] };
   }
   // The signed sheet set is exact (item 4): adding, removing or renaming a sheet breaks the
   // identity, so no unsigned sheet can ride beside the issued ones into the importer.

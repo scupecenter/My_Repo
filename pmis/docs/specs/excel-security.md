@@ -31,8 +31,13 @@ order, before a single row is read.
    issuer and issue time. The engine verifies it before trusting the template id. A present but
    wrong signature is always refused; an unsigned or foreign template is refused by default
    (ARCH46-26, migration 99995: `require_signed_template` on, `allow_legacy_unsigned` off)
-   and follows the settings only when an admin relaxes both switches explicitly. The check
-   runs before any row is read, so a refused file writes nothing. Key: `SHAM_EXCEL_SIGNING_KEY`, else HKDF
+   and follows the settings only when an admin relaxes both switches explicitly. The plain
+   `_tpl` aliases a surface acts on (`register_key`/`stream`, `data_sheet`) are bound to the
+   signed identity, and the issued header structure is exact (an added column refuses the
+   file on the template-profile and staff surfaces, as a renamed one always did). The check
+   runs before any row is read or staged, so a refused file writes nothing — no partial
+   write, and a preview (staff preview, staged batch/proposal) writes no target rows.
+   Key: `SHAM_EXCEL_SIGNING_KEY`, else HKDF
    from the required `SHAM_CONTEXT_KEY`; `SHAM_EXCEL_SIGNING_OLD_KEYS` are verify-only for rotation.
 
 ## Settings, permissions, storage, audit (items 8–9)

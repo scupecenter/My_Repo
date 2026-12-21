@@ -261,6 +261,15 @@ describe('signed template identity (item 4)', () => {
       expect(verifyTemplateIdentity(tamperedSum, identity.sheets).status).toBe('invalid');
       const forged = new Map(kv); forged.set('identity_signature', 'v1.000000000000.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
       expect(verifyTemplateIdentity(forged, identity.sheets).status).toBe('invalid');
+      // ARCH46-26: the plain aliases a surface acts on are bound to the signed identity —
+      // redirecting register_key to another register or data_sheet to an unsigned sheet
+      // refuses the file even though the signature itself still verifies.
+      const redirected = new Map(kv); redirected.set('register_key', 'other-register');
+      expect(verifyTemplateIdentity(redirected, identity.sheets).status).toBe('invalid');
+      const wrongSheet = new Map(kv); wrongSheet.set('data_sheet', 'NotIssued');
+      expect(verifyTemplateIdentity(wrongSheet, identity.sheets).status).toBe('invalid');
+      const issuedSheet = new Map(kv); issuedSheet.set('data_sheet', 'Data');
+      expect(verifyTemplateIdentity(issuedSheet, identity.sheets).status).toBe('valid');
     } finally { delete process.env.SHAM_CONTEXT_KEY; }
   });
 
