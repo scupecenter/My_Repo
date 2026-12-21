@@ -22,19 +22,19 @@
 
 # Hot/generated files (architectural audit item 4, 2026-12-21): one source of
 # truth each, regenerated at merge time - never hand-merged. The registry of
-# sources and generators is HOT_FILES in pmis/tools/checks/merge-gates.mjs;
+# sources and generators is HOT_FILES in sham/tools/checks/merge-gates.mjs;
 # the merge-gate workflow blocks drift. linguist-generated keeps them out of
 # review diffs so a carrier shows its source change, not generated noise.
-pmis/HANDOVER.md linguist-generated=true
-pmis/apps/web/src/i18n/ar.json linguist-generated=true
-pmis/apps/web/src/i18n/en.json linguist-generated=true
-pmis/contracts/openapi.yaml linguist-generated=true
-pmis/apps/api/prisma/schema.prisma linguist-generated=true
-pmis/apps/web/src/api/schema.d.ts linguist-generated=true
-pmis/docs/reference/migration-reservations.md linguist-generated=true
-pmis/docs/architecture/full-system.md linguist-generated=true
-pmis/docs/architecture/merged-system.md linguist-generated=true
-pmis/docs/reference/relations-map.md linguist-generated=true
+sham/HANDOVER.md linguist-generated=true
+sham/apps/web/src/i18n/ar.json linguist-generated=true
+sham/apps/web/src/i18n/en.json linguist-generated=true
+sham/contracts/openapi.yaml linguist-generated=true
+sham/apps/api/prisma/schema.prisma linguist-generated=true
+sham/apps/web/src/api/schema.d.ts linguist-generated=true
+sham/docs/reference/migration-reservations.md linguist-generated=true
+sham/docs/architecture/full-system.md linguist-generated=true
+sham/docs/architecture/merged-system.md linguist-generated=true
+sham/docs/reference/relations-map.md linguist-generated=true
 ARCHITECTURE.md linguist-generated=true
-pmis/tools/quality/ratchet-baseline.json linguist-generated=true
-pmis/tools/quality/structurizr/inventory.json linguist-generated=true
+sham/tools/quality/ratchet-baseline.json linguist-generated=true
+sham/tools/quality/structurizr/inventory.json linguist-generated=true

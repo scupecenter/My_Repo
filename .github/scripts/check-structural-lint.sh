@@ -110,8 +110,8 @@ expect_pass "hadolint Dockerfile.good" \
 
 echo "ast-grep: scanning api/web/connectmobile/contracts sources"
 "$AST_GREP" scan --config .github/ast-grep/sgconfig.yml \
-  pmis/apps/api/src pmis/apps/web/src pmis/apps/connectmobile/src \
-  pmis/packages/contracts/src
+  sham/apps/api/src sham/apps/web/src sham/apps/connectmobile/src \
+  sham/packages/contracts/src
 
 mapfile -t DOCKERFILES < <(
   find . -path ./node_modules -prune -o -path '*/node_modules' -prune -o \
@@ -123,19 +123,19 @@ echo "hadolint: ${#DOCKERFILES[@]} Dockerfile(s) in tree"
 if [ "${#DOCKERFILES[@]}" -gt 0 ]; then
   "$HADOLINT" --config .hadolint.yaml "${DOCKERFILES[@]}"
 fi
-# Design prototype guard: pmis/design and the legacy dashboard are synthetic
+# Design prototype guard: sham/design and the legacy dashboard are synthetic
 # references that must never enter the app build or be published with real
 # data (their innerHTML rendering is only safe on synthetic data). Fail if
 # app sources or build config reference them, or if the synthetic-data
 # warning leaves the design README.
-if grep -RInE "(from|import|require\\()[^\n]*(pmis/design|design/src|legacy-dashboard)" \
-    pmis/apps/api/src pmis/apps/web/src pmis/apps/connectmobile/src \
-    pmis/apps/web/package.json pmis/apps/api/package.json 2>/dev/null; then
+if grep -RInE "(from|import|require\\()[^\n]*(sham/design|design/src|legacy-dashboard)" \
+    sham/apps/api/src sham/apps/web/src sham/apps/connectmobile/src \
+    sham/apps/web/package.json sham/apps/api/package.json 2>/dev/null; then
   echo "DESIGN GUARD FAILED: design prototype referenced from app build sources" >&2
   exit 1
 fi
-if ! grep -q "synthetic sample data only" pmis/design/README.md; then
-  echo "DESIGN GUARD FAILED: pmis/design/README.md lost its synthetic-data warning" >&2
+if ! grep -q "synthetic sample data only" sham/design/README.md; then
+  echo "DESIGN GUARD FAILED: sham/design/README.md lost its synthetic-data warning" >&2
   exit 1
 fi
 echo "design prototype guard OK (not in build, synthetic-data warning present)"

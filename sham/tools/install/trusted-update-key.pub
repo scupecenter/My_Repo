@@ -1,0 +1,15 @@
+# REPLACE AT RELEASE PACKAGING — placeholder, not a real key.
+#
+# Release packaging must replace this whole file with the vendor Ed25519
+# PUBLIC key in PEM form, whose private half stays
+# offline with the vendor (see sham/tools/vendor/generate-update-key.sh).
+#
+# While this placeholder (or no file) is in place, verify-update-package.sh
+# and update.sh refuse every update, unconditionally: there is no opt-out,
+# no environment override of this trust root, and no unsigned or plain-pull
+# path. That refusal is intentional and fail-closed — an installation must
+# never silently accept an update it cannot verify against the real vendor
+# public key embedded here.
+#
+# Never put a private key in this file or anywhere on a client installation.
+REPLACE_WITH_VENDOR_ED25519_PUBLIC_KEY_PEM

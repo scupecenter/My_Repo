@@ -1,0 +1,6 @@
+## 2026-12-12: Fixing demand submission and reading the PMO type live (PMO-02)
+**Fixed**
+- Demand submission was failing (403): the `me_pmo_demand_submit` function could not generate the demand code for lack of `USAGE` permission on the `pmo_demand_code_seq` sequence — the grant was added, and three tests in `pmo-demand.test.ts` are green again.
+- The demand-intake settings read the PMO type live from the `pmo.type` setting (PMO-13, #3865) whenever it exists, and the value stored in `pmo.demand` is only a fallback until #3865 merges; a save carrying a type different from the live type is rejected instead of storing a dead copy, and the type is shown read-only on the settings page.
+- Fixes: scoring was failing because of an ambiguous column name in `pmo_demand_score`; withdrawing a demand was failing because demand scores required an administrative permission on the demand owner themselves; saving a funding scenario was failing because of an ambiguous `name = name`; and an ordinary user now receives 403 before body validation on scoring, decision and saving.
+- The new OpenAPI paths (`/settings/pmo-demand`, `/pmo-demands` and `/pmo-funding-scenarios`) were added to `sham/contracts/openapi.yaml` with their schemas in `schema.d.ts`.

@@ -14,12 +14,12 @@ on:
     branches: [main]
   pull_request:
     paths:
-      - 'pmis/docs/architecture/**'
-      - 'pmis/docs/reference/relations-map.md'
-      - 'pmis/apps/api/prisma/migrations/**'
-      - 'pmis/db/sql/**'
-      - 'pmis/tools/quality/architecture/**'
-      - 'pmis/tools/quality/structurizr/inventory.json'
+      - 'sham/docs/architecture/**'
+      - 'sham/docs/reference/relations-map.md'
+      - 'sham/apps/api/prisma/migrations/**'
+      - 'sham/db/sql/**'
+      - 'sham/tools/quality/architecture/**'
+      - 'sham/tools/quality/structurizr/inventory.json'
       - 'ARCHITECTURE.md'
       - '.github/workflows/architecture-diagrams.yml'
   workflow_dispatch:
@@ -45,7 +45,7 @@ jobs:
         with:
           node-version: '24'
       - name: Regenerate merged diagram, full diagram and relations appendix; fail on drift
-        run: node pmis/tools/quality/architecture/generate-diagrams.mjs --check
+        run: node sham/tools/quality/architecture/generate-diagrams.mjs --check
       - name: Check full-system merged/open tags against live carrier states
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -54,11 +54,11 @@ jobs:
           # the expected result of the merge itself: report it and regenerate
           # (artifact below) instead of failing main's exact head (audit item 7).
           if [ "${{ github.event_name }}" = "push" ]; then
-            node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags --allow-merged-drift
-            node pmis/tools/quality/architecture/generate-diagrams.mjs --update-tags
-            node pmis/tools/quality/architecture/generate-diagrams.mjs
+            node sham/tools/quality/architecture/generate-diagrams.mjs --check-tags --allow-merged-drift
+            node sham/tools/quality/architecture/generate-diagrams.mjs --update-tags
+            node sham/tools/quality/architecture/generate-diagrams.mjs
           else
-            node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags
+            node sham/tools/quality/architecture/generate-diagrams.mjs --check-tags
           fi
       - name: Upload regenerated architecture files (main only)
         if: github.event_name == 'push'
@@ -66,7 +66,7 @@ jobs:
         with:
           name: architecture-regenerated
           path: |
-            pmis/docs/architecture/full-system.components.json
-            pmis/docs/architecture/full-system.md
-            pmis/docs/architecture/merged-system.md
-            pmis/docs/reference/relations-map.md
+            sham/docs/architecture/full-system.components.json
+            sham/docs/architecture/full-system.md
+            sham/docs/architecture/merged-system.md
+            sham/docs/reference/relations-map.md

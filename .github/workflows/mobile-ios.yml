@@ -1,5 +1,5 @@
 # Connect Mobile iOS build (unsigned).
-# Builds the Capacitor iOS app from pmis/apps/web on a macOS runner and
+# Builds the Capacitor iOS app from sham/apps/web on a macOS runner and
 # uploads the unsigned .app packaged as an unsigned IPA artifact, listed
 # for the in-system App Marketplace card (mobile:connect-mobile-ios).
 # The iOS file is the unsigned build file, distributed only as a
@@ -22,16 +22,16 @@ on:
   pull_request:
     paths:
       - '.github/workflows/mobile-ios.yml'
-      - 'pmis/apps/web/ios/**'
-      - 'pmis/apps/web/capacitor.config.ts'
-      - 'pmis/apps/web/package.json'
-      - 'pmis/apps/web/package-lock.json'
-      - 'pmis/apps/connectmobile/**'
+      - 'sham/apps/web/ios/**'
+      - 'sham/apps/web/capacitor.config.ts'
+      - 'sham/apps/web/package.json'
+      - 'sham/apps/web/package-lock.json'
+      - 'sham/apps/connectmobile/**'
   push:
     branches: [main, build/siteconnect-foundation]
     paths:
       - '.github/workflows/mobile-ios.yml'
-      - 'pmis/apps/web/**'
+      - 'sham/apps/web/**'
 
 permissions:
   contents: read
@@ -54,10 +54,10 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: pmis/apps/web/package-lock.json
+          cache-dependency-path: sham/apps/web/package-lock.json
 
       - name: Install web dependencies
-        working-directory: pmis/apps/web
+        working-directory: sham/apps/web
         run: npm ci
 
       - name: Resolve production server address (admin setting, never coded)
@@ -80,7 +80,7 @@ jobs:
       # `npm run build`) runs out of memory there; the Ubuntu Web/Android jobs
       # pass with a larger default heap. Raise it for this step only.
       - name: Build web assets and sync Capacitor iOS
-        working-directory: pmis/apps/web
+        working-directory: sham/apps/web
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: |
@@ -88,11 +88,11 @@ jobs:
           npx cap sync ios
 
       - name: Install CocoaPods dependencies
-        working-directory: pmis/apps/web/ios/App
+        working-directory: sham/apps/web/ios/App
         run: pod install
 
       - name: Build iOS app unsigned
-        working-directory: pmis/apps/web/ios/App
+        working-directory: sham/apps/web/ios/App
         run: |
           xcodebuild \
             -workspace App.xcworkspace \

@@ -12,7 +12,7 @@
     "**/*.test.ts",
     "**/*.test.tsx",
     "**/*.spec.ts",
-    "pmis/apps/web/src/api/schema.d.ts",
+    "sham/apps/web/src/api/schema.d.ts",
     "**/mocks/**"
   ],
   "reporters": [

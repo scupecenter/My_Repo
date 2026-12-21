@@ -8,7 +8,7 @@ Use GitHub private vulnerability reporting: on the repository page open **Securi
 
 On an installed system without a GitHub account, report it privately instead through a support case in Settings > Data > Sales readiness at critical severity, or to the vendor support email configured on your installation (shown in the system footer when one is set). Do not post the detail publicly, and never include a password, token or one-time code in the report.
 
-Please include what you found, the steps to reproduce it, and the version (the contract version in `pmis/contracts/openapi.yaml` and the newest migration number).
+Please include what you found, the steps to reproduce it, and the version (the contract version in `sham/contracts/openapi.yaml` and the newest migration number).
 
 ## What to expect
 
@@ -20,7 +20,7 @@ Only the latest commit on `main` is supported. Older checkouts, forks and deploy
 
 ## Scope
 
-In scope: the API (`pmis/apps/api`), the web app (`pmis/apps/web`), the database migrations and functions (`pmis/apps/api/prisma/migrations`, `pmis/db`), the installer and infrastructure scripts (`pmis/tools`, `pmis/infra`).
+In scope: the API (`sham/apps/api`), the web app (`sham/apps/web`), the database migrations and functions (`sham/apps/api/prisma/migrations`, `sham/db`), the installer and infrastructure scripts (`sham/tools`, `sham/infra`).
 
 Out of scope: findings that need a stolen or shared account, physical access to a server, or a change to the deployment that the runbook does not describe.
 

@@ -29,7 +29,7 @@ The system models the standard telecom site-delivery pipeline:
 
 ## Key Features
 
-- **Visit checklists**: tick-list items with a photo per item in the offline field forms, set in Settings > Documents > Form templates reading of Field forms (EN/AR). Plan `pmis/docs/plans/2026-11-29-visit-checklists.md`.
+- **Visit checklists**: tick-list items with a photo per item in the offline field forms, set in Settings > Documents > Form templates reading of Field forms (EN/AR). Plan `sham/docs/plans/2026-11-29-visit-checklists.md`.
 - **Workflow engine** with a three-level approval chain on every task, SLA calendars, deadline gates, and escalation.
 - **Regional, row-level security**: every query is filtered by the user's regions and role directly in the database.
 - **Document management**: typed, versioned documents with per-type rules (formats, sizes, photo evidence requirements), immutable file history, withdraw-not-delete semantics, and encrypted, virus-scanned file storage.
@@ -48,28 +48,28 @@ The system models the standard telecom site-delivery pipeline:
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
 - **Report Center**: a library of ready reports (by region, company and period, with grouping, totals and an as-of stamp) that reads through the same grants as the register screens.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
-- **Low-stock draft purchase request** (Warehouse > Reorder): an item at or under its reorder level offers a "Draft purchase request" link that opens the Procurement form prefilled; a person submits it. Details in `pmis/docs/customer/shortage-draft-purchase-request.md`.
-- **Automation: company document expiry rule** (Settings > Automation > Rules): one alert per company document and expiry date, with its own days, document type, audience and EN/AR text. Details in `pmis/docs/customer/company-doc-expiry-rule.md`.
+- **Low-stock draft purchase request** (Warehouse > Reorder): an item at or under its reorder level offers a "Draft purchase request" link that opens the Procurement form prefilled; a person submits it. Details in `sham/docs/customer/shortage-draft-purchase-request.md`.
+- **Automation: company document expiry rule** (Settings > Automation > Rules): one alert per company document and expiry date, with its own days, document type, audience and EN/AR text. Details in `sham/docs/customer/company-doc-expiry-rule.md`.
 - **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.
 - **Project insight**: Project Status with a detail card per activity (A1 to A8), phase quick filter and group-by Phase, progress forecast, a data quality report, a daily delay log and a site pack (one zip per site).
 - **Notifications by policy**: a notification policy decides who is told what, and each user has personal settings (do not disturb, snooze).
 - **Media gallery** in the Library with grid, list, by-site and by-date views, remembered per user.
-- **In build** (decided, see the ADRs): the Report Center with one A4 print layout, a report library, scheduled email and server PDF ([ADR 0016](pmis/docs/adr/0016-report-center.md)); one Companies page for contractors and their reports ([ADR 0017](pmis/docs/adr/0017-companies-page.md)).
+- **In build** (decided, see the ADRs): the Report Center with one A4 print layout, a report library, scheduled email and server PDF ([ADR 0016](sham/docs/adr/0016-report-center.md)); one Companies page for contractors and their reports ([ADR 0017](sham/docs/adr/0017-companies-page.md)).
 - **Auditability**: a full audit log of data and configuration changes.
-- **Field mode forms**: admin-defined offline forms with a signature, filled on site and sent once with the field queue (customer text `pmis/docs/customer/05-field-mode.md`).
-- **Offline register entry in Field mode**: an admin opens registers for offline entry in Settings > Screens > Field mode; the site team fills the simple fields on the Field screen, the entry is queued on the device and sent through the normal register endpoints; a change to a record someone else changed first needs attention and overwrites nothing. Plan `pmis/docs/plans/2026-11-29-field-registers.md`.
-- **Login card display settings**: admin control over what the sign-in card shows (render only, no change to authentication). Plan `pmis/docs/plans/2026-11-28-login-card.md`.
-- **Small display features** (per device, Settings > Screens > Interface): copy-link button in record drawers, with chart PNG download, last-updated note, due dates in words, totals row and private notes added by their own changes. Details in `pmis/docs/customer/display-extras.md`.
-- **Resource capacity planning**: planned load against capacity per team and period (plan `pmis/docs/plans/2026-11-28-capacity-planning.md`).
-- **Login screen settings**: one or two columns, an information panel, up to six background images, an overlay, a frozen notice that blocks nobody, a preview (desktop, phone, light, dark, English, Arabic) and a reset. Plan `pmis/docs/plans/2026-11-29-login-screen.md`.
+- **Field mode forms**: admin-defined offline forms with a signature, filled on site and sent once with the field queue (customer text `sham/docs/customer/05-field-mode.md`).
+- **Offline register entry in Field mode**: an admin opens registers for offline entry in Settings > Screens > Field mode; the site team fills the simple fields on the Field screen, the entry is queued on the device and sent through the normal register endpoints; a change to a record someone else changed first needs attention and overwrites nothing. Plan `sham/docs/plans/2026-11-29-field-registers.md`.
+- **Login card display settings**: admin control over what the sign-in card shows (render only, no change to authentication). Plan `sham/docs/plans/2026-11-28-login-card.md`.
+- **Small display features** (per device, Settings > Screens > Interface): copy-link button in record drawers, with chart PNG download, last-updated note, due dates in words, totals row and private notes added by their own changes. Details in `sham/docs/customer/display-extras.md`.
+- **Resource capacity planning**: planned load against capacity per team and period (plan `sham/docs/plans/2026-11-28-capacity-planning.md`).
+- **Login screen settings**: one or two columns, an information panel, up to six background images, an overlay, a frozen notice that blocks nobody, a preview (desktop, phone, light, dark, English, Arabic) and a reset. Plan `sham/docs/plans/2026-11-29-login-screen.md`.
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
-- **Comment threads**: reply under a comment (one level) and attach a comment to one field of a task or register record. Switch and reply-notice rule in Settings > Alerts > Comment threads (default on, EN/AR). Plan `pmis/docs/plans/2026-11-29-comment-threads.md`.
-- **Spreadsheet editing on the Site Master grid**: copy a range of cells, paste from Excel and fill down; every cell saves through the one-cell edit with its validation. Switch in Settings > Screens > Tables (default on) and per screen in the Layout panel (EN/AR). Plan `pmis/docs/plans/2026-11-29-range-edit.md`.
-- **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
-- **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
-- **Inbox triage**: Done and Later buttons, grouping by record or kind, a bulk bar and keys (D, L, U, X, J, K) on the Inbox; J, K and X also work on Approvals and My Work rows; the keys, what Later snoozes to and the default grouping are set in Settings > Screens > Interface (EN/AR). Done is mark as read, Later is the existing snooze. Plan `pmis/docs/plans/2026-11-29-inbox-triage.md`.
-- **Phone layout**: a bottom tab bar (My Work, Approvals, Inbox, Sites, More), pull down to refresh and the + shortcuts within thumb reach on phones; each is switched in Settings > Screens > Interface (EN/AR), all off by default. Layout only. Plan `pmis/docs/plans/2026-11-29-field-first.md`.
-- **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
+- **Comment threads**: reply under a comment (one level) and attach a comment to one field of a task or register record. Switch and reply-notice rule in Settings > Alerts > Comment threads (default on, EN/AR). Plan `sham/docs/plans/2026-11-29-comment-threads.md`.
+- **Spreadsheet editing on the Site Master grid**: copy a range of cells, paste from Excel and fill down; every cell saves through the one-cell edit with its validation. Switch in Settings > Screens > Tables (default on) and per screen in the Layout panel (EN/AR). Plan `sham/docs/plans/2026-11-29-range-edit.md`.
+- **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `sham/docs/plans/2026-11-29-system-health.md`.
+- **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `sham/docs/plans/2026-11-29-training-mode.md`.
+- **Inbox triage**: Done and Later buttons, grouping by record or kind, a bulk bar and keys (D, L, U, X, J, K) on the Inbox; J, K and X also work on Approvals and My Work rows; the keys, what Later snoozes to and the default grouping are set in Settings > Screens > Interface (EN/AR). Done is mark as read, Later is the existing snooze. Plan `sham/docs/plans/2026-11-29-inbox-triage.md`.
+- **Phone layout**: a bottom tab bar (My Work, Approvals, Inbox, Sites, More), pull down to refresh and the + shortcuts within thumb reach on phones; each is switched in Settings > Screens > Interface (EN/AR), all off by default. Layout only. Plan `sham/docs/plans/2026-11-29-field-first.md`.
+- **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `sham/docs/plans/2026-11-29-config-diff.md`.
 
 ## Modules and Records
 
@@ -90,18 +90,18 @@ Derived from the running system:
 The full map, with diagrams, is in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 - **API**: Node.js (NestJS) + Prisma, contract-first against an OpenAPI 3.1 specification — no endpoint exists without a contract entry.
-- **Database**: PostgreSQL 16 with row-level security; migrations are mirrored SQL-first under `pmis/db/sql/`.
+- **Database**: PostgreSQL 16 with row-level security; migrations are mirrored SQL-first under `sham/db/sql/`.
 - **Web**: React + TypeScript + Vite + Tailwind, generated API types, MSW-mocked e2e tests.
 - **Files**: pluggable storage (local or S3-compatible) with per-file encryption keys and virus scanning on upload.
-- **Design system**: shared tokens (`pmis/design/tokens.*`) synced into the web app.
-- **On-Air board of the regions**: a dashboard card that ranks the regions by the sites they took On-Air this month, with the streak in months; read only, switch in Settings > Screens > Motion (EN/AR). Spec `pmis/docs/spec/on-air-board.md`.
+- **Design system**: shared tokens (`sham/design/tokens.*`) synced into the web app.
+- **On-Air board of the regions**: a dashboard card that ranks the regions by the sites they took On-Air this month, with the streak in months; read only, switch in Settings > Screens > Motion (EN/AR). Spec `sham/docs/spec/on-air-board.md`.
 
 Design principles: contract-first, database-enforced authorization, immutable history, configuration over code, and no deletions (records are withdrawn, never erased).
 
 ## Repository Structure
 
 ```
-pmis/
+sham/
   apps/api        NestJS API, Prisma schema and migrations
   apps/web        React web app
   contracts/      OpenAPI specification (the contract of record)
@@ -121,7 +121,7 @@ Prerequisites: Node.js 24 and PostgreSQL 16.
 
 ```bash
 # API (from the repository root)
-cd pmis/apps/api && npm ci
+cd sham/apps/api && npm ci
 export TEST_PG_ADMIN_URL=postgresql://postgres:<password>@127.0.0.1:5432/postgres
 export TEST_PG_APP_PASSWORD=<sham_app-password>
 npm run typecheck && npm run lint && npm run build && npm test
@@ -132,31 +132,31 @@ npm run typecheck && npm run lint && npm test && npm run build
 npm run e2e
 ```
 
-A scripted installer (`pmis/tools/install/`) provisions a production server, including storage, backups, and updates.
+A scripted installer (`sham/tools/install/`) provisions a production server, including storage, backups, and updates.
 
 ### Installing on your own server (production)
 
-1. Follow the customer guide [`pmis/docs/customer/10-installation-and-setup.md`](pmis/docs/customer/10-installation-and-setup.md) section 2 and the installer notes in [`pmis/tools/install/README.md`](pmis/tools/install/README.md): the installer creates the database, the roles, the environment file and the services on a clean Ubuntu server.
+1. Follow the customer guide [`sham/docs/customer/10-installation-and-setup.md`](sham/docs/customer/10-installation-and-setup.md) section 2 and the installer notes in [`sham/tools/install/README.md`](sham/tools/install/README.md): the installer creates the database, the roles, the environment file and the services on a clean Ubuntu server.
 2. During installation, while no system administrator exists yet, the installer asks for the first administrator's name, email, employee number, optional phone and a 12-128 character password. That account is the first administrator; no separate sign-up step creates one afterwards.
 3. Sign in for the first time with that email or employee number and password, then finish the setup wizard in Settings (section 3 of the customer guide). Create a second administrator before enabling two-factor authentication.
-4. Upgrades, rollback, backup and restore are covered in section 5 of the customer guide and in [`pmis/infra/RUNBOOK.md`](pmis/infra/RUNBOOK.md).
+4. Upgrades, rollback, backup and restore are covered in section 5 of the customer guide and in [`sham/infra/RUNBOOK.md`](sham/infra/RUNBOOK.md).
 
 ## Documentation
 
 - `ARCHITECTURE.md` — the system map with diagrams, layers, data model and current counts.
-- `pmis/docs/README.md` — index of every document folder, the API contract and the runbooks.
-- `pmis/README.md` — what each folder of the application holds.
-- `pmis/HANDOVER.md` — current build state and reading order for implementers.
-- `pmis/CHANGELOG.md` — every rule and feature change, newest first.
-- `pmis/docs/adr/` — architecture decision records.
-- `pmis/docs/spec/` — task catalogue, business rules, and user stories.
-- `pmis/infra/RUNBOOK.md` — backup, restore, and disaster-recovery procedures.
-- `pmis/docs/ops/README.md` — operations index (deploy, update, migration recovery, feature notes).
+- `sham/docs/README.md` — index of every document folder, the API contract and the runbooks.
+- `sham/README.md` — what each folder of the application holds.
+- `sham/HANDOVER.md` — current build state and reading order for implementers.
+- `sham/CHANGELOG.md` — every rule and feature change, newest first.
+- `sham/docs/adr/` — architecture decision records.
+- `sham/docs/spec/` — task catalogue, business rules, and user stories.
+- `sham/infra/RUNBOOK.md` — backup, restore, and disaster-recovery procedures.
+- `sham/docs/ops/README.md` — operations index (deploy, update, migration recovery, feature notes).
 
 ## Contributing
 
-- Contract-first: every API change starts in `pmis/contracts/openapi.yaml`.
-- Keep the Prisma migrations and their `pmis/db/sql/` mirrors identical.
+- Contract-first: every API change starts in `sham/contracts/openapi.yaml`.
+- Keep the Prisma migrations and their `sham/db/sql/` mirrors identical.
 - All checks must pass: API tests on PostgreSQL 16, web unit tests and Playwright e2e, contract lint, and installer shell checks.
 - Database changes ship as forward-only migrations; destructive operations are reviewed separately.
 
@@ -167,4 +167,4 @@ Row-level security on every table, least-privilege database roles, audited confi
 ## License
 
 Private and proprietary. All rights reserved. No license is granted to use, copy, modify, or distribute this software without written permission from the owner.
-- **Field mode forms and visit checklists**: admin-defined offline forms with a signature and tick-list items with a photo per item, filled on site and sent once with the field queue (customer texts `pmis/docs/customer/05-field-mode.md` and `pmis/docs/customer/visit-checklists.md`).
+- **Field mode forms and visit checklists**: admin-defined offline forms with a signature and tick-list items with a photo per item, filled on site and sent once with the field queue (customer texts `sham/docs/customer/05-field-mode.md` and `sham/docs/customer/visit-checklists.md`).
