@@ -219,7 +219,8 @@ describe("project scope in the database (12312)", () => {
     expect(registers).toContain("this.visibility(regs, projs)");
     const search = read("../src/search/search.service.ts");
     expect(search).toContain("siteProjectReach");
-    expect(search).toContain("this.access.projects(keys, 'view')"); // one batched door call for every register module
+    expect(search).toContain("this.access.projects(module, 'view')"); // site/record reach through the one project door
+    expect(search).toContain("app_actor_project_filter(m.module_key, 'view'"); // register reach: one batched resolver query for every module
     const notifications = read("../src/notifications/notifications.service.ts"); // list + unread count + change doors share visible()
     expect(notifications).toContain("this.access.projects(m, 'view')");
     expect(notifications).toContain("n.project_id");
