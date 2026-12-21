@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OpsLimitsService } from '../src/ops/ops-limits.service';
-import { OPS_LIMIT_DEFAULTS, limit, loginLimits, resetLimits } from '../src/common/ops-limits';
+import { applyLimits, isVolumeLimitKey, limit, loginLimits, OPS_LIMIT_DEFAULTS, rawLimit, resetLimits, UNLIMITED_LIMIT, VOLUME_LIMIT_KEYS } from '../src/common/ops-limits';
 import { q } from './calc-helpers';
 import { Api, delegate, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
@@ -173,5 +173,25 @@ describe('account recovery and permanent lock (migration 12310, SEC27-04)', () =
     expect((await put(admin, { values: { 'lockout.permanent_failures': 10, 'recovery.sms_enabled': 0 }, reason: REASON }, tag)).status).toBe(200);
     await reset();
     resetLimits();
+  });
+});
+
+describe('volume limits are raisable and removable (item 20)', () => {
+  it('0 removes a volume limit in code; safety limits are untouched', () => {
+    applyLimits({ 'import.max_rows': 0, 'export.max_rows': 0, 'session.idle_hours': 0 },
+      ['import.max_rows', 'export.max_rows', 'session.idle_hours']);
+    try {
+      expect(rawLimit('import.max_rows')).toBe(0);
+      expect(limit('import.max_rows')).toBe(UNLIMITED_LIMIT);
+      expect(limit('export.max_rows')).toBe(UNLIMITED_LIMIT);
+      // 0 is not a removal value outside the volume keys.
+      expect(limit('session.idle_hours')).toBe(0);
+      for (const k of VOLUME_LIMIT_KEYS) expect(isVolumeLimitKey(k)).toBe(true);
+      expect(isVolumeLimitKey('session.idle_hours')).toBe(false);
+      expect(isVolumeLimitKey('rate.search_per_minute')).toBe(false);
+    } finally {
+      resetLimits();
+    }
+    expect(limit('import.max_rows')).toBe(OPS_LIMIT_DEFAULTS['import.max_rows']);
   });
 });
