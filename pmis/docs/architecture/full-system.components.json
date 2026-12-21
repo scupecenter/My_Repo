@@ -13,7 +13,7 @@
         {
           "id": "committee-links",
           "name": "Committee decision links and report",
-          "state": "open",
+          "state": "merged",
           "pr": 3980
         },
         {
@@ -321,7 +321,7 @@
         {
           "id": "merge-gates",
           "name": "Exact-head merge gates, generated hot files, migration reservation",
-          "state": "open",
+          "state": "merged",
           "pr": 3980
         },
         {
