@@ -22,6 +22,7 @@ import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
 import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
 import { ReportSettingsInsightsPage } from '@/pages/reports/ReportSettingsInsights';
+import { ReportDrillDownPage } from '@/pages/ReportDrillDown';
 import { ReportDesignerPage } from '@/pages/ReportDesigner';
 import { PackArchivePage } from '@/pages/reports/PackArchive';
 import { Pending } from '@/pages/Pending';
@@ -81,6 +82,7 @@ const ProjectPicker = lazy(() => import('@/pages/ProjectPicker').then((m) => ({ 
 const PmoBenefits = lazy(() => import('@/pages/PmoBenefits').then((m) => ({ default: m.PmoBenefits })));
 const PmoBenefitsComplete = lazy(() => import('@/pages/PmoBenefitsComplete').then((m) => ({ default: m.PmoBenefitsComplete })));
 const PmoGates = lazy(() => import('@/pages/PmoGates').then((m) => ({ default: m.PmoGates })));
+const SteeringCommittee = lazy(() => import('@/pages/SteeringCommittee').then((m) => ({ default: m.SteeringCommittee })));
 const SharedDashboard = lazy(() => import('@/pages/SharedDashboard').then((m) => ({ default: m.SharedDashboard })));
 const ManualItems = lazy(() => import('@/pages/ManualItems').then((m) => ({ default: m.ManualItems })));
 const PublicIntake = lazy(() => import('@/pages/PublicIntake').then((m) => ({ default: m.PublicIntake })));
@@ -97,6 +99,7 @@ const RegisterBatch = lazy(() => import('@/pages/RegisterBatch').then((m) => ({ 
 const DataHubPage = lazy(() => import('@/pages/DataHub').then((m) => ({ default: m.DataHubPage })));
 const ReportBuilderPage = lazy(() => import('@/pages/ReportBuilder').then((m) => ({ default: m.ReportBuilderPage })));
 const FinanceHubPage = lazy(() => import('@/pages/FinanceHub').then((m) => ({ default: m.FinanceHubPage })));
+const PmoDashboardsPage = lazy(() => import('@/pages/PmoDashboards').then((m) => ({ default: m.PmoDashboardsPage })));
 const ContractLifecycle = lazy(() => import('@/pages/ContractLifecycle').then((m) => ({ default: m.ContractLifecycle })));
 const CustomRegistersHub = lazy(() => import('./pages/CustomRegistersHub').then((m) => ({ default: m.CustomRegistersHub })));
 const TemplatesPage = lazy(() => import('@/pages/Templates').then((m) => ({ default: m.TemplatesPage })));
@@ -152,11 +155,27 @@ export function SettingsAlias() {
   return <Navigate to={{ pathname: rest ? `/admin/settings/${rest}` : '/admin/settings/all', search, hash }} replace />;
 }
 
+/** Dismantle is a Site Hub sub-menu (project execution, like CW), not an independent register: its old register address opens the Hub with the Dismantle
+ * scope on. A record link (`?record=`) still opens that record page, so existing links and relations keep working. */
+function DismantleRedirect() {
+  const { search } = useLocation();
+  const record = new URLSearchParams(search).get('record');
+  // Creating a record stays the same form (the drawer), reached from the site's Dismantle tab; only the independent list presentation is gone.
+  if (record === 'new') return <RegisterPage registerKey="dismantle" />;
+  return <Navigate to={record ? `/registers/dismantle/records/${record}` : '/sites?layout=hub&scope=dismantle'} replace />;
+}
+
 /** The template mapping screen now lives in Settings > Data > Mapping (one home for settings); the old address keeps working. */
 /** An old Templates-area route sent to its tab of the Data hub (the query string is kept). */
 export function LegacyDataHubRedirect({ to }: { to: string }) {
   const { search } = useLocation();
   return <Navigate to={{ pathname: to, search }} replace />;
+}
+
+/** The steering committee moved out of PMO to its own top-level address (12340); the old PMO address keeps working. */
+function SteeringCommitteeAlias() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '/steering-committee', search, hash }} replace />;
 }
 
 export function MappingRedirect() {
@@ -265,6 +284,7 @@ function staffRoutes() {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="pmo/dashboards" element={<PmoDashboardsPage />} />
         <Route path="pmo/risks" element={<PmoRiskPage />} />
         <Route path="ask" element={<Ask />} />
         <Route path="ai/governance" element={<AiGovernance52 />} />
@@ -284,6 +304,8 @@ function staffRoutes() {
         <Route path="pmo/benefits" element={<PmoBenefits />} />
         <Route path="pmo/benefits/complete" element={<PmoBenefitsComplete />} />
         <Route path="pmo/gates" element={<PmoGates />} />
+        <Route path="steering-committee" element={<SteeringCommittee />} />
+        <Route path="pmo/steering-committee" element={<SteeringCommitteeAlias />} />
         <Route path="pmo/plc-surfaces" element={<PlcSurfaces15 />} />
         <Route path="pmo/plc-automation" element={<PmoPlcAutomation />} />
         <Route path="pmo/plc-creation" element={<PlcCreation22 />} />
@@ -294,6 +316,7 @@ function staffRoutes() {
         <Route path="sites/new" element={<NewSite />} />
         <Route path="sites/:siteId" element={<Site />} />
         <Route path="menu/:id" element={<MenuGroup />} />
+        <Route path="registers/dismantle" element={<DismantleRedirect />} />
         <Route path="registers/:key" element={<RegisterPage />} />
         {/* V5: a record on its own page (the person chose so in Settings > Screens > Records) */}
         <Route path="registers/:key/records/:id" element={<RegisterRecordPage />} />
@@ -305,6 +328,7 @@ function staffRoutes() {
         <Route path="reports/center" element={<ReportCenter />} />
         <Route path="reports/ai-report22" element={<AiDesign48Report22 />} />
         <Route path="reports/settings-insights" element={<ReportSettingsInsightsPage />} />
+        <Route path="reports/drill/:kind/:id" element={<ReportDrillDownPage />} />
         <Route path="reports/designer/:reportKey" element={<ReportDesignerPage />} />
         <Route path="reports/packs" element={<PackArchivePage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />

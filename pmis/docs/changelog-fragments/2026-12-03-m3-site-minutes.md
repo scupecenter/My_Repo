@@ -1,6 +1,6 @@
-## تواصل: محاضر الاجتماعات على مستوى الموقع (2121)
+## Connect: meeting minutes at site level (2121)
 
-- من يستطيع عرض الموقع يقرأ اجتماعاته ومحاضرها من قسم الاجتماعات في صفحة الموقع: كل اجتماعات الموقع لا اجتماعاته وحده.
-- اجتماعاته هو تفتح في تواصل كما كانت؛ أي اجتماع آخر في الموقع يفتح محضره داخل الصفحة.
-- كل قراءة على مستوى الموقع تُسجَّل في سجل التدقيق.
-- الوصول العادي للمشاركين لا يتغير، والميزة خلف نفس مفتاح الاجتماعات في الإعدادات.
+- Whoever can view the site reads its meetings and their minutes from the Meetings section on the site page: all of the site's meetings, not only their own.
+- Their own meetings open in Connect as before; any other meeting at the site opens its minutes inside the page.
+- Every site-level read is recorded in the audit log.
+- Ordinary participant access does not change, and the feature sits behind the same meetings switch in Settings.

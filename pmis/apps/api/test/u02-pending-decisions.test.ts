@@ -1,5 +1,5 @@
 import type { Client as PgClient } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 import { regCell } from './reg-helpers';
 import { addAssignment, makeSite, makeTask, newRole, setCell } from './wf-helpers';
@@ -17,6 +17,10 @@ beforeAll(async () => {
   otherId = (await makeUser(db)).id;
 });
 afterAll(async () => { await db.end(); });
+
+// Each test opens its own transaction and rolls it back; if an assertion throws first, roll back here so the
+// seeded rows cannot collide with the next test's seed (email_change_one_pending) or abort its transaction.
+afterEach(async () => { await db.query('ROLLBACK'); });
 
 const seed = async (): Promise<void> => {
   await db.query(`INSERT INTO email_change_requests (user_id, old_email, new_email) VALUES ($1, 'old.u02@example.com', 'new.u02@example.com')`, [userId]);
@@ -228,10 +232,14 @@ describe('pending_decisions (4385)', () => {
     const reg = (await db.query(`SELECT register_key FROM register_definitions ORDER BY register_key LIMIT 1`)).rows[0] as { register_key: string };
     await db.query(`INSERT INTO structure_proposals (register_key, status, submitted_by, reason) VALUES ($1, 'pending', $2, 'u02 structure')`, [reg.register_key, userId]);
     await db.query(`INSERT INTO data_reset_requests (database_name, requested_by, requested_session, request_reason, expires_at) VALUES (current_database(), $1, gen_random_uuid(), 'u02 reset reason', now() + interval '1 hour')`, [userId]);
+    // The data_reset kind is read through the reset door's own gate (data_reset_require_admin(false)): a System Admin
+    // with a live session of their own. Give the administrator one and carry it in the context, as a signed-in read does.
+    const sess = await db.query(`INSERT INTO user_sessions (token_hash, user_id, auth_method, csrf_token, expires_at)
+                                 VALUES (md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text), $1, 'local', 'u02-csrf', now() + interval '1 hour') RETURNING id`, [adminId]);
     const dt = await db.query(`INSERT INTO document_types (code, name_en, updated_at) VALUES ($1, 'U02 doc', now()) RETURNING id`, [`U02${Date.now() % 100000}`]);
     await db.query(`INSERT INTO library_form_templates (code, version, name_en, doc_type_id, trigger_task_code, numbering_pattern, html, sha256, status, created_by)
                     VALUES ('U02-FORM', 1, 'U02 form', $1, 'U02T', '{YYYY}-{NNNN}', '<p>x</p>', repeat('a', 64), 'draft', $2)`, [(dt.rows[0] as { id: string }).id, userId]);
-    await beginAs(db, adminId);
+    await beginAs(db, adminId, { sessionId: (sess.rows[0] as { id: string }).id, authMethod: 'local' });
     const kinds = (await db.query(`SELECT DISTINCT kind FROM pending_decisions(NULL, 200) WHERE NOT unavailable`)).rows.map((r: { kind: string }) => r.kind);
     expect(kinds).toEqual(expect.arrayContaining(['phone_change', 'structure_proposal', 'data_reset', 'library_form_template']));
     await beginAs(db, userId);

@@ -124,6 +124,9 @@ END $$;
 DO $$
 BEGIN
   ALTER FUNCTION pending_decisions(text[], integer) OWNER TO pmis_definer;
+  -- The identity doors are owned by pmis_identity_owner with EXECUTE for pmis_app only; pending_decisions runs as
+  -- pmis_definer, so without this grant its email_change/phone_change reads are refused (42501) and silently skipped.
+  GRANT EXECUTE ON FUNCTION public.idm_email_change_list(text), public.idm_phone_change_list(text) TO pmis_definer;
   REVOKE ALL ON FUNCTION pending_decisions(text[], integer) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION pending_decisions(text[], integer) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN

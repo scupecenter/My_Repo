@@ -1,22 +1,22 @@
-# الشريط الجانبي الشخصي (البند 4) — 0242 / 0.15.231
+# Personal sidebar (item 4) — 0242 / 0.15.231
 
 Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and paths it names exist in the code.
 
-موافقة المالك 2026-11-27 على مقترح التحسينات: «يختار المستخدم ما يظهر في شريطه وترتيبه وأسلوب شاراته، ويُحفظ في ملف تعريفه» (مع تثبيت الاختصارات).
+Owner approval 2026-11-27 of the improvements proposal: "the user chooses what appears in their sidebar, its order and its badge style, and it is saved in their profile" (with shortcuts pinned).
 
-## القرارات
+## Decisions
 
-- **التخزين**: المفتاح `sidebar` داخل `users.ui_prefs` (من 0196) — بنية: `hidden` (شاشات مخفية)، `order` (ترتيب داخل العنوان)، `badge_style` (`full`/`dot`/`none`)، `pins` (حتى 20 اختصارًا). لا عمود جديد ولا باب جديد: نفس باب `idm_update_own_profile` ونفس التدقيق `profile_updated` (لكل مفتاح).
-- **الاستقلال عن أبعاد المظهر**: نص `ui_prefs` بلا `sidebar` يُبقي المخزَّن؛ نص فيه `sidebar` فقط يُبقي الأبعاد؛ قفل التصميم (`allow_user_choice = false`) لا يمنع الشريط (ليس بُعد مظهر) — القفل يحكم أبعاد النص المُرسل لا المخزَّن.
-- **الترتيب**: ترتيب المؤسسة (`ui.nav_layout`) يقرر العناوين وموضع كل شاشة؛ `order` يرتّب الشاشات داخل عنوانها فقط (المذكورة أولًا ثم الباقي بترتيب المؤسسة)، والعناوين الفرعية ثابتة في مكانها. قائمة الصلاحيات تُرشّح أولًا دائمًا — التراكب لا يضيف شاشة.
-- **التحقق**: `ui_nav_check` في قاعدة البيانات (مفتاح مجهول/قيمة خارج المسموح/أكثر من 20 اختصارًا = رفض)، ونفس الشيء في zod بالخدمة. مفاتيح القوائم تعرفها الواجهة وتتجاهل المجهول عند الرسم.
-- **الواجهة**: قسم «الشريط الجانبي» في «ملفي» بمعاينة حية (المسودة تُكتب في /me المخزّن فيرسمها الشريط فورًا) وتطبيق/تراجع مثل قسم المظهر. الاختصارات تُدار من نجمة القائمة نفسها وتُحفظ في الملف؛ مفضلات المتصفح القديمة (`pmis.nav.favs`) تنتقل إلى الملف مرة واحدة.
-- الشارات: `full` الرقم (الافتراضي الحالي)، `dot` نقطة دائمًا، `none` بلا شارة.
+- **Storage**: the `sidebar` key inside `users.ui_prefs` (from 0196) — structure: `hidden` (hidden screens), `order` (order within the heading), `badge_style` (`full`/`dot`/`none`), `pins` (up to 20 shortcuts). No new column and no new door: the same `idm_update_own_profile` door and the same `profile_updated` audit (per key).
+- **Independence from appearance dimensions**: `ui_prefs` text without `sidebar` keeps what is stored; text with only `sidebar` keeps the dimensions; the design lock (`allow_user_choice = false`) does not block the sidebar (it is not an appearance dimension) — the lock governs the dimensions of the submitted text, not the stored one.
+- **Ordering**: the organisation order (`ui.nav_layout`) decides the headings and each screen's position; `order` arranges screens only within their heading (those named first, then the rest in organisation order), and subheadings stay fixed in place. The permissions list always filters first — the overlay never adds a screen.
+- **Validation**: `ui_nav_check` in the database (unknown key / value outside the allowed set / more than 20 shortcuts = rejection), and the same in zod in the service. The front end knows the menu keys and ignores unknown ones when rendering.
+- **Interface**: a "Sidebar" section in "My profile" with a live preview (the draft is written into the stored /me so the sidebar renders it immediately) and apply/revert like the appearance section. Shortcuts are managed from the menu star itself and saved in the profile; the old browser favourites (`pmis.nav.favs`) move into the profile once.
+- Badges: `full` the number (the current default), `dot` always a dot, `none` no badge.
 
-## الاختبار
+## Testing
 
-- وحدة الواجهة: `lib/sidebarPrefs.test.ts` (الترشيح والترتيب والتراكب)؛ مكوّن: `sidebar.test.tsx` (إخفاء/ترتيب/تثبيت/شارة نقطة/انتقال المفضلات).
-- الخادم: `ui-identity.test.ts` (حفظ وتدقيق واستقلال عن الأبعاد، الرفضات، القفل)؛ والباب تحقق محليًا على PostgreSQL حقيقي قبل الرفع.
+- Front-end unit: `lib/sidebarPrefs.test.ts` (filtering, ordering and overlay); component: `sidebar.test.tsx` (hide/order/pin/dot badge/favourites migration).
+- Server: `ui-identity.test.ts` (saving, audit and independence from dimensions, the rejections, the lock); and the door was verified locally on a real PostgreSQL before upload.
 
 ## Addendum: menu mode (migration 0527)
 
