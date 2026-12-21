@@ -1,0 +1,41 @@
+# Outbound webhook replay expiry (ARCH46-27)
+
+Status: built on the outbound engine (no second webhook engine). The generic inbound receiver already enforces
+timestamp + nonce + signature + dedup (migration 9996); this closes the outbound side, whose signature covered
+only `<timestamp>.<body>` and carried no nonce or delivery id, so a captured delivery could be replayed at a
+receiver forever and a retry could not be told from a new event.
+
+## What every delivery attempt sends
+
+| Header | Value |
+|---|---|
+| `x-sham-timestamp` | Unix seconds of this attempt |
+| `x-sham-nonce` | 16 random bytes, hex; fresh per attempt, never reused |
+| `x-sham-delivery` | The delivery queue row id; stable across retries of the same delivery, unique per delivery |
+| `x-sham-signature-version` | `2` |
+| `x-sham-signature` | `sha256=` + hex HMAC-SHA256, keyed with the destination secret, over `<timestamp>.<nonce>.<delivery>.<raw body>` |
+
+The legacy headers that signed only the timestamp and body are no longer sent: a receiver that kept accepting
+them would stay replayable.
+
+## Receiver contract
+
+1. Refuse a timestamp more than 300 seconds from the receiver clock in either direction
+   (`OUTBOUND_REPLAY_WINDOW_SECONDS`; a receiver may tighten it to 60-900 seconds, never widen past 900).
+2. Recompute the signature over the raw body and compare in constant time. The nonce and the delivery id are
+   inside the signature, so neither can be swapped on a captured request.
+3. Dedup on `x-sham-delivery`: remember each id for at least the replay window plus the sender retry horizon
+   and answer a repeat with success without applying it twice. A retry of the same delivery keeps the id and
+   gets a fresh timestamp and nonce, so it passes step 1 and is caught here, not by expiry.
+4. A refused delivery reveals nothing beyond the refusal; the sender retries on its existing schedule and the
+   delivery log in Settings shows every attempt.
+
+`verifyDelivery` in `apps/api/src/integrations/outbound.service.ts` is the reference check for steps 1-2.
+
+## Settings and relations
+
+No new setting and no new engine: the destination, its sealed secret, its event kinds, the kill switch, the
+retry schedule and the delivery log are the existing Settings > Outbound ones. Rotating a destination secret
+invalidates captured deliveries signed with the old secret at once. Chat (Slack/Teams) destinations are
+unchanged: their URL is the secret and the body is the notice title only. The GitHub inbound webhook keeps its
+provider signature plus delivery-id dedup; the generic inbound receiver keeps its 9996 contract.
