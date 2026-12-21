@@ -165,6 +165,34 @@ if (publicPolicyOffenders.length) {
   console.error('Name the roles (TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner), as migration 9997 does for the historical policies.');
 }
 
+// ARCH46-22: a nominal USING (true) read policy on an identity/assignment table is
+// not RLS. Historical 12315 is replaced by 99996; any migration from 99996 on that
+// recreates one fails here, so the read scope cannot silently regress.
+const identityTables = new Set(['users', 'groups', 'group_members', 'delegations', 'delegation_grants',
+  'delegation_regions', 'user_role_assignments', 'user_role_assignment_modules',
+  'user_role_assignment_profiles', 'user_role_assignment_regions']);
+const nominalIdentityOffenders = [];
+for (const dir of dirs) {
+  if (Number.parseInt(dir, 10) < 99996) continue;
+  let sql;
+  try {
+    sql = stripComments(readFileSync(join(migDir, dir, 'migration.sql'), 'utf8'));
+  } catch {
+    continue;
+  }
+  for (const stmt of sql.split(';')) {
+    const m = /CREATE POLICY\s+(\S+)\s+ON\s+(?:public\.)?(\S+)/i.exec(stmt);
+    if (m && identityTables.has(m[2]) && /USING\s*\(\s*true\s*\)/i.test(stmt)) {
+      nominalIdentityOffenders.push(`${dir}: CREATE POLICY ${m[1]} ON ${m[2]} is nominal USING (true)`);
+    }
+  }
+}
+if (nominalIdentityOffenders.length) {
+  console.error(`RLS identity read: ${nominalIdentityOffenders.length} nominal identity polic(ies):`);
+  for (const o of nominalIdentityOffenders) console.error(`  - ${o}`);
+  console.error('Scope the read (public.identity_rls_read_allowed(), migration 99996); USING (true) on an identity table is not RLS.');
+}
+
 const strict = process.argv.includes('--strict');
 const noReason = [...allow.entries()].filter(([, why]) => !why).map(([n]) => n);
 if (noReason.length) {
@@ -197,6 +225,6 @@ if (stale.length) {
 // table that also has RLS counts once, as allow-listed), so the two numbers sum to the table count.
 const allowListed = [...tables.keys()].filter((n) => allow.has(n)).length;
 const withRls = [...tables.entries()].filter(([n, t]) => !allow.has(n) && t.rls && t.force).length;
-if (offenders.length || stale.length || staleExempt.length || publicPolicyOffenders.length || noReason.length) process.exit(1);
+if (offenders.length || stale.length || staleExempt.length || publicPolicyOffenders.length || nominalIdentityOffenders.length || noReason.length) process.exit(1);
 const withPolicy = [...tables.entries()].filter(([n, s]) => !allow.has(n) && s.rls && s.force && (s.policies ?? 0) > 0).length;
 console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security enabled and forced (${withPolicy} with a policy, ${withRls - withPolicy} deny-all), ${allowListed} allow-listed with a reason, 0 unclassified.`);
