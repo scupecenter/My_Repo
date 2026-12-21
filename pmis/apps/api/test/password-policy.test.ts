@@ -165,6 +165,17 @@ describe('SEC27 full policy (migration 9638)', () => {
     expect(resolvePasswordPolicy({ breached_endpoint: 'http://insecure.test/' })).toMatchObject({ breached_endpoint: DEFAULT_PASSWORD_POLICY.breached_endpoint });
   });
 
+  it('blocks sequential and keyboard runs and leet spellings, honouring the toggles (SEC27-2)', () => {
+    const codesFor = (pw: string, policy = DEFAULT_PASSWORD_POLICY) => passwordPolicyErrors(pw, ctx, '/p', policy).map((e) => e.code);
+    expect(DEFAULT_PASSWORD_POLICY.block_sequential).toBe(true);
+    expect(codesFor('Violet-abcdef-99')).toContain('sequential_password');
+    expect(codesFor('Violet-987654-99')).toContain('sequential_password');
+    expect(codesFor('Violet-qwerty-99')).toContain('sequential_password');
+    expect(codesFor('Violet-abcdef-99', { ...DEFAULT_PASSWORD_POLICY, block_sequential: false })).not.toContain('sequential_password');
+    expect(codesFor('P@ssw0rd123456')).toContain('common_password');
+    expect(codesFor('P@ssw0rd123456', { ...DEFAULT_PASSWORD_POLICY, block_common: false })).not.toContain('common_password');
+  });
+
   it('blocks username and display-name words, and honours the personal toggle', () => {
     const c = { email: 'amira.salem@example.test', username: 'asalem', displayName: 'Amira Salem', employeeId: '4821', phone: '+218911234567' };
     const withCtx = (pw: string, policy = DEFAULT_PASSWORD_POLICY) => passwordPolicyErrors(pw, c, '/p', policy).map((e) => e.code);

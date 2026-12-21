@@ -29901,6 +29901,7 @@ export interface components {
             /** @description Previous passwords that may not be reused. */
             history_count: number;
             block_common: boolean;
+            block_sequential: boolean;
             /** @enum {string} */
             breached_mode: "off" | "fail_open" | "fail_closed";
             /** @description Https k-anonymity range service; only 5 hash characters are sent. */
@@ -29930,6 +29931,7 @@ export interface components {
             expiry_days: number | null;
             history_count: number;
             block_common: boolean;
+            block_sequential: boolean;
             /** @enum {string} */
             breached_mode: "off" | "fail_open" | "fail_closed";
             block_personal: boolean;

@@ -102,7 +102,7 @@ export type BreachedMode = 'off' | 'fail_open' | 'fail_closed';
 export interface PasswordPolicyDoc {
   min_length: number; max_length: number; require_uppercase: boolean; require_lowercase: boolean;
   require_digit: boolean; require_symbol: boolean; expiry_days: number | null; history_count: number;
-  block_common: boolean; breached_mode: BreachedMode; breached_endpoint: string; block_personal: boolean;
+  block_common: boolean; block_sequential: boolean; breached_mode: BreachedMode; breached_endpoint: string; block_personal: boolean;
   force_change_first_login: boolean; force_change_admin_reset: boolean; min_strength_score: number;
   version: number; updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;

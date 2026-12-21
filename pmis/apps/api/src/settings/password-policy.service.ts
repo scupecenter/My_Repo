@@ -30,6 +30,7 @@ const putSchema = z.object({
   expiry_days: z.number().int().min(1).max(3650).nullable(),
   history_count: z.number().int().min(0).max(12),
   block_common: z.boolean(),
+  block_sequential: z.boolean(),
   breached_mode: z.enum(['off', 'fail_open', 'fail_closed']),
   breached_endpoint: z.string().trim().max(320).regex(/^https:\/\/[^\s]+$/, 'An https address.'),
   block_personal: z.boolean(),

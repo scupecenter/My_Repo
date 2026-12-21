@@ -44,6 +44,8 @@ export interface PasswordPolicy {
   /** How many previous passwords may not be reused (0 = only the current one, which is always refused). */
   history_count: number;
   block_common: boolean;
+  /** Refuse long ascending/descending and keyboard sequences (SEC27-2). On by default. */
+  block_sequential: boolean;
   breached_mode: BreachedMode;
   /** HTTPS range endpoint for the breached check (an internal mirror may be set instead of the public service). */
   breached_endpoint: string;
@@ -64,6 +66,7 @@ export const DEFAULT_PASSWORD_POLICY: PasswordPolicy = {
   expiry_days: null,
   history_count: 5,
   block_common: true,
+  block_sequential: true,
   breached_mode: 'fail_open',
   breached_endpoint: DEFAULT_BREACHED_ENDPOINT,
   block_personal: true,
@@ -96,6 +99,7 @@ export function resolvePasswordPolicy(partial: Partial<PasswordPolicy> | null | 
     expiry_days,
     history_count: asInt(partial?.history_count, 0, 12, d.history_count),
     block_common: asBool(partial?.block_common, d.block_common),
+    block_sequential: asBool(partial?.block_sequential, d.block_sequential),
     breached_mode: partial?.breached_mode === 'off' || partial?.breached_mode === 'fail_closed' || partial?.breached_mode === 'fail_open'
       ? partial.breached_mode : d.breached_mode,
     breached_endpoint: endpoint,
@@ -122,6 +126,33 @@ export function passwordExpiryStatus(setAt: Date | string | null | undefined, po
 }
 
 const normalise = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** Leet folding, so P@ssw0rd and passw0rd123 meet the same common-password list as password123 (SEC27-2). */
+const LEET: Record<string, string> = { '@': 'a', '4': 'a', '8': 'b', '3': 'e', '6': 'g', '1': 'i', '!': 'i', '0': 'o', '5': 's', '$': 's', '7': 't', '2': 'z' };
+const leetNormalise = (s: string): string => normalise([...s.toLowerCase()].map((c) => LEET[c] ?? c).join(''));
+
+const KEYBOARD_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1234567890'];
+
+/** A run of 6+ ascending/descending letters or digits, or 6+ keys in a row on the keyboard (SEC27-2). */
+export function hasSequentialRun(password: string): boolean {
+  const s = password.toLowerCase();
+  for (const row of KEYBOARD_ROWS) {
+    const rev = [...row].reverse().join('');
+    for (let i = 0; i + 6 <= s.length; i++) {
+      const part = s.slice(i, i + 6);
+      if (/^[a-z0-9]{6}$/.test(part) && (row.includes(part) || rev.includes(part))) return true;
+    }
+  }
+  let up = 1; let down = 1;
+  for (let i = 1; i < s.length; i++) {
+    const d = s.charCodeAt(i) - s.charCodeAt(i - 1);
+    const alnum = /[a-z0-9]/.test(s[i] as string) && /[a-z0-9]/.test(s[i - 1] as string);
+    up = alnum && d === 1 ? up + 1 : 1;
+    down = alnum && d === -1 ? down + 1 : 1;
+    if (up >= 6 || down >= 6) return true;
+  }
+  return false;
+}
 
 /** Personal tokens a password must not contain: email name, username, each name word, employee ID, phone digits. */
 function personalTokens(ctx: PolicyContext): { code: string; token: string; digitsOnly?: boolean }[] {
@@ -165,7 +196,7 @@ export function passwordStrength(password: string, ctx: PolicyContext = {}): { s
   if (len >= 16 || classes >= 3) score += 1;
   if (len >= 20 || (len >= 14 && classes >= 4)) score += 1;
   const n = normalise(password);
-  if (COMMON.has(n) || /^(.)\1+$/.test(n)) score = Math.min(score, 0);
+  if (COMMON.has(n) || COMMON.has(leetNormalise(password)) || /^(.)\1+$/.test(n)) score = Math.min(score, 0);
   const lower = password.toLowerCase();
   if (personalTokens(ctx).some((t) => !t.digitsOnly && lower.includes(t.token))) score = Math.min(score, 1);
   if (/(0123|1234|2345|3456|4567|5678|6789|abcd|bcde|cdef|qwerty|asdf)/i.test(password)) score = Math.min(score, 1);
@@ -209,8 +240,11 @@ export function passwordPolicyErrors(password: string, ctx: PolicyContext, path:
     }
   }
   const n = normalise(password);
-  if (policy.block_common && (COMMON.has(n) || /^(.)\1+$/.test(n))) {
+  if (policy.block_common && (COMMON.has(n) || COMMON.has(leetNormalise(password)) || /^(.)\1+$/.test(n))) {
     errors.push({ path, code: 'common_password', message: 'This password is too common.' });
+  }
+  if (policy.block_sequential && hasSequentialRun(password)) {
+    errors.push({ path, code: 'sequential_password', message: 'This password contains a long sequence. Choose something less predictable.' });
   }
   if (policy.min_strength_score > 0 && passwordStrength(password, ctx).score < policy.min_strength_score) {
     errors.push({ path, code: 'weak_strength', message: 'This password is too weak. Make it longer and less predictable.' });
@@ -224,7 +258,7 @@ export const PASSWORD_EXEMPTION_SCOPES: readonly PasswordExemptionScope[] = ['co
 
 const SCOPE_CODES: Record<PasswordExemptionScope, readonly string[]> = {
   complexity: ['require_uppercase', 'require_lowercase', 'require_digit', 'require_symbol'],
-  common_breached: ['common_password', 'breached_password'],
+  common_breached: ['common_password', 'breached_password', 'sequential_password'],
   personal: ['contains_email', 'contains_username', 'contains_name', 'contains_employee_id', 'contains_phone'],
   history: ['same_as_current', 'reused_password'],
   expiry: [],

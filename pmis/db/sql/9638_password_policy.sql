@@ -3,7 +3,7 @@
 --
 -- 1. SETTING. `password.policy` = {"version": 0, "min_length": 12, "max_length": 128, "require_uppercase": false,
 --    "require_lowercase": false, "require_digit": false, "require_symbol": false, "expiry_days": null,
---    "history_count": 5, "block_common": true, "breached_mode": "fail_open",
+--    "history_count": 5, "block_common": true, "block_sequential": true, "breached_mode": "fail_open",
 --    "breached_endpoint": "https://api.pwnedpasswords.com/range/", "block_personal": true,
 --    "force_change_first_login": true, "force_change_admin_reset": true, "min_strength_score": 0}.
 --    Length/complexity/expiry defaults are exactly the behaviour before the setting existed; common, breached
@@ -33,7 +33,7 @@
 -- Mirror: db/sql/9638_password_policy.sql (kept byte-identical).
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('password.policy', '{"version": 0, "min_length": 12, "max_length": 128, "require_uppercase": false, "require_lowercase": false, "require_digit": false, "require_symbol": false, "expiry_days": null, "history_count": 5, "block_common": true, "breached_mode": "fail_open", "breached_endpoint": "https://api.pwnedpasswords.com/range/", "block_personal": true, "force_change_first_login": true, "force_change_admin_reset": true, "min_strength_score": 0}'::jsonb,
+VALUES ('password.policy', '{"version": 0, "min_length": 12, "max_length": 128, "require_uppercase": false, "require_lowercase": false, "require_digit": false, "require_symbol": false, "expiry_days": null, "history_count": 5, "block_common": true, "block_sequential": true, "breached_mode": "fail_open", "breached_endpoint": "https://api.pwnedpasswords.com/range/", "block_personal": true, "force_change_first_login": true, "force_change_admin_reset": true, "min_strength_score": 0}'::jsonb,
         'Password policy: length, complexity, expiry, history, common/breached/personal blocking, forced change, strength floor. See migration 9638.', now())
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value || settings.value;
 
@@ -95,6 +95,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'expiry_days', (s.value ->> 'expiry_days')::int,
     'history_count', coalesce((s.value ->> 'history_count')::int, 5),
     'block_common', coalesce((s.value ->> 'block_common')::boolean, true),
+    'block_sequential', coalesce((s.value ->> 'block_sequential')::boolean, true),
     'breached_mode', coalesce(s.value ->> 'breached_mode', 'fail_open'),
     'breached_endpoint', coalesce(s.value ->> 'breached_endpoint', 'https://api.pwnedpasswords.com/range/'),
     'block_personal', coalesce((s.value ->> 'block_personal')::boolean, true),
@@ -117,6 +118,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'expiry_days', (s.value ->> 'expiry_days')::int,
     'history_count', coalesce((s.value ->> 'history_count')::int, 5),
     'block_common', coalesce((s.value ->> 'block_common')::boolean, true),
+    'block_sequential', coalesce((s.value ->> 'block_sequential')::boolean, true),
     'breached_mode', coalesce(s.value ->> 'breached_mode', 'fail_open'),
     'block_personal', coalesce((s.value ->> 'block_personal')::boolean, true),
     'min_strength_score', coalesce((s.value ->> 'min_strength_score')::int, 0))
@@ -229,7 +231,7 @@ BEGIN
   END IF;
   FOR kk IN SELECT jsonb_object_keys(p_config) LOOP
     IF kk NOT IN ('min_length', 'max_length', 'require_uppercase', 'require_lowercase', 'require_digit', 'require_symbol',
-                  'expiry_days', 'history_count', 'block_common', 'breached_mode', 'breached_endpoint', 'block_personal',
+                  'expiry_days', 'history_count', 'block_common', 'block_sequential', 'breached_mode', 'breached_endpoint', 'block_personal',
                   'force_change_first_login', 'force_change_admin_reset', 'min_strength_score') THEN
       errs := errs || public.reg_err_item('/' || kk, 'unknown_key', 'Unknown key.');
     END IF;
@@ -248,7 +250,7 @@ BEGIN
     errs := errs || public.reg_err_item('/max_length', 'invalid', 'Longer than the minimum length.');
   END IF;
   FOR kk IN SELECT unnest(ARRAY['require_uppercase', 'require_lowercase', 'require_digit', 'require_symbol',
-                                'block_common', 'block_personal', 'force_change_first_login', 'force_change_admin_reset']) LOOP
+                                'block_common', 'block_sequential', 'block_personal', 'force_change_first_login', 'force_change_admin_reset']) LOOP
     IF jsonb_typeof(p_config -> kk) IS DISTINCT FROM 'boolean' THEN
       errs := errs || public.reg_err_item('/' || kk, 'required', 'true or false.');
     END IF;
@@ -284,7 +286,7 @@ BEGIN
           'require_uppercase', p_config -> 'require_uppercase', 'require_lowercase', p_config -> 'require_lowercase',
           'require_digit', p_config -> 'require_digit', 'require_symbol', p_config -> 'require_symbol',
           'expiry_days', CASE WHEN exp_days IS NULL THEN 'null'::jsonb ELSE to_jsonb(exp_days) END,
-          'history_count', hist, 'block_common', p_config -> 'block_common',
+          'history_count', hist, 'block_common', p_config -> 'block_common', 'block_sequential', p_config -> 'block_sequential',
           'breached_mode', p_config -> 'breached_mode', 'breached_endpoint', p_config -> 'breached_endpoint',
           'block_personal', p_config -> 'block_personal',
           'force_change_first_login', p_config -> 'force_change_first_login',

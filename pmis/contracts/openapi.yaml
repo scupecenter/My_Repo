@@ -40024,7 +40024,7 @@ components:
       type: object
       description: 'Migration 9638 (SEC27). The setting `password.policy` without version/audit fields.'
       additionalProperties: false
-      required: [min_length, max_length, require_uppercase, require_lowercase, require_digit, require_symbol, expiry_days, history_count, block_common, breached_mode, breached_endpoint, block_personal, force_change_first_login, force_change_admin_reset, min_strength_score]
+      required: [min_length, max_length, require_uppercase, require_lowercase, require_digit, require_symbol, expiry_days, history_count, block_common, block_sequential, breached_mode, breached_endpoint, block_personal, force_change_first_login, force_change_admin_reset, min_strength_score]
       properties:
         min_length: {type: integer, minimum: 8, maximum: 64}
         max_length: {type: integer, minimum: 16, maximum: 256, description: 'Longer than min_length.'}
@@ -40035,6 +40035,7 @@ components:
         expiry_days: {type: [integer, 'null'], minimum: 1, maximum: 3650, description: 'Null: passwords never expire.'}
         history_count: {type: integer, minimum: 0, maximum: 12, description: 'Previous passwords that may not be reused.'}
         block_common: {type: boolean}
+        block_sequential: {type: boolean}
         breached_mode: {type: string, enum: [off, fail_open, fail_closed]}
         breached_endpoint: {type: string, maxLength: 320, description: 'Https k-anonymity range service; only 5 hash characters are sent.'}
         block_personal: {type: boolean, description: 'Block username, name, email, employee ID and phone in the password.'}
@@ -40054,7 +40055,7 @@ components:
     PasswordPolicyPublic:
       type: object
       description: 'Migration 9638 (SEC27). Only what a password form shows.'
-      required: [min_length, max_length, require_uppercase, require_lowercase, require_digit, require_symbol, expiry_days, history_count, block_common, breached_mode, block_personal, min_strength_score]
+      required: [min_length, max_length, require_uppercase, require_lowercase, require_digit, require_symbol, expiry_days, history_count, block_common, block_sequential, breached_mode, block_personal, min_strength_score]
       properties:
         min_length: {type: integer}
         max_length: {type: integer}
@@ -40065,6 +40066,7 @@ components:
         expiry_days: {type: [integer, 'null']}
         history_count: {type: integer}
         block_common: {type: boolean}
+        block_sequential: {type: boolean}
         breached_mode: {type: string, enum: [off, fail_open, fail_closed]}
         block_personal: {type: boolean}
         min_strength_score: {type: integer}

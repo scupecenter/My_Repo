@@ -18,7 +18,7 @@ interface Draft {
   min_length: number; max_length: number;
   require_uppercase: boolean; require_lowercase: boolean; require_digit: boolean; require_symbol: boolean;
   expiry: boolean; expiry_days: number; history_count: number;
-  block_common: boolean; breached_mode: BreachedMode; breached_endpoint: string; block_personal: boolean;
+  block_common: boolean; block_sequential: boolean; breached_mode: BreachedMode; breached_endpoint: string; block_personal: boolean;
   force_change_first_login: boolean; force_change_admin_reset: boolean; min_strength_score: number;
 }
 
@@ -46,7 +46,7 @@ export function PasswordPolicy() {
     require_uppercase: cur.require_uppercase, require_lowercase: cur.require_lowercase,
     require_digit: cur.require_digit, require_symbol: cur.require_symbol,
     expiry: cur.expiry_days !== null, expiry_days: cur.expiry_days ?? 90, history_count: cur.history_count,
-    block_common: cur.block_common, breached_mode: cur.breached_mode, breached_endpoint: cur.breached_endpoint,
+    block_common: cur.block_common, block_sequential: cur.block_sequential, breached_mode: cur.breached_mode, breached_endpoint: cur.breached_endpoint,
     block_personal: cur.block_personal, force_change_first_login: cur.force_change_first_login,
     force_change_admin_reset: cur.force_change_admin_reset, min_strength_score: cur.min_strength_score,
   };
@@ -61,7 +61,7 @@ export function PasswordPolicy() {
       require_uppercase: d.require_uppercase, require_lowercase: d.require_lowercase,
       require_digit: d.require_digit, require_symbol: d.require_symbol,
       expiry_days: d.expiry ? d.expiry_days : null, history_count: d.history_count,
-      block_common: d.block_common, breached_mode: d.breached_mode, breached_endpoint: d.breached_endpoint.trim(),
+      block_common: d.block_common, block_sequential: d.block_sequential, breached_mode: d.breached_mode, breached_endpoint: d.breached_endpoint.trim(),
       block_personal: d.block_personal, force_change_first_login: d.force_change_first_login,
       force_change_admin_reset: d.force_change_admin_reset, min_strength_score: d.min_strength_score,
     }, {
@@ -104,6 +104,7 @@ export function PasswordPolicy() {
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">{t('passwordPolicy.blocking')}</legend>
         {check('password-policy-block-common', t('passwordPolicy.block_common'), d.block_common, (v) => patch({ block_common: v }))}
+        {check('password-policy-block-sequential', t('passwordPolicy.block_sequential'), d.block_sequential, (v) => patch({ block_sequential: v }))}
         {check('password-policy-block-personal', t('passwordPolicy.block_personal'), d.block_personal, (v) => patch({ block_personal: v }))}
         <label className="block text-sm">{t('passwordPolicy.breached_mode')}
           <select className="input mt-1 w-full" data-testid="password-policy-breached-mode" value={d.breached_mode}
