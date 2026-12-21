@@ -100,5 +100,15 @@ which is worse than the gate being advisory for one more merge cycle:
   every pull request would duplicate the API/Web jobs and couple merging to an external feed.
   A red run on `main` is a repair item, exactly like a red required check.
 - Performance budgets stay warn-first (separate measured topic), so they are not required here.
-- Mobile Android/iOS builds are dispatch/push builds for the in-system App Marketplace, not
-  pull-request gates.
+- Mobile Android/iOS builds are dispatch/push builds for the in-system App Marketplace and
+  are not required checks. They do run on pull requests that touch the native shell
+  (`pmis/apps/web/ios/**` / `pmis/apps/web/android/**`), the Capacitor config, the web
+  package manifests or `pmis/apps/connectmobile/**` (no base-branch filter, so stacked
+  carriers are covered), so a native-breaking change is proven before merge instead of
+  after it; ordinary web changes do not queue a native build, and the paths filter is
+  exactly why these contexts must not be made required (a path-skipped required check
+  never reports).
+- `Regenerate diagrams and fail on drift` (architecture-diagrams) is likewise not a
+  required check while it keeps its `paths:` filter; it runs on every push to `main`
+  and on pull requests touching architecture inputs, with no base-branch filter so
+  stacked carriers get the same drift gate as main-based ones.
