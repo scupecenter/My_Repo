@@ -25,3 +25,26 @@ ALTER FUNCTION public.teams_message_mark_job(uuid, text, text) SET search_path =
 ALTER FUNCTION public.teams_queue_event(text, text, text, text, text, jsonb) SET search_path = pg_catalog, public;
 ALTER FUNCTION public.teams_decision_event() SET search_path = pg_catalog, public;
 ALTER FUNCTION public.teams_meeting_event() SET search_path = pg_catalog, public;
+
+-- Same S1 tightening for the PMO plan-cycle definer functions merged in #1399
+-- (12527_pmo_plan_cycle keeps pg_temp in their search_paths; merged, must not diverge).
+ALTER FUNCTION public.pmo_cycle_cfg() SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_cycle_has_role(uuid, text) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_cycle_advisor_exists() SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_cycle_is_specialist(uuid, text) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_cycle_assignment_covers(uuid, text, uuid) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_cycle_is_specialist_for(uuid, text, uuid) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_cycle_is_pmo(uuid) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_cycle_notify(uuid, text, text, text, integer) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_cycle_event(uuid, text, text, text) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.dp_set_row_needs(integer, date, uuid, jsonb) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_cycle_generate(uuid) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.dp_generate_requests(integer, date) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_cycle_reflect(public.pmo_requests) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_cycle_evidence_ok(public.pmo_requests) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_request_transition(uuid, text, text, text) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_requests_json(text, text) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_assignment_letter(uuid) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_requests_dashboard() SET search_path = pg_catalog, public;
+ALTER FUNCTION public.pmo_cycle_settings_json() SET search_path = pg_catalog, public;
+ALTER FUNCTION public.admin_set_pmo_cycle_settings(jsonb, text, integer) SET search_path = pg_catalog, public;
