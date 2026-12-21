@@ -21,7 +21,34 @@ export const useUnopenableModules = () => useQuery({ queryKey: ['unopenable-modu
 export const useRoles = () => useQuery({ queryKey: ['roles'], queryFn: () => api.get<{ items: Role[] }>('/roles', { query: { include_inactive: true } }).then((r) => r.items) });
 export const useProfiles = (includeInactive = false) =>
   useQuery({ queryKey: ['profiles', includeInactive], staleTime: 60_000, queryFn: () => api.get<{ items: PermissionProfile[] }>('/permission-profiles', { query: { include_inactive: includeInactive } }).then((r) => r.items) });
-export const useCatalogue = () => useQuery({ queryKey: ['catalogue'], staleTime: Infinity, queryFn: () => api.get<PermissionCatalogue>('/permissions/catalogue') });
+export const useCatalogue = () => useQuery({ queryKey: ['catalogue'], staleTime: Infinity, queryFn: () => api.get<PermissionCatalogue & { precedence?: string[] }>('/permissions/catalogue') });
+/** ARCH46-43: one permission decision with its ordered trace, judged by the declared precedence. */
+export interface PermissionDecision {
+  allowed: boolean; decided_by: string; module: string; action: string; user_id: string;
+  trace: { step: string; effect: string }[]; precedence: string[];
+}
+export const usePermissionDecision = () => useMutation<PermissionDecision, ApiError, { user_id?: string; module_key: string; action: string }>({
+  mutationFn: (v) => api.get<PermissionDecision>('/permissions/decision', { query: { module_key: v.module_key, action: v.action, ...(v.user_id ? { user_id: v.user_id } : {}) } }),
+});
+/** ARCH46-43: an explicit deny (deny wins over every grant; System Admin only). */
+export interface PermissionDeny {
+  id: string; user_id: string; user_name: string; user_email: string; module_key: string; action: string;
+  reason: string; valid_from: string; valid_to: string | null; active: boolean; created_at: string;
+}
+export const usePermissionDenies = (enabled: boolean) =>
+  useQuery({ queryKey: ['permission-denies'], enabled, queryFn: () => api.get<{ items: PermissionDeny[] }>('/permissions/denies').then((r) => r.items) });
+export const useCreatePermissionDeny = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string }, ApiError, { user_id: string; module_key: string; action: string; valid_to?: string; reason: string }>({
+    mutationFn: (body) => api.post('/permissions/denies', { body }), onSettled: () => refresh(qc, 'permission-denies'),
+  });
+};
+export const useRevokePermissionDeny = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; revoked: boolean }, ApiError, { id: string; reason: string }>({
+    mutationFn: (v) => api.post(`/permissions/denies/${v.id}/revoke`, { body: { reason: v.reason } }), onSettled: () => refresh(qc, 'permission-denies'),
+  });
+};
 /** The by-role view: `GET /assignments`, ordered by person name, cursor-paged. */
 export const useAssignments = (f: { role_id: string; include_ended: boolean; filter?: string }) =>
   useInfiniteQuery({
