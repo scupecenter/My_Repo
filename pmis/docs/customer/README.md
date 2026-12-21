@@ -124,3 +124,4 @@ Sources: `owner-answers-2026-11-04.md`, `CHANGELOG.md`, `docs/adr/`, `docs/spec/
 | `sla-clocks-warnings.md` | SLA clocks per register, warnings and escalation |
 | `status-update-teams.md` | Status update teams as a Settings list |
 | [company-doc-expiry-rule.md](company-doc-expiry-rule.md) | An alert when a company document is about to expire or has expired |
+| [list-value-redirect.md](list-value-redirect.md) | Retire a list value and move its open records to another value |

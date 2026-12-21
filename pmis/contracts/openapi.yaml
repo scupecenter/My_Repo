@@ -221,6 +221,7 @@ info:
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
     - 0.15.8904 (2026-12-07): GAP2-04 notification bundling (migration 8904, mirror `db/sql/8904_notify_bundle_settings.sql`). Additive. `ui.features` gains the section `notify_bundle` {enabled (false), min_count, window_hours, mark_all_on_open}. The bell folds repeated notices of one kind about one record into one row with a count; nothing is deleted or changed on the server, no endpoint, no table, no grant, no permission key.
     - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
+    - 0.15.9535 (2026-12-09): retire a list value and send its open records to another value (features review C9; migration 9535, mirror `db/sql/9535_list_value_redirect.sql`). Additive. New `POST /list-catalogues/{catalogue_code}/values/{value_id}/redirect` (`redirectListValue`): body `to` (the target value id), `reason`, optional `apply` (default false = a preview that writes nothing). The answer counts, per register field of the list, the records that hold the value (`records`, `fields`), the approved or voided versions that are only counted (`history_records`), and what is not rewritten (`not_rewritten`: `child_list_columns`, `task_fields`). With `apply` true the open versions (entry, in review, in approval) of those records get the target value, their If-Match counter moves by one, the value is deactivated through the same rules as a deactivation (default value, dependent values, the Severity mirror) and the audit row `list_value_redirect` is written; one step or none. A value is still never hard deleted while data points to it. System Admin or a delegate of `fields` edit for all regions, a reason, If-Match is the value's `version` (optional). 422 `same_value`, `target_inactive`, `already_inactive`, `unknown_value`, `mirrored_list`. Function `admin_redirect_list_value`. No table, permission key or role.
     - 0.15.8903 (2026-12-07): GAP2-03 critical path method (migration 8903, mirror `db/sql/8903_cpm_settings.sql`). Additive. `ui.features` gains the section `cpm` {enabled, show_float, near_days, deadline, deadline_offset_days, min_duration_days}. The site timeline computes float per open stage in the web app from dates it already has; no endpoint, no table, no grant, no permission key.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.8614 (2026-12-06): the users list `q` filter matches the phone with the same normalisation as the other columns (migration 8614, mirror `db/sql/8614_users_phone_trgm.sql`). Additive, no route or schema change: `GET /users` and the deleted-users list normalise `q` with `search_norm` and match the indexed search text (`search_user_text`, index `users_search_trgm` of 0098) plus `search_norm(phone)` (new GIN trigram index `users_phone_search_trgm`); a `q` that normalises to nothing matches nothing. No table, role, grant or permission-key change.
@@ -43223,6 +43224,37 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /list-catalogues/{catalogue_code}/values/{value_id}/redirect:
+    parameters:
+    - {$ref: '#/components/parameters/CatalogueCode'}
+    - {$ref: '#/components/parameters/ListValueId'}
+    post:
+      tags: [lists]
+      operationId: redirectListValue
+      summary: Retire a value and send its open records to another value (preview, then apply; 0.15.9535)
+      description: Without `apply` it only counts what would change. With `apply` true the open versions of the records that hold the value get the target value, the value is deactivated and the change is audited, in one step. Approved and voided versions are history and are not rewritten. The If-Match is the value's own `version` (optional).
+      x-db-path: admin_redirect_list_value
+      parameters:
+      - name: If-Match
+        in: header
+        required: false
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ListValueRedirect'}
+      responses:
+        '200':
+          description: The preview or the result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListValueRedirectResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records/{record_id}/legacy-conversion:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -79427,6 +79459,35 @@ components:
         parent_code: { type: [string, 'null'], maxLength: 80 }
         kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). Absent = neutral.' }
         reason: { type: string, minLength: 3 }
+    ListValueRedirect:
+      type: object
+      additionalProperties: false
+      required: [to, reason]
+      properties:
+        to: {type: string, format: uuid}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        apply: {type: boolean, description: 'false or missing = a preview that writes nothing.'}
+    ListValueRedirectResult:
+      type: object
+      required: [applied, from, to, records, history_records, fields, not_rewritten]
+      properties:
+        applied: {type: boolean}
+        from: {type: string}
+        to: {type: string}
+        records: {type: integer, description: 'Open versions (entry, in review, in approval) that hold the value.'}
+        history_records: {type: integer, description: 'Approved or voided versions that hold it; counted, never rewritten.'}
+        fields:
+          type: array
+          items:
+            type: object
+            required: [register_key, field, records]
+            properties:
+              register_key: {type: string}
+              field: {type: string}
+              records: {type: integer}
+        not_rewritten:
+          type: array
+          items: {type: string, enum: [child_list_columns, task_fields]}
     ListValuePatch:
       type: object
       required: [reason]
