@@ -531,7 +531,9 @@ function ProtectionSection() {
         saveSettings.mutate({ version: settingsQ.data?.version, reason: values.reason, settings: {
           enabled: values.enabled === "on", require_signed_license: values.require_signed_license === "on",
           enforce_seats: values.enforce_seats === "on", enforce_modules: values.enforce_modules === "on",
-          enforce_expiry: values.enforce_expiry === "on", warn_days: Number(values.warn_days || 30),
+          enforce_expiry: values.enforce_expiry === "on",
+          enforce_installation_binding: values.enforce_installation_binding === "on",
+          require_installation_binding: values.require_installation_binding === "on", warn_days: Number(values.warn_days || 30),
           notify_on_reject: values.notify_on_reject === "on", notify_on_gate: values.notify_on_gate === "on",
           notify_on_import: values.notify_on_import === "on", notify_license_expiry: values.notify_license_expiry === "on",
           integrity_status: values.integrity_status as SalesProtectionSettings["integrity_status"], integrity_detail: values.integrity_detail,
@@ -543,6 +545,8 @@ function ProtectionSection() {
         {check("enforce_seats", t("salesReadiness.prot_enforce_seats"), st.enforce_seats)}
         {check("enforce_modules", t("salesReadiness.prot_enforce_modules"), st.enforce_modules)}
         {check("enforce_expiry", t("salesReadiness.prot_enforce_expiry"), st.enforce_expiry)}
+        {check("enforce_installation_binding", t("salesReadiness.prot_enforce_installation_binding"), (st as typeof st & { enforce_installation_binding?: boolean }).enforce_installation_binding ?? true)}
+        {check("require_installation_binding", t("salesReadiness.prot_require_installation_binding"), (st as typeof st & { require_installation_binding?: boolean }).require_installation_binding ?? false)}
         {check("notify_on_reject", t("salesReadiness.prot_notify_reject"), st.notify_on_reject)}
         {check("notify_on_gate", t("salesReadiness.prot_notify_gate"), st.notify_on_gate)}
         {check("notify_on_import", t("salesReadiness.prot_notify_import"), st.notify_on_import)}
