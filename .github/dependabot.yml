@@ -60,8 +60,84 @@ updates:
     ignore:
       - dependency-name: typescript
         versions: ['>=6']
+  - package-ecosystem: npm
+    directory: /pmis/apps/connectmobile
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      patch-minor:
+        patterns: ['*']
+        update-types: ['patch', 'minor']
+  - package-ecosystem: npm
+    directory: /pmis/design/forms
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      patch-minor:
+        patterns: ['*']
+        update-types: ['patch', 'minor']
+  - package-ecosystem: npm
+    directory: /pmis/packages/contracts
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      patch-minor:
+        patterns: ['*']
+        update-types: ['patch', 'minor']
+  - package-ecosystem: npm
+    directory: /pmis/tools/depgraph
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      patch-minor:
+        patterns: ['*']
+        update-types: ['patch', 'minor']
+  - package-ecosystem: npm
+    directory: /pmis/tools/quality
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      patch-minor:
+        patterns: ['*']
+        update-types: ['patch', 'minor']
   - package-ecosystem: github-actions
     directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+  - package-ecosystem: docker
+    directory: /pmis/infra/docker
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+  - package-ecosystem: gradle
+    directory: /pmis/apps/web/android
     schedule:
       interval: weekly
     cooldown:
