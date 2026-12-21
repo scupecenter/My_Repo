@@ -4,15 +4,17 @@ Two layers keep a stolen session, a runaway client or a flooded address from ham
 
 ## Per person, in the API (Settings > Security > Limits)
 
-Three ops limits, each per person per minute, 0 = no limit:
+Ops limits, each per minute, 0 = no limit (an admin can raise or remove any of them):
 
 | Key | Default | Range | Guards |
 |---|---|---|---|
 | `rate.export_per_minute` | 10 | 0-600 | Starting a Master export (`POST /exports/master`) |
 | `rate.import_per_minute` | 10 | 0-600 | Uploading a Master file (`POST /master-import/runs`) and applying a run (`POST /master-import/runs/:id/apply`) |
 | `rate.search_per_minute` | 60 | 0-6000 | The global search (`GET /search`, `POST /search/site-ids`) |
+| `rate.global_per_minute` | 1200 | 0-60000 | Every API route, per signed-in person (ARCH46-25, migration 99994) |
+| `rate.global_ip_per_minute` | 6000 | 0-300000 | Every API route, per address, public routes included (ARCH46-25) |
 
-Over the limit the API answers 429 `rate_limited` with `Retry-After` and writes a System Log row (`export_rate_limited`, `import_rate_limited`, `search_rate_limited`). The limiter keeps its windows in the PostgreSQL database (table `rate_limit_events`, migration 1380; no Redis): a restart of the API does not reset them and several API processes share them. See "Where the counters live" below. Ordinary reads are not limited.
+Over the limit the API answers 429 `rate_limited` with `Retry-After` and writes a System Log row (`export_rate_limited`, `import_rate_limited`, `search_rate_limited`, `global_rate_limited`). The limiter keeps its windows in the PostgreSQL database (table `rate_limit_events`, migration 1380; no Redis): a restart of the API does not reset them and several API processes share them. See "Where the counters live" below. Ordinary reads sit under the general limit only, whose defaults sit far above ordinary use.
 
 ## Per address, in nginx (installer)
 

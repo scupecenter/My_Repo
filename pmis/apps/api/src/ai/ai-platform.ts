@@ -64,7 +64,7 @@ export interface AiPlatformSettings {
     consumption: { max_tokens_per_request: number; max_cost_per_request: number; max_agent_steps: number };
     supply_chain: { require_inventory: boolean; allowed_providers: string[] };
   };
-  limits: { max_records: number; max_cost_per_day: number; max_latency_ms: number; alert_at_pct: number; estimated_cost_per_1k_tokens: number };
+  limits: { max_records: number; max_cost_per_day: number; max_cost_per_month: number; max_latency_ms: number; alert_at_pct: number; estimated_cost_per_1k_tokens: number };
 }
 
 export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
@@ -104,7 +104,7 @@ export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
     consumption: { max_tokens_per_request: 0, max_cost_per_request: 0, max_agent_steps: 8 },
     supply_chain: { require_inventory: true, allowed_providers: [] },
   },
-  limits: { max_records: 0, max_cost_per_day: 0, max_latency_ms: 0, alert_at_pct: 80, estimated_cost_per_1k_tokens: 0 },
+  limits: { max_records: 0, max_cost_per_day: 0, max_cost_per_month: 0, max_latency_ms: 0, alert_at_pct: 80, estimated_cost_per_1k_tokens: 0 },
 };
 
 type Obj = Record<string, unknown>;
@@ -146,6 +146,7 @@ export function validatePlatform(p: AiPlatformSettings): string[] {
     errs.push("deletion_propagation_hours must be 1..720");
   if (p.limits.alert_at_pct < 1 || p.limits.alert_at_pct > 100) errs.push("alert_at_pct must be 1..100");
   if (p.limits.max_cost_per_day < 0) errs.push("max_cost_per_day must be at least 0 (0 = unlimited)");
+  if (p.limits.max_cost_per_month < 0) errs.push("max_cost_per_month must be at least 0 (0 = unlimited)");
   if (p.limits.estimated_cost_per_1k_tokens < 0) errs.push("estimated_cost_per_1k_tokens must be at least 0");
   for (const t of p.tools.disabled_tools) if (!AI_TOOL_REGISTRY.some((x) => x.name === t)) errs.push(`disabled tool ${t} is not in the tool registry`);
   return errs;

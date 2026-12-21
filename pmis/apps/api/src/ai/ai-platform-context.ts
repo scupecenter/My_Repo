@@ -46,6 +46,14 @@ export async function aiCostSpentToday(db: DbService): Promise<{ spent: number; 
   return { spent: Number(rows[0]?.r?.spent ?? 0), calls: Number(rows[0]?.r?.calls ?? 0) };
 }
 
+/** ARCH46-25: the same durable ledger summed over the calendar month, behind its own definer
+ * door (99994), for the monthly hard cap. */
+export async function aiCostSpentThisMonth(db: DbService): Promise<{ spent: number; calls: number }> {
+  const rows = await db.tx.$queryRaw<{ r: { spent?: string | number; calls?: number } | null }[]>(
+    Prisma.sql`SELECT public.ai_cost_month() AS r`);
+  return { spent: Number(rows[0]?.r?.spent ?? 0), calls: Number(rows[0]?.r?.calls ?? 0) };
+}
+
 export async function aiCostSnapshot(db: DbService, p: AiPlatformSettings, limit: number): Promise<Record<string, unknown>> {
   const { spent, calls } = await aiCostSpentToday(db);
   return { day: new Date().toISOString().slice(0, 10), calls, durable: true, ...costBudget(p, spent, limit) };
@@ -82,8 +90,10 @@ export function estimateCallCost(requestBytes: number, responseBytes: number, co
  * estimate (request + the response allowance) may not pass the limit. Null = the call may run;
  * limit 0 = unlimited. Pure, so the refusal is unit-provable without a model.
  */
-export function hardCostRefusal(spentToday: number, estimate: number, limit: number): string | null {
+export function hardCostRefusal(spent: number, estimate: number, limit: number, period: "daily" | "monthly" = "daily"): string | null {
   if (limit <= 0) return null;
-  if (spentToday + estimate <= limit) return null;
-  return `AI daily cost hard cap: estimated ${spentToday.toFixed(4)} already spent today and this call is estimated at ${estimate.toFixed(4)}, over the daily limit of ${limit}; the call is refused until tomorrow or an admin raises the limit`;
+  if (spent + estimate <= limit) return null;
+  const window = period === "monthly" ? "this month" : "today";
+  const until = period === "monthly" ? "next month" : "tomorrow";
+  return `AI ${period} cost hard cap: estimated ${spent.toFixed(4)} already spent ${window} and this call is estimated at ${estimate.toFixed(4)}, over the ${period} limit of ${limit}; the call is refused until ${until} or an admin raises the limit`;
 }

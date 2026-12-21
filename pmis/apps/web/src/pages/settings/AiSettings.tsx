@@ -550,6 +550,7 @@ export function AiSettings() {
           {platNum('aiset.platform_max_steps', ['orchestrator', 'max_steps'], 'aiset-platform-max-steps')}
           {platNum('aiset.platform_max_records', ['limits', 'max_records'], 'aiset-platform-max-records')}
           {platNum('aiset.platform_max_cost_day', ['limits', 'max_cost_per_day'], 'aiset-platform-max-cost-day', '0.01')}
+          {platNum('aiset.platform_max_cost_month', ['limits', 'max_cost_per_month'], 'aiset-platform-max-cost-month', '0.01')}
           {platNum('aiset.platform_cost_per_1k', ['limits', 'estimated_cost_per_1k_tokens'], 'aiset-platform-cost-per-1k', '0.0001')}
           {platNum('aiset.platform_alert_pct', ['limits', 'alert_at_pct'], 'aiset-platform-alert-pct')}
         </div>

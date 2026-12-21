@@ -29,6 +29,9 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.export_per_minute': 10,
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
+  // ARCH46-25: the general rate limit over every API route; 0 = no limit (removed by an admin)
+  'rate.global_per_minute': 1200,
+  'rate.global_ip_per_minute': 6000,
   'registers.custom_max': 20,
   // 1636 (Settings deep review item 12A): the failed-jobs lookback of the admin alerts strip
   'jobs.alert_lookback_hours': 24,
@@ -64,6 +67,19 @@ export function applyLimits(values: Record<string, unknown>, explicit: string[])
 
 export function resetLimits(): void {
   current = {};
+}
+
+/** ARCH46-25: the general rate-limit windows for one request (per signed-in user and per
+ * address), read from Settings > Security > Limits. A limit of 0 removes that window, so an
+ * admin can raise or remove either limit without code; the durable counters live in
+ * rate_limit_events through RateLimiter, shared by every API process. */
+export function globalRatePlan(userId: string | null, ip: string | null): { key: string; limit: number }[] {
+  const plan: { key: string; limit: number }[] = [];
+  const perUser = limit('rate.global_per_minute');
+  if (userId && perUser > 0) plan.push({ key: `global:user:${userId}`, limit: perUser });
+  const perIp = limit('rate.global_ip_per_minute');
+  if (ip && perIp > 0) plan.push({ key: `global:ip:${ip}`, limit: perIp });
+  return plan;
 }
 
 /** The sign-in rate-limit numbers (migration 0563). The longest wait is never shorter than the first wait, whatever is stored. */

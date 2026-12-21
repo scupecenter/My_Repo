@@ -23,7 +23,8 @@ import {
   buildCitation, normalizePlatform, platformGate, redactPii, sanitizeModelOutput, verifyNumericClaims,
   type AiPlatformSettings,
 } from "./ai-platform";
-import { aiCostSpentToday, aiPlatformCallerContext, hardCostRefusal, settledCallCost, worstCaseCallEstimate } from "./ai-platform-context";
+import { aiCostSpentThisMonth, aiCostSpentToday, aiPlatformCallerContext, hardCostRefusal, settledCallCost, worstCaseCallEstimate } from "./ai-platform-context";
+import { SyslogService } from "../db/syslog.service";
 import { visualSettingsBody } from "./ai-visual";
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
@@ -221,6 +222,7 @@ export class AiService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
+    private readonly syslog: SyslogService,
   ) {}
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
@@ -393,14 +395,27 @@ export class AiService {
     attempts: { kind: AiProviderKind; model: string }[],
     requestBytes: number, responseAllowanceBytes: number): Promise<number> {
     const limit = platform.limits.max_cost_per_day;
-    if (limit <= 0 || !attempts.length) return 0;
+    const monthLimit = platform.limits.max_cost_per_month;
+    if ((limit <= 0 && monthLimit <= 0) || !attempts.length) return 0;
     const prices = attempts.map((a) => this.costPer1k(gov, platform, a.kind, a.model));
     if (attempts.some((a, i) => a.kind === "external" && prices[i]! <= 0))
-      throw new ProblemException(403, "action_forbidden", { detail: "AI daily cost hard cap is set but no cost price is configured for the external model (registry entry or estimated cost per 1k tokens); the call is refused because the cap cannot be enforced." });
+      throw new ProblemException(403, "action_forbidden", { detail: "AI cost hard cap is set but no cost price is configured for the external model (registry entry or estimated cost per 1k tokens); the call is refused because the cap cannot be enforced." });
     const estimate = worstCaseCallEstimate(requestBytes, responseAllowanceBytes, prices);
-    const { spent } = await aiCostSpentToday(this.db);
-    const refused = hardCostRefusal(spent, estimate, limit);
-    if (refused) throw new ProblemException(429, "rate_limited", { detail: refused });
+    // ARCH46-25: daily and monthly caps, each removable (0) and raisable in Settings > AI;
+    // crossing either refuses before the call, with an alert/audit row in the System Log.
+    const periods = [
+      { period: "daily" as const, limit, spent: limit > 0 ? (await aiCostSpentToday(this.db)).spent : 0 },
+      { period: "monthly" as const, limit: monthLimit, spent: monthLimit > 0 ? (await aiCostSpentThisMonth(this.db)).spent : 0 },
+    ];
+    for (const c of periods) {
+      const refused = hardCostRefusal(c.spent, estimate, c.limit, c.period);
+      if (refused) {
+        await this.syslog.write("warn", "ai_cost_cap_reached", { period: c.period, spent: c.spent, estimate, limit: c.limit });
+        throw new ProblemException(429, "rate_limited", { detail: refused, commit: true });
+      }
+      if (c.limit > 0 && c.spent + estimate >= (c.limit * platform.limits.alert_at_pct) / 100)
+        await this.syslog.write("warn", "ai_cost_cap_alert", { period: c.period, spent: c.spent, estimate, limit: c.limit, alert_at_pct: platform.limits.alert_at_pct });
+    }
     return estimate;
   }
 
@@ -410,10 +425,11 @@ export class AiService {
   async assertCostHeadroom(): Promise<void> {
     const platform = await this.platformSettings();
     const limit = platform.limits.max_cost_per_day;
-    if (limit <= 0) return;
-    const { spent } = await aiCostSpentToday(this.db);
-    if (spent >= limit)
+    const monthLimit = platform.limits.max_cost_per_month;
+    if (limit > 0 && (await aiCostSpentToday(this.db)).spent >= limit)
       throw new ProblemException(429, "rate_limited", { detail: "AI daily cost hard cap is reached; the question was not read or run." });
+    if (monthLimit > 0 && (await aiCostSpentThisMonth(this.db)).spent >= monthLimit)
+      throw new ProblemException(429, "rate_limited", { detail: "AI monthly cost hard cap is reached; the question was not read or run." });
   }
 
   /** Stamps the settled estimated cost on the call's audit row (the durable ledger, 99987). */
