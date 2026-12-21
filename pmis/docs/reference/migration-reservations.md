@@ -364,7 +364,7 @@ historical exceptions so the gate can run on any tree.
 | 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
-| 9993 | external_integrations_calendar | #3884 (renumbered from 12404 on 2026-12-19; #3847 calendar_sync_admin converges to the same 9993 at union with contents concatenated, nothing dropped) |
+| 9993 | external_integrations_calendar + calendar_sync_admin | #3884 owner (renumbered from 12404 on 2026-12-19); #3847 calendar sync admin (FT-17) unioned 2026-12-21 into the same 9993 with contents concatenated, nothing dropped |
 | 9987 | external_integrations_zoom | #4052 (sorts after 9986 slack; before 99986 teams, no dependency on teams tables) |
 | 99986 | teams_graph_complete | #4055 (renumbered from 9985 on 2026-12-19: 9985 keeper is connect_mobile_activation in #4066; 99986 verified free on main and reserved here before the renumber; sorts after 9619 teams kind) |
 | 10600 | role_responsibilities_one_click_grant | #3926 |
