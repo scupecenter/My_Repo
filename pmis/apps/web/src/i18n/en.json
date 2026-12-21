@@ -6638,9 +6638,9 @@
     "reached": "Reached"
   },
   "inbox": {
-    "t_committee_policy_changed": "Committee policy changed: ",
-    "t_project_register_link_added": "Project register link added: ",
-    "t_project_register_link_removed": "Project register link removed: ",
+    "t_committee_policy_changed": "Committee policy changed: {{x}}",
+    "t_project_register_link_added": "Project register link added: {{x}}",
+    "t_project_register_link_removed": "Project register link removed: {{x}}",
     "title": "Inbox",
     "subtitle": "Everything addressed to you, in one place.",
     "unread_n": "{{count}} unread",

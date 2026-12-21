@@ -6674,9 +6674,9 @@
     "reached": "وصلت إلى"
   },
   "inbox": {
-    "t_committee_policy_changed": "تغيّرت سياسة اللجنة: ",
-    "t_project_register_link_added": "أُضيف رابط سجل مشروع: ",
-    "t_project_register_link_removed": "أُزيل رابط سجل مشروع: ",
+    "t_committee_policy_changed": "تغيّرت سياسة اللجنة: {{x}}",
+    "t_project_register_link_added": "أُضيف رابط سجل مشروع: {{x}}",
+    "t_project_register_link_removed": "أُزيل رابط سجل مشروع: {{x}}",
     "title": "صندوق الوارد",
     "subtitle": "كل ما يخصّك في مكان واحد.",
     "unread_n": "{{count}} غير مقروء",
