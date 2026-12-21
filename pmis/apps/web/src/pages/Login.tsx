@@ -123,14 +123,17 @@ export function Login() {
         {showHelp && <p className="flex items-start gap-2 border-t border-line pt-3 text-xs text-faint" data-testid="login-help"><LifeBuoy size={14} className="mt-0.5 shrink-0" aria-hidden />{t('login.note')}</p>}
         <p className="text-xs text-faint">{t('login.need_access')}</p>
       </form>
-      {ssoPublic?.saml_enabled && ssoPublic.saml_login_url && (
+      {ssoPublic?.saml_enabled && (ssoPublic.saml_login_url || (ssoPublic.saml_providers ?? []).length > 0) && (
         <div className="card auth-card auth-enter mt-4 space-y-2 p-6 sm:p-8" data-testid="saml-login">
-          <a className="btn w-full gap-2" data-testid="saml-login-button" href={ssoPublic.saml_login_url}>
-            <LogIn size={16} aria-hidden />{(arLang ? ssoPublic.saml_button_text_ar : ssoPublic.saml_button_text_en) ?? t('login.saml')}
-          </a>
+          {ssoPublic.saml_login_url && (
+            <a className="btn w-full gap-2" data-testid="saml-login-button" href={ssoPublic.saml_login_url}>
+              <LogIn size={16} aria-hidden />{(arLang ? ssoPublic.saml_button_text_ar : ssoPublic.saml_button_text_en) ?? t('login.saml')}
+            </a>
+          )}
           {(ssoPublic.saml_providers ?? []).map((p) => (
             <a key={p.id} className="btn w-full gap-2" data-testid={`saml-provider-${p.id}`} href={p.login_url}>
-              <LogIn size={16} aria-hidden />{(arLang ? p.button_text_ar : p.button_text_en) || p.label}
+              <LogIn size={16} aria-hidden />{(arLang ? p.button_text_ar : p.button_text_en)
+                || (arLang && p.label_ar ? p.label_ar : p.label)}
             </a>
           ))}
         </div>

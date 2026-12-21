@@ -5234,6 +5234,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/saml/idps/{id}/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test one SAML identity provider's saved configuration (settings admin, migration 9634)
+         * @description Tests the saved row, disabled providers included - completeness, certificate readability and expiry, metadata drift, and live SSO/SLO endpoints. Audited; changes nothing.
+         */
+        post: operations["testSamlIdp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/saml/providers": {
         parameters: {
             query?: never;
@@ -5260,7 +5280,7 @@ export interface paths {
         };
         /**
          * Start SAML sign-in at one identity provider (public, migration 9633)
-         * @description Redirects (302) to that IdP with a deflated AuthnRequest; the ACS picks the IdP by issuer.
+         * @description Redirects (302) to that IdP with a deflated AuthnRequest; the sign-in state is bound to that IdP and the ACS refuses any other issuer.
          */
         get: operations["samlLoginIdp"];
         put?: never;
@@ -87834,6 +87854,8 @@ export interface operations {
             content: {
                 "application/json": {
                     label: string;
+                    label_ar?: string;
+                    sort_order?: number;
                     entity_id: string;
                     sso_url: string;
                     slo_url?: string;
@@ -87842,6 +87864,8 @@ export interface operations {
                     nameid_format: string;
                     email_attribute: string;
                     display_name_attribute: string;
+                    first_name_attribute?: string;
+                    last_name_attribute?: string;
                     groups_attribute: string;
                     group_sync_enabled?: boolean;
                     group_mapping?: {
@@ -87875,10 +87899,17 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         label: string;
+                        label_ar?: string;
+                        sort_order?: number;
                         entity_id: string;
                         sso_url?: string;
                         slo_url?: string;
                         cert_set?: boolean;
+                        cert_fingerprint?: string;
+                        /** Format: date-time */
+                        cert_expires_at?: string | null;
+                        first_name_attribute?: string;
+                        last_name_attribute?: string;
                         enabled: boolean;
                         enforce_sso?: boolean;
                         jit_provision?: boolean;
@@ -87933,6 +87964,44 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    testSamlIdp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        provider: string;
+                        /** Format: uuid */
+                        idp_id: string;
+                        label?: string;
+                        ok: boolean;
+                        code?: string;
+                        detail: string;
+                        cert_fingerprint?: string;
+                        /** Format: date-time */
+                        cert_expires_at?: string | null;
+                        /** Format: date-time */
+                        checked_at: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     samlProviders: {
         parameters: {
             query?: never;
@@ -87953,6 +88022,8 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             label: string;
+                            label_ar?: string;
+                            sort_order?: number;
                             button_text_en?: string;
                             button_text_ar?: string;
                             login_url: string;

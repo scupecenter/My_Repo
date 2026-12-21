@@ -90,27 +90,56 @@ describe('SSO settings', () => {
     expect(st.enabled).toBe(false);
   });
 
-  it('the Identity panels show the preset, IdPs and SCIM, and an IdP can be added (9633)', async () => {
+  it('the Identity panels edit the preset and IdPs, test per IdP, and grant consent (9633 + 9634)', async () => {
     await signIn('pm');
     await api.post('/__mock/step-up');
     const u = userEvent.setup();
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/sso' });
     await screen.findByTestId('page-sso-settings');
-    expect(await screen.findByTestId('sso-identity-panels')).toBeInTheDocument();
-    expect(screen.getByTestId('sso-identity-preset-tenant')).toBeInTheDocument();
-    expect(screen.getByTestId('sso-identity-scim-endpoint').textContent).toContain('/api/v1/scim/v2');
+    expect(await screen.findByTestId('identity-panels')).toBeInTheDocument();
+    expect(screen.getByTestId('identity-preset-tenant')).toBeInTheDocument();
+    expect(screen.getByTestId('identity-scim-endpoint').textContent).toContain('/api/v1/scim/v2');
     expect(screen.getByTestId('sso-enforce')).toBeInTheDocument();
     expect(screen.getByTestId('sso-link-consent')).toBeChecked();
-    await u.type(screen.getByTestId('sso-idp-new-label'), 'Okta');
-    await u.type(screen.getByTestId('sso-idp-new-entity'), 'https://okta.example.invalid/metadata');
-    await u.type(screen.getByTestId('sso-idp-new-sso'), 'https://okta.example.invalid/sso');
-    await u.type(screen.getByTestId('sso-idp-new-cert'), '-----BEGIN CERTIFICATE-----x-----END CERTIFICATE-----');
-    await u.click(screen.getByTestId('sso-idp-add'));
-    await screen.findByTestId('sso-idp-dialog');
-    await u.type(screen.getByTestId('sso-idp-dialog-reason'), 'add Okta IdP');
-    await u.click(screen.getByTestId('sso-idp-dialog-submit'));
+    // Add an IdP with the full field set.
+    await u.type(screen.getByTestId('identity-idp-label'), 'Okta');
+    await u.type(screen.getByTestId('identity-idp-label-ar'), 'أوكتا');
+    await u.type(screen.getByTestId('identity-idp-entity'), 'https://okta.example.invalid/metadata');
+    await u.type(screen.getByTestId('identity-idp-sso-url'), 'https://okta.example.invalid/sso');
+    await u.type(screen.getByTestId('identity-idp-cert'), '-----BEGIN CERTIFICATE-----x-----END CERTIFICATE-----');
+    await u.click(screen.getByTestId('identity-idp-add'));
+    await screen.findByTestId('identity-dialog');
+    await u.type(screen.getByTestId('identity-dialog-reason'), 'add Okta IdP');
+    await u.click(screen.getByTestId('identity-dialog-submit'));
     expect(await screen.findByText('Okta')).toBeInTheDocument();
     expect(samlIdps).toHaveLength(1);
+    expect(samlIdps[0]?.label_ar).toBe('أوكتا');
+    // Test connection for that provider.
+    const id = String(samlIdps[0]?.id);
+    await u.click(screen.getByTestId(`identity-idp-test-${id}`));
+    expect(await screen.findByTestId(`identity-idp-test-result-${id}`)).toBeInTheDocument();
+    // Edit it in place.
+    await u.click(screen.getByTestId(`identity-idp-edit-${id}`));
+    expect((screen.getByTestId('identity-idp-label') as HTMLInputElement).value).toBe('Okta');
+    await u.clear(screen.getByTestId('identity-idp-sort'));
+    await u.type(screen.getByTestId('identity-idp-sort'), '3');
+    await u.click(screen.getByTestId('identity-idp-add'));
+    await screen.findByTestId('identity-dialog');
+    await u.type(screen.getByTestId('identity-dialog-reason'), 'edit Okta order');
+    await u.click(screen.getByTestId('identity-dialog-submit'));
+    await screen.findByText('Okta');
+    expect(samlIdps).toHaveLength(1);
+    expect(samlIdps[0]?.sort_order).toBe(3);
+    // Grant admin-consent linking from the screen.
+    await u.type(screen.getByTestId('identity-consent-search'), 'Demo User 01');
+    const pick = await screen.findByRole('button', { name: 'Demo User 01' });
+    await u.click(pick);
+    expect(await screen.findByTestId('identity-consent-state')).toBeInTheDocument();
+    await u.click(screen.getByTestId('identity-consent-save'));
+    await screen.findByTestId('identity-dialog');
+    await u.type(screen.getByTestId('identity-dialog-reason'), 'allow linking');
+    await u.click(screen.getByTestId('identity-dialog-submit'));
+    expect(await screen.findByTestId('identity-consent-state')).toBeInTheDocument();
   });
 
   it('is listed under the Security tab for a System Admin', async () => {

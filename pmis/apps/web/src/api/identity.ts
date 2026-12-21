@@ -14,8 +14,8 @@ interface M365Sso { config: M365Config; version: number; updated_at: string | nu
 
 interface SamlSp { entity_id: string; acs_url: string; enabled: boolean; version: number }
 interface SamlIdp {
-  id: string; label: string; entity_id: string; sso_url: string; slo_url: string; cert_set: boolean;
-  nameid_format: string; email_attribute: string; display_name_attribute: string; groups_attribute: string;
+  id: string; label: string; label_ar: string; sort_order: number; entity_id: string; sso_url: string; slo_url: string; cert_set: boolean; cert_fingerprint: string; cert_expires_at: string | null;
+  nameid_format: string; email_attribute: string; display_name_attribute: string; first_name_attribute: string; last_name_attribute: string; groups_attribute: string;
   group_sync_enabled: boolean; group_mapping: Array<{ idp_group: string; local_group: string }>;
   jit_provision: boolean; jit_require_allowed_domain: boolean; enforce_sso: boolean;
   allowed_domains: string[]; require_signed_assertions: boolean; clock_skew_seconds: number;
@@ -24,8 +24,8 @@ interface SamlIdp {
 }
 interface SamlOverview { items: SamlIdp[]; sp: SamlSp }
 interface SamlIdpInput {
-  label: string; entity_id: string; sso_url: string; slo_url?: string; certificate?: string; clear_cert?: boolean;
-  nameid_format: string; email_attribute: string; display_name_attribute: string; groups_attribute: string;
+  label: string; label_ar?: string; sort_order?: number; entity_id: string; sso_url: string; slo_url?: string; certificate?: string; clear_cert?: boolean;
+  nameid_format: string; email_attribute: string; display_name_attribute: string; first_name_attribute?: string; last_name_attribute?: string; groups_attribute: string;
   group_sync_enabled?: boolean; group_mapping?: Array<{ idp_group: string; local_group: string }>;
   jit_provision: boolean; jit_require_allowed_domain?: boolean; enforce_sso: boolean;
   allowed_domains: string[]; enabled: boolean; require_signed_assertions?: boolean; clock_skew_seconds?: number;
@@ -70,3 +70,26 @@ export const useDeleteSamlIdp = () => {
   });
 };
 
+
+/** Test connection per SAML IdP (9634): saved data, disabled included, before activation. */
+export interface SamlIdpTestResult {
+  provider: string; idp_id: string; label: string; ok: boolean; detail: string;
+  code?: string; cert_fingerprint?: string; cert_expires_at?: string; checked_at: string;
+}
+export const useTestSamlIdp = () => useMutation<SamlIdpTestResult, ApiError, { id: string }>({
+  mutationFn: ({ id }) => api.post(`/settings/integrations/saml/idps/${id}/test-connection`, { body: {} }),
+});
+
+/** Admin-consent linking (9633/9634): grant or withdraw the one-time allowance from the screen. */
+export const useSsoLinkState = (userId: string | null) => useQuery({
+  queryKey: ['sso-link-state', userId], enabled: !!userId,
+  queryFn: () => api.get<SsoLinkState>(`/settings/sso/users/${userId}/link`),
+});
+export const useSetSsoLink = () => {
+  const qc = useQueryClient();
+  return useMutation<SsoLinkState, ApiError,
+    { userId: string; provider: 'oidc' | 'saml' | 'ldap'; allow: boolean; reason: string }>({
+    mutationFn: ({ userId, ...body }) => api.put(`/settings/sso/users/${userId}/link`, { body }),
+    onSettled: (_d, _e, v) => qc.invalidateQueries({ queryKey: ['sso-link-state', v.userId] }),
+  });
+};

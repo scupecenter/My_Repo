@@ -1472,6 +1472,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/integrations/saml/sp'],
   ['put', '/settings/integrations/saml/idps/:id'],
   ['delete', '/settings/integrations/saml/idps/:id'],
+  ['post', '/settings/integrations/saml/idps/:id/test-connection'],
   ['get', '/auth/saml/providers'],
   ['put', '/settings/sso/users/:user_id/link'],
   ['get', '/settings/sso/users/:user_id/link'],

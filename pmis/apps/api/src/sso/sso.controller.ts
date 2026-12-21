@@ -111,6 +111,12 @@ export class SamlAdminController {
     return this.svc.samlIdpSave(auth, ifMatch, id, body);
   }
 
+  /** POST /settings/integrations/saml/idps/:id/test-connection: test one IdP before activation (9634). */
+  @Post('idps/:id/test-connection')
+  async testIdp(@Auth() auth: AuthContext, @Param('id') id: string): Promise<Record<string, unknown>> {
+    return this.svc.samlIdpTest(auth, id);
+  }
+
   @Delete('idps/:id')
   async deleteIdp(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Param('id') id: string, @Body() body: unknown, @Query('reason') reason: string | undefined): Promise<Record<string, unknown>> {
     return this.svc.samlIdpDelete(auth, ifMatch, id,

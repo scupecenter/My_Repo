@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - SSO identity completion (2026-12-21, migration 9633, mirror `db/sql/9633_sso_identity_completion.sql`, carrier #4058): SSO identity completion, the seven unique items of the competing carriers #853/#3600 transferred into the one SSO stack. Multiple SAML IdPs (`saml_idps`, `GET /settings/integrations/saml`, `PUT /settings/integrations/saml/sp`, `PUT`/`DELETE /settings/integrations/saml/idps/{id}`, public `GET /auth/saml/providers` and `GET /auth/saml/login/{id}`, ACS picks the IdP by issuer), Enforce SSO (global and per-IdP; local password sign-in answers the same 401), admin-consent identity linking (`PUT`/`GET /settings/sso/users/{user_id}/link`, one-time allowance, soft-deleted accounts never link), the Identity page aggregate (`GET /settings/sso/identity`: Microsoft 365 preset, OIDC, SAML SP + IdPs, SCIM status), the Microsoft 365 preset door (`GET`/`PUT /settings/m365-sso`, merged into the SSO settings, guarded key), the integration doors gate (esign/sync) and the email_in_drafts RLS policy. SSO settings gain `enforce_sso`, `link_consent_required` (default on) and `scim_enabled`; the public read gains `saml_providers` and `enforce_sso`; OIDC login accepts `login_hint`. Additive, every carrier still off by default.
+    - SSO identity gaps (2026-12-21, migration 9634, mirror `db/sql/9634_sso_identity_gaps.sql`, carrier #4058): the ten gaps left by the deleted competing slices, over the 9633 schema. Full Identity editing (Microsoft 365 preset and every IdP field incl. Arabic label, sign-in order, first/last-name attributes, certificate fingerprint and expiry), a test connection per SAML IdP (`POST /settings/integrations/saml/idps/{id}/test-connection`, disabled providers included), single logout per IdP in both directions, the ACS bound to the IdP that started sign-in (unknown, disabled or mismatched issuers refused), no misleading default SAML button in a multi-IdP install, clear allowed-domain/JIT semantics, admin notifications and guards, the admin-consent screen, and consent refused for an already-linked account. Additive, every carrier still off by default.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
     - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
@@ -7021,6 +7022,8 @@ paths:
               additionalProperties: false
               properties:
                 label: {type: string, minLength: 1, maxLength: 120}
+                label_ar: {type: string, maxLength: 120}
+                sort_order: {type: integer, minimum: -100000, maximum: 100000}
                 entity_id: {type: string, minLength: 1, maxLength: 500}
                 sso_url: {type: string, maxLength: 500}
                 slo_url: {type: string, maxLength: 500}
@@ -7029,6 +7032,8 @@ paths:
                 nameid_format: {type: string}
                 email_attribute: {type: string}
                 display_name_attribute: {type: string}
+                first_name_attribute: {type: string}
+                last_name_attribute: {type: string}
                 groups_attribute: {type: string}
                 group_sync_enabled: {type: boolean}
                 group_mapping: {type: array, maxItems: 100, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
@@ -7046,7 +7051,7 @@ paths:
                 button_text_ar: {type: string, maxLength: 100}
                 reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
-        '200': {description: The saved identity provider., content: {application/json: {schema: {type: object, required: [id, label, entity_id, enabled, version, linked_users], properties: {id: {type: string, format: uuid}, label: {type: string}, entity_id: {type: string}, sso_url: {type: string}, slo_url: {type: string}, cert_set: {type: boolean}, enabled: {type: boolean}, enforce_sso: {type: boolean}, jit_provision: {type: boolean}, allowed_domains: {type: array, items: {type: string}}, version: {type: integer}, linked_users: {type: integer}, login_url: {type: string}}}}}}
+        '200': {description: The saved identity provider., content: {application/json: {schema: {type: object, required: [id, label, entity_id, enabled, version, linked_users], properties: {id: {type: string, format: uuid}, label: {type: string}, label_ar: {type: string}, sort_order: {type: integer}, entity_id: {type: string}, sso_url: {type: string}, slo_url: {type: string}, cert_set: {type: boolean}, cert_fingerprint: {type: string}, cert_expires_at: {type: string, format: date-time, nullable: true}, first_name_attribute: {type: string}, last_name_attribute: {type: string}, enabled: {type: boolean}, enforce_sso: {type: boolean}, jit_provision: {type: boolean}, allowed_domains: {type: array, items: {type: string}}, version: {type: integer}, linked_users: {type: integer}, login_url: {type: string}}}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -7074,6 +7079,19 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /settings/integrations/saml/idps/{id}/test-connection:
+    post:
+      tags: [settings]
+      operationId: testSamlIdp
+      summary: Test one SAML identity provider's saved configuration (settings admin, migration 9634)
+      description: Tests the saved row, disabled providers included - completeness, certificate readability and expiry, metadata drift, and live SSO/SLO endpoints. Audited; changes nothing.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The test result., content: {application/json: {schema: {type: object, required: [provider, idp_id, ok, detail, checked_at], properties: {provider: {type: string}, idp_id: {type: string, format: uuid}, label: {type: string}, ok: {type: boolean}, code: {type: string}, detail: {type: string}, cert_fingerprint: {type: string}, cert_expires_at: {type: string, format: date-time, nullable: true}, checked_at: {type: string, format: date-time}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /auth/saml/providers:
     get:
       tags: [auth]
@@ -7081,14 +7099,14 @@ paths:
       summary: Enabled SAML identity providers for the sign-in page (public, migration 9633)
       security: []
       responses:
-        '200': {description: 'Enabled providers, label and login address only.', content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, required: [id, label, login_url], properties: {id: {type: string, format: uuid}, label: {type: string}, button_text_en: {type: string}, button_text_ar: {type: string}, login_url: {type: string}}}}}}}}}
+        '200': {description: 'Enabled providers, label and login address only.', content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, required: [id, label, login_url], properties: {id: {type: string, format: uuid}, label: {type: string}, label_ar: {type: string}, sort_order: {type: integer}, button_text_en: {type: string}, button_text_ar: {type: string}, login_url: {type: string}}}}}}}}}
         '429': {$ref: '#/components/responses/TooManyRequests'}
   /auth/saml/login/{id}:
     get:
       tags: [auth]
       operationId: samlLoginIdp
       summary: Start SAML sign-in at one identity provider (public, migration 9633)
-      description: Redirects (302) to that IdP with a deflated AuthnRequest; the ACS picks the IdP by issuer.
+      description: Redirects (302) to that IdP with a deflated AuthnRequest; the sign-in state is bound to that IdP and the ACS refuses any other issuer.
       security: []
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}

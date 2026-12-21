@@ -274,3 +274,103 @@ describe('SSO identity completion (9633)', () => {
     expect(idps.rows[0].relforcerowsecurity).toBe(true);
   });
 });
+
+describe('SSO identity gaps (9634)', () => {
+  it('IdP fields: Arabic label, order, first/last attributes, fingerprint and expiry; edit in place', async () => {
+    const { api } = await adminApi(app, db);
+    const cert = testCert();
+    const body = {
+      ...idpBody(9, cert), label_ar: 'مزود الاختبار', sort_order: 5,
+      first_name_attribute: 'given_name', last_name_attribute: 'family_name', enabled: false,
+    };
+    const created = await api.call('put', '/settings/integrations/saml/idps/new', body);
+    expect(created.status).toBe(200);
+    expect(created.body.label_ar).toBe('مزود الاختبار');
+    expect(created.body.sort_order).toBe(5);
+    expect(created.body.first_name_attribute).toBe('given_name');
+    expect(created.body.last_name_attribute).toBe('family_name');
+    expect(String(created.body.cert_fingerprint)).toMatch(/^[0-9a-f]{64}$/);
+    expect(created.body.cert_expires_at).toBeTruthy();
+    // Edit the same row: order and label change, the certificate stays (blank keeps it).
+    const edited = await api.call('put', `/settings/integrations/saml/idps/${created.body.id}`, {
+      ...body, label: `IdP 9 edited ${TAG}`, sort_order: 1, certificate: undefined,
+    }, { 'If-Match': `"${created.body.version}"` });
+    expect(edited.status).toBe(200);
+    expect(edited.body.id).toBe(created.body.id);
+    expect(edited.body.sort_order).toBe(1);
+    expect(edited.body.cert_fingerprint).toBe(created.body.cert_fingerprint);
+    // Clearing the certificate clears fingerprint and expiry with it.
+    const cleared = await api.call('put', `/settings/integrations/saml/idps/${created.body.id}`, {
+      ...body, label: `IdP 9 edited ${TAG}`, sort_order: 1, certificate: undefined, clear_cert: true,
+    }, { 'If-Match': `"${edited.body.version}"` });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.cert_set).toBe(false);
+    expect(cleared.body.cert_fingerprint).toBe('');
+    expect(cleared.body.cert_expires_at).toBeNull();
+    const del = await api.call('delete', `/settings/integrations/saml/idps/${created.body.id}`,
+      { reason: REASON }, { 'If-Match': `"${cleared.body.version}"` });
+    expect(del.status).toBe(200);
+  });
+
+  it('test connection per IdP: a disabled provider is tested from its saved row', async () => {
+    const { api } = await adminApi(app, db);
+    const cert = testCert();
+    const created = await api.call('put', '/settings/integrations/saml/idps/new',
+      { ...idpBody(8, cert), enabled: false });
+    expect(created.status).toBe(200);
+    const tested = await api.call('post',
+      `/settings/integrations/saml/idps/${created.body.id}/test-connection`, {});
+    expect(tested.status).toBe(200);
+    expect(tested.body.provider).toBe('saml');
+    expect(tested.body.idp_id).toBe(created.body.id);
+    // The .invalid SSO endpoint cannot answer; the certificate facts still report.
+    expect(tested.body.ok).toBe(false);
+    expect(String(tested.body.cert_fingerprint)).toMatch(/^[0-9a-f]{64}$/);
+    expect(tested.body.cert_expires_at).toBeTruthy();
+    const missing = await api.call('post',
+      '/settings/integrations/saml/idps/00000000-0000-0000-0000-000000000000/test-connection', {});
+    expect(missing.status).toBe(404);
+    const del = await api.call('delete', `/settings/integrations/saml/idps/${created.body.id}`,
+      { reason: REASON }, { 'If-Match': `"${created.body.version}"` });
+    expect(del.status).toBe(200);
+  });
+
+  it('consent refused for an already-linked account; state doors bind to the IdP', async () => {
+    const { api } = await adminApi(app, db);
+    const user = await makeUser(db);
+    await db.query(
+      `INSERT INTO sso_identities (user_id, provider, external_id, email, display_name)
+       VALUES ($1, 'oidc', $2, $3, 'Linked User')`, [user.id, `linked-${TAG}`, user.email]);
+    const grant = await api.call('put', `/settings/sso/users/${user.id}/link`,
+      { provider: 'oidc', allow: true, reason: REASON });
+    expect(grant.status).toBe(409);
+    const withdraw = await api.call('put', `/settings/sso/users/${user.id}/link`,
+      { provider: 'oidc', allow: false, reason: REASON });
+    expect(withdraw.status).toBe(200);
+    // The sign-in state carries its IdP: create bound, peek names it, consume returns it once.
+    const cert = testCert();
+    const idp = await api.call('put', '/settings/integrations/saml/idps/new',
+      { ...idpBody(7, cert), enabled: true });
+    expect(idp.status).toBe(200);
+    const stateHash = 'a'.repeat(64);
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, null, { via: 'job', jobName: 'sso_login' });
+      await db.query(
+        `SELECT sso_state_create_idp($1, 'saml', 'nonce-9634', 'saml', '/', $2::uuid)`,
+        [stateHash, idp.body.id]);
+      await beginAs(db, null, { via: 'job', jobName: 'sso_callback' });
+      const peek = await db.query('SELECT sso_state_peek($1) AS r', [stateHash]);
+      expect(peek.rows[0].r.saml_idp_id).toBe(idp.body.id);
+      const used = await db.query('SELECT sso_state_consume($1) AS r', [stateHash]);
+      expect(used.rows[0].r.saml_idp_id).toBe(idp.body.id);
+      const replay = await db.query('SELECT sso_state_consume($1) AS r', [stateHash]);
+      expect(replay.rows[0].r).toBeNull();
+    } finally {
+      await db.query('COMMIT');
+    }
+    const del = await api.call('delete', `/settings/integrations/saml/idps/${idp.body.id}`,
+      { reason: REASON }, { 'If-Match': `"${idp.body.version}"` });
+    expect(del.status).toBe(200);
+  });
+});

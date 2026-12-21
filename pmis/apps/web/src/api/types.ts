@@ -263,7 +263,7 @@ export interface SsoPublic {
   saml_button_text_ar: string | null;
   oidc_login_url: string | null;
   ldap_login_url: string | null;
-  saml_providers?: Array<{ id: string; label: string; button_text_en: string; button_text_ar: string; login_url: string }>;
+  saml_providers?: Array<{ id: string; label: string; label_ar?: string; sort_order?: number; button_text_en: string; button_text_ar: string; login_url: string }>;
   enforce_sso?: boolean;
 }
 export type LoginPageInput = Omit<S['LoginPageInput'], never>;

@@ -44,6 +44,16 @@ const nameidFormat = z.enum([
 ]);
 const samlAttrName = z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.:/-]{0,199}$/);
 const domain = z.string().trim().max(253);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Certificate fingerprint/expiry (9634 gap 6): computed server-side on save/import/test; the
+ *  certificate itself stays sealed and is never returned. */
+function certInfo(pem: string): { cert_fingerprint: string; cert_expires_at: string } {
+  const cert = new X509Certificate(pem);
+  return {
+    cert_fingerprint: cert.fingerprint256.replace(/:/g, '').toLowerCase(),
+    cert_expires_at: new Date(cert.validTo).toISOString(),
+  };
+}
 
 const putBody = z.object({
   enabled: z.boolean(),
@@ -405,13 +415,16 @@ export class SsoService {
       : [];
     // Only what the sign-in page renders for a carrier that is actually on: a carrier that is
     // off names nothing here (no availability flag, no button text, no login URL).
+    // Gap 5 (9634): the default button exists only when the single-IdP settings are ready;
+    // in a multi-IdP install each enabled provider carries its own button and login address.
+    const defaultReady = samlOn && this.samlReady(cfg);
     return {
       oidc_enabled: on && cfg.oidc_enabled === true,
       saml_enabled: samlOn,
       ldap_enabled: on && cfg.ldap_enabled === true,
-      saml_login_url: samlOn ? '/api/v1/auth/sso/saml/login' : null,
-      saml_button_text_en: samlOn ? (cfg.saml_button_text_en || 'Sign in with SAML') : null,
-      saml_button_text_ar: samlOn ? (cfg.saml_button_text_ar || 'تسجيل الدخول عبر SAML') : null,
+      saml_login_url: defaultReady ? '/api/v1/auth/sso/saml/login' : null,
+      saml_button_text_en: defaultReady ? (cfg.saml_button_text_en || 'Sign in with SAML') : null,
+      saml_button_text_ar: defaultReady ? (cfg.saml_button_text_ar || 'تسجيل الدخول عبر SAML') : null,
       oidc_login_url: on && cfg.oidc_enabled === true ? '/api/v1/auth/sso/oidc/login' : null,
       ldap_login_url: on && cfg.ldap_enabled === true ? '/api/v1/auth/sso/ldap/login' : null,
       saml_providers: providers,
@@ -973,8 +986,9 @@ export class SsoService {
       throw new ProblemException(500, 'internal_error', { detail: 'SAML sign-in is not fully configured.' });
     }
     const requestId = newSamlRequestId();
+    // Gap 4 (9634): the state is bound to the IdP that started sign-in (null = single-IdP settings).
     await this.doorJob(
-      Prisma.sql`SELECT sso_state_create(${sha256Hex(requestId)}::text, ${'saml'}::text, ${requestId}::text, ${'saml'}::text, ${redirectAfter}::text)`,
+      Prisma.sql`SELECT sso_state_create_idp(${sha256Hex(requestId)}::text, ${'saml'}::text, ${requestId}::text, ${'saml'}::text, ${redirectAfter}::text, ${idpId ?? null}::uuid)`,
       'sso_login',
     );
     return {
@@ -1014,16 +1028,32 @@ export class SsoService {
     const encoded = typeof body.SAMLResponse === 'string' ? body.SAMLResponse : '';
     if (!encoded || encoded.length > 512_000) { await auditFailure('missing_response', ip ?? 'unknown'); return fail('token_failed'); }
     const xml = Buffer.from(encoded, 'base64').toString('utf8');
-    // Multiple IdPs (9633): the envelope issuer selects the configured IdP; the single-IdP settings
-    // of 9632 stay the default when the issuer matches them (or no IdP row matches).
+    // Gap 4 (9634): the ACS answer is bound to the IdP that started sign-in. The state cookie
+    // names that IdP; an answer from another issuer, an unknown issuer, or a disabled IdP is
+    // refused before any trust is placed in it. The single-IdP settings answer only a state
+    // that started there (saml_idp_id null) with exactly their entity id as issuer.
+    if (!stateCookie) { await auditFailure('state_cookie_missing', ip ?? 'unknown'); return fail('invalid_state'); }
+    const peeked = await this.doorJob(
+      Prisma.sql`SELECT sso_state_peek(${sha256Hex(stateCookie)}::text) AS r`, 'sso_callback') as Json;
+    if (!peeked || peeked.provider !== 'saml') {
+      await auditFailure('state_replayed_or_expired', ip ?? 'unknown');
+      return fail('invalid_state');
+    }
     const issuer = (xml.match(/<(?:[A-Za-z0-9_-]+:)?Issuer[^>]*>([^<]+)</)?.[1] ?? '').trim();
     let idp: Json | null = null;
-    if (issuer && issuer !== cfg.saml_idp_entity_id) {
+    const boundIdpId = typeof peeked.saml_idp_id === 'string' ? peeked.saml_idp_id : null;
+    if (boundIdpId) {
       const found = await this.doorJob(
-        Prisma.sql`SELECT saml_idp_for_issuer(${issuer}::text) AS r`, 'sso_callback') as Json;
-      if (found && typeof found.id === 'string') idp = found;
+        Prisma.sql`SELECT saml_idp_for_login(${boundIdpId}::uuid) AS r`, 'sso_callback') as Json;
+      if (!found || typeof found.id !== 'string' || found.entity_id !== issuer) {
+        await auditFailure('issuer_not_bound_idp', issuer || (ip ?? 'unknown'));
+        return fail('token_failed');
+      }
+      idp = found;
+    } else if (!issuer || issuer !== cfg.saml_idp_entity_id || !this.samlReady(cfg)) {
+      await auditFailure('issuer_unknown_or_disabled', issuer || (ip ?? 'unknown'));
+      return fail('token_failed');
     }
-    if (!idp && !this.samlReady(cfg)) return fail('token_failed');
     const certPem = this.secret(
       (idp?.cert_enc as string | null | undefined) ?? cfg.saml_idp_cert_enc, 'sso:saml');
     if (!certPem) return fail('token_failed');
@@ -1049,7 +1079,8 @@ export class SsoService {
     }
     const consumed = (await this.doorJob(
       Prisma.sql`SELECT sso_state_consume(${sha256Hex(assertion.inResponseTo)}::text) AS r`, 'sso_callback')) as Json;
-    if (consumed.provider !== 'saml' || typeof consumed.redirect_after !== 'string') {
+    if (consumed.provider !== 'saml' || typeof consumed.redirect_after !== 'string'
+      || (typeof consumed.saml_idp_id === 'string' ? consumed.saml_idp_id : null) !== boundIdpId) {
       await auditFailure('state_replayed_or_expired', assertion.nameId);
       return fail('invalid_state');
     }
@@ -1066,7 +1097,12 @@ export class SsoService {
     const nameAttr = (idp?.display_name_attribute as string | undefined) || cfg.saml_display_name_attribute || 'displayName';
     const email = (attr(emailAttr)
       || (assertion.nameId.includes('@') ? assertion.nameId : '')).toLowerCase();
-    const displayName = attr(nameAttr) || email.split('@')[0] || assertion.nameId;
+    // Gap 6 (9634): first/last-name attributes compose the display name when no display-name
+    // attribute answers.
+    const firstAttr = (idp?.first_name_attribute as string | undefined) || 'givenName';
+    const lastAttr = (idp?.last_name_attribute as string | undefined) || 'surname';
+    const composedName = [attr(firstAttr), attr(lastAttr)].filter(Boolean).join(' ').trim();
+    const displayName = attr(nameAttr) || composedName || email.split('@')[0] || assertion.nameId;
     const emailParts = email.split('@');
       const emailDomain = emailParts.length === 2 ? emailParts[1]! : '';
       const emailOk = emailParts.length === 2 && emailParts[0]!.length > 0 && !/\s/.test(email)
@@ -1075,20 +1111,25 @@ export class SsoService {
       await auditFailure('no_email', assertion.nameId);
       return fail('not_linked');
     }
+    // Gap 7 (9634) domain/JIT semantics, one reading everywhere: allowed_domains names the
+    // domains this IdP may provision. With jit_require_allowed_domain on (the default), an
+    // answer outside the list is refused outright, and an empty list provisions nobody new.
+    // With it off, sign-in and JIT are not domain-bound (the list is then documentation only).
     const domains = ((idp?.allowed_domains as string[] | undefined) ?? cfg.allowed_domains ?? []) as string[];
-    const domainOk = domains.length === 0 || domains.includes(email.split('@')[1] ?? '');
+    const domainListed = domains.length > 0 && domains.includes(email.split('@')[1] ?? '');
     const requireDomain = idp ? idp.jit_require_allowed_domain !== false
       : cfg.saml_jit_require_allowed_domain !== false;
-    if (!domainOk && requireDomain) {
+    if (requireDomain && domains.length > 0 && !domainListed) {
       await auditFailure('domain_refused', assertion.nameId);
       return fail('domain_refused');
     }
     const jit = idp ? idp.jit_provision === true
       : cfg.saml_jit_enabled === true || cfg.jit_provision === true;
+    const jitAllowed = jit && (!requireDomain || domainListed);
     let linked: Json;
     try {
       linked = await this.doorJob(
-        Prisma.sql`SELECT sso_identity_provision_idp(${'saml'}::text, ${assertion.nameId}::text, ${email}::text, ${displayName}::text, ${jit && domainOk}::boolean, ${(idp?.id as string | undefined) ?? null}::uuid) AS r`,
+        Prisma.sql`SELECT sso_identity_provision_idp(${'saml'}::text, ${assertion.nameId}::text, ${email}::text, ${displayName}::text, ${jitAllowed}::boolean, ${(idp?.id as string | undefined) ?? null}::uuid) AS r`,
         'sso_callback',
       );
     } catch (e) {
@@ -1205,16 +1246,23 @@ export class SsoService {
     const rows = await this.doorSvc.doorRows<{ r: Json }>(
       Prisma.sql`SELECT sso_saml_identity_for_actor() AS r`);
     const nameId = typeof rows[0]?.r?.name_id === 'string' ? rows[0].r.name_id : '';
-    if (!cfg.enabled || !cfg.saml_enabled || !cfg.saml_idp_slo_url || !nameId) {
+    // Gap 3 (9634): SLO goes to the IdP the account is linked at, with its SLO URL and NameID
+    // format; the single-IdP settings answer only an unscoped link.
+    const idpId = typeof rows[0]?.r?.saml_idp_id === 'string' ? rows[0].r.saml_idp_id : null;
+    const sloUrl = (typeof rows[0]?.r?.slo_url === 'string' && rows[0].r.slo_url)
+      ? rows[0].r.slo_url : cfg.saml_idp_slo_url;
+    const nameIdFormat = (typeof rows[0]?.r?.nameid_format === 'string' && rows[0].r.nameid_format)
+      ? rows[0].r.nameid_format : cfg.saml_nameid_format;
+    if (!cfg.enabled || !cfg.saml_enabled || !sloUrl || !nameId) {
       return { url: '/login' };
     }
     await this.doorJob(
-      Prisma.sql`SELECT sso_logout_revoke(${'saml'}::text, ${nameId}::text, ${''}::text) AS r`, 'sso_verify');
+      Prisma.sql`SELECT sso_logout_revoke_idp(${'saml'}::text, ${nameId}::text, ${''}::text, ${idpId}::uuid) AS r`, 'sso_verify');
     return {
       url: await buildSamlLogoutRedirectUrl({
-        idpSloUrl: cfg.saml_idp_slo_url, requestId: newSamlRequestId(),
+        idpSloUrl: sloUrl, requestId: newSamlRequestId(),
         spEntityId: this.samlEntityId(cfg), nameId,
-        nameIdFormat: cfg.saml_nameid_format, relayState: '/login',
+        nameIdFormat, relayState: '/login',
       }),
     };
   }
@@ -1227,37 +1275,54 @@ export class SsoService {
     if (wait) throw problems.rateLimited(wait);
     const cfg = await this.settingsForJob('sso_verify');
     const encoded = typeof body.SAMLRequest === 'string' ? body.SAMLRequest : '';
-    if (!this.samlReady(cfg) || !encoded || encoded.length > 512_000) {
+    if (!cfg.enabled || !cfg.saml_enabled || !encoded || encoded.length > 512_000) {
       throw problems.forbidden('action_forbidden', 'SAML single logout is not available.');
     }
-    const certPem = this.secret(cfg.saml_idp_cert_enc, 'sso:saml');
-    if (!certPem) throw problems.forbidden('action_forbidden', 'SAML single logout is not available.');
     let xml: string;
     try {
       xml = Buffer.from(encoded, 'base64').toString('utf8');
     } catch {
       throw problems.forbidden('action_forbidden', 'The logout request cannot be read.');
     }
+    // Gap 3 (9634): the LogoutRequest issuer selects the IdP; an unknown or disabled issuer
+    // revokes nothing. The single-IdP settings answer only their own entity id.
+    const issuer = (xml.match(/<(?:[A-Za-z0-9_-]+:)?Issuer[^>]*>([^<]+)</)?.[1] ?? '').trim();
+    let idp: Json | null = null;
+    if (issuer && issuer !== cfg.saml_idp_entity_id) {
+      const found = await this.doorJob(
+        Prisma.sql`SELECT saml_idp_for_issuer(${issuer}::text) AS r`, 'sso_verify') as Json;
+      if (!found || typeof found.id !== 'string') {
+        throw problems.forbidden('action_forbidden', 'SAML single logout is not available.');
+      }
+      idp = found;
+    } else if (!issuer || !this.samlReady(cfg)) {
+      throw problems.forbidden('action_forbidden', 'SAML single logout is not available.');
+    }
+    const certPem = this.secret(
+      (idp?.cert_enc as string | null | undefined) ?? cfg.saml_idp_cert_enc, 'sso:saml');
+    if (!certPem) throw problems.forbidden('action_forbidden', 'SAML single logout is not available.');
+    const expectedIssuer = (idp?.entity_id as string | undefined) ?? cfg.saml_idp_entity_id;
+    const idpSloUrl = (idp?.slo_url as string | undefined) || cfg.saml_idp_slo_url;
     const base = this.config.appBaseUrl?.replace(/\/$/, '') ?? '';
     let req: Awaited<ReturnType<typeof verifySamlLogoutRequest>>;
     try {
       req = await verifySamlLogoutRequest({
-        xml, expectedIssuer: cfg.saml_idp_entity_id,
+        xml, expectedIssuer,
         sloUrl: base ? `${base}/api/v1/auth/sso/saml/slo` : '', certificatePem: certPem,
       });
     } catch {
       throw problems.forbidden('action_forbidden', 'The logout request signature does not verify.');
     }
     await this.doorJob(
-      Prisma.sql`SELECT sso_logout_revoke(${'saml'}::text, ${req.nameId}::text, ${''}::text) AS r`, 'sso_verify');
+      Prisma.sql`SELECT sso_logout_revoke_idp(${'saml'}::text, ${req.nameId}::text, ${''}::text, ${(idp?.id as string | undefined) ?? null}::uuid) AS r`, 'sso_verify');
     const relay = typeof body.RelayState === 'string' ? body.RelayState.slice(0, 500) : '';
-    if (!cfg.saml_idp_slo_url) return { html: '<!doctype html><title>Signed out</title><p>Signed out.</p>' };
+    if (!idpSloUrl) return { html: '<!doctype html><title>Signed out</title><p>Signed out.</p>' };
     const response = buildLogoutResponse({
-      idpSloUrl: cfg.saml_idp_slo_url, spEntityId: this.samlEntityId(cfg), inResponseTo: req.requestId,
+      idpSloUrl, spEntityId: this.samlEntityId(cfg), inResponseTo: req.requestId,
     });
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
     return {
-      html: `<!doctype html><title>Signed out</title><form method="post" action="${esc(cfg.saml_idp_slo_url)}">`
+      html: `<!doctype html><title>Signed out</title><form method="post" action="${esc(idpSloUrl)}">`
         + `<input type="hidden" name="SAMLResponse" value="${esc(response)}" />`
         + (relay ? `<input type="hidden" name="RelayState" value="${esc(relay)}" />` : '')
         + '<noscript><button type="submit">Continue</button></noscript></form>'
@@ -1324,7 +1389,10 @@ export class SsoService {
    *  certificate is write-only (sealed here); metadata XML/URL import fills entity, URLs and certificate. */
   async samlIdpSave(auth: AuthContext, ifMatch: string | undefined, id: string, raw: unknown): Promise<Json> {
     const b = parse(z.object({
-      label: z.string().trim().min(1).max(120), entity_id: z.string().trim().min(1).max(500),
+      label: z.string().trim().min(1).max(120),
+      label_ar: z.string().trim().max(120).optional(),
+      sort_order: z.number().int().min(-10000).max(10000).optional(),
+      entity_id: z.string().trim().min(1).max(500),
       sso_url: httpsUrl, slo_url: httpsUrl.optional(), certificate: z.string().min(100).max(8000).optional(),
       clear_cert: z.boolean().optional(), nameid_format: nameidFormat,
       email_attribute: samlAttrName, display_name_attribute: samlAttrName, groups_attribute: samlAttrName,
@@ -1346,8 +1414,7 @@ export class SsoService {
     await this.access.requireAdmin('settings', 'edit');
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    const { reason: rsn, certificate, metadata_xml, import_from_metadata_url, first_name_attribute, last_name_attribute, ...rest } = b;
-    void first_name_attribute; void last_name_attribute;
+    const { reason: rsn, certificate, metadata_xml, import_from_metadata_url, ...rest } = b;
     const body: Json = { ...rest, slo_url: b.slo_url ?? '', metadata_url: b.metadata_url ?? '' };
     let xml = metadata_xml;
     if (import_from_metadata_url === true) {
@@ -1365,6 +1432,7 @@ export class SsoService {
       body.sso_url = meta.ssoUrl;
       if (meta.sloUrl) body.slo_url = meta.sloUrl;
       body.cert_enc = encryptSecret(this.encKey(), 'sso:saml', Buffer.from(meta.certificatePem, 'utf8'));
+      Object.assign(body, certInfo(meta.certificatePem));
     } else if (xml !== undefined) {
       body.metadata_xml = '';
     }
@@ -1373,6 +1441,11 @@ export class SsoService {
         throw new ProblemException(422, 'validation_failed', { detail: 'The IdP signing certificate is not a readable X.509 certificate (PEM).' });
       }
       body.cert_enc = encryptSecret(this.encKey(), 'sso:saml', Buffer.from(certificate, 'utf8'));
+      Object.assign(body, certInfo(certificate));
+    }
+    if (b.clear_cert === true && certificate === undefined && !(xml !== undefined && xml.trim() !== '')) {
+      body.cert_fingerprint = '';
+      body.cert_expires_at = '';
     }
     const idpId = id === 'new' ? null : id;
     if (idpId !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idpId)) {
@@ -1385,6 +1458,7 @@ export class SsoService {
 
   /** DELETE /settings/integrations/saml/idps/:id: refused while accounts link to the IdP. */
   async samlIdpDelete(auth: AuthContext, ifMatch: string | undefined, id: string, raw: unknown): Promise<Json> {
+    if (!UUID_RE.test(id)) throw problems.notFound('SAML identity provider');
     const b = parse(z.object({ reason }).strict(), raw);
     await this.access.requireAdmin('settings', 'edit');
     const etag = parseIfMatch(ifMatch);
@@ -1392,6 +1466,71 @@ export class SsoService {
     const rows = await this.doorSvc.doorRows<{ r: Json }>(
       Prisma.sql`SELECT saml_idp_delete(${id}::uuid, ${b.reason}::text, ${etag}::int) AS r`);
     return rows[0]?.r ?? {};
+  }
+
+  /** POST /settings/integrations/saml/idps/:id/test-connection (9634 gap 2): a System Admin
+   *  tests one IdP on its saved data, disabled included, before activation: certificate
+   *  readable and unexpired (fingerprint/expiry reported), metadata URL drift, and the SSO/SLO
+   *  endpoints answering live. The structured result is audited like the carrier tests. */
+  async samlIdpTest(auth: AuthContext, id: string): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    if (!UUID_RE.test(id)) throw problems.notFound('SAML identity provider');
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(
+      Prisma.sql`SELECT saml_idp_for_test(${id}::uuid) AS r`);
+    const idp = rows[0]?.r;
+    if (!idp || typeof idp.id !== 'string') throw problems.notFound('SAML identity provider');
+    const label = String(idp.label ?? '');
+    const finish = async (r: Json): Promise<Json> => {
+      const out: Json = { provider: 'saml', idp_id: id, label, ...r, checked_at: new Date().toISOString() };
+      try {
+        await this.doorSvc.doorRows(Prisma.sql`SELECT sso_test_audit(${'saml'}::text, ${r.ok === true}::boolean, ${String(r.detail ?? '').slice(0, 500)}::text) AS r`);
+      } catch { /* the recorded result never blocks the answer */ }
+      return out;
+    };
+    const missing = [
+      ...(idp.sso_url ? [] : ['IdP SSO URL']),
+      ...(idp.entity_id ? [] : ['IdP entity id']),
+      ...(idp.cert_enc ? [] : ['IdP signing certificate']),
+    ];
+    if (missing.length > 0) {
+      return finish({ ok: false, detail: `${label} is not fully configured: missing ${missing.join(', ')}. Paste the IdP metadata XML or fill it in.` });
+    }
+    const certPem = this.secret(idp.cert_enc as string, 'sso:saml') ?? '';
+    let info: { cert_fingerprint: string; cert_expires_at: string };
+    try {
+      info = certInfo(certPem);
+    } catch {
+      return finish({ ok: false, detail: `The stored signing certificate of ${label} cannot be read. Import the IdP metadata again.` });
+    }
+    if (new Date(info.cert_expires_at).getTime() <= Date.now()) {
+      return finish({ ok: false, ...info, detail: `The signing certificate of ${label} expired on ${info.cert_expires_at}. Import the current IdP metadata.` });
+    }
+    const certDetail = `certificate valid until ${info.cert_expires_at}, fingerprint ${info.cert_fingerprint.slice(0, 16)}…`;
+    if (typeof idp.metadata_url === 'string' && idp.metadata_url) {
+      try {
+        const meta = parseIdpMetadata(await fetchIdpMetadata(idp.metadata_url));
+        const drift = meta.entityId !== idp.entity_id || meta.ssoUrl !== idp.sso_url
+          || certInfo(meta.certificatePem).cert_fingerprint !== info.cert_fingerprint;
+        return finish({ ok: !drift, ...info, detail: drift
+          ? `The metadata URL of ${label} answers, but its entity id, SSO URL or certificate differs from the saved settings. Import from the metadata URL to refresh them.`
+          : `The metadata URL of ${label} answers and matches the saved settings; ${certDetail}.` });
+      } catch (e) {
+        return finish({ ok: false, ...info, detail: e instanceof Error ? e.message : `The metadata URL of ${label} cannot be reached.` });
+      }
+    }
+    const ssoProbe = await probeIdpEndpoint(String(idp.sso_url));
+    if (!ssoProbe.ok) {
+      return finish({ ok: false, code: 'idp_unreachable', ...info, detail: `The SSO URL of ${label} cannot be reached (${ssoProbe.detail}). Check the address from the IdP metadata, then test again.` });
+    }
+    if (typeof idp.slo_url === 'string' && idp.slo_url) {
+      const sloProbe = await probeIdpEndpoint(idp.slo_url);
+      if (!sloProbe.ok) {
+        return finish({ ok: false, code: 'idp_unreachable', ...info, detail: `The single-logout URL of ${label} cannot be reached (${sloProbe.detail}). Check it against the IdP metadata, then test again.` });
+      }
+    }
+    return finish({ ok: true, code: 'ok', ...info,
+      detail: `${label} is complete, its SSO endpoint answers live (${ssoProbe.detail}); ${certDetail}.`
+        + (idp.enabled === true ? '' : ' This provider is still disabled; enable it to let people sign in.') });
   }
 
   /** GET /auth/saml/providers: enabled IdPs for the sign-in page (label + login address only). */
@@ -1404,6 +1543,7 @@ export class SsoService {
   /** PUT /settings/sso/users/:user_id/link: a System Admin allows (or withdraws) the one-time consent
    *  for an existing account to link at its next SSO sign-in. Step-up, reason, audited in the door. */
   async linkAllow(auth: AuthContext, userId: string, raw: unknown): Promise<Json> {
+    if (!UUID_RE.test(userId)) throw problems.notFound('user');
     const b = parse(z.object({
       provider: z.enum(['oidc', 'saml', 'ldap']), allow: z.boolean(), reason,
     }).strict(), raw);
@@ -1416,6 +1556,7 @@ export class SsoService {
 
   /** GET /settings/sso/users/:user_id/link: consent flags and current links of one account. */
   async linkState(userId: string): Promise<Json> {
+    if (!UUID_RE.test(userId)) throw problems.notFound('user');
     await this.access.requireAdmin('settings', 'view');
     const rows = await this.doorSvc.doorRows<{ r: Json }>(
       Prisma.sql`SELECT sso_link_state(${userId}::uuid) AS r`);
