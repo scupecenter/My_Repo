@@ -361,3 +361,4 @@ historical exceptions so the gate can run on any tree.
 | 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
+| 99993 | volume_limits_removable | #3682 (ARCH46-20261221-20: volume ops-limits raisable to 1000000000 or removed with 0; wraps ops_limits_catalogue, sorts after 99991, before 9999) |
