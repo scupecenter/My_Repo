@@ -1,0 +1,103 @@
+{
+  "note": "ARCH46-20261221-38 shrink-only allowlist for check-duplicate-files.mjs. Every group is a declared mirror with a drift gate or a design asset copy. Remove a group when its mirror is eliminated; never add a group to make a run pass without a mirror reason.",
+  "groups": [
+    {
+      "files": [
+        "pmis/apps/api/src/ask/ask-bundle.ts",
+        "pmis/packages/contracts/src/shared/ask-bundle.ts"
+      ],
+      "reason": "contracts shared twin: API source canonical, web imports the package; drift fails the architecture gate (C4-20261215-07)"
+    },
+    {
+      "files": [
+        "pmis/apps/api/src/ask/plc-draft-ask.rules.ts",
+        "pmis/packages/contracts/src/shared/plc-draft-ask.rules.ts"
+      ],
+      "reason": "contracts shared twin: API source canonical, web imports the package; drift fails the architecture gate (C4-20261215-07)"
+    },
+    {
+      "files": [
+        "pmis/apps/api/src/contract-lifecycle/contract-lifecycle.types.ts",
+        "pmis/packages/contracts/src/shared/contract-lifecycle.types.ts"
+      ],
+      "reason": "contracts shared twin: API source canonical, web imports the package; drift fails the architecture gate (C4-20261215-07)"
+    },
+    {
+      "files": [
+        "pmis/apps/api/src/engines/graph.ts",
+        "pmis/packages/contracts/src/shared/graph.ts"
+      ],
+      "reason": "contracts shared twin: API source canonical, web imports the package; drift fails the architecture gate (C4-20261215-07)"
+    },
+    {
+      "files": [
+        "pmis/apps/api/src/exports/report-calendar.types.ts",
+        "pmis/packages/contracts/src/shared/report-calendar.types.ts"
+      ],
+      "reason": "contracts shared twin: API source canonical, web imports the package; drift fails the architecture gate (C4-20261215-07)"
+    },
+    {
+      "files": [
+        "pmis/apps/api/src/meetings/meetings.types.ts",
+        "pmis/packages/contracts/src/shared/meetings.types.ts"
+      ],
+      "reason": "contracts shared twin: API source canonical, web imports the package; drift fails the architecture gate (C4-20261215-07)"
+    },
+    {
+      "files": [
+        "pmis/apps/api/src/messages/link-url.ts",
+        "pmis/packages/contracts/src/shared/link-url.ts"
+      ],
+      "reason": "contracts shared twin: API source canonical, web imports the package; drift fails the architecture gate (C4-20261215-07)"
+    },
+    {
+      "files": [
+        "pmis/apps/api/src/registers/quality-capa.rules.ts",
+        "pmis/packages/contracts/src/shared/quality-capa.rules.ts"
+      ],
+      "reason": "contracts shared twin: API source canonical, web imports the package; drift fails the architecture gate (C4-20261215-07)"
+    },
+    {
+      "files": [
+        "pmis/apps/api/src/reports/report-library.ts",
+        "pmis/packages/contracts/src/shared/report-library.ts"
+      ],
+      "reason": "contracts shared twin: API source canonical, web imports the package; drift fails the architecture gate (C4-20261215-07)"
+    },
+    {
+      "files": [
+        "pmis/apps/api/src/reports/report-template.ts",
+        "pmis/packages/contracts/src/shared/report-template.ts"
+      ],
+      "reason": "contracts shared twin: API source canonical, web imports the package; drift fails the architecture gate (C4-20261215-07)"
+    },
+    {
+      "files": [
+        "pmis/apps/api/src/settings/system-identifier.ts",
+        "pmis/packages/contracts/src/shared/system-identifier.ts"
+      ],
+      "reason": "contracts shared twin: API source canonical, web imports the package; drift fails the architecture gate (C4-20261215-07)"
+    },
+    {
+      "files": [
+        "pmis/apps/api/src/settings/ui-pref-options.ts",
+        "pmis/packages/contracts/src/shared/ui-pref-options.ts"
+      ],
+      "reason": "contracts shared twin: API source canonical, web imports the package; drift fails the architecture gate (C4-20261215-07)"
+    },
+    {
+      "files": [
+        "pmis/apps/api/src/wiki/wiki.types.ts",
+        "pmis/packages/contracts/src/shared/wiki.types.ts"
+      ],
+      "reason": "contracts shared twin: API source canonical, web imports the package; drift fails the architecture gate (C4-20261215-07)"
+    },
+    {
+      "files": [
+        "pmis/apps/web/src/styles/tokens.css",
+        "pmis/design/tokens.css"
+      ],
+      "reason": "design tokens copy kept beside the design assets; contrast test reads both"
+    }
+  ]
+}
