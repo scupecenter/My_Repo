@@ -84,6 +84,12 @@ jobs:
       - name: Architecture docs gate (ADR index, api folders, duplicates)
         run: node pmis/tools/quality/check-architecture-docs.mjs
 
+      # ARCH46-46: ARCHITECTURE.md module map generated from code; drift fails.
+      - name: Architecture map drift gate (generated module inventory)
+        run: |
+          node --test pmis/tools/quality/architecture/generate-architecture-map.test.mjs
+          node pmis/tools/quality/architecture/generate-architecture-map.mjs --check
+
       # Medium architecture gate (C4-20261215-10..19): declared engine,
       # report and notification folders, shrink-only fetch/mocks/migration
       # baselines, mobile NodeNext imports, settings doors, the
