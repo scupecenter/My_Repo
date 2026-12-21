@@ -681,6 +681,32 @@ BEGIN
   RETURN res;
 END $$;
 
+-- Enforce one assignment's project scope. Identity tables are written only
+-- through idm_* doors (0009 backstop trigger: pmis_identity_owner or seeding
+-- only), so the hub assign door (owner pmis_definer) cannot set
+-- project_scope_enforced itself -- that direct UPDATE is refused 403. This
+-- one-column door is owned by pmis_identity_owner, executable only by
+-- pmis_definer (never the app role or PUBLIC), re-checks the hub admin right
+-- and that the assignment is an active FIN_ADVISOR assignment, and sets
+-- exactly that flag and nothing else.
+CREATE OR REPLACE FUNCTION public.pmo_hub_enforce_assignment_scope(p_assignment uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL
+     OR NOT public.app_actor_is_admin('settings', 'edit')
+     OR public.app_actor_region_filter('settings', 'edit') IS NOT NULL THEN
+    RAISE EXCEPTION 'only a hub admin enforces an advisor project scope' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  UPDATE public.user_role_assignments a SET project_scope_enforced = true
+   WHERE a.id = p_assignment
+     AND EXISTS (SELECT 1 FROM public.roles r
+                  WHERE r.id = a.role_id AND r.code = 'FIN_ADVISOR' AND r.is_active)
+     AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now());
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'no active Financial Advisor assignment with this id' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
 -- Assign the advisor position to a user. Admin only (System Admin or an all-regions
 -- delegate of `settings` edit), a reason, audited. The assignment itself goes through
 -- the existing identity door idm_assign (no second assignment engine), with the scope
@@ -753,7 +779,7 @@ BEGIN
       CASE WHEN coalesce(p_all_modules, false) THEN ARRAY[]::text[] ELSE p_module_keys END,
       ARRAY[r.default_profile_id], btrim(p_reason));
   END IF;
-  UPDATE public.user_role_assignments SET project_scope_enforced = true WHERE id = aid;
+  PERFORM public.pmo_hub_enforce_assignment_scope(aid);
   INSERT INTO public.user_role_assignment_projects (assignment_id, project_id)
     SELECT aid, x FROM (SELECT DISTINCT unnest(coalesce(p_project_ids, ARRAY[]::uuid[])) AS x) d
    WHERE x IS NOT NULL
@@ -918,6 +944,11 @@ BEGIN
        WHERE proname = 'idm_update_assignment' AND pronamespace = 'public'::regnamespace
        ORDER BY oid LIMIT 1));
   END IF;
+  -- The one-column enforce door belongs to the identity owner (0009 backstop);
+  -- only pmis_definer (the hub assign door) may execute it, never the app role.
+  ALTER FUNCTION public.pmo_hub_enforce_assignment_scope(uuid) OWNER TO pmis_identity_owner;
+  REVOKE ALL ON FUNCTION public.pmo_hub_enforce_assignment_scope(uuid) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.pmo_hub_enforce_assignment_scope(uuid) TO pmis_definer;
 END $$;
 
 -- ---------------------------------------------------------------------------

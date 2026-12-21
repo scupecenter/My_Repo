@@ -1,11 +1,11 @@
--- 99985_pmo_financial_hub_data_reset_guard: data-reset classification for
+-- 99995_pmo_financial_hub_data_reset_guard: data-reset classification for
 -- user_role_assignment_projects (12312 in #1257 merged, named projects of a FIN_ADVISOR assignment from #987), the explicitly named projects of a
 -- FIN_ADVISOR assignment. It follows its assignment like the regions/modules/profiles
 -- siblings: optional, roles part, deleted by the identity owner with the assignment
 -- (ON DELETE CASCADE from user_role_assignments). 12323 replays before the 9xxx
 -- data-reset patches in lexical order, so the classification lives here, after them;
 -- the plan and the core identity list are patched in place (9927 pattern), idempotent.
--- Mirror: db/sql/99985_pmo_financial_hub_data_reset_guard.sql (byte-identical).
+-- Mirror: db/sql/99995_pmo_financial_hub_data_reset_guard.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 DO $$ DECLARE def text; BEGIN
