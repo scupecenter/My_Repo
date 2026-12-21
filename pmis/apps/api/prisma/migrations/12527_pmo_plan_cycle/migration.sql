@@ -660,7 +660,7 @@ BEGIN
     -- above serializes concurrent escalations of this request, and the unique
     -- (request_id, escalation_key) link enforces it in the database.
     IF req.kind <> 'assignment' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only an assignment request escalates to an Issue.')); END IF;
-    IF NOT (is_spec OR is_pmo OR actor = req.requester_id) THEN
+    IF NOT coalesce(is_spec OR is_pmo OR actor = req.requester_id, false) THEN
       PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the specialist, the PMO or the requester escalates this assignment.'));
     END IF;
     IF p_reason IS NULL OR btrim(p_reason) = '' THEN
@@ -770,10 +770,13 @@ BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'pmo cycle: sign in first' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO r FROM public.pmo_requests WHERE id = p_id;
   SELECT * INTO d FROM public.pmo_assignment_drafts WHERE request_id = p_id;
+  -- coalesce is load-bearing: an assignment request carries NULL executor_id and
+  -- engineer_user_id, so the bare OR is NULL for an outsider, NOT NULL is NULL,
+  -- and an IF on NULL never raises -- the letter would leak to any signed-in user.
   IF r.id IS NULL OR d.id IS NULL OR d.letter_text IS NULL
-     OR NOT (public.app_user_is_system_admin(actor) OR public.pmo_cycle_is_pmo(actor)
+     OR NOT coalesce(public.app_user_is_system_admin(actor) OR public.pmo_cycle_is_pmo(actor)
              OR r.requester_id = actor OR r.executor_id = actor OR r.engineer_user_id = actor
-             OR public.pmo_cycle_is_specialist_for(actor, r.kind, r.project_id)) THEN
+             OR public.pmo_cycle_is_specialist_for(actor, r.kind, r.project_id), false) THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No issued assignment letter for this request.'));
   END IF;
   RETURN jsonb_build_object('request_id', p_id, 'letter_text', d.letter_text, 'issued_by', d.issued_by, 'issued_at', d.issued_at);
