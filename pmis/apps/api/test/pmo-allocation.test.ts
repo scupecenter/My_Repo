@@ -150,6 +150,12 @@ describe('pmo allocation', () => {
     // 40-hour week is over capacity.
     const proposal = { site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: D(0), end_date: D(4) };
     const before = (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM pmo_allocations WHERE region_id = ${REGION}`))[0]?.n;
+    // The simulation window starts today, so the proposal week must stay in the future.
+    const monday = new Date();
+    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7) + 7);
+    const friday = new Date(monday);
+    friday.setUTCDate(friday.getUTCDate() + 4);
+    const proposal = { site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: monday.toISOString().slice(0, 10), end_date: friday.toISOString().slice(0, 10) };
     const sim = await reader.api.call('post', '/pmo/allocations/simulate', {
       region_id: REGION,
       proposals: [proposal],

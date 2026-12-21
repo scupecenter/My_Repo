@@ -6,16 +6,19 @@ import type { TripReason } from '@/api/fleet';
 /**
  * The printable assignment-letter template (0.15.803, migration 0824). The same print pattern as the site sheet
  * (item 13): the sheet renders inside the page hidden, the print rules in styles/index.css show only it, and the action calls window.print().
- * No new endpoint: the sheet reads the site the page already knows and the trip data entered in the section. The PMO prints the letter, fills
- * the company, the supervising engineer, the date and the signature by hand, signs it and scans it back into the booking's Assignment letter
- * slot. Every label comes from the i18n tables, English and Arabic, and the sheet follows the document direction.
+ * No new endpoint: the sheet reads the site the page already knows and the trip data entered in the section. Since 12431 the
+ * assignment lives in the system (PMO chooses the executor, the executor drafts, PMO issues/uploads and closes); this sheet is a
+ * print-only copy of that issued record, never a parallel paper path. Every label comes from the i18n tables, English and Arabic.
  */
-export function TripLetterSheet({ siteId, engineers, from, to, reason }: {
+export function TripLetterSheet({ siteId, engineers, from, to, reason, draftText, issuedAt, stampText }: {
   siteId: string;
   engineers: UserPickerItem[];
   from: string;
   to: string;
   reason: TripReason;
+  draftText?: string | null;
+  issuedAt?: string | null;
+  stampText?: string | null;
 }) {
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
@@ -44,12 +47,16 @@ export function TripLetterSheet({ siteId, engineers, from, to, reason }: {
         {row(t('tripLetter.to'), to, 'trip-letter-to')}
         {row(t('tripLetter.reason'), t(`trip.reason_${reason}`), 'trip-letter-reason')}
       </dl>
-      <p className="trip-letter-body" data-testid="trip-letter-body">{t('tripLetter.body')}</p>
+      <p className="trip-letter-body" data-testid="trip-letter-body">{draftText || t('tripLetter.body')}</p>
       <dl>
         {hand(t('tripLetter.company'), 'trip-letter-company')}
         {hand(t('tripLetter.supervisor'), 'trip-letter-supervisor')}
-        {hand(t('tripLetter.issue_date'), 'trip-letter-date')}
-        {hand(t('tripLetter.signature'), 'trip-letter-signature')}
+        {issuedAt
+          ? row(t('tripLetter.issue_date'), issuedAt, 'trip-letter-date')
+          : hand(t('tripLetter.issue_date'), 'trip-letter-date')}
+        {stampText
+          ? row(t('tripLetter.stamp'), stampText, 'trip-letter-stamp')
+          : hand(t('tripLetter.signature'), 'trip-letter-signature')}
       </dl>
       <p className="trip-letter-footer" data-testid="trip-letter-footer">{t('tripLetter.footer')}</p>
     </div>

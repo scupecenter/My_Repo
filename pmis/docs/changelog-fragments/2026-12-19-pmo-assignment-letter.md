@@ -1,0 +1,1 @@
+- PMO assignment in the system (12431): PMO chooses the executor from its agreed positions (settings), the executor drafts in the system, PMO issues/uploads and closes the request; the letter is print-only. تكليف مكتب إدارة المشاريع داخل النظام: يختار المكتب المنفذ من مناصبه المتفق عليها، ويعد المنفذ المسودة داخل النظام، ويصدر المكتب ويرفع ويغلق الطلب؛ والخطاب للطباعة فقط.

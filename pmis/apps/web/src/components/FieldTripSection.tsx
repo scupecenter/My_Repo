@@ -10,6 +10,7 @@ import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
 import { TripLetterSheet } from './TripLetterSheet';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
+import { PmoAssignmentPanel } from './PmoAssignmentPanel';
 
 const REASONS: TripReason[] = ['installation', 'handover', 'inspection', 'warranty', 'surprise', 'theft', 'other'];
 
@@ -66,6 +67,7 @@ export function FieldTripSection({ siteId, siteCode, planDate, regionId, taskId,
   const [letter, setLetter] = useState(false);
   const [why, setWhy] = useState<TripReason | ''>(reason ?? '');
   const [note, setNote] = useState('');
+  const [assignmentId, setAssignmentId] = useState<string | null>(null);
   const req = useRequestTrip();
   const pmo = usePmoCycleOps();
   const pmoRequests = usePmoRequests();
@@ -79,7 +81,8 @@ export function FieldTripSection({ siteId, siteCode, planDate, regionId, taskId,
       { site_id: siteId, task_id: taskId ?? null, engineer_user_ids: engineers.map((e) => e.id), from_date: from, to_date: to, vehicle, advance, letter, reason: why, note: note || null },
       {
         onSuccess: (r) => {
-          const opened = r.bookings.length + r.advances.length;
+          if (r.site_requests?.length) setAssignmentId(r.site_requests[0].record_id);
+          const opened = r.bookings.length + r.advances.length + (r.site_requests?.length ?? 0);
           toast(opened > 0 ? t('trip.sent', { count: opened }) : t('trip.sent_none'), 'ok');
           if (r.existing.length > 0) toast(t('trip.existing', { count: r.existing.length }), 'ok');
         },
@@ -134,6 +137,7 @@ export function FieldTripSection({ siteId, siteCode, planDate, regionId, taskId,
             )}
           </div>
           {letter && why && engineers.length > 0 && from && to && <TripLetterSheet siteId={siteId} engineers={engineers} from={from} to={to} reason={why} />}
+          {assignmentId && <PmoAssignmentPanel recordId={assignmentId} />}
           {/* 1078: the remaining request kinds open as Site Requests drafts, prefilled (the register gates the create). */}
           <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="trip-site-requests">
             <span className="text-mute">{t('trip.site_requests')}:</span>

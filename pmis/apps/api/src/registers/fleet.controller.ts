@@ -25,6 +25,12 @@ export class FleetController {
     return this.fleet.availability(auth, q);
   }
 
+  /** PMO-central fleet report: allocation by project, utilisation, overdue returns (12429). */
+  @Get('fleet/pmo-report')
+  pmoReport(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.fleet.pmoReport(auth, q);
+  }
+
   /** A vehicle and/or advance request from any plan step or visit (0.15.803, migration 0824). */
   @Post('field-trips')
   @HttpCode(201)
@@ -46,6 +52,49 @@ export class FleetController {
   @HttpCode(200)
   escalateTrip(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.fleet.escalateTrip(auth, body);
+  }
+
+  /** Assignment Hub (12432): the PMO operational unit beside Financial/Car hubs - own inbox, counters and relations; dashboard display-only. */
+  @Get('field-trips/assignment-hub')
+  pmoAssignmentHub(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.fleet.pmoAssignmentHub(auth, q);
+  }
+
+  /** PMO assignment in the system (12431): PMO chooses the executor, the executor drafts, PMO issues/uploads and closes. */
+  @Get('field-trips/assignment/:id')
+  pmoAssignment(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.fleet.pmoAssignment(auth, id);
+  }
+
+  @Post('field-trips/assignment/:id/choose-executor')
+  @HttpCode(200)
+  pmoAssignmentChoose(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.fleet.pmoAssignmentChoose(auth, id, body);
+  }
+
+  @Post('field-trips/assignment/:id/draft')
+  @HttpCode(200)
+  pmoAssignmentDraft(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.fleet.pmoAssignmentDraft(auth, id, body);
+  }
+
+  @Post('field-trips/assignment/:id/issue')
+  @HttpCode(200)
+  pmoAssignmentIssue(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.fleet.pmoAssignmentIssue(auth, id);
+  }
+
+  @Post('field-trips/assignment/:id/close')
+  @HttpCode(200)
+  pmoAssignmentClose(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.fleet.pmoAssignmentClose(auth, id);
+  }
+
+  /** Unified assignment request -> the one Assignment Hub record (12528): issuer only, idempotent. */
+  @Post('field-trips/assignment-link/:requestId')
+  @HttpCode(200)
+  pmoAssignmentLink(@Auth() auth: AuthContext, @Param('requestId') requestId: string) {
+    return this.fleet.pmoAssignmentLink(auth, requestId);
   }
 
   @Get('registers/procurement/records/:id/readiness')

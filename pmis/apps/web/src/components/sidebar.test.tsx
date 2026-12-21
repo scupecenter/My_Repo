@@ -252,7 +252,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument(); // no independent Dismantle register entry
     expect(screen.getByTestId('nav-group-site_register')).toContainElement(screen.getByTestId('nav-site-master-dismantle')); // Dismantle is project execution work under Projects (Site Hub sub-menu)
     const regs = [...screen.getByTestId('nav-group-registers').querySelectorAll('a')].filter((a) => !a.getAttribute('data-testid')?.startsWith('nav-group-open-')).map((a) => a.getAttribute('data-testid'));
-    expect(regs).toEqual(expect.arrayContaining(['inbox', 'approvals', 'workload', 'pmo', 'procurement', 'gecol', 'invoices', 'warehouse', 'quality', 'issues', 'risks', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`))); // central registers and hubs under PMO
+    expect(regs).toEqual(expect.arrayContaining(['inbox', 'approvals', 'workload', 'pmo', 'procurement', 'gecol', 'invoices', 'warehouse', 'quality', 'issues', 'risks', 'contractors', 'car_dispatcher', 'finance_hub', 'assignment_hub', 'financial_advances'].map((k) => `nav-${k}`))); // central registers and hubs under PMO
     expect(regs).not.toContain('nav-dismantle');
     expect(regs).not.toContain('nav-site-master-dismantle'); // never under PMO
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('Change Control Log');

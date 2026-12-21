@@ -118,6 +118,80 @@ export class FleetService {
     return { items };
   }
 
+  /** GET /fleet/pmo-report?from=&to= : PMO-central fleet report - allocation by project, utilisation, overdue returns (12429). */
+  async pmoReport(auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
+    await this.access.requireRegions('car_dispatcher', 'view');
+    const from = oneParam(q, 'from');
+    const to = oneParam(q, 'to');
+    const errs: FieldError[] = [];
+    if (from && !day.safeParse(from).success) errs.push({ path: '/from', code: 'invalid', message: 'from is a date (YYYY-MM-DD).' });
+    if (to && !day.safeParse(to).success) errs.push({ path: '/to', code: 'invalid', message: 'to is a date (YYYY-MM-DD).' });
+    if (errs.length) throw problems.validation(errs);
+    return this.registers.call<unknown>(auth, Prisma.sql`
+      SELECT fleet_pmo_report(${from ?? null}::date, ${to ?? null}::date) AS r`);
+  }
+
+  /** GET /field-trips/assignment-hub : Assignment Hub inbox, counters, next owners and hub relations (12432). */
+  async pmoAssignmentHub(auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
+    const body = parse(z.object({
+      state: z.enum(['requested', 'drafting', 'ready', 'issued', 'uploaded', 'closed']).optional(),
+      limit: z.coerce.number().int().min(1).max(500).optional(),
+    }).strict(), q);
+    return this.registers.call<unknown>(auth, Prisma.sql`
+      SELECT pmo_assignment_hub(${body.state ?? null}::text, ${body.limit ?? null}::integer) AS r`);
+  }
+
+  /** GET /field-trips/assignment/{id} : the PMO assignment state, settings and eligible executors (12431). */
+  async pmoAssignment(auth: AuthContext, id: string): Promise<unknown> {
+    if (!z.string().uuid().safeParse(id).success)
+      throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
+    return this.registers.call<unknown>(auth, Prisma.sql`
+      SELECT pmo_assignment_json(${id}::uuid) || pmo_assignment_link_json(${id}::uuid) AS r`);
+  }
+
+  /** POST /field-trips/assignment/{id}/choose-executor : PMO chooses the executor from its agreed positions (12431). */
+  async pmoAssignmentChoose(auth: AuthContext, id: string, raw: unknown): Promise<unknown> {
+    if (!z.string().uuid().safeParse(id).success)
+      throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
+    const body = parse(z.object({ executor_user_id: z.string().uuid(), position_code: z.string().min(1).max(64) }).strict(), raw);
+    return this.registers.call<unknown>(auth, Prisma.sql`
+      SELECT pmo_assignment_choose_executor(${id}::uuid, ${body.executor_user_id}::uuid, ${body.position_code}::text) AS r`);
+  }
+
+  /** POST /field-trips/assignment/{id}/draft : the chosen executor drafts inside the system (12431). */
+  async pmoAssignmentDraft(auth: AuthContext, id: string, raw: unknown): Promise<unknown> {
+    if (!z.string().uuid().safeParse(id).success)
+      throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
+    const body = parse(z.object({ draft_text: z.string().min(1).max(10000) }).strict(), raw);
+    return this.registers.call<unknown>(auth, Prisma.sql`
+      SELECT pmo_assignment_save_draft(${id}::uuid, ${body.draft_text}::text) AS r`);
+  }
+
+  /** POST /field-trips/assignment/{id}/issue : PMO issues and uploads the assignment in the system (12431). Step-up. */
+  async pmoAssignmentIssue(auth: AuthContext, id: string): Promise<unknown> {
+    if (!z.string().uuid().safeParse(id).success)
+      throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
+    await this.stepUp.require(auth);
+    return this.registers.call<unknown>(auth, Prisma.sql`SELECT pmo_assignment_issue(${id}::uuid) AS r`);
+  }
+
+  /** POST /field-trips/assignment/{id}/close : PMO closes the request after issue and the uploaded copy (12431). Step-up. */
+  async pmoAssignmentClose(auth: AuthContext, id: string): Promise<unknown> {
+    if (!z.string().uuid().safeParse(id).success)
+      throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
+    await this.stepUp.require(auth);
+    return this.registers.call<unknown>(auth, Prisma.sql`SELECT pmo_assignment_close(${id}::uuid) AS r`);
+  }
+
+  /** POST /field-trips/assignment-link/{request_id} : PMO links the unified assignment
+   * request to the one Assignment Hub record, idempotently (12528). Step-up. */
+  async pmoAssignmentLink(auth: AuthContext, requestId: string): Promise<unknown> {
+    if (!z.string().uuid().safeParse(requestId).success)
+      throw problems.validation([{ path: '/request_id', code: 'invalid', message: 'request_id is a uuid.' }]);
+    await this.stepUp.require(auth);
+    return this.registers.call<unknown>(auth, Prisma.sql`SELECT pmo_assignment_link_door(${requestId}::uuid) AS r`);
+  }
+
   /** GET /registers/procurement/records/{id}/readiness : the derived readiness of the assignment, with the bookings and advances it waits for. */
   async readiness(auth: AuthContext, id: string): Promise<unknown> {
     const rec = await this.registers.get(auth, 'procurement', id);

@@ -107,7 +107,14 @@ const EXACT: Record<string, string> = {
   "A Permit to Work is": "t_a_permit_to_work_is",
   "Your Permit to Work was extended": "t_your_permit_to_work_was_extended",
   "A Permit to Work was extended": "t_a_permit_to_work_was_extended",
-  "Stop work on a Permit to Work": "t_stop_work_on_a_permit_to_work"
+  "Stop work on a Permit to Work": "t_stop_work_on_a_permit_to_work",
+  "PMO chose you to draft the assignment in the system": "t_pmo_chose_you_to_draft_the_assignment",
+  "PMO issued, stamped and uploaded your assignment in the system: open it; the printed letter is a copy only": "t_pmo_issued_your_assignment_in_the_system",
+  "PMO issued, stamped and uploaded the assignment in the system": "t_pmo_issued_the_assignment_in_the_system",
+  "A PMO assignment request arrived in the Assignment Hub inbox": "t_pmo_assignment_request_arrived_in_hub",
+  "PMO assignment returned to the site plan executed and closed": "t_pmo_assignment_returned_to_plan_closed",
+  "PMO issued, stamped and uploaded the assignment; it returned to the site plan executed and closed": "t_pmo_assignment_issued_returned_to_plan_closed",
+  "Vehicle, advance and assignment are complete in the system: continue the site plan": "t_vehicle_advance_assignment_complete_continue_plan"
 };
 
 const PATTERNS: [RegExp, string][] = [

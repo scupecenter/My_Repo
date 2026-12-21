@@ -9,6 +9,11 @@ const mutate = vi.fn();
 vi.mock('@/api/fleet', () => ({
   useRequestTrip: () => ({ mutate, isPending: false, isError: false }),
   useTripOpen: () => ({ data: [] }),
+  usePmoAssignment: () => ({ data: undefined }),
+  usePmoAssignmentChoose: () => ({ mutate: vi.fn(), isPending: false }),
+  usePmoAssignmentDraft: () => ({ mutate: vi.fn(), isPending: false }),
+  usePmoAssignmentIssue: () => ({ mutate: vi.fn(), isPending: false }),
+  usePmoAssignmentClose: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock('@/api/dailyPlan', () => ({
   usePmoRequests: () => ({ data: [] }),

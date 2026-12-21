@@ -22998,6 +22998,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fleet/pmo-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PMO-central fleet report by project (12429)
+         * @description Allocation by project, utilisation and overdue returns of the PMO-owned central fleet. `x-db-path`: `fleet_pmo_report(date,date)`.
+         */
+        get: operations["getFleetPmoReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/assignment-hub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assignment Hub inbox, counters, next owners and hub relations (12432)
+         * @description PMO operational unit beside Financial/Car hubs; dashboard display-only, cards open this hub.
+         */
+        get: operations["getPmoAssignmentHub"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/assignment/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO assignment state, settings and eligible executors (12431)
+         * @description The assignment lives in the system on the Site Requests record (request_kind assignment_letter): PMO chooses the
+         *     executor from its agreed positions (settings `pmo.assignment.settings`), the chosen executor drafts in the system,
+         *     PMO issues/uploads the assignment in the system and closes the request. The printed letter is a copy only.
+         *     Read by the agreed PMO issuer/executor positions, the record's own people, or a permits_hse viewer of its
+         *     region only (403 otherwise; no project leakage). `x-db-path`: `pmo_assignment_json(uuid)`.
+         */
+        get: operations["getPmoAssignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/assignment/{record_id}/choose-executor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PMO chooses the assignment executor from its agreed positions (12431)
+         * @description Issuer positions only (settings); the executor must hold an agreed executor position. `x-db-path`: `pmo_assignment_choose_executor(uuid,uuid,text)`.
+         */
+        post: operations["choosePmoAssignmentExecutor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/assignment/{record_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The chosen executor drafts the assignment in the system (12431)
+         * @description Only the executor PMO chose. `x-db-path`: `pmo_assignment_save_draft(uuid,text)`.
+         */
+        post: operations["savePmoAssignmentDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/assignment/{record_id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PMO issues and uploads the assignment in the system (12431)
+         * @description Issuer positions only, step-up; the printed letter is a copy only. `x-db-path`: `pmo_assignment_issue(uuid)`.
+         */
+        post: operations["issuePmoAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/assignment/{record_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PMO closes the assignment request (12431)
+         * @description Issuer positions only, step-up; after issue and, when the settings require it, the uploaded signed copy. `x-db-path`: `pmo_assignment_close(uuid)`.
+         */
+        post: operations["closePmoAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-trips/assignment-link/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PMO links the unified assignment request to the one Assignment Hub record (12528)
+         * @description Issuer positions only, step-up, idempotent: one unified assignment request, one assignment_letter record carrying pmo_request_id and project_id; the hub act closes the request, reflects on the plan and notifies the plan engineer. `x-db-path`: `pmo_assignment_link_door(uuid)`.
+         */
+        post: operations["linkPmoAssignmentRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/procurement/records/{record_id}/readiness": {
         parameters: {
             query?: never;
@@ -117626,6 +117790,216 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFleetPmoReport: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PMO fleet report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoAssignmentHub: {
+        parameters: {
+            query?: {
+                state?: "requested" | "drafting" | "ready" | "issued" | "uploaded" | "closed";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignment Hub answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The assignment state with settings and eligible executors. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    choosePmoAssignmentExecutor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    executor_user_id: string;
+                    position_code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The assignment, now drafting with the chosen executor. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    savePmoAssignmentDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    draft_text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The assignment, now ready for PMO to issue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    issuePmoAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The issued assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    closePmoAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The closed assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    linkPmoAssignmentRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link, with the assignment when linked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
