@@ -103,6 +103,11 @@ def warm(name):
     os.makedirs(os.path.dirname(tar), exist_ok=True)
     pull(im["ref"])
     verify(im, im["ref"], require_repo_digest=True)
+    # A pull by digest creates no repository:tag reference, so saving by
+    # tag failed with "reference does not exist" on main (2026-12-21,
+    # audit item 7). Tag the verified digest first; the tar then restores
+    # the repository:tag reference ensure() verifies after docker load.
+    run("docker", "tag", im["ref"], f"{im['repository']}:{im['tag']}")
     run("docker", "save", "-o", tar, f"{im['repository']}:{im['tag']}")
     print(f"tool image {name}: saved {tar} ({os.path.getsize(tar)} bytes)")
 
