@@ -281,7 +281,7 @@ export class AiService {
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<AiState> {
-    // A stored/older governance object missing the newer fields reads the off-by-default defaults;
+    // A stored/older governance object missing the newer fields reads the default-on defaults (ARCH46-32);
     // an unknown section or field is still refused, never silently dropped.
     let input = raw;
     if (raw && typeof raw === "object" && (raw as { governance?: unknown }).governance) {
@@ -479,7 +479,7 @@ export class AiService {
     }
   }
 
-  /** The governance settings in force (9937), read on every call; all off by default. */
+  /** The governance settings in force (9937), read on every call; on by default (ARCH46-32), an admin can switch a section off. */
   async governanceSettings(): Promise<AiGovernance> {
     const cfg = await this.one<{ governance?: unknown }>(Prisma.sql`SELECT ai_cfg() AS r`);
     return normalizeGovernance(cfg.governance);

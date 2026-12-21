@@ -4,8 +4,11 @@ import { wrapContent, type ContentSource } from "./ai-tool-governance.rules";
 /**
  * AI evaluation / governance (ai.config.governance, migration 9937): the genuinely new layer over the
  * existing foundation (local/paid providers, sealed keys, egress lock, DLP redaction and the ai_calls
- * audit already exist and are not duplicated here). Every switch is OFF by default; while a switch is
- * off the behaviour is exactly today's. Pure helpers: the service supplies configuration and rows.
+ * audit already exist and are not duplicated here). ARCH46-32: governance is ON by default in
+ * Settings > AI (evaluation, registry, versioning, analytics, feedback, observability, knowledge,
+ * routing, capability enforcement with human approval, automation in simulate mode); an admin can
+ * turn any section off there, and the same governance, model registry and cost cap govern the AI,
+ * Ask and Connect doors alike, so no door is weaker than another. Pure helpers: the service supplies configuration and rows.
  *
  * The five additions (Master 8403-8407): (1) evaluation gate over versioned golden sets with a
  * borderline human-review queue and an activation block on model/prompt/provider change;
@@ -42,7 +45,7 @@ interface AiRoutingRule {
   max_cost_per_1k: number; max_latency_ms: number;
 }
 
-/** The AI capability families (AI-04..AI-13): one switch each, all off by default. A capability
+/** The AI capability families (AI-04..AI-13): one switch each, on by default with human approval (ARCH46-32). A capability
  * never deletes, never publishes and never approves money on its own -- those three are not
  * settings an admin can switch on, validateGovernance refuses them outright. */
 const AI_CAPABILITIES = ["qc", "automation", "operations_manager", "contracts", "meetings",
@@ -53,7 +56,7 @@ interface AiCapabilitySwitch {
   allow_auto_publish: boolean; allow_delete: boolean; allow_financial_approval: boolean;
 }
 type AiCapabilityMap = Record<AiCapability, AiCapabilitySwitch>;
-const capOff = (): AiCapabilitySwitch => ({ enabled: false, approval: "human",
+const capOff = (): AiCapabilitySwitch => ({ enabled: true, approval: "human",
   allow_auto_publish: false, allow_delete: false, allow_financial_approval: false });
 
 export interface AiGovernance {
@@ -92,19 +95,19 @@ export interface AiGovernance {
 }
 
 export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
-  evaluation: { enabled: false, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: false, borderline_margin: 0.1, require_human_review: false, golden_sets: [] },
-  registry: { enabled: false, require_approved: false, approved_models: [], blocked_models: [], entries: [] },
-  versioning: { enabled: false, prompt_version: "v1", agent_version: "v1", prompt_versions: [] },
-  analytics: { enabled: false, group_by: "feature", alert_error_rate: 0, alert_daily_cost: 0, alert_latency_p95_ms: 0, alert_min_calls: 1 },
-  feedback: { enabled: false, require_reason_for_negative: true, min_rating_count: 1, allow_correction: true, feed_eval: true, retention_days: 365 },
-  observability: { enabled: false, sample_rate: 1, include_prompt_hash: false },
-  knowledge: { enabled: false, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: false, require_approved_source: false, block_stale: false, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
-  routing: { enabled: false, strategy: "configured", fallback_chain: [], max_attempts: 2, sensitive_local_only: true, rules: [] },
-  capabilities: { enabled: false, enforced: false, switches: Object.fromEntries(AI_CAPABILITIES.map((c) => [c, capOff()])) as AiCapabilityMap },
-  automation: { enabled: false, mode: "simulate", max_actions_per_hour: 20, require_approval_high_impact: true, idempotency_required: true },
+  evaluation: { enabled: true, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: true, borderline_margin: 0.1, require_human_review: true, golden_sets: [] },
+  registry: { enabled: true, require_approved: false, approved_models: [], blocked_models: [], entries: [] },
+  versioning: { enabled: true, prompt_version: "v1", agent_version: "v1", prompt_versions: [] },
+  analytics: { enabled: true, group_by: "feature", alert_error_rate: 0, alert_daily_cost: 0, alert_latency_p95_ms: 0, alert_min_calls: 1 },
+  feedback: { enabled: true, require_reason_for_negative: true, min_rating_count: 1, allow_correction: true, feed_eval: true, retention_days: 365 },
+  observability: { enabled: true, sample_rate: 1, include_prompt_hash: false },
+  knowledge: { enabled: true, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: true, require_approved_source: false, block_stale: true, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
+  routing: { enabled: true, strategy: "configured", fallback_chain: ["local", "external"], max_attempts: 2, sensitive_local_only: true, rules: [] },
+  capabilities: { enabled: true, enforced: true, switches: Object.fromEntries(AI_CAPABILITIES.map((c) => [c, capOff()])) as AiCapabilityMap },
+  automation: { enabled: true, mode: "simulate", max_actions_per_hour: 20, require_approval_high_impact: true, idempotency_required: true },
 };
 
-/** Deep-merge a stored (possibly partial / absent) governance object over the off-by-default defaults. */
+/** Deep-merge a stored (possibly partial / absent) governance object over the default-on defaults (ARCH46-32). A section an admin explicitly saved keeps its saved value. */
 export function normalizeGovernance(raw: unknown): AiGovernance {
   const g = (raw && typeof raw === "object" ? raw : {}) as Record<string, Record<string, unknown> | undefined>;
   const pick = <T extends object>(key: keyof AiGovernance): T => ({ ...AI_GOVERNANCE_DEFAULTS[key], ...(g[key] ?? {}) }) as T;
