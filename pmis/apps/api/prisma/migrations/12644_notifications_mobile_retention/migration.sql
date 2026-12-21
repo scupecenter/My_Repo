@@ -40,3 +40,23 @@ BEGIN
     jsonb_build_object('archived',arch,'purged',purged),'ARCH46-44 retention tick');
   RETURN jsonb_build_object('enabled',true,'archived',arch,'purged',purged);
 END $$;
+
+-- Wiring (ARCH46-44): the one scheduler loop calls notifications_retention_tick() once a day
+-- (jobs.service.ts daily job, registry code notifications_retention, switched in Settings like
+-- every tick). The registry row is seeded ON; setting notifications.retention.enabled is the
+-- second switch, read by the door itself.
+INSERT INTO job_registry (code, label_en, label_ar, cadence) VALUES
+  ('notifications_retention', 'Notifications retention (archive and purge)', 'الاحتفاظ بالإشعارات (أرشفة وحذف)', 'daily')
+ON CONFLICT (code) DO NOTHING;
+
+COMMENT ON FUNCTION public.notifications_retention_tick() IS '12644 (ARCH46-44): unified notifications/mobile retention. Called once a day by the one scheduler loop (registry code notifications_retention); setting notifications.retention governs archive/purge days, unread protection and legal holds.';
+
+ALTER FUNCTION public.notifications_retention_tick() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.notifications_retention_tick() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.notifications_retention_tick() TO pmis_definer;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.notifications_retention_tick() TO pmis_app;
+  END IF;
+END $$;
