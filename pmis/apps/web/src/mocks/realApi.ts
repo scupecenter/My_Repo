@@ -31,6 +31,17 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/steering-committee/submissions/:id/connect-meeting/minutes-capture'],
   ['post', '/steering-committee/submissions/:id/effects/retry'],
   ['post', '/steering-committee/tick'],
+  // Committee policy link report + multi-project layer (migration 10602, #3980 over #4050).
+  ['get', '/reports/committee-policy'],
+  ['patch', '/reports/committee-policy/:key'],
+  ['get', '/projects/:projectId/register-links'],
+  ['post', '/projects/:projectId/register-links'],
+  ['delete', '/projects/:projectId/register-links/:linkId'],
+  ['get', '/registers/:key/records/:id/projects'],
+  ['get', '/settings/committee-policy-links'],
+  ['put', '/settings/committee-policy-links'],
+  ['get', '/settings/project-register-links'],
+  ['put', '/settings/project-register-links'],
   ['get', '/settings/engines-hub/surface'], // ENG-27 engines hub (12085)
   ['get', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
   ['put', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
