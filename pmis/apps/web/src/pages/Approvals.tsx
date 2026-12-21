@@ -127,10 +127,6 @@ export function Approvals() {
                 {t(`approvals.tab_${k}`)}
               </button>
             ))}
-            {/* U-02 step 1: the requests of every other kind that wait for you (read only list; each is decided on its own screen) */}
-            <Link to="/approvals/requests" data-testid="approvals-tab-requests" className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-mute">
-              {t('approvals.tab_requests')}{requestsTotal > 0 ? <b className="tnum text-waitInk">{requestsTotal}</b> : null}
-            </Link>
           </div>
           {/* U-02 step 1: the requests of every other kind that wait for you (read only list; each is decided on its own screen).
               A navigation link, not a tab, so it sits beside the tablist, not inside it. */}

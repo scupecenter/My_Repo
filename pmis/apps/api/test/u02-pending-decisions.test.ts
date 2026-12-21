@@ -74,6 +74,9 @@ describe('pending_decisions_work (4530)', () => {
     const site = await makeSite(db, reg, { prefix: 'PDW' });
     const waiting = await makeTask(db, site, 'A1', 'in_review');
     const entry = await makeTask(db, await makeSite(db, reg, { prefix: 'PDE' }), 'A1', 'entry');
+    // A1 runs 2 live levels, so an unfrozen level-2 task is at approve, not review; freeze the
+    // 3-level path the fixture declares so level 2 is the review level under test.
+    await db.query('UPDATE task_instances SET path_frozen_at = now() WHERE id = ANY($1)', [[waiting, entry]]);
     const mine = (await asTx(reviewer.id)).filter((r) => r.kind === 'task_approval');
     expect(mine.map((r) => r.ref)).toContain(waiting);
     expect(mine.map((r) => r.ref)).not.toContain(entry);
@@ -97,7 +100,7 @@ describe('pending_decisions_work (4530)', () => {
     await db.query('BEGIN');
     await setCell(db, 'A1', reg, 'review', { user: [a.id, b.id] });
     const id = await makeTask(db, await makeSite(db, reg, { prefix: 'PDC' }), 'A1', 'in_review');
-    await db.query('UPDATE task_instances SET ball_in_court_user_id = $1 WHERE id = $2', [a.id, id]);
+    await db.query('UPDATE task_instances SET ball_in_court_user_id = $1, path_frozen_at = now() WHERE id = $2', [a.id, id]);
     expect((await asTx(a.id)).map((r) => r.ref)).toContain(id);
     expect((await asTx(b.id)).map((r) => r.ref)).not.toContain(id);
     await db.query('ROLLBACK');
@@ -113,8 +116,8 @@ describe('pending_decisions_work (4530)', () => {
     await regCell(db, 'permits_hse', reg, 'review', { user: [reviewer.id] });
     const site = await makeSite(db, reg, { prefix: 'PDR' });
     const rec = async (state: string, level: number, current: boolean): Promise<string> => (await db.query(
-      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, current_level, level_opened_at, level_round)
-       VALUES (gen_random_uuid(), 1, 'permits_hse', $1, $2, $3, $4, '{}'::jsonb, $5, now(), 1) RETURNING id`, [site.id, reg, state, current, level])).rows[0].id as string;
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, current_level, levels_required, path_frozen_at, level_opened_at, level_round)
+       VALUES (gen_random_uuid(), 1, 'permits_hse', $1, $2, $3, $4, '{}'::jsonb, $5, 3, now(), now(), 1) RETURNING id`, [site.id, reg, state, current, level])).rows[0].id as string;
     const waiting = await rec('in_review', 2, true);
     const entry = await rec('entry', 1, true);
     const old = await rec('in_review', 2, false);
