@@ -151,6 +151,7 @@ export function FormTemplates() {
       {!q.data.length ? <EmptyState testid="ft-empty" title={t('ft.none')} /> : (
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[880px] text-sm" data-testid="ft-table">
+            <caption className="sr-only">{t('ft.title')}</caption>
             <thead className="bg-card2 text-mute"><tr>{['col_code', 'col_name', 'col_version', 'col_doc', 'col_trigger', 'col_numbering', 'col_updated'].map((c) => <th key={c} className="p-2 text-start">{t(`lib.${c}`)}</th>)}<th className="p-2" /></tr></thead>
             <tbody>
               {q.data.map((x) => (

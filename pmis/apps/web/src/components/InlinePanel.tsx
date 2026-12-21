@@ -41,8 +41,8 @@ export function InlinePanel({ onClose, title, testid, children, onSubmit, submit
       {withReason && (
         <div>
           <label htmlFor={`${testid}-reason`} className="text-sm font-semibold">{t('common.reason')}</label>
-          <textarea id={`${testid}-reason`} data-testid={`${testid}-reason`} className="input mt-1 min-h-16" value={reason} onChange={(e) => setReason(e.target.value)} onBlur={() => setTouched(true)} />
-          {touched && short && <p role="alert" data-testid={`${testid}-reason-error`} className="mt-1 text-sm text-lateInk">{t('common.reason_required')}</p>}
+          <textarea id={`${testid}-reason`} data-testid={`${testid}-reason`} className="input mt-1 min-h-16" value={reason} onChange={(e) => setReason(e.target.value)} onBlur={() => setTouched(true)} aria-required aria-invalid={(touched && short) || undefined} aria-describedby={touched && short ? `${testid}-reason-error` : undefined} />
+          {touched && short && <p role="alert" id={`${testid}-reason-error`} data-testid={`${testid}-reason-error`} className="mt-1 text-sm text-lateInk">{t('common.reason_required')}</p>}
         </div>
       )}
       {error && <p role="alert" data-testid={`${testid}-error`} className="text-lateInk">{error}</p>}

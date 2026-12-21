@@ -10,7 +10,7 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig, type CalendarOAuthClient } from '../config/config';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext } from '../common/context';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { WorkflowService } from '../workflow/workflow.service';
@@ -69,7 +69,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
   private busy = false;
 
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly workflow: WorkflowService,
     private readonly runs: JobRunsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -105,7 +105,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
 
   /** Whether the sync is on (an administrator's switch, off by default and off under the export lock) and its push and pull switches. Needs a signed-in actor or a worker user context. */
   private async publicState(): Promise<PublicState> {
-    const r = await this.db.tx.$queryRaw<{ j: PublicState }[]>(Prisma.sql`SELECT calendar_sync_public_state() AS j`);
+    const r = await this.door.queryRows<{ j: PublicState }[]>(Prisma.sql`SELECT calendar_sync_public_state() AS j`);
     return r[0]!.j;
   }
 
@@ -116,9 +116,8 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
   private async appCfg(provider: Provider): Promise<CalendarOAuthClient> {
     if (!(await this.publicState()).enabled) throw this.notConfigured(provider, 'it is turned off');
     // the encrypted secret is released to the internal (job) context only, never to a user session: read it in its own transaction without an actor
-    const stored = await this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, jobContext('calendar_sync'));
-      const r = await tx.$queryRaw<{ j: { client_id: string; client_secret_enc: string } | null }[]>(Prisma.sql`SELECT calendar_sync_app_get(${provider}::text) AS j`);
+    const stored = await this.door.ownTransaction((tx) => applyContext(tx, jobContext('calendar_sync')), async () => {
+      const r = await this.door.queryRows<{ j: { client_id: string; client_secret_enc: string } | null }[]>(Prisma.sql`SELECT calendar_sync_app_get(${provider}::text) AS j`);
       return r[0]?.j ?? null;
     }, { maxWait: 10_000, timeout: 30_000 });
     if (stored) {
@@ -146,7 +145,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
 
   /** GET /settings/calendar-sync (the database door checks admin.settings). */
   async adminState() {
-    const r = await this.db.tx.$queryRaw<{ j: AdminState }[]>(Prisma.sql`SELECT admin_calendar_sync_state() AS j`);
+    const r = await this.door.queryRows<{ j: AdminState }[]>(Prisma.sql`SELECT admin_calendar_sync_state() AS j`);
     return this.adminView(r[0]!.j);
   }
 
@@ -154,7 +153,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
   async adminSet(ifMatch: string | undefined, raw: unknown) {
     const version = parseIfMatch(ifMatch);
     const b = parse(putSchema, raw);
-    const r = await this.db.tx.$queryRaw<{ j: AdminState }[]>(Prisma.sql`
+    const r = await this.door.queryRows<{ j: AdminState }[]>(Prisma.sql`
       SELECT admin_set_calendar_sync(${b.enabled}::boolean, ${b.poll_minutes}::int, ${b.push}::boolean, ${b.pull}::boolean, ${b.pull_days}::int, ${b.reason}::text, ${version}::int) AS j`);
     return this.adminView(r[0]!.j);
   }
@@ -164,14 +163,14 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     const provider = parse(providerSchema, providerRaw);
     const b = parse(appSchema, raw);
     const enc = encryptSecret(this.key(), `app:${provider}`, Buffer.from(b.client_secret, 'utf8'));
-    const r = await this.db.tx.$queryRaw<{ j: AdminState }[]>(Prisma.sql`SELECT admin_set_calendar_sync_app(${provider}::text, ${b.client_id}::text, ${enc}::text, ${b.reason}::text) AS j`);
+    const r = await this.door.queryRows<{ j: AdminState }[]>(Prisma.sql`SELECT admin_set_calendar_sync_app(${provider}::text, ${b.client_id}::text, ${enc}::text, ${b.reason}::text) AS j`);
     return this.adminView(r[0]!.j);
   }
 
   /** GET /me/calendar-sync: the caller's connections (tokens never returned). */
   async list(auth: AuthContext): Promise<{ items: unknown[]; enabled: boolean; providers: { provider: Provider; configured: boolean }[] }> {
     void auth;
-    const r = await this.db.tx.$queryRaw<{ j: { items: unknown[] } }[]>(Prisma.sql`SELECT calendar_connections_json() AS j`);
+    const r = await this.door.queryRows<{ j: { items: unknown[] } }[]>(Prisma.sql`SELECT calendar_connections_json() AS j`);
     const st = await this.publicState();
     return {
       ...r[0]!.j,
@@ -206,7 +205,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     if (provider !== 'google' && provider !== 'outlook') throw problems.validation([{ path: '/provider', code: 'invalid', message: 'google or outlook.' }]);
     const client = await this.client(provider, provider === 'google' ? 'primary' : 'default');
     const s = newOAuthSecrets();
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT calendar_oauth_state_start(${s.stateHash}::text, ${s.bindingHash}::text, ${provider}::text)`);
+    await this.door.execute(Prisma.sql`SELECT calendar_oauth_state_start(${s.stateHash}::text, ${s.bindingHash}::text, ${provider}::text)`);
     res.cookie(CAL_STATE_COOKIE, s.binding, { ...this.cookieOpts(), maxAge: OAUTH_STATE_MINUTES * 60 * 1000 });
     const url = provider === 'google'
       ? (client as GoogleCalendarClient).authUrl(s.state)
@@ -225,9 +224,8 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     if (!OAUTH_SECRET_RE.test(state)) throw invalid;
     const stateHash = sha256Hex(state);
     const bindingHash = binding ? sha256Hex(binding) : null;
-    const taken = await this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, jobContext('calendar_sync'));
-      const r = await tx.$queryRaw<{ j: { user_id: string; provider: Provider } | null }[]>(Prisma.sql`SELECT calendar_oauth_state_take(${stateHash}::text, ${bindingHash}::text) AS j`);
+    const taken = await this.door.ownTransaction((tx) => applyContext(tx, jobContext('calendar_sync')), async () => {
+      const r = await this.door.queryRows<{ j: { user_id: string; provider: Provider } | null }[]>(Prisma.sql`SELECT calendar_oauth_state_take(${stateHash}::text, ${bindingHash}::text) AS j`);
       return r[0]?.j ?? null;
     }, { maxWait: 10_000, timeout: 30_000 });
     if (!taken) throw invalid;
@@ -235,28 +233,26 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     const provider = taken.provider;
     const calendarId = provider === 'google' ? 'primary' : 'default';
     // the callback runs without a session: read the client as the owner named by the stored state
-    const cfg = await this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, { ...jobContext('calendar_sync'), userId });
-      return this.db.runIn(tx, () => this.appCfg(provider));
+    const cfg = await this.door.ownTransaction((tx) => applyContext(tx, { ...jobContext('calendar_sync'), userId }), async () => {
+      return this.appCfg(provider);
     }, { maxWait: 10_000, timeout: 30_000 });
     const tokens = await this.clientFrom(provider, calendarId, cfg).exchangeCode(code);
     const expiresAt = new Date(Date.now() + tokens.expiresIn * 1000).toISOString();
     // the callback runs without a session: open the owner's context so the definer function sees the right actor
-    const saved = await this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, { ...jobContext('calendar_sync'), userId });
-      return this.db.runIn(tx, async () => {
+    const saved = await this.door.ownTransaction((tx) => applyContext(tx, { ...jobContext('calendar_sync'), userId }), async () => {
+      return (async () => {
         // a reconnect reuses the connection (and its links): a fresh id would break the unique (user, provider, calendar) key
-        const existing = await this.db.tx.$queryRaw<{ j: { items: { id: string; provider: string; calendar_id: string }[] } }[]>(
+        const existing = await this.door.queryRows<{ j: { items: { id: string; provider: string; calendar_id: string }[] } }[]>(
           Prisma.sql`SELECT calendar_connections_json() AS j`);
         const prior = (existing[0]?.j.items ?? []).find((c) => c.provider === provider && c.calendar_id === calendarId);
         const id = prior?.id ?? randomUUID();
         const enc = (t: string): string => (t ? encryptSecret(this.key(), id, Buffer.from(t, 'utf8')) : '');
-        const r = await this.db.tx.$queryRaw<{ j: { calendar_id: string; enabled: boolean } }[]>(Prisma.sql`SELECT calendar_connection_save(${JSON.stringify({
+        const r = await this.door.queryRows<{ j: { calendar_id: string; enabled: boolean } }[]>(Prisma.sql`SELECT calendar_connection_save(${JSON.stringify({
           id, provider, calendar_id: calendarId, display_name: calendarId, access_token_enc: enc(tokens.accessToken),
           refresh_token_enc: enc(tokens.refreshToken), token_expires_at: expiresAt, enabled: true,
         })}::jsonb) AS j`);
         return r[0]!.j;
-      });
+      })();
     }, { maxWait: 10_000, timeout: 30_000 });
     return { provider, calendar_id: saved.calendar_id, enabled: saved.enabled };
   }
@@ -265,7 +261,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
   async remove(auth: AuthContext, id: string): Promise<{ items: unknown[] }> {
     void auth;
     const u = parse(uuidSchema, id);
-    const r = await this.db.tx.$queryRaw<{ j: { items: unknown[] } }[]>(Prisma.sql`SELECT calendar_connection_delete(${u}::uuid) AS j`);
+    const r = await this.door.queryRows<{ j: { items: unknown[] } }[]>(Prisma.sql`SELECT calendar_connection_delete(${u}::uuid) AS j`);
     return r[0]!.j;
   }
 
@@ -291,25 +287,23 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
       if (!(await this.jobEnabled())) return out;
       const run = await this.runs.start('calendar_sync');
       try {
-        const enabled = await this.db.client.$transaction(async (tx) => {
-          await applyContext(tx, jobContext('calendar_sync'));
-          const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.calendar_sync')) AS ok`;
+        const enabled = await this.door.ownTransaction((tx) => applyContext(tx, jobContext('calendar_sync')), async () => {
+          const lock = await this.door.queryRows<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.calendar_sync')) AS ok`;
           if (!lock[0]?.ok) return [];
-          return (await tx.$queryRaw<{ j: { id: string; user_id: string }[] }[]>`SELECT calendar_due_connections() AS j`)[0]?.j ?? [];
+          return (await this.door.queryRows<{ j: { id: string; user_id: string }[] }[]>`SELECT calendar_due_connections() AS j`)[0]?.j ?? [];
         }, { maxWait: 10_000, timeout: 30_000 });
         for (const c of enabled) {
           out.connections++;
           try {
-            await this.db.client.$transaction(async (tx) => {
-              await applyContext(tx, { ...jobContext('calendar_sync'), userId: c.user_id });
-              await this.db.runIn(tx, async () => {
+            await this.door.ownTransaction((tx) => applyContext(tx, { ...jobContext('calendar_sync'), userId: c.user_id }), async () => {
+              await (async () => {
                 const st = await this.publicState();
                 if (!st.enabled) return;
                 const tokens = await this.tokens(c.id);
                 if (!tokens || !tokens.enabled) return;
                 const authCtx = { user: { id: c.user_id } } as unknown as AuthContext;
                 await this.syncConnection(tokens, authCtx, { push: st.push, pull: st.pull });
-              });
+              })();
             }, { maxWait: 10_000, timeout: 120_000 });
           } catch (e) {
             out.errors++;
@@ -329,7 +323,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
 
   private async jobEnabled(): Promise<boolean> {
     try {
-      const r = await this.db.client.$queryRaw<{ on: boolean }[]>`SELECT job_enabled(${'calendar_sync'}) AS "on"`;
+      const r = await this.door.queryRows<{ on: boolean }[]>`SELECT job_enabled(${'calendar_sync'}) AS "on"`;
       return r[0]?.on !== false;
     } catch {
       return true;
@@ -338,7 +332,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
 
   // ------------------------------------------------------------------ one connection
   private async tokens(id: string): Promise<ConnectionTokens | null> {
-    const r = await this.db.tx.$queryRaw<{ j: ConnectionTokens | null }[]>(Prisma.sql`SELECT calendar_connection_tokens(${id}::uuid) AS j`);
+    const r = await this.door.queryRows<{ j: ConnectionTokens | null }[]>(Prisma.sql`SELECT calendar_connection_tokens(${id}::uuid) AS j`);
     return r[0]?.j ?? null;
   }
 
@@ -349,28 +343,28 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
 
   private async saveTokens(conn: ConnectionTokens, access: string, refresh: string, expiresAt: string | null, syncToken: string | null): Promise<void> {
     const enc = (t: string): string => (t ? encryptSecret(this.key(), conn.id, Buffer.from(t, 'utf8')) : '');
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT calendar_connection_save(${JSON.stringify({
+    await this.door.queryRows(Prisma.sql`SELECT calendar_connection_save(${JSON.stringify({
       id: conn.id, provider: conn.provider, calendar_id: conn.calendar_id, access_token_enc: enc(access),
       refresh_token_enc: enc(refresh), token_expires_at: expiresAt, sync_token: syncToken, enabled: true,
     })}::jsonb)`);
   }
 
   private async mark(id: string, syncToken: string | null, error: string | null): Promise<void> {
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT calendar_connection_mark(${id}::uuid, ${syncToken}::text, ${error}::text)`).catch(() => undefined);
+    await this.door.execute(Prisma.sql`SELECT calendar_connection_mark(${id}::uuid, ${syncToken}::text, ${error}::text)`).catch(() => undefined);
   }
 
   private async loadTasks(userId: string): Promise<SyncTask[]> {
-    const r = await this.db.tx.$queryRaw<{ j: SyncTask[] }[]>(Prisma.sql`SELECT calendar_sync_tasks(${userId}::uuid) AS j`);
+    const r = await this.door.queryRows<{ j: SyncTask[] }[]>(Prisma.sql`SELECT calendar_sync_tasks(${userId}::uuid) AS j`);
     return r[0]?.j ?? [];
   }
 
   private async loadLinks(connectionId: string): Promise<SyncLink[]> {
-    const r = await this.db.tx.$queryRaw<{ j: SyncLink[] }[]>(Prisma.sql`SELECT calendar_links_json(${connectionId}::uuid) AS j`);
+    const r = await this.door.queryRows<{ j: SyncLink[] }[]>(Prisma.sql`SELECT calendar_links_json(${connectionId}::uuid) AS j`);
     return r[0]?.j ?? [];
   }
 
   private async upsertLink(conn: ConnectionTokens, task: SyncTask, externalId: string, externalUpdatedAt: string | null): Promise<void> {
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT calendar_link_upsert(${conn.id}::uuid, ${task.id}::uuid, ${externalId}::text,
+    await this.door.queryRows(Prisma.sql`SELECT calendar_link_upsert(${conn.id}::uuid, ${task.id}::uuid, ${externalId}::text,
       ${externalUpdatedAt}::timestamptz, ${task.updated_at}::timestamptz, NULL::text)`);
   }
 
@@ -396,7 +390,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
   async events(auth: AuthContext): Promise<{ items: { id: string; title: string; starts_on: string; ends_on: string; provider: Provider }[] }> {
     const st = await this.publicState();
     if (!st.enabled || !st.pull) return { items: [] };
-    const conns = (await this.db.tx.$queryRaw<{ j: { items: { id: string; enabled: boolean }[] } }[]>(Prisma.sql`SELECT calendar_connections_json() AS j`))[0]!.j.items;
+    const conns = (await this.door.queryRows<{ j: { items: { id: string; enabled: boolean }[] } }[]>(Prisma.sql`SELECT calendar_connections_json() AS j`))[0]!.j.items;
     const items: { id: string; title: string; starts_on: string; ends_on: string; provider: Provider }[] = [];
     for (const c of conns) {
       if (!c.enabled) continue;
@@ -463,7 +457,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
       for (const l of push.delete) {
         try {
           await client.deleteEvent(access, l.external_event_id);
-          await this.db.tx.$executeRaw(Prisma.sql`SELECT calendar_link_delete(${conn.id}::uuid, ${l.task_id}::uuid)`);
+          await this.door.execute(Prisma.sql`SELECT calendar_link_delete(${conn.id}::uuid, ${l.task_id}::uuid)`);
           out.pushed++;
         } catch (e) {
           errors.push(`push delete ${l.task_id}: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);

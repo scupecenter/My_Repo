@@ -7,7 +7,7 @@ import { SitePicker } from '@/components/RegisterFields';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria, fieldErrorId } from '@/lib/fields';
 
 type Line = FinanceBudgets['lines'][number] & { label?: string };
 
@@ -44,9 +44,9 @@ export function FinanceBudgets() {
             <span className="chip">{t(`fhub.budget_scope_${l.scope}`)}</span>
             <span className="min-w-0 flex-1 truncate text-sm">{nameOf(l)}</span>
             <input type="number" min={0} disabled={ro} aria-label={t('fbudget.planned')} className="input w-40" data-testid={`fb-planned-${l.scope}-${l.ref}`} value={l.planned}
-              onChange={(e) => setLines(cur.map((x, k) => (k === i ? { ...x, planned: Number(e.target.value) } : x)))} />
+              onChange={(e) => setLines(cur.map((x, k) => (k === i ? { ...x, planned: Number(e.target.value) } : x)))}  {...fieldAria(errs, `/budgets/lines/${i + 1}/ref`)}/>
             {!ro && <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`fb-remove-${l.scope}-${l.ref}`} onClick={() => setLines(cur.filter((_, k) => k !== i))}>{t('common.remove')}</button>}
-            {errs[`/budgets/lines/${i + 1}/ref`] && <p role="alert" className="w-full text-xs text-lateInk">{t(`fieldError.${errs[`/budgets/lines/${i + 1}/ref`]}`, { defaultValue: errs[`/budgets/lines/${i + 1}/ref`] })}</p>}
+            {errs[`/budgets/lines/${i + 1}/ref`] && <p role="alert" id={fieldErrorId(`/budgets/lines/${i + 1}/ref`)} className="w-full text-xs text-lateInk">{t(`fieldError.${errs[`/budgets/lines/${i + 1}/ref`]}`, { defaultValue: errs[`/budgets/lines/${i + 1}/ref`] })}</p>}
           </li>
         ))}
       </ul>

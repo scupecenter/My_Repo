@@ -1,7 +1,7 @@
-## 2026-12-02 (ENG-24): وحدة الإشعارات الموحدة — محرك كتابة واحد لكل إشعار داخل التطبيق (الهجرات 3030-3035، العقد 0.15.3030)
-**إضافة**
-- محرك واحد `notify_emit` / `notify_one` يكتب كل إشعار داخل التطبيق: فحص النوع وبوابة المستخدم والقوالب المكررة في مكان واحد. كل منتج (السجلات وسير العمل والجودة والتنبيهات والوسائط والصلاحيات والملخصات وأبواب الإدارة الستة والثلاثون) يفوّض إليه؛ لم يتغير أي نص أو شرط أو وجهة.
-- مفتاح محروس `notifications.module` متوقف افتراضياً؛ لا يغيّره إلا الباب `admin_set_notifications_module` (مسؤول النظام، سبب، تحقق إضافي، If-Match، تدقيق `notifications_module_update`). وطالما هو متوقف يعمل كل مسار إشعار كما كان تماماً.
-- عند التفعيل يفحص المحرك نوع الإشعار مقابل الفهرس: النوع المجهول يسجل خطأً في سجل النظام ويُسلَّم رغم ذلك (خطأ مطبعي في منتج لا يُسقط رسالة أبداً)، والمسؤولون المحذوفون لا يُبلَّغون.
-- أنماط إزالة التكرار في المحرك (بلا / بالعنوان / بنافذة زمنية / بالمهمة / بالوحدة) تطابق ما كان كل منتج يفعله بنفسه؛ شروط NOT EXISTS القائمة بقيت في استعلامات المنتجين كما هي.
-- واجهة برمجية: `GET /settings/notifications-module` و`PUT /settings/notifications-module`؛ الإعدادات > الإشعارات تعرض المفتاح أعلى الصفحة بالعربية والإنجليزية. لا جدول جديد ولا مفتاح صلاحيات جديد ولا توسيع منح.
+## 2026-12-02 (ENG-24): The unified notifications unit — one write engine for every in-app notification (migrations 3030-3035, contract 0.15.3030)
+**Added**
+- One engine `notify_emit` / `notify_one` writes every in-app notification: type checking, the user gate and repeated templates in one place. Every producer (registers, workflow, quality, alerts, media, permissions, digests and the thirty-six admin doors) delegates to it; no text, condition or destination changed.
+- A guarded switch `notifications.module`, off by default; only the door `admin_set_notifications_module` changes it (system admin, reason, extra verification, If-Match, audit `notifications_module_update`). While it is off, every notification path works exactly as before.
+- On activation the engine checks the notification type against the catalogue: an unknown type logs an error in the system log and is delivered anyway (a typo in a producer never drops a message), and deleted admins are not notified.
+- The engine's deduplication patterns (none / by title / by time window / by task / by unit) match what each producer used to do itself; the existing NOT EXISTS conditions stayed in the producers' queries as they were.
+- API: `GET /settings/notifications-module` and `PUT /settings/notifications-module`; Settings > Notifications shows the switch at the top of the page in Arabic and English. No new table, no new permission key and no grant widening.

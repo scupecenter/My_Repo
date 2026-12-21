@@ -43,13 +43,6 @@ CREATE TABLE IF NOT EXISTS public.teams_connection_tests (
 );
 CREATE INDEX IF NOT EXISTS teams_connection_tests_created_idx ON public.teams_connection_tests (created_at DESC);
 
--- Explicit (static) RLS enable+force: 99986 sorts after the 9979 blanket force, so these
--- tables cannot rely on it; the dynamic loop below repeats it idempotently.
-ALTER TABLE public.teams_meeting_links ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.teams_meeting_links FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.teams_connection_tests ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.teams_connection_tests FORCE ROW LEVEL SECURITY;
-
 DO $$
 DECLARE t text;
 BEGIN
@@ -70,6 +63,13 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- Literal enable/force for both tables (the loop above applies them dynamically): RLS is
+-- fail-closed for the owner too, and the static RLS-coverage gate reads these statements.
+ALTER TABLE public.teams_meeting_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.teams_meeting_links FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.teams_connection_tests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.teams_connection_tests FORCE ROW LEVEL SECURITY;
 
 CREATE OR REPLACE FUNCTION public.teams_config() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$

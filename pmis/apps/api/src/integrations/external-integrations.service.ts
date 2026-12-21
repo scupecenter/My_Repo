@@ -1,9 +1,11 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { createHash, createHmac, createSign, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createSign, hkdfSync, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
+import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
@@ -11,17 +13,20 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, type ResolvedWebhookUrl } from './outbound.service';
+import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
+
 import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
-const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'calendar'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'google_meet', 'slack', 'zoom', 'calendar'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
 const configSchema = z.object({
   base_url: httpsUrl.optional(),
+  test_path: z.string().trim().regex(/^\/[A-Za-z0-9/_?=&.-]{0,300}$/).optional(),
   provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
   project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
   system_name: z.string().trim().min(1).max(120).optional(),
@@ -36,14 +41,21 @@ const configSchema = z.object({
   outlook_user_id: z.string().trim().regex(/^[A-Za-z0-9._%+\-@]{1,320}$/).optional(), // Outlook app-only mailbox owner (UPN or GUID); /me is delegated-only
   workspace_name: z.string().trim().min(1).max(200).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
+  // Google Meet (99989): ids are data, client_secret/refresh_token live in the sealed envelope.
+  client_id: z.string().trim().min(1).max(300).optional(),
+  organizer_email: z.string().trim().email().max(320).optional(),
+  send_updates: z.enum(['all', 'externalOnly', 'none']).optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
+  ...adoptedConfigShape,
+  // Teams Graph (99986): tenant/organizer/team/channel ids are data, the client secret
+  // lives in the sealed secret envelope. Sovereign clouds are an enum, never a free URL (SSRF).
+  // notify_on overrides the adopted shape with the Teams meeting events added.
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'])).max(20).optional(),
+  graph_enabled: z.boolean().optional(),
+  tenant_id: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{2,99}$/).optional(),
   message_format: z.enum(['card', 'text']).optional(),
   // Teams Graph (99986): tenant/client/organizer/team/channel ids are data, the client secret
   // lives in the encrypted secret envelope. Sovereign clouds are an enum, never a free URL (SSRF).
-  graph_enabled: z.boolean().optional(),
-  tenant_id: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{2,99}$/).optional(),
-  client_id: z.string().trim().min(1).max(200).optional(), // Teams Graph GUID or Zoom client id; Teams GUID shape is checked per-kind on save
   organizer_upn: z.string().trim().email().max(320).optional(),
   team_id: z.string().trim().min(1).max(200).optional(),
   channel_id: z.string().trim().min(1).max(500).optional(),
@@ -202,6 +214,7 @@ export function teamsGraphMissing(config: Json, env: Json): string[] {
   const missing: string[] = [];
   if (config.graph_enabled !== true) missing.push('graph_enabled');
   if (typeof config.tenant_id !== 'string' || !config.tenant_id) missing.push('tenant_id');
+  if (typeof config.client_id !== 'string' || !/^[0-9a-fA-F-]{36}$/.test(config.client_id)) missing.push('client_id');
   if (typeof config.client_id !== 'string' || !config.client_id) missing.push('client_id');
   if (typeof config.organizer_upn !== 'string' || !config.organizer_upn) missing.push('organizer_upn');
   if (typeof env.client_secret !== 'string' || !env.client_secret) missing.push('client_secret');
@@ -228,6 +241,23 @@ const zoomMeetingBody = z.object({
 }).strict();
 
 const PUBLIC_LIMIT = 120;
+
+/**
+ * TEST2-09 (B09) key order for integration secrets: [active, ...read-only fallbacks]. The active
+ * key is the dedicated INTEGRATION_ENC_KEY when set, else an HKDF domain-separated derivation
+ * from TOTP_ENC_KEY — never the TOTP key itself. Fallbacks (derived, then the pre-fix TOTP key)
+ * exist only so rows written before this fix still read. Null when a configured key is malformed.
+ * NOTE: the HKDF label is a key-derivation constant; changing it would orphan stored secrets.
+ */
+export function integrationEncKeys(totpEncKey: string, integrationEncKey?: string): Buffer[] | null {
+  const totp = parseEncKey(totpEncKey);
+  if (!totp) return null;
+  const derived = Buffer.from(hkdfSync('sha256', totp, Buffer.alloc(0), 'pmis-external-integrations', 32));
+  if (!integrationEncKey) return [derived, totp];
+  const dedicated = parseEncKey(integrationEncKey);
+  if (!dedicated) return null;
+  return [dedicated, derived, totp];
+}
 
 /**
  * FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): SCIM provisioning, e-signature through a configured
@@ -282,6 +312,26 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
+  private encKeys(): Buffer[] {
+    const keys = integrationEncKeys(this.config.totpEncKey, this.config.integrationEncKey);
+    if (!keys) throw new ProblemException(500, 'internal_error', { detail: 'The integration secret key is not configured.' });
+    return keys;
+  }
+
+  /** The key new integration secrets encrypt under: INTEGRATION_ENC_KEY when set, else the derived key. */
+  /**
+   * Release publish transport (9991): pinned https only — the target was
+   * resolved once and every address validated public, redirects are never
+   * followed, so the sealed secret cannot be steered to a private/internal
+   * host by a second DNS answer (SSRF/DNS rebinding). Tests stub this seam.
+   */
+  private releaseTransport: (target: ResolvedWebhookUrl, secret: string, body: string) => Promise<number> =
+    (target, secret, body) => requestPinnedHttps(target, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
+      body,
+      timeoutMs: 10_000,
+    });
   /**
    * Automatic Zoom queue worker (job_registry code zoom_sync, seeded ON): after a System Admin
    * enables Zoom, queued Connect meetings and decision links are processed with no manual step.
@@ -335,9 +385,20 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   private encKey(): Buffer {
-    const k = parseEncKey(this.config.totpEncKey);
-    if (!k) throw new ProblemException(500, 'internal_error', { detail: 'The integration secret key is not configured.' });
-    return k;
+    return this.encKeys()[0]!;
+  }
+
+  /** Decrypt a stored integration secret through the active key, then the read-only fallbacks. */
+  private decryptStored(kind: ExtKind, enc: string): string {
+    let lastError: unknown = null;
+    for (const key of this.encKeys()) {
+      try {
+        return decryptSecret(key, `ext:${kind}`, enc).toString('utf8');
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error('unreadable integration secret');
   }
 
   private door(sql: Prisma.Sql): Promise<Json> {
@@ -401,7 +462,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let secret: string | null = null;
     if (typeof r.secret_enc === 'string' && r.secret_enc) {
       try {
-        secret = decryptSecret(this.encKey(), `ext:${kind}`, r.secret_enc).toString('utf8');
+        secret = makeVault(this.config.fileEnc, this.encKey()).decrypt(kind, r.secret_enc); // 9991 vault; legacy v1 readable
       } catch {
         throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
       }
@@ -449,21 +510,67 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
-    if (kind === 'teams' && b.config.graph_enabled) {
-      // Graph activation is data-only: every required field is named, nothing is guessed.
-      const env = b.secret ? this.secretEnvelope(b.secret) : {};
-      const missing = teamsGraphMissing(b.config as Json, env)
-        .filter((m) => m !== 'client_secret' || b.secret !== undefined);
-      if (missing.length) {
-        throw problems.validation(missing.map((m) => ({
-          path: m === 'client_secret' ? '/secret/client_secret' : `/config/${m}`,
-          code: 'invalid', message: `${m} is required to enable Teams Graph.`,
-        })));
+    // Teams {webhook_url, security_token, client_secret} and Google Meet
+    // {client_secret, refresh_token} secrets are envelopes in the one sealed slot
+    // (framework vault, 9991): a partial rotation from the screen (one password
+    // field filled) merges over the stored envelope, so rotating one field never
+    // wipes the others. Enabling/activating names every missing field.
+    let secretToStore = b.secret;
+    const envelopeFields = kind === 'teams'
+      ? (['webhook_url', 'security_token', 'client_secret'] as const)
+      : kind === 'google_meet' ? (['client_secret', 'refresh_token'] as const) : null;
+    const activating = kind === 'teams' ? b.config.graph_enabled === true : b.enabled;
+    if (envelopeFields && (b.secret || activating)) {
+      const existing = await this.setting(kind);
+      const existingEnv = existing.secret ? this.secretEnvelope(existing.secret) : {};
+      let env: Json = b.clear_secret && !b.secret ? {} : existingEnv;
+      if (b.secret) {
+        let incoming: Json;
+        try {
+          incoming = this.secretEnvelope(b.secret);
+        } catch {
+          throw problems.validation([{ path: '/secret', code: 'invalid', message: `The ${kind === 'teams' ? 'Teams' : 'Google Meet'} secret must be a JSON envelope.` }]);
+        }
+        // Only the known envelope fields may be carried or written: an unknown or
+        // prototype-polluting key in a submitted (or previously stored) envelope is
+        // dropped, never stored. A field absent from the submission keeps its stored
+        // value (partial rotation); a field submitted empty is cleared.
+        env = {};
+        for (const k of envelopeFields) {
+          const stored = existingEnv[k];
+          if (typeof stored === 'string' && stored) env[k] = stored;
+          if (k in incoming) {
+            const v = incoming[k];
+            if (typeof v === 'string' && v) env[k] = v;
+            else delete env[k];
+          }
+        }
+        secretToStore = JSON.stringify(env);
+      }
+      if (kind === 'teams' && b.config.graph_enabled) {
+        // Graph activation is data-only: every required field is named, nothing is
+        // guessed. The client secret must exist after this save (new, merged, or
+        // already stored and not being cleared).
+        const missing = teamsGraphMissing(b.config as Json, env);
+        if (missing.length) {
+          throw problems.validation(missing.map((m) => ({
+            path: m === 'client_secret' ? '/secret/client_secret' : `/config/${m}`,
+            code: 'invalid', message: `${m} is required to enable Teams Graph.`,
+          })));
+        }
+      }
+      if (kind === 'google_meet' && b.enabled) {
+        const missing = googleMeetMissing(b.config as Json, env);
+        if (missing.length) {
+          throw problems.validation(missing.map((m) => ({
+            path: m === 'client_secret' || m === 'refresh_token' ? `/secret/${m}` : `/config/${m}`,
+            code: 'invalid', message: `${m} is required to enable Google Meet.`,
+          })));
+        }
       }
     }
     // Calendar partial rotation: the card sends only the credential being replaced; merge it
     // over the sealed envelope so the other provider credential survives (clear_secret wipes all).
-    let secretToStore = b.secret;
     if (kind === 'calendar' && b.secret && !b.clear_secret) {
       secretToStore = await this.calendarMergedSecret(b.secret);
     }
@@ -476,7 +583,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         throw problems.validation([{ path: `/secret/${part}`, code: 'invalid', message: `${part} is required to enable Calendar sync; save it in its own field first.` }]);
       }
     }
-    const enc = secretToStore ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(secretToStore, 'utf8')) : null;
+    const enc = secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
   }
@@ -604,23 +711,25 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw new ProblemException(403, 'action_forbidden', { detail: 'E-signature is off. A System Admin enables it in Settings first.' });
     }
     const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/envelopes'}`;
-    const bad = await checkWebhookUrl(url);
+    // Pinned delivery (Strix 2026-12-18): resolve once, connect only to the validated
+    // addresses; a second DNS answer can never steer the secret-bearing request elsewhere.
+    const resolved = await resolveWebhookUrl(url);
     let externalId: string | null = null;
-    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
-    if (!error) {
+    let error: string | null = 'error' in resolved ? `provider URL refused: ${resolved.error}` : null;
+    if (!error && 'target' in resolved) {
       try {
-        const res = await this.pinnedFetch(url, {
+        const res = await requestPinnedHttpsBody(resolved.target, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
           body: JSON.stringify({
             subject: env.subject, document_ref: env.document_ref, signers: env.signers,
             record_register: env.record_register, record_id: env.record_id,
           }),
-          signal: AbortSignal.timeout(10_000),
-          redirect: 'error',
+          timeoutMs: 10_000, maxResponseBytes: 1_000_000,
         });
-        const body = (await res.json().catch(() => ({}))) as Json;
-        if (!res.ok) error = `provider answered ${res.status}`;
+        let body: Json = {};
+        try { body = JSON.parse(res.body.toString('utf8')) as Json; } catch { body = {}; }
+        if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
         else externalId = typeof body.id === 'string' ? body.id : typeof body.envelope_id === 'string' ? body.envelope_id : null;
         if (!error && !externalId) error = 'provider returned no envelope id';
       } catch {
@@ -666,11 +775,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       error = 'integration is not fully configured';
     } else {
       const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
-      const bad = await checkWebhookUrl(url);
-      if (bad) error = `provider URL refused: ${bad}`;
+      const resolved = await resolveWebhookUrl(url);
+      if ('error' in resolved) error = `provider URL refused: ${resolved.error}`;
       else {
         try {
-          const res = await this.pinnedFetch(url, {
+          const res = await requestPinnedHttpsBody(resolved.target, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
             body: JSON.stringify({
@@ -678,10 +787,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
               external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
               ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
             }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
+            timeoutMs: 10_000, maxResponseBytes: 1_000_000,
           });
-          if (!res.ok) error = `provider answered ${res.status}`;
+          if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
         } catch {
           error = 'provider request failed';
         }
@@ -920,6 +1028,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const b = parse(reasonBody, raw);
     const s = await this.setting('teams');
     const env = s.secret ? this.secretEnvelope(s.secret) : {};
+    // The test runs before activation (kind saved but not yet enabled) and after it alike:
+    // completeness is about the Graph data, never about the enable toggle, so an admin can
+    // prove the tenant/app/organizer/channel before anything goes live.
+    const missing = teamsGraphMissing(s.config, env);
+    const checks: Json[] = [
+      { name: 'settings_complete', ok: missing.length === 0, detail: missing.join(', ') || 'complete' },
+      { name: 'activation_state', ok: true, detail: s.enabled ? 'enabled' : 'not yet enabled (pre-activation test)' },
+    ];
     const missing = s.enabled ? teamsGraphMissing(s.config, env) : ['enabled', ...teamsGraphMissing(s.config, env)];
     const checks: Json[] = [{ name: 'settings_complete', ok: missing.length === 0, detail: missing.join(', ') || 'complete' }];
     if (missing.length === 0) {
@@ -1231,6 +1347,103 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
   }
 
+  // ---- Google Meet (migration 99989): real conference creation, admin-activated ----
+
+  private meetTokenCache: { token: string; until: number } | null = null;
+
+  private async googleMeetToken(config: Json, env: Json): Promise<string> {
+    if (this.meetTokenCache && this.meetTokenCache.until > Date.now()) return this.meetTokenCache.token;
+    const res = await this.pinnedFetch(GOOGLE_MEET_HOSTS.token, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: googleMeetTokenBody(config, env),
+    });
+    const body = (await res.json().catch(() => ({}))) as Json;
+    if (!res.ok || typeof body.access_token !== 'string' || !body.access_token) {
+      throw new ProblemException(502, 'service_unavailable', { detail: `Google Meet token request failed: provider answered ${res.status}.` });
+    }
+    const ttl = typeof body.expires_in === 'number' ? body.expires_in : 3600;
+    this.meetTokenCache = { token: body.access_token, until: Date.now() + Math.max(60, ttl - 60) * 1000 };
+    return body.access_token;
+  }
+
+  /** Connection test before/after activation; every result is recorded, pass or fail. */
+  async googleMeetTestConnection(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    const s = await this.setting('google_meet');
+    const env = s.secret ? this.secretEnvelope(s.secret) : {};
+    const missing = googleMeetMissing(s.config, env);
+    let ok = false; let detail: Json = { missing };
+    if (!missing.length) {
+      try {
+        const token = await this.googleMeetToken(s.config, env);
+        const cal = encodeURIComponent(String(s.config.calendar_id ?? 'primary'));
+        const res = await this.pinnedFetch(`${GOOGLE_MEET_HOSTS.calendar}/calendars/${cal}`,
+          { headers: { Authorization: `Bearer ${token}` } });
+        ok = res.ok;
+        detail = { missing, calendar_status: res.status };
+      } catch (e) {
+        detail = { missing, error: e instanceof Error ? e.message : 'provider request failed' };
+      }
+    }
+    await this.door(Prisma.sql`SELECT google_meet_connection_record(${JSON.stringify({ ok, detail })}::jsonb, ${b.reason}::text) AS r`);
+    return { ok, missing, enabled: s.enabled };
+  }
+
+  private async googleMeetCall(meetingId: string, raw: unknown, mode: 'create' | 'update' | 'cancel'): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    parse(z.string().uuid(), meetingId);
+    const s = await this.setting('google_meet');
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Google Meet is off. A System Admin enables it in Settings first.' });
+    }
+    const env = this.secretEnvelope(s.secret);
+    const begun = await this.door(Prisma.sql`SELECT google_meet_meeting_begin(${meetingId}::uuid, ${b.reason}::text) AS r`);
+    const link = (begun.link as Json) ?? {};
+    const meeting = (begun.meeting as Json) ?? {};
+    const participants = (begun.participants as Json[]) ?? [];
+    const mark = (payload: Json) => this.door(Prisma.sql`SELECT google_meet_meeting_mark(${meetingId}::uuid, ${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+    try {
+      const token = await this.googleMeetToken(s.config, env);
+      const send = googleMeetSendUpdates(s.config);
+      const eventId = typeof link.google_event_id === 'string' && link.google_event_id ? link.google_event_id : null;
+      if (mode === 'cancel') {
+        if (eventId) {
+          const res = await this.pinnedFetch(`${googleMeetCalendarPath(s.config, eventId)}?sendUpdates=${send}`,
+            { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+          if (!res.ok && res.status !== 404 && res.status !== 410) {
+            return mark({ status: 'failed', error: `provider answered ${res.status}` });
+          }
+        }
+        return mark({ status: 'cancelled' });
+      }
+      const event = buildGoogleMeetEvent(s.config, meeting, participants);
+      const isUpdate = mode === 'update' && eventId;
+      if (isUpdate) delete (event as Json).conferenceData;
+      const url = `${googleMeetCalendarPath(s.config, isUpdate ? eventId : undefined)}?conferenceDataVersion=1&sendUpdates=${send}`;
+      const res = await this.pinnedFetch(url, {
+        method: isUpdate ? 'PATCH' : 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(event),
+      });
+      const body = (await res.json().catch(() => ({}))) as Json;
+      if (!res.ok) return mark({ status: 'failed', error: `provider answered ${res.status}` });
+      const parsed = parseGoogleMeetEvent(body);
+      if (!parsed) return mark({ status: 'failed', error: 'provider returned no Meet conference' });
+      return mark({ status: 'created', google_event_id: parsed.event_id, meet_code: parsed.meet_code, join_url: parsed.join_url });
+    } catch (e) {
+      return mark({ status: 'failed', error: e instanceof Error ? e.message : 'provider request failed' });
+    }
+  }
+
+  async googleMeetMeetingCreate(meetingId: string, raw: unknown): Promise<Json> { return this.googleMeetCall(meetingId, raw, 'create'); }
+  async googleMeetMeetingUpdate(meetingId: string, raw: unknown): Promise<Json> { return this.googleMeetCall(meetingId, raw, 'update'); }
+  async googleMeetMeetingCancel(meetingId: string, raw: unknown): Promise<Json> { return this.googleMeetCall(meetingId, raw, 'cancel'); }
+
+  async googleMeetMeetingGet(meetingId: string): Promise<Json> {
+    parse(z.string().uuid(), meetingId);
+    return this.door(Prisma.sql`SELECT google_meet_meeting_get(${meetingId}::uuid) AS r`);
+  }
+
 
   // ---- Channel chat (migration 9986) ----
   private slackBlocks(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Json {
@@ -1421,7 +1634,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.doorJob(Prisma.sql`SELECT slack_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'slack_inbound');
   }
 
-  // ---- Zoom (migration 9987) ----
+  // ---- Zoom (migration 99994) ----
   // Off by default like every external kind: a System Admin enters auth_mode, account_id/client_id
   // (config) and the secret envelope {"client_secret", "webhook_secret_token"} (encrypted, never
   // returned), tests the connection, and flips the toggle. After that data entry it is
@@ -2323,6 +2536,66 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
 
   // ---- Release management (FT-43) ----
+  /**
+   * Release publishing (activation card 11): when the release integration is
+   * enabled, marking a release released actually publishes it to the
+   * admin-configured endpoint (base_url + push_path, default /releases) with
+   * the sealed secret as bearer, over the pinned transport the outbound
+   * webhooks use (resolve once, public addresses only, no redirects).
+   * Fail-closed: a provider refusal or failure keeps
+   * the release unreleased (nothing is saved), and neither the secret nor the
+   * provider body is echoed. Disabled means internal release management
+   * only, with no external call, and so does the enabled-by-default card
+   * before an admin enters an endpoint or a secret; a half-entered card
+   * (only one of base_url/secret) fails closed. When notify_on is set it must include
+   * release_published for the external publish to fire. Like e-signature and
+   * team chat in this service, the external publish is admin-operated: the
+   * setting read enforces the integration right in the database.
+   */
+  private async publishRelease(
+    b: { name: string; version_label: string; status: string; target_date?: string; notes: string },
+    id?: string,
+  ): Promise<void> {
+    if (b.status !== 'released') return;
+    const s = await this.setting('release');
+    if (!s.enabled) return;
+    const notifyOn = s.config.notify_on as string[] | undefined;
+    if (notifyOn && notifyOn.length > 0 && !notifyOn.includes('release_published')) return;
+    // Enabled by default with neither endpoint nor secret is the internal
+    // release register, not an armed external publish.
+    if (!s.secret && typeof s.config.base_url !== 'string') return;
+    if (!s.secret || typeof s.config.base_url !== 'string') {
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: 'Release publishing is on but not fully configured. A System Admin completes it in Settings first.',
+      });
+    }
+    const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/releases'}`;
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) {
+      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: `Release provider URL refused: ${resolved.error}` }]);
+    }
+    let status: number;
+    try {
+      status = await this.releaseTransport(resolved.target, s.secret, JSON.stringify({
+        event_type: 'release_published', id: id ?? null, name: b.name,
+        version_label: b.version_label, status: b.status,
+        target_date: b.target_date ?? null, notes: b.notes,
+        system_name: (s.config.system_name as string) ?? null,
+      }));
+    } catch {
+      throw problems.validation([{
+        path: '/status', code: 'invalid',
+        message: 'Release provider could not be reached; the release was not marked released.',
+      }]);
+    }
+    if (status < 200 || status >= 300) {
+      throw problems.validation([{
+        path: '/status', code: 'invalid',
+        message: `Release provider answered ${status}; the release was not marked released.`,
+      }]);
+    }
+  }
+
   async listReleases(): Promise<Json> {
     return this.door(Prisma.sql`SELECT releases_json() AS r`);
   }
@@ -2333,12 +2606,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   async createRelease(raw: unknown): Promise<Json> {
     const b = parse(releaseBody, raw);
+    await this.publishRelease(b);
     return this.door(Prisma.sql`SELECT release_save(${JSON.stringify(b)}::jsonb, ${b.reason}::text) AS r`);
   }
 
   async updateRelease(id: string, raw: unknown): Promise<Json> {
     parse(z.string().uuid(), id);
     const b = parse(releaseBody, raw);
+    await this.publishRelease(b, id);
     return this.door(Prisma.sql`SELECT release_save(${JSON.stringify({ ...b, id })}::jsonb, ${b.reason}::text) AS r`);
   }
 

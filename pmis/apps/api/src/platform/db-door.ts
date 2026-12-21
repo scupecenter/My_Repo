@@ -29,10 +29,16 @@ export async function runDbDoor<T>(
 ): Promise<T> {
   if (ownTransaction && !db.inRequestTx) {
     try {
-      return await db.client.$transaction(async (tx) => {
+      // In deferred mode (@ExternalCall) the statement still carries the
+      // caller's signed context; on a public endpoint there is none and the
+      // door runs context-free exactly as before.
+      const run = async (tx: Tx) => {
         const rows = await tx.$queryRaw<Record<string, T | null>[]>(sql);
         return rows[0]?.[column] ?? fallback;
-      });
+      };
+      return db.inDeferred
+        ? await db.inDeferredTx(run)
+        : await db.client.$transaction(run);
     } catch (e) {
       if (e instanceof ProblemException) throw e;
       const p = mapDbError(e);
@@ -244,6 +250,26 @@ export class DbDoorService extends DoorService {
   }
 
   /**
+   * The `AS j` door in its own transaction after a prepare step: public
+   * callback doors whose signed state is the proof, where the caller sets
+   * the job context in prepare before the statement runs.
+   */
+  async doorJInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T | null> {
+    try {
+      return await this.db.client.$transaction(async (tx) => {
+        await prepare(tx);
+        const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+        return rows[0]?.j ?? null;
+      });
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      throw p;
+    }
+  }
+
+  /**
    * A gate check that must commit its refusal record even though the caller
    * then refuses: prepare (the verified context) and the `AS j` check run in
    * their own short transaction, and when the check answers allowed=false the
@@ -268,5 +294,22 @@ export class DbDoorService extends DoorService {
       }
       return gate;
     });
+  }
+
+  /**
+   * One own transaction with a prepare step (the verified job/owner context)
+   * and the caller's work running with that transaction as the ambient
+   * client, so door statements inside `run` join it. For background workers
+   * and public callbacks that must not use the request transaction.
+   */
+  async ownTransaction<T>(
+    prepare: (tx: Tx) => Promise<void>,
+    run: () => Promise<T>,
+    opts?: { maxWait?: number; timeout?: number },
+  ): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx);
+      return this.db.runIn(tx, run);
+    }, opts);
   }
 }

@@ -25,23 +25,54 @@ interface SteeringMeeting {
     conflict_declared?: boolean }>;
   [key: string]: unknown;
 }
+interface InitiationLinkOption {
+  ref: string; title?: string; record_kind?: string; owner_id?: string;
+  decision?: string; area?: string; register_key?: string;
+  [key: string]: unknown;
+}
+export interface InitiationLinkOptions {
+  evidence?: InitiationLinkOption[]; gate_decisions?: InitiationLinkOption[];
+  quorum_policies?: InitiationLinkOption[]; business_case?: InitiationLinkOption[];
+  charter?: InitiationLinkOption[]; forecast_records?: InitiationLinkOption[];
+  default_quorum_policy_id?: string;
+  [key: string]: unknown;
+}
+export interface InitiationPolicy {
+  quorumPercent?: number; majorityRule?: string; meetingCadence?: string;
+  deputyMayVote?: boolean; vetoInterests?: string[]; tolerances?: unknown;
+  [key: string]: unknown;
+}
+interface SteeringVote {
+  id: string; kind: string; subject_ref: string; vote: string; voter_id: string;
+  [key: string]: unknown;
+}
+interface InitiationAiDraft { id: string; status: string; diff: unknown; [key: string]: unknown }
+interface ExceptionEscalation {
+  id: string; subject_ref: string; escalated_by: string; escalated_at: string;
+  tolerance?: {
+    level: string; metric: string; forecast: number; limit: number; matched_limit?: number;
+    commitmentAt: string; forecastRecordId: string;
+    escalation?: { byUserId?: string; at?: string; reason?: string };
+  };
+  [key: string]: unknown;
+}
 export interface InitiationPackage {
   id: string; project_id: string | null; code: string; status: string;
   payload: Record<string, unknown>; deficiencies: InitiationDeficiency[];
   fingerprint: string | null; version: number;
   assignments: Array<Record<string, unknown>>;
   steering_committee: { members?: SteeringMember[]; [key: string]: unknown } | null;
-  decisions: Array<Record<string, unknown>>; ai_drafts: Array<Record<string, unknown>>;
-  meetings?: SteeringMeeting[]; votes?: Array<Record<string, unknown>>;
-  exception_escalations?: Array<Record<string, unknown>>;
-  policy?: Record<string, unknown>; link_options?: Record<string, unknown>;
+  decisions: Array<Record<string, unknown>>; ai_drafts: InitiationAiDraft[];
+  meetings?: SteeringMeeting[]; votes?: SteeringVote[];
+  exception_escalations?: ExceptionEscalation[];
+  policy?: InitiationPolicy; link_options?: InitiationLinkOptions;
   validation?: Record<string, unknown>;
 }
 interface InitiationDashboard {
   packages?: InitiationPackage[];
   roles?: Array<{ code: string; label_en: string; label_ar: string }>;
   steering_formed?: number; decisions_due?: number;
-  settings?: Record<string, unknown> & { pmoMode?: string };
+  settings?: InitiationPolicy & { pmoMode?: string };
 }
 export function useInitiationDashboard() {
   return useQuery({ queryKey: ['plc22', 'initiation', 'dashboard'],

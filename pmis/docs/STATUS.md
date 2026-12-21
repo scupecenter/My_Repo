@@ -2,11 +2,11 @@
 
 Dated repository snapshot. Baseline: 7,401 master-list entries exported on 2026-12-09 at 14:24 EET. The table retains one separate repository-only entry and includes targeted corrections verified on 2026-12-10; it is not a fresh export or a live completion report.
 
-**Current snapshot (2026-12-13):** this status and plan summary is regenerated from the current Master facts. Master Decisions: 260. Master Review record: 224/24/0. Pull requests verified live against `main` `a549ef9ea609a58b52cf60a13b41dbb5b8210ed8`: 4040 total, 1254 merged, 2457 open and 329 closed unmerged (4040 = 1254 + 2457 + 329). These counts move as checking and merging continue; recount before use. The canonical Master record remains the source of truth for item ownership and status.
+**Current snapshot (2026-12-21):** Master decision 509 at this snapshot. The former agreed scope 118 is closed: 118 executed and 0 remaining, closed by merge with #4060. The current agreed scope is 54 (8 security items + 46 architecture-audit items): 54 executed and pushed in their carriers and 0 remaining by the coding/pushed criterion; executed and pushed is not merged and not operationally accepted, and checking, repair, merging and operational acceptance continue separately. The `pmis/` to `sham/` rename (#3497) is coded and pushed and merges absolutely last, rebuilt over the final `main` if `main` moves first. Pull requests verified live against `main` `a374c736fe9989570583dd366fdb255eef513d17` (latest merge #4070): 4082 total, 1426 merged, 2313 open and 343 closed unmerged (4082 = 1426 + 2313 + 343). These counts move as checking and merging continue; recount before use. The canonical Master record remains the source of truth for item ownership and status. The item table below remains the retained dated baseline described next; this snapshot line does not regenerate it.
 
 The item table below is the retained dated baseline: 7401 master-list entries exported on 2026-12-09 at 14:24 EET, with targeted corrections verified on 2026-12-10 and one separate repository-only entry. It is not a fresh export and not a live completion report; a row status is not current where its carrier state changed after the baseline. Regenerate the table from the canonical Master record before using it as a completion report, and do not hand-edit rows to imply a newer export.
 
-**Historical proof (2026-12-06, superseded as a current count):** 170 closed-unmerged pull requests were accounted 170/170 at that date — 20 in main, 64 carried by an open pull request, 84 partial resolved (24 artifact, 41 superseded, 19 substantive) and 2 rejected artifacts; unverified 0 and substantive missing 0. The current closed-unmerged total is 329 (above), so that proof does not describe the current set. Duplicate carriers #2306 and #3265 were both still open at the 2026-12-13 verification; merge only one of them, after exact-head checks and audit.
+**Historical proof (2026-12-06, superseded as a current count):** 170 closed-unmerged pull requests were accounted 170/170 at that date — 20 in main, 64 carried by an open pull request, 84 partial resolved (24 artifact, 41 superseded, 19 substantive) and 2 rejected artifacts; unverified 0 and substantive missing 0. The current closed-unmerged total is 343 (above), so that proof does not describe the current set. Duplicate carriers #2306 and #3265 were both still open at the 2026-12-21 verification; merge only one of them, after exact-head checks and audit.
 
 Lifecycle standard: Plan = future approved not started only; Ongoing/Execution = started with owner/carrier/status in the canonical Master record; Executed/Done = verified completion evidence in the Master record/history (for code: merged carrier on main + auditor CLEAN), removed from plan and ongoing; Issue Log = problems/defects only, closed when fixed/verified; HANDOVER/STATUS = current snapshot pointing to the canonical Master record with no duplicate item ownership; synchronized views/copies keep the same IDs/status. Preserve audit history/evidence in the canonical record.
 
@@ -1472,7 +1472,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | HOLD-FINAL-DOCS | Duplicate (see canonical row) |  |
 | HOLD-FINAL-TESTS | In progress |  |
 | HOLD-FORMAT-CONFLICT | In progress |  |
-| HOLD-FT38-GRANTS | ملغي |  |
+| HOLD-FT38-GRANTS | Cancelled |  |
 | HOLD-GRANT-TEMPLATE | Carried by open PR | #1188 open |
 | HOLD-MOBILE-APP | In progress |  |
 | HOLD-MULTI-PROJECT | Carried by open PR | #1938 open |
@@ -1490,7 +1490,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | HOLD-REC-4-8-RF-DESIGN-PER-SECTOR | In progress |  |
 | HOLD-REC-4-8-RISKS-AFFECTED-SITES | In progress |  |
 | HOLD-REC-4-8-RISKS-APPETITE | In progress |  |
-| HOLD-REC-4-8-STRUCTURAL | مستبدل |  |
+| HOLD-REC-4-8-STRUCTURAL | Superseded |  |
 | HOLD-SCRUB-REPO-APPROVAL-TEXT | Duplicate (see canonical row) |  |
 | HOLD-VISUAL-L3 | In progress |  |
 | HOLD-WIKI-TABLES-AHMED | Done |  |
@@ -1577,7 +1577,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | LOC-SEC-GRANTS | Done |  |
 | LOC-SEC-WH | Carried by open PR | #3613 open |
 | LOC-WEB-ASYNC-UTIL | Carried by open PR | #3566 open |
-| LOSS-1003 | مستبدل (auditor re-verification) |  |
+| LOSS-1003 | Superseded (auditor re-verification) |  |
 | LOSS-1112 | Carried by open PR | #1840 open |
 | LOSS-1120 | Done | #3359 open |
 | LOSS-1164 | Done |  |
@@ -1601,18 +1601,18 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | LOSS-2839 | Carried by open PR | #3767 open |
 | LOSS-2840 | Carried by open PR | #3767 open |
 | LOSS-2843 | Done |  |
-| LOSS-286 | مستبدل (auditor re-verification) |  |
-| LOSS-2884 | مستبدل (auditor re-verification) |  |
-| LOSS-2927 | مستبدل (auditor re-verification) |  |
+| LOSS-286 | Superseded (auditor re-verification) |  |
+| LOSS-2884 | Superseded (auditor re-verification) |  |
+| LOSS-2927 | Superseded (auditor re-verification) |  |
 | LOSS-2944 | In progress | #3115 open |
 | LOSS-2973 | Carried by open PR | #3004 open |
 | LOSS-2990 | Done |  |
-| LOSS-315 | مستبدل (auditor re-verification) |  |
+| LOSS-315 | Superseded (auditor re-verification) |  |
 | LOSS-3198 | Done |  |
 | LOSS-3258 | Carried by open PR | #2616 open |
-| LOSS-375 | مستبدل (auditor re-verification) |  |
+| LOSS-375 | Superseded (auditor re-verification) |  |
 | LOSS-484 | Carried by open PR | #2389 open |
-| LOSS-6 | ملغي, Ahmed 11:47 (not related to the... |  |
+| LOSS-6 | Cancelled, Ahmed 11:47 (not related to the... |  |
 | LOSS-834 | Carried by open PR | #1689 open |
 | LOSS-860 | Done |  |
 | LOSS-923 | Carried by open PR | #1692 open |
@@ -3126,7 +3126,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-1078 | Audit PASS - waiting merge |  |
 | PR-1080 | Duplicate (see canonical row) |  |
 | PR-1084 | Audit PASS - waiting merge |  |
-| PR-1085 | مستبدل |  |
+| PR-1085 | Superseded |  |
 | PR-1086 | Audit PASS - waiting merge |  |
 | PR-1087 | Audit PASS - waiting merge |  |
 | PR-1088 | Audit PASS - waiting merge |  |
@@ -3336,7 +3336,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-1516 | Audit PASS - waiting merge |  |
 | PR-1521 | Audit PASS - waiting merge |  |
 | PR-1522 | Carried by open PR | #1522 open |
-| PR-1523 | مستبدل |  |
+| PR-1523 | Superseded |  |
 | PR-1525 | Audit PASS - waiting merge |  |
 | PR-1527 | Carried by open PR | #1527 open |
 | PR-1529 | Carried by open PR | #1529 open |
@@ -3537,7 +3537,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-1873 | Audit PASS - waiting merge |  |
 | PR-1874 | Audit PASS - waiting merge |  |
 | PR-1875 | Audit PASS - waiting merge |  |
-| PR-1876 | مستبدل |  |
+| PR-1876 | Superseded |  |
 | PR-1877 | Audit PASS - waiting merge | #1877 open |
 | PR-1878 | Carried by open PR | #1878 open |
 | PR-1879 | Carried by open PR | #1879 open |
@@ -3656,7 +3656,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-2038 | Audit PASS - waiting merge |  |
 | PR-2039 | Carried by open PR | #2039 open |
 | PR-2040 | Audit PASS - waiting merge |  |
-| PR-2041 | مستبدل |  |
+| PR-2041 | Superseded |  |
 | PR-2042 | Audit PASS - waiting merge |  |
 | PR-2043 | Carried by open PR | #2043 open |
 | PR-2044 | Audit PASS - waiting merge |  |
@@ -3667,7 +3667,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-2049 | Audit PASS - waiting merge |  |
 | PR-2050 | Audit PASS - waiting merge |  |
 | PR-2051 | Carried by open PR | #2051 open |
-| PR-2053 | مستبدل |  |
+| PR-2053 | Superseded |  |
 | PR-2054 | Audit PASS - waiting merge |  |
 | PR-2055 | Duplicate (see canonical row) |  |
 | PR-2056 | Audit PASS - waiting merge |  |
@@ -3714,7 +3714,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-2104 | Audit PASS - waiting merge |  |
 | PR-2105 | Audit PASS - waiting merge |  |
 | PR-2106 | Audit PASS - waiting merge |  |
-| PR-2107 | مستبدل |  |
+| PR-2107 | Superseded |  |
 | PR-2108 | Carried by open PR | #2108 open |
 | PR-2109 | Audit PASS - waiting merge |  |
 | PR-2110 | Audit PASS - waiting merge |  |
@@ -4750,7 +4750,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-3072 | Audit PASS - waiting merge |  |
 | PR-3073 | Audit PASS - waiting merge |  |
 | PR-3074 | In progress |  |
-| PR-3075 | مستبدل |  |
+| PR-3075 | Superseded |  |
 | PR-3076 | Carried by open PR | #3076 open |
 | PR-3077 | Audit PASS - waiting merge |  |
 | PR-3078 | In progress |  |
@@ -4878,7 +4878,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-3190 | Audit PASS - waiting merge |  |
 | PR-3191 | Audit PASS - waiting merge |  |
 | PR-3192 | Audit PASS - waiting merge |  |
-| PR-3193 | مستبدل |  |
+| PR-3193 | Superseded |  |
 | PR-3194 | Carried by open PR | #3194 open |
 | PR-3195 | In progress |  |
 | PR-3196 | Audit PASS - waiting merge |  |
@@ -4943,9 +4943,9 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-3252 | Audit PASS - waiting merge |  |
 | PR-3253 | Audit PASS - waiting merge |  |
 | PR-3254 | Audit PASS - waiting merge |  |
-| PR-3255 | ملغي |  |
+| PR-3255 | Cancelled |  |
 | PR-3256 | Audit PASS - waiting merge |  |
-| PR-3257 | ملغي |  |
+| PR-3257 | Cancelled |  |
 | PR-3258 | Carried by open PR | #2616 open |
 | PR-3259 | Audit PASS - waiting merge |  |
 | PR-326 | Done |  |
@@ -4953,14 +4953,14 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-3261 | Audit PASS - waiting merge |  |
 | PR-3262 | Carried by open PR | #3262 #2863 open |
 | PR-3263 | Audit PASS - waiting merge |  |
-| PR-3264 | مستبدل |  |
+| PR-3264 | Superseded |  |
 | PR-3265 | Audit PASS - waiting merge |  |
 | PR-3266 | Audit PASS - waiting merge |  |
 | PR-3267 | Carried by open PR | #3267 #2869 open |
 | PR-3268 | Audit PASS - waiting merge |  |
 | PR-3269 | In progress |  |
 | PR-327 | Done |  |
-| PR-3270 | مستبدل |  |
+| PR-3270 | Superseded |  |
 | PR-3271 | In progress |  |
 | PR-3272 | In progress |  |
 | PR-3273 | Audit PASS - waiting merge |  |
@@ -5067,7 +5067,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-3368 | Audit PASS - waiting merge |  |
 | PR-3369 | Audit PASS - waiting merge |  |
 | PR-337 | Done |  |
-| PR-3370 | مستبدل |  |
+| PR-3370 | Superseded |  |
 | PR-3371 | Audit PASS - waiting merge |  |
 | PR-3372 | Audit PASS - waiting merge |  |
 | PR-3373 | Audit PASS - waiting merge |  |
@@ -5133,7 +5133,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-3429 | In progress |  |
 | PR-343 | Done |  |
 | PR-3430 | Audit PASS - waiting merge |  |
-| PR-3431 | مستبدل (superseded by #3445), closed ... |  |
+| PR-3431 | Superseded (superseded by #3445), closed ... |  |
 | PR-3432 | Done |  |
 | PR-3433 | In progress |  |
 | PR-3434 | Done |  |
@@ -5156,7 +5156,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-3451 | Carried by open PR | #3451 #3447 open |
 | PR-3452 | Done |  |
 | PR-3453 | In progress |  |
-| PR-3454 | ملغي, Ahmed 11:47, PR closed unmerged |  |
+| PR-3454 | Cancelled, Ahmed 11:47, PR closed unmerged |  |
 | PR-3455 | Audit PASS - waiting merge |  |
 | PR-3456 | In progress |  |
 | PR-3457 | In progress - needs audit | #3457 open |
@@ -5509,7 +5509,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-3784 | In progress - needs audit |  |
 | PR-3785 | In progress - needs audit |  |
 | PR-3786 | In progress - needs audit |  |
-| PR-3787 | مستبدل (pending port + close) |  |
+| PR-3787 | Superseded (pending port + close) |  |
 | PR-3788 | Audit PASS - waiting merge |  |
 | PR-3789 | In progress - needs audit |  |
 | PR-379 | Done |  |
@@ -5663,7 +5663,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-594 | Done |  |
 | PR-595 | Done |  |
 | PR-596 | Done | #1603 open |
-| PR-6 | ملغي (dev tooling, backup branch kept) |  |
+| PR-6 | Cancelled (dev tooling, backup branch kept) |  |
 | PR-600 | Done |  |
 | PR-601 | Done |  |
 | PR-602 | Carried by open PR | #602 open |
@@ -5678,7 +5678,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-614 | Done |  |
 | PR-616 | Audit PASS - waiting merge |  |
 | PR-624 | Done |  |
-| PR-625 | مستبدل |  |
+| PR-625 | Superseded |  |
 | PR-627 | Audit PASS - waiting merge |  |
 | PR-632 | Audit PASS - waiting merge |  |
 | PR-633 | Audit PASS - waiting merge |  |
@@ -5815,7 +5815,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | PR-895 | Audit PASS - waiting merge |  |
 | PR-896 | Carried by open PR | #896 open |
 | PR-897 | Audit PASS - waiting merge |  |
-| PR-898 | مستبدل |  |
+| PR-898 | Superseded |  |
 | PR-900 | Audit PASS - waiting merge |  |
 | PR-901 | Audit PASS - waiting merge |  |
 | PR-903 | Audit PASS - waiting merge |  |
@@ -6262,7 +6262,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | Q-02 | In progress |  |
 | Q-03 | Duplicate (see canonical row) |  |
 | Q-04 | In progress |  |
-| Q-2847-CPE | ملغي |  |
+| Q-2847-CPE | Cancelled |  |
 | R-02 | In progress |  |
 | R-03 | In progress |  |
 | R-04 | In progress |  |
@@ -6378,7 +6378,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | REBUILD-FR2-AR-GUIDE | Carried by open PR | #1720 #1723 #1767 #1771 #1814 #1816 open |
 | REBUILD-P-1514-1517-AGG-FACETS-MENUS | Carried by open PR | #3367 open |
 | REBUILD-P-1863-1865-1866-SERVER | Carried by open PR | #3368 #3369 #3370 open |
-| REBUILD-PR-2310-SAVED-VIEWS | مستبدل |  |
+| REBUILD-PR-2310-SAVED-VIEWS | Superseded |  |
 | REC-4-8-PR-L1 | In progress |  |
 | REC-4-8-PR-L2 | In progress |  |
 | REC-4-8-PR-L3 | In progress |  |

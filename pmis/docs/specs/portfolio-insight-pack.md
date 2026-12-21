@@ -3,8 +3,8 @@
 Migration 10947 on the portfolio carrier, settings `portfolio.insight`, off by default.
 Admin only chooses, activates and adds data; writes need admin.settings edit, a reason, and are audited;
 admins are notified through the central notification engine when `notify_admins` is on.
-Titles are bilingual: English (title_en) and Arabic (title_ar) — إشراك أصحاب المصلحة، المقارنة المرجعية
-الداخلية، خريطة قدرات الاتصالات، المقاول 360، طبقة التغطية، الدروس للمشاريع الجديدة.
+Titles are bilingual: English (title_en) and Arabic (title_ar) — Stakeholder engagement, internal benchmarking,
+communications capability map, Contractor 360, coverage layer, lessons for new projects.
 
 - **29 Stakeholder engagement** (`stakeholder_engagements`): stakeholder and organisation (EN/AR), kind
   (meeting/consultation/notice/workshop/escalation/agreement/complaint), influence and interest (1-5),

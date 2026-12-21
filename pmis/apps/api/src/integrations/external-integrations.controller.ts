@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Req, Headers } from '@nestjs/common';
 import type { Request } from 'express';
-import { Public } from '../auth/decorators';
+import { Public, ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from './external-integrations.service';
 
 type RawRequest = Request & { rawBody?: Buffer };
@@ -34,6 +34,7 @@ export class ExternalSettingsController {
     return this.svc.listLinks(kind);
   }
 
+  @ExternalCall()
   @Post(':kind/sync/links/:id/push')
   pushLink(@Param('kind') kind: string, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.pushLink(kind, id, body);
@@ -114,6 +115,7 @@ export class EsignController {
     return this.svc.getEnvelope(id);
   }
 
+  @ExternalCall()
   @Post('envelopes/:id/send')
   send(@Param('id') id: string) {
     return this.svc.sendEnvelope(id);
@@ -161,6 +163,7 @@ export class TeamsWebhookController {
 export class TeamsSettingsController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
 
+  @ExternalCall()
   @Post('notify')
   @HttpCode(200)
   notify(@Body() body: unknown) {
@@ -257,7 +260,7 @@ export class SlackSettingsController {
 }
 
 
-/** Zoom (migration 9987): webhook + OAuth callback (public, signature/state verified). */
+/** Zoom (migration 99994): webhook + OAuth callback (public, signature/state verified). */
 @Controller('integrations/zoom')
 export class ZoomWebhookController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
@@ -405,5 +408,41 @@ export class ReleasesController {
   @Post(':id/items')
   item(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.saveReleaseItem(id, body);
+  }
+}
+
+/** Google Meet settings (System Admin): connection test and real meeting create/update/cancel (99989). */
+@Controller('settings/integrations/external/google-meet')
+export class GoogleMeetSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('test-connection')
+  @HttpCode(200)
+  test(@Body() body: unknown) {
+    return this.svc.googleMeetTestConnection(body);
+  }
+
+  @Post('meetings/:id/create')
+  @HttpCode(200)
+  create(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.googleMeetMeetingCreate(id, body);
+  }
+
+  @Post('meetings/:id/update')
+  @HttpCode(200)
+  update(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.googleMeetMeetingUpdate(id, body);
+  }
+
+  @Post('meetings/:id/cancel')
+  @HttpCode(200)
+  cancel(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.googleMeetMeetingCancel(id, body);
+  }
+
+  @Get('meetings/:id')
+  @Header('Cache-Control', 'no-store')
+  get(@Param('id') id: string) {
+    return this.svc.googleMeetMeetingGet(id);
   }
 }

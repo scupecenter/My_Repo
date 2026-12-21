@@ -6,7 +6,7 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 /**
@@ -34,7 +34,7 @@ export function RowQuickSettings() {
         {t('rqk.hover_actions')}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="rqk-add-key" checked={v.add_key} onChange={(e) => setF({ ...v, add_key: e.target.checked })} />
+        <input type="checkbox" disabled={!can} data-testid="rqk-add-key" checked={v.add_key} onChange={(e) => setF({ ...v, add_key: e.target.checked })}  {...fieldAria(errs, '/sections/row_quick/hover_actions')}/>
         {t('rqk.add_key')}
       </label>
       <FieldErr errs={errs} path="/sections/row_quick/hover_actions" />

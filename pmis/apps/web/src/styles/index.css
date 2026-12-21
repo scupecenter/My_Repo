@@ -174,6 +174,12 @@
   .chip { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold; }
   .input { @apply min-h-10 w-full rounded-none border-0 border-b border-lineStrong bg-card2 px-4 py-2 text-sm; }
 }
+/* Touch targets: coarse pointers get 44px controls and 16px input text (no iOS focus zoom); desktop density is unchanged.
+   Unlayered on purpose: a min-h-9/py-1 utility (utilities layer) on a .btn/.input must not shrink the target back under 44px. */
+@media (pointer: coarse) {
+  .btn, .input { min-height: 44px; }
+  .input { font-size: 16px; }
+}
 
 /* Switchable designs (0130): the sidebar re-scopes the layer-2 tokens it uses to the --side* hooks of tokens.css. Their defaults are those same tokens,
    so the current design looks exactly as before. */
@@ -192,7 +198,7 @@
 .st .node svg.rg{position:absolute;inset:-2px;width:70px;height:70px;transform:rotate(-90deg)}
 [dir=rtl] .st .node svg.rg{transform:rotate(-90deg) scaleY(-1)}
 .st .node b{font-size:20px;line-height:1;position:relative}
-.st .node small{display:block;font-size:11px;color:var(--mute);position:relative}
+.st .node small{display:block;font-size:12px;color:var(--mute);position:relative}
 .st.ghost .node{border-style:dashed;background:transparent}
 .st.cur .node{border-color:var(--open);box-shadow:0 0 0 5px var(--openBg)}
 .st.late .node{border-color:var(--late);box-shadow:0 0 0 5px var(--lateBg)}
@@ -397,19 +403,28 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .ui-tab[aria-selected=true]{color:var(--accentText);border-bottom-color:var(--accent)}
 .ui-tab:disabled{opacity:.5;cursor:not-allowed}
 .ui-menu-root{position:relative;display:inline-flex}
-.ui-menu{position:absolute;inset-block-start:100%;inset-inline-start:0;z-index:var(--ui-z-dropdown);display:flex;flex-direction:column;min-inline-size:var(--ui-menu-min-w);padding:0;border:1px solid var(--line);border-radius:0;background:var(--card);color:var(--ink);box-shadow:0 2px 6px rgb(0 0 0 / 0.2)}
+.ui-menu{overscroll-behavior:contain;position:absolute;inset-block-start:100%;inset-inline-start:0;z-index:var(--ui-z-dropdown);display:flex;flex-direction:column;min-inline-size:var(--ui-menu-min-w);padding:0;border:1px solid var(--line);border-radius:0;background:var(--card);color:var(--ink);box-shadow:0 2px 6px rgb(0 0 0 / 0.2)}
 .ui-menu[data-align=end]{inset-inline-start:auto;inset-inline-end:0}
 .ui-menu-item{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding-block:var(--ui-menu-item-pad-block);padding-inline:16px;min-height:var(--ui-control-h);border:0;border-radius:0;background:transparent;color:inherit;font:inherit;font-size:var(--text-sm);text-align:start;cursor:pointer}
 .ui-menu-item:hover:not(:disabled),.ui-menu-item:focus-visible{background:var(--hover)}
 .ui-menu-item:disabled{opacity:.5;cursor:not-allowed}
 .ui-menu-item-danger{color:var(--lateInk)}
 .ui-menu-item-hint{color:var(--mute);font-size:var(--text-xs)}
-.ui-dialog-overlay{position:fixed;inset:0;z-index:var(--ui-z-dialog);display:grid;place-items:center;padding:16px;background:color-mix(in oklab,var(--scrim) 55%,transparent)}
-.ui-dialog{width:min(var(--ui-dialog-w),100%);max-height:calc(100vh - 32px);overflow:auto;border:1px solid var(--line);border-radius:0;background:var(--card);color:var(--ink);outline:none}
+.ui-dialog-overlay{overscroll-behavior:contain;position:fixed;inset:0;z-index:var(--ui-z-dialog);display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:color-mix(in oklab,var(--scrim) 55%,transparent)}
+.ui-dialog{width:min(var(--ui-dialog-w),100%);max-height:calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:0;background:var(--card);color:var(--ink);outline:none}
 .ui-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;padding-inline:16px;border-bottom:1px solid var(--line)}
 .ui-dialog-title{margin:0;font-size:var(--text-lg);font-weight:700}
 .ui-dialog-body{padding:16px}
 .ui-dialog-foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-block:12px;padding-inline:16px;border-top:1px solid var(--line)}
+/* Safe-area expansion (SKILLS-FIX-20261218-13): --safe-start/end are logical,
+   swapped in RTL, so one rule pads the physical notch side in both directions.
+   Unlayered on purpose (like the coarse-pointer block): utilities such as
+   px-4/py-2 on the topbar would otherwise win over a components-layer rule. */
+:root{--safe-top:env(safe-area-inset-top);--safe-bottom:env(safe-area-inset-bottom);--safe-start:env(safe-area-inset-left);--safe-end:env(safe-area-inset-right)}
+[dir='rtl']{--safe-start:env(safe-area-inset-right);--safe-end:env(safe-area-inset-left)}
+[data-testid='topbar']{padding-top:calc(0.5rem + var(--safe-top));padding-inline-start:calc(1rem + var(--safe-start));padding-inline-end:calc(1rem + var(--safe-end))}
+[data-testid='sidebar-drawer']{padding-top:var(--safe-top);padding-bottom:var(--safe-bottom);padding-inline-start:var(--safe-start)}
+.safe-toast{bottom:calc(1rem + var(--safe-bottom));inset-inline-end:calc(1rem + var(--safe-end))}
 .ui-table-wrap{overflow:auto;border:1px solid var(--line);border-radius:0;background:var(--card)}
 .ui-table{width:100%;border-collapse:collapse;font-size:var(--text-sm);color:var(--ink)}
 .ui-table-head th{position:sticky;inset-block-start:0;z-index:1;background:var(--card2);color:var(--ink);font-weight:600;text-align:start}
@@ -439,7 +454,7 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .ui-tooltip-root{position:relative;display:inline-flex}
 .ui-tooltip{position:absolute;inset-block-end:calc(100% + 6px);inset-inline-start:50%;translate:-50% 0;z-index:var(--ui-z-tooltip);max-inline-size:260px;padding-block:4px;padding-inline:8px;border-radius:var(--radius-3);background:var(--ink);color:var(--card);font-size:var(--text-xs);font-weight:700;white-space:nowrap;pointer-events:none}
 [dir=rtl] .ui-tooltip{translate:50% 0}
-.ui-popover{position:absolute;inset-block-start:calc(100% + 4px);inset-inline-start:0;z-index:var(--ui-z-dropdown);min-inline-size:var(--ui-menu-min-w);max-inline-size:min(360px,90vw);padding:14px;border:1px solid var(--line);border-radius:var(--radius-5);background:var(--card);color:var(--ink);font-size:var(--text-sm)}
+.ui-popover{overscroll-behavior:contain;position:absolute;inset-block-start:calc(100% + 4px);inset-inline-start:0;z-index:var(--ui-z-dropdown);min-inline-size:var(--ui-menu-min-w);max-inline-size:min(360px,90vw);padding:14px;border:1px solid var(--line);border-radius:var(--radius-5);background:var(--card);color:var(--ink);font-size:var(--text-sm)}
 .ui-popover[data-align=end]{inset-inline-start:auto;inset-inline-end:0}
 .ui-banner{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-block:10px;padding-inline:14px;border:1px solid;border-radius:var(--radius-5);font-size:var(--text-sm)}
 .ui-banner-dismiss{flex-shrink:0;border:0;background:transparent;color:inherit;font-size:var(--text-lg);line-height:1;cursor:pointer;padding:2px 6px;border-radius:var(--radius-3)}
