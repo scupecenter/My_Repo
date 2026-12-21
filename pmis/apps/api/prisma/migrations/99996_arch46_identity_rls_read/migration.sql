@@ -60,7 +60,3 @@ BEGIN
   END IF;
 END $$;
 
-INSERT INTO public.audit_log (action, entity, entity_id, detail)
-VALUES ('arch46_identity_rls_read', 'migration', '99996',
-        'ARCH46-22: identity SELECT policy scoped to seeding/owner/identity-context; nominal USING (true) removed (99996).')
-ON CONFLICT DO NOTHING;
