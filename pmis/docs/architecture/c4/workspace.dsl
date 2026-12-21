@@ -111,4 +111,3 @@ workspace "Telecom PMO over PMIS" "Enterprise Project Management (EPM) platform 
         }
     }
 }
-
