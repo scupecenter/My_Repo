@@ -6,6 +6,7 @@ info:
   description: |
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
     - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
+    - 0.15.12340 (2026-12-17, migration 12340, item 11): the steering committee as the highest approval authority within its delegation, two-way with the PMO; reports and alerts are one-way (notification plus link only, the unified screen at /steering-committee is the sole decision place). Members are registered users (chair, vice chair, member, sponsor, PMO secretary, presenter, observer) with term, alternate, time-boxed delegation and conflict-of-interest declaration; an expired membership cannot vote. Submissions arrive from Business Case onward (charter, plans, reports, risks, changes, PMBOK/PRINCE2 gates, documents) pinned by version and SHA-256 fingerprint; levels run presenter, PMO, sponsor, committee with the approval stamp visible below on the exact document version. Outcomes are approved, approved with conditions, rejected, returned, advice (non-binding, never activates a project) and deferred; quorum, delegation, alternate, reason and evidence version are enforced in the SQL doors, the signed decision and minutes are bound to the evidence-pack fingerprint, and a repeated decision event creates one decision and one set of tasks. Conditions, tasks and directions carry owner, due date, central notifications, reminders, escalation and closure with evidence visible back in the PMO; evidence changed after a decision suspends it and re-presents the submission. Settings are flexible per committee, project, party and decision kind over global defaults, including the Connect meeting bridge (voting and deciding never require a meeting; minutes are evidence only; the external decision alert is alert and link only). New paths: `GET`/`PUT /steering-committee`, `PUT /steering-committee/settings`, `POST /steering-committee/submissions`, `POST /steering-committee/submissions/{id}/review`, `POST /steering-committee/submissions/{id}/vote`, `POST /steering-committee/submissions/{id}/decide`, `POST /steering-committee/submissions/{id}/evidence`, `GET /steering-committee/submissions/{id}/verify`, `GET /steering-committee/submissions/{id}/export`, `POST /steering-committee/actions/{id}/close`, `POST /steering-committee/submissions/{id}/acknowledge`, `POST /steering-committee/submissions/{id}/escalate`, `POST /steering-committee/submissions/{id}/respond`, `POST /steering-committee/submissions/{id}/meeting`, `POST /steering-committee/submissions/{id}/connect-meeting`, `POST /steering-committee/submissions/{id}/connect-meeting/minutes-capture`, `POST /steering-committee/submissions/{id}/effects/retry`, `POST /steering-committee/tick`, `POST /steering-committee/activation-test`, `POST /steering-committee/activation-wipe`, `POST /steering-committee/committee-clear`. Additive.
     - 0.15.99986 (2026-12-20): Microsoft Teams Graph completion (migration 99986, mirror db/sql/99986_teams_graph_complete.sql). Additive, off by default, admin-activated. Config gains graph_enabled, tenant_id, client_id, organizer_upn, team_id, channel_id, cloud (global/us_gov/china), timezone and the auto-create/sync/post/record/lobby switches; the secret envelope gains client_secret (sealed by the Connect framework vault 9991, never returned). OAuth client-credentials; POST /settings/integrations/external/teams/test-connection (recorded), POST .../teams/dispatch, GET .../teams/meetings/{id}, POST .../teams/meetings/{id}/create|update|cancel|sync (idempotent link, invitees from participants, recording/transcript/attendance sync). Decision and meeting triggers queue Teams events and write the general integration outbox. Tables teams_meeting_links, teams_connection_tests; guarded, RLS definer-only, data-reset KEEP.
     - 0.15.9908 (2026-12-12, R1-4): drill-down and per-user report layouts (migration 10101, mirror `db/sql/10101_report_drill_layouts.sql`). Additive. `GET /exports/drill/{kind}/{id}` resolves a report row target to {kind, id, path, title, summary, trail} and re-checks the caller's grants on open (the module view grant and the region); a target the caller may no longer read is refused, never leaked. Kinds: a register key (a current register record), `site`, `portfolio`, `programme`, `project` (the PMO hierarchy, only when their tables have landed), `risk` (the `risks` register when it exists, else `pmo_risks`) and `cost` (the `cost_items` register when it exists, else `pmo_cost_items`); a kind whose backing content has not landed answers 404 with the dependency named. The trail is the live ancestry (register -> record, site -> project -> portfolio), each step a drill-down of its own. `GET`/`PUT`/`DELETE /exports/layouts/by-key/{report_key}` keep the caller's layout for a report (`view:<screen>:<id>`, `src_<register>`, `pack:<name>`, `pmo_<family>`): {columns: [{code, width 40..600}] in order, print_columns: [...] or null for print-like-screen} — the order is the array order (no drag-and-drop; the panel orders with buttons, so every ordering has a keyboard alternative), and the print columns are the separate print/A4 layout. Layouts are per-user view state, KEEP in the data reset like saved views. No permission key, role or grant change beyond the new table and functions.
     - 0.15.99989 (2026-12-19): Google Meet connector (migration 99989, mirror `db/sql/99989_google_meet.sql`). Additive, off by default. Kind `google_meet` joins GET/PUT /settings/integrations/external (config client_id, calendar_id, organizer_email, timezone, send_updates; sealed secret envelope {client_secret, refresh_token}, never returned; enabling names every missing field). POST /settings/integrations/external/google-meet/test-connection records the test; POST .../google-meet/meetings/{id}/create|update|cancel creates a real Meet conference through Google Calendar API conferenceData (hangoutsMeet) and writes provider/join_url on the Connect meeting, or records failed with no link; GET .../google-meet/meetings/{id} reads the link. Tables google_meet_meeting_links, google_meet_connection_tests; guarded, forced RLS, data-reset KEEP.
@@ -61903,6 +61904,447 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/ReportLayoutResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee:
+    get:
+      tags: [pmo]
+      operationId: getSteeringCommittee
+      summary: The steering committee unified screen (committees, members, settings, submission inbox)
+      description: '0.15.12340. One screen payload: committees with members and resolved settings, and submissions with evidence, reviews, votes, signed decisions, actions, effects, notifications and the approval stamp. The optional submission query selects one submission. Needs view on dashboard or reports.'
+      parameters:
+        - {name: submission, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [pmo]
+      operationId: putSteeringCommittee
+      summary: Create or replace a steering committee and its members (admin, step-up, reason)
+      description: '0.15.12340. Members are registered users with role, term, alternate, time-boxed delegation with caps and conflict-of-interest declaration. Settings admin edit plus step-up; the answer is the refreshed screen.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, code, name_en, members]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, code: {type: string, pattern: '^[a-z][a-z0-9_-]{1,63}$'}, name_en: {type: string, minLength: 1, maxLength: 200}, name_ar: {type: [string, 'null']}, scope_kind: {type: string, enum: [global, project, party, portfolio]}, project_code: {type: [string, 'null']}, party_key: {type: [string, 'null']}, portfolio_id: {type: [string, 'null'], format: uuid}, enabled: {type: boolean}, members: {type: array, minItems: 1, maxItems: 200, items: {type: object, additionalProperties: false, required: [user_id, role], properties: {user_id: {type: string, format: uuid}, role: {type: string, enum: [chair, vice_chair, member, sponsor, pmo_secretary, presenter, observer]}, status: {type: string, enum: [active, suspended, ended]}, term_start: {type: string, format: date}, term_end: {type: [string, 'null'], format: date}, alternate_user_id: {type: [string, 'null'], format: uuid}, alternate_max_amount: {type: [number, 'null']}, delegate_user_id: {type: [string, 'null'], format: uuid}, delegate_from: {type: [string, 'null'], format: date}, delegate_to: {type: [string, 'null'], format: date}, delegate_max_amount: {type: [number, 'null']}, delegate_kinds: {type: array, items: {type: string}}, delegation_revoked_at: {type: [string, 'null'], format: date-time}, coi_declared_at: {type: [string, 'null'], format: date-time}, coi_note: {type: [string, 'null']}}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/activation-test:
+    post:
+      tags: [pmo]
+      operationId: steeringActivationTest
+      summary: Committee activation test
+      description: 'Quota 3: internal committee above PMO; external secret stays in outbound settings. The real result is returned as-is, including ok=false with reasons (no_committee, no_enabled_committee, enabled_committee_without_active_chair), counts and resolved settings; the screen shows it verbatim.'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Done. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /steering-committee/activation-wipe:
+    post:
+      tags: [pmo]
+      operationId: steeringActivationWipe
+      summary: Wipe external alert configuration and deactivate
+      description: 'Quota 3: internal committee above PMO; external secret stays in outbound settings.'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Done. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /steering-committee/committee-clear:
+    post:
+      tags: [pmo]
+      operationId: steeringCommitteeClear
+      summary: Clear a committee and its settings from the screen, keeping history
+      description: 'Act25. Settings admin edit plus step-up and a reason. The committee scoped settings rows are deleted; a committee with submissions is disabled and kept with its historical submissions, decisions and evidence, and only a committee with no submissions is deleted outright. Disabling a committee also stops voting and deciding mid-round (committee_disabled in the SQL vote/decide doors).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, committee_id]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, committee_id: {type: string, format: uuid}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/settings:
+    put:
+      tags: [pmo]
+      operationId: putSteeringCommitteeSettings
+      summary: Save steering committee settings at one layer over the global defaults (admin, step-up, reason)
+      description: '0.15.12340. Flexible per committee, project, party, decision kind and role over global defaults: quorum, delegation and alternate rules, deadlines, signing, meeting mode, assurance, self-approval and conflict-of-interest blocks, chair weight and tie break, voting rounds and undecided handling, acknowledgement and membership-warning deadlines, per-field file completeness keys (evidence_pinned, deviation_summary, risks, options, recommendation), automation switches (auto_triage and the rest) and the Connect bridge (meeting_required stays false and the external alert stays alert and link only). Settings admin edit plus step-up; the answer is the refreshed screen.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, config]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, committee_id: {type: [string, 'null'], format: uuid}, project_code: {type: [string, 'null']}, party_key: {type: [string, 'null']}, portfolio_id: {type: [string, 'null'], format: uuid}, decision_kind: {type: [string, 'null'], enum: [business_case, charter, plan, report, risk, change, gate_pmbok, gate_prince2, document, other, null]}, role_key: {type: [string, 'null'], enum: [chair, vice_chair, member, sponsor, pmo_secretary, presenter, observer, null]}, is_exception: {type: boolean}, expires_at: {type: [string, 'null'], format: date-time}, exception_approved_by: {type: [string, 'null'], format: uuid}, config: {type: object, additionalProperties: true}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/submissions:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeSubmissions
+      summary: Submit an item to the steering committee inbox with pinned evidence
+      description: '0.15.12340. From Business Case onward: charter, plans, reports, risks, changes, PMBOK/PRINCE2 gates and documents, each evidence item pinned by version and SHA-256 fingerprint (computed server-side when the document text is supplied). The route is computed from authority limits in the SQL door, never from the claimed flag. The answer is the refreshed screen.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, committee_id, kind, title, evidence]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, committee_id: {type: string, format: uuid}, project_code: {type: [string, 'null']}, party_key: {type: [string, 'null']}, portfolio_id: {type: [string, 'null'], format: uuid}, project_id: {type: [string, 'null'], format: uuid}, site_id: {type: [string, 'null'], format: uuid}, kind: {type: string, enum: [business_case, charter, plan, report, risk, change, gate_pmbok, gate_prince2, document, other]}, title: {type: string, minLength: 1, maxLength: 300}, summary: {type: string}, sponsor_id: {type: [string, 'null'], format: uuid}, due_at: {type: [string, 'null'], format: date-time}, deviation_summary: {type: string}, risks_summary: {type: string}, options_summary: {type: string}, recommendation: {type: string}, exceeds_pmo_delegation: {type: boolean}, delegation_basis: {type: string}, amount: {type: [number, 'null']}, currency: {type: [string, 'null']}, schedule_delta_days: {type: [number, 'null']}, quorum_policy_id: {type: [string, 'null'], format: uuid}, baseline_ref: {type: [string, 'null']}, previous_baseline_ref: {type: [string, 'null']}, change_request_ref: {type: [string, 'null']}, baseline_version_id: {type: [string, 'null'], format: uuid}, board_id: {type: [string, 'null'], format: uuid}, milestone_code: {type: [string, 'null']}, proposed_baseline_date: {type: [string, 'null'], format: date}, previous_baseline_date: {type: [string, 'null'], format: date}, parent_submission_id: {type: [string, 'null'], format: uuid}, gate_ref: {type: [string, 'null']}, meeting_mode: {type: string, enum: [async, virtual, hybrid, physical]}, evidence: {type: array, minItems: 1, maxItems: 100, items: {type: object, additionalProperties: false, required: [kind, ref, version_label], properties: {kind: {type: string, enum: [business_case, charter, plan, report, risk, change, gate, document, other]}, ref: {type: string, minLength: 1, maxLength: 500}, version_label: {type: string, minLength: 1, maxLength: 80}, sha256: {type: string, pattern: '^[0-9a-fA-F]{64}$'}, content_text: {type: string, maxLength: 200000}, title: {type: string, maxLength: 300}}}}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/submissions/{id}/review:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeSubmissionReview
+      summary: Review a submission at one level (pass, return with deficiencies, or advice)
+      description: '0.15.12340. The PMO verifies file completeness (document version, deviation, risks, options, recommendation) and raises only what exceeds its delegation; deficiencies return the submission before voting. The answer is the refreshed screen.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, outcome]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, outcome: {type: string, enum: [pass, return, advice]}, note: {type: string}, deficiencies: {type: array, maxItems: 50, items: {type: string, minLength: 1, maxLength: 200}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/submissions/{id}/vote:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeSubmissionVote
+      summary: Cast a committee vote (own seat, alternate, or named delegate)
+      description: '0.15.12340. An attached quorum policy mirrors the vote into the one quorum engine; expired membership, delegation caps, conflict-of-interest declaration and the voting deadline are enforced in the SQL door. The answer is the refreshed screen.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, choice]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, choice: {type: string, enum: [approve, reject, veto, advice, abstain, recuse]}, coi_declared: {type: boolean}, note: {type: string}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/submissions/{id}/decide:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeSubmissionDecide
+      summary: Record the signed committee decision with its conditions and tasks (step-up)
+      description: '0.15.12340. Outcomes: approved, approved with conditions, rejected, returned, advice (non-binding, never activates a project) and deferred. Quorum, delegation, alternate, reason and evidence version are enforced in the SQL door; the signed decision and minutes are bound to the evidence-pack fingerprint, and a repeated idempotency key creates one decision and one set of tasks. Step-up required; the answer is the refreshed screen.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, outcome, rationale]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, outcome: {type: string, enum: [approved, approved_with_conditions, rejected, returned, advice, deferred]}, idempotency_key: {type: string, minLength: 8, maxLength: 200}, rationale: {type: string, minLength: 3, maxLength: 8000}, minutes_text: {type: string}, break_glass: {type: object, additionalProperties: false, required: [second_approver_id], properties: {second_approver_id: {type: string, format: uuid}}}, trust_proof: {type: object, additionalProperties: false, required: [esign_verify_valid, evidence_pack_sha256], properties: {esign_verify_valid: {type: boolean}, evidence_pack_sha256: {type: string, pattern: '^[0-9a-fA-F]{64}$'}}}, actions: {type: array, maxItems: 100, items: {type: object, additionalProperties: false, required: [title, owner_id], properties: {kind: {type: string, enum: [condition, task, direction, work_package]}, pmis_task_ref: {type: [string, 'null']}, pmis_task_id: {type: [string, 'null'], format: uuid}, site_id: {type: [string, 'null'], format: uuid}, task_def_id: {type: [string, 'null'], format: uuid}, evidence_required: {type: boolean}, title: {type: string, minLength: 1, maxLength: 500}, owner_id: {type: string, format: uuid}, due_at: {type: [string, 'null'], format: date-time}}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/submissions/{id}/evidence:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeSubmissionEvidence
+      summary: Replace or revoke one evidence item of a submission
+      description: '0.15.12340. Evidence changed after a decision suspends that decision and re-presents the submission; a changed pack never inherits a decision. The answer is the refreshed screen.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, action, evidence_id]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, action: {type: string, enum: [replace, revoke]}, evidence_id: {type: string, format: uuid}, new_evidence: {type: object, additionalProperties: false, required: [kind, ref, version_label], properties: {kind: {type: string, enum: [business_case, charter, plan, report, risk, change, gate, document, other]}, ref: {type: string, minLength: 1, maxLength: 500}, version_label: {type: string, minLength: 1, maxLength: 80}, sha256: {type: string, pattern: '^[0-9a-fA-F]{64}$'}, content_text: {type: string, maxLength: 200000}, title: {type: string, maxLength: 300}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/submissions/{id}/verify:
+    get:
+      tags: [pmo]
+      operationId: getSteeringCommitteeSubmissionVerify
+      summary: Verify the signed decision and minutes against the current evidence pack
+      description: '0.15.12340. Recomputes the evidence-pack fingerprint and checks the signed decision and minutes bound to it; a tampered or changed pack answers invalid. Read only.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/submissions/{id}/export:
+    get:
+      tags: [pmo]
+      operationId: getSteeringCommitteeSubmissionExport
+      summary: Export the hash-chained event register of one submission
+      description: '0.15.12340. The ordered events of the submission with their hash chain, for audit export. Read only.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/actions/{id}/close:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeActionClose
+      summary: Close a condition, task or direction with closure evidence
+      description: '0.15.12340. Closure evidence is required and stays visible back in the PMO; the committee does not manage execution. The answer is the refreshed screen.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, evidence_note]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, evidence_note: {type: string, minLength: 3, maxLength: 4000}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/submissions/{id}/acknowledge:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeSubmissionAcknowledge
+      summary: Acknowledge a committee decision at the caller's level
+      description: '0.15.12340. Records the acknowledgement against the acknowledgement deadline; overdue acknowledgements escalate through the central notifications. The answer is the refreshed screen.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/submissions/{id}/escalate:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeSubmissionEscalate
+      summary: Escalate a submission to the next level with an updated pack summary
+      description: '0.15.12340. Continuous levels presenter, PMO, sponsor, committee; the escalation carries the deviation, risks, options and recommendation upward. The answer is the refreshed screen.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, title: {type: string}, summary: {type: string}, deviation_summary: {type: string}, risks_summary: {type: string}, options_summary: {type: string}, recommendation: {type: string}, delegation_basis: {type: string}, amount: {type: number}, schedule_delta_days: {type: number}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/submissions/{id}/respond:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeSubmissionRespond
+      summary: Respond on a submission (opinion, recommendation, notification, information)
+      description: '0.15.12340. Two-way PMO and committee responses on the same submission; a response is never a decision. The answer is the refreshed screen.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, kind, note]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, kind: {type: string, enum: [opinion, recommendation, notification, info_request, info_reply]}, note: {type: string, minLength: 3, maxLength: 4000}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/submissions/{id}/meeting:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeSubmissionMeeting
+      summary: Link a meeting to a submission (async, virtual, hybrid or physical)
+      description: '0.15.12340. Voting and deciding never require a meeting; a linked meeting is recorded against the evidence pack current at link time. The answer is the refreshed screen.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, mode: {type: string, enum: [async, virtual, hybrid, physical]}, meeting_id: {type: [string, 'null'], format: uuid}, starts_at: {type: string, format: date-time}, ends_at: {type: string, format: date-time}, provider: {type: string, enum: [none, zoom, google_meet, teams, other]}, join_url: {type: [string, 'null']}, location: {type: [string, 'null']}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/submissions/{id}/connect-meeting:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeSubmissionConnectMeeting
+      summary: Schedule the formal Connect meeting for a submission
+      description: '0.15.12340. Official online or physical meeting through Connect with participants from the committee seats; minutes, documents, decisions and tasks stay linked to the submission. A repeated idempotency key schedules once. The answer is the refreshed screen.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, starts_at]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, starts_at: {type: string, format: date-time}, ends_at: {type: string, format: date-time}, provider: {type: string, enum: [none, zoom, google_meet, teams, other]}, join_url: {type: [string, 'null']}, location: {type: [string, 'null']}, replace: {type: boolean}, idempotency_key: {type: string, minLength: 8, maxLength: 200}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/submissions/{id}/connect-meeting/minutes-capture:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeSubmissionMinutesCapture
+      summary: Capture the Connect meeting minutes as evidence
+      description: '0.15.12340. Minutes are evidence only, never approval; the captured minutes fingerprint joins the evidence pack. The answer is the refreshed screen.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/submissions/{id}/effects/retry:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeSubmissionEffectsRetry
+      summary: Retry the failed decision effects of a submission
+      description: '0.15.12340. Idempotent PMIS-task and baseline effects with delivery-failure retry; a retry never creates a second task or baseline change. The answer is the refreshed screen.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/tick:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeTick
+      summary: Run the steering committee automation tick now
+      description: '0.15.12340. Run-now only; the scheduled server-side tick lives in the jobs service. Deadlines, reminders, escalations and effect retries run once per due item. The answer is the tick counts.'
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/dashboards/hubs/settings:
     get:

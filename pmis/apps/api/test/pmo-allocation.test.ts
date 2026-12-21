@@ -29,13 +29,6 @@ const CAP = {
   efforts: [{ task_code: 'civil_works', skill: 'civil', person_days: 2 }],
   days_per_week: 5, utilization_pct: 80, horizon_weeks: 6,
 };
-// The simulation window starts today (pmo_alloc_simulate clips proposals to
-// cal_today), so the simulated week is the next Monday-Friday, never a fixed
-// calendar week that ages into the past.
-const simMonday = (() => { const d = new Date(); d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7 || 7)); return d; })();
-const simDay = (add: number) => new Date(simMonday.getTime() + add * 86400000).toISOString().slice(0, 10);
-const SIM_START = simDay(0);
-const SIM_END = simDay(4);
 const SETTINGS = { default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, reallocation_enabled: false, reallocation_go_live_weight: 60, reallocation_capacity_weight: 40, reallocation_min_score: 50, reallocation_horizon_weeks: 8 };
 
 beforeAll(async () => {
@@ -148,10 +141,18 @@ describe('pmo allocation', () => {
   });
 
   it('simulates without writing and keeps saved simulations', async () => {
+    // The simulation window starts today, so the proposal must sit in a future week:
+    // next Monday to Friday, 100 hours against a 40-hour week is over capacity.
+    const monday = new Date();
+    monday.setUTCDate(monday.getUTCDate() + (((8 - monday.getUTCDay()) % 7) || 7));
+    const friday = new Date(monday);
+    friday.setUTCDate(friday.getUTCDate() + 4);
+    const iso = (d: Date): string => d.toISOString().slice(0, 10);
+    const proposal = { site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: iso(monday), end_date: iso(friday) };
     const before = (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM pmo_allocations WHERE region_id = ${REGION}`))[0]?.n;
     const sim = await reader.api.call('post', '/pmo/allocations/simulate', {
       region_id: REGION,
-      proposals: [{ site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: SIM_START, end_date: SIM_END }],
+      proposals: [proposal],
     });
     expect(sim.status).toBe(200);
     expect(sim.body.totals.over).toBeGreaterThan(0);
@@ -159,13 +160,13 @@ describe('pmo allocation', () => {
     expect(after).toBe(before);
     const saved = await admin.api.call('post', '/pmo/allocation-simulations', {
       name: 'December cover', region_id: REGION,
-      proposals: [{ site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: SIM_START, end_date: SIM_END }],
+      proposals: [proposal],
     });
     expect(saved.status).toBe(201);
     const simId = saved.body.id as string;
     const list = await reader.api.call('get', '/pmo/allocation-simulations');
     expect((list.body.items as { id: string }[]).some((x) => x.id === simId)).toBe(true);
-    expect((await admin.api.call('put', `/pmo/allocation-simulations/${simId}`, { name: 'December cover', region_id: REGION, version: 99, proposals: [{ site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: SIM_START, end_date: SIM_END }] })).status).toBe(412);
+    expect((await admin.api.call('put', `/pmo/allocation-simulations/${simId}`, { name: 'December cover', region_id: REGION, version: 99, proposals: [proposal] })).status).toBe(412);
     expect((await admin.api.call('delete', `/pmo/allocation-simulations/${simId}`)).status).toBe(204);
     expect((await reader.api.call('get', `/pmo/allocation-simulations/${simId}`)).status).toBe(404);
   });
