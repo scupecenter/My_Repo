@@ -425,7 +425,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(dataReset).toContain("| protection_events |");
     const parsed = salesProtectionSettingsSchema.safeParse({
       enabled: true, require_signed_license: true, enforce_seats: true, enforce_modules: true,
-      enforce_expiry: true, warn_days: 30, notify_on_reject: true, notify_on_gate: true,
+      enforce_expiry: true, enforce_installation_binding: true, require_installation_binding: false, warn_days: 30, notify_on_reject: true, notify_on_gate: true,
       notify_on_import: true, notify_license_expiry: true, integrity_status: "unknown",
       integrity_detail: "", integrity_checked_at: null,
     });
