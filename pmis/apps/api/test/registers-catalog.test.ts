@@ -118,6 +118,8 @@ interface Spec {
   };
   /** a one-per-site register: the invalid record goes to another site */
   onePerSite?: boolean;
+  /** 0910: the register also saves without a site; that record is a global one and needs the grant in every region */
+  siteOptional?: boolean;
   fieldsInclude: string[];
 }
 
@@ -166,6 +168,7 @@ const SPECS: Spec[] = [
   {
     key: "issues",
     module: "issues",
+    siteOptional: true,
     fieldsInclude: [
       "pending_issue",
       "owner_user",
@@ -449,11 +452,16 @@ describe.each(SPECS)("$key register", (s) => {
         ...(s.type ? { record_type: s.type } : {}),
         data: s.data(t),
       });
-      expect(noSite.status).toBe(422);
-      expect(noSite.body.errors[0]).toMatchObject({
-        path: "/site_id",
-        code: "required",
-      });
+      if (s.siteOptional) {
+        // a site-less record is global: a holder of one region does not create it
+        expect(noSite.status).toBe(403);
+      } else {
+        expect(noSite.status).toBe(422);
+        expect(noSite.body.errors[0]).toMatchObject({
+          path: "/site_id",
+          code: "required",
+        });
+      }
     }
   });
 });
