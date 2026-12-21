@@ -117,3 +117,39 @@ describe('ai.config.ask governs /ask through the one AiInterface', () => {
       { max_records: 3, allow_unanchored: false });
   });
 });
+
+describe('ARCH46-32 governance on by default', () => {
+  it('defaults every governance section on, coherently, and validates', () => {
+    const g = normalizeGovernance(undefined);
+    expect(g.evaluation.enabled).toBe(true);
+    expect(g.evaluation.block_on_fail).toBe(true);
+    expect(g.registry.enabled).toBe(true);
+    expect(g.versioning.enabled).toBe(true);
+    expect(g.analytics.enabled).toBe(true);
+    expect(g.feedback.enabled).toBe(true);
+    expect(g.observability.enabled).toBe(true);
+    expect(g.knowledge.enabled).toBe(true);
+    expect(g.knowledge.require_sources).toBe(true);
+    expect(g.routing.enabled).toBe(true);
+    expect(g.routing.sensitive_local_only).toBe(true);
+    expect(g.capabilities.enabled).toBe(true);
+    expect(g.capabilities.enforced).toBe(true);
+    for (const sw of Object.values(g.capabilities.switches)) {
+      expect(sw.enabled).toBe(true);
+      expect(sw.approval).toBe('human');
+      expect(sw.allow_auto_publish).toBe(false);
+      expect(sw.allow_delete).toBe(false);
+      expect(sw.allow_financial_approval).toBe(false);
+    }
+    expect(g.automation.enabled).toBe(true);
+    expect(g.automation.mode).toBe('simulate');
+    expect(g.automation.idempotency_required).toBe(true);
+    expect(validateGovernance(g)).toEqual([]);
+  });
+
+  it('a section an admin explicitly saved off stays off', () => {
+    const g = normalizeGovernance({ analytics: { enabled: false } });
+    expect(g.analytics.enabled).toBe(false);
+    expect(g.registry.enabled).toBe(true);
+  });
+});
