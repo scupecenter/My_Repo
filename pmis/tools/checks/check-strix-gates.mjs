@@ -54,6 +54,7 @@ export const READER_BASELINE = new Set((
   'google_meet_meeting_get intfw_connections_json intfw_events_json ' +
   'site_health_weights_json pdf_engine_cfg teams_meeting_get ' +
   'steering_delegation_calc steering_settings_resolve_full ' + // class C: internal steering settings/delegation helpers called by definer steering doors (12340)
+  'app_resolve_project_ids pmo_financial_advisor_ids ' + // class C: internal assignment-scope/recipient helpers called by definer doors (12312, merged #1257)
 
   'access_request_text admin_override_alert_scan approval_limit_holder attendance_approvals attendance_daily ' +
   'attendance_distance_report attendance_exceptions attendance_payroll audit_log_id_range_hash ' +
