@@ -95,3 +95,36 @@ test('rule 5: function, schema and sequence REVOKEs and comments are not checked
   const r = run(T5, '-- REVOKE ALL ON secret_t FROM pmis_app;\nREVOKE ALL ON FUNCTION f() FROM pmis_app;\nREVOKE ALL ON SCHEMA public FROM pmis_app;\nREVOKE ALL ON SEQUENCE s FROM pmis_app;\nREVOKE ALL ON secret_t FROM sham_app, pmis_app;\n');
   assert.equal(r.code, 0, r.out);
 });
+
+// Rule 2 door patch (9998): a migration that patches bodies in place lists the names it put a caller check on.
+const UNGUARDED = `CREATE FUNCTION w_unguarded(p int) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN UPDATE plain_t SET id = p; END $$;
+`;
+test('rule 2: a door-patch migration listing the function clears the finding', () => {
+  const r = run({ ...CREATE, '0002_w': UNGUARDED, '0003_door': '-- definer-door-patch: w_unguarded\nDO $$ BEGIN END $$;\n' }, '');
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /function:w_unguarded/);
+});
+test('rule 2: without the door patch the unguarded writer blocks (ARCH46-28, no warning mode)', () => {
+  const r = run({ ...CREATE, '0002_w': UNGUARDED }, '');
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /function:w_unguarded/);
+});
+test('rule 2: a redefinition after the door patch without a check flags it again', () => {
+  const r = run({ ...CREATE, '0002_w': UNGUARDED, '0003_door': '-- definer-door-patch: w_unguarded\nDO $$ BEGIN END $$;\n', '0004_w2': UNGUARDED }, '');
+  assert.match(r.out, /function:w_unguarded/);
+});
+
+test('a stale baseline line fails until removed (ARCH46-28)', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dbgrants-stale-'));
+  mkdirSync(join(root, 'apps/api/prisma/migrations/0001_t'), { recursive: true });
+  writeFileSync(join(root, 'apps/api/prisma/migrations/0001_t/migration.sql'), 'CREATE TABLE plain_t (id int);\n');
+  mkdirSync(join(root, 'db/sql'), { recursive: true });
+  mkdirSync(join(root, 'tools/checks'), { recursive: true });
+  writeFileSync(join(root, 'db/sql/app_grants.sql'), '');
+  writeFileSync(join(root, 'tools/rls-allowlist.txt'), '');
+  writeFileSync(join(root, 'tools/checks/db-grants-baseline.txt'), '# baseline-cap: 1\nfunction:already_fixed\n');
+  const r = spawnSync(process.execPath, [script], { env: { ...process.env, DB_GRANTS_ROOT: root }, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(`${r.stdout}${r.stderr}`, /stale|fixed now/);
+});

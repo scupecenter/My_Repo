@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createHash } from 'node:crypto';
-import { appendFile, mkdir, readFile } from 'node:fs/promises';
+import { createHash, createHmac } from 'node:crypto';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -15,6 +15,7 @@ import { nextRunAt } from '../jobs/jobs.service';
 import { gated } from '../jobs/job-gate';
 import { jobHour, onJobHoursChange } from '../common/job-hours';
 import { applyContext, jobContext } from '../common/context';
+import { limit } from '../common/ops-limits';
 
 export type LogName = 'audit' | 'security';
 /** Positions checked per step (one transaction each), so a large chain never holds one long transaction. */
@@ -139,7 +140,16 @@ export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy
           await inTx((tx) => tx.$executeRaw(Prisma.sql`SELECT log_integrity_set_anchor(${id}::uuid, ${ref}::text)`));
           r.anchor_ref = ref;
         } catch (e) {
-          this.log.warn(`anchor not written: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
+          // ARCH46-35: an unwritten anchor is an error, never a swallowed warning.
+          this.log.error(`anchor not written: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
+          if (limit('anchor.require_external') >= 1) throw e;
+        }
+        // ARCH46-33: ship the sealed head to the external anchor destination when configured and
+        // switched on in Settings; a failure is recorded on the run and, when the admin requires
+        // the external anchor, fails the run instead of passing green without it.
+        const external = await this.shipExternalAnchor(r);
+        if (external === 'failed' && limit('anchor.require_external') >= 1) {
+          throw new Error('external audit anchor failed and anchor.require_external is on');
         }
       }
       return runDto(r);
@@ -182,11 +192,54 @@ export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy
     } catch {
       /* first line */
     }
-    const lines = text.split('\n').filter((x) => x.trim() !== '');
+    let lines = text.split('\n').filter((x) => x.trim() !== '');
+    // ARCH46-33 retention (anchor.retention_days, Settings): lines older than the retention move
+    // to a sealed archive file whose hash becomes the genesis reference of the live file, so the
+    // chain stays verifiable end to end and nothing is silently deleted.
+    const retentionMs = Math.max(1, limit('anchor.retention_days')) * 86_400_000;
+    const cutoff = Date.now() - retentionMs;
+    const old = lines.filter((x) => { try { return Date.parse((JSON.parse(x) as { at?: string }).at ?? '') < cutoff; } catch { return false; } });
+    if (old.length && old.length < lines.length) {
+      const archive = old.join('\n') + '\n';
+      const archiveName = `anchor-${r.log}-archive-${sha(archive).slice(0, 16)}.jsonl`;
+      await writeFile(join(this.anchorDir, archiveName), archive, { encoding: 'utf8', mode: 0o640 });
+      lines = lines.slice(old.length);
+      const genesis = JSON.stringify({ log: r.log, genesis: true, archive: archiveName, archive_sha256: sha(archive), at: new Date().toISOString(),
+        prev_line_sha256: sha(old[old.length - 1] as string) });
+      await writeFile(this.file(r.log), `${genesis}\n${lines.join('\n')}\n`, { encoding: 'utf8', mode: 0o640 });
+      lines = [genesis, ...lines];
+    }
     const line = JSON.stringify({ log: r.log, seq: Number(r.to_seq), hash: r.head_hash?.trim(), run_id: r.id, status: r.status, at: new Date().toISOString(),
       prev_line_sha256: lines.length ? sha(lines[lines.length - 1] as string) : null });
     await appendFile(this.file(r.log), `${line}\n`, { encoding: 'utf8', mode: 0o640 });
     return `anchor-${r.log}.jsonl#${lines.length + 1}:${sha(line).slice(0, 16)}`;
+  }
+
+  /** ARCH46-33: POST the sealed chain head to the external anchor (HMAC-SHA256 over the exact
+   * body, secret from server configuration only). Returns 'off' | 'sent' | 'failed'; a failure is
+   * logged as an error and written into anchor_ref so the run never looks anchored when it is not. */
+  private async shipExternalAnchor(r: RunRow): Promise<'off' | 'sent' | 'failed'> {
+    const dest = this.config.anchorExternal;
+    if (!dest || limit('anchor.external_enabled') < 1) return 'off';
+    if (!/^https:\/\//i.test(dest.url)) {
+      this.log.error('external audit anchor refused: LOG_ANCHOR_EXTERNAL_URL must be https');
+      return 'failed';
+    }
+    const body = JSON.stringify({ log: r.log, seq: Number(r.to_seq), head_hash: r.head_hash?.trim(), run_id: r.id, status: r.status, at: new Date().toISOString() });
+    const signature = createHmac('sha256', dest.secret).update(body).digest('hex');
+    try {
+      const res = await fetch(dest.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Anchor-Signature': `sha256=${signature}` },
+        body,
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok) throw new Error(`external anchor answered ${res.status}`);
+      return 'sent';
+    } catch (e) {
+      this.log.error(`external audit anchor failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
+      return 'failed';
+    }
   }
 
   // ------------------------------------------------------------------ endpoints

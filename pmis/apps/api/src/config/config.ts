@@ -84,6 +84,11 @@ const schema = z.object({
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
   LOG_ANCHOR_DIR: z.string().optional(),
+  // ARCH46-33: external audit anchor destination (https) and its HMAC secret, sealed in the server
+  // configuration and never shown on a screen. Settings > Security > Limits switches it on/off,
+  // decides whether a failed external anchor fails the integrity run, and sets local retention.
+  LOG_ANCHOR_EXTERNAL_URL: z.string().optional(),
+  LOG_ANCHOR_EXTERNAL_SECRET: z.string().optional(),
 });
 
 export interface ScanConfig {
@@ -173,6 +178,8 @@ export interface AppConfig {
   appBaseUrl?: string;
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
+  /** ARCH46-33 external anchor destination + HMAC secret (server configuration only). */
+  anchorExternal?: { url: string; secret: string };
 }
 
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
@@ -293,6 +300,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     appBaseUrl,
     httpSecurity,
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
+    anchorExternal: v.LOG_ANCHOR_EXTERNAL_URL?.trim() && v.LOG_ANCHOR_EXTERNAL_SECRET?.trim()
+      ? { url: v.LOG_ANCHOR_EXTERNAL_URL.trim(), secret: v.LOG_ANCHOR_EXTERNAL_SECRET.trim() }
+      : undefined,
   };
 }
 

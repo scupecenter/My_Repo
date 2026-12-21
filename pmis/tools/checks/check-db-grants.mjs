@@ -4,8 +4,10 @@
 //     db/sql/app_grants.sql grants every table to sham_app (pmis_app is the NOLOGIN alias whose rights flow to it), so an allow-list entry alone leaves the table writable.
 //     Pass: a REVOKE of INSERT/UPDATE/DELETE (or ALL) on the table FROM sham_app, pmis_app (both roles) in app_grants.sql.
 //  2. A SECURITY DEFINER function that writes (INSERT / UPDATE / DELETE) must check its caller in its body
-//     (app_actor(), the signed context, an admin/right/region helper). Pass: such a call, or the comment
-//     "-- grant-gate: <reason>" in the body for a reviewed internal function.
+//     (app_actor(), the signed context, an admin/right/region helper). Pass: such a call, the comment
+//     "-- grant-gate: <reason>" in the body for a reviewed internal function, or a later door-patch migration
+//     (the 9487/9998 pattern: bodies patched in place on their stored text) listing the name in a
+//     "-- definer-door-patch: name,..." comment. A still later redefinition without a check flags it again.
 //  3. Every SECURITY DEFINER function sets search_path (CWE-426).
 //  5. A table REVOKE from pmis_app must also name sham_app (SWEEP-3490-DUAL-REVOKE). app_grants.sql grants the blanket rights directly
 //     to sham_app, so a REVOKE that names only pmis_app leaves sham_app's own grant in place. Applies to db/sql/app_grants.sql and every
@@ -15,9 +17,10 @@
 //     TABLES, so a REVOKE on a renamed or dropped table stops it with the broad grant already applied (fail open).
 //     A rename done by a DO block through EXECUTE format('ALTER TABLE ... RENAME TO %I', pg_temp.map(name)) is followed too
 //     (dynamicTableRenames: the block's `pat` constant plus the plain rules of its map function), e.g. 7500_generic_register_names.
-// Findings already on main are listed in tools/checks/db-grants-baseline.txt; only new ones count. New rule 2 findings
-// are warnings until the open-PR backlog is triaged; pass --strict to fail on them too. Remove a line
-// from the baseline when you fix it (stale lines are reported, not failed). Run: node tools/checks/check-db-grants.mjs
+// Findings already on main are listed in tools/checks/db-grants-baseline.txt; only new ones count.
+// ARCH46-28: rule 2 findings block by default (the warning mode let new unguarded definer doors
+// land green), a stale baseline line fails until it is removed in the same change, and the
+// baseline may only shrink (cap recorded in its header). Run: node tools/checks/check-db-grants.mjs
 import { readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
@@ -90,10 +93,11 @@ for (const t of allow) if (!narrowed.has(t)) findings.push(`table:${t}`);
 
 // Rule 2: writing SECURITY DEFINER functions with no caller check (latest definition of each name wins).
 const CALLER_CHECK =
-  /\b(app_actor|app_ctx_user|app_ctx_get|app_ctx_rset|app_is_seeding|app_has_session|app_is_full_access|app_user_delegations|app_actor_region_filter|app_actor_is_admin|app_actor_is_system_admin|app_user_is_system_admin|app_can|app_has_permission|app_region_(?:check|read|write)|app_regions_check|calc_require_admin|[a-z_]*_require(?:_[a-z_]+)?|[a-z_]*_can_[a-z_]+|[a-z_]+_is_participant|[a-z_]+_actor|[a-z_]+_need_[a-z_]+|[a-z_]+_assert_[a-z_]+|[a-z_]+_check_[a-z_]+)\s*\(/i;
+  /\b(app_actor|app_ctx_user|app_ctx_get|app_ctx_rset|app_is_seeding|app_has_session|app_is_full_access|app_user_delegations|app_actor_region_filter|app_actor_is_admin|app_actor_is_system_admin|app_user_is_system_admin|app_can|app_has_permission|app_region_(?:check|read|write)|app_regions_check|calc_require_admin|definer_door_guard|[a-z_]*_require(?:_[a-z_]+)?|[a-z_]*_can_[a-z_]+|[a-z_]+_is_participant|[a-z_]+_actor|[a-z_]+_need_[a-z_]+|[a-z_]+_assert_[a-z_]+|[a-z_]+_check_[a-z_]+)\s*\(/i;
 const WRITES = /\b(INSERT\s+INTO|UPDATE\s+[\w.]+\s+(?:\w+\s+)?SET|DELETE\s+FROM)\b/i;
 const tables = new Set();
 const fns = new Map(); // name -> { definer, writes, checked, searchPath, migration }
+const doorPatched = new Set(); // names a door-patch migration has put a caller check on, until a later redefinition
 const dirs = readdirSync(migDir, { withFileTypes: true })
   .filter((d) => d.isDirectory() && !d.name.endsWith('_squash_rollback'))
   .map((d) => d.name)
@@ -133,6 +137,7 @@ for (const dir of dirs) {
     const tail = strip(raw.slice(bodyEnd + a[1].length, tailEnd < 0 ? undefined : tailEnd));
     const bodyRaw = raw.slice(bodyStart, bodyEnd);
     const body = strip(bodyRaw);
+    doorPatched.delete(m[1].toLowerCase()); // a redefinition after a door patch must carry its own check
     fns.set(m[1].toLowerCase(), {
       // trigger functions run on the writer's statement, not by a direct call
       definer: /SECURITY\s+DEFINER/i.test(header + tail) && !/RETURNS\s+(?:event_)?trigger\b/i.test(header),
@@ -143,9 +148,11 @@ for (const dir of dirs) {
     });
     head.lastIndex = bodyEnd;
   }
+  for (const p of raw.matchAll(/^--\s*definer-door-patch:\s*([a-z0-9_,]+)\s*$/gim))
+    for (const n of p[1].split(',')) doorPatched.add(n.toLowerCase());
 }
 for (const [name, f] of [...fns.entries()].sort()) {
-  if (f.definer && f.writes && !f.checked) findings.push(`function:${name}`);
+  if (f.definer && f.writes && !f.checked && !doorPatched.has(name)) findings.push(`function:${name}`);
   if (f.definer && !f.searchPath) findings.push(`search_path:${name}`);
 }
 
@@ -174,11 +181,16 @@ for (const dir of dirs) {
 
 const fresh = findings.filter((f) => !baseline.has(f));
 const stale = [...baseline].filter((b) => !findings.includes(b));
-if (stale.length) console.log(`db grants: ${stale.length} baseline line(s) are fixed now; remove them: ${stale.join(', ')}`);
-const strict = process.argv.includes('--strict');
-const blocking = fresh.filter((f) => strict || !f.startsWith('function:'));
-for (const f of fresh.filter((x) => !blocking.includes(x)))
-  console.log(`::warning title=db grants::${f} (migration ${fns.get(f.slice(9)).migration}): SECURITY DEFINER, writes data, no caller check in its body. Check app_actor() or a right/region helper, or mark a reviewed internal function with "-- grant-gate: <reason>".`);
+if (stale.length) {
+  console.error(`db grants: ${stale.length} baseline line(s) are fixed now; remove them in this change: ${stale.join(', ')}`);
+  process.exit(1);
+}
+const cap = Number(/baseline-cap:\s*(\d+)/.exec(read('tools/checks/db-grants-baseline.txt'))?.[1] ?? Number.POSITIVE_INFINITY);
+if (baseline.size > cap) {
+  console.error(`db grants: baseline holds ${baseline.size} line(s), above its recorded cap ${cap}; the definer debt may only shrink (ARCH46-28).`);
+  process.exit(1);
+}
+const blocking = fresh;
 if (blocking.length) {
   console.error(`db grants: ${blocking.length} new finding(s):`);
   for (const f of blocking) {
@@ -195,4 +207,4 @@ if (blocking.length) {
   }
   process.exit(1);
 }
-console.log(`db grants: ${allow.size} allow-listed tables and ${fns.size} functions checked; ${findings.length - fresh.length} known finding(s) in the baseline, ${fresh.length - blocking.length} new warning(s), no new blocking finding.`);
+console.log(`db grants: ${allow.size} allow-listed tables and ${fns.size} functions checked; ${findings.length - fresh.length} known finding(s) in the baseline (cap ${cap}), 0 new finding(s).`);

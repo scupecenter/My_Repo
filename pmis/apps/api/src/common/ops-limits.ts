@@ -19,6 +19,12 @@ export const OPS_LIMIT_DEFAULTS = {
   'export.max_rows': 100_000,
   'idempotency.max_entries': 5000,
   'idempotency.retention_hours': 24,
+  // ARCH46-34: 2 = a mutating operation without an Idempotency-Key is refused, 1 = warn in the log, 0 = off (admin choice in Settings > Security > Limits)
+  'idempotency.required_mode': 2,
+  // ARCH46-33: external audit anchor (Settings > Security > Limits); the destination and its sealed secret stay in the server configuration
+  'anchor.external_enabled': 1,
+  'anchor.require_external': 0,
+  'anchor.retention_days': 365,
   'login.ip_attempts': 10,
   'login.ip_window_seconds': 900,
   'login.ip_base_seconds': 2,

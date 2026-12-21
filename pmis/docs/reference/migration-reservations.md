@@ -344,3 +344,4 @@ historical exceptions so the gate can run on any tree.
 | 9799 | rollout_one_plan | #3916 |
 | 12246 | clamav_default_unscanned | #1355 |
 | 9976 | security_options_registry_guard | #1355 (registry guard for security.options/security.malware_signature from 1121/12246) |
+| 99992 | arch46_security_settings | #1355 (ARCH46-33/34: idempotency.required_mode + external audit anchor limits in Settings > Security > Limits; defines no function, table or policy, so 9997/9998 stay final; 99992 verified free on main 84bf2fb7 2026-12-21) |
