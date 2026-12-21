@@ -447,6 +447,39 @@ describe('Audit Log readers (B4)', () => {
   });
 });
 
+describe('Audit Log search (LG-03, LG-05)', () => {
+  it('searches by user, entity type, action and date range, pages the result, and flags the sensitive entries as privileged', async () => {
+    const { api } = await adminApi(app, db);
+    const who = await makeUser(db, { assigned: true });
+    const tag = uid();
+    const ins = (action: string, type: string, id: string, at: string) => db.query(
+      `INSERT INTO audit_log (action, entity_type, entity_id, actor_id, at) VALUES ($1, $2, $3, $4, $5::timestamptz)`, [action, type, `${tag}-${id}`, who.id, at]);
+    await ins('lg03_probe_a', 'widget', '1', '2031-03-01T10:00:00Z');
+    await ins('lg03_probe_a', 'widget', '2', '2031-03-05T10:00:00Z');
+    await ins('lg03_probe_b', 'role', '3', '2031-03-09T10:00:00Z');
+    const mine = async (qs: string) => {
+      const r = await api.call('get', `/audit-log?actor_id=${who.id}&limit=200${qs}`);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      return r.body.items.filter((x: { entity_id: string }) => x.entity_id.startsWith(tag)) as { entity_id: string; privileged: boolean; actor: { id: string } | null }[];
+    };
+    expect((await mine('')).map((x) => x.entity_id).sort()).toEqual([`${tag}-1`, `${tag}-2`, `${tag}-3`]);
+    expect((await mine('')).every((x) => x.actor?.id === who.id)).toBe(true);
+    expect((await mine('&entity_type=widget')).map((x) => x.entity_id).sort()).toEqual([`${tag}-1`, `${tag}-2`]);
+    expect((await mine('&action=lg03_probe_b')).map((x) => x.entity_id)).toEqual([`${tag}-3`]);
+    expect((await mine('&from=2031-03-04&to=2031-03-06')).map((x) => x.entity_id)).toEqual([`${tag}-2`]);
+    // LG-05: a change of a role is privileged, a probe on a widget is not; the filter agrees with the flag
+    const all = await mine('');
+    expect(all.find((x) => x.entity_id === `${tag}-3`)!.privileged).toBe(true);
+    expect(all.find((x) => x.entity_id === `${tag}-1`)!.privileged).toBe(false);
+    expect((await mine('&privileged=true')).map((x) => x.entity_id)).toEqual([`${tag}-3`]);
+    // paged: one row per page, newest first, the cursor continues
+    const p1 = await api.call('get', `/audit-log?actor_id=${who.id}&limit=1`);
+    const p2 = await api.call('get', `/audit-log?actor_id=${who.id}&limit=1&cursor=${p1.body.page.next_cursor}`);
+    expect(p1.body.items[0].entity_id).toBe(`${tag}-3`);
+    expect(p2.body.items[0].entity_id).toBe(`${tag}-2`);
+  });
+});
+
 describe('exports, System Log, deployments and the activity report', () => {
   it('exports the Audit Log as CSV through a job; start, completion and download are audited', async () => {
     const { api, admin } = await adminApi(app, db);

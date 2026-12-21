@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
-import { Actor, actor, groupWith, makeSite, makeTask, plainAdmin, setCell, etag } from './wf-helpers';
+import { Actor, actor, addAssignment, groupWith, makeSite, makeTask, plainAdmin, setCell, etag } from './wf-helpers';
 
 /**
  * The approval engine: Entry -> Review -> Approve, path snapshot (B7), self-skip and self-approval (B5), rejection after a skip (B6),
@@ -804,5 +804,31 @@ describe('the database is the only writer', () => {
     } finally {
       await c.end();
     }
+  });
+});
+
+describe('a role in a cell resolves through assignment rows (MX-02b)', () => {
+  it('a person holds the review level of a role cell only with an assignment of review level or higher, in the task region', async () => {
+    const e = await actor(app, db, { level: 'entry' });
+    const a = await actor(app, db, { level: 'approve', stepUp: false });
+    const reviewer = await actor(app, db, { level: 'review' });
+    // one role, named in the review cell; the three people below hold it at different levels and regions
+    const roleId = reviewer.roleId;
+    const entryOnly = await actor(app, db, { level: 'entry' });
+    await addAssignment(db, entryOnly.user.id, { roleId, level: 'entry' });
+    const elsewhere = await actor(app, db, { level: 'entry' });
+    await addAssignment(db, elsewhere.user.id, { roleId, level: 'review', regions: [1] });
+    const f = await flow('A1', { entry: [e], review: [], approve: [a] }, 'in_review', '2026-01-05', 3);
+    await setCell(db, 'A1', REGION, 'review', { role: [roleId] });
+    const t = await get(reviewer, f.taskId);
+    expect(t.state).toBe('in_review');
+    expect(t.ball_in_court).toMatchObject({ level_kind: 'review' });
+    // entry rights only: not a reviewer. A review assignment in another region does not count either.
+    expect((await act(entryOnly, f.taskId, 'review', t.version)).status).toBe(403);
+    expect((await act(elsewhere, f.taskId, 'review', t.version)).status).toBeGreaterThanOrEqual(403);
+    expect((await get(reviewer, f.taskId)).state).toBe('in_review');
+    const done = await act(reviewer, f.taskId, 'review', t.version);
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect(done.body.task.state).toBe('in_approval');
   });
 });
