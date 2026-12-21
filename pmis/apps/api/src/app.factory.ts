@@ -6,7 +6,8 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { appModuleFor } from './app.module';
 import { redactPathForLog } from './common/redact';
-import { requestIdMiddleware, securityHeaders } from './common/request-id';
+import { makeSecurityHeaders, requestIdMiddleware } from './common/request-id';
+import { corsMiddleware, DEFAULT_HTTP_SECURITY } from './security/http-security';
 import { MaintenanceService } from './settings/maintenance.service';
 import type { AppConfig } from './config/config';
 
@@ -42,7 +43,10 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   });
   app.use(`/${API_PREFIX}/inbound`, raw({ type: 'application/octet-stream', limit: '8mb' }));
   app.use(requestIdMiddleware);
-  app.use(securityHeaders);
+  // SEC27-05/06: Permissions-Policy + COOP/COEP/CORP and CORS (empty origin list by default) from the settings.
+  const httpSecurity = config.httpSecurity ?? DEFAULT_HTTP_SECURITY;
+  app.use(makeSecurityHeaders(httpSecurity));
+  app.use(corsMiddleware(httpSecurity));
   // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
   app.use(app.get(MaintenanceService).middleware());
   app.setGlobalPrefix(API_PREFIX);
