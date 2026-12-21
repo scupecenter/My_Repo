@@ -88,7 +88,26 @@ const systemLog = [
     details: {} },
 ];
 
+const securityEntries = [
+  { id: 71, at: '2026-11-02T09:30:00.000000Z', event: 'sign_in_failed', outcome: 'failure', user: null, ip: '10.20.4.9' },
+  { id: 70, at: '2026-11-02T08:00:00.000000Z', event: 'step_up_passed', outcome: 'success', user: ACTOR, ip: '10.20.1.15' },
+];
+
 export const logsHandlers = [
+  // SEC27-07: one newest-first stream over the Audit Log and the security log.
+  http.get(`${B}/security-audit-log`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url);
+    const source = u.searchParams.get('source') ?? 'all';
+    if (!['all', 'audit', 'security'].includes(source)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/source', code: 'invalid' }] });
+    const limit = lim(u);
+    const items = [
+      ...(source === 'security' ? [] : audit.map((r) => ({ source: 'audit' as const, ...r }))),
+      ...(source === 'audit' ? [] : securityEntries.map((r) => ({ source: 'security' as const, ...r }))),
+    ].sort((x, y) => (x.at < y.at ? 1 : -1)).slice(0, limit);
+    return HttpResponse.json({ items, page: { limit, next_cursor: null,
+      sources: { audit: items.filter((i) => i.source === 'audit').length, security: items.filter((i) => i.source === 'security').length } } });
+  }),
   http.get(`${B}/audit-log`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url);

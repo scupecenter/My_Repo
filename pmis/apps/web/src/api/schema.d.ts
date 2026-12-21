@@ -18740,6 +18740,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/security-http": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Headers, CORS, security-log defaults and production guard settings (SEC27-05..08, 0.15.9977)
+         * @description Every signed-in user may read the values in force. `can_edit` is true for a System Admin only. `source` says whether the saved screen (`database`) or the installer/environment bootstrap (`environment`) is in force. `guard_problems` lists production-guard problems of the values in force and `notices` what an administrator must be told while a protection is weakened.
+         */
+        get: operations["getSecurityHttp"];
+        /**
+         * Save the headers, CORS and production guard settings (System Admin, reason, step-up, If-Match, audited) (SEC27-05..08, 0.15.9977)
+         * @description System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+         *     are required. CORS origins must each be one exact origin (no wildcard, no path); unknown keys and out-of-range values are 422. In production, a save that
+         *     would weaken the browser protections while the production guard is on is refused 422. Saving the values already in force is 409 `invalid_transition`.
+         *     Audited `http_security_update` with before and after. The save applies to the next answers without a restart.
+         */
+        put: operations["setSecurityHttp"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/security-options/rescan": {
         parameters: {
             query?: never;
@@ -56344,6 +56371,104 @@ export interface components {
             malware_retro_scan_now?: boolean;
         };
         /** @description 0.15.191. The support access setting (`security.support_access`, migration 0291). */
+        SecurityHttp: {
+            /** @description Exact origins allowed for cross-origin browser reads (https://host[:port], no wildcard, no path). Empty (default) grants none. */
+            cors_origins: string[];
+            /** @description The Permissions-Policy header value, or off to omit it (refused in production while the guard is on). */
+            permissions_policy: string;
+            /**
+             * @description Cross-Origin-Opener-Policy.
+             * @enum {string}
+             */
+            coop: "same-origin" | "same-origin-allow-popups" | "unsafe-none" | "off";
+            /**
+             * @description Cross-Origin-Embedder-Policy.
+             * @enum {string}
+             */
+            coep: "require-corp" | "credentialless" | "unsafe-none" | "off";
+            /**
+             * @description Cross-Origin-Resource-Policy.
+             * @enum {string}
+             */
+            corp: "same-origin" | "same-site" | "cross-origin" | "off";
+            /** @description Preflight cache seconds (default 600). */
+            cors_max_age_seconds: number;
+            /** @description Send Access-Control-Allow-Credentials for the exact listed origins (default true). */
+            cors_allow_credentials: boolean;
+            /**
+             * @description Which half the unified security/audit log opens on (default all).
+             * @enum {string}
+             */
+            security_log_default_source: "all" | "audit" | "security";
+            /** @description Rows per unified-log page (default 50). */
+            security_log_page_size: number;
+            /** @description The production guard master switch (default true). */
+            production_guard_enabled: boolean;
+            guard_require_https_cors: boolean;
+            guard_require_secure_cookie: boolean;
+            guard_require_https_base_url: boolean;
+            guard_forbid_weak_headers: boolean;
+            /**
+             * @description Where the values in force come from.
+             * @enum {string}
+             */
+            source: "database" | "environment";
+            /** @description The process facts the production guard judges (read-only; set by the installer). */
+            environment: {
+                node_env: string;
+                cookie_secure: boolean;
+                app_base_url_https: boolean | null;
+            };
+            /** @description Production-guard problems of the values in force; empty when safe or not production. */
+            guard_problems: string[];
+            /** @description What an administrator must be told: `production_guard_off`, `weak_headers`, `http_cors_origin`, `cors_credentials_off`. */
+            notices: ("production_guard_off" | "weak_headers" | "http_cors_origin" | "cors_credentials_off")[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        SecurityHttpInput: components["schemas"]["WithReason"] & {
+            /** @description Exact origins allowed for cross-origin browser reads (https://host[:port], no wildcard, no path). Empty (default) grants none. */
+            cors_origins: string[];
+            /** @description The Permissions-Policy header value, or off to omit it (refused in production while the guard is on). */
+            permissions_policy: string;
+            /**
+             * @description Cross-Origin-Opener-Policy.
+             * @enum {string}
+             */
+            coop: "same-origin" | "same-origin-allow-popups" | "unsafe-none" | "off";
+            /**
+             * @description Cross-Origin-Embedder-Policy.
+             * @enum {string}
+             */
+            coep: "require-corp" | "credentialless" | "unsafe-none" | "off";
+            /**
+             * @description Cross-Origin-Resource-Policy.
+             * @enum {string}
+             */
+            corp: "same-origin" | "same-site" | "cross-origin" | "off";
+            /** @description Preflight cache seconds (default 600). */
+            cors_max_age_seconds: number;
+            /** @description Send Access-Control-Allow-Credentials for the exact listed origins (default true). */
+            cors_allow_credentials: boolean;
+            /**
+             * @description Which half the unified security/audit log opens on (default all).
+             * @enum {string}
+             */
+            security_log_default_source: "all" | "audit" | "security";
+            /** @description Rows per unified-log page (default 50). */
+            security_log_page_size: number;
+            /** @description The production guard master switch (default true). */
+            production_guard_enabled: boolean;
+            guard_require_https_cors: boolean;
+            guard_require_secure_cookie: boolean;
+            guard_require_https_base_url: boolean;
+            guard_forbid_weak_headers: boolean;
+        };
         SupportAccessSetting: {
             /** @description false until a System Admin turns it on. */
             enabled: boolean;
@@ -100765,6 +100890,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecurityOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSecurityHttp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityHttp"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setSecurityHttp: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityHttpInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityHttp"];
                 };
             };
             401: components["responses"]["Unauthorized"];

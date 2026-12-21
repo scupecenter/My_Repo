@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applySecurityHeaders, assertProductionGuard, corsMiddleware, DEFAULT_HTTP_SECURITY,
-  httpSecurityFromEnv, parseCorsOrigins, productionGuardProblems,
+  httpSecurityFromEnv, httpSecurityFromStored, parseCorsOrigins, productionGuardProblems, validateHttpSecurity,
 } from '../src/security/http-security';
 import { LogsService } from '../src/logs/logs.service';
 
@@ -65,7 +65,7 @@ describe('SEC27-06 CORS empty by default, exact origins only', () => {
     expect(res.statusCode).toBe(204);
     expect(res.headers.get('access-control-allow-origin')).toBe('https://partner.example');
     expect(res.headers.get('access-control-allow-credentials')).toBe('true');
-    expect(res.headers.get('access-control-allow-headers')).toContain('if-match');
+    expect(res.headers.get('access-control-allow-headers')).toContain('If-Match');
   });
 });
 
@@ -96,5 +96,58 @@ describe('SEC27-07 unified security/audit view merge', () => {
     const only = await svc.unifiedList({ source: 'security' });
     expect(only.items.map((i) => i.source)).toEqual(['security']);
     await expect(svc.unifiedList({ source: 'bogus' })).rejects.toThrow();
+  });
+});
+
+describe('SEC27-05..08 Settings screen values (stored security.http)', () => {
+  it('stored values override the environment fallback field by field; invalid fields fall back safe', () => {
+    const env = httpSecurityFromEnv({ CORS_ALLOWED_ORIGINS: 'https://env.example', CROSS_ORIGIN_OPENER_POLICY: 'same-origin-allow-popups' });
+    const s = httpSecurityFromStored({
+      cors_origins: ['https://a.example', '*', 'https://a.example/path', 'https://a.example'],
+      permissions_policy: 'camera=()', coop: 'bogus', coep: 'require-corp', corp: 'same-site',
+      cors_max_age_seconds: 60, cors_allow_credentials: false,
+      security_log_default_source: 'security', security_log_page_size: 25,
+      production_guard_enabled: true, guard_require_https_cors: false,
+    }, env);
+    expect(s.corsOrigins).toEqual(['https://a.example']);
+    expect(s.permissionsPolicy).toBe('camera=()');
+    expect(s.coop).toBe('same-origin-allow-popups'); // invalid stored value: environment fallback, never the bogus value
+    expect(s.coep).toBe('require-corp');
+    expect(s.corp).toBe('same-site');
+    expect(s.corsMaxAgeSeconds).toBe(60);
+    expect(s.corsAllowCredentials).toBe(false);
+    expect(s.securityLogDefaultSource).toBe('security');
+    expect(s.securityLogPageSize).toBe(25);
+    expect(s.productionGuard.requireHttpsCors).toBe(false);
+    expect(s.productionGuard.requireSecureCookie).toBe(true); // absent key: safe default
+    expect(httpSecurityFromStored(null, env)).toEqual(env);
+    expect(httpSecurityFromStored('junk', env)).toEqual(env);
+  });
+  it('write validation refuses wildcards, weak shapes and out-of-range values', () => {
+    const good = { ...DEFAULT_HTTP_SECURITY };
+    expect(validateHttpSecurity(good)).toEqual([]);
+    expect(validateHttpSecurity({ ...good, corsOrigins: ['*'] }).join()).toMatch(/cors/i);
+    expect(validateHttpSecurity({ ...good, corsMaxAgeSeconds: 999999 }).join()).toMatch(/max_age|max age/i);
+    expect(validateHttpSecurity({ ...good, securityLogPageSize: 0 }).join()).toMatch(/page/i);
+    expect(validateHttpSecurity({ ...good, permissionsPolicy: 'x="<script>"' }).join()).toMatch(/permissions/i);
+  });
+  it('CORS answers carry the configured max-age, credentials switch and only whitelisted request headers', () => {
+    const s = { ...DEFAULT_HTTP_SECURITY, corsOrigins: ['https://a.example'], corsMaxAgeSeconds: 60, corsAllowCredentials: false };
+    const res = fakeRes();
+    corsMiddleware(s)(req({ origin: 'https://a.example', 'access-control-request-method': 'PUT',
+      'access-control-request-headers': 'content-type, x-csrf-token, x-evil, if-match' }, 'OPTIONS'), res as never, () => { throw new Error('preflight must end'); });
+    expect(res.statusCode).toBe(204);
+    expect(res.headers.get('access-control-max-age')).toBe('60');
+    expect(res.headers.has('access-control-allow-credentials')).toBe(false);
+    expect(res.headers.get('access-control-allow-headers')).toBe('Content-Type, If-Match, X-CSRF-Token');
+  });
+  it('production guard honours its Settings switches, each defaulting on', () => {
+    const weak = { ...DEFAULT_HTTP_SECURITY, corsOrigins: ['http://a.example'], coop: 'unsafe-none' };
+    const base = { nodeEnv: 'production', cookieSecure: false, appBaseUrl: 'http://a.example', httpSecurity: weak };
+    expect(productionGuardProblems(base).length).toBe(4);
+    const relaxed = { ...weak, productionGuard: { ...DEFAULT_HTTP_SECURITY.productionGuard, requireHttpsCors: false, forbidWeakHeaders: false } };
+    expect(productionGuardProblems({ ...base, httpSecurity: relaxed }).length).toBe(2);
+    const off = { ...weak, productionGuard: { ...DEFAULT_HTTP_SECURITY.productionGuard, enabled: false } };
+    expect(productionGuardProblems({ ...base, httpSecurity: off })).toEqual([]);
   });
 });

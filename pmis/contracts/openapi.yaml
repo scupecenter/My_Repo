@@ -5,6 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.12232 (2026-12-15, migrations 12231 and 12232, carrier #2610): Connect Mobile persisted surface (migration 12231, mirror `db/sql/12231_ai48_mobile_persisted.sql`) and stored `perf.ui` settings (migration 12232, mirror `db/sql/12232_perf_ui_persisted.sql`), numbered above main's 12226 so neither replays before 12089 on an existing database; `ai48_item_module` carries the union of main's 12089 mapping and the mobile items. Additive; no operation shape changes.
+    - 0.15.9977 (2026-12-21, SEC27-05..08, migration 9977, mirror `db/sql/9977_security_http_settings.sql`): the browser security headers, exact CORS origins, unified security-log defaults and production guard become one full Settings screen (Settings > Security > Headers, CORS and production guard) backed by the database setting `security.http` with safe defaults (no CORS origins, shipped Permissions-Policy, COOP same-origin, COEP credentialless, CORP same-origin, every guard check on). Additive. New paths `GET` and `PUT /settings/security-http` (`getSecurityHttp`, `setSecurityHttp`, schemas `SecurityHttp`, `SecurityHttpInput`). Every signed-in user reads the values in force; only a System Admin changes them, with a reason, a step-up and `If-Match`, audited `http_security_update`; a save that would weaken production while the guard is on is refused 422 and a save applies without a restart. The environment/installer answers stay the bootstrap fallback until the screen is saved once. `GET /security-audit-log` honours the screen's default source and page size when the caller sends neither. No existing path, field or permission changes.
     - 0.15.12230 (2026-12-15): standard system footer (migration 12230, mirror `db/sql/12230_system_footer.sql`). Additive. The footer always reads © {current year} Sham; Sham is fixed and the year is derived, neither is a setting or accepted input. Beside it are Terms, Privacy, Security, Support, Documentation, System status, Cookie preferences, Do not share my personal information, and the system version, shown on sign-in, Settings, and reports/print. Each link opens a complete built-in bilingual page by default; Settings > Client Setup > System footer controls the responsible entity, contact details, jurisdiction, effective date, surfaces, link visibility, external https URLs, and bilingual titles/texts through setting `system.footer`, registered in the central settings registry. `GET /settings/client-setup/footer`, `PUT /settings/client-setup/footer` (`admin_set_system_footer`: System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited), and public rate-limited `GET /ui/public/system-footer` (visible links only, no internal status detail).
     - 0.15.10930 (2026-12-12): five governance automations (migration 10930, mirror `db/sql/10930_governance_automations.sql`). Additive, all OFF by default. `GET /settings/automation-flows` gains `governance`; `PUT /settings/automation-flows/governance-settings` saves complete settings with reason/audit; `GET /settings/automation-flows/governance-preview` counts candidates and writes nothing. Daily automation job runs approval escalation/auto-approval, duplicate merge, data-quality repair, quarantine release and permission renewal under thresholds, journal, audit and central notifications.
     - 0.15.10860 (2026-12-12): Client Setup, client branding (white-label) and the trial period (migration 10860, mirror `db/sql/10860_client_setup.sql`). Additive, both off by default; nothing activates by itself. Settings > Client Setup is the one tab for everything client-related at installation (branding and trial sections here; migration/import and the commercial checklist join the same tab). Settings keys `client.branding` and `client.trial`. `GET /settings/client-setup`, `PUT /settings/client-setup/branding` (`admin_set_client_branding`) and `PUT /settings/client-setup/trial` (`admin_set_client_trial`): System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, audited. `GET /settings/client-setup/trial/status` is the light read behind the trial banner; while the trial audience is admins, both trial reads redact it server-side for a caller without the settings read. `GET /ui/public/client-branding` (public, no session, rate limited) serves the client fingerprint for the sign-in page only while branding is on and may show on login, otherwise the minimal `{enabled: false, version}`. The client name is stored separately in `client.branding` and never rewrites `ui.product_name`; colours, short name, footer text, support email and website are consumed per surface (sign-in, app, reports) and the fingerprint closes outbound email while `show_in_emails` is on. An expired trial enforces `read_only` (403 `trial_read_only` on writes) and `block_signin` (403 `trial_expired` for new and existing sessions), System Admin exempt; `ErrorCode` gains both codes.
@@ -25512,6 +25513,54 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '503': {$ref: '#/components/responses/ServiceUnavailable'}
+  /settings/security-http:
+    get:
+      tags: [settings]
+      operationId: getSecurityHttp
+      summary: Headers, CORS, security-log defaults and production guard settings (SEC27-05..08, 0.15.9977)
+      description: Every signed-in user may read the values in force. `can_edit` is true for a System Admin only. `source` says whether the saved screen (`database`) or the installer/environment bootstrap (`environment`) is in force. `guard_problems` lists production-guard problems of the values in force and `notices` what an administrator must be told while a protection is weakened.
+      x-db-path: http_security_state
+      responses:
+        '200':
+          description: The settings in force.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SecurityHttp'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setSecurityHttp
+      summary: Save the headers, CORS and production guard settings (System Admin, reason, step-up, If-Match, audited) (SEC27-05..08, 0.15.9977)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+        are required. CORS origins must each be one exact origin (no wildcard, no path); unknown keys and out-of-range values are 422. In production, a save that
+        would weaken the browser protections while the production guard is on is refused 422. Saving the values already in force is 409 `invalid_transition`.
+        Audited `http_security_update` with before and after. The save applies to the next answers without a restart.
+      x-step-up: true
+      x-db-path: admin_set_http_security
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SecurityHttpInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SecurityHttp'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/security-pages-access:
     get:
       tags: [settings]
@@ -73832,6 +73881,63 @@ components:
             malware_signature_check_minutes: { type: integer, minimum: 1, maximum: 10080 }
             malware_alerts_enabled: { type: boolean }
             malware_retro_scan_now: { type: boolean, description: 'Request a retro scan of every unscanned/pending object now.' }
+    SecurityHttp:
+      type: object
+      description: '0.15.9977 (SEC27-05..08). Browser security headers, exact CORS origins, unified security-log defaults and production guard switches (setting `security.http`), with safe defaults and the installer/environment answers as bootstrap fallback until the screen is saved once.'
+      required: [cors_origins, permissions_policy, coop, coep, corp, cors_max_age_seconds, cors_allow_credentials, security_log_default_source, security_log_page_size, production_guard_enabled, guard_require_https_cors, guard_require_secure_cookie, guard_require_https_base_url, guard_forbid_weak_headers, source, environment, guard_problems, notices, version, can_edit]
+      properties:
+        cors_origins: { type: array, maxItems: 50, items: { type: string, maxLength: 300 }, description: 'Exact origins allowed for cross-origin browser reads (https://host[:port], no wildcard, no path). Empty (default) grants none.' }
+        permissions_policy: { type: string, maxLength: 1000, description: 'The Permissions-Policy header value, or off to omit it (refused in production while the guard is on).' }
+        coop: { type: string, enum: [same-origin, same-origin-allow-popups, unsafe-none, 'off'], description: Cross-Origin-Opener-Policy. }
+        coep: { type: string, enum: [require-corp, credentialless, unsafe-none, 'off'], description: Cross-Origin-Embedder-Policy. }
+        corp: { type: string, enum: [same-origin, same-site, cross-origin, 'off'], description: Cross-Origin-Resource-Policy. }
+        cors_max_age_seconds: { type: integer, minimum: 0, maximum: 86400, description: 'Preflight cache seconds (default 600).' }
+        cors_allow_credentials: { type: boolean, description: 'Send Access-Control-Allow-Credentials for the exact listed origins (default true).' }
+        security_log_default_source: { type: string, enum: [all, audit, security], description: 'Which half the unified security/audit log opens on (default all).' }
+        security_log_page_size: { type: integer, minimum: 1, maximum: 200, description: 'Rows per unified-log page (default 50).' }
+        production_guard_enabled: { type: boolean, description: 'The production guard master switch (default true).' }
+        guard_require_https_cors: { type: boolean }
+        guard_require_secure_cookie: { type: boolean }
+        guard_require_https_base_url: { type: boolean }
+        guard_forbid_weak_headers: { type: boolean }
+        source: { type: string, enum: [database, environment], description: 'Where the values in force come from.' }
+        environment:
+          type: object
+          description: The process facts the production guard judges (read-only; set by the installer).
+          required: [node_env, cookie_secure, app_base_url_https]
+          properties:
+            node_env: { type: string }
+            cookie_secure: { type: boolean }
+            app_base_url_https: { type: [boolean, 'null'] }
+        guard_problems: { type: array, items: { type: string }, description: 'Production-guard problems of the values in force; empty when safe or not production.' }
+        notices:
+          type: array
+          description: 'What an administrator must be told: `production_guard_off`, `weak_headers`, `http_cors_origin`, `cors_credentials_off`.'
+          items: { type: string, enum: [production_guard_off, weak_headers, http_cors_origin, cors_credentials_off] }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    SecurityHttpInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [cors_origins, permissions_policy, coop, coep, corp, cors_max_age_seconds, cors_allow_credentials, security_log_default_source, security_log_page_size, production_guard_enabled, guard_require_https_cors, guard_require_secure_cookie, guard_require_https_base_url, guard_forbid_weak_headers]
+          properties:
+            cors_origins: { type: array, maxItems: 50, items: { type: string, maxLength: 300 }, description: 'Exact origins allowed for cross-origin browser reads (https://host[:port], no wildcard, no path). Empty (default) grants none.' }
+            permissions_policy: { type: string, maxLength: 1000, description: 'The Permissions-Policy header value, or off to omit it (refused in production while the guard is on).' }
+            coop: { type: string, enum: [same-origin, same-origin-allow-popups, unsafe-none, 'off'], description: Cross-Origin-Opener-Policy. }
+            coep: { type: string, enum: [require-corp, credentialless, unsafe-none, 'off'], description: Cross-Origin-Embedder-Policy. }
+            corp: { type: string, enum: [same-origin, same-site, cross-origin, 'off'], description: Cross-Origin-Resource-Policy. }
+            cors_max_age_seconds: { type: integer, minimum: 0, maximum: 86400, description: 'Preflight cache seconds (default 600).' }
+            cors_allow_credentials: { type: boolean, description: 'Send Access-Control-Allow-Credentials for the exact listed origins (default true).' }
+            security_log_default_source: { type: string, enum: [all, audit, security], description: 'Which half the unified security/audit log opens on (default all).' }
+            security_log_page_size: { type: integer, minimum: 1, maximum: 200, description: 'Rows per unified-log page (default 50).' }
+            production_guard_enabled: { type: boolean, description: 'The production guard master switch (default true).' }
+            guard_require_https_cors: { type: boolean }
+            guard_require_secure_cookie: { type: boolean }
+            guard_require_https_base_url: { type: boolean }
+            guard_forbid_weak_headers: { type: boolean }
     SupportAccessSetting:
       type: object
       description: '0.15.191. The support access setting (`security.support_access`, migration 0291).'

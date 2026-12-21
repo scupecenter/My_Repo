@@ -104,6 +104,7 @@ export type TemplateChangeNotice = S['TemplateChangeNotice'];
 export type NavLayoutSetting = S['NavLayoutSetting'];
 export type SecurityLocks = S['SecurityLocks'];
 export type SecurityOptions = S['SecurityOptions'];
+export type SecurityHttp = S['SecurityHttp'];
 export type SecurityRescanResult = S['SecurityRescanResult'];
 export type SecurityPagesAccess = S['SecurityPagesAccess'];
 export type SecurityRoleAccess = S['SecurityRoleAccess'];

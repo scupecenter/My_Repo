@@ -34,6 +34,8 @@ WEB_ROOT=/var/www/sham
 CONF_DIR=/etc/sham
 CSP_STATE=$CONF_DIR/csp-mode
 NGX_CSP_INC=/etc/nginx/sham-pmis-csp.conf
+HTTP_STATE=$CONF_DIR/http-headers
+NGX_HTTP_INC=/etc/nginx/sham-pmis-http-headers.conf
 TLS_DIR=/etc/ssl/sham
 ACME_ROOT=/var/www/letsencrypt
 # Let's Encrypt's directory (certbot). Overridable only for tests on a copy of the tree; the server uses the default.
@@ -750,9 +752,19 @@ HSTS_INCLUDE_SUBDOMAINS=${HSTS_INCLUDE_SUBDOMAINS:-${PREV_HSTS_INCLUDE_SUBDOMAIN
 case $HSTS_INCLUDE_SUBDOMAINS in on|off) ;; *) die "HSTS_INCLUDE_SUBDOMAINS must be on or off (got: $HSTS_INCLUDE_SUBDOMAINS)" ;; esac
 HSTS_VALUE="max-age=31536000"
 [[ $HSTS_INCLUDE_SUBDOMAINS == on ]] && HSTS_VALUE="$HSTS_VALUE; includeSubDomains"
-# SEC27-05/06: Permissions-Policy + COOP/COEP/CORP and CORS are settings, kept in install.conf like
-# CSP_MODE/HSTS; the same values go to nginx (templates) and to the API (sham.env). CORS is EMPTY by
-# default: no cross-origin browser read is granted until exact https origins are listed.
+# SEC27-05/06: Permissions-Policy + COOP/COEP/CORP and CORS are settings. The full Settings screen
+# (Settings > Security > Headers, CORS and production guard, migration 9977) is where an administrator
+# changes them; these installer answers are the bootstrap fallback, kept in install.conf like CSP_MODE/HSTS,
+# and the same values go to nginx (the http-headers include) and to the API (sham.env). Header values an
+# administrator saved on the screen are written only to $HTTP_STATE, so that file wins over install.conf
+# (below): the next upgrade does not revert them. CORS is EMPTY by default: no cross-origin browser read
+# is granted until exact https origins are listed on the screen or here.
+if [[ -r $HTTP_STATE ]]; then
+  PREV_PERMISSIONS_POLICY=$(sed -n 's/^permissions_policy=//p' "$HTTP_STATE" | head -1)
+  PREV_COOP_VALUE=$(sed -n 's/^coop=//p' "$HTTP_STATE" | head -1)
+  PREV_COEP_VALUE=$(sed -n 's/^coep=//p' "$HTTP_STATE" | head -1)
+  PREV_CORP_VALUE=$(sed -n 's/^corp=//p' "$HTTP_STATE" | head -1)
+fi
 PERMISSIONS_POLICY=${PERMISSIONS_POLICY:-${PREV_PERMISSIONS_POLICY:-camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), clipboard-write=(self), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), autoplay=(), encrypted-media=(), picture-in-picture=(), web-share=(), xr-spatial-tracking=()}}
 case $PERMISSIONS_POLICY in *'"'*|*"'"*|*'<'*|*'>'*) die "PERMISSIONS_POLICY must not contain quotes or angle brackets" ;; esac
 COOP_VALUE=${CROSS_ORIGIN_OPENER_POLICY:-${PREV_COOP_VALUE:-same-origin}}
@@ -788,6 +800,7 @@ PERMISSIONS_POLICY="$PERMISSIONS_POLICY"
 CROSS_ORIGIN_OPENER_POLICY=$COOP_VALUE
 CROSS_ORIGIN_EMBEDDER_POLICY=$COEP_VALUE
 CROSS_ORIGIN_RESOURCE_POLICY=$CORP_VALUE
+HTTP_HEADERS_STATE_FILE=$HTTP_STATE
 EOF
 cat > "$CONF_DIR/install.conf" <<EOF
 # Answers of the last run of install-ubuntu.sh (no secrets). They are the defaults of the next run.
@@ -813,7 +826,7 @@ umask 022
 chown root:"$SERVICE_USER" "$CONF_DIR/sham.env"; chmod 640 "$CONF_DIR/sham.env"; chmod 600 "$CONF_DIR/install.conf"
 
 render_template "$TEMPLATES/sham-api.service.tpl" /etc/systemd/system/sham-api.service CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" \
-  API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" CSP_STATE="$CSP_STATE" || die "Could not write the API service."
+  API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" CSP_STATE="$CSP_STATE" HTTP_STATE="$HTTP_STATE" || die "Could not write the API service."
 systemctl daemon-reload
 systemctl enable -q sham-api
 systemctl restart sham-api
@@ -974,6 +987,76 @@ EOF
 systemctl daemon-reload
 systemctl enable -q sham-pmis-csp.path
 systemctl start sham-pmis-csp.path
+# SEC27-05: the four browser headers live in $NGX_HTTP_INC, included by the site (server and every
+# location with its own add_header) instead of baked into the template, so a System Admin can change
+# them in Settings > Security > Headers, CORS and production guard (migration 9977): the API writes
+# the values to $HTTP_STATE and the sham-pmis-http-headers.path unit runs the root helper below, which
+# rewrites the include and reloads nginx (the CSP mechanism above). A value of off omits that header.
+printf 'permissions_policy=%s\ncoop=%s\ncoep=%s\ncorp=%s\n' "$PERMISSIONS_POLICY" "$COOP_VALUE" "$COEP_VALUE" "$CORP_VALUE" > "$HTTP_STATE"
+chown "$SERVICE_USER:$SERVICE_USER" "$HTTP_STATE"
+chmod 0600 "$HTTP_STATE"
+{
+  [[ $PERMISSIONS_POLICY != off ]] && printf 'add_header Permissions-Policy "%s" always;\n' "$PERMISSIONS_POLICY"
+  [[ $COOP_VALUE != off ]] && printf 'add_header Cross-Origin-Opener-Policy "%s" always;\n' "$COOP_VALUE"
+  [[ $COEP_VALUE != off ]] && printf 'add_header Cross-Origin-Embedder-Policy "%s" always;\n' "$COEP_VALUE"
+  [[ $CORP_VALUE != off ]] && printf 'add_header Cross-Origin-Resource-Policy "%s" always;\n' "$CORP_VALUE"
+  true
+} > "$NGX_HTTP_INC"
+cat > /usr/local/sbin/sham-pmis-http-headers <<'HTTP_EOF'
+#!/usr/bin/env bash
+# SEC27-05: applies the browser header settings (Settings > Security > Headers, CORS and production
+# guard) to the nginx include /etc/nginx/sham-pmis-http-headers.conf and reloads nginx.
+# Run by sham-pmis-http-headers.service (root) when /etc/sham/http-headers changes.
+set -euo pipefail
+STATE=${HTTP_HEADERS_STATE_FILE:-/etc/sham/http-headers}
+INC=/etc/nginx/sham-pmis-http-headers.conf
+PP=$(sed -n 's/^permissions_policy=//p' "$STATE" | head -1)
+COOP=$(sed -n 's/^coop=//p' "$STATE" | head -1)
+COEP=$(sed -n 's/^coep=//p' "$STATE" | head -1)
+CORP=$(sed -n 's/^corp=//p' "$STATE" | head -1)
+case $PP in *'"'*|*"'"*|*'<'*|*'>'*|*'$'*|*'\'*|*'`'*|'') echo "sham-pmis-http-headers: bad permissions_policy" >&2; exit 2 ;; esac
+case $COOP in same-origin|same-origin-allow-popups|unsafe-none|off) ;; *) echo "sham-pmis-http-headers: bad coop '$COOP'" >&2; exit 2 ;; esac
+case $COEP in require-corp|credentialless|unsafe-none|off) ;; *) echo "sham-pmis-http-headers: bad coep '$COEP'" >&2; exit 2 ;; esac
+case $CORP in same-origin|same-site|cross-origin|off) ;; *) echo "sham-pmis-http-headers: bad corp '$CORP'" >&2; exit 2 ;; esac
+if [[ -f $INC ]]; then cp -f "$INC" "$INC.bak"; fi
+{
+  [[ $PP != off ]] && printf 'add_header Permissions-Policy "%s" always;\n' "$PP"
+  [[ $COOP != off ]] && printf 'add_header Cross-Origin-Opener-Policy "%s" always;\n' "$COOP"
+  [[ $COEP != off ]] && printf 'add_header Cross-Origin-Embedder-Policy "%s" always;\n' "$COEP"
+  [[ $CORP != off ]] && printf 'add_header Cross-Origin-Resource-Policy "%s" always;\n' "$CORP"
+  true
+} > "$INC"
+if ! nginx -t -q; then
+  if [[ -f $INC.bak ]]; then mv -f "$INC.bak" "$INC"; else rm -f "$INC"; fi
+  echo "sham-pmis-http-headers: nginx rejected the new include, rolled back" >&2
+  exit 1
+fi
+rm -f "$INC.bak"
+systemctl reload nginx
+HTTP_EOF
+chmod 755 /usr/local/sbin/sham-pmis-http-headers
+cat > /etc/systemd/system/sham-pmis-http-headers.service <<EOF
+[Unit]
+Description=Sham PMIS browser headers apply (Settings > Security > Headers, CORS and production guard)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/sham-pmis-http-headers
+EOF
+cat > /etc/systemd/system/sham-pmis-http-headers.path <<EOF
+[Unit]
+Description=Watch the Sham PMIS browser headers state file
+
+[Path]
+PathModified=$HTTP_STATE
+Unit=sham-pmis-http-headers.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable -q sham-pmis-http-headers.path
+systemctl start sham-pmis-http-headers.path
 if (( HTTPS_PORT == 443 )); then REDIRECT_HOST='$host'; else REDIRECT_HOST="\$host:$HTTPS_PORT"; fi
 # S-4: OCSP stapling asks the CA for the revocation proof and hands it to the client; only for a public CA (Let's Encrypt).
 # A private or self-signed certificate has no public responder, so stapling stays off there. The resolver is systemd-resolved,
@@ -986,14 +1069,14 @@ fi
 # page security policy is unchanged). Put the tiles in TILES_DIR as {z}/{x}/{y}.png and set the address /tiles/{z}/{x}/{y}.png in Settings > Screens > Map.
 TILES_LOCATION=''
 if [[ -n "${TILES_DIR:-}" ]]; then
-  TILES_LOCATION=$(render_template "$TEMPLATES/nginx-tiles.location.tpl" - TILES_DIR="${TILES_DIR%/}" NGX_CSP_INC="$NGX_CSP_INC" HSTS_VALUE="$HSTS_VALUE" PERMISSIONS_POLICY="$PERMISSIONS_POLICY" COOP_VALUE="$COOP_VALUE" COEP_VALUE="$COEP_VALUE" CORP_VALUE="$CORP_VALUE") || die "Could not write the map tiles location."
+  TILES_LOCATION=$(render_template "$TEMPLATES/nginx-tiles.location.tpl" - TILES_DIR="${TILES_DIR%/}" NGX_CSP_INC="$NGX_CSP_INC" NGX_HTTP_INC="$NGX_HTTP_INC" HSTS_VALUE="$HSTS_VALUE") || die "Could not write the map tiles location."
 fi
 # the site as it is now, put back if nginx rejects the new one (nothing is reloaded in that case)
 SITE_BEFORE=$(mktemp)
 if [[ -f $SITE ]]; then cp -f "$SITE" "$SITE_BEFORE"; else rm -f "$SITE_BEFORE"; fi
 render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" HTTPS_PORT="$HTTPS_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
   REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_PORT="$API_PORT" \
-  NGX_CSP_INC="$NGX_CSP_INC" HSTS_VALUE="$HSTS_VALUE" PERMISSIONS_POLICY="$PERMISSIONS_POLICY" COOP_VALUE="$COOP_VALUE" COEP_VALUE="$COEP_VALUE" CORP_VALUE="$CORP_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" || die "Could not write the nginx site."
+  NGX_CSP_INC="$NGX_CSP_INC" NGX_HTTP_INC="$NGX_HTTP_INC" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" || die "Could not write the nginx site."
 # S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
 # The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
 # also covers a flooded address before the API spends work on it.

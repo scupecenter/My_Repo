@@ -111,6 +111,7 @@ import { ClientBrandingSettings, ClientFooterSettings, ClientTrialSettings } fro
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
 import { SecurityOptions, SecurityOptionsNotice } from './SecurityOptions';
+import { SecurityHttp } from './SecurityHttp';
 import { EmailInSettingsPage } from './EmailIn';
 import { WarehouseLots } from './WarehouseLots';
 import { FileLimitsSettings } from './FileLimitsSettings';
@@ -644,6 +645,7 @@ export function SettingsRoutes() {
           <Route path="dlp" element={<Dlp />} />
           <Route path="locks" element={<SecurityLocks />} />
           <Route path="options" element={<SecurityOptions />} />
+          <Route path="http" element={<SecurityHttp />} />
           <Route path="limits" element={<OpsLimits />} />
           <Route path="alerts" element={<AlertSettingsPanel />} />
           <Route path="support" element={<SupportAccess />} />

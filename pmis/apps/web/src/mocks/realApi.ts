@@ -1457,6 +1457,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/security-options'],
   ['put', '/settings/security-options'],
   ['post', '/settings/security-options/rescan'],
+  // SEC27-05..08 (0.15.9977): headers, CORS, security-log defaults and production guard (Settings, Security).
+  ['get', '/settings/security-http'],
+  ['put', '/settings/security-http'],
+  ['get', '/security-audit-log'],
   ['get', '/settings/security-pages-access'],
   ['get', '/settings/security-role-access'],
   ['put', '/settings/security-role-access'],

@@ -28,10 +28,7 @@ server {
   add_header X-Frame-Options DENY always;
   add_header Referrer-Policy same-origin always;
   add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
-  add_header Permissions-Policy "@@PERMISSIONS_POLICY@@" always;
-  add_header Cross-Origin-Opener-Policy "@@COOP_VALUE@@" always;
-  add_header Cross-Origin-Embedder-Policy "@@COEP_VALUE@@" always;
-  add_header Cross-Origin-Resource-Policy "@@CORP_VALUE@@" always;
+  include @@NGX_HTTP_INC@@;
   include @@NGX_CSP_INC@@;
 
   # S-3: sign-in, token and intake routes get the strict per-address limit (10/minute, burst 20); the API's own progressive
@@ -99,10 +96,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
-    add_header Permissions-Policy "@@PERMISSIONS_POLICY@@" always;
-    add_header Cross-Origin-Opener-Policy "@@COOP_VALUE@@" always;
-    add_header Cross-Origin-Embedder-Policy "@@COEP_VALUE@@" always;
-    add_header Cross-Origin-Resource-Policy "@@CORP_VALUE@@" always;
+    include @@NGX_HTTP_INC@@;
     include @@NGX_CSP_INC@@;
     try_files $uri =404;
   }
@@ -112,10 +106,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
-    add_header Permissions-Policy "@@PERMISSIONS_POLICY@@" always;
-    add_header Cross-Origin-Opener-Policy "@@COOP_VALUE@@" always;
-    add_header Cross-Origin-Embedder-Policy "@@COEP_VALUE@@" always;
-    add_header Cross-Origin-Resource-Policy "@@CORP_VALUE@@" always;
+    include @@NGX_HTTP_INC@@;
     include @@NGX_CSP_INC@@;
     try_files $uri =404;
   }
@@ -125,10 +116,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
-    add_header Permissions-Policy "@@PERMISSIONS_POLICY@@" always;
-    add_header Cross-Origin-Opener-Policy "@@COOP_VALUE@@" always;
-    add_header Cross-Origin-Embedder-Policy "@@COEP_VALUE@@" always;
-    add_header Cross-Origin-Resource-Policy "@@CORP_VALUE@@" always;
+    include @@NGX_HTTP_INC@@;
     include @@NGX_CSP_INC@@;
     try_files $uri =404;
   }
@@ -138,10 +126,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
-    add_header Permissions-Policy "@@PERMISSIONS_POLICY@@" always;
-    add_header Cross-Origin-Opener-Policy "@@COOP_VALUE@@" always;
-    add_header Cross-Origin-Embedder-Policy "@@COEP_VALUE@@" always;
-    add_header Cross-Origin-Resource-Policy "@@CORP_VALUE@@" always;
+    include @@NGX_HTTP_INC@@;
     include @@NGX_CSP_INC@@;
     try_files $uri =404;
   }
@@ -151,10 +136,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
-    add_header Permissions-Policy "@@PERMISSIONS_POLICY@@" always;
-    add_header Cross-Origin-Opener-Policy "@@COOP_VALUE@@" always;
-    add_header Cross-Origin-Embedder-Policy "@@COEP_VALUE@@" always;
-    add_header Cross-Origin-Resource-Policy "@@CORP_VALUE@@" always;
+    include @@NGX_HTTP_INC@@;
     include @@NGX_CSP_INC@@;
   }
 @@TILES_LOCATION@@

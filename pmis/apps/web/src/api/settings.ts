@@ -8,7 +8,7 @@ import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput
   EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityOptions, SecurityPagesAccess, SecurityRescanResult, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
+import type { DuplicateRowsSettings, SecurityHttp, SecurityOptions, SecurityPagesAccess, SecurityRescanResult, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -191,6 +191,21 @@ export const useSetSecurityOptions = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/security-options', { version, body }), onSettled: () => refresh(qc, 'security-options'),
   });
 };
+
+/** SEC27-05..08 (0.15.9977): headers, exact CORS origins, security-log defaults and production guard (setting security.http). Read by everyone, changed by a System Admin only. */
+export const useSecurityHttp = () => useQuery({ queryKey: ['security-http'], queryFn: () => api.get<SecurityHttp>('/settings/security-http') });
+export const useSetSecurityHttp = () => {
+  const qc = useQueryClient();
+  return useMutation<SecurityHttp, ApiError, { version: number; reason: string } & Omit<SecurityHttp, 'source' | 'environment' | 'guard_problems' | 'notices' | 'updated_at' | 'updated_by' | 'version' | 'can_edit'>>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/security-http', { version, body }), onSettled: () => refresh(qc, 'security-http', 'security-audit-log'),
+  });
+};
+/** SEC27-07: the latest unified security/audit entries for the Settings screen preview. A refusal (the caller may not read a half) answers an empty preview, never an error screen. */
+export interface SecurityAuditEntry { source: 'audit' | 'security'; id: number; at: string; action?: string; event?: string }
+export const useSecurityAuditLog = (source: 'all' | 'audit' | 'security', limit: number) => useQuery({
+  queryKey: ['security-audit-log', source, limit],
+  queryFn: () => api.get<{ items: SecurityAuditEntry[] }>('/security-audit-log', { query: { source, limit } }).catch(() => ({ items: [] as SecurityAuditEntry[] })),
+});
 
 /** Scan now (item 1): drain the rescan queue immediately (System Admin, reason, step-up). */
 export const useRescanSecurityOptions = () => {

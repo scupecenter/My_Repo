@@ -50,6 +50,8 @@ const schema = z.object({
   SCAN_FAILURE: z.enum(['fail_closed', 'fail_open']).optional(),
   // Page policy apply (SEC-3, migration 1121): the API writes the chosen mode here and the systemd unit sham-pmis-csp.path applies it to nginx. Default /etc/sham/csp-mode.
   CSP_STATE_FILE: z.string().optional(),
+  // SEC27-05 (migration 9977): the API writes the Settings header values here and the systemd unit sham-pmis-http-headers.path applies them to the nginx include. Default /etc/sham/http-headers.
+  HTTP_HEADERS_STATE_FILE: z.string().optional(),
   // SEC27-05/06: browser security headers + CORS, settings-driven (see security/http-security.ts).
   // CORS_ALLOWED_ORIGINS is EMPTY by default: no cross-origin browser read is granted until exact origins are listed.
   CORS_ALLOWED_ORIGINS: z.string().optional(),
@@ -161,6 +163,8 @@ export interface AppConfig {
   scan: ScanConfig;
   /** Where the page policy mode is written for the systemd apply unit (CSP_STATE_FILE, default /etc/sham/csp-mode). */
   cspStateFile?: string;
+  /** Where the Settings header values are written for the systemd apply unit (HTTP_HEADERS_STATE_FILE, default /etc/sham/http-headers). */
+  httpHeadersStateFile?: string;
   /** SEC27-05/06 headers + CORS settings. Optional: test literals may omit it (safe defaults apply). */
   httpSecurity?: HttpSecuritySettings;
   /** Outbound mail (migration 0055). Absent or enabled=false: mails are recorded in the outbox as `logged`, never sent. */
@@ -282,6 +286,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),
     cspStateFile: v.CSP_STATE_FILE && v.CSP_STATE_FILE.trim() !== '' ? v.CSP_STATE_FILE.trim() : undefined,
+    httpHeadersStateFile: v.HTTP_HEADERS_STATE_FILE && v.HTTP_HEADERS_STATE_FILE.trim() !== '' ? v.HTTP_HEADERS_STATE_FILE.trim() : undefined,
     mail: mailFrom(v),
     webPush: webPushFrom(v),
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },

@@ -515,6 +515,21 @@ const secOpts = { malware_scan: true, csp_enforce: true, malware_socket: null as
 const secOptsView = () => ({ ...secOpts, malware_scanner_installed: true,
   scan_counts: { clean: 0, unscanned: 0, pending_rescan: 0, infected: 0, rescan_due: 0, signature_version: '27000' },
   notices: [...(secOpts.malware_scan ? [] : ['malware_scan_off']), ...(secOpts.csp_enforce ? [] : ['csp_report_only'])], can_edit: isAdmin() });
+/** SEC27-05..08 (0.15.9977): headers/CORS/log defaults/production guard, in memory, safe defaults, installer source until first save. */
+const secHttp = { cors_origins: [] as string[],
+  permissions_policy: 'camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), clipboard-write=(self), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), autoplay=(), encrypted-media=(), picture-in-picture=(), web-share=(), xr-spatial-tracking=()',
+  coop: 'same-origin', coep: 'credentialless', corp: 'same-origin', cors_max_age_seconds: 600, cors_allow_credentials: true,
+  security_log_default_source: 'all', security_log_page_size: 50, production_guard_enabled: true,
+  guard_require_https_cors: true, guard_require_secure_cookie: true, guard_require_https_base_url: true,
+  guard_forbid_weak_headers: true, version: 1, updated_at: null as string | null,
+  updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
+const secHttpView = () => ({ ...secHttp, source: secHttp.updated_at ? 'database' : 'environment',
+  environment: { node_env: 'production', cookie_secure: true, app_base_url_https: true }, guard_problems: [] as string[],
+  notices: [...(secHttp.production_guard_enabled ? [] : ['production_guard_off']),
+    ...(secHttp.permissions_policy === 'off' || ['off', 'unsafe-none'].includes(secHttp.coop) || ['off', 'unsafe-none'].includes(secHttp.coep) || ['off', 'cross-origin'].includes(secHttp.corp) ? ['weak_headers'] : []),
+    ...(secHttp.cors_origins.some((o) => o.startsWith('http://')) ? ['http_cors_origin'] : []),
+    ...(secHttp.cors_origins.length && !secHttp.cors_allow_credentials ? ['cors_credentials_off'] : [])],
+  can_edit: isAdmin() });
 /** 0.15.893 (N-050): the security pages role allowlist, in memory, empty by default. */
 const secPages: { allowed: string[]; version: number; updated_at: string | null } = { allowed: [], version: 1, updated_at: null };
 let secPagesBy: { id: string; display_name: string; employee_id: string | null } | null = null;
@@ -3371,6 +3386,31 @@ export const settingsHandlers = [
     if (!stepUpValid()) return stepUp();
     if (!secOpts.malware_scan) return problem(409, 'invalid_transition', 'The upload scan is switched off.');
     return HttpResponse.json({ done: 0, infected: 0, still_pending: 0, failed: 0, signature_version: '27000', signature_changed: false, marked: 0 });
+  }),
+
+  // ------------------------------------------------------------------ SEC27-05..08 (0.15.9977): headers, CORS, log defaults, production guard
+  http.get(`${B}/settings/security-http`, () => { const g = guard(); if (g) return g; const j = secHttpView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/security-http`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown> & { reason?: string }>(request);
+    const keys = ['cors_origins', 'permissions_policy', 'coop', 'coep', 'corp', 'cors_max_age_seconds', 'cors_allow_credentials',
+      'security_log_default_source', 'security_log_page_size', 'production_guard_enabled', 'guard_require_https_cors',
+      'guard_require_secure_cookie', 'guard_require_https_base_url', 'guard_forbid_weak_headers'];
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => ![...keys, 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    for (const k of keys) if (!(k in b)) errs.push({ path: `/${k}`, code: 'required' });
+    if (!Array.isArray(b.cors_origins) || b.cors_origins.some((o) => typeof o !== 'string' || !/^https?:\/\/[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$/.test(o))) errs.push({ path: '/cors_origins', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, secHttp.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const { reason: _r, ...patch } = b; void _r;
+    if (Object.entries(patch).every(([k, v]) => JSON.stringify((secHttp as Record<string, unknown>)[k]) === JSON.stringify(v))) return problem(409, 'invalid_transition', 'These are already the settings in force.');
+    const v = viewer()!;
+    Object.assign(secHttp, patch, { version: secHttp.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = secHttpView();
+    return HttpResponse.json(j, tag(j.version));
   }),
 
   // ------------------------------------------------------------------ 0.15.901 (migration 0901): inbound mail staged as review drafts (off by default)

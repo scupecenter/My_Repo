@@ -427,8 +427,22 @@ export class LogsService {
    * merged page), with the per-source counts of the returned page.
    */
   async unifiedList(q: Query) {
-    const limit = parseLimit(q.limit);
-    const source = oneParam(q, 'source') ?? 'all';
+    // SEC27-07 Settings defaults (security.http): the screen's default source and page size apply
+    // when the caller sends neither; explicit parameters always win. A missing setting (or a
+    // database without migration 9977 yet) keeps all/50.
+    const defaults = { source: 'all', limit: 50 };
+    if ((q.source === undefined || q.limit === undefined) && this.db?.tx) {
+      try {
+        const rows = await this.db.tx.$queryRaw<{ r: { security_log_default_source?: unknown; security_log_page_size?: unknown } | null }[]>`SELECT http_security_cfg() AS r`;
+        const cfg = rows[0]?.r;
+        if (cfg && ['all', 'audit', 'security'].includes(String(cfg.security_log_default_source))) defaults.source = String(cfg.security_log_default_source);
+        if (cfg && Number.isInteger(cfg.security_log_page_size) && Number(cfg.security_log_page_size) >= 1 && Number(cfg.security_log_page_size) <= 200) {
+          defaults.limit = Number(cfg.security_log_page_size);
+        }
+      } catch { /* defaults stand */ }
+    }
+    const limit = q.limit === undefined ? defaults.limit : parseLimit(q.limit);
+    const source = oneParam(q, 'source') ?? defaults.source;
     if (!['all', 'audit', 'security'].includes(source)) throw fieldError('/source', 'source is all, audit or security.');
     const common: Query = {};
     for (const k of ['from', 'to', 'q', 'ip']) if (q[k] !== undefined) common[k] = q[k];
