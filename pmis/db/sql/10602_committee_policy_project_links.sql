@@ -356,7 +356,9 @@ END $$;
 -- The multi-project layer (m205): the links of one project, only the registers the caller may view,
 -- and only for a project member (or System Admin). Identity is projects.id; the code is display only.
 CREATE OR REPLACE FUNCTION project_register_links_json(p_project_id uuid) RETURNS jsonb
-  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
+BEGIN
+  RETURN (
   WITH cfg AS (SELECT value FROM public.settings WHERE key = 'projects.register_links'),
        links AS (
          SELECT l.id, l.project_id, pr.code AS project_display_code, l.register_key,
@@ -383,11 +385,15 @@ CREATE OR REPLACE FUNCTION project_register_links_json(p_project_id uuid) RETURN
         'register_name_en', register_name_en, 'register_name_ar', register_name_ar)
         ORDER BY register_key, record_entity_id)
       FROM links), '[]'::jsonb))
+  );
+END
 $$;
 
 -- The reverse view: the projects one register record is linked to (the record page shows it).
 CREATE OR REPLACE FUNCTION record_projects_json(p_register_key text, p_record_id uuid) RETURNS jsonb
-  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
+BEGIN
+  RETURN (
   WITH def AS (SELECT module_key FROM public.register_definitions WHERE register_key = p_register_key),
        ent AS (SELECT entity_id FROM public.register_records
                 WHERE register_key = p_register_key AND (id = p_record_id OR entity_id = p_record_id)
@@ -402,6 +408,8 @@ CREATE OR REPLACE FUNCTION record_projects_json(p_register_key text, p_record_id
                AND (public.app_actor_is_system_admin()
                     OR EXISTS (SELECT 1 FROM public.project_members pm WHERE pm.project_id = pr.id AND pm.user_id = public.app_actor()))), '[]'::jsonb))
          END
+  );
+END
 $$;
 
 -- Add a link: the register must exist, the record must exist and be current, and the caller must hold edit on the register's module.
