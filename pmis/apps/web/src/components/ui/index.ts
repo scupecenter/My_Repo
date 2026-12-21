@@ -10,6 +10,7 @@ export { Menu } from './Menu';
 export { Dialog } from './Dialog';
 export { Table, THead, TBody, Tr, Th, Td } from './Table';
 export { Select } from './Select';
+export { ChooserSelect } from './ChooserSelect';
 export { Textarea } from './Textarea';
 export { Checkbox } from './Checkbox';
 export { RadioGroup } from './Radio';
