@@ -25,14 +25,14 @@ export function EmployeeId() {
     } finally { setBusy(false); }
   };
   return (
-    <div className="grid min-h-screen place-items-center p-4">
+    <div className="grid min-h-dvh place-items-center p-4">
       <DraftRegion id="employee-id" scope="pages" className="w-[min(420px,100%)]">
       <form onSubmit={(e) => void submit(e)} className="card space-y-3 p-6" data-testid="employee-id-form">
         <h1 className="text-xl font-bold">{t('employeeId.title')}</h1>
         <p className="text-mute">{t('employeeId.body')}</p>
         <label htmlFor="eid" className="block text-sm font-semibold">{t('employeeId.label')}</label>
-        <input id="eid" data-testid="employee-id-input" className="input mono" dir="ltr" inputMode="numeric" maxLength={4} value={v} onChange={(e) => { setV(e.target.value); setErr(''); }} />
-        {err && <p role="alert" data-testid="employee-id-error" className="text-lateInk">{err}</p>}
+        <input id="eid" data-testid="employee-id-input" className="input mono" dir="ltr" inputMode="numeric" maxLength={4} value={v} onChange={(e) => { setV(e.target.value); setErr(''); }} aria-invalid={!!err} aria-describedby={err ? 'employee-id-error' : undefined} />
+        {err && <p role="alert" id="employee-id-error" data-testid="employee-id-error" className="text-lateInk">{err}</p>}
         <button type="submit" className="btn btn-accent w-full" data-testid="employee-id-submit" disabled={busy} aria-busy={busy}>{busy ? t('common.loading') : t('employeeId.submit')}</button>
       </form>
       </DraftRegion>

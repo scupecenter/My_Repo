@@ -57,7 +57,7 @@ export function ReportAdvancedPanel(props: {
   const addField = () => {
     const name = label.trim();
     if (!name || !left || (rightKind === 'column' && !right)) return;
-    const code = `calc_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 50) || 'field'}`;
+    const code = `calc_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+/, '').replace(/_+$/, '').slice(0, 50) || 'field'}`;
     props.onCalculated([...props.calculated, {
       code, label_en: name, label_ar: name, op,
       left: { kind: 'column', code: left },

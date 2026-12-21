@@ -81,6 +81,10 @@ export function applySidebarOverlay(layoutIn: Layout, prefs: UiNav | null | unde
   const layout = relocate(layoutIn, p);
   const hidden = new Set(p.hidden ?? []);
   const rank = new Map((p.order ?? []).map((k, i) => [k, i] as const));
+  // 12340: an order saved before the steering committee entry existed names PMO but not the committee; unnamed screens
+  // sort after named ones, which would drop the committee below PMO. It takes the place just above PMO instead (an
+  // explicit later order naming the committee is respected as saved).
+  if (!rank.has('steering_committee') && rank.has('pmo')) rank.set('steering_committee', rank.get('pmo')! - 0.5);
   const sortKeys = (keys: string[]): string[] => {
     const kept = keys.filter((k) => !hidden.has(k));
     if (!rank.size) return kept;

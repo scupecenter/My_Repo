@@ -77,7 +77,7 @@ export function useEditAssignments(userId: string) {
       return { rollback: patchUser(qc, userId, (a) => (ids.has(a.id) ? ({ ...a, ...patch } as Assignment) : a)) };
     },
     onError: (_e, _v, c) => c?.rollback(),
-    onSettled: () => refresh(qc, 'user', 'users'),
+    onSettled: () => refresh(qc, 'user', 'users', 'assignments'),
   });
 }
 export function useEndAssignments(userId: string) {

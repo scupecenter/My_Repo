@@ -65,6 +65,7 @@ export function StaffRegistry() {
       <p className="text-sm text-mute" data-testid="sreg-count">{t('sreg.count', { count: page.total ?? items.length })}</p>
       <div className="overflow-x-auto rounded border border-line">
         <table className="w-full text-sm" data-testid="sreg-table">
+          <caption className="sr-only">{t('peopleAdmin.tab_registry')}</caption>
           <thead><tr className="border-b border-line bg-surface-2">
             <th className="px-2 py-1"><span className="sr-only">{t('sreg.select')}</span></th>
             <th className="px-2 py-1 text-start font-semibold">{t('sreg.col_id')}</th>

@@ -136,6 +136,7 @@ export function AutomationCentre() {
         <h3 className="font-semibold">{t('automation.runs')}</h3>
         <p className="text-xs text-mute">{t('automation.runs_note')}</p>
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('automation.runs')}</caption>
           <thead><tr className="text-mute">
             <th className="p-1 text-start">{t('automation.col_time')}</th><th className="p-1 text-start">{t('alertRules.col_code')}</th>
             <th className="p-1 text-start">{t('automation.col_fired')}</th><th className="p-1 text-start">{t('automation.col_actor')}</th>

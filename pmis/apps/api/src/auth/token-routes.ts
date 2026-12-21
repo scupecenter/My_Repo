@@ -43,7 +43,7 @@ export const TOKEN_RE = /^pmt_[A-Za-z0-9_-]{43}$/;
 /** TEST2-20261218-05: decode percent-encoding once before any deny/scope test, so an encoded
  * segment (e.g. %65xport) cannot slip past READ_DENY while Express matches the decoded route.
  * A malformed encoding is left as-is; it matches no allowlisted prefix either way. */
-export function decodePathOnce(path: string): string {
+function decodePathOnce(path: string): string {
   try { return decodeURIComponent(path); } catch { return path; }
 }
 

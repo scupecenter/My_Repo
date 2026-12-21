@@ -1,6 +1,6 @@
 # Workspace — Review of the questions and proposed answers
 
-Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 > **Status (2026-11-04): approved by the product owner as decisions.** The owner confirmed in the session that every answer below is an owner decision (the preface's "advisory" wording is superseded). Where an answer depends on data not yet provided, the current default stays until the data arrives. Implementation plan: `docs/plans/2026-11-04-owner-answers-gap.md`.
 

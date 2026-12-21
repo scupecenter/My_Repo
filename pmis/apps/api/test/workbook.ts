@@ -1,14 +1,14 @@
 import { Buffer as NodeBuffer } from 'node:buffer';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { dateToSerial } from '../src/excel/excel-engine';
 import {
   ExcelCellValueType,
   ExcelWorkbookModel,
-  dateToSerial,
   type ExcelCellModel,
   type ExcelModelCellValue,
   type ExcelModelFill,
   type ExcelWorksheetModel,
-} from '../src/excel/excel-engine';
+} from '../src/excel/excel-model';
 
 /**
  * The test workbook helper: the internal engine's own model with the `xlsx.load` /
