@@ -234,15 +234,19 @@ export class AuthService {
       return this.db.runIn(tx, async () => {
         const tf = ok ? await this.twoFactor.state(row.user_id) : null;
         // Two-factor on: the password alone gives no session. A pending sign-in (5 minutes, single use) waits for the code or the enrolment.
-        // 0143 (ADR 0002 item 3): require_mfa on and no MFA exemption in force: a password alone gives no session (a TOTP code is Sham EPM's MFA)
-        if (ok && !tf?.required && (await this.mfaRequired(row.user_id))) {
-          await this.syslog.write('warn', 'local_sign_in_mfa_required', { identifier_hmac: masked, ip }, row.user_id, requestId);
-          return { mfaRequired: true as const };
+        // ARCH46-31 (0143, ADR 0002 item 3): the global require_mfa switch, with no exemption in force,
+        // enforces the same pending door for everyone -- an enrolled user owes a TOTP code, a user who
+        // never enrolled owes the enrolment (with the admin-issued enrolment code) -- instead of the
+        // old hard refusal that locked unenrolled users out with no way in. The password alone still
+        // gives no session either way.
+        const globalMfa = ok && !tf?.required ? await this.mfaRequired(row.user_id) : false;
+        if (globalMfa) {
+          await this.syslog.write('info', 'local_sign_in_mfa_required', { identifier_hmac: masked, ip, next: tf?.enrolled ? 'two_factor' : 'enrol' }, row.user_id, requestId);
         }
         // 0292 (opt-in, off by default): a password-only sign-in from a browser this account has not used needs an emailed code. Not for two-factor accounts.
         let deviceId = deviceCookie;
         let gate: Awaited<ReturnType<NewDeviceService['gate']>> | null = null;
-        if (ok && !tf?.required) {
+        if (ok && !tf?.required && !globalMfa) { // the MFA pending door is the stronger gate; no device code on top of it
           deviceId = deviceId ?? this.newDevice.newDeviceId();
           gate = await this.newDevice.gate(row.user_id, deviceId, ip, newDeviceMailText);
           if (gate.kind === 'limited') return { deviceLimited: true as const };
@@ -256,7 +260,7 @@ export class AuthService {
           }
           if (gate.via === 'not_required') deviceId = deviceCookie;
         }
-        const next = tf?.required ? (tf.enrolled ? ('two_factor' as const) : ('enrol' as const)) : null;
+        const next = tf?.required || globalMfa ? (tf?.enrolled ? ('two_factor' as const) : ('enrol' as const)) : null;
         const pending = next ? await this.twoFactor.createPending(row.user_id, next, ip) : null;
         await this.syslog.write(ok ? 'info' : 'warn', !ok ? 'local_sign_in_failed' : pending ? 'local_sign_in_password_ok' : 'local_sign_in_ok',
           { identifier_hmac: masked, reason: ok ? undefined : 'bad_password', ip, ...(next ? { next } : {}) }, row.user_id, requestId);
@@ -273,10 +277,6 @@ export class AuthService {
     if (created && 'device' in created) {
       await this.securityLog.write({ event: 'sign_in_started', outcome: 'info', userId: row.user_id, identifier, ctx, detail: { next: 'device_code' } });
       return { kind: 'pending', token: created.token!, newDevice: created.deviceId, body: { authenticated: false, next: 'device_code', expires_at: created.expiresAt! } };
-    }
-    if (created && 'mfaRequired' in created) {
-      await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'mfa_required' } });
-      throw problems.mfaRequired();
     }
     if (!created) {
       await failed();
@@ -300,7 +300,11 @@ export class AuthService {
     // Two-factor on: the password and a code (TOTP, or a recovery code once) together. Nothing is counted while the code is missing.
     const tf = await this.twoFactor.state(auth.user.id);
     const input = codeInput(body);
-    const needCode = tf.required && tf.enrolled;
+    // ARCH46-31: the global require_mfa switch binds step-up too -- an enrolled user owes a code
+    // even when two-factor was never switched on for them personally; an unenrolled user is refused
+    // below (enrolment happens at sign-in, never inside a live session).
+    const globalMfa = await this.mfaRequired(auth.user.id);
+    const needCode = tf.enrolled && (tf.required || globalMfa);
     if (needCode && (!input || (body.code !== undefined && body.recovery_code !== undefined))) {
       throw problems.validation([{ path: '/code', code: 'required', message: 'Send the code from your authenticator app (or one recovery code).' }]);
     }
@@ -308,7 +312,7 @@ export class AuthService {
     if (wait) throw problems.rateLimited(wait);
     await this.checkOwnPassword(auth, body.password, 'step_up');
     // 0143 (ADR 0002 items 3 and 6): the same MFA rule as sign-in; an MFA exemption in force skips it
-    if (!needCode && (await this.mfaRequired(auth.user.id))) {
+    if (!tf.enrolled && globalMfa) {
       await this.securityLog.write({ event: 'step_up_failed', outcome: 'failure', userId: auth.user.id, detail: { reason: 'mfa_required' },
         ctx: { ip: auth.ip, userAgent: null, requestId: null, sessionId: auth.session.id, authMethod: 'local' } });
       throw problems.mfaRequired();

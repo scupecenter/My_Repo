@@ -136,11 +136,14 @@ describe('MFA exemption (GET, PUT, revoke)', () => {
     const target = await makeUser(db, { assigned: true });
     await db.query("UPDATE settings SET value = 'true'::jsonb WHERE key = 'require_mfa'");
     try {
+      // ARCH46-31: enforced, not locked out -- the password alone gives no session, the pending
+      // sign-in waits for the enrolment (admin-issued enrolment code) instead of a hard refusal.
       const refused = await new Api(app).login(target.email, target.password);
-      expect(refused.status).toBe(401);
-      expect(refused.body.code).toBe('mfa_required');
-      const sec = await db.query("SELECT detail FROM security_log WHERE event = 'sign_in_failed' AND user_id = $1 ORDER BY id DESC LIMIT 1", [target.id]);
-      expect(sec.rows[0].detail).toMatchObject({ reason: 'mfa_required' });
+      expect(refused.status).toBe(200);
+      expect(refused.body).toMatchObject({ authenticated: false, next: 'enrol' });
+      expect(refused.body.csrf_token).toBeUndefined();
+      const sec = await db.query("SELECT detail FROM security_log WHERE event = 'sign_in_started' AND user_id = $1 ORDER BY id DESC LIMIT 1", [target.id]);
+      expect(sec.rows[0].detail).toMatchObject({ next: 'enrol' });
 
       expect((await api.call('put', `/users/${target.id}/mfa-exemption`, { reason: 'no phone yet', until: future(1) })).status).toBe(200);
       const t = new Api(app);
@@ -152,7 +155,7 @@ describe('MFA exemption (GET, PUT, revoke)', () => {
       const step = await t.stepUp(target.password);
       expect(step.status).toBe(401);
       expect(step.body.code).toBe('mfa_required');
-      expect((await new Api(app).login(target.email, target.password)).body.code).toBe('mfa_required');
+      expect((await new Api(app).login(target.email, target.password)).body).toMatchObject({ authenticated: false, next: 'enrol' });
       expect((await api.call('get', `/users/${target.id}/mfa-exemption`)).body).toMatchObject({ exempt: false, until: null });
     } finally {
       await db.query("UPDATE settings SET value = 'false'::jsonb WHERE key = 'require_mfa'");
