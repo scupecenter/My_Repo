@@ -510,7 +510,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   // ------------------------------------------------------------------ the worker
   /** Sends what is due: the webhooks, then the messenger channels. One job_runs row (`outbound_send`) per run that had something to send. Never throws. */
-  /** Circuit settings for outbound destinations/channels: integrations.global.circuit (99993). */
+  /** Circuit settings for outbound destinations/channels: integrations.global.circuit (99994). */
   private async circuitCfg(): Promise<Record<string, unknown>> {
     try {
       const rows = await this.db.client.$queryRaw<{ v: Record<string, unknown> | null }[]>(
@@ -545,7 +545,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     }).catch((e) => this.log.warn(`circuit defer failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
   }
 
-  /** One circuit-gated pass over claimed deliveries (99993): gate per key, defer while the circuit is open, send, record the outcome, mark. Shared by the webhook and channel drains so the gate/record/mark order exists once. */
+  /** One circuit-gated pass over claimed deliveries (99994): gate per key, defer while the circuit is open, send, record the outcome, mark. Shared by the webhook and channel drains so the gate/record/mark order exists once. */
   private async drainClaimed<D extends { id: string }, R extends { ok: boolean; error?: string | null }>(
     claimed: D[],
     gateKey: (d: D) => string,
@@ -575,7 +575,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   processQueue(): Promise<{ claimed: number; sent: number; failed: number }> {
     if (this.busy) return this.busy as Promise<{ claimed: number; sent: number; failed: number }>;
     const p = (async () => {
-      // Automated dead-letter requeue (99993), audited + alerted in the door.
+      // Automated dead-letter requeue (99994), audited + alerted in the door.
       await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, jobContext("outbound_send"));
         await tx.$queryRaw(Prisma.sql`SELECT outbound_deadletter_auto() AS n`);

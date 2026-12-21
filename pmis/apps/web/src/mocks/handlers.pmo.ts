@@ -166,6 +166,40 @@ const steeringDoor = (fn: (s: SteeringRow, b: SteeringRow) => void, status = 200
     return HttpResponse.json(steeringScreen(s.id as string), { status });
   };
 
+// Committee policy link report + multi-project layer (migration 10602): stateful
+// mock mirroring the contract shapes the two pages read. The report is a
+// referral reader of steering_decisions.decision_ref; no second committee.
+type LinkRow = Record<string, unknown>;
+let committeePolicySettings: LinkRow = { enabled: true, review_cadence_days: 30, notify_on_change: true, show_on_mobile: true, show_steering_link: true, version: 0 };
+let projectLinkSettings: LinkRow = { enabled: true, show_on_mobile: true, notify_on_link: true, version: 0 };
+const committeePolicies: LinkRow[] = [
+  { key: "membership", policy_en: "Who may decide (membership)", policy_ar: "من يحق له القرار (العضوية)", carrier_en: "Roles & Responsibilities + Responsibility Matrix", carrier_ar: "الأدوار والمسؤوليات + مصفوفة المسؤولية", evidence: "docs/spec/claude-md-decisions-preserved.md:50", carrier_status: "on_main", carrier_ref: "matrix", owner_path: "admin/matrix", review_status: "current", status_note: null, steering_committee_route: "/steering-committee", updated_at: null },
+  { key: "decision_levels", policy_en: "Number of decision levels / quorum", policy_ar: "عدد مستويات القرار / النصاب", carrier_en: "Steering committee decision file (migration 12340)", carrier_ar: "ملف قرار اللجنة العليا (الترحيل 12340)", evidence: "migration 12340 steering committee", carrier_status: "on_main", carrier_ref: "steering committee 12340", owner_path: "steering-committee", review_status: "current", status_note: null, steering_committee_route: "/steering-committee", updated_at: null },
+  { key: "amount_authority", policy_en: "Amount-based authority (who may approve how much)", policy_ar: "الصلاحية حسب المبلغ", carrier_en: "Guarded setting approvals.limits (carriers #1480 and #979)", carrier_ar: "إعداد محمي approvals.limits", evidence: "docs/plans/specs/final-s5-approval-limits.md", carrier_status: "open_pr", carrier_ref: "#1480, #979", owner_path: "settings/approval-limits", review_status: "current", status_note: null, steering_committee_route: "/steering-committee", updated_at: null },
+];
+const committeeReport = () => {
+  const showLink = committeePolicySettings.show_steering_link !== false;
+  const count = (k: string, v: string) => committeePolicies.filter((p) => p[k] === v).length;
+  return {
+    generated_at: steeringNow(), version: committeePolicySettings.version,
+    enabled: committeePolicySettings.enabled, show_on_mobile: committeePolicySettings.show_on_mobile,
+    show_steering_link: showLink, review_cadence_days: committeePolicySettings.review_cadence_days,
+    summary: { total: committeePolicies.length, on_main: count("carrier_status", "on_main"), open_pr: count("carrier_status", "open_pr"), excluded: count("carrier_status", "excluded"), current: count("review_status", "current"), needs_review: count("review_status", "needs_review"), superseded: count("review_status", "superseded") },
+    steering_decision_count: 0, steering_decisions: [],
+    steering_committee: { route: showLink ? "/steering-committee" : null, decision_place: "steering_committee_screen", referral_only: true, decision_ref_source: "steering_decisions.decision_ref" },
+    items: committeePolicies,
+  };
+};
+const projectLinks: LinkRow[] = [];
+const projectLinkList = (projectId: string) => ({
+  project_id: projectId,
+  project_display_code: projects.find((p) => p.id === projectId)?.code ?? null,
+  enabled: projectLinkSettings.enabled, show_on_mobile: projectLinkSettings.show_on_mobile,
+  total: projectLinks.filter((l) => l.project_id === projectId).length,
+  links: projectLinks.filter((l) => l.project_id === projectId),
+});
+const linkReason = (b: LinkRow) => (typeof b.reason === "string" && b.reason.trim().length >= 3 ? null : problem(422, "validation_failed", "A reason of 3 to 1000 characters."));
+
 export const pmoHandlers = [
   http.get(`${B}/pmo/portfolios`, () => HttpResponse.json({ portfolios })),
   http.post(`${B}/pmo/portfolios`, async ({ request }) => {
@@ -531,5 +565,69 @@ export const pmoHandlers = [
       submissions_kept: subs.length, decisions_kept: decisions, evidence_kept: evidence,
       note: "Committee settings cleared; historical submissions, decisions and evidence are kept." });
   }),
+  http.get(`${B}/reports/committee-policy`, () => HttpResponse.json(committeeReport())),
+  http.patch(`${B}/reports/committee-policy/:key`, async ({ params, request }) => {
+    const b = (await request.json()) as LinkRow;
+    const bad = linkReason(b); if (bad) return bad;
+    const row = committeePolicies.find((p) => p.key === params.key);
+    if (!row) return problem(404, "not_found", "No such policy link");
+    if (b.version !== committeePolicySettings.version) return problem(409, "precondition_failed", "Changed by someone else; reload");
+    row.review_status = b.review_status; row.status_note = b.note ?? null; row.updated_at = steeringNow();
+    return HttpResponse.json(committeeReport());
+  }),
+  http.get(`${B}/projects/:projectId/register-links`, ({ params }) =>
+    HttpResponse.json(projectLinkList(String(params.projectId)))),
+  http.post(`${B}/projects/:projectId/register-links`, async ({ params, request }) => {
+    const b = (await request.json()) as LinkRow;
+    const bad = linkReason(b); if (bad) return bad;
+    if (projectLinkSettings.enabled === false) return problem(422, "validation_failed", "The multi-project layer is off.");
+    const projectId = String(params.projectId);
+    if (projectLinks.some((l) => l.project_id === projectId && l.register_key === b.register_key && l.record_entity_id === b.record_id))
+      return problem(422, "validation_failed", "This record is already linked to this project.");
+    projectLinks.push({
+      id: `40000000-0000-4000-8000-${String(projectLinks.length + 1).padStart(12, "0")}`,
+      project_id: projectId, project_display_code: projects.find((p) => p.id === projectId)?.code ?? null,
+      register_key: b.register_key, record_id: b.record_id, record_entity_id: b.record_id,
+      note: b.note ?? null, created_at: steeringNow(), record_state: "entry", record_is_current: true,
+      register_name_en: String(b.register_key), register_name_ar: String(b.register_key),
+    });
+    return HttpResponse.json(projectLinkList(projectId), { status: 201 });
+  }),
+  http.delete(`${B}/projects/:projectId/register-links/:linkId`, async ({ params, request }) => {
+    const b = (await request.json()) as LinkRow;
+    const bad = linkReason(b); if (bad) return bad;
+    const at = projectLinks.findIndex((l) => l.id === params.linkId && l.project_id === params.projectId);
+    if (at < 0) return problem(404, "not_found", "No such link");
+    projectLinks.splice(at, 1);
+    return HttpResponse.json(projectLinkList(String(params.projectId)));
+  }),
+  http.get(`${B}/registers/:key/records/:id/projects`, ({ params }) => HttpResponse.json({
+    register_key: params.key, record_id: params.id, record_entity_id: params.id,
+    projects: projectLinks.filter((l) => l.register_key === params.key && l.record_entity_id === params.id)
+      .map((l) => ({ project_id: l.project_id, project_display_code: l.project_display_code })),
+  })),
+  http.get(`${B}/settings/committee-policy-links`, () =>
+    HttpResponse.json(committeePolicySettings, tag(Number(committeePolicySettings.version)))),
+  http.put(`${B}/settings/committee-policy-links`, async ({ request }) => {
+    const b = (await request.json()) as LinkRow;
+    const bad = linkReason(b); if (bad) return bad;
+    if (request.headers.get("If-Match") !== `"${committeePolicySettings.version}"`) return problem(409, "precondition_failed", "Changed by someone else; reload");
+    const cad = Number(b.review_cadence_days);
+    if (!Number.isInteger(cad) || cad < 1 || cad > 365) return problem(422, "validation_failed", "1 to 365 days.");
+    committeePolicySettings = { ...committeePolicySettings, ...b, version: Number(committeePolicySettings.version) + 1 };
+    delete committeePolicySettings.reason;
+    return HttpResponse.json(committeePolicySettings, tag(Number(committeePolicySettings.version)));
+  }),
+  http.get(`${B}/settings/project-register-links`, () =>
+    HttpResponse.json(projectLinkSettings, tag(Number(projectLinkSettings.version)))),
+  http.put(`${B}/settings/project-register-links`, async ({ request }) => {
+    const b = (await request.json()) as LinkRow;
+    const bad = linkReason(b); if (bad) return bad;
+    if (request.headers.get("If-Match") !== `"${projectLinkSettings.version}"`) return problem(409, "precondition_failed", "Changed by someone else; reload");
+    projectLinkSettings = { ...projectLinkSettings, ...b, version: Number(projectLinkSettings.version) + 1 };
+    delete projectLinkSettings.reason;
+    return HttpResponse.json(projectLinkSettings, tag(Number(projectLinkSettings.version)));
+  }),
+
 ];
 

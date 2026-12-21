@@ -1,6 +1,6 @@
 # Architecture audit item 45 — circuit breaker, automated dead-letter, visible refresh expiry
 
-Migration `99993_integration_circuit_deadletter` (mirror `db/sql/99993_integration_circuit_deadletter.sql`),
+Migration `99994_integration_circuit_deadletter` (mirror `db/sql/99994_integration_circuit_deadletter.sql`),
 carrier #4068. The event bus (#4068, 4298) already covered ordered retry and
 visible dead letters with manual replay; this item completes what was missing
 and duplicates nothing.

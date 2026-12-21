@@ -29,7 +29,7 @@ permissions:
 
 concurrency:
   group: quality-tools-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cancel main: a cancellation must not hide a failure
 
 jobs:
   tool-pins:

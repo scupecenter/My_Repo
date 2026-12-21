@@ -103,14 +103,14 @@ export class ErpIntegrationService extends TickingJobService {
     const { reason, circuit, ...payload } = b;
     const saved = await this.door<J>(Prisma.sql`SELECT admin_save_integration_link(${id ?? null}::uuid, ${JSON.stringify(payload)}::jsonb, ${reason}, ${id ? parseIfMatch(ifMatch) : null}::int) AS j`);
     if (circuit && typeof saved.id === "string") {
-      // Circuit settings live on the link policies door (99993).
+      // Circuit settings live on the link policies door (99994).
       const pol = await this.door<J>(Prisma.sql`SELECT integration_link_policies_json(${saved.id}::uuid) AS j`);
       await this.door<J>(Prisma.sql`SELECT admin_save_integration_link_policies(${saved.id}::uuid, ${JSON.stringify({ circuit })}::jsonb, ${reason}, ${Number(pol.version)}::int) AS j`);
     }
     return saved;
   }
 
-  /** GET /integration/circuits: the breaker board (99993). */
+  /** GET /integration/circuits: the breaker board (99994). */
   async circuits() {
     await this.access.requireAdmin("admin.integrations", "view");
     return this.door<J>(Prisma.sql`SELECT integration_circuits_json() AS j`);
@@ -479,7 +479,7 @@ export class ErpIntegrationService extends TickingJobService {
     const run = await this.runs.start("integration_send");
     const cfgByLink = new Map<string, J>();
     for (const d of claimed) {
-      // Circuit breaker per link (99993): open = defer, no attempt burned.
+      // Circuit breaker per link (99994): open = defer, no attempt burned.
       let cfg = cfgByLink.get(d.link_id);
       if (!cfg) {
         cfg = await this.db.client.$transaction(async (tx) => {

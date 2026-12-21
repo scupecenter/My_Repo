@@ -1,4 +1,4 @@
--- 99993_integration_circuit_deadletter (architecture audit item 45, 2026-12-21):
+-- 99994_integration_circuit_deadletter (architecture audit item 45, 2026-12-21):
 -- circuit breaker per integration + automated dead-letter + visible OAuth
 -- refresh-token expiry. Nothing parallel: the breaker state is ONE table
 -- keyed by the integration (erp:<link id>, outbound:<destination id>,
@@ -32,7 +32,7 @@
 --     provider states it), oauth_refresh_failed_at and
 --     oauth_refresh_error. A failed refresh is recorded, audited, evented
 --     and alerted — never silent — and the connection list shows it.
--- Mirror: apps/api/prisma/migrations/99993_integration_circuit_deadletter/migration.sql
+-- Mirror: apps/api/prisma/migrations/99994_integration_circuit_deadletter/migration.sql
 -- (byte-identical). Additive, SAFE TO REPEAT.
 
 -- ------------------------------------------------------------------ breaker
@@ -823,4 +823,26 @@ BEGIN
     def := replace(def, '''mail_outbox'', ', '''mail_outbox'', ''integration_circuit_breakers'', ');
     EXECUTE def;
   END IF;
+END $$;
+
+
+-- 4298 made automation_event_outbox.subject_key NOT NULL and taught the
+-- one intake to write it, but the Site Hub emit-failure recorder (12415)
+-- still inserts without it, so a recorded failure raised instead of
+-- queueing for the one drain retry. Same function, subject_key written
+-- by the canonical derivation; owner and ACL are preserved by REPLACE.
+CREATE OR REPLACE FUNCTION public.site_hub_record_emit_failure(
+  p_source text, p_event text, p_subject jsonb, p_key text, p_error text
+) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  INSERT INTO public.automation_event_outbox
+    (source, event, subject, subject_key, dedupe_key, status, attempts, last_error, available_at)
+  VALUES (p_source, p_event, p_subject,
+          public.automation_event_subject_key(p_subject, p_key), p_key,
+          'pending', 0, left(p_error, 500), now())
+  ON CONFLICT (dedupe_key) DO NOTHING;
+EXCEPTION WHEN OTHERS THEN
+  RAISE EXCEPTION 'site hub % event % could not be emitted or recorded (%): %',
+    p_source, p_key, SQLERRM, p_error;
 END $$;
