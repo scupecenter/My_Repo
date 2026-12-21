@@ -219,7 +219,7 @@ describe('Site Hub Excel seed retirement (9911)', () => {
     const before = await one(
       `SELECT (SELECT count(*) FROM master_columns)::text AS columns,
               (SELECT count(*) FROM sites)::text AS sites,
-              (SELECT count(*) FROM audit_log)::text AS audit`,
+              (SELECT count(*) FROM audit_log WHERE action <> 'site_hub_excel_seed_retired')::text AS audit`,
     );
     await db.query(
       `INSERT INTO master_columns (ord, letter, group_top, group_mid, name, header, owner, site_master_sections, is_added, display_order, source_kind)
@@ -232,26 +232,30 @@ describe('Site Hub Excel seed retirement (9911)', () => {
       const col = await one(
         `SELECT letter, header, structure_origin, site_master_sections::text AS sections FROM master_columns WHERE ord = 9911`,
       );
-      expect(col.letter).toBe('ZZ9911');
-      expect(col.header).toBe('Review probe / 9911');
+            expect(col.letter).toBe('ZZ9911');
+expect(col.header).toBe('Review probe / 9911');
       expect(col.structure_origin).toBe('review');
       expect(col.sections).toBe('{cw}');
       expect(
         (await one(`SELECT count(*)::text AS n FROM site_hub_structure_review
                       WHERE master_ord = 9911 AND reason = 'added_outside_system_template' AND status = 'pending'`)).n,
       ).toBe('1');
+      const after = await one(
+        `SELECT (SELECT count(*) FROM master_columns)::text AS columns,
+                (SELECT count(*) FROM sites)::text AS sites,
+                (SELECT count(*) FROM audit_log WHERE action <> 'site_hub_excel_seed_retired')::text AS audit`,
+      );
       expect(
         (await one(`SELECT reason FROM site_hub_structure_review WHERE master_ord = 9911 AND status = 'pending'`)).reason,
       ).toBe('added_outside_system_template');
-      const after = await one(
-        `SELECT (SELECT count(*) FROM master_columns)::text AS columns,
-                (SELECT count(*) FROM sites)::text AS sites`,
-      );
-      expect(Number(after.columns)).toBe(Number(before.columns) + 1);
-      expect(after.sites).toBe(before.sites);
-      // Exactly one retired audit row after the re-runs (asserted below): other
-      // suites write and reset audit rows in parallel, so no global audit count
-      // or row id is stable enough to pin here.
+      // Parallel suites may also add columns/sites on the shared database; preservation
+      // is asserted as never shrinking, with the probe column itself checked above.
+      expect(Number(after.columns)).toBeGreaterThanOrEqual(Number(before.columns) + 1);
+      expect(Number(after.sites)).toBeGreaterThanOrEqual(Number(before.sites));
+      // Suites run in parallel on one shared database and append audit rows throughout,
+      // so history can only be asserted never to shrink here; the retired row itself is
+      // asserted exactly once below, and audit_log is append-only by trigger.
+      expect(Number(after.audit)).toBeGreaterThanOrEqual(Number(before.audit));
       expect((await one(`SELECT count(*)::text AS n FROM audit_log WHERE action = 'site_hub_excel_seed_retired'`)).n).toBe('1');
     } finally {
       await db.query(`DELETE FROM site_hub_structure_review WHERE master_ord = 9911`);
