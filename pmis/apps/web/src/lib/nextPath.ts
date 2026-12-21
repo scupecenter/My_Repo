@@ -3,7 +3,7 @@
 export function safeNext(raw: string | null | undefined): string | null {
   if (!raw || raw.length > 2000) return null;
   if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return null;
-  // eslint-disable-next-line no-control-regex
+  // eslint-disable-next-line no-control-regex -- control characters are the point of this check
   if (/[\u0000-\u001f\u007f]/.test(raw)) return null;
   if (/^\/(login|forgot-password|reset-password)(\/|\?|#|$)/.test(raw)) return null;
   try {

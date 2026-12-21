@@ -25,7 +25,7 @@ describe('internal code identifier single source', () => {
     for (const file of [
       'apps/api/src/settings/client-setup.service.ts',
       'apps/web/src/lib/systemFooter.ts',
-      'apps/web/src/mocks/handlers.settings.ts',
+      'apps/web/src/mocks/handlers.settings.state.ts', // the footer state split out of handlers.settings.ts
     ]) {
       const text = read(file);
       expect(text, file).toContain('SYSTEM_IDENTIFIER');

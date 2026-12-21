@@ -48,6 +48,7 @@ export function NumberSequences() {
       <p className="text-sm text-mute">{t('seq.note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('seq.title')}</caption>
           <thead><tr className="border-b border-line bg-card2 text-mute">{['key', 'for', 'pattern', 'reset', 'next', 'preview', 'active'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(`seq.col_${c}`)}</th>)}<th /></tr></thead>
           <tbody>
             {q.data.map((s) => (
