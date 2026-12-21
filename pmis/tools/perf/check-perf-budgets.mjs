@@ -129,6 +129,33 @@ export function evaluateBundle(config, bundle, today = new Date()) {
   return { baselineGzipBytes: baseline, regressionPct, violations };
 }
 
+/**
+ * Architecture item 20: judge a large-data report ({sites, projects, report:[{path,medianMs}]})
+ * from large-data-perf.test.ts. Blocking by design: a run below the thousands scale, a missing
+ * path, or a median over budget is a violation (exemptions still apply per path). This is the
+ * gate that replaces "proven at 1000 sites, report-only above that".
+ */
+export function evaluateLargeData(config, report, today = new Date()) {
+  const ld = config.largeData ?? {};
+  const budget = ld.medianBudgetMs ?? 2000;
+  const violations = [];
+  const sites = report?.sites ?? 0;
+  const projects = report?.projects ?? 0;
+  if (sites < (ld.minSites ?? 5000)) violations.push({ metric: 'largeData.sites', value: sites, budget: ld.minSites ?? 5000, exempted: false });
+  if (projects < (ld.minProjects ?? 2000)) violations.push({ metric: 'largeData.projects', value: projects, budget: ld.minProjects ?? 2000, exempted: false });
+  const byPath = new Map((report?.report ?? []).map((r) => [r.path, r.medianMs]));
+  for (const path of ld.paths ?? []) {
+    const value = byPath.get(path);
+    if (typeof value !== 'number') {
+      violations.push({ metric: `largeData:${path}`, value: null, budget, exempted: false });
+    } else if (value > budget) {
+      const ex = activeExemption(config, 'largeDataMedianMs', undefined, path, today);
+      violations.push({ metric: `largeData:${path}`, value, budget, exempted: ex !== null, exemption: ex });
+    }
+  }
+  return { sites, projects, budgetMs: budget, violations };
+}
+
 const kb = (n) => `${(n / 1024).toFixed(1)} KiB`;
 
 export function renderReport(config, bundle, bundleEval, vitalsRows) {
@@ -188,6 +215,7 @@ export function main() {
   const config = JSON.parse(readFileSync(configPath, 'utf8'));
   const bundleDir = arg('--bundle-dir', null);
   const vitalsPath = arg('--vitals', null);
+  const largeDataPath = arg('--large-data', null);
 
   const bundle = bundleDir && existsSync(bundleDir) ? measureBundle(bundleDir) : null;
   if (bundleDir && !bundle) console.log(`::warning::bundle directory not found: ${bundleDir} (skipped)`);
@@ -198,13 +226,22 @@ export function main() {
   else if (vitalsPath) console.log(`::warning::vitals file not found: ${vitalsPath} (skipped)`);
   const vitalsRows = evaluateVitals(config, runs);
 
+  let largeDataEval = null;
+  if (largeDataPath && existsSync(largeDataPath)) {
+    largeDataEval = evaluateLargeData(config, JSON.parse(readFileSync(largeDataPath, 'utf8')));
+    console.log(`Large data: ${largeDataEval.sites} sites, ${largeDataEval.projects} projects, median budget ${largeDataEval.budgetMs} ms, ${largeDataEval.violations.filter((v) => !v.exempted).length} open violation(s).`);
+  } else if (largeDataPath) {
+    console.error(`large-data report not found: ${largeDataPath}`);
+    process.exit(1);
+  }
+
   const report = renderReport(config, bundle, bundleEval, vitalsRows);
   console.log(report);
   const out = arg('--out', null);
   if (out) writeFileSync(out, report);
   const jsonOut = arg('--json-out', null);
   if (jsonOut) {
-    writeFileSync(jsonOut, JSON.stringify({ mode: effectiveMode(config), bundle, bundleEval, vitalsRows }, null, 2));
+    writeFileSync(jsonOut, JSON.stringify({ mode: effectiveMode(config), bundle, bundleEval, vitalsRows, largeDataEval }, null, 2));
   }
 
   const open = [
@@ -219,6 +256,11 @@ export function main() {
     process.exit(1);
   }
   if (open.length > 0) console.log('warn-first mode: over-budget results warn only and do not block the merge.');
+  // Item 20: an explicitly supplied large-data report is judged blocking, even in warn mode:
+  // the run is opt-in and thousands-scale, so a breach must fail, not warn.
+  const ldOpen = (largeDataEval?.violations ?? []).filter((v) => !v.exempted);
+  for (const v of ldOpen) console.error(`large-data budget breach: ${v.metric} = ${v.value} (budget ${v.budget})`);
+  if (ldOpen.length > 0) process.exit(1);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

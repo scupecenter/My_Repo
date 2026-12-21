@@ -25,7 +25,7 @@ const SMOKE = process.env.LOAD_SMOKE === '1';
 const REPORTS_ON = SMOKE || process.env.LOAD_REPORTS === '1';
 const USERS = Number(process.env.LOAD_USERS ?? (SMOKE ? 5 : 100));
 const ROUNDS = Number(process.env.LOAD_ROUNDS ?? (SMOKE ? 4 : 20));
-const SITES = Number(process.env.LOAD_SITES ?? (SMOKE ? 60 : 1000));
+const SITES = Number(process.env.LOAD_SITES ?? (SMOKE ? 60 : 5000)); // item 20: thousands by default, LOAD_SITES raises/lowers it
 // Share of rounds (percent) where a user asks for one report output instead of a read screen. The smoke variant uses a high share so a short run still meets each report.
 const REPORT_PCT = Number(process.env.LOAD_REPORT_PCT ?? (SMOKE ? 50 : 5));
 // First-run baselines (owner-delegated decision 2026-12-01, Instinct as tech lead): PDF render p95 and PDF queue wait p95 under 30 s. Not SLAs: confirmed or adjusted after the first measured run.
@@ -62,7 +62,7 @@ const pct = (xs: number[], p: number): number => xs[Math.min(xs.length - 1, Math
 const pdfDirs = (): string[] => readdirSync(tmpdir()).filter((n) => n.startsWith('pmis-pdf-'));
 const sleep = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 
-describe.skipIf(!ON)('load test: 100 users, 1000 sites', () => {
+describe.skipIf(!ON)('load test: 100 users, thousands of sites (LOAD_SITES, default 5000)', () => {
   beforeAll(async () => {
     process.env.DASHBOARD_CACHE_TTL_MS = CACHE_MS;
     const url = new URL(process.env.TEST_DATABASE_URL_DASHPERF as string);

@@ -11,13 +11,14 @@ import type { Actor } from './wf-helpers';
  * Large-data measurement (docs/ops/perf-budgets.md): thousands of projects and
  * sites, median-of-runs timings for the read screens people open all day.
  *
- * Opt-in only (seeding takes minutes): LARGE_DATA_PERF=1. It is warn-first by
- * design: correctness (row counts, HTTP 200) is asserted, timings are
- * reported (console + optional LARGE_DATA_OUT JSON) and never fail the suite
- * until a baseline is established and budgets are enforced by a reviewed
- * change. Run it against a throwaway test database only, never production.
+ * Opt-in only (seeding takes minutes): LARGE_DATA_PERF=1. Architecture item 20:
+ * correctness (row counts, HTTP 200) and the median budget (default 2000 ms,
+ * LARGE_DATA_BUDGET_MS) are asserted at thousands scale; timings are also
+ * reported (console + optional LARGE_DATA_OUT JSON, judged blocking by
+ * tools/perf/check-perf-budgets.mjs --large-data). Run it against a throwaway
+ * test database only, never production.
  *
- * Knobs: LARGE_DATA_SITES (5000), LARGE_DATA_PROJECTS (2000),
+ * Knobs: LARGE_DATA_SITES (5000), LARGE_DATA_PROJECTS (2000), LARGE_DATA_BUDGET_MS (2000; 0 = report-only first run on new hardware),
  * LARGE_DATA_RUNS (3, median), LARGE_DATA_OUT (JSON report path).
  * The existing dashboard-perf suite keeps its hard 2s budget at 1000 sites;
  * this file extends measurement to thousands without inventing a budget
@@ -27,6 +28,7 @@ const ON = process.env.LARGE_DATA_PERF === '1';
 const SITES = Number(process.env.LARGE_DATA_SITES ?? 5000);
 const PROJECTS = Number(process.env.LARGE_DATA_PROJECTS ?? 2000);
 const RUNS = Number(process.env.LARGE_DATA_RUNS ?? 3);
+const BUDGET_MS = Number(process.env.LARGE_DATA_BUDGET_MS ?? 2000);
 const PATHS = ['/dashboard', '/dashboard/site-map', '/project-status?group_by=region', '/sites?limit=50', '/search?q=LD'] as const;
 
 let app: NestExpressApplication;
@@ -38,7 +40,7 @@ const median = (xs: number[]): number => {
   return s[Math.floor(s.length / 2)]!;
 };
 
-describe.skipIf(!ON)('large data: thousands of projects and sites (report-only timings)', () => {
+describe.skipIf(!ON)('large data: thousands of projects and sites (blocking median budget)', () => {
   beforeAll(async () => {
     app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_DASHPERF as string });
     db = await superDbDash(true);
@@ -95,6 +97,11 @@ describe.skipIf(!ON)('large data: thousands of projects and sites (report-only t
         JSON.stringify({ sites: SITES, projects: PROJECTS, runs: RUNS, report }, null, 2),
       );
     }
-    // No timing assertion: warn-first until a baseline is established.
+    // Architecture item 20: blocking budget at thousands scale (mirrors
+    // tools/perf/perf-budgets.json largeData). Report-only only when explicitly
+    // LARGE_DATA_BUDGET_MS=0 for a first run on new hardware.
+    if (BUDGET_MS > 0) {
+      for (const r of report) expect(r.medianMs, `${r.path} median ${r.medianMs}ms over budget ${BUDGET_MS}ms at ${SITES} sites/${PROJECTS} projects`).toBeLessThanOrEqual(BUDGET_MS);
+    }
   }, 900_000);
 });

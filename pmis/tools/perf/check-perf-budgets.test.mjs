@@ -7,6 +7,7 @@ import {
   activeExemption,
   effectiveMode,
   evaluateBundle,
+  evaluateLargeData,
   evaluateVitals,
   measureBundle,
   median,
@@ -92,4 +93,17 @@ test('slow-query report is evidence-only: it reads pg_stat_statements and create
   assert.match(sql, /pg_stat_statements/);
   assert.match(sql, /pg_stat_user_indexes/);
   assert.doesNotMatch(sql, /create\s+(unique\s+)?index/i);
+});
+
+test('item 20: large-data budget is blocking at thousands scale', () => {
+  const good = { sites: 5000, projects: 2000, report: config.largeData.paths.map((path) => ({ path, medianMs: 900 })) };
+  assert.deepEqual(evaluateLargeData(config, good).violations, []);
+  const slow = { ...good, report: good.report.map((r) => (r.path === '/dashboard' ? { ...r, medianMs: 2600 } : r)) };
+  const v = evaluateLargeData(config, slow).violations;
+  assert.equal(v.length, 1);
+  assert.equal(v[0].metric, 'largeData:/dashboard');
+  const small = evaluateLargeData(config, { sites: 1000, projects: 10, report: good.report }).violations;
+  assert.deepEqual(small.map((x) => x.metric), ['largeData.sites', 'largeData.projects']);
+  const missing = evaluateLargeData(config, { sites: 5000, projects: 2000, report: [] }).violations;
+  assert.equal(missing.length, config.largeData.paths.length);
 });

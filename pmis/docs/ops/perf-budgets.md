@@ -48,18 +48,29 @@ lives in `tools/perf/perf-budgets.json`; the evaluator is
 `dash-seed.sql` generator) and 2,000 projects, then reports median-of-3
 timings for `/dashboard`, `/dashboard/site-map`,
 `/project-status?group_by=region`, `/sites?limit=50` and `/search?q=LD`.
-Correctness (counts, HTTP 200) is asserted; timings are reported only, until
-a baseline exists. Opt-in because seeding takes minutes; throwaway test
-database only:
+Correctness (counts, HTTP 200) is asserted and, since architecture item 20,
+the median budget is **blocking**: every path median must be <= 2000 ms
+(`largeData.medianBudgetMs` in `perf-budgets.json`, raisable by reviewed
+change with the measured report attached; `LARGE_DATA_BUDGET_MS=0` is the
+documented report-only escape for a first run on new hardware). The JSON
+report is judged the same way, blocking even in warn mode:
+`node tools/perf/check-perf-budgets.mjs --large-data /tmp/large-data.json`.
+A run below 5,000 sites / 2,000 projects, or missing a path, also fails.
+Opt-in because seeding takes minutes; throwaway test database only:
 
 ```
 cd pmis/apps/api
 LARGE_DATA_PERF=1 LARGE_DATA_OUT=/tmp/large-data.json npx vitest run test/large-data-perf.test.ts
 ```
 
-Knobs: `LARGE_DATA_SITES`, `LARGE_DATA_PROJECTS`, `LARGE_DATA_RUNS`. The
-existing `dashboard-perf` suite keeps its hard 2 s budget at 1,000 sites;
-this extends measurement to thousands without inventing a budget first.
+Knobs: `LARGE_DATA_SITES`, `LARGE_DATA_PROJECTS`, `LARGE_DATA_RUNS`,
+`LARGE_DATA_BUDGET_MS` — all raisable, no system cap on sites/projects
+(the ops-limits catalogue maxima are settings an admin raises, e.g.
+`prefill.max_sites`). The existing `dashboard-perf` suite keeps its hard
+2 s budget at 1,000 sites; this is the thousands-scale gate above it.
+Indexes still come only from proven slow queries (`index-evidence.mjs` +
+`slow-query-report.sql`), and N+1 shapes are detected per request
+(`api-perf` samples) — no speculative index, no parallel engine.
 
 ## Indexes: evidence only, no speculative indexes
 

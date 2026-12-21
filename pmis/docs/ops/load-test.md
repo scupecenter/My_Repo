@@ -1,4 +1,4 @@
-# Load test (100 users, 1000 sites)
+# Load test (100 users, thousands of sites)
 
 The target is stated in owner-answers-2026-11-04.md and in the sizing tool: 100 people signed in at the same time, 1000 sites, pages under 2 seconds. This page is the
 repeatable test for it, how to read it, and the result of the first run.
@@ -21,7 +21,7 @@ the maximum per request and for all, counts failures, and fails when any request
 | `LOAD_ROUNDS` | 20 | requests per user |
 | `LOAD_THINK_MS` | 10000 | average pause between two requests of one user; 0 is a stress run (back to back) |
 | `LOAD_POOL` | 10 | database connections of the API (`connection_limit`) |
-| `LOAD_SITES` | 1000 | synthetic sites |
+| `LOAD_SITES` | 5000 | synthetic sites (architecture item 20: thousands by default; raise/lower freely, no cap) |
 | `LOAD_LATE_PCT` | 100 | share of sites with late-prone dates; 100 is the original pattern (about a quarter of the tasks late), 20 gives about 5% late, closer to a real project |
 | `LOAD_CACHE_MS` | 30000 | the `/dashboard` cache time of the run; 0 turns it off to see the cost without it |
 | `LOAD_OUT` | none | file for the result table |

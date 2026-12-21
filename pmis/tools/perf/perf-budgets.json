@@ -15,13 +15,21 @@
     "mid-mobile-slow-4g": {
       "device": "mid-range mobile (412x823 CSS px, deviceScaleFactor 2.625, touch)",
       "cpuThrottlingRate": 4,
-      "network": { "downloadKbps": 1600, "uploadKbps": 750, "latencyMs": 150 },
+      "network": {
+        "downloadKbps": 1600,
+        "uploadKbps": 750,
+        "latencyMs": 150
+      },
       "budgeted": true
     },
     "mid-mobile-slow-3g": {
       "device": "mid-range mobile (412x823 CSS px, deviceScaleFactor 2.625, touch)",
       "cpuThrottlingRate": 4,
-      "network": { "downloadKbps": 400, "uploadKbps": 400, "latencyMs": 400 },
+      "network": {
+        "downloadKbps": 400,
+        "uploadKbps": 400,
+        "latencyMs": 400
+      },
       "budgeted": false,
       "note": "Report-only: measured and published, never budgeted, so very slow networks stay visible without gating merges."
     }
@@ -49,5 +57,18 @@
       "minMeanExecMs": 50,
       "minTotalExecSharePct": 1
     }
+  },
+  "largeData": {
+    "note": "Architecture item 20: thousands-scale measurement is blocking, not warn-only. A large-data run (apps/api/test/large-data-perf.test.ts, LARGE_DATA_OUT JSON) is judged here and in the test itself: every measured path median must be <= medianBudgetMs at >= minSites sites and >= minProjects projects. Budgets are settings in this file (raise them by reviewed change with the measured report attached); LARGE_DATA_BUDGET_MS=0 in the test is the documented report-only escape for a first run on new hardware, never the CI default.",
+    "minSites": 5000,
+    "minProjects": 2000,
+    "medianBudgetMs": 2000,
+    "paths": [
+      "/dashboard",
+      "/dashboard/site-map",
+      "/project-status?group_by=region",
+      "/sites?limit=50",
+      "/search?q=LD"
+    ]
   }
 }
