@@ -91,7 +91,7 @@ flowchart TB
 | Connect Mobile Library | Offline Sync | src/sync.ts, offline.ts, offline-store.ts |
 | Connect Mobile Library | Push | src/push.ts |
 | Connect Mobile Library | Marketplace Client | src/marketplace.ts - app file from own App Marketplace |
-| API | Identity & Access | auth, users, roles, permissions, matrix, security, delegations, approvals (auth 27, security 22 files) |
+| API | Identity & Access | auth, users, roles, permissions, matrix, security, delegations, approvals, signoff (auth 27, security 22, signoff 4 files) |
 | API | PMO Layer | pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, portfolios, portfolio-insight, board-pack |
 | API | PMIS Execution | sites, site-master, workflow (17), registers (32), contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15) |
 | API | Engines | engines (10) + engines-hub (4) + excel (3: one internal Excel engine/gateway/surfaces) + imports (7) + template-engine + approvals-engine (4) + automation-ops (1); intended: 1 unified engine per concern |

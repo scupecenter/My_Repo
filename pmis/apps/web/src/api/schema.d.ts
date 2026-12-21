@@ -47812,7 +47812,7 @@ export interface paths {
         put?: never;
         /**
          * Void, supersede or expire a sign-off (a new row, never erasure)
-         * @description 12312. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede re-requests signing. Audited and delivered as a trust event through central notifications.
+         * @description 12312. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede names a newer active replacement of the same document and level and re-requests signing; expire only when due. Audited and delivered as a trust event through central notifications.
          */
         post: operations["lifecycleSignoff"];
         delete?: never;
@@ -47832,7 +47832,7 @@ export interface paths {
         put?: never;
         /**
          * Revoke a sign-off (a new row; the table is insert-only)
-         * @description 0.15.1453 (migration 1453). The signer or a System Admin (403 `action_forbidden`), a reason of 3 to 1000 characters, a password step-up. Level 1 is revoked only after level 2 is revoked (409 `invalid_transition`). Audited (`document_signoff_revoke`).
+         * @description 0.15.1453 (migration 1453). The signer or a System Admin (403 `action_forbidden`), a reason of 3 to 1000 characters, a password step-up. No `sign_documents` right and no live document are needed (a withdrawn or replaced file can still be revoked). Level 1 is revoked only after level 2 is revoked (409 `invalid_transition`). Audited (`document_signoff_revoke`).
          */
         post: operations["revokeDocumentSignoff"];
         delete?: never;
@@ -47870,7 +47870,7 @@ export interface paths {
         };
         /**
          * Independently verify a frozen signed copy (SHA-256, state, assurance floor)
-         * @description 12312. Re-hashes the stored frozen copy (or compares a presented SHA-256); one changed character fails. `digitally_signed` only with valid esign verification, the same frozen fingerprint, assurance at or above `floor`, and a live state (steering rule).
+         * @description 12312. Read-only: always re-hashes the stored signed copy server-side; a presented SHA-256 is compared with the copy hash, never trusted, and nothing is recorded on a GET. `valid` needs integrity, a live state and a passing gate at the document-derived scope; `digitally_signed` only with provider assurance (2+) at or above the policy floor. No caller-supplied esign or floor value is accepted.
          */
         get: operations["verifySignoff"];
         put?: never;
@@ -47892,7 +47892,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Hash-chained trust evidence of one document, with whole-chain verification */
+        /**
+         * Hash-chained trust evidence of one document, with whole-chain verification
+         * @description Returns the hash-chained trust evidence entries of one document (by kind and
+         *     reference) together with the whole-chain verification verdict, so a reader can
+         *     prove the evidence was not altered after it was recorded. Card 19: the verdict
+         *     is scoped — a non-admin reader gets ok alone; broken_seq, checked and head_hash
+         *     are System Admin or job only.
+         */
         get: operations["listTrustEvidence"];
         put?: never;
         post?: never;
@@ -47909,7 +47916,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The separated key-purpose register (purposes and status only, no key material) */
+        /**
+         * The separated key-purpose register (purposes and status only, no key material)
+         * @description Lists every separated signing key purpose with its status and rotation facts.
+         *     Purposes and status only: no key material, private or public, is ever returned.
+         */
         get: operations["listTrustKeyPurposes"];
         put?: never;
         post?: never;
@@ -47952,7 +47963,7 @@ export interface paths {
         };
         /**
          * The effective scoped assurance policy, with its visible source
-         * @description 12312. Scope priority document_type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue and the separated key purposes.
+         * @description 12312. Scope priority entity (organization), project, document type, role, global by specificity; latest row per scope wins. Also returns the trust-event catalogue, the separated key purposes and the activation state.
          */
         get: operations["getTrustPolicy"];
         /**
@@ -47961,6 +47972,26 @@ export interface paths {
          */
         put: operations["putTrustPolicy"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/trust-policy/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grant a bounded trust exception, or decide one as its second approver
+         * @description 12312. The grantor must hold authority (System Admin, or the document sign_documents right; scope-wide is System Admin only) and must name a document or a scope key, never a global waiver. With a second approver required the exception is pending and counts for nothing until that designated, authorised approver approves in person with step-up (action approve/reject). An expired or rejected exception never passes; an exception waives a level, never repairs invalid evidence.
+         */
+        post: operations["postTrustException"];
         delete?: never;
         options?: never;
         head?: never;
@@ -47998,7 +48029,7 @@ export interface paths {
         put?: never;
         /**
          * Live trust chain and policy test
-         * @description 12312 live server-side test of the trust evidence chain, the effective policy and the activation state.
+         * @description 12312 live server-side test: ok only when the evidence chain verifies AND trust is activated; checks name each part. Mandatory trust doors fail closed while activation is off.
          */
         post: operations["testTrustActivation"];
         delete?: never;
@@ -48041,26 +48072,6 @@ export interface paths {
          * @description 12312 wipe of trust activation to the inert defaults through the audited door; evidence and policy history are never erased.
          */
         post: operations["wipeTrustActivation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/trust-policy/exceptions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Grant a visible, second-approved, expiring trust exception
-         * @description 12312. An expired exception never passes; an exception waives a level, never repairs invalid evidence.
-         */
-        post: operations["postTrustException"];
         delete?: never;
         options?: never;
         head?: never;
@@ -48152,6 +48163,11 @@ export interface components {
             level: 1 | 2;
             /** Format: date-time */
             expires_at?: string;
+            /**
+             * Format: uuid
+             * @description The active sign-off of the same document and level this signing replaces; the supersede lifecycle row then ends it.
+             */
+            supersedes_id?: string;
         };
         SignoffRevokeInput: {
             /** Format: uuid */
@@ -160381,104 +160397,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    }; getDocumentSignoffSetting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignoffSetting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getSignoffView: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The public view of the sign-off setting. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignoffView"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    getTrustPolicy: {
-        parameters: {
-            query?: {
-                document_type?: string;
-                project?: string;
-                role?: string;
-                organization?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The resolved policy. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    lifecycleSignoff: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: uuid */
-                    signoff_id: string;
-                    /** @enum {string} */
-                    event: "void" | "supersede" | "expire";
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The lifecycle row. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
     listDocumentSignoffs: {
         parameters: {
             query: {
@@ -160503,191 +160421,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    listTrustEvidence: {
-        parameters: {
-            query: {
-                kind: "file" | "generated";
-                ref: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The evidence entries and chain verdict. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    listTrustKeyPurposes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The key purposes. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    postTrustException: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    kind: "exception" | "override";
-                    /** @enum {string} */
-                    doc_kind?: "file" | "generated";
-                    /** Format: uuid */
-                    doc_ref?: string;
-                    scope?: Record<string, never>;
-                    /** Format: uuid */
-                    second_approver_id: string;
-                    /** Format: date-time */
-                    expires_at: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The exception. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    putTrustPolicy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    entity_key?: string | null;
-                    project_key?: string | null;
-                    doc_type_code?: string | null;
-                    role_code?: string | null;
-                    assurance: number;
-                    /** @enum {string} */
-                    requirement: "mandatory" | "optional" | "conditional";
-                    enabled: boolean;
-                    allow_exception: boolean;
-                    allow_override: boolean;
-                    exception_max_days: number;
-                    second_approver_required: boolean;
-                    settings: Record<string, never>;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The appended policy row id and source. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    revokeDocumentSignoff: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SignoffRevokeInput"];
-            };
-        };
-        responses: {
-            /** @description Revoked. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Signoff"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            /** @description Off, or level 2 is still active (`feature_off`, `invalid_transition`). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    setDocumentSignoffSetting: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SignoffSettingPut"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignoffSetting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
         };
     };
     signDocument: {
@@ -160726,6 +160459,78 @@ export interface operations {
             };
             /** @description The file is too large to stamp (`file_too_large`). */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    lifecycleSignoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    signoff_id: string;
+                    /** @enum {string} */
+                    event: "void" | "supersede" | "expire";
+                    /**
+                     * Format: uuid
+                     * @description Required for supersede, refused otherwise.
+                     */
+                    replacement_id?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The lifecycle row. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    revokeDocumentSignoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignoffRevokeInput"];
+            };
+        };
+        responses: {
+            /** @description Revoked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Signoff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Off, or level 2 is still active (`feature_off`, `invalid_transition`). */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -160810,6 +160615,213 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listTrustEvidence: {
+        parameters: {
+            query: {
+                kind: "file" | "generated";
+                ref: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The evidence entries and chain verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listTrustKeyPurposes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key purposes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getDocumentSignoffSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignoffSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setDocumentSignoffSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignoffSettingPut"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignoffSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getTrustPolicy: {
+        parameters: {
+            query?: {
+                document_type?: string;
+                project?: string;
+                role?: string;
+                organization?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resolved policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putTrustPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    entity_key?: string | null;
+                    project_key?: string | null;
+                    doc_type_code?: string | null;
+                    role_code?: string | null;
+                    assurance: number;
+                    /** @enum {string} */
+                    requirement: "mandatory" | "optional" | "conditional";
+                    enabled: boolean;
+                    allow_exception: boolean;
+                    allow_override: boolean;
+                    exception_max_days: number;
+                    second_approver_required: boolean;
+                    settings: Record<string, never>;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The appended policy row id and source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    postTrustException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "exception" | "override";
+                    /** @enum {string} */
+                    doc_kind?: "file" | "generated";
+                    /** Format: uuid */
+                    doc_ref?: string;
+                    scope?: {
+                        entity_key?: string | null;
+                        project_key?: string | null;
+                        doc_type_code?: string | null;
+                        role_code?: string | null;
+                    };
+                    /** Format: uuid */
+                    second_approver_id?: string;
+                    /** Format: date-time */
+                    expires_at: string;
+                    reason: string;
+                } | {
+                    /** @enum {string} */
+                    action: "approve" | "reject";
+                    /** Format: uuid */
+                    exception_id: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The granted (pending or active) or decided exception. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     putTrustActivation: {
@@ -160924,6 +160936,27 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSignoffView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public view of the sign-off setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignoffView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     setTrustKeyPurposeStatus: {
         parameters: {
             query?: never;
@@ -160936,7 +160969,7 @@ export interface operations {
                 "application/json": {
                     purpose: string;
                     /** @enum {string} */
-                    status: "active" | "verify_only" | "revoked" | "compromised" | "disabled";
+                    status: "active" | "rotating" | "retired" | "compromised";
                     reason: string;
                 };
             };
@@ -160953,6 +160986,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
 }
 type WithRequired<T, K extends keyof T> = T & {
     [P in K]-?: T[P];
