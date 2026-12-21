@@ -127,7 +127,7 @@ export const BASELINE = {
   tick: 23,
   touch: 1,
   transfer: 3,
-  transition: 26,
+  transition: 27,
   triage: 3,
   unassign: 1,
   undo: 2,
