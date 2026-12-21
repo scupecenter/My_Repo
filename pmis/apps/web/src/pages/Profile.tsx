@@ -101,6 +101,7 @@ function MySessionsSection() {
                 <span className="font-semibold">{s.device ? `${s.device.browser} · ${s.device.os}` : t('mySessions.unknown_device')}</span>
                 {s.is_current ? <span className="ms-2 text-ok" data-testid="my-session-current">{t('mySessions.this_device')}</span> : null}
                 <span className="block text-xs text-mute">{t('mySessions.signed_in')}: {fmtDateTime(s.signed_in_at, i18n.language)} · {t('mySessions.last_active')}: {fmtDateTime(s.last_activity_at, i18n.language)}{s.ip ? ` · ${s.ip}` : ''}</span>
+                {s.expires_at && <span className="block text-xs text-mute">{s.remember_me ? `${t('mySessions.remembered')} · ` : ''}{t('mySessions.expires')}: {fmtDateTime(s.expires_at, i18n.language)}{s.idle_expires_at ? ` · ${t('mySessions.idle_expires')}: ${fmtDateTime(s.idle_expires_at, i18n.language)}` : ''}{s.binding_mode ? ` · ${t('mySessions.binding')}: ${t(`mySessions.binding_${s.binding_mode}`)}` : ''}{s.binding_challenged ? ` · ${t('mySessions.binding_challenged')}` : ''}</span>}
               </span>
               {s.is_current ? null : (
                 <button type="button" className="btn" data-testid={`my-session-end-${s.session_id}`} disabled={end.isPending}

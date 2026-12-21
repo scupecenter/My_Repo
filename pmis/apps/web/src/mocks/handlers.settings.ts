@@ -338,6 +338,42 @@ const locks: { block_public_sharing: boolean; disable_export: boolean; version: 
 const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number; min: number; max: number }[] = [
   { key: 'session.idle_hours', group: 'sessions', unit: 'hours', default: 1, min: 1, max: 24 },
   { key: 'session.absolute_hours', group: 'sessions', unit: 'hours', default: 8, min: 1, max: 72 },
+  { key: 'session.cookie_same_site', group: 'sessions', unit: 'mode', default: 0, min: 0, max: 2 },
+  { key: 'session.cookie_secure_required', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 1 },
+  { key: 'session.cookie_http_only', group: 'sessions', unit: 'mode', default: 1, min: 1, max: 1 },
+  { key: 'session.cookie_host_prefix', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 1 },
+  { key: 'session.cookie_path_mode', group: 'sessions', unit: 'mode', default: 0, min: 0, max: 1 },
+  { key: 'session.cookie_domain_mode', group: 'sessions', unit: 'mode', default: 0, min: 0, max: 0 },
+  { key: 'session.cookie_partitioned', group: 'sessions', unit: 'mode', default: 0, min: 0, max: 1 },
+  { key: 'session.cookie_priority', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 2 },
+  { key: 'session.cookie_max_age_mode', group: 'sessions', unit: 'mode', default: 0, min: 0, max: 3 },
+  { key: 'session.cookie_clear_legacy', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 1 },
+  { key: 'session.remember_enabled', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 1 },
+  { key: 'session.remember_default', group: 'sessions', unit: 'mode', default: 0, min: 0, max: 1 },
+  { key: 'session.remember_idle_hours', group: 'sessions', unit: 'hours', default: 24, min: 1, max: 720 },
+  { key: 'session.remember_absolute_hours', group: 'sessions', unit: 'hours', default: 168, min: 1, max: 2160 },
+  { key: 'session.remember_require_mfa', group: 'sessions', unit: 'mode', default: 0, min: 0, max: 1 },
+  { key: 'session.remember_persistent_cookie', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 1 },
+  { key: 'session.max_per_user', group: 'sessions', unit: 'sessions', default: 0, min: 0, max: 100 },
+  { key: 'session.max_per_device', group: 'sessions', unit: 'sessions', default: 0, min: 0, max: 100 },
+  { key: 'session.concurrent_action', group: 'sessions', unit: 'mode', default: 0, min: 0, max: 2 },
+  { key: 'session.concurrent_count_remembered', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 1 },
+  { key: 'session.binding_mode', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 2 },
+  { key: 'session.binding_ip_mode', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 2 },
+  { key: 'session.binding_fingerprint_mode', group: 'sessions', unit: 'mode', default: 2, min: 0, max: 2 },
+  { key: 'session.binding_mismatch_action', group: 'sessions', unit: 'mode', default: 0, min: 0, max: 2 },
+  { key: 'session.binding_update_on_stepup', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 1 },
+  { key: 'session.binding_grace_minutes', group: 'sessions', unit: 'minutes', default: 0, min: 0, max: 1440 },
+  { key: 'session.privilege_revoke_mode', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 2 },
+  { key: 'session.privilege_clear_stepup', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 1 },
+  { key: 'session.privilege_include_grants', group: 'sessions', unit: 'mode', default: 0, min: 0, max: 1 },
+  { key: 'session.policy_apply_existing', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 1 },
+  { key: 'session.audit_create', group: 'sessions', unit: 'mode', default: 1, min: 1, max: 1 },
+  { key: 'session.audit_end', group: 'sessions', unit: 'mode', default: 1, min: 1, max: 1 },
+  { key: 'session.audit_binding', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 1 },
+  { key: 'session.audit_privilege', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 1 },
+  { key: 'session.audit_limit', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 1 },
+  { key: 'session.audit_detail_level', group: 'sessions', unit: 'mode', default: 1, min: 0, max: 1 },
   { key: 'stepup.seconds', group: 'sessions', unit: 'seconds', default: 300, min: 30, max: 3600 },
   { key: 'assignments.max_rows', group: 'rows', unit: 'rows', default: 2000, min: 100, max: 50000 },
   { key: 'import.max_rows', group: 'rows', unit: 'rows', default: 2000, min: 100, max: 50000 },
@@ -2332,6 +2368,13 @@ export const settingsHandlers = [
       else clean[k] = v;
     }
     if ((clean['session.absolute_hours'] ?? 8) < (clean['session.idle_hours'] ?? 1)) errs.push({ path: '/values/session.absolute_hours', code: 'invalid' });
+    const cv = (k: string, d: number) => clean[k] ?? d;
+    if (cv('session.remember_absolute_hours', 168) < cv('session.remember_idle_hours', 24)) errs.push({ path: '/values/session.remember_absolute_hours', code: 'invalid' });
+    if (cv('session.cookie_partitioned', 0) === 1 && cv('session.cookie_same_site', 0) !== 2) errs.push({ path: '/values/session.cookie_partitioned', code: 'invalid' });
+    if (cv('session.cookie_host_prefix', 1) === 1 && cv('session.cookie_path_mode', 0) !== 0) errs.push({ path: '/values/session.cookie_path_mode', code: 'invalid' });
+    if (cv('session.remember_default', 0) === 1 && cv('session.remember_enabled', 1) !== 1) errs.push({ path: '/values/session.remember_default', code: 'invalid' });
+    if (cv('session.binding_mode', 1) === 2 && cv('session.binding_ip_mode', 1) === 0 && cv('session.binding_fingerprint_mode', 2) === 0) errs.push({ path: '/values/session.binding_mode', code: 'invalid' });
+    if (cv('session.max_per_user', 0) > 0 && cv('session.max_per_device', 0) > cv('session.max_per_user', 0)) errs.push({ path: '/values/session.max_per_device', code: 'invalid' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, opsLimits.version); if (p) return p;

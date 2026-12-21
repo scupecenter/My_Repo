@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLoginPagePublic, useSigninBlockPublic } from '@/api/settings';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { isPending, useLocalLogin } from '@/api/auth';
+import { isPending, useLocalLogin, useSessionPolicy } from '@/api/auth';
 import { API_BASE, ApiError } from '@/api/client';
 import { AuthShell, PasswordField } from '@/components/AuthShell';
 import { PostLogin } from '@/components/PostLogin';
@@ -38,8 +38,12 @@ export function Login() {
   const saved = readRememberedId();
   const [id, setId] = useState(saved);
   const [remember, setRemember] = useState(saved !== '');
+  const policy = useSessionPolicy().data;
+  const [rememberMeChoice, setRememberMeChoice] = useState<boolean | null>(null);
+  const rememberMe = rememberMeChoice ?? policy?.remember_me_default ?? false;
+  const showRememberMe = policy?.remember_me_enabled ?? true;
   const [pw, setPw] = useState('');
-  const [err, setErr] = useState<'' | 'invalid' | 'rate' | 'other' | 'expired' | 'paused'>('');
+  const [err, setErr] = useState<'' | 'invalid' | 'rate' | 'other' | 'expired' | 'paused' | 'limit'>('');
   // After a right password, two-factor adds a step: the code, or the first-time setup (contract 0.5.0).
   const [step, setStep] = useState<'password' | 'code' | 'enrol' | 'device'>('password');
   // After a successful sign-in (password, code or enrolment): the calm post-login transition, then the app (0197).
@@ -52,7 +56,7 @@ export function Login() {
     e.preventDefault();
     if (login.isPending) return;
     setErr('');
-    login.mutate({ identifier: id.trim(), password: pw }, {
+    login.mutate({ identifier: id.trim(), password: pw, remember_me: showRememberMe ? rememberMe : false }, {
       onSuccess: (r) => {
         keepId();
         if (isPending(r)) { setPw(''); setStep(r.next === 'enrol' ? 'enrol' : r.next === 'device_code' ? 'device' : 'code'); return; }
@@ -61,7 +65,7 @@ export function Login() {
       onError: (x) => {
         setPw('');
         // One generic message for every 401: it never says which part was wrong.
-        setErr(x instanceof ApiError && x.status === 403 && x.code === 'sign_in_paused' ? 'paused' : x instanceof ApiError && x.status === 401 ? 'invalid' : x instanceof ApiError && x.status === 429 ? 'rate' : 'other');
+        setErr(x instanceof ApiError && x.code === 'session_limit' ? 'limit' : x instanceof ApiError && x.status === 403 && x.code === 'sign_in_paused' ? 'paused' : x instanceof ApiError && x.status === 401 ? 'invalid' : x instanceof ApiError && x.status === 429 ? 'rate' : 'other');
       },
     });
   };
@@ -72,7 +76,7 @@ export function Login() {
   if (step === 'device') return <AuthShell><DeviceCodeStep onDone={finish} onBack={() => restart('')} onExpired={() => restart('expired')} /></AuthShell>;
   if (step === 'enrol') return <AuthShell><EnrolFlow onDone={finish} onExpired={() => restart('expired')} /></AuthShell>;
   const blockText = block?.enabled ? ((arLang ? block.text_ar : block.text_en)?.trim() || (arLang ? block.text_en : block.text_ar)?.trim() || t('login.paused')) : '';
-  const msg = err === 'paused' ? blockText || t('login.paused') : err === 'expired' ? t('twoFactor.expired') : err === 'invalid' ? t('login.invalid') : err === 'rate' ? t('login.rate') : err === 'other' ? t('login.error') : params.get('error') ? t('login.error') : '';
+  const msg = err === 'limit' ? t('login.session_limit') : err === 'paused' ? blockText || t('login.paused') : err === 'expired' ? t('twoFactor.expired') : err === 'invalid' ? t('login.invalid') : err === 'rate' ? t('login.rate') : err === 'other' ? t('login.error') : params.get('error') ? t('login.error') : '';
   const notice = !msg && params.get('reason') === 'expired' ? t('login.session_ended') : '';
   return (
     <AuthShell>
@@ -95,6 +99,12 @@ export function Login() {
           </label> : <span />}
           <Link to="/forgot-password" className="font-semibold text-link hover:underline" data-testid="login-forgot">{t('login.forgot')}</Link>
         </div>
+        {showRememberMe && (
+          <label className="flex cursor-pointer items-center gap-2 text-sm" title={t('login.remember_me_hint')}>
+            <input type="checkbox" data-testid="login-remember-me" checked={rememberMe} onChange={(e) => setRememberMeChoice(e.target.checked)} />
+            {t('login.remember_me')}
+          </label>
+        )}
         {msg && <p role="alert" data-testid="login-error" className="flex items-start gap-2 text-lateInk"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />{msg}</p>}
         <button className="btn btn-accent w-full gap-2" data-testid="login-submit" type="submit" disabled={login.isPending || !id.trim() || !pw}>
           <LogIn size={16} aria-hidden />{login.isPending ? t('login.busy') : t('login.button')}

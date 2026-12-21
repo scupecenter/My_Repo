@@ -118,6 +118,7 @@ export type AccessReview = S['AccessReview'];
 export type ViewLogSettings = S['ViewLogSettings'];
 export type ViewLog = S['ViewLog'];
 export type OpsLimitItem = S['OpsLimitItem'];
+export type SessionPolicy = S['SessionPolicy'];
 export type DownloadLocks = S['DownloadLocks'];
 export type SupportAccessSetting = S['SupportAccessSetting'];
 export type GuestAccessSetting = S['GuestAccessSetting'];

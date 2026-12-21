@@ -39,6 +39,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/auth/local/2fa/enrol/start'],
   ['post', '/auth/local/2fa/enrol/confirm'],
   ['post', '/auth/local/2fa/recovery-codes'],
+  ['get', '/auth/session-policy'],
   ['get', '/auth/session'],
   ['post', '/auth/logout'],
   ['get', '/me'],

@@ -338,6 +338,9 @@ export function mapDbError(e: unknown): ProblemException | null {
     case '23503':
       return new ProblemException(409, 'invalid_transition', { detail: 'The change conflicts with related data.' });
     case 'P0001': {
+      if (/\bsession_limit\b/i.test(msg)) {
+        return new ProblemException(409, 'session_limit', { detail: 'The concurrent session limit for this account or device has been reached. End another session and sign in again.' });
+      }
       const wf = mapWfError(msg);
       if (wf) return wf;
       // Messages of idm_set_user_org and ann_send (migration 0011).

@@ -114,7 +114,7 @@ export class NewDeviceService {
    * Inside the sign-in transaction, right after the password was accepted for an account without two-factor. Feature off or not applicable: a pass is not needed
    * and nothing happens. Known browser or bypass: a one-minute pass is left. Otherwise a code is made and mailed.
    */
-  async gate(userId: string, deviceId: string, ip: string | null, mailText: (code: string, minutes: number) => string): Promise<DeviceGate> {
+  async gate(userId: string, deviceId: string, ip: string | null, mailText: (code: string, minutes: number) => string, rememberMe = false): Promise<DeviceGate> {
     const dh = deviceHash(deviceId);
     const rows = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT auth_device_check(${userId}::uuid, ${dh}::text, ${this.mail.enabled}::boolean) AS r`);
     const r = rows[0]!.r;
@@ -127,6 +127,7 @@ export class NewDeviceService {
       ${codeHash(tokenHash, code)}::text, ${dh}::text, ${ipValue}::inet) AS until`);
     const until = made[0]!.until;
     if (!until) return { kind: 'limited' };
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT auth_device_challenge_set_remember(${tokenHash}::text, ${userId}::uuid, ${rememberMe}::boolean) AS ok`);
     const minutes = Math.max(1, Math.round((until.getTime() - Date.now()) / 60_000));
     await this.db.tx.$executeRaw`SAVEPOINT sham_device_mail`;
     let queued = false;
@@ -164,10 +165,12 @@ export class NewDeviceService {
     }
   }
 
-  async loadChallenge(token: string | undefined): Promise<{ userId: string } | null> {
+  async loadChallenge(token: string | undefined): Promise<{ userId: string; rememberMe: boolean } | null> {
     if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
-    const rows = await this.db.client.$queryRaw<{ user_id: string }[]>(Prisma.sql`SELECT user_id::text AS user_id FROM auth_device_challenge_load(${tokenHashOf(token)}::text)`);
-    return rows[0] ? { userId: rows[0].user_id } : null;
+    const rows = await this.db.client.$queryRaw<{ user_id: string; remember_me: boolean }[]>(Prisma.sql`
+      SELECT user_id::text AS user_id, auth_device_challenge_remember(${tokenHashOf(token)}::text) AS remember_me
+      FROM auth_device_challenge_load(${tokenHashOf(token)}::text)`);
+    return rows[0] ? { userId: rows[0].user_id, rememberMe: rows[0].remember_me === true } : null;
   }
 
   /** Inside a transaction whose signed context names the user. ok | bad | locked | expired. */

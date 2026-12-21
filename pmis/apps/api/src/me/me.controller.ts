@@ -129,7 +129,7 @@ export class MeController {
   @HttpCode(200)
   async password(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response, @Body() body: unknown): Promise<SessionBody> {
     const r = await this.profile.changePassword(auth, body);
-    this.sessions.setCookie(res, r.token); // rotated token (the old cookie is dead)
+    this.sessions.setCookie(res, r.token, { rememberMe: r.body.remember_me, expiresAt: r.body.absolute_expires_at }); // rotated token (the old cookie is dead)
     return r.body;
   }
 

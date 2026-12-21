@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4007 (2026-12-21, SEC27-3): session cookie policy (migration 4007, mirror `db/sql/4007_session_cookie_policy.sql`). Additive. Public `GET /auth/session-policy`; login `remember_me` carried through two-factor/passkey/enrolment/device-code; 409 `session_limit`; `Session`/`MySession` remember, idle/absolute expiry and binding fields; 36 session ops-limit keys (cookie SameSite/Secure/HttpOnly/__Host-/path/host-only domain/Partitioned/Priority/Max-Age/legacy clearing, remember-me, concurrent limits, device/IP binding, privilege revocation, audit switches) with locked HttpOnly/host-only/audit-create/audit-end; security events `session_created`, `session_binding_mismatch`, `session_limit_reached`, `privilege_sessions_revoked`.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -1302,6 +1303,19 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+  /auth/session-policy:
+    get:
+      tags: [auth]
+      operationId: getSessionPolicy
+      summary: Public session policy for the login screen (SEC27)
+      description: Non-secret remember-me availability/default, idle/absolute limits, safe cookie summary and binding mode. No session required.
+      security: []
+      responses:
+        '200':
+          description: The public session policy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionPolicy' }
   /auth/local/login:
     post:
       tags: [auth]
@@ -1312,7 +1326,7 @@ paths:
         same 401 `invalid_credentials` with the same text and similar timing, whether the identifier is unknown, the password is
         wrong, the account is locked (5 failures lock it for 15 minutes) or local sign-in is off for it, so the response never
         tells who is registered. Rate limited per IP and per identifier (429 `rate_limited`). On success the session cookie
-        `sham_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
+        `__Host-sham_session` is set by default (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, no `Domain`); Settings > Security > Limits controls SameSite, Secure requirement, __Host- prefix, path, Partitioned, Priority and Max-Age with HttpOnly/host-only guardrails. Optional `remember_me` requests the independent remembered idle/absolute deadlines and is carried through two-factor, passkey, enrolment and device-code steps. Concurrent per-user/per-device limits may answer 409 `session_limit`. When the password was set by an admin,
         `must_change_password` is true and every call except `/auth/*` and `GET /me` answers 403 `password_change_required`
         until `POST /auth/local/password` succeeds. A suspended or disabled account gets 401 `invalid_credentials` too.
 
@@ -1331,6 +1345,7 @@ paths:
               required: [identifier, password]
               properties:
                 identifier: { type: string, minLength: 1, maxLength: 254 }
+                remember_me: { type: boolean, description: 'Request a remembered session with independent idle/absolute deadlines (SEC27). Omitted uses the administrator default.' }
                 password: { type: string, format: password, minLength: 1, maxLength: 128 }
       responses:
         '200':
@@ -1345,6 +1360,7 @@ paths:
                   - $ref: '#/components/schemas/PendingSignIn'
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /auth/local/password-reset/request:
     post:
@@ -28627,7 +28643,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`).
+      description: State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`, `session_limit`).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -29336,7 +29352,7 @@ components:
         items: { type: array, items: { $ref: '#/components/schemas/ExportSchedule' } }
     MySession:
       type: object
-      required: [session_id, signed_in_at, last_activity_at, ip, device, auth_method, is_current]
+      required: [session_id, signed_in_at, last_activity_at, ip, device, auth_method, is_current, remember_me, expires_at, idle_expires_at, binding_mode, binding_challenged]
       properties:
         session_id: { type: string, format: uuid }
         signed_in_at: { type: string, format: date-time }
@@ -29345,6 +29361,11 @@ components:
         device: { oneOf: [{ $ref: '#/components/schemas/Device' }, { type: 'null' }] }
         auth_method: { type: string }
         is_current: { type: boolean }
+        remember_me: { type: boolean }
+        expires_at: { type: string, format: date-time, description: Absolute expiry. }
+        idle_expires_at: { type: string, format: date-time }
+        binding_mode: { type: string, enum: [off, monitor, enforce] }
+        binding_challenged: { type: boolean }
     MySessionRevokeResult:
       type: object
       required: [revoked_count]
@@ -30353,6 +30374,7 @@ components:
         - thumbnail_unsupported
         - thumbnails_unavailable
         - mail_off
+        - session_limit
     PageEnvelope:
       type: object
       required: [items, page]
@@ -30762,7 +30784,27 @@ components:
             recovery_codes_remaining: { type: integer, minimum: 0, maximum: 10 }
             enforced: { type: boolean, description: '0.9.2. An admin enforces it: the user cannot turn it off. False while it is off.' }
         stepup_valid_until: { type: [string, 'null'], format: date-time }
-        expires_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, description: Earlier of idle and absolute expiry. }
+        remember_me: { type: boolean }
+        idle_expires_at: { type: string, format: date-time }
+        absolute_expires_at: { type: string, format: date-time }
+        binding_mode: { type: string, enum: [off, monitor, enforce] }
+        binding_challenged: { type: boolean }
+    SessionPolicy:
+      type: object
+      required: [remember_me_enabled, remember_me_default, idle_hours, absolute_hours, remember_idle_hours, remember_absolute_hours, cookie_same_site, cookie_secure_required, cookie_http_only, cookie_host_prefix, binding_mode]
+      properties:
+        remember_me_enabled: { type: boolean }
+        remember_me_default: { type: boolean }
+        idle_hours: { type: integer }
+        absolute_hours: { type: integer }
+        remember_idle_hours: { type: integer }
+        remember_absolute_hours: { type: integer }
+        cookie_same_site: { type: string, enum: [strict, lax, none] }
+        cookie_secure_required: { type: boolean }
+        cookie_http_only: { type: boolean, enum: [true] }
+        cookie_host_prefix: { type: boolean }
+        binding_mode: { type: string, enum: [off, monitor, enforce] }
     PendingSignIn:
       type: object
       description: '0.5.0. The password was right; no session exists yet. The cookie `sham_2fa` (5 minutes, single use) says who is signing in.'
@@ -38718,9 +38760,9 @@ components:
       description: '0.15.312. One operational limit.'
       required: [key, group, unit, default, min, max, value, is_default]
       properties:
-        key: { type: string, enum: [session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
-        group: { type: string, enum: [sessions, rows, exports, media] }
-        unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute] }
+        key: { type: string, enum: [session.idle_hours, session.absolute_hours, session.cookie_same_site, session.cookie_secure_required, session.cookie_http_only, session.cookie_host_prefix, session.cookie_path_mode, session.cookie_domain_mode, session.cookie_partitioned, session.cookie_priority, session.cookie_max_age_mode, session.cookie_clear_legacy, session.remember_enabled, session.remember_default, session.remember_idle_hours, session.remember_absolute_hours, session.remember_require_mfa, session.remember_persistent_cookie, session.max_per_user, session.max_per_device, session.concurrent_action, session.concurrent_count_remembered, session.binding_mode, session.binding_ip_mode, session.binding_fingerprint_mode, session.binding_mismatch_action, session.binding_update_on_stepup, session.binding_grace_minutes, session.privilege_revoke_mode, session.privilege_clear_stepup, session.privilege_include_grants, session.policy_apply_existing, session.audit_create, session.audit_end, session.audit_binding, session.audit_privilege, session.audit_limit, session.audit_detail_level, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute, rate.export_per_minute, rate.import_per_minute, rate.search_per_minute, registers.custom_max] }
+        group: { type: string, enum: [sessions, rows, exports, media, rates, registers] }
+        unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute, mode, sessions, devices, minutes, registers] }
         default: { type: integer }
         min: { type: integer }
         max: { type: integer }
@@ -41702,7 +41744,7 @@ components:
         security_log_days: { type: integer, minimum: 365, maximum: 3650 }
     SecurityEvent:
       type: string
-      enum: [sign_in_started, sign_in_succeeded, callback_account_mismatch, sign_in_failed, sign_in_locked, sign_in_rate_limited, signed_out, session_expired, session_ended, session_revoked_by_admin, mfa_exemption_granted, mfa_exemption_revoked, step_up_passed, step_up_failed, break_glass_used, two_factor_passed, two_factor_failed, recovery_code_used, two_factor_enrolled, password_changed, password_reset, project_data_reset]
+      enum: [sign_in_started, sign_in_succeeded, callback_account_mismatch, sign_in_failed, sign_in_locked, sign_in_rate_limited, signed_out, session_expired, session_ended, session_revoked_by_admin, mfa_exemption_granted, mfa_exemption_revoked, step_up_passed, step_up_failed, break_glass_used, two_factor_passed, two_factor_failed, recovery_code_used, two_factor_enrolled, password_changed, password_reset, project_data_reset, session_created, session_binding_mismatch, session_limit_reached, privilege_sessions_revoked]
     SecurityOutcome:
       type: string
       enum: [success, failure, info]

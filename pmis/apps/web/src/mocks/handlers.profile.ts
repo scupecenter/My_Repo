@@ -116,8 +116,8 @@ const sessionBodyIdOf = (key: string) => {
 };
 
 let MY_SESSIONS = [
-  { session_id: '00000000-0000-4000-8000-0000000000c1', signed_in_at: '2026-11-27T08:00:00Z', last_activity_at: '2026-11-27T09:00:00Z', ip: '10.0.0.5', device: { browser: 'Chrome', os: 'Windows', type: 'desktop' }, auth_method: 'local', is_current: true },
-  { session_id: '00000000-0000-4000-8000-0000000000c2', signed_in_at: '2026-11-26T08:00:00Z', last_activity_at: '2026-11-26T18:00:00Z', ip: '10.0.0.9', device: { browser: 'Safari', os: 'iOS', type: 'mobile' }, auth_method: 'local', is_current: false },
+  { session_id: '00000000-0000-4000-8000-0000000000c1', signed_in_at: '2026-11-27T08:00:00Z', last_activity_at: '2026-11-27T09:00:00Z', ip: '10.0.0.5', device: { browser: 'Chrome', os: 'Windows', type: 'desktop' }, auth_method: 'local', is_current: true, remember_me: false, expires_at: '2026-11-27T16:00:00Z', idle_expires_at: '2026-11-27T10:00:00Z', binding_mode: 'monitor', binding_challenged: false },
+  { session_id: '00000000-0000-4000-8000-0000000000c2', signed_in_at: '2026-11-26T08:00:00Z', last_activity_at: '2026-11-26T18:00:00Z', ip: '10.0.0.9', device: { browser: 'Safari', os: 'iOS', type: 'mobile' }, auth_method: 'local', is_current: false, remember_me: true, expires_at: '2026-12-03T08:00:00Z', idle_expires_at: '2026-11-27T18:00:00Z', binding_mode: 'monitor', binding_challenged: false },
 ];
 
 // Contract 0.15.531: personal notification settings (the real check is the database, migration 0583). Synthetic: a small catalogue, one in-memory row.

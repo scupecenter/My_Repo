@@ -469,6 +469,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/session-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public session policy for the login screen (SEC27)
+         * @description Non-secret remember-me availability/default, idle/absolute limits, safe cookie summary and binding mode. No session required.
+         */
+        get: operations["getSessionPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/local/login": {
         parameters: {
             query?: never;
@@ -19419,6 +19439,14 @@ export interface components {
             device: components["schemas"]["Device"] | null;
             auth_method: string;
             is_current: boolean;
+            remember_me: boolean;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            idle_expires_at: string;
+            /** @enum {string} */
+            binding_mode: "off" | "monitor" | "enforce";
+            binding_challenged: boolean;
         };
         MySessionRevokeResult: {
             revoked_count: number;
@@ -20306,7 +20334,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off" | "session_limit" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -20764,6 +20792,30 @@ export interface components {
             stepup_valid_until?: string | null;
             /** Format: date-time */
             expires_at?: string;
+            remember_me?: boolean;
+            /** Format: date-time */
+            idle_expires_at?: string;
+            /** Format: date-time */
+            absolute_expires_at?: string;
+            /** @enum {string} */
+            binding_mode?: "off" | "monitor" | "enforce";
+            binding_challenged?: boolean;
+        };
+        SessionPolicy: {
+            remember_me_enabled: boolean;
+            remember_me_default: boolean;
+            idle_hours: number;
+            absolute_hours: number;
+            remember_idle_hours: number;
+            remember_absolute_hours: number;
+            /** @enum {string} */
+            cookie_same_site: "strict" | "lax" | "none";
+            cookie_secure_required: boolean;
+            /** @constant */
+            cookie_http_only: true;
+            cookie_host_prefix: boolean;
+            /** @enum {string} */
+            binding_mode: "off" | "monitor" | "enforce";
         };
         /** @description 0.5.0. The password was right; no session exists yet. The cookie `sham_2fa` (5 minutes, single use) says who is signing in. */
         PendingSignIn: {
@@ -28928,11 +28980,11 @@ export interface components {
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
-            key: "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute";
+            key: "session.idle_hours" | "session.absolute_hours" | "session.cookie_same_site" | "session.cookie_secure_required" | "session.cookie_http_only" | "session.cookie_host_prefix" | "session.cookie_path_mode" | "session.cookie_domain_mode" | "session.cookie_partitioned" | "session.cookie_priority" | "session.cookie_max_age_mode" | "session.cookie_clear_legacy" | "session.remember_enabled" | "session.remember_default" | "session.remember_idle_hours" | "session.remember_absolute_hours" | "session.remember_require_mfa" | "session.remember_persistent_cookie" | "session.max_per_user" | "session.max_per_device" | "session.concurrent_action" | "session.concurrent_count_remembered" | "session.binding_mode" | "session.binding_ip_mode" | "session.binding_fingerprint_mode" | "session.binding_mismatch_action" | "session.binding_update_on_stepup" | "session.binding_grace_minutes" | "session.privilege_revoke_mode" | "session.privilege_clear_stepup" | "session.privilege_include_grants" | "session.policy_apply_existing" | "session.audit_create" | "session.audit_end" | "session.audit_binding" | "session.audit_privilege" | "session.audit_limit" | "session.audit_detail_level" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute" | "rate.export_per_minute" | "rate.import_per_minute" | "rate.search_per_minute" | "registers.custom_max";
             /** @enum {string} */
-            group: "sessions" | "rows" | "exports" | "media";
+            group: "sessions" | "rows" | "exports" | "media" | "rates" | "registers";
             /** @enum {string} */
-            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute";
+            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute" | "mode" | "sessions" | "devices" | "minutes" | "registers";
             default: number;
             min: number;
             max: number;
@@ -31837,7 +31889,7 @@ export interface components {
             security_log_days: number;
         };
         /** @enum {string} */
-        SecurityEvent: "sign_in_started" | "sign_in_succeeded" | "callback_account_mismatch" | "sign_in_failed" | "sign_in_locked" | "sign_in_rate_limited" | "signed_out" | "session_expired" | "session_ended" | "session_revoked_by_admin" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "step_up_passed" | "step_up_failed" | "break_glass_used" | "two_factor_passed" | "two_factor_failed" | "recovery_code_used" | "two_factor_enrolled" | "password_changed" | "password_reset" | "project_data_reset";
+        SecurityEvent: "sign_in_started" | "sign_in_succeeded" | "callback_account_mismatch" | "sign_in_failed" | "sign_in_locked" | "sign_in_rate_limited" | "signed_out" | "session_expired" | "session_ended" | "session_revoked_by_admin" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "step_up_passed" | "step_up_failed" | "break_glass_used" | "two_factor_passed" | "two_factor_failed" | "recovery_code_used" | "two_factor_enrolled" | "password_changed" | "password_reset" | "project_data_reset" | "session_created" | "session_binding_mismatch" | "session_limit_reached" | "privilege_sessions_revoked";
         /** @enum {string} */
         SecurityOutcome: "success" | "failure" | "info";
         SecurityLogEntry: {
@@ -36053,6 +36105,26 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    getSessionPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public session policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionPolicy"];
+                };
+            };
+        };
+    };
     localLogin: {
         parameters: {
             query?: never;
@@ -36064,6 +36136,7 @@ export interface operations {
             content: {
                 "application/json": {
                     identifier: string;
+                    remember_me?: boolean;
                     /** Format: password */
                     password: string;
                 };
@@ -36082,6 +36155,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
         };
     };

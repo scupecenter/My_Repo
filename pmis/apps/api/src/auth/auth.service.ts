@@ -13,7 +13,8 @@ import { SessionService } from './session.service';
 import { StepUpService } from './step-up.service';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
-import { limit, loginLimits } from '../ops/ops-limits';
+import { loginLimits } from '../ops/ops-limits';
+import { sessionPolicy } from './session-policy';
 import { CodeInput, TwoFactorService, TWO_FACTOR_PARAMS } from './two-factor.service';
 import { SecurityLogService } from '../logs/security-log.service';
 import { applyContext, RequestContext, UA_MAX } from '../logs/context';
@@ -25,7 +26,7 @@ const signInCtx = (ip: string | null, userAgent: string | undefined, requestId: 
   ip, userAgent: userAgent ? userAgent.slice(0, UA_MAX) : null, requestId: requestId || null, sessionId: sessionId ?? null, authMethod: 'local', via: 'manual',
 });
 
-export const loginSchema = z.object({ identifier: z.string().min(1).max(254), password: z.string().min(1).max(128) }).strict();
+export const loginSchema = z.object({ identifier: z.string().min(1).max(254), password: z.string().min(1).max(128), remember_me: z.boolean().optional() }).strict();
 const codeFields = {
   code: z.string().trim().max(16).optional(),
   recovery_code: z.string().trim().max(32).optional(),
@@ -72,6 +73,20 @@ export type LoginResult =
   | { kind: 'session'; token: string; body: SessionBody; newDevice?: string }
   | { kind: 'pending'; token: string; body: PendingBody; newDevice?: string };
 
+export interface PublicSessionPolicy {
+  remember_me_enabled: boolean;
+  remember_me_default: boolean;
+  idle_hours: number;
+  absolute_hours: number;
+  remember_idle_hours: number;
+  remember_absolute_hours: number;
+  cookie_same_site: 'strict' | 'lax' | 'none';
+  cookie_secure_required: boolean;
+  cookie_http_only: true;
+  cookie_host_prefix: boolean;
+  binding_mode: 'off' | 'monitor' | 'enforce';
+}
+
 export interface SessionBody {
   authenticated: true;
   csrf_token: string;
@@ -85,6 +100,11 @@ export interface SessionBody {
   two_factor: { enabled: boolean; recovery_codes_remaining: number; enforced: boolean };
   stepup_valid_until: Date | null;
   expires_at: Date;
+  remember_me: boolean;
+  idle_expires_at: Date;
+  absolute_expires_at: Date;
+  binding_mode: 'off' | 'monitor' | 'enforce';
+  binding_challenged: boolean;
 }
 
 /** Phones are typed in many ways; the database looks up the E.164 form only. */
@@ -116,7 +136,7 @@ export class AuthService {
   ) {}
 
   async sessionBody(auth: AuthContext, csrf = auth.session.csrfToken): Promise<SessionBody> {
-    const idleEnd = auth.session.lastActivityAt.getTime() + limit('session.idle_hours') * 3600_000;
+    const idleEnd = auth.session.lastActivityAt.getTime() + auth.session.idleHours * 3600_000;
     const tf = await this.twoFactor.state(auth.user.id);
     return {
       authenticated: true,
@@ -131,6 +151,29 @@ export class AuthService {
       two_factor: { enabled: tf.required && tf.enrolled, recovery_codes_remaining: tf.recovery_remaining, enforced: tf.required ? await this.twoFactor.enforced(auth.user.id) : false },
       stepup_valid_until: await this.stepUp.validUntil(auth),
       expires_at: new Date(Math.min(auth.session.expiresAt.getTime(), idleEnd)),
+      remember_me: auth.session.rememberMe,
+      idle_expires_at: new Date(idleEnd),
+      absolute_expires_at: auth.session.expiresAt,
+      binding_mode: auth.session.bindingMode,
+      binding_challenged: auth.session.bindingChallengedAt !== null,
+    };
+  }
+
+  /** Public, non-secret session policy for the login screen (SEC27). */
+  publicSessionPolicy(): PublicSessionPolicy {
+    const p = sessionPolicy();
+    return {
+      remember_me_enabled: p.rememberEnabled,
+      remember_me_default: p.rememberEnabled && p.rememberDefault,
+      idle_hours: p.idleHours,
+      absolute_hours: p.absoluteHours,
+      remember_idle_hours: p.rememberIdleHours,
+      remember_absolute_hours: p.rememberAbsoluteHours,
+      cookie_same_site: p.cookieSameSite,
+      cookie_secure_required: p.cookieSecureRequired,
+      cookie_http_only: true,
+      cookie_host_prefix: p.cookieHostPrefix,
+      binding_mode: p.bindingMode,
     };
   }
 
@@ -138,10 +181,12 @@ export class AuthService {
    * POST /auth/local/login. Every failure is the same 401: unknown identifier, wrong password, locked, local sign-in off,
    * suspended or disabled. A dummy argon2 verify runs when nothing matched so the timing does not tell them apart.
    */
-  async login(rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string, deviceCookie?: string): Promise<LoginResult> {
+  async login(rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string, deviceCookie?: string, headers: Record<string, string | string[] | undefined> = {}): Promise<LoginResult> {
     const parsed = loginSchema.safeParse(rawBody);
     if (!parsed.success) throw new ProblemException(400, 'validation_failed', { detail: 'identifier and password are required.', errors: zodErrors(parsed.error) });
     const { password } = parsed.data;
+    const policy = sessionPolicy();
+    const rememberMe = policy.rememberEnabled && (parsed.data.remember_me ?? policy.rememberDefault);
     const identifier = normaliseIdentifier(parsed.data.identifier);
     const masked = this.hmac.mask(identifier);
     const ctx = signInCtx(ip, userAgent, requestId);
@@ -172,14 +217,15 @@ export class AuthService {
       }
     };
     try {
-      return await this.loginChecked(identifier, password, masked, ctx, ip, userAgent, requestId, failed, deviceCookie);
+      return await this.loginChecked(identifier, password, masked, ctx, ip, userAgent, requestId, failed, deviceCookie, rememberMe, headers);
     } finally {
       release();
     }
   }
 
   private async loginChecked(identifier: string, password: string, masked: string, ctx: ReturnType<typeof signInCtx>, ip: string | null,
-    userAgent: string | undefined, requestId: string, failed: () => Promise<void>, deviceCookie?: string): Promise<LoginResult> {
+    userAgent: string | undefined, requestId: string, failed: () => Promise<void>, deviceCookie?: string,
+    rememberMe = false, headers: Record<string, string | string[] | undefined> = {}): Promise<LoginResult> {
 
     const rows = await this.db.client.$queryRaw<LookupRow[]>(Prisma.sql`SELECT user_id::text AS user_id, password_hash, must_change, locked_until, status::text AS status
       FROM auth_local_lookup(${identifier})`);
@@ -238,7 +284,7 @@ export class AuthService {
         let gate: Awaited<ReturnType<NewDeviceService['gate']>> | null = null;
         if (ok && !tf?.required) {
           deviceId = deviceId ?? this.newDevice.newDeviceId();
-          gate = await this.newDevice.gate(row.user_id, deviceId, ip, newDeviceMailText);
+          gate = await this.newDevice.gate(row.user_id, deviceId, ip, newDeviceMailText, rememberMe);
           if (gate.kind === 'limited') return { deviceLimited: true as const };
           if (gate.kind === 'challenge') {
             await this.syslog.write('info', 'local_sign_in_device_code_sent', { identifier_hmac: masked, ip }, row.user_id, requestId);
@@ -251,12 +297,12 @@ export class AuthService {
           if (gate.via === 'not_required') deviceId = deviceCookie;
         }
         const next = tf?.required ? (tf.enrolled ? ('two_factor' as const) : ('enrol' as const)) : null;
-        const pending = next ? await this.twoFactor.createPending(row.user_id, next, ip) : null;
+        const pending = next ? await this.twoFactor.createPending(row.user_id, next, ip, rememberMe) : null;
         await this.syslog.write(ok ? 'info' : 'warn', !ok ? 'local_sign_in_failed' : pending ? 'local_sign_in_password_ok' : 'local_sign_in_ok',
           { identifier_hmac: masked, reason: ok ? undefined : 'bad_password', ip, ...(next ? { next } : {}) }, row.user_id, requestId);
         if (!ok) return null;
         if (pending && next) return { pending: true as const, token: pending.token, expiresAt: pending.expiresAt, next };
-        return { pending: false as const, ...(await this.sessions.create(row.user_id, 'local', ip, userAgent)), deviceId: gate && gate.kind === 'pass' && gate.via !== 'not_required' ? deviceId : undefined };
+        return { pending: false as const, ...(await this.sessions.create(row.user_id, 'local', ip, userAgent, { rememberMe, headers })), deviceId: gate && gate.kind === 'pass' && gate.via !== 'not_required' ? deviceId : undefined };
       });
     });
     this.states.invalidate(row.user_id);
@@ -289,7 +335,7 @@ export class AuthService {
   }
 
   /** POST /auth/local/step-up: re-enter the password. A wrong password counts toward the lockout. */
-  async localStepUp(auth: AuthContext, rawBody: unknown): Promise<{ token: string; body: SessionBody }> {
+  async localStepUp(auth: AuthContext, rawBody: unknown, headers: Record<string, string | string[] | undefined> = {}): Promise<{ token: string; body: SessionBody }> {
     const body = parse(stepUpSchema, rawBody);
     // Two-factor on: the password and a code (TOTP, or a recovery code once) together. Nothing is counted while the code is missing.
     const tf = await this.twoFactor.state(auth.user.id);
@@ -315,10 +361,13 @@ export class AuthService {
       }
     }
     const rotated = await this.sessions.rotate(auth.session.id, true);
+    if (sessionPolicy().bindingUpdateOnStepup || auth.session.bindingChallengedAt) {
+      await this.sessions.rebind(auth.session, { headers, ip: auth.ip } as never);
+    }
     const at = rotated.stepupAt as Date;
     await this.securityLog.write({ event: 'step_up_passed', outcome: 'success', userId: auth.user.id, detail: { two_factor: needCode },
       ctx: { ip: auth.ip, userAgent: null, requestId: null, sessionId: auth.session.id, authMethod: 'local' } }, { inTx: true });
-    const next: AuthContext = { ...auth, session: { ...auth.session, csrfToken: rotated.csrf, stepupAt: at, dbNow: new Date(Math.max(at.getTime(), auth.session.dbNow.getTime())) } };
+    const next: AuthContext = { ...auth, session: { ...auth.session, csrfToken: rotated.csrf, stepupAt: at, bindingChallengedAt: null, dbNow: new Date(Math.max(at.getTime(), auth.session.dbNow.getTime())) } };
     return { token: rotated.token, body: await this.sessionBody(next) };
   }
 
@@ -362,20 +411,20 @@ export class AuthService {
     return { token, body: await this.sessionBody(auth) };
   }
 
-  private async pendingOf(token: string | undefined, kind: 'two_factor' | 'enrol'): Promise<{ userId: string }> {
+  private async pendingOf(token: string | undefined, kind: 'two_factor' | 'enrol'): Promise<{ userId: string; rememberMe: boolean }> {
     const p = token ? await this.twoFactor.loadPending(token) : null;
     if (!p || p.kind !== kind) throw problems.unauthenticated('This sign-in has expired. Enter your password again.');
-    return { userId: p.userId };
+    return { userId: p.userId, rememberMe: p.rememberMe };
   }
 
   /** POST /auth/local/2fa: the code (or one recovery code) after the password. Creates the session; the pending sign-in is single use. */
-  async twoFactorSignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody }> {
+  async twoFactorSignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string, headers: Record<string, string | string[] | undefined> = {}): Promise<{ token: string; body: SessionBody }> {
     const body = parse(twoFactorSchema, rawBody);
     const input = codeInput(body);
     if (!input) throw problems.validation([{ path: '/code', code: 'required' }]);
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
-    const { userId } = await this.pendingOf(pendingToken, 'two_factor');
+    const { userId, rememberMe } = await this.pendingOf(pendingToken, 'two_factor');
     const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIdentifier);
     if (userWait) throw problems.rateLimited(userWait);
 
@@ -387,7 +436,7 @@ export class AuthService {
       }
       if (!(await this.twoFactor.consumePending(pendingToken as string, userId))) return { fail: 'expired' } as const;
       await this.syslog.write('info', 'local_sign_in_ok', { via: r.via, two_factor: true, ip }, userId, requestId);
-      return { created: await this.sessions.create(userId, 'local', ip, userAgent), via: r.via } as const;
+      return { created: await this.sessions.create(userId, 'local', ip, userAgent, { rememberMe, headers }), via: r.via } as const;
     }, signInCtx(ip, userAgent, requestId));
     if (!('fail' in out)) {
       const c = signInCtx(ip, userAgent, requestId, out.created.id);
@@ -414,11 +463,11 @@ export class AuthService {
   }
 
   /** POST /auth/local/2fa/passkey: a passkey instead of the code. Same pending sign-in, same single use, same session as the code path. */
-  async passkeySignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody }> {
+  async passkeySignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string, headers: Record<string, string | string[] | undefined> = {}): Promise<{ token: string; body: SessionBody }> {
     const body = parse(passkeySignInBody, rawBody);
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
-    const { userId } = await this.pendingOf(pendingToken, 'two_factor');
+    const { userId, rememberMe } = await this.pendingOf(pendingToken, 'two_factor');
     const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIdentifier);
     if (userWait) throw problems.rateLimited(userWait);
     const out = await this.asUser(userId, async () => {
@@ -429,7 +478,7 @@ export class AuthService {
       }
       if (!(await this.twoFactor.consumePending(pendingToken as string, userId))) return { fail: 'expired' } as const;
       await this.syslog.write('info', 'local_sign_in_ok', { via: 'passkey', two_factor: true, ip }, userId, requestId);
-      return { created: await this.sessions.create(userId, 'local', ip, userAgent) } as const;
+      return { created: await this.sessions.create(userId, 'local', ip, userAgent, { rememberMe, headers }) } as const;
     }, signInCtx(ip, userAgent, requestId));
     if (!('fail' in out)) {
       const c = signInCtx(ip, userAgent, requestId, out.created.id);
@@ -448,7 +497,7 @@ export class AuthService {
    * POST /auth/local/2fa/device-code (0292): the 6-digit code mailed after the password, from a browser the account has not used. Five wrong codes end the
    * challenge; the person signs in again. The pending token is single use and expires with the code.
    */
-  async deviceCodeSignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody }> {
+  async deviceCodeSignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string, headers: Record<string, string | string[] | undefined> = {}): Promise<{ token: string; body: SessionBody }> {
     const body = deviceCodeBody.safeParse(rawBody);
     if (!body.success) throw problems.validation([{ path: '/code', code: 'invalid' }]);
     const ipWait = await this.limiter.hit(`devcode:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
@@ -462,7 +511,7 @@ export class AuthService {
       const r = await this.newDevice.verify(userId, pendingToken, body.data.code, ip);
       if (r !== 'ok') return { fail: r } as const;
       await this.syslog.write('info', 'local_sign_in_ok', { via: 'device_code', ip }, userId, requestId);
-      return { created: await this.sessions.create(userId, 'local', ip, userAgent) } as const;
+      return { created: await this.sessions.create(userId, 'local', ip, userAgent, { rememberMe: found.rememberMe, headers }) } as const;
     }, signInCtx(ip, userAgent, requestId));
     this.states.invalidate(userId);
     if ('fail' in out) {
@@ -503,11 +552,11 @@ export class AuthService {
   }
 
   /** POST /auth/local/2fa/enrol/confirm: the first code. Turns two-factor on for the user, returns the recovery codes once, and signs in. */
-  async enrolConfirm(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody; recovery_codes: string[] }> {
+  async enrolConfirm(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string, headers: Record<string, string | string[] | undefined> = {}): Promise<{ token: string; body: SessionBody; recovery_codes: string[] }> {
     const { code, enrol_code } = parse(enrolConfirmSchema, rawBody);
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
-    const { userId } = await this.pendingOf(pendingToken, 'enrol');
+    const { userId, rememberMe } = await this.pendingOf(pendingToken, 'enrol');
     const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIdentifier);
     if (userWait) throw problems.rateLimited(userWait);
 
@@ -525,7 +574,7 @@ export class AuthService {
       const codes = done.codes;
       if (!(await this.twoFactor.consumePending(pendingToken as string, userId))) return { fail: 'expired' } as const;
       await this.syslog.write('info', 'local_two_factor_enrolled', { ip }, userId, requestId);
-      return { codes, created: await this.sessions.create(userId, 'local', ip, userAgent) } as const;
+      return { codes, created: await this.sessions.create(userId, 'local', ip, userAgent, { rememberMe, headers }) } as const;
     }, signInCtx(ip, userAgent, requestId));
     if ('created' in out && out.created) await this.securityLog.write({ event: 'sign_in_succeeded', outcome: 'success', userId, ctx: signInCtx(ip, userAgent, requestId, out.created.id), detail: { method: 'enrolment' } });
     this.states.invalidate(userId);

@@ -50,6 +50,25 @@ export class SessionGuard implements CanActivate {
     const { session, user } = found;
     if (user.status === 'suspended' || user.status === 'disabled') throw problems.unauthenticated('The session has ended. Sign in again.');
 
+    // SEC27 binding: monitor only audits; enforce may revoke or demand step-up before ordinary routes.
+    const rawToken = this.sessions.rawToken(token);
+    if (rawToken) {
+      const binding = await this.sessions.checkBinding(session, rawToken, req);
+      if (binding === 'revoke') throw problems.unauthenticated('The session has ended. Sign in again.');
+      if (binding === 'step_up' || session.bindingChallengedAt) {
+        const path = apiPath(req.originalUrl);
+        const allowed = (req.method === 'GET' && path === '/auth/session')
+          || (req.method === 'POST' && (path === '/auth/logout' || path === '/auth/local/step-up'))
+          || path === '/me/sessions' || path.startsWith('/me/sessions/');
+        if (!allowed) {
+          throw new ProblemException(401, 'step_up_required', {
+            detail: 'Confirm your password to continue on this device or network.',
+            step_up_method: session.twoFactor ? 'password_totp' : 'password',
+          });
+        }
+      }
+    }
+
     const live = (req.header('x-sham-live') ?? req.header('x-pmis-live')) === '1';
 
     if (!SAFE_METHODS.has(req.method) && !this.sessions.csrfOk(session, req)) {
@@ -101,7 +120,7 @@ export class SessionGuard implements CanActivate {
     if (state.pending && !incompleteOk) throw new ProblemException(403, 'pending_assignment', { detail: 'The owner of this token is waiting for an assignment by an administrator.' });
     const now = new Date();
     req.auth = {
-      session: { id: `api-token:${id.id}`, authMethod: 'local', csrfToken: '', createdAt: now, lastActivityAt: now, expiresAt: id.expiresAt, stepupAt: null, twoFactor: false, dbNow: now },
+      session: { id: `api-token:${id.id}`, authMethod: 'local', csrfToken: '', createdAt: now, lastActivityAt: now, expiresAt: id.expiresAt, stepupAt: null, twoFactor: false, rememberMe: false, idleHours: 1, bindingMode: 'off', bindingIpMode: 0, bindingFingerprintMode: 0, bindingMismatchAction: 0, bindingChallengedAt: null, deviceFingerprintHash: null, boundIpKey: null, deviceKey: null, privilegeEpoch: 0n, dbNow: now },
       user: owner, state, ip: req.ip ?? null, live: false, apiToken: { id: id.id, scopes: id.scopes },
     };
     await this.apiTokens.markUsed(id.hash);

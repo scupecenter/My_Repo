@@ -11,6 +11,18 @@ export interface SessionRow {
   stepupAt: Date | null;
   /** The session passed a code (TOTP or recovery code) at sign-in. */
   twoFactor: boolean;
+  /** SEC27 session policy snapshot (migration 4007). */
+  rememberMe: boolean;
+  idleHours: number;
+  bindingMode: 'off' | 'monitor' | 'enforce';
+  bindingIpMode: 0 | 1 | 2;
+  bindingFingerprintMode: 0 | 1 | 2;
+  bindingMismatchAction: 0 | 1 | 2;
+  bindingChallengedAt: Date | null;
+  deviceFingerprintHash: string | null;
+  boundIpKey: string | null;
+  deviceKey: string | null;
+  privilegeEpoch: bigint;
   /** The database clock at the moment the session was read; every age check uses it. */
   dbNow: Date;
 }

@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, setCsrfToken } from './client';
-import type { LocalUserCreate, LocalUserCreated, PendingSignIn, RecoveryCodes, Session, TwoFactorEnrolled, TwoFactorEnrolment, TwoFactorState, UserDetail } from './types';
+import type { LocalUserCreate, LocalUserCreated, PendingSignIn, RecoveryCodes, Session, SessionPolicy, TwoFactorEnrolled, TwoFactorEnrolment, TwoFactorState, UserDetail } from './types';
 
 /** Store a fresh session from a login or password call so the router reacts at once. */
 function useAdoptSession() {
@@ -16,9 +16,13 @@ export type LoginResult = Session | PendingSignIn;
 /** The password was right but a code (or the enrolment) is still to do: no session yet (contract 0.5.0). */
 export const isPending = (r: LoginResult): r is PendingSignIn => r.authenticated === false && 'next' in r;
 
+export function useSessionPolicy() {
+  return useQuery<SessionPolicy, ApiError>({ queryKey: ['session-policy'], queryFn: () => api.get<SessionPolicy>('/auth/session-policy'), staleTime: 30_000 });
+}
+
 export function useLocalLogin() {
   const adopt = useAdoptSession();
-  return useMutation<LoginResult, ApiError, { identifier: string; password: string }>({
+  return useMutation<LoginResult, ApiError, { identifier: string; password: string; remember_me?: boolean }>({
     mutationFn: (body) => api.post<LoginResult>('/auth/local/login', { body }),
     onSuccess: (r) => { if (!isPending(r)) adopt(r); },
   });

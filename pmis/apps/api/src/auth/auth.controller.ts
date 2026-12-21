@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ProblemException, problems } from '../common/problem';
-import { AuthService, LoginResult, SessionBody } from './auth.service';
+import { AuthService, LoginResult, PublicSessionPolicy, SessionBody } from './auth.service';
 import { PendingBody } from './auth.service';
 import { TwoFactorService } from './two-factor.service';
 import type { AuthContext } from './auth.types';
@@ -39,18 +39,25 @@ export class AuthController {
     await this.resets.confirm(body, req.ip ?? null, req.header('user-agent'), req.id ?? '');
   }
 
+  /** Public session policy for the login screen: remember-me availability/default and safe cookie summary. */
+  @Public()
+  @Get('session-policy')
+  sessionPolicy(): PublicSessionPolicy {
+    return this.auth.publicSessionPolicy();
+  }
+
   @Public()
   @Post('local/login')
   @HttpCode(200)
   async login(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown): Promise<SessionBody | PendingBody> {
     if (!req.is('application/json')) throw problems.badRequest('Send the request as Content-Type: application/json.');
-    const r: LoginResult = await this.auth.login(body, req.ip ?? null, req.header('user-agent'), req.id ?? '', this.newDevice.deviceFrom(req));
+    const r: LoginResult = await this.auth.login(body, req.ip ?? null, req.header('user-agent'), req.id ?? '', this.newDevice.deviceFrom(req), req.headers);
     if (r.newDevice) this.newDevice.setDeviceCookie(res, r.newDevice);
     if (r.kind === 'pending') {
       this.twoFactor.setPendingCookie(res, r.token);
       return r.body;
     }
-    this.sessions.setCookie(res, r.token);
+    this.sessions.setCookie(res, r.token, this.cookieSession(r.body));
     return r.body;
   }
 
@@ -60,9 +67,9 @@ export class AuthController {
   @HttpCode(200)
   async twoFactorSignIn(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown): Promise<SessionBody> {
     this.needJson(req);
-    const { token, body: session } = await this.auth.twoFactorSignIn(this.twoFactor.pendingTokenFrom(req), body, req.ip ?? null, req.header('user-agent'), req.id ?? '');
+    const { token, body: session } = await this.auth.twoFactorSignIn(this.twoFactor.pendingTokenFrom(req), body, req.ip ?? null, req.header('user-agent'), req.id ?? '', req.headers);
     this.twoFactor.clearPendingCookie(res);
-    this.sessions.setCookie(res, token);
+    this.sessions.setCookie(res, token, this.cookieSession(session));
     return session;
   }
 
@@ -81,9 +88,9 @@ export class AuthController {
   @HttpCode(200)
   async passkeySignIn(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown): Promise<SessionBody> {
     this.needJson(req);
-    const { token, body: session } = await this.auth.passkeySignIn(this.twoFactor.pendingTokenFrom(req), body, req.ip ?? null, req.header('user-agent'), req.id ?? '');
+    const { token, body: session } = await this.auth.passkeySignIn(this.twoFactor.pendingTokenFrom(req), body, req.ip ?? null, req.header('user-agent'), req.id ?? '', req.headers);
     this.twoFactor.clearPendingCookie(res);
-    this.sessions.setCookie(res, token);
+    this.sessions.setCookie(res, token, this.cookieSession(session));
     return session;
   }
 
@@ -93,9 +100,9 @@ export class AuthController {
   @HttpCode(200)
   async deviceCode(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown): Promise<SessionBody> {
     this.needJson(req);
-    const { token, body: session } = await this.auth.deviceCodeSignIn(this.twoFactor.pendingTokenFrom(req), body, req.ip ?? null, req.header('user-agent'), req.id ?? '');
+    const { token, body: session } = await this.auth.deviceCodeSignIn(this.twoFactor.pendingTokenFrom(req), body, req.ip ?? null, req.header('user-agent'), req.id ?? '', req.headers);
     this.twoFactor.clearPendingCookie(res);
-    this.sessions.setCookie(res, token);
+    this.sessions.setCookie(res, token, this.cookieSession(session));
     return session;
   }
 
@@ -114,9 +121,9 @@ export class AuthController {
   async enrolConfirm(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown): Promise<{ session: SessionBody; recovery_codes: string[] }> {
     this.needJson(req);
     res.setHeader('Cache-Control', 'no-store');
-    const r = await this.auth.enrolConfirm(this.twoFactor.pendingTokenFrom(req), body, req.ip ?? null, req.header('user-agent'), req.id ?? '');
+    const r = await this.auth.enrolConfirm(this.twoFactor.pendingTokenFrom(req), body, req.ip ?? null, req.header('user-agent'), req.id ?? '', req.headers);
     this.twoFactor.clearPendingCookie(res);
-    this.sessions.setCookie(res, r.token);
+    this.sessions.setCookie(res, r.token, this.cookieSession(r.body));
     return { session: r.body, recovery_codes: r.recovery_codes };
   }
 
@@ -148,7 +155,7 @@ export class AuthController {
   async password(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response, @Body() body: unknown): Promise<SessionBody> {
     this.needLocal(auth);
     const r = await this.auth.changePassword(auth, body);
-    this.sessions.setCookie(res, r.token); // rotated token (the old cookie is dead)
+    this.sessions.setCookie(res, r.token, this.cookieSession(r.body)); // rotated token (the old cookie is dead)
     return r.body;
   }
 
@@ -163,11 +170,15 @@ export class AuthController {
   @AllowIncomplete()
   @Post('local/step-up')
   @HttpCode(200)
-  async stepUp(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response, @Body() body: unknown): Promise<SessionBody> {
+  async stepUp(@Auth() auth: AuthContext, @Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown): Promise<SessionBody> {
     this.needLocal(auth);
-    const r = await this.auth.localStepUp(auth, body);
-    this.sessions.setCookie(res, r.token); // rotated token (the old cookie is dead)
+    const r = await this.auth.localStepUp(auth, body, req.headers);
+    this.sessions.setCookie(res, r.token, this.cookieSession(r.body)); // rotated token (the old cookie is dead)
     return r.body;
+  }
+
+  private cookieSession(body: SessionBody): { rememberMe: boolean; expiresAt: Date } {
+    return { rememberMe: body.remember_me, expiresAt: body.absolute_expires_at };
   }
 
   private needJson(req: Request): void {

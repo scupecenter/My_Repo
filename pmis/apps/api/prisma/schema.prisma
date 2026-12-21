@@ -402,6 +402,7 @@ model User {
   totp_set         UserTotp[]              @relation("TotpSetBy")
   recovery_codes   UserRecoveryCode[]
   pending_sign_ins AuthPending[]
+  privilege_epoch  UserPrivilegeEpoch?
   manager          User?                   @relation("UserManager", fields: [manager_id], references: [id], onDelete: SetNull)
   reports          User[]                  @relation("UserManager")
   department       Department?             @relation(fields: [department_id], references: [id], onDelete: SetNull)
@@ -455,6 +456,20 @@ model UserSession {
   revoked_by       String?    @db.Uuid
   revoke_reason    String?
   two_factor       Boolean    @default(false) // the session passed a code at sign-in (migration 0033)
+  remember_me      Boolean    @default(false) // SEC27: independent remember-me deadlines (migration 4007)
+  idle_hours       Int        @default(1)
+  device_fingerprint_hash String?
+  device_key       String?
+  bound_ip_key     String?
+  binding_mode     String     @default("monitor")
+  binding_ip_mode  Int        @default(1)
+  binding_fingerprint_mode Int @default(2)
+  binding_mismatch_action Int @default(0)
+  binding_challenged_at DateTime? @db.Timestamptz(6)
+  binding_last_mismatch_key String?
+  binding_last_audit_at DateTime? @db.Timestamptz(6)
+  privilege_epoch  BigInt     @default(0)
+  policy_applied_at DateTime? @db.Timestamptz(6)
 
   user    User  @relation("SessionUser", fields: [user_id], references: [id])
   revoker User? @relation("SessionRevokedBy", fields: [revoked_by], references: [id])
@@ -523,11 +538,22 @@ model AuthPending {
   expires_at DateTime  @db.Timestamptz(6)
   used_at    DateTime? @db.Timestamptz(6)
   ip         String?   @db.Inet
+  remember_me Boolean  @default(false) // SEC27: carried to the session after the second step
 
   user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([user_id, created_at])
   @@map("auth_pending")
+}
+
+// SEC27: privilege epoch per user; withdrawal bumps it and revokes sessions by trigger (migration 4007).
+model UserPrivilegeEpoch {
+  user_id     String   @id @db.Uuid
+  epoch       BigInt   @default(0)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+  last_source String?
+  user        User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  @@map("user_privilege_epochs")
 }
 
 // One row = one person holding one role (main or sub-role), with its own level, scope and validity. A person can hold many rows.

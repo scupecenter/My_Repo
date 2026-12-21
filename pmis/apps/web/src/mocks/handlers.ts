@@ -75,6 +75,11 @@ export const handlers = [
     if (id.includes('@')) loc.set('login_hint', id); // only what the user typed themselves
     return new HttpResponse(null, { status: 302, headers: { Location: `/mock-m365?${loc}` } });
   }),
+  http.get(`${B}/auth/session-policy`, () => HttpResponse.json({
+    remember_me_enabled: true, remember_me_default: false, idle_hours: 1, absolute_hours: 8,
+    remember_idle_hours: 24, remember_absolute_hours: 168, cookie_same_site: 'strict',
+    cookie_secure_required: true, cookie_http_only: true, cookie_host_prefix: true, binding_mode: 'monitor',
+  })),
   http.get(`${B}/auth/session`, () => {
     const body = sessionBody();
     return body.authenticated ? HttpResponse.json(body) : problem(401, 'unauthenticated', 'Sign in required');

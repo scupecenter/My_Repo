@@ -29,7 +29,9 @@ export type ErrorCode =
   // 0371 (0.15.266): the archive before a project data reset
   | 'archive_required' | 'archive_expired' | 'cooloff_active'
   // 2200 (0.15.75): the Mail section switch
-  | 'mail_off';
+  | 'mail_off'
+  // SEC27: concurrent session limit (migration 4007)
+  | 'session_limit';
 
 export interface FieldError {
   path: string;
@@ -129,6 +131,7 @@ const TITLES: Record<string, string> = {
   maintenance: 'A project data reset is running',
   mail_off: 'The Mail section is off',
   sign_in_paused: 'Sign-ins are paused',
+  session_limit: 'Session limit reached',
 };
 
 export const problemTitle = (code: string): string => TITLES[code] ?? code;

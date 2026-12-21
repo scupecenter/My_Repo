@@ -1,13 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { limit } from '../ops/ops-limits';
 import { Prisma } from '../generated/prisma/client';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
-import type { Request, Response } from 'express';
+import type { CookieOptions, Request, Response } from 'express';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import type { AuthMethod, SessionRow, UserRow, UserStatus } from './auth.types';
 import { decryptSecret, encryptSecret, parseEncKey } from './totp';
+import { cookiePolicy, deviceFingerprint, ipBindingKey, sessionPolicy } from './session-policy';
 
 export const COOKIE_NAME = 'sham_session';
 export const LEGACY_COOKIE_NAME = 'pmis_session';
@@ -25,6 +25,17 @@ interface LoadedRow {
   expires_at: Date;
   stepup_at: Date | null;
   two_factor: boolean;
+  remember_me: boolean;
+  idle_hours: number;
+  binding_mode: 'off' | 'monitor' | 'enforce';
+  binding_ip_mode: number;
+  binding_fingerprint_mode: number;
+  binding_mismatch_action: number;
+  binding_challenged_at: Date | null;
+  device_fingerprint_hash: string | null;
+  bound_ip_key: string | null;
+  device_key: string | null;
+  privilege_epoch: bigint;
   db_now: Date;
   valid: boolean;
   revoked: boolean;
@@ -85,26 +96,48 @@ export class SessionService {
     this.cookieKey = cookieKey;
   }
 
-  async create(userId: string, method: AuthMethod, ip: string | null, userAgent: string | undefined): Promise<{ token: string; csrf: string; id: string }> {
+  async create(
+    userId: string, method: AuthMethod, ip: string | null, userAgent: string | undefined,
+    options: { rememberMe?: boolean; headers?: Record<string, string | string[] | undefined> } = {},
+  ): Promise<{ token: string; csrf: string; id: string; rememberMe: boolean; idleHours: number; absoluteHours: number; expiresAt: Date }> {
     const token = randomBytes(32).toString('base64url');
     const csrf = randomBytes(32).toString('base64url');
     const ipValue = ip && isIP(ip) ? ip : null;
     const ua = userAgent ? userAgent.slice(0, 400) : null;
-    // auth_session_create (migration 0014) checks the account and the recent password check, and sets the absolute limit.
+    // auth_session_create (migration 0014) checks the account and the recent password check.
+    // auth_session_policy_apply (4007) then snapshots remember-me/binding and enforces concurrent limits.
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT auth_session_create(${userId}::uuid, ${sha256Hex(token)}, ${method}::"AuthMethod", ${csrf}, ${ipValue}::inet, ${ua})::text AS id`);
-    return { token, csrf, id: rows[0]!.id };
+    const id = rows[0]!.id;
+    const policy = sessionPolicy();
+    const headers = options.headers ?? (userAgent ? { 'user-agent': userAgent } : {});
+    const fingerprint = deviceFingerprint(headers, policy.bindingFingerprintMode);
+    const boundIpKey = ipBindingKey(ip, policy.bindingIpMode);
+    const deviceKey = fingerprint ?? boundIpKey ?? (ipValue ? `ip:${ipValue}` : null);
+    const applied = await this.db.tx.$queryRaw<{ r: { remember_me: boolean; idle_hours: number; absolute_hours: number; expires_at: string } }[]>(Prisma.sql`
+      SELECT auth_session_policy_apply(${id}::uuid, ${options.rememberMe === true}::boolean, ${fingerprint}::text,
+        ${boundIpKey}::text, ${deviceKey}::text) AS r`);
+    const r = applied[0]!.r;
+    return { token, csrf, id, rememberMe: r.remember_me, idleHours: r.idle_hours, absoluteHours: r.absolute_hours, expiresAt: new Date(r.expires_at) };
+  }
+
+  /** Raw token behind a cookie value (encrypted envelope or legacy plain token), or null when malformed. */
+  rawToken(token: string): string | null {
+    const raw = token.startsWith('v1:') ? this.decryptCookie(token) : token;
+    return raw && /^[A-Za-z0-9_-]{43}$/.test(raw) ? raw : null;
   }
 
   /** Finds the live session behind a cookie token, with its user. Null when unknown, revoked or past a limit. */
   async load(token: string, onExpired?: (sessionId: string) => void): Promise<{ session: SessionRow; user: UserRow } | null> {
     // A cookie issued after encryption holds the v1: envelope; a plain cookie issued before it still works until it ends.
-    const raw = token.startsWith('v1:') ? this.decryptCookie(token) : token;
-    if (!raw || !/^[A-Za-z0-9_-]{43}$/.test(raw)) return null;
+    const raw = this.rawToken(token);
+    if (!raw) return null;
     const rows = await this.db.client.$queryRaw<LoadedRow[]>(Prisma.sql`
       SELECT s.id::text AS id, s.auth_method::text AS auth_method, s.csrf_token, s.created_at, s.last_activity_at, s.expires_at,
-             s.stepup_at, s.two_factor, now() AS db_now,
-             (s.revoked_at IS NULL AND s.expires_at > now() AND s.last_activity_at > now() - make_interval(hours => ops_limit('session.idle_hours'))) AS valid,
+             s.stepup_at, s.two_factor, s.remember_me, session_effective_idle_hours(s.remember_me, s.idle_hours) AS idle_hours,
+             s.binding_mode, s.binding_ip_mode, s.binding_fingerprint_mode, s.binding_mismatch_action,
+             s.binding_challenged_at, s.device_fingerprint_hash, s.bound_ip_key, s.device_key, s.privilege_epoch, now() AS db_now,
+             (s.revoked_at IS NULL AND s.expires_at > now() AND s.last_activity_at > now() - make_interval(hours => session_effective_idle_hours(s.remember_me, s.idle_hours))) AS valid,
              (s.revoked_at IS NOT NULL) AS revoked,
              u.id::text AS user_id, u.status::text AS user_status, u.email, u.display_name, u.employee_id, u.phone, u.locale, u.theme,
              u.ui_brand, ui_effective_brand(u.ui_brand) AS brand
@@ -116,7 +149,12 @@ export class SessionService {
     return {
       session: {
         id: r.id, authMethod: r.auth_method, csrfToken: r.csrf_token, createdAt: r.created_at, lastActivityAt: r.last_activity_at,
-        expiresAt: r.expires_at, stepupAt: r.stepup_at, twoFactor: r.two_factor, dbNow: r.db_now,
+        expiresAt: r.expires_at, stepupAt: r.stepup_at, twoFactor: r.two_factor, rememberMe: r.remember_me, idleHours: r.idle_hours,
+        bindingMode: r.binding_mode, bindingIpMode: (r.binding_ip_mode === 0 || r.binding_ip_mode === 2 ? r.binding_ip_mode : 1),
+        bindingFingerprintMode: (r.binding_fingerprint_mode === 0 || r.binding_fingerprint_mode === 1 ? r.binding_fingerprint_mode : 2),
+        bindingMismatchAction: (r.binding_mismatch_action === 1 || r.binding_mismatch_action === 2 ? r.binding_mismatch_action : 0),
+        bindingChallengedAt: r.binding_challenged_at, deviceFingerprintHash: r.device_fingerprint_hash,
+        boundIpKey: r.bound_ip_key, deviceKey: r.device_key, privilegeEpoch: r.privilege_epoch, dbNow: r.db_now,
       },
       user: {
         id: r.user_id, email: r.email, displayName: r.display_name, employeeId: r.employee_id?.trim() || null, phone: r.phone,
@@ -175,34 +213,93 @@ export class SessionService {
       WHERE user_id = ${userId}::uuid AND revoked_at IS NULL`;
   }
 
+  /**
+   * Optional IP/fingerprint binding (4007). Compares the request with the snapshot (or current policy when
+   * apply-to-existing is on); a mismatch is audited in the database and may revoke or step-up-challenge.
+   */
+  async checkBinding(session: SessionRow, rawToken: string, req: Request): Promise<'ok' | 'monitor' | 'grace' | 'revoke' | 'step_up'> {
+    const policy = sessionPolicy();
+    const mode = policy.policyApplyExisting ? policy.bindingMode : session.bindingMode;
+    if (mode === 'off') return 'ok';
+    // Compare with the modes the snapshot was taken under: a later settings change of exact/subnet or
+    // fingerprint shape must not manufacture a mismatch. Apply-to-existing still governs mode/action in
+    // auth_session_binding_check, and a step-up rebind refreshes the snapshot to the current modes.
+    const ipMode = session.bindingIpMode;
+    const fingerprintMode = session.bindingFingerprintMode;
+    const fingerprint = deviceFingerprint(req.headers, fingerprintMode);
+    const seenIpKey = ipBindingKey(req.ip ?? null, ipMode);
+    const ipMismatch = ipMode !== 0 && session.boundIpKey !== null && seenIpKey !== null && session.boundIpKey !== seenIpKey;
+    const fingerprintMismatch = fingerprintMode !== 0 && session.deviceFingerprintHash !== null && fingerprint !== null
+      && session.deviceFingerprintHash !== fingerprint;
+    if (!ipMismatch && !fingerprintMismatch) return 'ok';
+    const mismatchKey = sha256Hex(`${seenIpKey ?? ''}\n${fingerprint ?? ''}`);
+    const rows = await this.db.client.$queryRaw<{ r: 'ok' | 'monitor' | 'grace' | 'revoke' | 'step_up' }[]>(Prisma.sql`
+      SELECT auth_session_binding_check(${session.id}::uuid, ${sha256Hex(rawToken)}, ${fingerprint}::text,
+        ${seenIpKey}::text, ${mismatchKey}::text) AS r`);
+    return rows[0]?.r ?? 'revoke';
+  }
+
+  /** Rebind after a successful step-up (inside the signed request transaction). */
+  async rebind(session: SessionRow, req: Request): Promise<void> {
+    const policy = sessionPolicy();
+    const fingerprint = deviceFingerprint(req.headers, policy.bindingFingerprintMode);
+    const boundIpKey = ipBindingKey(req.ip ?? null, policy.bindingIpMode);
+    const deviceKey = fingerprint ?? boundIpKey ?? (req.ip && isIP(req.ip) ? `ip:${req.ip}` : null);
+    await this.db.tx.$queryRaw(Prisma.sql`
+      SELECT auth_session_rebind(${session.id}::uuid, ${fingerprint}::text, ${boundIpKey}::text, ${deviceKey}::text)`);
+  }
+
   csrfOk(session: SessionRow, req: Request): boolean {
     const sent = req.header('x-csrf-token');
     return !!sent && safeEqual(sent, session.csrfToken);
   }
 
   /**
-   * With Secure cookies (the default) the session cookie is __Host-sham_session at Path=/, which is
-   * what the __Host- prefix requires. Without Secure (local http development only) a __Host- cookie
-   * would be rejected by the browser, so the plain name at Path=/api is kept there. The guard reads
-   * both names, so sessions issued before this change keep working until they end.
+   * Session cookie from Settings > Security > Limits (4007), with guardrails in session-policy.ts:
+   * HttpOnly always, host-only (no Domain), Secure never weakened, __Host- only as RFC 6265bis allows.
+   * The value is the token encrypted (AES-256-GCM): the raw session token is never stored as clear text.
    */
-  setCookie(res: Response, token: string): void {
-    const secure = this.config.cookieSecure;
-    // The cookie holds the token encrypted (AES-256-GCM, the TOTP envelope): the raw session token is never stored as clear text.
-    res.cookie(secure ? HOST_COOKIE_NAME : COOKIE_NAME, encryptSecret(this.cookieKey, COOKIE_AAD, Buffer.from(token, 'utf8')), {
+  setCookie(res: Response, token: string, session?: { rememberMe: boolean; idleHours?: number; expiresAt: Date }): void {
+    const policy = sessionPolicy();
+    const rememberMe = session?.rememberMe ?? false;
+    const absoluteHours = rememberMe ? policy.rememberAbsoluteHours : policy.absoluteHours;
+    const idleHours = session?.idleHours ?? (rememberMe ? policy.rememberIdleHours : policy.idleHours);
+    const remainingMs = session ? Math.max(0, session.expiresAt.getTime() - Date.now()) : undefined;
+    const c = cookiePolicy({ deploymentSecure: this.config.cookieSecure, rememberMe, absoluteHours, idleHours, remainingMs });
+    res.cookie(c.name, encryptSecret(this.cookieKey, COOKIE_AAD, Buffer.from(token, 'utf8')), {
       httpOnly: true,
-      secure,
-      sameSite: 'strict',
-      path: secure ? '/' : '/api',
-      maxAge: limit('session.absolute_hours') * 3600 * 1000,
-    });
-    if (secure) res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: true, sameSite: 'strict', path: '/api' });
+      secure: c.secure,
+      sameSite: c.sameSite,
+      path: c.path,
+      ...(c.maxAgeMs === undefined ? {} : { maxAge: c.maxAgeMs }),
+      ...(c.partitioned ? { partitioned: true } : {}),
+      priority: c.priority,
+    } as CookieOptions);
+    if (policy.cookieClearLegacy) {
+      if (c.name !== HOST_COOKIE_NAME) res.clearCookie(HOST_COOKIE_NAME, { httpOnly: true, secure: true, sameSite: 'strict', path: '/' });
+      if (!(c.name === COOKIE_NAME && c.path === '/api')) {
+        res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: c.secure, sameSite: c.sameSite, path: '/api' });
+      }
+      if (!(c.name === COOKIE_NAME && c.path === '/')) {
+        res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: c.secure, sameSite: c.sameSite, path: '/' });
+      }
+    }
   }
 
   clearCookie(res: Response): void {
-    res.clearCookie(HOST_COOKIE_NAME, { httpOnly: true, secure: true, sameSite: 'strict', path: '/' });
-    res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: this.config.cookieSecure, sameSite: 'strict', path: '/api' });
-    res.clearCookie(LEGACY_COOKIE_NAME, { httpOnly: true, secure: this.config.cookieSecure, sameSite: 'strict', path: '/api' });
+    const policy = sessionPolicy();
+    const c = cookiePolicy({
+      deploymentSecure: this.config.cookieSecure, rememberMe: false,
+      absoluteHours: policy.absoluteHours, idleHours: policy.idleHours,
+    });
+    const part = c.partitioned ? { partitioned: true } : {};
+    res.clearCookie(HOST_COOKIE_NAME, { httpOnly: true, secure: true, sameSite: c.sameSite, path: '/', ...part });
+    res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: c.secure, sameSite: c.sameSite, path: '/api', ...part });
+    res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: c.secure, sameSite: c.sameSite, path: '/', ...part });
+    if (policy.cookieClearLegacy) {
+      res.clearCookie(LEGACY_COOKIE_NAME, { httpOnly: true, secure: c.secure, sameSite: c.sameSite, path: '/api' });
+      res.clearCookie(LEGACY_COOKIE_NAME, { httpOnly: true, secure: c.secure, sameSite: c.sameSite, path: '/' });
+    }
   }
 
   /** Decrypts a session-cookie envelope; null when it is not a cookie this key issued (tampered, or another key). */

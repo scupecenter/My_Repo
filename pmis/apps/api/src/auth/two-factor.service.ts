@@ -89,19 +89,21 @@ export class TwoFactorService {
   }
 
   /** Inside the sign-in transaction (app.user_id set, password just checked). Returns the cookie token and its end. */
-  async createPending(userId: string, kind: PendingKind, ip: string | null): Promise<{ token: string; expiresAt: Date }> {
+  async createPending(userId: string, kind: PendingKind, ip: string | null, rememberMe = false): Promise<{ token: string; expiresAt: Date }> {
     const token = randomBytes(32).toString('base64url');
     const ipValue = ip && isIP(ip) ? ip : null;
     const rows = await this.db.tx.$queryRaw<{ until: Date }[]>(Prisma.sql`
       SELECT auth_pending_create(${userId}::uuid, ${sha256Hex(token)}, ${kind}, ${ipValue}::inet) AS until`);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT auth_pending_set_remember(${sha256Hex(token)}, ${userId}::uuid, ${rememberMe}::boolean) AS ok`);
     return { token, expiresAt: rows[0]!.until };
   }
 
-  async loadPending(token: string): Promise<{ userId: string; kind: PendingKind; expiresAt: Date } | null> {
-    const rows = await this.db.client.$queryRaw<{ user_id: string; kind: PendingKind; expires_at: Date }[]>`
-      SELECT user_id::text AS user_id, kind, expires_at FROM auth_pending_load(${sha256Hex(token)})`;
+  async loadPending(token: string): Promise<{ userId: string; kind: PendingKind; expiresAt: Date; rememberMe: boolean } | null> {
+    const rows = await this.db.client.$queryRaw<{ user_id: string; kind: PendingKind; expires_at: Date; remember_me: boolean }[]>`
+      SELECT user_id::text AS user_id, kind, expires_at, auth_pending_remember(${sha256Hex(token)}) AS remember_me
+      FROM auth_pending_load(${sha256Hex(token)})`;
     const r = rows[0];
-    return r ? { userId: r.user_id, kind: r.kind, expiresAt: r.expires_at } : null;
+    return r ? { userId: r.user_id, kind: r.kind, expiresAt: r.expires_at, rememberMe: r.remember_me === true } : null;
   }
 
   async consumePending(token: string, userId: string): Promise<boolean> {
