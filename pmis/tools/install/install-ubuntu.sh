@@ -784,9 +784,28 @@ elif [[ ${SHAM_VIRUS_SCAN:-${PMIS_VIRUS_SCAN-}} == off ]] || grep -q '^MALWARE_S
   echo "Virus scan of uploads: OFF by the owner's choice (SHAM_VIRUS_SCAN=off). Not recommended for production."
 else CLAM_ON=1; fi
 if (( CLAM_ON )); then say "Setting up the ClamAV virus scan"; bash "$SYSTEM_DIR/tools/install/install-clamav.sh"; fi
-if [[ -r $CONF_DIR/backup.env ]]; then BACKUP_ON=1; elif (( AUTO )); then BACKUP_ON=0; elif ask_yes "Back up the stored files every night with restic (encrypted, 14 daily, 8 weekly, 12 monthly)?"; then BACKUP_ON=1; else BACKUP_ON=0; fi
+# BEGIN backup-default (tools/install/test-backup-default.sh extracts this block; keep the markers)
+# Backup is ON by default, like the virus scan above (architectural audit item 9, 2026-12-21):
+# an AUTO update used to default both backups OFF when they were not already configured, silently.
+# Now AUTO enables them; they are off only by an explicit owner choice - SHAM_BACKUP_FILES=off /
+# SHAM_BACKUP_DB=off on the command line, or BACKUP_FILES=off / BACKUP_DB=off already recorded in
+# $SYSTEM_ENV_FILE_NAME - and that choice is recorded and warned about, never silent. Schedule and
+# retention are settings in Settings > Backup; restore is drilled by infra/backup/drill-logical.sh.
+DB_BACKUP_ENV=${DB_BACKUP_ENV:-/etc/pgbackrest/db-backup.env}
+if [[ -r $CONF_DIR/backup.env ]]; then BACKUP_ON=1
+elif [[ ${SHAM_BACKUP_FILES-} == off ]] || grep -q '^BACKUP_FILES=off' "$SYSTEM_ENV_FILE" 2>/dev/null; then
+  BACKUP_ON=0
+  grep -q '^BACKUP_FILES=' "$SYSTEM_ENV_FILE" 2>/dev/null || echo 'BACKUP_FILES=off' >> "$SYSTEM_ENV_FILE"
+  warn "Nightly backup of the stored files: OFF by the owner's explicit choice (SHAM_BACKUP_FILES=off). Not recommended for production."
+else BACKUP_ON=1; fi
+if [[ -r $DB_BACKUP_ENV ]]; then DBBACKUP_ON=1
+elif [[ ${SHAM_BACKUP_DB-} == off ]] || grep -q '^BACKUP_DB=off' "$SYSTEM_ENV_FILE" 2>/dev/null; then
+  DBBACKUP_ON=0
+  grep -q '^BACKUP_DB=' "$SYSTEM_ENV_FILE" 2>/dev/null || echo 'BACKUP_DB=off' >> "$SYSTEM_ENV_FILE"
+  warn "Database backup (pgBackRest): OFF by the owner's explicit choice (SHAM_BACKUP_DB=off). Not recommended for production."
+else DBBACKUP_ON=1; fi
+# END backup-default
 if (( BACKUP_ON )); then say "Setting up the nightly backup of the stored files"; bash "$SYSTEM_DIR/tools/install/install-file-backup.sh"; fi
-if [[ -r /etc/pgbackrest/db-backup.env ]]; then DBBACKUP_ON=1; elif (( AUTO )); then DBBACKUP_ON=0; elif ask_yes "Back up the database with pgBackRest (point-in-time restore, WAL every 5 minutes, encrypted, a copy in another building)?"; then DBBACKUP_ON=1; else DBBACKUP_ON=0; fi
 if (( DBBACKUP_ON )); then say "Setting up the database backup (pgBackRest)"; bash "$SYSTEM_DIR/tools/install/install-db-backup.sh"; fi
 
 # ---------------------------------------------------------------- web app
