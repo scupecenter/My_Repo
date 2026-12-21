@@ -60379,9 +60379,9 @@ export interface components {
             outbox_retry_minutes: number;
             outbox_batch: number;
             /** @description Automated dead-letter replay (OFF by default). */
-            outbox_dead_letter_auto: boolean;
-            outbox_dead_letter_delay_minutes: number;
-            outbox_dead_letter_max_replays: number;
+            outbox_dead_letter_auto?: boolean;
+            outbox_dead_letter_delay_minutes?: number;
+            outbox_dead_letter_max_replays?: number;
             version: number;
         };
         GovernanceAutomationSettings: {
