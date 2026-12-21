@@ -119,17 +119,17 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1018, "mirrors": 1018, "models": 237, "enums": 35, "paths": 2024, "operations": 2541, "apiDirs": 130, "webPages": 454, "apiTests": 831, "webTests": 694} -->
+<!-- architecture-snapshot: {"migrations": 1021, "mirrors": 1021, "models": 238, "enums": 35, "paths": 2024, "operations": 2541, "apiDirs": 130, "webPages": 455, "apiTests": 833, "webTests": 695} -->
 | Fact | Value on 2026-12-20 | Recount |
 |---|---|---|
-| Prisma migrations | 1018 folders, highest `99991` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1018 files, highest `99991` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
-| Prisma models and enums | 237 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
+| Prisma migrations | 1021 folders, highest `99991` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1021 files, highest `99991` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma models and enums | 238 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
 | API paths and operations | 2024 and 2541 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 130 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 454 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 831 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 694 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| Web pages | 455 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 833 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 695 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
@@ -141,4 +141,3 @@ The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.
 ## 9. Where to read next
 
 [`pmis/docs/README.md`](pmis/docs/README.md) is the index of every document folder. New here: read [`pmis/README.md`](pmis/README.md), then [`pmis/HANDOVER.md`](pmis/HANDOVER.md).
-

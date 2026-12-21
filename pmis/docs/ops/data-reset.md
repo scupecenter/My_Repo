@@ -359,6 +359,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | user_role_assignment_regions | KEEP unless `roles` | Deleted. |
 | user_role_assignment_modules | KEEP unless `roles` | Deleted. |
 | user_role_assignment_profiles | KEEP unless `roles` | Deleted (the profiles themselves stay). |
+| user_role_assignment_projects | KEEP unless `roles` | Deleted (the assignment project scope, 12312). |
 | delegations | KEEP unless `roles` | Deleted. |
 | delegation_grants | KEEP unless `roles` | Deleted. |
 | delegation_regions | KEEP unless `roles` | Deleted. |

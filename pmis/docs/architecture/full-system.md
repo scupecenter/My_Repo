@@ -23,7 +23,7 @@ flowchart TB
   end
   subgraph L1["PMO governance"]
     nregisters["Central registers, two perspectives<br/>open #4068"]
-    nassignment["Assignment scope and seeded roles<br/>open #1257"]
+    nassignment["Assignment scope and seeded roles<br/>merged"]
     nbenefits["Benefits and PMO templates<br/>open #4011"]
     nautomation["Automation path and intake channels<br/>merged"]
   end
@@ -72,7 +72,7 @@ flowchart TB
 | Steering and intelligence | Dashboard and PMO templates | merged | #3977 |
 | Steering and intelligence | Report Center drill-down and layouts | merged | #3990 |
 | PMO governance | Central registers, two perspectives | open | #4068 |
-| PMO governance | Assignment scope and seeded roles | open | #1257 |
+| PMO governance | Assignment scope and seeded roles | merged | #1257 |
 | PMO governance | Benefits and PMO templates | open | #4011 |
 | PMO governance | Automation path and intake channels | merged | #3916 |
 | Project execution (PMIS) | Plan cycle and specialist closure | open | #1399 |
@@ -100,4 +100,5 @@ flowchart TB
 | Platform and data | C4 inventory refresh carrier | open | #4060 |
 | Platform and data | Top-level sham/ directory move (merges last) | open | #3497 |
 
-Components: 34 (15 merged, 19 open).
+Components: 34 (16 merged, 18 open).
+
