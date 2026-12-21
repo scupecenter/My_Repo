@@ -53139,7 +53139,7 @@ export interface components {
             team?: components["schemas"]["TeamKind"];
             region_ids: "all" | components["schemas"]["RegionId"][];
             module_keys: "all" | components["schemas"]["ModuleKey"][];
-            /** @description Project scope (12312): `all` = every project (PMO central positions only), a list = those projects only (one or several), an empty list = no project (fail closed). */
+            /** @description Project scope (12312): `all` = explicit delegated portfolio authority, bounded to that portfolio's projects (portfolio membership required), a list = those projects only (one or several), an empty list = no project (fail closed). */
             project_ids: "all" | string[];
             /** @description Projects the person is a member of (12312). Authority is membership AND the scoped assignment, so a named project outside this list grants nothing until membership is added; Settings previews that intersection before saving. */
             member_project_ids?: string[];
@@ -53160,7 +53160,7 @@ export interface components {
             team?: components["schemas"]["TeamKind"];
             region_ids?: "all" | components["schemas"]["RegionId"][];
             module_keys?: "all" | components["schemas"]["ModuleKey"][];
-            /** @description Project scope (12312): `all` = every project (PMO central positions only), or a non-empty list of named projects. An empty list is refused; omit the field to leave the scope unchanged (patch) or unset and fail closed (assign). */
+            /** @description Project scope (12312): `all` = explicit delegated portfolio authority, bounded to that portfolio's projects (portfolio membership required), or a non-empty list of named projects. An empty list is refused; omit the field to leave the scope unchanged (patch) or unset and fail closed (assign). */
             project_ids?: "all" | string[];
             profile_ids?: string[];
             /** Format: date-time */
@@ -53172,6 +53172,7 @@ export interface components {
         BulkAssignRequest: {
             user_ids: string[];
             role_ids: string[];
+            /** @description Defaults for every created row. `project_ids` names the project scope of the new rows: `all` (explicit portfolio delegation only), one project, or several named projects; an empty list is refused. */
             defaults: components["schemas"]["AssignmentPatch"] & {
                 project_ids?: "all" | string[];
             };
