@@ -1,4 +1,4 @@
-# Unsaved-changes guard (Decision 11) / حماية التغييرات غير المحفوظة
+# Unsaved-changes guard (Decision 11)
 
 Status (checked against main 2026-12-04): partly built or renamed since, 2 of 3 identifiers and paths it names exist in the code. Check the code before relying on the rest.
 

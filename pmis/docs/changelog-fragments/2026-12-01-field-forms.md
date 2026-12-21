@@ -1,5 +1,5 @@
-## 2026-12-01 (إضافة): نماذج الميدان دون اتصال مع لوحة توقيع (الهجرة 1496)
-**إضافة**
-- يعرّف مدير النظام أنواع النماذج من الإعدادات > الشاشات > نماذج الميدان: الرمز والاسم بالعربية والإنجليزية وتشغيل النوع أو إيقافه وهل يحتاج توقيعًا وحقوله.
-- في شاشة الميدان تبويب جديد «النماذج»: يختار العامل الموقع ونوع النموذج، يملأه ويوقّع بإصبعه، فيُحفظ على الجهاز ويُرسل مع طابور الميدان عند عودة الاتصال، مرة واحدة لكل نموذج.
-- من يراه: كل من له صلاحية العرض على منطقة الموقع. لا شيء علني ولا شيء يُحذف.
+## 2026-12-01 (Added): Offline field forms with a signature pad (migration 1496)
+**Added**
+- The System Admin defines the form kinds in Settings > Screens > Field forms: the code, the name in Arabic and English, whether the kind is on or off, whether it needs a signature, and its fields.
+- On the Field screen a new "Forms" tab: the worker picks the site and the form kind, fills it in and signs with a finger, and it is saved on the device and sent with the field queue when the connection returns, once per form.
+- Who sees it: everyone with the view permission on the site's region. Nothing is public and nothing is deleted.

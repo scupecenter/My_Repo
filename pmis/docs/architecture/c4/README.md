@@ -60,3 +60,13 @@ Run the drift check locally with no dependencies (Node only):
 cd pmis/tools/quality
 npm run check:c4
 ```
+
+## Merged and full-system diagrams
+
+Two diagrams are generated from this model and the component manifest, never
+mixed: `../merged-system.md` (merged code on `main` only, the official
+reference) and `../full-system.md` (merged + unmerged, every component
+tagged merged or open with its carrier PR). The `architecture-diagrams`
+workflow regenerates both and the relations-map foreign-key appendix on
+every push to `main` (every merge) and fails on drift, including a
+full-system tag that no longer matches its carrier's live state.

@@ -1,6 +1,6 @@
-## إشعارات خارجية: شهادات السلامة وقواعد التنبيه والملاحظات والمخاطر (R7)
+## Outbound notifications: safety certificates, alert rules, notes and risks (R7)
 
-### ما تغيّر
-- يمكن لوجهة الويب هوك أو البريد اختيار أنواع جديدة: شهادة السلامة، قاعدة التنبيه، تسجيل ملاحظة، إغلاق ملاحظة، تسجيل خطر، تغيّر خطر.
-- المخاطر تُكتب من نفس مشغّل الإشعارات الخارجية لسجلات الاعتماد، بلا مشغّل جديد.
-- لا يُرسل شيء حتى تختار وجهة النوع.
+### What changed
+- A webhook or email destination can choose new kinds: safety certificate, alert rule, note recorded, note closed, risk recorded, risk changed.
+- Risks are written by the same outbound-notifications trigger as the approval registers, with no new trigger.
+- Nothing is sent until a destination chooses the kind.

@@ -15,7 +15,7 @@ Settings > Dashboard > Portfolio with an on/off switch, default OFF, so nothing 
   every row stays readable by every role (`projects_read`), writes are the migration role only (`rls_seed_write`). No
   membership or scope yet. Rows are managed by migration. It is KEEP in the data reset.
 - `sites.project_id`: nullable, ON DELETE RESTRICT (a project with sites cannot be dropped by mistake), indexed.
-- One seeded project `program` (name EN "Program", AR "البرنامج") takes every existing site, so the rollup shows real figures from day one.
+- One seeded project `program` (name EN "Program", AR "Program") takes every existing site, so the rollup shows real figures from day one.
 - The setting `dashboard.portfolio` (enabled; default off) with a guarded reader and writer in the shape of
   progress_rag_json / admin_save_progress_rag (0573): admin.settings edit for all regions, reason, If-Match, audit
   `portfolio_update` with before and after.

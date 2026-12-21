@@ -172,6 +172,48 @@ export class TeamsSettingsController {
   messages() {
     return this.svc.teamsMessages();
   }
+
+  @Post('test-connection')
+  @HttpCode(200)
+  testConnection(@Body() body: unknown) {
+    return this.svc.teamsTestConnection(body);
+  }
+
+  @Post('dispatch')
+  @HttpCode(200)
+  dispatch(@Body() body: unknown) {
+    return this.svc.teamsDispatch(body);
+  }
+
+  @Get('meetings/:id')
+  @Header('Cache-Control', 'no-store')
+  meetingLink(@Param('id') id: string) {
+    return this.svc.teamsMeetingGet(id);
+  }
+
+  @Post('meetings/:id/create')
+  @HttpCode(200)
+  meetingCreate(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.teamsMeetingCreate(id, body);
+  }
+
+  @Post('meetings/:id/update')
+  @HttpCode(200)
+  meetingUpdate(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.teamsMeetingUpdate(id, body);
+  }
+
+  @Post('meetings/:id/cancel')
+  @HttpCode(200)
+  meetingCancel(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.teamsMeetingCancel(id, body);
+  }
+
+  @Post('meetings/:id/sync')
+  @HttpCode(200)
+  meetingSync(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.teamsMeetingSync(id, body);
+  }
 }
 
 /** Release management and the release hub (FT-43). */
@@ -204,5 +246,41 @@ export class ReleasesController {
   @Post(':id/items')
   item(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.saveReleaseItem(id, body);
+  }
+}
+
+/** Google Meet settings (System Admin): connection test and real meeting create/update/cancel (99989). */
+@Controller('settings/integrations/external/google-meet')
+export class GoogleMeetSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('test-connection')
+  @HttpCode(200)
+  test(@Body() body: unknown) {
+    return this.svc.googleMeetTestConnection(body);
+  }
+
+  @Post('meetings/:id/create')
+  @HttpCode(200)
+  create(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.googleMeetMeetingCreate(id, body);
+  }
+
+  @Post('meetings/:id/update')
+  @HttpCode(200)
+  update(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.googleMeetMeetingUpdate(id, body);
+  }
+
+  @Post('meetings/:id/cancel')
+  @HttpCode(200)
+  cancel(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.googleMeetMeetingCancel(id, body);
+  }
+
+  @Get('meetings/:id')
+  @Header('Cache-Control', 'no-store')
+  get(@Param('id') id: string) {
+    return this.svc.googleMeetMeetingGet(id);
   }
 }

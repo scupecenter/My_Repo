@@ -1,3 +1,3 @@
-## 2026-12-01 (L1): تعبئة تلقائية من السجل المرتبط
-**إضافة**
-- قاعدة في الإعدادات (السجلات، الروابط) تنسخ حقلا من السجل المرتبط إلى حقل فارغ في السجل الذي يحمل الرابط لحظة اختيار الرابط. يمكن تغيير ما عُبئ، والقاعدة تُوقَف ولا تُحذف، مع سبب وسجل تدقيق.
+## 2026-12-01 (L1): autofill from the linked record
+**Addition**
+- A rule in Settings (Registers, Links) copies a field from the linked record into an empty field in the record carrying the link at the moment the link is chosen. What was filled can be changed, and the rule is disabled, not deleted, with reason and audit log.

@@ -1,5 +1,5 @@
-## 2026-12-05: أهداف ونتائج رئيسية وصفحة غنية لكل سجل (I-7)
-**إضافة**
-- طبقة أهداف (OKR): هدف بمالك وفترة وهدف أب، ونتائج رئيسية قابلة للقياس (عدد/مجموع/متوسط/نسبة) تُحسب قيمتها الحالية من سجل مصدر، وربط الهدف بمشروع أو مهمة أو سجل، ومؤشر صحة (على المسار من 70%، في خطر من 40%).
-- صفحة غنية لكل سجل: كتل (عنوان، فقرة، قائمة تحقق، صورة، تضمين، فاصل) حتى 200 كتلة، بإصدارات؛ يكتبها صاحب الإدخال أو المدير.
-- هذه الطبقة فوق أهداف لوحة المعلومات العددية لا بدلها، والصفحة ليست ويكي FT-08 ولا مستندات FT-09.
+## 2026-12-05: Goals, key results and a rich page for every record (I-7)
+**Added**
+- A goals layer (OKR): a goal with an owner, a period and a parent goal, and measurable key results (count/sum/average/ratio) whose current value is calculated from a source register, linking the goal to a project, task or record, and a health indicator (on track from 70%, at risk from 40%).
+- A rich page for every record: blocks (heading, paragraph, checklist, image, embed, divider) up to 200 blocks, with versions; written by the entry owner or the admin.
+- This layer sits above the dashboard's numeric goals, not instead of them, and the page is neither the FT-08 wiki nor FT-09 documents.

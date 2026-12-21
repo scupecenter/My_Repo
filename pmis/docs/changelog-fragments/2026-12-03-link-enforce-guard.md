@@ -1,2 +1,2 @@
-- لا يمكن تفعيل «الإلزام» على رابط سجل (أو «الموقع نفسه» معه) ما دامت سجلات قائمة تخالفه؛ يُرفض الطلب مع الأعداد. زر «افحص» في الإعدادات > روابط السجلات يعرض الأعداد قبل التفعيل. لا جدول جديد، والإيقاف لا يتأثر.
-- زر «افحص كل الروابط» (لمدير النظام فقط) في الإعدادات > روابط السجلات يفحص كل الروابط دفعة واحدة ويعرض أعداد كل رابط في عمود «البيانات الحالية»؛ للقراءة فقط ولا يغيّر شيئاً.
+- "Enforcement" cannot be activated on a record link (or "same site" with it) while existing records violate it; the request is refused with the counts. A "Check" button in Settings > Record links shows the counts before activation. No new table, and deactivation is unaffected.
+- A "Check all links" button (system admin only) in Settings > Record links checks all links in one batch and shows each link's counts in the "Current data" column; read only and changes nothing.
