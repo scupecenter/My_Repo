@@ -77,7 +77,7 @@
         {
           "id": "plan",
           "name": "Plan cycle and specialist closure",
-          "state": "open",
+          "state": "merged",
           "pr": 1399
         },
         {

@@ -172,14 +172,17 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const [shortageSp] = useSearchParams();
   const fromShortage = !record && rawDef.register_key === 'procurement' && ['shortage', 'reorder'].includes(shortageSp.get('from') ?? '');
   // L6: "+ New" in the Related records panel of another record opens this form with the link field already naming that record (and its site); nothing is saved until the person saves or submits
+  const fromTrip = !record && rawDef.register_key === 'permits_hse' && shortageSp.get('from') === 'trip'; // 1078: plan-row Site Requests prefill
   const linkField = !record && !copyOf ? shortageSp.get('link_field') : null;
   const linkTo = linkField && /^[0-9a-f-]{8,40}$/i.test(shortageSp.get('link_to') ?? '') && rawDef.fields.some((f) => f.code === linkField && !f.read_only) && declaredLinks?.some((l) => l.field === linkField) ? shortageSp.get('link_to') : null;
   const linkSite = linkTo ? shortageSp.get('link_site') : null;
   const [data, setData] = useState<Data>(() => {
     const base = record?.data ?? (copyOf ? copyData(rawDef, copyOf) : defaultsFor(rawDef.register_key, rawDef));
     const remark = shortageSp.get('remark');
+    const kind = shortageSp.get('kind');
     const withLink = linkTo && linkField ? { ...base, [linkField]: linkTo } : base;
-    return fromShortage && remark ? { ...withLink, remark: remark.slice(0, 500) } : withLink;
+    const withTrip = fromTrip && kind ? { ...withLink, request_kind: kind } : withLink;
+    return fromShortage && remark ? { ...withTrip, remark: remark.slice(0, 500) } : withTrip;
   });
   // 0.15.88: the Contractor company of a Procurement / GECOL / HLC record (record column external_party_id; Procurement picks it, GECOL and HLC show it read-only)
   const hasContractor = ['procurement', 'gecol', 'hlc', 'issues', 'quality'].includes(rawDef.register_key);

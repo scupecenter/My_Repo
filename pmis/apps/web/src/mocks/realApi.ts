@@ -2834,7 +2834,15 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/client-setup/commercial-checklist/reset'],
   ['get', '/settings/imports/excel-security'],
   ['put', '/settings/imports/excel-security'],
-  // Migrations 10285-10286 + 12413 (C1-8): PMO dashboard templates, defaults, cross-filter, prefs and hub tabs.
+  // Migrations 12526-12527: unified PMO requests and the Daily Plan PMO cycle.
+  ['get', '/pmo-requests'],
+  ['get', '/pmo-requests/:id/letter'],
+  ['get', '/pmo-requests/dashboard'],
+  ['get', '/settings/pmo-cycle'],
+  ['post', '/daily-plans/:date/regions/:region_id/generate-requests'],
+  ['post', '/daily-plans/:date/regions/:region_id/sites/:site_id/needs'],
+  ['post', '/pmo-requests/:id/transition'],
+  ['put', '/settings/pmo-cycle'],  // Migrations 10285-10286 + 12413 (C1-8): PMO dashboard templates, defaults, cross-filter, prefs and hub tabs.
   ['get', '/pmo/dashboards/hubs'],
   ['get', '/pmo/dashboards/hubs/settings'],
   ['put', '/pmo/dashboards/hubs/settings'],
@@ -2850,8 +2858,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/pmo/dashboards/cross-filter'],
   ['get', '/pmo/dashboards/prefs'],
   ['put', '/pmo/dashboards/prefs'],
-  ['get', '/pmo/dashboards/:key'],
-] as const;
+  ['get', '/pmo/dashboards/:key'],] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
 const NOT_AN_ID = new Set(['deleted', 'picker']); // picker has its own line above
@@ -2891,4 +2898,5 @@ export function notAvailableHandlers(on = HYBRID, routes: typeof NOT_AVAILABLE =
     ),
   );
 }
+
 
