@@ -33,3 +33,28 @@ describe('Password policy settings', () => {
     expect(pub.expiry_days).toBe(cur.expiry_days);
   });
 });
+
+describe('SEC27 full policy screen', () => {
+  it('shows history, blocking, breached, forced-change and strength controls, and the exemptions section', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/m" element={<PasswordPolicy />} /></Routes>, { route: '/m' });
+    expect(await screen.findByTestId('password-policy-history')).toHaveValue(5);
+    expect(screen.getByTestId('password-policy-block-common')).toBeChecked();
+    expect(screen.getByTestId('password-policy-block-personal')).toBeChecked();
+    expect(screen.getByTestId('password-policy-breached-mode')).toHaveValue('fail_open');
+    expect(screen.getByTestId('password-policy-breached-endpoint')).toHaveValue('https://api.pwnedpasswords.com/range/');
+    expect(screen.getByTestId('password-policy-force-first')).toBeChecked();
+    expect(screen.getByTestId('password-policy-force-reset')).toBeChecked();
+    expect(screen.getByTestId('password-policy-strength')).toHaveValue(0);
+    expect(await screen.findByTestId('password-exemptions-none')).toBeInTheDocument();
+  });
+
+  it('public read carries the form rules and never the endpoint', async () => {
+    await signIn('pm');
+    const pub = await api.get<Record<string, unknown>>('/settings/password-policy/public');
+    expect(pub.history_count).toBe(5);
+    expect(pub.breached_mode).toBe('fail_open');
+    expect(pub).not.toHaveProperty('breached_endpoint');
+    expect(pub).not.toHaveProperty('version');
+  });
+});

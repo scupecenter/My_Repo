@@ -7,7 +7,6 @@ import { parse, zodErrors } from '../common/zod';
 import type { AuthContext, UserStatus } from './auth.types';
 import { LogHmacService } from './log-hmac.service';
 import { PasswordService } from './password.service';
-import { passwordPolicyErrors } from './password.policy';
 import { PasswordPolicyService } from '../settings/password-policy.service';
 import { RateLimiter } from './rate-limiter';
 import { SessionService } from './session.service';
@@ -330,12 +329,12 @@ export class AuthService {
     if (wait) throw problems.rateLimited(wait);
     const currentHash = await this.checkOwnPassword(auth, body.current_password, 'password_change');
 
-    // 9638: the live policy, not the hardcoded defaults: a change an admin saved applies to the next password at once.
-    const policy = await this.passwordPolicy.effectivePolicy();
-    const errors = passwordPolicyErrors(body.new_password, { email: auth.user.email, employeeId: auth.user.employeeId, phone: auth.user.phone }, '/new_password', policy);
-    if (await this.passwords.verify(currentHash, body.new_password)) {
-      errors.push({ path: '/new_password', code: 'same_as_current', message: 'The new password must differ from the current one.' });
-    }
+    // 9638 (SEC27): the one enforcement point — live policy, common/breached, personal data, history, exemptions.
+    const errors = await this.passwordPolicy.validateNewPassword({
+      password: body.new_password,
+      ctx: { email: auth.user.email, displayName: auth.user.displayName, employeeId: auth.user.employeeId, phone: auth.user.phone },
+      path: '/new_password', userId: auth.user.id, currentHash,
+    });
     if (errors.length > 0) throw new ProblemException(422, 'weak_password', { detail: 'The new password does not meet the policy.', errors });
 
     const hash = await this.passwords.hash(body.new_password);

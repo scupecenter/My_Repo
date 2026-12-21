@@ -396,6 +396,11 @@ model User {
   delegations_to   Delegation[]            @relation("DelegationTo")
   local_credential LocalCredential?        @relation("LocalCredentialUser")
   credentials_set  LocalCredential[]       @relation("LocalCredentialSetBy")
+  password_history    LocalPasswordHistory[]    @relation("PasswordHistoryUser")
+  passwords_set       LocalPasswordHistory[]    @relation("PasswordHistorySetBy")
+  password_exemptions PasswordPolicyExemption[] @relation("PasswordExemptionUser")
+  password_exemptions_granted PasswordPolicyExemption[] @relation("PasswordExemptionGrantedBy")
+  password_exemptions_revoked PasswordPolicyExemption[] @relation("PasswordExemptionRevokedBy")
   sessions         UserSession[]           @relation("SessionUser")
   sessions_revoked UserSession[]           @relation("SessionRevokedBy")
   totp             UserTotp?               @relation("TotpUser")
@@ -435,6 +440,41 @@ model LocalCredential {
   setter User? @relation("LocalCredentialSetBy", fields: [set_by], references: [id])
 
   @@map("local_credentials")
+}
+
+// Password history (migration 9638, SEC27): every hash ever set, recorded by trigger; definer functions only.
+model LocalPasswordHistory {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id       String   @db.Uuid
+  password_hash String
+  set_at        DateTime @default(now()) @db.Timestamptz(6)
+  set_by        String?  @db.Uuid
+
+  user   User  @relation("PasswordHistoryUser", fields: [user_id], references: [id], onDelete: Cascade)
+  setter User? @relation("PasswordHistorySetBy", fields: [set_by], references: [id], onDelete: SetNull)
+
+  @@index([user_id, set_at(sort: Desc)])
+  @@map("local_password_history")
+}
+
+// Documented per-user password-policy exceptions (migration 9638, SEC27): System Admin, reason, audited.
+model PasswordPolicyExemption {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id       String    @db.Uuid
+  scopes        String[]
+  reason        String
+  granted_by    String?   @db.Uuid
+  granted_at    DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at    DateTime? @db.Timestamptz(6)
+  revoked_at    DateTime? @db.Timestamptz(6)
+  revoked_by    String?   @db.Uuid
+  revoke_reason String?
+
+  user    User  @relation("PasswordExemptionUser", fields: [user_id], references: [id], onDelete: Cascade)
+  granter User? @relation("PasswordExemptionGrantedBy", fields: [granted_by], references: [id], onDelete: SetNull)
+  revoker User? @relation("PasswordExemptionRevokedBy", fields: [revoked_by], references: [id], onDelete: SetNull)
+
+  @@map("password_policy_exemptions")
 }
 
 // Server-side session behind the pmis_session cookie (replaces Redis for now, ADR 0012 §4). Only the token's SHA-256 is stored.

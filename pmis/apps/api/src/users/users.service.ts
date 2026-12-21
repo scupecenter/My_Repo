@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { PasswordService } from '../auth/password.service';
-import { generateTemporaryPassword, passwordPolicyErrors } from '../auth/password.policy';
+import { generateTemporaryPassword, type PolicyContext } from '../auth/password.policy';
+import { PasswordPolicyService } from '../settings/password-policy.service';
 import { SessionService } from '../auth/session.service';
 import { SyslogService } from '../auth/syslog.service';
 import { UserStateService } from '../auth/user-state.service';
@@ -127,6 +128,7 @@ export class UsersService {
     private readonly mailer: MailService,
     private readonly filters: FilterCatalogService,
     private readonly meService: MeService,
+    private readonly passwordPolicy: PasswordPolicyService,
   ) {}
 
   async list(auth: AuthContext, q: Query): Promise<{ items: UserDto[]; page: { limit: number; next_cursor: string | null; total: number } }> {
@@ -208,9 +210,8 @@ export class UsersService {
   async create(raw: unknown): Promise<{ user: UserDto; temporary_password: string }> {
     const body = parse(createSchema, raw);
     await this.access.requireAdmin('users', 'create');
-    const ctx = { email: body.email, employeeId: body.employee_id ?? null, phone: body.phone ?? null };
-    const temporary = body.temporary_password ?? generateTemporaryPassword(ctx);
-    if (body.temporary_password !== undefined) this.requireStrong(temporary, ctx, '/temporary_password');
+    const ctx = { email: body.email, displayName: body.display_name, employeeId: body.employee_id ?? null, phone: body.phone ?? null };
+    const temporary = await this.temporaryPassword(body.temporary_password, ctx, null);
     const hash = await this.passwords.hash(temporary);
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT idm_create_local_user(${body.email}::text, ${body.display_name}::text,
       ${body.employee_id ?? null}::text, ${body.phone ?? null}::text, ${hash}::text, ${body.reason}::text)::text AS id`;
@@ -354,9 +355,8 @@ export class UsersService {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     const target = await this.repo.find(id);
     if (!target) throw problems.notFound();
-    const ctx = { email: target.email, employeeId: target.employee_id, phone: target.phone };
-    const temporary = body.temporary_password ?? generateTemporaryPassword(ctx);
-    if (body.temporary_password !== undefined) this.requireStrong(temporary, ctx, '/temporary_password');
+    const ctx = { email: target.email, displayName: target.display_name, employeeId: target.employee_id, phone: target.phone };
+    const temporary = await this.temporaryPassword(body.temporary_password, ctx, id);
     const hash = await this.passwords.hash(temporary);
     await this.db.tx.$executeRaw`SELECT idm_reset_local_password(${id}::uuid, ${hash}::text, ${body.reason}::text)`;
     await this.db.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
@@ -504,8 +504,24 @@ export class UsersService {
     };
   }
 
-  private requireStrong(password: string, ctx: { email: string; employeeId: string | null; phone: string | null }, path: string): void {
-    const errors = passwordPolicyErrors(password, ctx, path);
-    if (errors.length > 0) throw new ProblemException(422, 'weak_password', { detail: 'The password does not meet the policy.', errors });
+  /**
+   * 9638 (SEC27): an admin-set temporary password goes through the same live policy as every other new password —
+   * supplied or generated. A generated one is remade until it passes (history and the breached list included);
+   * a supplied one that fails is refused with the failing rules. Forced change at first sign-in / after the
+   * reset is applied by the database trigger from the same setting.
+   */
+  private async temporaryPassword(supplied: string | undefined, ctx: PolicyContext, userId: string | null): Promise<string> {
+    const policy = await this.passwordPolicy.effectivePolicy();
+    if (supplied !== undefined) {
+      const errors = await this.passwordPolicy.validateNewPassword({ password: supplied, ctx, path: '/temporary_password', userId });
+      if (errors.length > 0) throw new ProblemException(422, 'weak_password', { detail: 'The password does not meet the policy.', errors });
+      return supplied;
+    }
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const candidate = generateTemporaryPassword(ctx, policy);
+      const errors = await this.passwordPolicy.validateNewPassword({ password: candidate, ctx, path: '/temporary_password', userId });
+      if (errors.length === 0) return candidate;
+    }
+    throw new ProblemException(500, 'internal_error', { detail: 'A temporary password that meets the policy could not be generated.' });
   }
 }

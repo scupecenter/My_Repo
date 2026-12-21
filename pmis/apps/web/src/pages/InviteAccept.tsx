@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client';
 import { useAcceptInvitation, useInvitationPreview } from '@/api/invitations';
 import { ruleKey } from '@/lib/passwordRules';
 import { LoadingSkeleton } from '@/components/States';
+import { PasswordStrength } from '@/components/PasswordStrength';
 
 const Shell = ({ children, testid }: { children: React.ReactNode; testid: string }) => (
   <div className="grid min-h-screen place-items-center p-4"><div className="card w-[min(460px,100%)] space-y-4 p-6" data-testid={testid}>{children}</div></div>
@@ -59,6 +60,7 @@ export function InviteAccept() {
         <div>
           <label className="block text-sm font-semibold" htmlFor="invite-password">{t('changePw.new')}</label>
           <input id="invite-password" data-testid="invite-password" type="password" dir="ltr" className="input mt-1" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+          <PasswordStrength password={pw} personal={[p.display_name, p.email.split('@')[0] ?? '']} testid="invite-strength" />
           {weak.map((c) => <p key={c} role="alert" data-testid="invite-password-error" className="mt-1 text-sm text-lateInk">{t(`changePw.rule_${ruleKey(c)}`)}</p>)}
         </div>
         <div>

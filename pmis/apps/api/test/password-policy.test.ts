@@ -3,7 +3,9 @@ import { resolve } from 'node:path';
 import * as argon2 from 'argon2';
 import { describe, expect, it } from 'vitest';
 import { COMMON_PASSWORDS } from '../src/auth/common-passwords';
-import { DEFAULT_PASSWORD_POLICY, generateTemporaryPassword, passwordExpiryStatus, passwordPolicyErrors, resolvePasswordPolicy, type PasswordPolicy } from '../src/auth/password.policy';
+import { applyPasswordExemptions, breachedPasswordError, DEFAULT_PASSWORD_POLICY, generateTemporaryPassword, passwordExpiryStatus, passwordPolicyErrors, passwordStrength, resolvePasswordPolicy, type PasswordPolicy } from '../src/auth/password.policy';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { hashPassword, verifyPassword } from '../src/auth/password.service';
 import { normaliseIdentifier } from '../src/auth/auth.service';
 
@@ -147,5 +149,84 @@ describe('password policy from the setting (migration 9638)', () => {
     const long = generateTemporaryPassword(ctx, { ...DEFAULT_PASSWORD_POLICY, min_length: 20 });
     expect(long).toHaveLength(20);
     expect(passwordPolicyErrors(long, ctx, '/p', { ...DEFAULT_PASSWORD_POLICY, min_length: 20 })).toEqual([]);
+  });
+});
+
+describe('SEC27 full policy (migration 9638)', () => {
+
+  it('defaults: history 5, common/breached/personal blocking and forced change on', () => {
+    expect(DEFAULT_PASSWORD_POLICY).toMatchObject({
+      history_count: 5, block_common: true, breached_mode: 'fail_open', block_personal: true,
+      force_change_first_login: true, force_change_admin_reset: true, min_strength_score: 0,
+    });
+    expect(resolvePasswordPolicy({ history_count: 99 })).toMatchObject({ history_count: 5 });
+    expect(resolvePasswordPolicy({ history_count: 0, block_common: false })).toMatchObject({ history_count: 0, block_common: false });
+    expect(resolvePasswordPolicy({ breached_mode: 'fail_closed' })).toMatchObject({ breached_mode: 'fail_closed' });
+    expect(resolvePasswordPolicy({ breached_endpoint: 'http://insecure.test/' })).toMatchObject({ breached_endpoint: DEFAULT_PASSWORD_POLICY.breached_endpoint });
+  });
+
+  it('blocks username and display-name words, and honours the personal toggle', () => {
+    const c = { email: 'amira.salem@example.test', username: 'asalem', displayName: 'Amira Salem', employeeId: '4821', phone: '+218911234567' };
+    const withCtx = (pw: string, policy = DEFAULT_PASSWORD_POLICY) => passwordPolicyErrors(pw, c, '/p', policy).map((e) => e.code);
+    expect(withCtx('xx-asalem-Violet-99')).toContain('contains_username');
+    expect(withCtx('xx-Salem-Violet-99!')).toContain('contains_name');
+    expect(withCtx('xx-Salem-Violet-99!', { ...DEFAULT_PASSWORD_POLICY, block_personal: false })).not.toContain('contains_name');
+    expect(withCtx('Password123456', { ...DEFAULT_PASSWORD_POLICY, block_common: false })).not.toContain('common_password');
+  });
+
+  it('scores live strength and enforces the floor only when set', () => {
+    expect(passwordStrength('aaaaaaaaaaaaaa').score).toBe(0);
+    expect(passwordStrength('Violet-Lantern-Harbour-77').score).toBeGreaterThanOrEqual(3);
+    expect(passwordStrength('short').score).toBe(0);
+    const floor = { ...DEFAULT_PASSWORD_POLICY, min_strength_score: 3 };
+    expect(passwordPolicyErrors('violetlantern77', ctx, '/p', floor).map((e) => e.code)).toContain('weak_strength');
+    expect(passwordPolicyErrors('Violet-Lantern-Harbour-77', ctx, '/p', floor)).toEqual([]);
+  });
+
+  it('exemptions waive their scopes and never the length', () => {
+    const errors = [
+      { path: '/p', code: 'too_short', message: 'x' },
+      { path: '/p', code: 'require_digit', message: 'x' },
+      { path: '/p', code: 'breached_password', message: 'x' },
+      { path: '/p', code: 'reused_password', message: 'x' },
+    ];
+    const applied = applyPasswordExemptions(errors, ['complexity', 'common_breached', 'history']);
+    expect(applied.errors.map((e) => e.code)).toEqual(['too_short']);
+    expect(applied.waived).toEqual(['require_digit', 'breached_password', 'reused_password']);
+  });
+
+  it('breached check sends only the 5-char prefix and matches the suffix locally', async () => {
+    const pw = 'Violet-Lantern-Harbour-77';
+    const sha1 = createHash('sha1').update(pw).digest('hex').toUpperCase();
+    let seenUrl = '';
+    const hit = (async (url: string) => { seenUrl = String(url); return { ok: true, text: async () => `${sha1.slice(5)}:42\n` }; }) as unknown as typeof fetch;
+    const err = await breachedPasswordError(pw, '/p', DEFAULT_PASSWORD_POLICY, hit);
+    expect(err?.code).toBe('breached_password');
+    expect(seenUrl.endsWith(sha1.slice(0, 5))).toBe(true);
+    expect(seenUrl).not.toContain(sha1.slice(5));
+    const miss = (async () => ({ ok: true, text: async () => 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:1\n' })) as unknown as typeof fetch;
+    expect(await breachedPasswordError(pw, '/p', DEFAULT_PASSWORD_POLICY, miss)).toBeNull();
+  });
+
+  it('breached check failure follows the mode: fail_open allows, fail_closed refuses, off never calls', async () => {
+    const down = (async () => { throw new Error('down'); }) as unknown as typeof fetch;
+    expect(await breachedPasswordError('Violet-Lantern-Harbour-77', '/p', DEFAULT_PASSWORD_POLICY, down)).toBeNull();
+    const closed = await breachedPasswordError('Violet-Lantern-Harbour-77', '/p', { ...DEFAULT_PASSWORD_POLICY, breached_mode: 'fail_closed' }, down);
+    expect(closed?.code).toBe('breached_check_unavailable');
+    let called = false;
+    const spy = (async () => { called = true; return { ok: true, text: async () => '' }; }) as unknown as typeof fetch;
+    expect(await breachedPasswordError('x', '/p', { ...DEFAULT_PASSWORD_POLICY, breached_mode: 'off' }, spy)).toBeNull();
+    expect(called).toBe(false);
+  });
+
+  it('migration and db/sql mirror are byte-identical and carry history, exemptions and triggers', () => {
+    const mig = readFileSync(resolve(__dirname, '../prisma/migrations/9638_password_policy/migration.sql'), 'utf8');
+    const mirror = readFileSync(resolve(__dirname, '../../../db/sql/9638_password_policy.sql'), 'utf8');
+    expect(mirror).toBe(mig);
+    for (const needle of ['local_password_history', 'password_policy_exemptions', 'local_credentials_password_history',
+      'local_credentials_force_change', 'password_history_hashes', 'admin_grant_password_policy_exemption',
+      'password_policy_exemption_grant', 'password_policy_update']) {
+      expect(mig).toContain(needle);
+    }
   });
 });

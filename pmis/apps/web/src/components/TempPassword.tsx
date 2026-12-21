@@ -3,6 +3,7 @@ import { Check, Copy, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ruleKey } from '@/lib/passwordRules';
+import { PasswordStrength } from '@/components/PasswordStrength';
 
 /** Generate (default) or type a temporary password. `value` is undefined while "generate" is chosen. */
 export function PasswordMode({ id, typed, onTyped, value, onValue, errors }: {
@@ -17,6 +18,7 @@ export function PasswordMode({ id, typed, onTyped, value, onValue, errors }: {
       {typed && (
         <div>
           <input data-testid={`${id}-password`} aria-label={t('tempPw.field')} type="text" className="input" dir="ltr" autoComplete="off" spellCheck={false} value={value} onChange={(e) => onValue(e.target.value)} aria-invalid={!!errors?.length} />
+          <PasswordStrength password={value} testid={`${id}-strength`} />
           <p className="mt-1 text-xs text-mute">{t('changePw.policy_short')}</p>
           {errors?.map((c) => <p key={c} role="alert" data-testid={`${id}-password-error`} className="text-sm text-lateInk">{t(`changePw.rule_${ruleKey(c)}`)}</p>)}
         </div>

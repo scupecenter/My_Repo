@@ -637,6 +637,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/password-policy'],
   ['put', '/settings/password-policy'],
   ['get', '/settings/password-policy/public'],
+  ['get', '/settings/password-policy/exemptions'],
+  ['post', '/settings/password-policy/exemptions'],
+  ['delete', '/settings/password-policy/exemptions/:userId'],
   // Contract 0.15.595 (migration 0666; apps/api: capacity): resource capacity planning (settings and the weekly plan).
   ['get', '/settings/capacity-plan'],
   ['put', '/settings/capacity-plan'],

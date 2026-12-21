@@ -19573,6 +19573,128 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/password-policy:
+    get:
+      tags: [settings]
+      operationId: getPasswordPolicy
+      summary: The password policy (migration 9638, SEC27)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). The setting `password.policy`: length, complexity, expiry,
+        previous-password history, common/breached/personal blocking, forced change and the strength floor. Enforced
+        server-side on registration, change, reset and admin-set temporary passwords.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasswordPolicy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPasswordPolicy
+      summary: Save the password policy (System Admin, step-up, reason, If-Match, audited)
+      description: Audited as `password_policy_update` with before/after. Applies to the next new password at once.
+      x-step-up: true
+      x-db-path: admin_save_password_policy
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PasswordPolicyInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasswordPolicy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/password-policy/public:
+    get:
+      tags: [settings]
+      operationId: getPasswordPolicyPublic
+      summary: The password rules a form shows (public, rate-limited)
+      description: 'No session. Only what a password form shows: no breached-check endpoint, no version, no audit data.'
+      security: []
+      responses:
+        '200':
+          description: The public rules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasswordPolicyPublic'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /settings/password-policy/exemptions:
+    get:
+      tags: [settings]
+      operationId: listPasswordPolicyExemptions
+      summary: Active documented password-policy exceptions (System Admin)
+      responses:
+        '200':
+          description: The active exceptions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasswordPolicyExemptionList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: grantPasswordPolicyExemption
+      summary: Grant one user a documented exception (System Admin, step-up, reason, audited)
+      description: Scopes `complexity`, `common_breached`, `personal`, `history`, `expiry`, `strength`; length is never exempt. Audited as `password_policy_exemption_grant`.
+      x-step-up: true
+      x-db-path: admin_grant_password_policy_exemption
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PasswordPolicyExemptionInput'}
+      responses:
+        '200':
+          description: The active exceptions after the grant.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasswordPolicyExemptionList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/password-policy/exemptions/{userId}:
+    delete:
+      tags: [settings]
+      operationId: revokePasswordPolicyExemption
+      summary: Revoke a user's exception (System Admin, step-up, reason, audited)
+      x-step-up: true
+      x-db-path: admin_revoke_password_policy_exemption
+      parameters:
+      - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: The active exceptions after the revoke.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasswordPolicyExemptionList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /time/week:
     get:
       tags: [time]
@@ -34450,7 +34572,7 @@ components:
         employee_id: { type: [string, 'null'] }
         phone: { type: [string, 'null'] }
         expires_at: { type: string, format: date-time }
-        password_policy: { type: object, required: [min_length, max_length], properties: { min_length: { type: integer }, max_length: { type: integer } } }
+        password_policy: {$ref: '#/components/schemas/PasswordPolicyPublic'}
     InvitationAccepted:
       type: object
       required: [created, two_factor_enrolment_pending]
@@ -39898,6 +40020,79 @@ components:
             properties:
               enabled: { type: boolean }
               mode: { type: string, enum: [inherit, internal_only, internal_external] }
+    PasswordPolicyInput:
+      type: object
+      description: 'Migration 9638 (SEC27). The setting `password.policy` without version/audit fields.'
+      additionalProperties: false
+      required: [min_length, max_length, require_uppercase, require_lowercase, require_digit, require_symbol, expiry_days, history_count, block_common, breached_mode, breached_endpoint, block_personal, force_change_first_login, force_change_admin_reset, min_strength_score]
+      properties:
+        min_length: {type: integer, minimum: 8, maximum: 64}
+        max_length: {type: integer, minimum: 16, maximum: 256, description: 'Longer than min_length.'}
+        require_uppercase: {type: boolean}
+        require_lowercase: {type: boolean}
+        require_digit: {type: boolean}
+        require_symbol: {type: boolean}
+        expiry_days: {type: [integer, 'null'], minimum: 1, maximum: 3650, description: 'Null: passwords never expire.'}
+        history_count: {type: integer, minimum: 0, maximum: 12, description: 'Previous passwords that may not be reused.'}
+        block_common: {type: boolean}
+        breached_mode: {type: string, enum: [off, fail_open, fail_closed]}
+        breached_endpoint: {type: string, maxLength: 320, description: 'Https k-anonymity range service; only 5 hash characters are sent.'}
+        block_personal: {type: boolean, description: 'Block username, name, email, employee ID and phone in the password.'}
+        force_change_first_login: {type: boolean}
+        force_change_admin_reset: {type: boolean}
+        min_strength_score: {type: integer, minimum: 0, maximum: 4, description: '0: live meter only.'}
+    PasswordPolicy:
+      description: 'Migration 9638 (SEC27). The setting `password.policy`.'
+      allOf:
+      - {$ref: '#/components/schemas/PasswordPolicyInput'}
+      - type: object
+        required: [version]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by: {anyOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+    PasswordPolicyPublic:
+      type: object
+      description: 'Migration 9638 (SEC27). Only what a password form shows.'
+      required: [min_length, max_length, require_uppercase, require_lowercase, require_digit, require_symbol, expiry_days, history_count, block_common, breached_mode, block_personal, min_strength_score]
+      properties:
+        min_length: {type: integer}
+        max_length: {type: integer}
+        require_uppercase: {type: boolean}
+        require_lowercase: {type: boolean}
+        require_digit: {type: boolean}
+        require_symbol: {type: boolean}
+        expiry_days: {type: [integer, 'null']}
+        history_count: {type: integer}
+        block_common: {type: boolean}
+        breached_mode: {type: string, enum: [off, fail_open, fail_closed]}
+        block_personal: {type: boolean}
+        min_strength_score: {type: integer}
+    PasswordPolicyExemption:
+      type: object
+      required: [id, user, scopes, reason, granted_at, expires_at]
+      properties:
+        id: {type: string, format: uuid}
+        user: {$ref: '#/components/schemas/UserRef'}
+        scopes: {type: array, items: {type: string, enum: [complexity, common_breached, personal, history, expiry, strength]}}
+        reason: {type: string}
+        granted_by: {anyOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        granted_at: {type: string, format: date-time}
+        expires_at: {type: [string, 'null'], format: date-time}
+    PasswordPolicyExemptionList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PasswordPolicyExemption'}}
+    PasswordPolicyExemptionInput:
+      type: object
+      additionalProperties: false
+      required: [user_id, scopes, reason]
+      properties:
+        user_id: {type: string, format: uuid}
+        scopes: {type: array, minItems: 1, maxItems: 6, items: {type: string, enum: [complexity, common_breached, personal, history, expiry, strength]}}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        expires_at: {type: [string, 'null'], format: date-time}
     MailPolicy:
       description: '0.15.261. The setting `mail.policy`.'
       allOf:

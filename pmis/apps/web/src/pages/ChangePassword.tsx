@@ -7,6 +7,7 @@ import { ApiError } from '@/api/client';
 import { useLogout, useSession } from '@/api/hooks';
 import { TwoFactorCard } from '@/components/TwoFactor';
 import { ruleKey } from '@/lib/passwordRules';
+import { PasswordStrength } from '@/components/PasswordStrength';
 import { useToast } from '@/components/Toast';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -64,7 +65,10 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
       <h1 className="text-xl font-bold">{t('changePw.title')}</h1>
       {forced && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="change-password-forced">{t('changePw.forced')}</p>}
       <Field id="cp-current" label={t('changePw.current')} value={cur} onChange={setCur} auto="current-password" error={local.cur ?? server.cur} />
-      <Field id="cp-new" label={t('changePw.new')} value={next} onChange={setNext} auto="new-password" errors={nextErrors} />
+      <div>
+        <Field id="cp-new" label={t('changePw.new')} value={next} onChange={setNext} auto="new-password" errors={nextErrors} />
+        <PasswordStrength password={next} testid="cp-strength" />
+      </div>
       <Field id="cp-confirm" label={t('changePw.confirm')} value={again} onChange={setAgain} auto="new-password" error={local.again} />
       <div className="rounded-md bg-card2 p-3 text-sm" data-testid="cp-policy">
         <b>{t('changePw.policy_title')}</b>
@@ -75,8 +79,10 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
           {pub.data?.require_digit && <li>{t('changePw.rule_require_digit')}</li>}
           {pub.data?.require_symbol && <li>{t('changePw.rule_require_symbol')}</li>}
           <li>{t('changePw.policy_identity')}</li>
-          <li>{t('changePw.policy_common')}</li>
+          {(pub.data?.block_common ?? true) && <li>{t('changePw.policy_common')}</li>}
+          {(pub.data?.breached_mode ?? 'fail_open') !== 'off' && <li>{t('changePw.policy_breached')}</li>}
           <li>{t('changePw.policy_current')}</li>
+          {(pub.data?.history_count ?? 0) > 0 && <li>{t('changePw.policy_history', { count: pub.data!.history_count })}</li>}
           {pub.data?.expiry_days ? <li>{t('changePw.policy_expiry', { days: pub.data.expiry_days })}</li> : null}
         </ul>
       </div>

@@ -5,11 +5,7 @@ import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { PasswordService } from "../auth/password.service";
-import {
-  PASSWORD_MAX,
-  PASSWORD_MIN,
-  passwordPolicyErrors,
-} from "../auth/password.policy";
+import { PasswordPolicyService } from "../settings/password-policy.service";
 import { RateLimiter } from "../auth/rate-limiter";
 import { loginLimits } from "../ops/ops-limits";
 import { StepUpService } from "../auth/step-up.service";
@@ -191,6 +187,7 @@ export class InvitationsService {
     private readonly mail: MailService,
     private readonly passwords: PasswordService,
     private readonly limiter: RateLimiter,
+    private readonly passwordPolicy: PasswordPolicyService,
   ) {}
 
   private static newToken(): { token: string; hash: string } {
@@ -451,13 +448,16 @@ export class InvitationsService {
     return this.guarded(ip, async () => {
       const p = await this.peek(token);
       if (!p) return null;
+      // 9638 (SEC27): the live policy the chosen password will be checked against, not the hardcoded defaults.
+      const policy = await this.passwordPolicy.effectivePolicy();
+      const { breached_endpoint: _endpoint, force_change_first_login: _first, force_change_admin_reset: _reset, ...pub } = policy;
       return {
         display_name: p.display_name,
         email: p.email,
         employee_id: p.employee_id,
         phone: p.phone,
         expires_at: p.expires_at,
-        password_policy: { min_length: PASSWORD_MIN, max_length: PASSWORD_MAX },
+        password_policy: pub,
       };
     });
   }
@@ -472,11 +472,11 @@ export class InvitationsService {
     const out = await this.guarded(ip, async () => {
       const p = await this.peek(token);
       if (!p) return null;
-      const errors = passwordPolicyErrors(
-        body.password,
-        { email: p.email, employeeId: p.employee_id, phone: p.phone },
-        "/password",
-      );
+      const errors = await this.passwordPolicy.validateNewPassword({
+        password: body.password,
+        ctx: { email: p.email, displayName: p.display_name, employeeId: p.employee_id, phone: p.phone },
+        path: "/password",
+      });
       if (errors.length > 0)
         throw new ProblemException(422, "weak_password", {
           detail: "The password does not meet the policy.",

@@ -6,6 +6,9 @@ import { useConfirmPasswordReset } from '@/api/auth';
 import { usePasswordPolicyPublic } from '@/api/settings';
 import { ApiError } from '@/api/client';
 import { AuthShell, PasswordField } from '@/components/AuthShell';
+import { PasswordStrength } from '@/components/PasswordStrength';
+import { fieldErrors } from '@/api/auth';
+import { ruleKey } from '@/lib/passwordRules';
 
 /** The token travels in the URL fragment (never sent to a server or a log). It is read once and removed from the address bar. */
 export const tokenFromHash = (hash: string): string => new URLSearchParams(hash.replace(/^#/, '')).get('token') ?? '';
@@ -32,7 +35,7 @@ export function ResetPassword() {
     confirm.mutate({ token, new_password: pw }, {
       onSuccess: () => { setPw(''); setPw2(''); setDone(true); },
       onError: (x) => {
-        if (x instanceof ApiError && x.status === 422 && x.code === 'weak_password') { setWeak(['policy']); return; }
+        if (x instanceof ApiError && x.status === 422 && x.code === 'weak_password') { setWeak(fieldErrors(x).new_password ?? ['policy']); return; }
         setErr(x instanceof ApiError && x.status === 422 ? 'link' : x instanceof ApiError && x.status === 429 ? 'rate' : 'other');
       },
     });
@@ -59,11 +62,14 @@ export function ResetPassword() {
               <h1 className="text-2xl font-bold">{t('reset.title')}</h1>
               <p className="mt-1 text-mute">{t('reset.subtitle_n', { min })}</p>
             </div>
-            <PasswordField id="new-password" label={t('reset.new_password')} testid="reset-password" autoComplete="new-password" autoFocus value={pw} onChange={setPw} describedBy="reset-rules" />
+            <div>
+              <PasswordField id="new-password" label={t('reset.new_password')} testid="reset-password" autoComplete="new-password" autoFocus value={pw} onChange={setPw} describedBy="reset-rules" />
+              <PasswordStrength password={pw} testid="reset-strength" />
+            </div>
             <PasswordField id="confirm-password" label={t('reset.confirm_password')} testid="reset-password2" autoComplete="new-password" value={pw2} onChange={setPw2} />
             <p id="reset-rules" className="text-xs text-faint">{t('reset.rules')}</p>
             {mismatch && <p role="alert" data-testid="reset-mismatch" className="text-lateInk">{t('reset.mismatch')}</p>}
-            {weak.length > 0 && <p role="alert" data-testid="reset-weak" className="text-lateInk">{t('reset.weak_n', { min })}</p>}
+            {weak.map((c) => <p key={c} role="alert" data-testid="reset-weak" className="text-lateInk">{c === 'policy' ? t('reset.weak_n', { min }) : t(`changePw.rule_${ruleKey(c)}`)}</p>)}
             {(err === 'rate' || err === 'other') && <p role="alert" data-testid="reset-error" className="text-lateInk">{err === 'rate' ? t('login.rate') : t('login.error')}</p>}
             <button className="btn btn-accent w-full" data-testid="reset-submit" type="submit" disabled={confirm.isPending || !pw || pw !== pw2}>{confirm.isPending ? t('login.busy') : t('reset.button')}</button>
           </form>

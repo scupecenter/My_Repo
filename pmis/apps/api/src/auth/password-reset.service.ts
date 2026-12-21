@@ -6,11 +6,10 @@ import { z } from 'zod';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { applyContext, RequestContext, UA_MAX } from '../common/context';
+import { applyContext, RequestContext, UA_MAX } from '../logs/context';
 import { MailService } from '../mail/mail.service';
 import { LogHmacService } from './log-hmac.service';
 import { PasswordService } from './password.service';
-import { passwordPolicyErrors } from './password.policy';
 import { PasswordPolicyService } from '../settings/password-policy.service';
 import { RateLimiter } from './rate-limiter';
 import { SyslogService } from './syslog.service';
@@ -121,12 +120,12 @@ export class PasswordResetService {
       await this.syslog.write('warn', 'password_reset_failed', { reason: 'bad_link', ip }, undefined, requestId);
       throw this.badLink();
     }
-    // 9638: the live policy, not the hardcoded defaults: a change an admin saved applies to the next password at once.
-    const policy = await this.passwordPolicy.effectivePolicy();
-    const errors = passwordPolicyErrors(body.data.new_password, { email: who.email, employeeId: who.employee_id?.trim() || null, phone: who.phone }, '/new_password', policy);
-    if (await this.passwords.verify(who.password_hash, body.data.new_password)) {
-      errors.push({ path: '/new_password', code: 'same_as_current', message: 'The new password must differ from the current one.' });
-    }
+    // 9638 (SEC27): the one enforcement point — live policy, common/breached, personal data, history, exemptions.
+    const errors = await this.passwordPolicy.validateNewPassword({
+      password: body.data.new_password,
+      ctx: { email: who.email, employeeId: who.employee_id?.trim() || null, phone: who.phone },
+      path: '/new_password', userId: who.user_id, currentHash: who.password_hash,
+    });
     if (errors.length > 0) throw new ProblemException(422, 'weak_password', { detail: 'The new password does not meet the policy.', errors });
     const newHash = await this.passwords.hash(body.data.new_password);
     const done = await this.db.client.$transaction(async (tx) => {

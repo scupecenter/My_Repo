@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Headers, Put, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Post, Put, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { PasswordPolicyDto, PasswordPolicyPublicDto, PasswordPolicyService } from './password-policy.service';
+import { PasswordPolicyDto, PasswordPolicyExemptionDto, PasswordPolicyPublicDto, PasswordPolicyService } from './password-policy.service';
 
 /**
  * Contract `settings` (migration 9638): GET and PUT /settings/password-policy, the password policy (System Admin only), and
@@ -34,5 +34,21 @@ export class PasswordPolicyController {
     const r = await this.svc.put(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
+  }
+
+  /** Documented per-user exceptions: System Admin, reason, step-up, audited (migration 9638, SEC27). */
+  @Get('exemptions')
+  async exemptions(): Promise<{ items: PasswordPolicyExemptionDto[] }> {
+    return this.svc.listExemptions();
+  }
+
+  @Post('exemptions')
+  async grantExemption(@Auth() auth: AuthContext, @Body() body: unknown): Promise<{ items: PasswordPolicyExemptionDto[] }> {
+    return this.svc.grantExemption(auth, body);
+  }
+
+  @Delete('exemptions/:userId')
+  async revokeExemption(@Auth() auth: AuthContext, @Param('userId') userId: string, @Body() body: unknown): Promise<{ items: PasswordPolicyExemptionDto[] }> {
+    return this.svc.revokeExemption(auth, userId, body);
   }
 }

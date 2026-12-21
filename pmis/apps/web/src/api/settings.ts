@@ -95,16 +95,54 @@ export const useSetMailPolicy = () => {
   });
 };
 
-/** 9638 (migration 9638): the password policy (length, complexity, expiry). System Admin only; step-up on save. Local types: the contract file (openapi.yaml) does not carry these schemas yet, so the generated schema has no PasswordPolicy — run gen:api after it does and switch these to it. */
-export interface PasswordPolicyDoc { min_length: number; max_length: number; require_uppercase: boolean; require_lowercase: boolean; require_digit: boolean; require_symbol: boolean; expiry_days: number | null; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null }
-export interface PasswordPolicyPublic { min_length: number; max_length: number; require_uppercase: boolean; require_lowercase: boolean; require_digit: boolean; require_symbol: boolean; expiry_days: number | null }
+/** 9638 (migration 9638, SEC27): the password policy (length, complexity, expiry, history, common/breached/personal
+ *  blocking, forced change, strength floor) and the documented per-user exceptions. System Admin only; step-up on
+ *  save. Local types until the contract schemas are generated into schema.d.ts. */
+export type BreachedMode = 'off' | 'fail_open' | 'fail_closed';
+export interface PasswordPolicyDoc {
+  min_length: number; max_length: number; require_uppercase: boolean; require_lowercase: boolean;
+  require_digit: boolean; require_symbol: boolean; expiry_days: number | null; history_count: number;
+  block_common: boolean; breached_mode: BreachedMode; breached_endpoint: string; block_personal: boolean;
+  force_change_first_login: boolean; force_change_admin_reset: boolean; min_strength_score: number;
+  version: number; updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+}
+export type PasswordPolicyPublic = Omit<PasswordPolicyDoc, 'breached_endpoint' | 'force_change_first_login' | 'force_change_admin_reset' | 'version' | 'updated_at' | 'updated_by'>;
 export type PasswordPolicySave = Omit<PasswordPolicyDoc, 'version' | 'updated_at' | 'updated_by'> & { reason: string };
+export type PasswordExemptionScope = 'complexity' | 'common_breached' | 'personal' | 'history' | 'expiry' | 'strength';
+export interface PasswordPolicyExemption {
+  id: string;
+  user: { id: string; display_name: string; employee_id: string | null };
+  scopes: PasswordExemptionScope[];
+  reason: string;
+  granted_by: { id: string; display_name: string } | null;
+  granted_at: string;
+  expires_at: string | null;
+}
 export const usePasswordPolicy = () => useQuery({ queryKey: ['password-policy'], retry: false, queryFn: () => api.get<PasswordPolicyDoc>('/settings/password-policy') });
 export const usePasswordPolicyPublic = () => useQuery({ queryKey: ['password-policy-public'], queryFn: () => api.get<PasswordPolicyPublic>('/settings/password-policy/public'), staleTime: 30_000, retry: 1 });
 export const useSetPasswordPolicy = () => {
   const qc = useQueryClient();
   return useMutation<PasswordPolicyDoc, ApiError, { version: number } & PasswordPolicySave>({
     mutationFn: ({ version, ...body }) => api.put('/settings/password-policy', { version, body }), onSettled: () => refresh(qc, 'password-policy', 'password-policy-public'),
+  });
+};
+export const usePasswordPolicyExemptions = () => useQuery({
+  queryKey: ['password-policy-exemptions'], retry: false,
+  queryFn: () => api.get<{ items: PasswordPolicyExemption[] }>('/settings/password-policy/exemptions'),
+});
+export const useGrantPasswordExemption = () => {
+  const qc = useQueryClient();
+  return useMutation<{ items: PasswordPolicyExemption[] }, ApiError, { user_id: string; scopes: PasswordExemptionScope[]; reason: string; expires_at: string | null }>({
+    mutationFn: (body) => api.post('/settings/password-policy/exemptions', { body }),
+    onSettled: () => refresh(qc, 'password-policy-exemptions'),
+  });
+};
+export const useRevokePasswordExemption = () => {
+  const qc = useQueryClient();
+  return useMutation<{ items: PasswordPolicyExemption[] }, ApiError, { user_id: string; reason: string }>({
+    mutationFn: ({ user_id, reason }) => api.del(`/settings/password-policy/exemptions/${user_id}`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'password-policy-exemptions'),
   });
 };
 

@@ -334,6 +334,11 @@ const CC = () => (C().calConfirm ??= initCfg().calConfirm);
 const MP = () => (C().mailPolicy ??= initCfg().mailPolicy);
 /** 9638: the password policy (today's behaviour: 12 to 128, no complexity, never expires). */
 const PP = () => (C().passwordPolicy ??= initCfg().passwordPolicy);
+const exemptionItems = () => (C().passwordExemptions ?? []).map((e) => {
+  const emp = STAFF.find((x) => uid(x.employee_id) === e.user_id);
+  return { id: e.id, user: { id: e.user_id, display_name: emp?.name_en ?? e.user_id, employee_id: emp?.employee_id ?? null },
+    scopes: e.scopes, reason: e.reason, granted_by: me(), granted_at: e.granted_at, expires_at: e.expires_at };
+});
 const MK = () => (C().mailKinds ??= initCfg().mailKinds);
 /** 0.15.1: nav.layout (a store saved before 0.15.1 starts from the seed). */
 /** 0.15.190: the admin lock keys, kept in memory like the other small settings of the mock (both off by default). */
@@ -2516,14 +2521,15 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/settings/password-policy/public`, () => {
     const m = PP();
-    return HttpResponse.json({ min_length: m.min_length, max_length: m.max_length, require_uppercase: m.require_uppercase, require_lowercase: m.require_lowercase, require_digit: m.require_digit, require_symbol: m.require_symbol, expiry_days: m.expiry_days });
+    const { breached_endpoint: _e, force_change_first_login: _f, force_change_admin_reset: _r, version: _v, updated_at: _ua, updated_by: _ub, ...pub } = m;
+    return HttpResponse.json(pub);
   }),
   http.put(`${B}/settings/password-policy`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, PP().version); if (p) return p;
-    const b = await body<{ reason?: string; min_length?: number; max_length?: number; require_uppercase?: boolean; require_lowercase?: boolean; require_digit?: boolean; require_symbol?: boolean; expiry_days?: number | null }>(request);
+    const b = await body<{ reason?: string; min_length?: number; max_length?: number; require_uppercase?: boolean; require_lowercase?: boolean; require_digit?: boolean; require_symbol?: boolean; expiry_days?: number | null; history_count?: number; block_common?: boolean; breached_mode?: string; breached_endpoint?: string; block_personal?: boolean; force_change_first_login?: boolean; force_change_admin_reset?: boolean; min_strength_score?: number }>(request);
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (typeof b.min_length !== 'number' || b.min_length < 8 || b.min_length > 64) errs.push({ path: '/min_length', code: 'out_of_range' });
@@ -2531,10 +2537,38 @@ export const settingsHandlers = [
     else if (typeof b.min_length === 'number' && b.max_length <= b.min_length) errs.push({ path: '/max_length', code: 'invalid' });
     for (const k of ['require_uppercase', 'require_lowercase', 'require_digit', 'require_symbol'] as const) if (typeof b[k] !== 'boolean') errs.push({ path: `/${k}`, code: 'required' });
     if (b.expiry_days !== null && b.expiry_days !== undefined && (typeof b.expiry_days !== 'number' || b.expiry_days < 1 || b.expiry_days > 3650)) errs.push({ path: '/expiry_days', code: 'out_of_range' });
+    if (typeof b.history_count !== 'number' || b.history_count < 0 || b.history_count > 12) errs.push({ path: '/history_count', code: 'out_of_range' });
+    if (!['off', 'fail_open', 'fail_closed'].includes(b.breached_mode ?? '')) errs.push({ path: '/breached_mode', code: 'invalid' });
+    if (!/^https:\/\/[^\s]+$/.test(b.breached_endpoint ?? '')) errs.push({ path: '/breached_endpoint', code: 'invalid' });
+    if (typeof b.min_strength_score !== 'number' || b.min_strength_score < 0 || b.min_strength_score > 4) errs.push({ path: '/min_strength_score', code: 'out_of_range' });
+    for (const k of ['block_common', 'block_personal', 'force_change_first_login', 'force_change_admin_reset'] as const) if (typeof b[k] !== 'boolean') errs.push({ path: `/${k}`, code: 'required' });
     if (errs.length) return fields(...errs);
-    Object.assign(PP(), { min_length: b.min_length!, max_length: b.max_length!, require_uppercase: b.require_uppercase!, require_lowercase: b.require_lowercase!, require_digit: b.require_digit!, require_symbol: b.require_symbol!, expiry_days: b.expiry_days ?? null, version: PP().version + 1, updated_at: new Date().toISOString(), updated_by: viewer()!.employee_id! }); save();
+    Object.assign(PP(), { min_length: b.min_length!, max_length: b.max_length!, require_uppercase: b.require_uppercase!, require_lowercase: b.require_lowercase!, require_digit: b.require_digit!, require_symbol: b.require_symbol!, expiry_days: b.expiry_days ?? null, history_count: b.history_count!, block_common: b.block_common!, breached_mode: b.breached_mode!, breached_endpoint: b.breached_endpoint!, block_personal: b.block_personal!, force_change_first_login: b.force_change_first_login!, force_change_admin_reset: b.force_change_admin_reset!, min_strength_score: b.min_strength_score!, version: PP().version + 1, updated_at: new Date().toISOString(), updated_by: viewer()!.employee_id! }); save();
     const m = PP();
     return HttpResponse.json({ ...m, updated_by: ref(m.updated_by!) }, tag(m.version));
+  }),
+
+  http.get(`${B}/settings/password-policy/exemptions`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: exemptionItems() });
+  }),
+  http.post(`${B}/settings/password-policy/exemptions`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ user_id?: string; scopes?: string[]; reason?: string; expires_at?: string | null }>(request);
+    if (!b.user_id || !b.scopes?.length || (b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const items = (C().passwordExemptions ??= initCfg().passwordExemptions).filter((e) => e.user_id !== b.user_id);
+    items.push({ id: `ex-${b.user_id}`, user_id: b.user_id, scopes: b.scopes, reason: b.reason!, granted_at: new Date().toISOString(), expires_at: b.expires_at ?? null });
+    C().passwordExemptions = items; save();
+    return HttpResponse.json({ items: exemptionItems() });
+  }),
+  http.delete(`${B}/settings/password-policy/exemptions/:userId`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    C().passwordExemptions = (C().passwordExemptions ?? []).filter((e) => e.user_id !== params.userId); save();
+    return HttpResponse.json({ items: exemptionItems() });
   }),
 
   // ------------------------------------------------------------------ SLA rule sets (0.2.6)
