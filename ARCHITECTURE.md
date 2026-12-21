@@ -4,7 +4,7 @@ The product is one Enterprise Project Management (EPM) system for telecom projec
 
 The living C4 model is [`pmis/docs/architecture/c4/workspace.dsl`](pmis/docs/architecture/c4/workspace.dsl) (Structurizr), checked continuously in CI against `pmis/tools/quality/structurizr/inventory.json`; see [`pmis/docs/architecture/c4/README.md`](pmis/docs/architecture/c4/README.md). Where this page and the measured inventory disagree, the inventory and the code win and this page is corrected in the same carrier.
 
-Two diagrams, never mixed: [`pmis/docs/architecture/merged-system.md`](pmis/docs/architecture/merged-system.md) is the official diagram of the merged system on `main` only, generated from the C4 export; [`pmis/docs/architecture/full-system.md`](pmis/docs/architecture/full-system.md) shows the whole system merged + unmerged with every component tagged merged or open with its carrier PR. Both, and the foreign-key appendix of [`pmis/docs/reference/relations-map.md`](pmis/docs/reference/relations-map.md) generated from the current migrations, are regenerated and checked by CI on every push to `main` (every merge) and fail on drift (`architecture-diagrams` workflow, generator `pmis/tools/quality/architecture/generate-diagrams.mjs`).
+Two diagrams, never mixed: [`pmis/docs/architecture/merged-system.md`](pmis/docs/architecture/merged-system.md) is the official diagram of the merged system on `main` only, generated from the C4 export; [`pmis/docs/architecture/full-system.md`](pmis/docs/architecture/full-system.md) shows the whole system merged + unmerged with every component tagged merged or open with its carrier PR. Both, and the foreign-key appendix of [`pmis/docs/reference/relations-map.md`](pmis/docs/reference/relations-map.md) generated from the current migrations, are regenerated automatically by CI on every push to `main` (every merge), which refreshes the merged/open tags and uploads the regenerated files as the `architecture-regenerated` artifact for committing back; pull requests touching architecture inputs fail on drift (`architecture-diagrams` workflow, generator `pmis/tools/quality/architecture/generate-diagrams.mjs`).
 
 ## 1. The system in one picture
 
@@ -144,15 +144,16 @@ The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.
 
 ## 9. Latest audit state (2026-12-21)
 
-Rebuilt from the Master (decision 490) and live GitHub state. The 54-item
-security and architecture-audit scope is **53 executed and pushed plus 1
-remaining**: ARCH46-11, the `pmis/` to `sham/` rename (#3497), which merges
-absolutely last after every carrier still editing inside `pmis/`. Executed
-and pushed is not merged and not operationally accepted; checking and
-merging continue separately, by priority, on exact heads.
+Refreshed from live GitHub state on 2026-12-21. The 54-item security and
+architecture-audit scope is **54 executed and pushed plus 0 remaining**.
+ARCH46-11, the `pmis/` to `sham/` rename (#3497), is coded and pushed and
+merges absolutely last after every carrier still editing inside `pmis/`
+(rebuilt over the final `main` if `main` moves first). Executed and pushed
+is not merged and not operationally accepted; checking and merging continue
+separately, by priority, on exact heads.
 
 What the audit changed in the picture: Steering Committee is merged on
-`main` above PMO (#4050), with committee decision links reading it (#3980);
+`main` above PMO (#4050), with committee decision links reading it (#3980 merged);
 central registers live in the PMO layer as the single source of truth and
 appear inside each project filtered to that project's data and permissions
 (#4068), Site Hub and Dismantle being perspectives on the same source,
