@@ -364,7 +364,7 @@ historical exceptions so the gate can run on any tree.
 | 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
-| 9987 | external_integrations_zoom | #4052 (sorts after 9986 slack; before 99986 teams, no dependency on teams tables) |
+| 99988 | external_integrations_zoom | #4052 (renumbered from 9987 on 2026-12-21: 9987 keeper is pmo_cycle_registry_guard in merged #1399; 99988 sorts after 9986 slack and 99986 teams, no dependency on teams tables, before the 9998 definer patch in lexicographic order) |
 | 99986 | teams_graph_complete | #4055 (renumbered from 9985 on 2026-12-19: 9985 keeper is connect_mobile_activation in #4066; 99986 verified free on main and reserved here before the renumber; sorts after 9619 teams kind) |
 | 9991 | integration_framework | #4054 (renumbered from 9981; keeper is ai_key_clear_test_audit in #4057) |
 | 9996 | inbound_webhook_api_keys | #4054 (DIRECT-ACT-43: inbound source linked to framework connection, allowed events, body/replay limits, scoped keys) |

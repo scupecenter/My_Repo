@@ -18,7 +18,7 @@ info:
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.12527 (2026-12-19): PMO cycle over the Daily Plan (migration 12527, mirror `db/sql/12527_pmo_plan_cycle.sql`; carrier #1399). A plan row declares vehicle/custody/assignment needs; approving the plan generates the unified Request to the PMO, routed to the specialist inside the PMO (routing settings `pmo_cycle.settings`); only the specialist completes, the assignment draft is prepared inside the system and the PMO alone approves, issues, raises and closes; closing reflects on the plan row and the plan continues. New paths: `POST /daily-plans/{date}/regions/{region_id}/sites/{site_id}/needs`, `POST /daily-plans/{date}/regions/{region_id}/generate-requests`, `GET /pmo-requests`, `GET /pmo-requests/dashboard`, `GET /pmo-requests/{id}/letter`, `POST /pmo-requests/{id}/transition`, `GET`/`PUT /settings/pmo-cycle`.
-    - 0.15.9987 (2026-12-18, migration 9987, mirror `db/sql/9987_external_integrations_zoom.sql`; renumbered from 12310 so it sorts after the external-integrations, Connect, job-registry and data-reset objects it binds in lexicographic migration order): the Zoom connector on the external-integrations framework. Additive, off by default, admin-activated. `POST /settings/integrations/external/zoom/test|oauth/start|queue/process`, `GET`/`POST .../zoom/meetings`, `POST .../zoom/meetings/{id}/invites|cancel|sync-artifacts` (System Admin, reason, audited), public `POST /integrations/zoom/webhook` (HMAC-signed) and `GET /integrations/zoom/oauth/callback` (single-use state). Meetings link to Connect and the entity; recordings and transcripts sync as artifacts; the automatic zoom_sync worker processes the queue. Connection test and OAuth connect work configured-but-off before activation; separate client_secret/webhook_secret_token fields with partial rotation merging over the sealed envelope; full configuration delete from Settings with no resurrection; actual attendance syncs from past-meeting participants and signed participant webhooks; all outbound calls through pinnedFetch to Zoom hosts only. Migrations renumbered 99986/9986/9987 for lexicographic order after their dependencies.
+    - 0.15.99988 (2026-12-18, migration 99988, mirror `db/sql/99988_external_integrations_zoom.sql`; renumbered from 9987 on 2026-12-21 after #1399 took 9987, originally renumbered from 12310 so it sorts after the external-integrations, Connect, job-registry and data-reset objects it binds in lexicographic migration order): the Zoom connector on the external-integrations framework. Additive, off by default, admin-activated. `POST /settings/integrations/external/zoom/test|oauth/start|queue/process`, `GET`/`POST .../zoom/meetings`, `POST .../zoom/meetings/{id}/invites|cancel|sync-artifacts` (System Admin, reason, audited), public `POST /integrations/zoom/webhook` (HMAC-signed) and `GET /integrations/zoom/oauth/callback` (single-use state). Meetings link to Connect and the entity; recordings and transcripts sync as artifacts; the automatic zoom_sync worker processes the queue. Connection test and OAuth connect work configured-but-off before activation; separate client_secret/webhook_secret_token fields with partial rotation merging over the sealed envelope; full configuration delete from Settings with no resurrection; actual attendance syncs from past-meeting participants and signed participant webhooks; all outbound calls through pinnedFetch to Zoom hosts only. Migrations renumbered 99986/9986/99988 for lexicographic order after their dependencies.
     - 0.15.99986 (2026-12-17): Microsoft Teams Graph completion (migration 99986, mirror db/sql/99986_teams_graph_complete.sql). Additive, off by default, admin-activated. Config gains graph_enabled, tenant_id, client_id, organizer_upn, team_id, channel_id, cloud (global/us_gov/china), timezone and the auto-create/sync/post/record/lobby switches; the secret envelope gains client_secret (encrypted, never returned). OAuth client-credentials; POST /settings/integrations/external/teams/test-connection (recorded), POST .../teams/dispatch, GET .../teams/meetings/{id}, POST .../teams/meetings/{id}/create|update|cancel|sync (idempotent link, invitees from participants, recording/transcript/attendance sync). Decision and meeting triggers queue Teams events and write the general integration outbox. Tables teams_meeting_links, teams_connection_tests; guarded, RLS definer-only, data-reset KEEP.
     - 0.15.1078 (2026-12-01): the Create-plan door gains its third source (migration 1078, mirror `db/sql/1078_plan_open_trip.sql`): a site with an open field trip is listed in `GET /daily-plans/needs-action` with why `open_trip`; the plan row also opens access-permit / exploratory-visit Site Requests drafts prefilled. Presentation only.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
@@ -4347,7 +4347,7 @@ paths:
       operationId: testZoomConnection
       summary: Test the Zoom connection now (reason, audited)
       description: |
-        0.15.9987. System Admin. Works configured-but-off before activation (no 403 while off; a missing credential is a 422 naming what to save first) and after activation; the result carries `enabled`. `reason` 3 to 1000 characters.
+        0.15.99988. System Admin. Works configured-but-off before activation (no 403 while off; a missing credential is a 422 naming what to save first) and after activation; the result carries `enabled`. `reason` 3 to 1000 characters.
       requestBody:
         required: true
         content:
@@ -4377,7 +4377,7 @@ paths:
       operationId: startZoomOauth
       summary: Start Zoom user OAuth (reason, audited)
       description: |
-        0.15.9987. System Admin. Works configured-but-off before activation. Answers the Zoom authorize URL; the state is hashed, single-use and expiring. `redirect_uri` is an https URL; `reason` 3 to 1000 characters.
+        0.15.99988. System Admin. Works configured-but-off before activation. Answers the Zoom authorize URL; the state is hashed, single-use and expiring. `redirect_uri` is an https URL; `reason` 3 to 1000 characters.
       requestBody:
         required: true
         content:
@@ -4412,7 +4412,7 @@ paths:
       operationId: listZoomMeetings
       summary: The Zoom meetings, queue and events
       description: |
-        0.15.9987. System Admin. `Cache-Control: no-store`.
+        0.15.99988. System Admin. `Cache-Control: no-store`.
       responses:
         '200':
           description: The meetings, queue and events.
@@ -4426,7 +4426,7 @@ paths:
       operationId: createZoomMeeting
       summary: Create a Zoom meeting and register its invites (reason, audited)
       description: |
-        0.15.9987. System Admin. `topic`, `starts_at`, optional agenda, duration, Connect meeting or entity link and invites; `reason` 3 to 1000 characters.
+        0.15.99988. System Admin. `topic`, `starts_at`, optional agenda, duration, Connect meeting or entity link and invites; `reason` 3 to 1000 characters.
       requestBody:
         required: true
         content:
@@ -4525,7 +4525,7 @@ paths:
       operationId: addZoomMeetingInvites
       summary: Add invites to a Zoom meeting (reason, audited)
       description: |
-        0.15.9987. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+        0.15.99988. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -4582,7 +4582,7 @@ paths:
       operationId: cancelZoomMeeting
       summary: Cancel a Zoom meeting (reason, audited)
       description: |
-        0.15.9987. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+        0.15.99988. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -4615,7 +4615,7 @@ paths:
       operationId: syncZoomMeetingArtifacts
       summary: Sync recordings and transcript of a Zoom meeting (reason, audited)
       description: |
-        0.15.9987. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+        0.15.99988. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -4648,7 +4648,7 @@ paths:
       operationId: syncZoomMeetingAttendance
       summary: Sync actual attendance of a Zoom meeting (reason, audited)
       description: |
-        0.15.9987. System Admin. Past-meeting participants from the Zoom API land in
+        0.15.99988. System Admin. Past-meeting participants from the Zoom API land in
         zoom_attendance linked to the meeting; signed participant webhooks record attendance
         too. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
       parameters:
@@ -4683,7 +4683,7 @@ paths:
       operationId: processZoomQueue
       summary: Process the Zoom trigger queue now (reason, audited)
       description: |
-        0.15.9987. System Admin. The automatic zoom_sync worker is the normal path; this is the manual override. `reason` 3 to 1000 characters.
+        0.15.99988. System Admin. The automatic zoom_sync worker is the normal path; this is the manual override. `reason` 3 to 1000 characters.
       requestBody:
         required: true
         content:
@@ -4713,7 +4713,7 @@ paths:
       operationId: zoomWebhook
       summary: Inbound Zoom webhook (public, HMAC-signed)
       description: |
-        0.15.9987. Public. `x-zm-signature` is the HMAC of the raw body with the configured webhook secret token and `x-zm-request-timestamp` must be fresh (401 otherwise, or while Zoom is off); the endpoint URL validation event answers the plain and encrypted tokens.
+        0.15.99988. Public. `x-zm-signature` is the HMAC of the raw body with the configured webhook secret token and `x-zm-request-timestamp` must be fresh (401 otherwise, or while Zoom is off); the endpoint URL validation event answers the plain and encrypted tokens.
       security: []
       parameters:
       - {name: x-zm-signature, in: header, required: false, schema: {type: string}}
@@ -4739,7 +4739,7 @@ paths:
       operationId: zoomOauthCallback
       summary: Zoom OAuth callback (public, single-use state)
       description: |
-        0.15.9987. Public. `code`, `state` and `redirect_uri` are required; the state is consumed once, the code exchanged and the token stored encrypted, never returned.
+        0.15.99988. Public. `code`, `state` and `redirect_uri` are required; the state is consumed once, the code exchanged and the token stored encrypted, never returned.
       security: []
       parameters:
       - {name: code, in: query, required: true, schema: {type: string}}

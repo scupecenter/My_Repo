@@ -1,6 +1,6 @@
--- 9987_external_integrations_zoom: Zoom as an external integration kind (off by default).
--- Mirror: db/sql/9987_external_integrations_zoom.sql (kept identical to
--- prisma/migrations/9987_external_integrations_zoom/migration.sql).
+-- 99988_external_integrations_zoom: Zoom as an external integration kind (off by default).
+-- Mirror: db/sql/99988_external_integrations_zoom.sql (kept identical to
+-- prisma/migrations/99988_external_integrations_zoom/migration.sql).
 --
 -- WHAT THIS CHANGES. Zoom joins the external integrations (migration 4296) as kind 'zoom', on the
 -- same framework as Teams (9619): nothing works until a System Admin enters the data in
@@ -235,7 +235,7 @@ CREATE TABLE IF NOT EXISTS public.zoom_oauth_states (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Explicit (static) RLS enable+force for every Zoom table: 9987 sorts after the 9979
+-- Explicit (static) RLS enable+force for every Zoom table: 99988 sorts after the 9979
 -- blanket force, so these tables cannot rely on it; the dynamic loop below repeats it
 -- idempotently, and the static RLS-coverage gate reads these statements.
 ALTER TABLE public.zoom_meetings ENABLE ROW LEVEL SECURITY;
@@ -864,5 +864,5 @@ VALUES ('external_integrations_zoom_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'external_integrations_zoom',
           'tables', jsonb_build_array('zoom_meetings', 'zoom_invites', 'zoom_artifacts', 'zoom_attendance',
             'zoom_events', 'zoom_sync_queue', 'zoom_decision_links', 'zoom_oauth_tokens', 'zoom_oauth_states')),
-        'External integration kind zoom (migration 9987).');
+        'External integration kind zoom (migration 99988).');
 

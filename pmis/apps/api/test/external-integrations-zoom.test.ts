@@ -24,7 +24,7 @@ vi.mock('../src/integrations/outbound.service', async (importOriginal) => {
 
 
 /**
- * Zoom (migration 9987): off by default, admin-activated, encrypted secret, OAuth token,
+ * Zoom (migration 99988): off by default, admin-activated, encrypted secret, OAuth token,
  * connection test, meeting + invites through the API, recording/transcript sync, signed
  * webhook with dedup, queue processing. The Zoom provider is stubbed in-process; no real keys.
  */
@@ -112,7 +112,7 @@ function zoomWebhook(payload: Record<string, unknown>, opts: { sign?: boolean; t
   return req.send(raw);
 }
 
-describe('zoom integration (9987)', () => {
+describe('zoom integration (99988)', () => {
   it('test before activation, partial rotation, delete with no resurrection; off refuses create/webhook', async () => {
     const { api } = await adminApi(app, db);
     // Unconfigured: the test names what to save first (422, not 403); create refuses while off.
