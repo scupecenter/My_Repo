@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
+import { applySecurityHeaders, DEFAULT_HTTP_SECURITY, type HttpSecuritySettings } from '../security/http-security';
 
 const SAFE = /^[A-Za-z0-9._-]{8,64}$/;
 
@@ -12,11 +13,16 @@ export function requestIdMiddleware(req: Request & { id?: string }, res: Respons
   next();
 }
 
-/** Plain security headers for a JSON API behind nginx. */
-export function securityHeaders(_req: Request, res: Response, next: NextFunction): void {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('X-Frame-Options', 'DENY');
-  next();
+/** Plain security headers for a JSON API behind nginx, plus SEC27-05 Permissions-Policy and COOP/COEP/CORP from the settings. */
+export function makeSecurityHeaders(settings: HttpSecuritySettings = DEFAULT_HTTP_SECURITY) {
+  return (_req: Request, res: Response, next: NextFunction): void => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Frame-Options', 'DENY');
+    applySecurityHeaders(res, settings);
+    next();
+  };
 }
+
+export const securityHeaders = makeSecurityHeaders();
