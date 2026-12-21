@@ -15108,6 +15108,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/automation-flows/event-bus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Automation event bus health and dead letters (0.15.4298) */
+        get: operations["getAutomationEventBus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/event-bus/{seq}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replay one dead automation event (0.15.4298) */
+        post: operations["replayAutomationEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/automation-flows/{id}/preview": {
         parameters: {
             query?: never;
@@ -55668,6 +55702,41 @@ export interface components {
             id: string;
             version: number;
         };
+        AutomationEventBus: {
+            ordering: string;
+            enabled: boolean;
+            outbox: boolean;
+            counts: {
+                pending: number;
+                done: number;
+                dead: number;
+            };
+            blocked: number;
+            /** Format: date-time */
+            oldest_pending_at: string | null;
+            dead_letters: {
+                /** Format: int64 */
+                seq: number;
+                source: string;
+                event: string;
+                subject_key: string;
+                attempts: number;
+                last_error: string | null;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                processed_at: string | null;
+            }[];
+        };
+        AutomationEventReplay: {
+            /** @enum {string} */
+            status: "replayed" | "not_dead" | "not_found" | "off";
+            /** Format: int64 */
+            seq: number;
+            source?: string;
+            event?: string;
+            current_status?: string;
+        };
         AutomationFlowsResponse: {
             rules: components["schemas"]["AutomationFlow"][];
             /** @description The alert rules of the two kinds the triggers reuse, read through. */
@@ -55678,6 +55747,7 @@ export interface components {
             };
             orchestration: components["schemas"]["OrchestrationSettings"];
             governance: components["schemas"]["GovernanceAutomationSettings"];
+            event_bus: components["schemas"]["AutomationEventBus"];
             catalogue: {
                 triggers: {
                     kind: string;
@@ -99403,6 +99473,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GovernanceAutomationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAutomationEventBus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The event bus state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationEventBus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    replayAutomationEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: int64 */
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description The replay outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationEventReplay"];
                 };
             };
             401: components["responses"]["Unauthorized"];

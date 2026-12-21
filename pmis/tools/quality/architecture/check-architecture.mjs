@@ -23,6 +23,7 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { validateModuleBoundaries } from './module-boundaries.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../../..');
@@ -158,6 +159,46 @@ for (const f of [...apiFiles, ...webFiles]) {
     const spec = m[1] || m[2];
     if (spec.includes('generated/prisma') || spec.endsWith('/schema') || spec === './schema') continue;
     if (!resolves(f, spec)) failures.push(`unresolved import: ${rel(f)} -> ${spec}`);
+  }
+}
+
+// 12/13: declared module boundaries, one engine owner per concern, cycle
+// ratchet (module-boundaries.mjs). 15: Prisma model <-> table mapping is
+// exact (one @@map per model, no duplicated table). 16: no direct write
+// to the settings table from api/src (one registry/read/write door).
+{
+  const modules = readdirSync(apiSrc).filter((n) => statSync(join(apiSrc, n)).isDirectory() && n !== 'generated');
+  const edges = new Map(modules.map((m) => [m, new Set()]));
+  for (const f of apiFiles) {
+    const r = rel(f);
+    const dir = r.split('/')[4] || '';
+    if (!edges.has(dir)) continue;
+    for (const m of read(f).matchAll(/from\s+['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]/g)) {
+      const spec = m[1] || m[2];
+      const target = resolve(dirname(f), spec);
+      const tRel = relative(apiSrc, target).split('\\').join('/');
+      const tDir = tRel.split('/')[0];
+      if (tDir && tDir !== dir && edges.has(tDir)) edges.get(dir).add(tDir);
+    }
+    if (/\b(INSERT INTO|UPDATE|DELETE FROM)\s+(public\.)?settings\b/.test(read(f))) {
+      failures.push(`direct settings table write: ${r}; use admin_save_setting (one write door, item 16)`);
+    }
+  }
+  const bounds = validateModuleBoundaries(modules, edges, baseline.moduleCycleCeilings);
+  failures.push(...bounds.failures);
+  warnings.push(...bounds.warnings);
+  const modelBlocks = [...schemaPrisma.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)];
+  const mappedTables = [];
+  for (const [, name, body] of modelBlocks) {
+    const maps = [...body.matchAll(/@@map\("([^"]+)"\)/g)];
+    if (maps.length !== 1) failures.push(`prisma model ${name} has ${maps.length} @@map (exactly one table, item 15)`);
+    else mappedTables.push(maps[0][1]);
+  }
+  for (const table of mappedTables) {
+    if (mappedTables.indexOf(table) !== mappedTables.lastIndexOf(table)) {
+      failures.push(`prisma @@map table duplicated: ${table} (one source per table, item 15)`);
+      break;
+    }
   }
 }
 

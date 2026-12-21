@@ -307,5 +307,10 @@
     "pmis/apps/api/src/pmo-wbs21/wbs21.service.ts",
     "pmis/apps/api/src/pmo/pmo-stage-gates.service.ts",
     "pmis/apps/api/src/pmo14/pmo14.service.ts"
-  ]
+  ],
+  "moduleCycleCeilings": {
+    "maxSccCount": 2,
+    "maxSccSize": 40,
+    "note": "Recorded 2026-12-21 (item 12): measured SCCs 2, largest 38 on the 2026-12-19 trees; ceiling 40 at 130 modules on main 84bf2fb7. Shrink-only; never raise for new code."
+  }
 }

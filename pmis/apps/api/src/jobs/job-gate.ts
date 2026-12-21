@@ -23,11 +23,12 @@ export const JOB_REGISTRY_CODES = [
   'document_ocr', 'import_batch_resume', 'export_schedules', 'weather_refresh', 'data_reset_cooloff', 'ai_retention', 'pmo_ticks', 'ai_ask_memory', 'pmo_report_schedules',
   'task_due', 'ext_sync', 'jira_sync', 'approval_escalation',
   'ai_semantic_ingest_documents', 'ai_semantic_ingest_messages', 'ai_semantic_ingest_mail', 'ai_semantic_ingest_calendar', 'ai_semantic_ingest_dashboards', 'ai_semantic_tombstones', 'ai_visual_retention', 'steering_committee',
+  'automation_event_bus',
 ] as const;
 export type JobRegistryCode = (typeof JOB_REGISTRY_CODES)[number];
 
 /** Codes seeded OFF in job_registry: the seed is an activation lock, so the gate fails closed for them. */
-const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set(['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation']);
+const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set(['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation', 'automation_event_bus']);
 
 /**
  * True when the registry allows this loop. Seeded-ON codes fail open (a missing row or a read error never stops a
@@ -59,8 +60,16 @@ export function singleOperationKey(code: JobRegistryCode): number {
  * connections/transactions (the lock transaction is not ambient). If the lock cannot be asked,
  * the pass is skipped rather than run unlocked. Returns true only when the pass ran.
  */
-export async function gated(db: DbService, code: JobRegistryCode, pass: () => Promise<unknown>): Promise<boolean> {
-  if (!(await jobEnabled(db, code))) return false;
+export async function gated(
+  db: DbService,
+  code: JobRegistryCode,
+  pass: () => Promise<unknown>,
+  enabledCheck: (code: JobRegistryCode) => Promise<boolean> = (c) => jobEnabled(db, c),
+): Promise<boolean> {
+  // The caller may supply its signed-context check (JobsService asks
+  // job_enabled inside a signed job context, migration 9506); the default
+  // asks on the plain client. Either way the registry switch decides first.
+  if (!(await enabledCheck(code))) return false;
   let ran = false;
   try {
     await db.client.$transaction(async (tx) => {

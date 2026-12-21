@@ -21031,6 +21031,39 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /settings/automation-flows/event-bus:
+    get:
+      tags: [settings]
+      operationId: getAutomationEventBus
+      summary: Automation event bus health and dead letters (0.15.4298)
+      description: |
+        0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only). Writes nothing.
+      x-db-path: automation_event_bus_json
+      responses:
+        '200': {description: The event bus state., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationEventBus'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-flows/event-bus/{seq}/replay:
+    post:
+      tags: [settings]
+      operationId: replayAutomationEvent
+      summary: Replay one dead automation event (0.15.4298)
+      description: |
+        0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off.
+      x-db-path: admin_automation_event_replay
+      parameters:
+        - { name: seq, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: The replay outcome., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationEventReplay'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
   /settings/automation-flows/{id}/preview:
     get:
       tags: [settings]
@@ -74922,9 +74955,48 @@ components:
       properties:
         id: { type: string, format: uuid }
         version: { type: integer }
+    AutomationEventBus:
+      type: object
+      required: [ordering, enabled, outbox, counts, blocked, oldest_pending_at, dead_letters]
+      properties:
+        ordering: { type: string }
+        enabled: { type: boolean }
+        outbox: { type: boolean }
+        counts:
+          type: object
+          required: [pending, done, dead]
+          properties:
+            pending: { type: integer }
+            done: { type: integer }
+            dead: { type: integer }
+        blocked: { type: integer }
+        oldest_pending_at: { type: [string, 'null'], format: date-time }
+        dead_letters:
+          type: array
+          items:
+            type: object
+            required: [seq, source, event, subject_key, attempts, last_error, created_at, processed_at]
+            properties:
+              seq: { type: integer, format: int64 }
+              source: { type: string }
+              event: { type: string }
+              subject_key: { type: string }
+              attempts: { type: integer }
+              last_error: { type: [string, 'null'] }
+              created_at: { type: string, format: date-time }
+              processed_at: { type: [string, 'null'], format: date-time }
+    AutomationEventReplay:
+      type: object
+      required: [status, seq]
+      properties:
+        status: { type: string, enum: [replayed, not_dead, not_found, off] }
+        seq: { type: integer, format: int64 }
+        source: { type: string }
+        event: { type: string }
+        current_status: { type: string }
     AutomationFlowsResponse:
       type: object
-      required: [rules, alert_rules, link_triggers, catalogue, orchestration, governance]
+      required: [rules, alert_rules, link_triggers, catalogue, orchestration, governance, event_bus]
       properties:
         rules:
           type: array
@@ -74941,6 +75013,8 @@ components:
           $ref: '#/components/schemas/OrchestrationSettings'
         governance:
           $ref: '#/components/schemas/GovernanceAutomationSettings'
+        event_bus:
+          $ref: '#/components/schemas/AutomationEventBus'
         catalogue:
           type: object
           required: [triggers, pmo_events, record_events, engine_sources, states, record_states, audiences, action_types, registers, date_fields, fields, users, groups, roles, schedules, modules]

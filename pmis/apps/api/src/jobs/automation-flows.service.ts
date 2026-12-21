@@ -79,7 +79,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
   /** GET /settings/automation-flows: the rules, the alert rules of the two reused kinds and the link triggers (read through), plus the form catalogues. */
   async get() {
     await this.requireAdmin();
-    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[]; alert_rules: unknown[]; link_triggers: unknown; orchestration: Record<string, unknown>; governance: Record<string, unknown> } }[]>(Prisma.sql`SELECT automation_flows_json() || jsonb_build_object('governance', governance_automation_settings_json()) AS j`))[0]!.j;
+    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[]; alert_rules: unknown[]; link_triggers: unknown; orchestration: Record<string, unknown>; governance: Record<string, unknown>; event_bus: Record<string, unknown> } }[]>(Prisma.sql`SELECT automation_flows_json() || jsonb_build_object('governance', governance_automation_settings_json(), 'event_bus', automation_event_bus_json(50)) AS j`))[0]!.j;
     const registers = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
       SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active ORDER BY sort_order`);
     const date_fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
@@ -179,6 +179,21 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
     const out = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT admin_set_governance_automation_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text) AS j`);
     return out[0]!.j;
+  }
+
+  /** GET /settings/automation-flows/event-bus: ordered bus health and the dead-letter list (4298). System Admin; reads only. */
+  async eventBus() {
+    await this.requireAdmin();
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_event_bus_json(50) AS j`))[0]!.j;
+  }
+
+  /** POST /settings/automation-flows/event-bus/{seq}/replay: re-queue one dead letter, reason, audited, idempotent (4298). */
+  async replayEvent(seq: string, raw: unknown) {
+    await this.requireAdmin();
+    if (!/^[0-9]{1,18}$/.test(seq)) throw problems.validation([{ path: '/seq', code: 'invalid', message: 'The event sequence.' }]);
+    const b = parse(z.object({ reason }).strict(), raw);
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_automation_event_replay(${seq}::bigint, ${b.reason}::text) AS j`))[0]!.j;
   }
 
   /** GET /settings/automation-flows/governance-preview: candidate counts, writes nothing. */
