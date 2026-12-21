@@ -22,6 +22,7 @@ import {
 } from "./custom-channel";
 import type { FetchLike } from "./channel-registry";
 import { escalationPlan, escalationStepDefaults, type EscalationPlan, type EscalationStepSettings } from "./escalation";
+import { mobileRoute, validateNotificationLifecycleSettings, type NotificationLifecycleSettings } from "./notification-unified-policy.rules";
 import { ALERT_DEDUPE_DEFAULTS, dedupeAlerts, type AlertDedupeSettings, type DedupeAlert } from "./alert-dedupe";
 import {
   PLC_NOTIFICATION_DEFAULTS, PLC_NOTIFICATION_EVENTS, plcEscalationDue, plcMaskNotificationValue, plcNotificationPlan,
@@ -337,6 +338,20 @@ export class NotificationCenterService {
   /** Sensitive PLC values are masked in every notification surface (PLC-130). */
   plcMaskValue(value: string, sensitive: boolean): string {
     return plcMaskNotificationValue(value, sensitive);
+  }
+
+  /** The one archive/delete lifecycle + mobile policy (setting notification.lifecycle).
+   * Absent row: the declared defaults; an invalid stored value is refused, never guessed. */
+  async lifecycleSettings(): Promise<NotificationLifecycleSettings> {
+    const rows = await this.db.tx.$queryRaw<{ cfg: unknown }[]>(
+      Prisma.sql`SELECT coalesce((SELECT value FROM settings WHERE key = 'notification.lifecycle'), '{}'::jsonb) AS cfg`,
+    );
+    return validateNotificationLifecycleSettings(rows[0]?.cfg ?? {});
+  }
+
+  /** The one mobile route decision, governed by the lifecycle settings. */
+  async mobileRouteDecision(input: { mandatory?: boolean; inQuietHours?: boolean; deviceRegistered?: boolean; personalOptOut?: boolean }) {
+    return mobileRoute({ settings: await this.lifecycleSettings(), ...input });
   }
 
   /** Extra channels the policy matrix learned with this work (off by default until the admin switches one on). */
