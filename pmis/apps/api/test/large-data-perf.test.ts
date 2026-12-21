@@ -11,11 +11,12 @@ import type { Actor } from './wf-helpers';
  * Large-data measurement (docs/ops/perf-budgets.md): thousands of projects and
  * sites, median-of-runs timings for the read screens people open all day.
  *
- * Opt-in only (seeding takes minutes): LARGE_DATA_PERF=1. It is warn-first by
- * design: correctness (row counts, HTTP 200) is asserted, timings are
- * reported (console + optional LARGE_DATA_OUT JSON) and never fail the suite
- * until a baseline is established and budgets are enforced by a reviewed
- * change. Run it against a throwaway test database only, never production.
+ * Opt-in only (seeding takes minutes): LARGE_DATA_PERF=1. Correctness (row
+ * counts, HTTP 200) is asserted and, since architecture item 20, the median
+ * timings FAIL the suite over the blocking budgets in
+ * tools/perf/perf-budgets.json (largeData.budgetsMs, scaled linearly past
+ * 5000 sites / 2000 projects). LARGE_DATA_ENFORCE=0 makes one run
+ * report-only for diagnosis. Run against a throwaway test database only.
  *
  * Knobs: LARGE_DATA_SITES (5000), LARGE_DATA_PROJECTS (2000),
  * LARGE_DATA_RUNS (3, median), LARGE_DATA_OUT (JSON report path).
@@ -95,6 +96,18 @@ describe.skipIf(!ON)('large data: thousands of projects and sites (report-only t
         JSON.stringify({ sites: SITES, projects: PROJECTS, runs: RUNS, report }, null, 2),
       );
     }
-    // No timing assertion: warn-first until a baseline is established.
+    // Blocking budgets (item 20): proven at thousands, not only 1000 sites.
+    const budgets = JSON.parse(
+      readFileSync(join(__dirname, '../../../tools/perf/perf-budgets.json'), 'utf8'),
+    ).largeData as { sites: number; projects: number; budgetsMs: Record<string, number> };
+    const scale = Math.max(1, SITES / budgets.sites, PROJECTS / budgets.projects);
+    if (process.env.LARGE_DATA_ENFORCE !== '0') {
+      for (const r of report) {
+        const budget = budgets.budgetsMs[r.path];
+        if (budget !== undefined) {
+          expect(r.medianMs, `${r.path} median ${r.medianMs}ms over budget ${Math.round(budget * scale)}ms at ${SITES} sites/${PROJECTS} projects`).toBeLessThanOrEqual(Math.round(budget * scale));
+        }
+      }
+    }
   }, 900_000);
 });
