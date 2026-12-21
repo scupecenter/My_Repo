@@ -4165,6 +4165,7 @@
     "idle_enabled": "Alert the lead about idle tasks",
     "idle_days": "Working days",
     "range": "Allowed: {{min}} to {{max}}",
+    "removable_hint": "0 removes this limit entirely.",
     "title": "Alert rules",
     "hint": "The severity of each rule, the lowest severity mailed to the System Admins, and the internal networks that soften a new-address alert by one level.",
     "mandatory": "Log retention reduced and a broken log chain are always critical.",
