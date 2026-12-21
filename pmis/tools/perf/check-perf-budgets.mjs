@@ -129,6 +129,52 @@ export function evaluateBundle(config, bundle, today = new Date()) {
   return { baselineGzipBytes: baseline, regressionPct, violations };
 }
 
+/**
+ * Large-data budgets (item 20): thousands of sites/projects, median timings
+ * from apps/api/test/large-data-perf.test.ts. Blocking by design
+ * (largeData.mode "enforce"): unlike the web budgets these numbers are
+ * explicit ceilings, so no baseline wait applies. A documented exemption
+ * (metric = path) suppresses exactly that path. Budgets scale linearly when
+ * the run seeded more than the configured counts.
+ */
+export function evaluateLargeData(config, report, today = new Date()) {
+  const ld = config.largeData ?? {};
+  const budgets = ld.budgetsMs ?? {};
+  const scale = Math.max(1, (report?.sites ?? 0) / (ld.sites || 5000), (report?.projects ?? 0) / (ld.projects || 2000));
+  const rows = [];
+  const violations = [];
+  for (const r of report?.report ?? []) {
+    const budget = typeof budgets[r.path] === 'number' ? Math.round(budgets[r.path] * scale) : null;
+    const row = { path: r.path, medianMs: r.medianMs, budgetMs: budget, over: budget !== null && r.medianMs > budget };
+    rows.push(row);
+    if (row.over) {
+      const ex = activeExemption(config, r.path, undefined, undefined, today);
+      violations.push({ metric: r.path, path: r.path, value: r.medianMs, budget, exempted: ex !== null, exemption: ex });
+    }
+  }
+  return { mode: ld.mode === 'enforce' ? 'enforce' : 'warn', scale, rows, violations };
+}
+
+/**
+ * Classify measured statements (slow-query-report.sql / pg_stat_statements):
+ * an index candidate is slow per call; an N+1 candidate is fast per call but
+ * called so often it owns a real share of total time. No index is ever
+ * created from this alone: docs/ops/perf-budgets.md acceptance still applies.
+ */
+export function evaluateSlowQueries(config, statements) {
+  const idx = config.slowQuery?.candidateThresholds ?? {};
+  const n1 = config.slowQuery?.nPlusOneThresholds ?? {};
+  const out = [];
+  for (const s of statements ?? []) {
+    if (s.calls >= (n1.minCalls ?? 1000) && s.meanMs <= (n1.maxMeanExecMs ?? 5) && s.totalSharePct >= (n1.minTotalExecSharePct ?? 1)) {
+      out.push({ ...s, kind: 'n_plus_one', action: 'batch or join at the caller; do not add an index' });
+    } else if (s.calls >= (idx.minCalls ?? 100) && s.meanMs >= (idx.minMeanExecMs ?? 50) && s.totalSharePct >= (idx.minTotalExecSharePct ?? 1)) {
+      out.push({ ...s, kind: 'index_candidate', action: 'EXPLAIN (ANALYZE, BUFFERS) before/after plus write-cost measurement, per docs/ops/perf-budgets.md' });
+    }
+  }
+  return out;
+}
+
 const kb = (n) => `${(n / 1024).toFixed(1)} KiB`;
 
 export function renderReport(config, bundle, bundleEval, vitalsRows) {
@@ -198,13 +244,22 @@ export function main() {
   else if (vitalsPath) console.log(`::warning::vitals file not found: ${vitalsPath} (skipped)`);
   const vitalsRows = evaluateVitals(config, runs);
 
+  const largeDataPath = arg('--large-data', null);
+  let largeDataEval = null;
+  if (largeDataPath && existsSync(largeDataPath)) {
+    largeDataEval = evaluateLargeData(config, JSON.parse(readFileSync(largeDataPath, 'utf8')));
+    for (const row of largeDataEval.rows) {
+      console.log(`[large-data] ${row.path} median ${row.medianMs} ms (budget ${row.budgetMs ?? 'none'} ms)${row.over ? ' OVER BUDGET' : ''}`);
+    }
+  } else if (largeDataPath) console.log(`::warning::large-data report not found: ${largeDataPath} (skipped)`);
+
   const report = renderReport(config, bundle, bundleEval, vitalsRows);
   console.log(report);
   const out = arg('--out', null);
   if (out) writeFileSync(out, report);
   const jsonOut = arg('--json-out', null);
   if (jsonOut) {
-    writeFileSync(jsonOut, JSON.stringify({ mode: effectiveMode(config), bundle, bundleEval, vitalsRows }, null, 2));
+    writeFileSync(jsonOut, JSON.stringify({ mode: effectiveMode(config), bundle, bundleEval, vitalsRows, largeDataEval }, null, 2));
   }
 
   const open = [
@@ -213,6 +268,14 @@ export function main() {
   ];
   for (const v of open) {
     console.log(`::warning::perf budget over: ${v.metric} = ${v.value} (budget ${v.budget})`);
+  }
+  const largeOpen = (largeDataEval?.violations ?? []).filter((v) => !v.exempted);
+  for (const v of largeOpen) {
+    console.log(`::warning::large-data budget over: ${v.path} median ${v.value} ms (budget ${v.budget} ms)`);
+  }
+  if (largeOpen.length > 0 && largeDataEval.mode === 'enforce') {
+    console.error(`large-data budgets enforced and ${largeOpen.length} path(s) are over budget at thousands of sites/projects`);
+    process.exit(1);
   }
   if (open.length > 0 && effectiveMode(config) === 'enforce') {
     console.error(`perf budgets enforced and ${open.length} violation(s) are not exempted`);
