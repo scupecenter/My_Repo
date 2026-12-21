@@ -46,6 +46,7 @@ function WorkloadTable({ region, lead }: { region: string; lead: boolean }) {
     <>
       {!items.length && !no_holder.open ? <EmptyState testid="workload-empty" title={t('workload.empty')} /> : (
         <table className="card w-full text-sm" data-testid="workload-table">
+          <caption className="sr-only">{t('workload.title')}</caption>
           <thead><tr className="text-start text-mute"><th className="p-2 text-start font-semibold">{t('workload.person')}</th><th className="text-start font-semibold">{t('workload.team')}</th><th className="text-start font-semibold">{t('workload.open')}</th><th className="text-start font-semibold">{t('workload.late')}</th><th className="text-start font-semibold">{t('workload.by_level')}</th><th /></tr></thead>
           <tbody>
             {items.map((r) => (
@@ -86,6 +87,7 @@ function TimeReport({ region }: { region: string }) {
       </div>
       {q.isLoading ? <LoadingSkeleton rows={3} testid="time-loading" /> : q.isError || !q.data ? <ErrorState onRetry={() => void q.refetch()} testid="time-error" /> : !q.data.items.length ? <EmptyState testid="time-empty" title={t('tis.report_empty')} /> : (
         <table className="card w-full text-sm" data-testid="time-table">
+          <caption className="sr-only">{t('tis.report_title')}</caption>
           <thead><tr><th className="p-2 text-start font-semibold text-mute">{group === 'holder' ? t('workload.person') : t('workload.team')}</th>{(['entry', 'approve'] as const).map((k) => <th key={k} className="text-start font-semibold text-mute">{t(`level.${k}`)} · {t('tis.average')}</th>)}<th className="text-start font-semibold text-mute">{t('tis.visits')}</th></tr></thead>
           <tbody>
             {q.data.items.map((r, i) => {
@@ -127,6 +129,7 @@ function StateDurations({ region }: { region: string }) {
       <p className="mb-2 text-xs text-mute">{t('sd.note')}</p>
       {q.isLoading ? <LoadingSkeleton rows={3} testid="sd-loading" /> : q.isError || !q.data ? <ErrorState onRetry={() => void q.refetch()} testid="sd-error" /> : !q.data.items.length ? <EmptyState testid="sd-empty" title={t('sd.empty')} /> : (
         <table className="card w-full text-sm" data-testid="sd-table">
+          <caption className="sr-only">{t('sd.title')}</caption>
           <thead><tr>{['group', 'state', 'region', 'count', 'median', 'p85'].map((c) => <th key={c} className="p-2 text-start font-semibold text-mute">{t(`sd.col_${c}`)}</th>)}</tr></thead>
           <tbody>
             {q.data.items.map((r, i) => (

@@ -9,6 +9,7 @@
  * computation before a store, so a drift here fails loudly instead of writing rows the read door cannot find.
  */
 import { createHash } from 'node:crypto';
+import { isIP } from 'node:net';
 import { isBlockedAddress, requestPinnedUrlBody, resolvePublicUrl } from '../integrations/outbound.service';
 import { BAD_HOST, extractUrls, hostOf, normalizeUrl } from './link-url';
 
@@ -37,6 +38,9 @@ export function refusedReason(url: string, allowedSchemes: string[], ownHosts: s
 
 /** Is a numeric v4/v6 address public? Used after DNS resolution (hostnames are re-checked as addresses). */
 export function isPrivateAddress(addr: string): boolean {
+  // One central rule (Strix 2026-12-18): the outbound guard's isBlockedAddress covers
+  // NAT64, 6to4, v4-mapped in hex form, benchmarking/documentation ranges and fails
+  // closed on unparseable text; the local list it replaces covered only part of that.
   return isBlockedAddress(addr.trim().replace(/^\[|\]$/g, ''));
 }
 
@@ -174,7 +178,10 @@ function parsePreview(html: string, opts: FetcherOptions): FetchOutcome {
   const description = OG(html, 'description') ?? /<meta[^>]+name=["']description["'][^>]*>/i.exec(html)?.[0]?.match(/content=["']([^"']*)["']/i)?.[1]?.trim();
   if (description) out.description = description.slice(0, 500);
   const image = OG(html, 'image');
-  if (image && /^https?:\/\//i.test(image) && !refusedReason(image, opts.allowedSchemes, opts.ownHosts)) out.image_url = image.slice(0, 1000);
+  // The image is loaded by the browser, never fetched here: only an IP-literal host is
+  // judged as an address (isPrivateAddress fails closed on a hostname, by design).
+  const imageHost = image ? hostOf(image) : '';
+  if (image && /^https?:\/\//i.test(image) && !refusedReason(image, opts.allowedSchemes, opts.ownHosts) && !(isIP(imageHost) && isPrivateAddress(imageHost))) out.image_url = image.slice(0, 1000);
   const site = OG(html, 'site_name');
   if (site) out.site_name = site.slice(0, 120);
   return out;

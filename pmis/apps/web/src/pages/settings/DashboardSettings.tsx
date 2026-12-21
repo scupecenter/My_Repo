@@ -191,6 +191,7 @@ export function DashboardSettings() {
         </legend>
         <p className="text-xs text-mute">{t("dashSettings.thresholds_note")}</p>
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('dashSettings.title')}</caption>
           <thead>
             <tr className="text-start text-mute">
               <th className="text-start font-semibold">
@@ -224,7 +225,7 @@ export function DashboardSettings() {
                     type="number"
                     aria-label={`${label(k)} ${t("dashSettings.green")}`}
                     className="input w-24"
-                    data-testid={`dsettings-green-${k.code}`}
+                    data-testid={`dsettings-green-${k.code}`} aria-invalid={invalid || undefined} aria-describedby={invalid ? "dsettings-invalid" : undefined}
                     value={
                       Number.isFinite(cur.thresholds[k.code]?.green)
                         ? cur.thresholds[k.code]!.green
@@ -240,7 +241,7 @@ export function DashboardSettings() {
                     type="number"
                     aria-label={`${label(k)} ${t("dashSettings.amber")}`}
                     className="input w-24"
-                    data-testid={`dsettings-amber-${k.code}`}
+                    data-testid={`dsettings-amber-${k.code}`} aria-invalid={invalid || undefined} aria-describedby={invalid ? "dsettings-invalid" : undefined}
                     value={
                       Number.isFinite(cur.thresholds[k.code]?.amber)
                         ? cur.thresholds[k.code]!.amber
@@ -337,6 +338,7 @@ export function DashboardSettings() {
       {invalid && (
         <p
           role="alert"
+          id="dsettings-invalid"
           className="text-sm text-lateInk"
           data-testid="dsettings-invalid"
         >

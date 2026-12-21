@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
+import { ExternalCall } from '../common/decorators';
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -50,6 +51,7 @@ export class AiController {
     return this.svc.clearKey(auth, body);
   }
 
+  @ExternalCall()
   @Post("settings/ai/test")
   @HttpCode(200)
   async test(@Auth() auth: AuthContext, @Body() body: unknown) {
@@ -61,6 +63,7 @@ export class AiController {
     return this.svc.analytics(day);
   }
 
+  @ExternalCall()
   @Post("settings/ai/eval")
   @HttpCode(200)
   async evalRun(@Auth() auth: AuthContext, @Body() body: unknown) {

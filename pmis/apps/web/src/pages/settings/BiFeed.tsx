@@ -63,6 +63,7 @@ export function BiFeed() {
         {cur.enabled && ds.data && ds.data.datasets.length === 0 && <p className="text-sm text-mute" data-testid="bi-datasets-none">{t('bifeed.datasets_none')}</p>}
         {cur.enabled && ds.data && ds.data.datasets.length > 0 && (
           <table className="w-full text-sm" data-testid="bi-datasets-table">
+            <caption className="sr-only">{t('bifeed.datasets')}</caption>
             <thead><tr className="text-start text-xs text-mute"><th className="text-start">{t('bifeed.col_key')}</th><th className="text-start">{t('bifeed.col_title')}</th><th className="text-start">{t('bifeed.col_group')}</th><th className="text-start">{t('bifeed.col_endpoint')}</th></tr></thead>
             <tbody>
               {ds.data.datasets.map((d) => (

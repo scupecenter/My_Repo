@@ -1,7 +1,7 @@
 # Stories: mobile readiness (design now, build later)
 
 Source: owner-answers-2026-11-04.md, "Mobile app". These stories set API and data requirements for v1 so that the later mobile app needs no schema change.
-Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Source: owner-answers-2026-11-04.md, "Mobile app". These stories set API and data requirements for v1 so that the later mobile app needs no schema change.
 

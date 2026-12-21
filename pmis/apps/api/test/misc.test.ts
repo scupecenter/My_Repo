@@ -21,21 +21,25 @@ afterAll(async () => {
 describe('problem+json, request ids, unknown routes', () => {
   it('every other route is 404 not_found as problem+json with an X-Request-Id', async () => {
     const api = await loggedIn(app, await makeUser(db, { assigned: true }));
-    const cases: [Api, 'get' | 'post' | 'put' | 'patch' | 'delete', string][] = [
-      [api, 'get', '/nothing-here'],
-      [api, 'put', '/users'],
-      [api, 'delete', '/users/00000000-0000-4000-8000-000000000000'],
-      [api, 'post', '/settings/no-such-setting/versions'], // no such route (every contract route is served since 0145)
-      [api, 'patch', '/groups/00000000-0000-4000-8000-000000000000'],
-      [api, 'get', '/settings/no-such-setting'], // no such route
-      [new Api(app), 'get', '/settings/no-such-setting'], // unauthenticated: still a plain 404
+    // Unknown paths answer 404 not_found; a known path with a method it
+    // does not serve answers 405 method_not_allowed. Both are problem+json.
+    const cases: [Api, 'get' | 'post' | 'put' | 'patch' | 'delete', string, 404 | 405][] = [
+      [api, 'get', '/nothing-here', 404],
+      [api, 'put', '/users', 405],
+      [api, 'delete', '/users/00000000-0000-4000-8000-000000000000', 405],
+      [api, 'post', '/settings/no-such-setting/versions', 404], // no such route (every contract route is served since 0145)
+      [api, 'patch', '/groups/00000000-0000-4000-8000-000000000000', 405],
+      [api, 'get', '/settings/no-such-setting', 404], // no such route
+      [new Api(app), 'get', '/settings/no-such-setting', 404], // unauthenticated: still a plain 404
     ];
-    for (const [client, method, path] of cases) {
+    for (const [client, method, path, status] of cases) {
       const res = await client.call(method, path, method === 'get' || method === 'delete' ? undefined : {});
-      expect(res.status, `${method} ${path}`).toBe(404);
+      expect(res.status, `${method} ${path}`).toBe(status);
       expect(res.headers['content-type']).toMatch(/application\/problem\+json/);
-      expect(res.body).toMatchObject({ status: 404, code: 'not_found', title: 'Not found' });
-      expect(res.body.type).toMatch(/^https:\/\/pmis\.aljeel\.internal\/problems\/not_found$/);
+      expect(res.body).toMatchObject(status === 404
+        ? { status: 404, code: 'not_found', title: 'Not found' }
+        : { status: 405, code: 'method_not_allowed' });
+      expect(res.body.type).toMatch(new RegExp(`^https://pmis\\.aljeel\\.internal/problems/${status === 404 ? 'not_found' : 'method_not_allowed'}$`));
       expect(res.body.request_id).toBe(res.headers['x-request-id']);
     }
   });
@@ -55,6 +59,17 @@ describe('problem+json, request ids, unknown routes', () => {
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['x-powered-by']).toBeUndefined();
+    expect(res.headers['content-security-policy']).toContain("default-src 'none'");
+  });
+
+  it('the bare root answers problem+json 404 with CSP and no framework fingerprint', async () => {
+    const res = await request(app.getHttpServer()).get('/');
+    expect(res.status).toBe(404);
+    expect(res.headers['content-type']).toMatch(/application\/problem\+json/);
+    expect(res.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(res.headers['x-powered-by']).toBeUndefined();
+    expect(res.body).toMatchObject({ status: 404, code: 'not_found' });
+    expect(JSON.stringify(res.body)).not.toMatch(/express|cannot get/i);
   });
 
   it('unexpected failures answer 500 internal_error with a request id and no internals', async () => {
