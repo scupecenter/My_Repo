@@ -79,6 +79,32 @@ beforeAll(async () => {
   await member(both.user.id, projA);
   await member(both.user.id, projB);
   await member(pmoA.user.id, projA);
+  // 12312: project authority is membership AND the assignment's named projects
+  // (fail closed otherwise), so each actor's assignment is scoped to exactly
+  // the projects they are a member of; the perspective doors then separate A/B.
+  const scopeProjects = async (userId: string, projectIds: string[]) => {
+    const assignments = await db.query('SELECT id FROM user_role_assignments WHERE user_id = $1', [userId]);
+    await db.query('BEGIN');
+    try {
+      for (const row of assignments.rows) {
+        await db.query('UPDATE user_role_assignments SET project_scope_enforced = true WHERE id = $1', [row.id]);
+        for (const projectId of projectIds) {
+          await db.query(
+            'INSERT INTO user_role_assignment_projects (assignment_id, project_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+            [row.id, projectId],
+          );
+        }
+      }
+      await db.query('COMMIT');
+    } catch (e) {
+      await db.query('ROLLBACK');
+      throw e;
+    }
+  };
+  await scopeProjects(aOnly.user.id, [projA]);
+  await scopeProjects(bOnly.user.id, [projB]);
+  await scopeProjects(both.user.id, [projA, projB]);
+  await scopeProjects(pmoA.user.id, [projA]);
 
   rec.procurement = { a: await seedRecord('procurement', siteA, MARK_A, 'pr'), b: await seedRecord('procurement', siteB, MARK_B, 'pr') };
   rec.tools_equipment = { a: await seedRecord('tools_equipment', siteA, MARK_A), b: await seedRecord('tools_equipment', siteB, MARK_B) };
