@@ -60,6 +60,14 @@ describe('pending_decisions_work (4530)', () => {
     return rows;
   };
 
+  // Same read inside a transaction the test already opened around its matrix cell and rows, so a
+  // parallel suite rewriting the shared (task, region, level) cell cannot replace the holders
+  // between setup and assertion; the cell delete locks the row until rollback.
+  const asTx = async (u: string): Promise<{ kind: string; ref: string; door: string }[]> => {
+    await beginAs(db, u);
+    return (await db.query(`SELECT kind, ref, door FROM pending_decisions_work(NULL, 200)`)).rows as { kind: string; ref: string; door: string }[];
+  };
+
   it('a task at review shows for its reviewer only, with the Approvals door; not for an outsider, a region outside the right, or a task at entry', async () => {
     const reg = 3;
     const roleId = await newRole(db);
@@ -69,23 +77,23 @@ describe('pending_decisions_work (4530)', () => {
     await addAssignment(db, reviewer.id, { roleId, regions: [reg], modules: ['sites', 'approvals'], level: 'approve' });
     await addAssignment(db, outsider.id, { roleId, regions: [reg], modules: ['sites', 'approvals'], level: 'approve' });
     await addAssignment(db, wrongRegion.id, { roleId, regions: [reg + 1], modules: ['sites', 'approvals'], level: 'approve' });
+    await db.query('BEGIN');
     await setCell(db, 'A1', reg, 'review', { user: [reviewer.id, wrongRegion.id] });
     const site = await makeSite(db, reg, { prefix: 'PDW' });
     const waiting = await makeTask(db, site, 'A1', 'in_review');
-    const entry = await makeTask(db, site, 'A1', 'entry');
-    const mine = (await as(reviewer.id)).filter((r) => r.kind === 'task_approval');
+    const entry = await makeTask(db, await makeSite(db, reg, { prefix: 'PDE' }), 'A1', 'entry');
+    const mine = (await asTx(reviewer.id)).filter((r) => r.kind === 'task_approval');
     expect(mine.map((r) => r.ref)).toContain(waiting);
     expect(mine.map((r) => r.ref)).not.toContain(entry);
     expect(mine.find((r) => r.ref === waiting)!.door).toBe('/approvals');
     // total is the true count of the kind's actable rows; a healthy read flags nothing unavailable
-    await db.query('BEGIN');
     await beginAs(db, reviewer.id);
     const tot = (await db.query(`SELECT total, unavailable FROM pending_decisions_work(ARRAY['task_approval'], 1)`)).rows as { total: string; unavailable: boolean }[];
-    await db.query('ROLLBACK');
     expect(Number(tot[0]!.total)).toBeGreaterThanOrEqual(1);
     expect(tot.every((r) => r.unavailable === false)).toBe(true);
-    expect((await as(outsider.id)).filter((r) => r.ref === waiting)).toEqual([]);
-    expect((await as(wrongRegion.id)).filter((r) => r.ref === waiting)).toEqual([]);
+    expect((await asTx(outsider.id)).filter((r) => r.ref === waiting)).toEqual([]);
+    expect((await asTx(wrongRegion.id)).filter((r) => r.ref === waiting)).toEqual([]);
+    await db.query('ROLLBACK');
   });
 
   it('a task claimed by another eligible person shows only for the claimant', async () => {
@@ -94,11 +102,13 @@ describe('pending_decisions_work (4530)', () => {
     const a = await makeUser(db, { status: 'active' });
     const b = await makeUser(db, { status: 'active' });
     for (const u of [a, b]) await addAssignment(db, u.id, { roleId, regions: [reg], modules: ['sites', 'approvals'], level: 'approve' });
+    await db.query('BEGIN');
     await setCell(db, 'A1', reg, 'review', { user: [a.id, b.id] });
     const id = await makeTask(db, await makeSite(db, reg, { prefix: 'PDC' }), 'A1', 'in_review');
     await db.query('UPDATE task_instances SET ball_in_court_user_id = $1 WHERE id = $2', [a.id, id]);
-    expect((await as(a.id)).map((r) => r.ref)).toContain(id);
-    expect((await as(b.id)).map((r) => r.ref)).not.toContain(id);
+    expect((await asTx(a.id)).map((r) => r.ref)).toContain(id);
+    expect((await asTx(b.id)).map((r) => r.ref)).not.toContain(id);
+    await db.query('ROLLBACK');
   });
 
   it('a register record at review shows for its reviewer with the record door, not at entry, not when it is not the current version', async () => {
@@ -107,6 +117,7 @@ describe('pending_decisions_work (4530)', () => {
     const reviewer = await makeUser(db, { status: 'active' });
     const outsider = await makeUser(db, { status: 'active' });
     for (const u of [reviewer, outsider]) await addAssignment(db, u.id, { roleId, regions: [reg], modules: ['permits_hse'], level: 'approve', grants: [['permits_hse', 'view']] });
+    await db.query('BEGIN');
     await regCell(db, 'permits_hse', reg, 'review', { user: [reviewer.id] });
     const site = await makeSite(db, reg, { prefix: 'PDR' });
     const rec = async (state: string, level: number, current: boolean): Promise<string> => (await db.query(
@@ -115,14 +126,13 @@ describe('pending_decisions_work (4530)', () => {
     const waiting = await rec('in_review', 2, true);
     const entry = await rec('entry', 1, true);
     const old = await rec('in_review', 2, false);
-    const mine = (await as(reviewer.id)).filter((r) => r.kind === 'register_approval');
+    const mine = (await asTx(reviewer.id)).filter((r) => r.kind === 'register_approval');
     expect(mine.map((r) => r.ref)).toContain(waiting);
     expect(mine.map((r) => r.ref)).not.toContain(entry);
     expect(mine.map((r) => r.ref)).not.toContain(old);
     expect(mine.find((r) => r.ref === waiting)!.door).toBe(`/registers/permits_hse/records/${waiting}`);
-    expect((await as(outsider.id)).filter((r) => r.ref === waiting)).toEqual([]);
+    expect((await asTx(outsider.id)).filter((r) => r.ref === waiting)).toEqual([]);
     // the kind filter narrows to register approvals
-    await db.query('BEGIN');
     await beginAs(db, reviewer.id);
     expect((await db.query(`SELECT DISTINCT kind FROM pending_decisions_work(ARRAY['register_approval'], 200)`)).rows).toEqual([{ kind: 'register_approval' }]);
     await db.query('ROLLBACK');
@@ -307,3 +317,4 @@ describe('pending_decisions (4385)', () => {
     await db.query('ROLLBACK');
   });
 });
+
