@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
+import { LogHmacService } from '../auth/log-hmac.service';
 import { PasswordService } from '../auth/password.service';
 import { generateTemporaryPassword, passwordPolicyErrors } from '../auth/password.policy';
 import { SessionService } from '../auth/session.service';
@@ -127,6 +129,7 @@ export class UsersService {
     private readonly mailer: MailService,
     private readonly filters: FilterCatalogService,
     private readonly meService: MeService,
+    private readonly hmac: LogHmacService,
   ) {}
 
   async list(auth: AuthContext, q: Query): Promise<{ items: UserDto[]; page: { limit: number; next_cursor: string | null; total: number } }> {
@@ -369,6 +372,44 @@ export class UsersService {
     this.states.invalidate(id);
     await this.syslog.write('info', 'password_reset_by_admin', { target_user: id }, auth.user.id);
     return { temporary_password: temporary };
+  }
+
+  /**
+   * POST /users/{id}/account-recovery (SEC27-04): the admin channel. Another admin issues a one-time 6-digit
+   * recovery code, shown once here and never stored in clear (only its keyed hash, bound to the user's email,
+   * which is the identifier the person confirms with). The owner is told in-app; completion ends every
+   * session and tells the owner and, by setting, the System Admins. Off when recovery.admin_enabled is 0.
+   */
+  async issueRecoveryCode(auth: AuthContext, id: string, raw: unknown): Promise<{ recovery_code: string; identifier: string; expires_at: Date }> {
+    const body = parse(resetSchema.omit({ temporary_password: true }), raw);
+    await this.access.requireAdmin('users', 'edit');
+    await this.stepUp.require(auth);
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const target = await this.repo.find(id);
+    if (!target) throw problems.notFound();
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const rows = await this.db.tx.$queryRaw<{ e: Date }[]>`
+      SELECT auth_recovery_admin_issue(${id}::uuid, ${this.hmac.codeHash(target.email, code)}::text, ${body.reason}::text) AS e`;
+    await this.db.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
+    await this.syslog.write('info', 'account_recovery_admin_issued', { target_user: id }, auth.user.id);
+    return { recovery_code: code, identifier: target.email, expires_at: rows[0]!.e };
+  }
+
+  /**
+   * POST /users/{id}/unlock (SEC27-04): clears a temporary lock early and a permanent lock, and resets both
+   * failure counters. Another admin only, with a reason and step-up; the owner is told in-app.
+   */
+  async unlockAccount(auth: AuthContext, id: string, raw: unknown): Promise<{ unlocked: boolean; was_temporary: boolean; was_permanent: boolean }> {
+    const body = parse(resetSchema.omit({ temporary_password: true }), raw);
+    await this.access.requireAdmin('users', 'edit');
+    await this.stepUp.require(auth);
+    if (!uuidSchema.safeParse(id).success || !(await this.repo.find(id))) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ j: { unlocked: boolean; was_temporary: boolean; was_permanent: boolean } }[]>`
+      SELECT idm_unlock_account(${id}::uuid, ${body.reason}::text) AS j`;
+    await this.db.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
+    this.states.invalidate(id);
+    await this.syslog.write('info', 'account_unlocked_by_admin', { target_user: id, ...rows[0]!.j }, auth.user.id);
+    return rows[0]!.j;
   }
 
   /**

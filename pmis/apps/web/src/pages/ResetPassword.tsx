@@ -15,6 +15,7 @@ export function ResetPassword() {
   const [token] = useState(() => tokenFromHash(window.location.hash));
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
+  const [factor, setFactor] = useState('');
   const [err, setErr] = useState<'' | 'link' | 'rate' | 'other'>(token ? '' : 'link');
   const [weak, setWeak] = useState<string[]>([]);
   const [done, setDone] = useState(false);
@@ -25,7 +26,7 @@ export function ResetPassword() {
     e.preventDefault();
     if (confirm.isPending || !token || !pw || pw !== pw2) return;
     setErr(''); setWeak([]);
-    confirm.mutate({ token, new_password: pw }, {
+    confirm.mutate({ token, new_password: pw, ...(factor.trim() ? { totp_code: factor.trim() } : {}) }, {
       onSuccess: () => { setPw(''); setPw2(''); setDone(true); },
       onError: (x) => {
         if (x instanceof ApiError && x.status === 422 && x.code === 'weak_password') { setWeak(['policy']); return; }
@@ -57,6 +58,11 @@ export function ResetPassword() {
             </div>
             <PasswordField id="new-password" label={t('reset.new_password')} testid="reset-password" autoComplete="new-password" autoFocus value={pw} onChange={setPw} describedBy="reset-rules" />
             <PasswordField id="confirm-password" label={t('reset.confirm_password')} testid="reset-password2" autoComplete="new-password" value={pw2} onChange={setPw2} />
+            <div>
+              <label className="block text-sm font-semibold" htmlFor="reset-factor">{t('reset.factor')}</label>
+              <input id="reset-factor" data-testid="reset-factor" className="input mt-1 w-full" dir="ltr" autoComplete="one-time-code" value={factor} onChange={(e) => setFactor(e.target.value)} />
+              <p className="text-xs text-faint">{t('reset.factor_hint')}</p>
+            </div>
             <p id="reset-rules" className="text-xs text-faint">{t('reset.rules')}</p>
             {mismatch && <p role="alert" data-testid="reset-mismatch" className="text-lateInk">{t('reset.mismatch')}</p>}
             {weak.length > 0 && <p role="alert" data-testid="reset-weak" className="text-lateInk">{t('reset.weak')}</p>}

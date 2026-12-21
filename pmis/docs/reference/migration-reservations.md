@@ -357,6 +357,7 @@ historical exceptions so the gate can run on any tree.
 | 9799 | rollout_one_plan | #3916 |
 | 9975 | pmo_benefits_rollup_portfolio_scope | #4015 (benefits rollup scoped to its portfolio/goal; acceptance item 9; renumbered from 12239 so it sorts after 9699 in lexicographic order) |
 | 12309 | system_identifier_footer | #4025 |
+| 12310 | account_recovery_lockout | #3682 (SEC27-04) |
 | 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |

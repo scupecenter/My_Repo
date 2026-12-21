@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@/App';
 import { clearRememberedId, readRememberedId, REMEMBER_KEY, writeRememberedId } from '@/lib/rememberId';
 import { DEMO_PASSWORDS } from '@/mocks/db';
-import { lastReset, resetLinks } from '@/mocks/handlers.auth';
+import { lastReset, resetCodes, resetLinks } from '@/mocks/handlers.auth';
 import { renderApp } from '@/test/utils';
 import { tokenFromHash } from './ResetPassword';
 
-beforeEach(() => { localStorage.removeItem(REMEMBER_KEY); lastReset.token = ''; resetLinks.clear(); window.location.hash = ''; });
+beforeEach(() => { localStorage.removeItem(REMEMBER_KEY); lastReset.token = ''; lastReset.code = ''; resetLinks.clear(); resetCodes.clear(); window.location.hash = ''; });
 
 describe('sign-in page (A1-A9)', () => {
   it('keeps the test ids, shows the new controls and links to forgot password', async () => {
@@ -92,6 +92,25 @@ describe('forgot password', () => {
     await u.click(screen.getByTestId('forgot-submit'));
     expect((await screen.findByTestId('forgot-sent')).textContent).toBe(known);
     expect(lastReset.token).toBe('');
+  });
+
+  it('mobile channel: a 6-digit code sets the new password once (SEC27-04)', async () => {
+    const u = userEvent.setup();
+    renderApp(<App />, { route: '/forgot-password' });
+    await u.type(await screen.findByTestId('forgot-identifier'), '1204');
+    await u.click(screen.getByTestId('forgot-channel-sms'));
+    await u.click(screen.getByTestId('forgot-submit'));
+    expect(await screen.findByTestId('forgot-sent-sms')).toBeInTheDocument();
+    expect(lastReset.code).toMatch(/^[0-9]{6}$/);
+    await u.type(screen.getByTestId('forgot-code'), '000000');
+    await u.type(screen.getByTestId('forgot-password'), 'Brand-New-Passphrase-2026');
+    await u.type(screen.getByTestId('forgot-password2'), 'Brand-New-Passphrase-2026');
+    await u.click(screen.getByTestId('forgot-code-submit'));
+    expect(await screen.findByTestId('forgot-error')).toBeInTheDocument();
+    await u.clear(screen.getByTestId('forgot-code'));
+    await u.type(screen.getByTestId('forgot-code'), lastReset.code);
+    await u.click(screen.getByTestId('forgot-code-submit'));
+    expect(await screen.findByTestId('reset-done')).toBeInTheDocument();
   });
 
   it('gives no link to a System Admin account', async () => {

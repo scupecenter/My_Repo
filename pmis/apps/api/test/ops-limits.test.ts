@@ -154,3 +154,24 @@ describe('sign-in rate limits (migration 0563)', () => {
     expect(loginLimits().perIp).toBe(10);
   });
 });
+
+describe('account recovery and permanent lock (migration 12310, SEC27-04)', () => {
+  it('are in the catalogue with safe defaults, range-checked, and cross-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number; group: string; unit: string }[]).map((i) => [i.key, i]));
+    const keys = ['recovery.email_enabled', 'recovery.sms_enabled', 'recovery.admin_enabled', 'recovery.link_minutes', 'recovery.code_minutes',
+      'recovery.request_ip_limit', 'recovery.request_identifier_limit', 'recovery.request_window_minutes', 'recovery.confirm_ip_limit',
+      'recovery.code_attempts', 'recovery.delay_base_seconds', 'recovery.delay_max_seconds', 'recovery.require_extra_factor',
+      'recovery.notify_admin', 'lockout.permanent_failures', 'lockout.notify_admin'];
+    expect(keys.map((k) => byKey[k]?.value)).toEqual([1, 1, 1, 30, 10, 10, 3, 60, 20, 5, 2, 60, 0, 1, 0, 1]);
+    expect(keys.every((k) => byKey[k]?.group === 'sessions')).toBe(true);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'recovery.code_minutes': 1 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'recovery.delay_base_seconds': 30, 'recovery.delay_max_seconds': 10 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'lockout.permanent_failures': 5 }, reason: REASON }, tag)).status).toBe(422); // must exceed lockout.failures
+    expect((await put(admin, { values: { 'lockout.permanent_failures': 10, 'recovery.sms_enabled': 0 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+    resetLimits();
+  });
+});

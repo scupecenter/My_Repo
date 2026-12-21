@@ -68,6 +68,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/users/:id'],
   ['patch', '/users/:id'],
   ['post', '/users/:id/password-reset'],
+  ['post', '/users/:id/account-recovery'],
+  ['post', '/users/:id/unlock'],
   ['put', '/users/:id/two-factor'],
   ['post', '/users/:id/two-factor/reset'],
   ['post', '/users/:id/two-factor/enrol-code'],

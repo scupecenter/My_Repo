@@ -16,7 +16,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { MODULES, ScopePicker } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { RevokePasskeysDialog } from '@/components/Passkeys';
-import { EnforceTwoFactorDialog, LocalBadges, ResetPasswordDialog, SystemAdminDialog, TwoFactorBadge, TwoFactorDialog } from '@/components/UserDialogs';
+import { EnforceTwoFactorDialog, LocalBadges, RecoveryCodeDialog, ResetPasswordDialog, SystemAdminDialog, TwoFactorBadge, TwoFactorDialog, UnlockAccountDialog } from '@/components/UserDialogs';
 import { isAdmin } from '@/lib/perm';
 import { fmtDateTime } from '@/lib/time';
 import { MfaBadge, STATUS_TONE } from './Users';
@@ -145,7 +145,7 @@ export function UserDetailPage() {
   const me = useMe(true), q = useUser(userId), regions = useRegions(), profiles = useProfiles(), groups = useGroups();
   const end = useEndAssignments(userId);
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const [dlg, setDlg] = useState<null | 'assign' | 'edit' | 'end' | 'copy' | 'reset' | 'identity' | 'admin' | 'unadmin' | 'org' | 'tf_on' | 'tf_off' | 'tf_reset' | 'tf_code'>(null);
+  const [dlg, setDlg] = useState<null | 'assign' | 'edit' | 'end' | 'copy' | 'reset' | 'identity' | 'admin' | 'unadmin' | 'org' | 'tf_on' | 'tf_off' | 'tf_reset' | 'tf_code' | 'recovery' | 'unlock'>(null);
   const ar = i18n.language === 'ar';
   if (q.isError) return <p role="alert" data-testid="user-missing">{t('errors.generic')}</p>;
   const u = q.data;
@@ -183,6 +183,12 @@ export function UserDetailPage() {
         )}
         {isAdmin(me.data) && (
           <button className="btn" data-testid="user-reset-password" disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('resetPw.self') : undefined} onClick={() => setDlg('reset')}><KeyRound size={16} />{t('resetPw.open')}</button>
+        )}
+        {isAdmin(me.data) && (
+          <button className="btn" data-testid="user-recovery-code" disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('resetPw.self') : undefined} onClick={() => setDlg('recovery')}><KeyRound size={16} />{t('resetPw.recovery_open')}</button>
+        )}
+        {isAdmin(me.data) && (
+          <button className="btn" data-testid="user-unlock" disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('resetPw.self') : undefined} onClick={() => setDlg('unlock')}><KeyRound size={16} />{t('resetPw.unlock_open')}</button>
         )}
         </div>
       </div>
@@ -236,6 +242,8 @@ export function UserDetailPage() {
       {dlg === 'org' && <OrgDialog user={u} onClose={() => setDlg(null)} />}
       {dlg === 'identity' && <IdentityDialog user={u} isSelf={u.id === me.data?.user.id} onClose={() => setDlg(null)} />}
       {dlg === 'reset' && <ResetPasswordDialog user={u} onClose={() => setDlg(null)} />}
+      {dlg === 'recovery' && <RecoveryCodeDialog user={u} onClose={() => setDlg(null)} />}
+      {dlg === 'unlock' && <UnlockAccountDialog user={u} onClose={() => setDlg(null)} />}
       {(dlg === 'tf_on' || dlg === 'tf_off' || dlg === 'tf_reset' || dlg === 'tf_code') && <TwoFactorDialog user={u} action={dlg === 'tf_on' ? 'on' : dlg === 'tf_off' ? 'off' : dlg === 'tf_reset' ? 'reset' : 'code'} onClose={() => setDlg(null)} />}
       {(dlg === 'admin' || dlg === 'unadmin') && adminGroupId && <SystemAdminDialog user={u} adminGroupId={adminGroupId} remove={dlg === 'unadmin'} onClose={() => setDlg(null)} />}
       {dlg === 'copy' && <CopyDialog fromId={userId} onClose={() => setDlg(null)} />}

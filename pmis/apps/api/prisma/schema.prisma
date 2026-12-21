@@ -480,8 +480,17 @@ model LocalCredential {
   set_at          DateTime  @default(now()) @db.Timestamptz(6)
   set_by          String?   @db.Uuid
   failed_count    Int       @default(0)
-  locked_until    DateTime? @db.Timestamptz(6) // 15 minutes after 5 failures
+  locked_until    DateTime? @db.Timestamptz(6) // temporary lock (lockout.minutes); far future when lock_permanent
   last_success_at DateTime? @db.Timestamptz(6)
+  // 0162 + 12310 (SEC27-04): one active recovery per account; only hashes are stored, never a link or a code.
+  reset_hash               String?   @db.Char(64)
+  reset_requested_at       DateTime? @db.Timestamptz(6)
+  reset_expires_at         DateTime? @db.Timestamptz(6)
+  recovery_code_hash       String?   @db.Char(64) // keyed HMAC bound to the identifier
+  recovery_code_expires_at DateTime? @db.Timestamptz(6)
+  recovery_code_attempts   Int       @default(0)
+  recovery_channel         String? // email | sms | admin
+  lock_permanent           Boolean   @default(false) // until an admin unlocks (idm_unlock_account)
 
   user   User  @relation("LocalCredentialUser", fields: [user_id], references: [id], onDelete: Cascade)
   setter User? @relation("LocalCredentialSetBy", fields: [set_by], references: [id])

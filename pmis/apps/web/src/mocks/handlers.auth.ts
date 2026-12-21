@@ -342,6 +342,37 @@ export const authHandlers = [
     save();
     return HttpResponse.json({ temporary_password: pw });
   }),
+  http.post(`${B}/users/:id/account-recovery`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const u = db().admin.users.find((x) => (x.local ? x.local.id : uid(x.employee_id)) === params.id);
+    if (!u) return problem(404, 'not_found', 'User not found');
+    if (u.employee_id && u.employee_id === viewer()!.employee_id) return problem(403, 'self_beneficiary', 'Another admin must issue your recovery code');
+    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason is required', { errors: [{ path: '/reason', code: 'required' }] });
+    const key = accountKeyOf(u);
+    const code = String(100000 + (Date.now() % 900000));
+    resetCodes.set(key, { code, until: Date.now() + 10 * 60_000, attempts: 0 });
+    lastReset.code = code;
+    const who = whoOf(key);
+    return HttpResponse.json({ recovery_code: code, identifier: who.email ?? '', expires_at: new Date(Date.now() + 10 * 60_000).toISOString() });
+  }),
+
+  http.post(`${B}/users/:id/unlock`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const u = db().admin.users.find((x) => (x.local ? x.local.id : uid(x.employee_id)) === params.id);
+    if (!u) return problem(404, 'not_found', 'User not found');
+    if (u.employee_id && u.employee_id === viewer()!.employee_id) return problem(403, 'self_beneficiary', 'Another admin must unlock your account');
+    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason is required', { errors: [{ path: '/reason', code: 'required' }] });
+    const c = cred(accountKeyOf(u), true)!;
+    const was = !!c.locked_until && c.locked_until > Date.now();
+    c.failures = 0; c.locked_until = null;
+    save();
+    return HttpResponse.json({ unlocked: true, was_temporary: was, was_permanent: false });
+  }),
+
   http.put(`${B}/users/:id/two-factor`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();
@@ -396,7 +427,9 @@ export const authHandlers = [
 
 /** "Forgot password" by email (contract 0.15.79). Links live in memory only; a test reads the last one from `resetLinks`. */
 export const resetLinks = new Map<string, { key: string; until: number }>();
-export const lastReset = { token: '' };
+export const lastReset = { token: '', code: '' };
+/** SEC27-04: 6-digit recovery codes (mobile and admin-issued), in memory only; a test reads the last one. */
+export const resetCodes = new Map<string, { code: string; until: number; attempts: number }>();
 const RESET_MS = 30 * 60_000;
 const RESET_RATE_PER_HOUR = 10;
 const resetHits: number[] = [];
@@ -408,21 +441,35 @@ export const passwordResetHandlers = [
     while (resetHits.length && now - resetHits[0] > 3_600_000) resetHits.shift();
     if (resetHits.length >= RESET_RATE_PER_HOUR) return problem(429, 'rate_limited', 'Too many attempts', {});
     resetHits.push(now);
-    const b = (await request.json().catch(() => ({}))) as { identifier?: string };
+    const b = (await request.json().catch(() => ({}))) as { identifier?: string; channel?: string };
     if (typeof b.identifier !== 'string' || !b.identifier.trim()) return problem(400, 'validation_failed', 'Identifier is required');
     const key = findAccount(b.identifier), c = key ? cred(key) : null;
     const u = key ? db().admin.users.find((x) => accountKeyOf(x) === key) : null;
     // Same answer for everyone. Only local-password accounts that are active and not System Admins get a link.
     if (key && c?.enabled && u && u.status === 'active' && key !== 'pm') {
-      const token = Array.from({ length: 43 }, (_, i) => 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_'[(i * 7 + now) % 64]).join('');
-      resetLinks.set(token, { key, until: now + RESET_MS });
-      lastReset.token = token;
+      if (b.channel === 'sms') {
+        const code = String(100000 + (now % 900000));
+        resetCodes.set(key, { code, until: now + 10 * 60_000, attempts: 0 });
+        lastReset.code = code;
+      } else {
+        const token = Array.from({ length: 43 }, (_, i) => 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_'[(i * 7 + now) % 64]).join('');
+        resetLinks.set(token, { key, until: now + RESET_MS });
+        lastReset.token = token;
+      }
     }
     return HttpResponse.json({ accepted: true }, { status: 202 });
   }),
   http.post(`${B}/auth/local/password-reset/confirm`, async ({ request }) => {
-    const b = (await request.json().catch(() => ({}))) as { token?: string; new_password?: string };
-    const link = typeof b.token === 'string' ? resetLinks.get(b.token) : undefined;
+    const b = (await request.json().catch(() => ({}))) as { token?: string; identifier?: string; code?: string; new_password?: string };
+    let link = typeof b.token === 'string' ? resetLinks.get(b.token) : undefined;
+    if (!link && typeof b.identifier === 'string' && typeof b.code === 'string') {
+      const key = findAccount(b.identifier);
+      const rc = key ? resetCodes.get(key) : undefined;
+      if (key && rc && rc.until >= Date.now()) {
+        if (rc.code === b.code) link = { key, until: rc.until };
+        else { rc.attempts += 1; if (rc.attempts >= 5) resetCodes.delete(key); }
+      }
+    }
     if (!link || link.until < Date.now() || typeof b.new_password !== 'string') return badLink();
     const c = cred(link.key), u = db().admin.users.find((x) => accountKeyOf(x) === link.key);
     if (!c || !u) return badLink();
@@ -430,7 +477,8 @@ export const passwordResetHandlers = [
     const rules = passwordRules(b.new_password, c.password, { email: s?.email, employee_id: u.employee_id, phone: s?.phone });
     if (rules.length) return weak('/new_password', rules);
     c.password = b.new_password; c.must_change = false;
-    resetLinks.delete(b.token as string);
+    if (typeof b.token === 'string') resetLinks.delete(b.token);
+    resetCodes.delete(link.key);
     save();
     return new HttpResponse(null, { status: 204 });
   }),

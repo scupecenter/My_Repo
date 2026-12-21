@@ -30,6 +30,24 @@ export const OPS_LIMIT_DEFAULTS = {
   'lockout.known_ip_days': 90,
   'signin.pending_minutes': 5,
   'totp.enrol_minutes': 10,
+  // 12310 (SEC27-04): account recovery channels, lifetimes, limits, delay, extra factor and permanent lockout.
+  // Every default is the number the code used before (permanent lockout and the extra factor are off until an admin turns them on).
+  'recovery.email_enabled': 1,
+  'recovery.sms_enabled': 1,
+  'recovery.admin_enabled': 1,
+  'recovery.link_minutes': 30,
+  'recovery.code_minutes': 10,
+  'recovery.request_ip_limit': 10,
+  'recovery.request_identifier_limit': 3,
+  'recovery.request_window_minutes': 60,
+  'recovery.confirm_ip_limit': 20,
+  'recovery.code_attempts': 5,
+  'recovery.delay_base_seconds': 2,
+  'recovery.delay_max_seconds': 60,
+  'recovery.require_extra_factor': 0,
+  'recovery.notify_admin': 1,
+  'lockout.permanent_failures': 0,
+  'lockout.notify_admin': 1,
   'media.thumbnails_per_minute': 120,
   // 0913 (S-3): the per-person per-minute guard of the heavy routes; 0 = no limit
   'rate.export_per_minute': 10,
@@ -76,4 +94,34 @@ export function resetLimits(): void {
 export function loginLimits(): { perIp: number; windowMs: number; baseSeconds: number; maxSeconds: number; perIdentifier: number } {
   const base = limit('login.ip_base_seconds');
   return { perIp: limit('login.ip_attempts'), windowMs: limit('login.ip_window_seconds') * 1000, baseSeconds: base, maxSeconds: Math.max(limit('login.ip_max_seconds'), base), perIdentifier: limit('login.identifier_attempts') };
+}
+
+/** The account-recovery and permanent-lockout numbers (migration 12310, SEC27-04). Switches are 1 = on, 0 = off. */
+export function recoveryLimits(): {
+  emailEnabled: boolean; smsEnabled: boolean; adminEnabled: boolean;
+  linkMinutes: number; codeMinutes: number;
+  requestPerIp: number; requestPerIdentifier: number; requestWindowMinutes: number; confirmPerIp: number;
+  codeAttempts: number; delayBaseSeconds: number; delayMaxSeconds: number;
+  requireExtraFactor: boolean; notifyAdmin: boolean;
+  permanentFailures: number; lockNotifyAdmin: boolean;
+} {
+  const base = limit('recovery.delay_base_seconds');
+  return {
+    emailEnabled: limit('recovery.email_enabled') === 1,
+    smsEnabled: limit('recovery.sms_enabled') === 1,
+    adminEnabled: limit('recovery.admin_enabled') === 1,
+    linkMinutes: limit('recovery.link_minutes'),
+    codeMinutes: limit('recovery.code_minutes'),
+    requestPerIp: limit('recovery.request_ip_limit'),
+    requestPerIdentifier: limit('recovery.request_identifier_limit'),
+    requestWindowMinutes: limit('recovery.request_window_minutes'),
+    confirmPerIp: limit('recovery.confirm_ip_limit'),
+    codeAttempts: limit('recovery.code_attempts'),
+    delayBaseSeconds: base,
+    delayMaxSeconds: Math.max(limit('recovery.delay_max_seconds'), base),
+    requireExtraFactor: limit('recovery.require_extra_factor') === 1,
+    notifyAdmin: limit('recovery.notify_admin') === 1,
+    permanentFailures: limit('lockout.permanent_failures'),
+    lockNotifyAdmin: limit('lockout.notify_admin') === 1,
+  };
 }

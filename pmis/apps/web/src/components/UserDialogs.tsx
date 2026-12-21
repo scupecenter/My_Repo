@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { fieldErrors, useCreateLocalUser, useIssueEnrolCode, useResetPassword, useResetTwoFactor, useSetTwoFactor } from '@/api/auth';
+import { fieldErrors, useCreateLocalUser, useIssueEnrolCode, useIssueRecoveryCode, useResetPassword, useUnlockAccount, useResetTwoFactor, useSetTwoFactor } from '@/api/auth';
 import { useSetTwoFactorEnforced } from '@/api/profile';
 import { api, ApiError } from '@/api/client';
 import type { BulkResult, TwoFactorLabel, TwoFactorState, User, UserDetail } from '@/api/types';
@@ -176,6 +176,38 @@ export function SystemAdminDialog({ user, adminGroupId, remove, onClose }: { use
         {t(remove ? 'sysAdmin.remove_warning' : 'sysAdmin.make_warning')}
       </p>
       {!remove && user.status !== 'active' && <p className="text-sm text-mute" data-testid="sysadmin-activate-note">{t('sysAdmin.activate_note')}</p>}
+    </FormDialog>
+  );
+}
+
+/** SEC27-04 admin channel: issue a one-time recovery code (shown once) for the person to confirm with their email. */
+export function RecoveryCodeDialog({ user, onClose }: { user: Pick<User, 'id' | 'display_name'>; onClose: () => void }) {
+  const { t } = useTranslation();
+  const issue = useIssueRecoveryCode(user.id);
+  const [shown, setShown] = useState<string | null>(null);
+  const close = () => { issue.reset(); setShown(null); onClose(); };
+  if (shown) return <TempPasswordDialog title={t('resetPw.recovery_done_title')} subject={user.display_name} password={shown} onClose={close} />;
+  return (
+    <FormDialog open onClose={close} testid="recovery-code-dialog" title={t('resetPw.recovery_title', { name: user.display_name })}
+      submitLabel={t('resetPw.recovery_submit')} busy={issue.isPending}
+      error={issue.isError ? errText(issue.error, t) : null}
+      onSubmit={(reason) => issue.mutate({ reason }, { onSuccess: (r) => setShown(r.recovery_code) })}>
+      <p className="rounded-md bg-card2 p-2 text-sm text-mute">{t('resetPw.recovery_note')}</p>
+    </FormDialog>
+  );
+}
+
+/** SEC27-04: unlock a temporarily or permanently locked account. Reason; the step-up is asked by the client. */
+export function UnlockAccountDialog({ user, onClose }: { user: Pick<User, 'id' | 'display_name'>; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const unlock = useUnlockAccount(user.id);
+  return (
+    <FormDialog open onClose={onClose} testid="unlock-account-dialog" title={t('resetPw.unlock_title', { name: user.display_name })}
+      submitLabel={t('resetPw.unlock_submit')} busy={unlock.isPending}
+      error={unlock.isError ? errText(unlock.error, t) : null}
+      onSubmit={(reason) => unlock.mutate({ reason }, { onSuccess: () => { toast(t('resetPw.unlock_done')); onClose(); } })}>
+      <p className="rounded-md bg-card2 p-2 text-sm text-mute">{t('resetPw.unlock_note')}</p>
     </FormDialog>
   );
 }

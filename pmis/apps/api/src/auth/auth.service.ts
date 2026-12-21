@@ -14,7 +14,7 @@ import { SessionService } from './session.service';
 import { StepUpService } from './step-up.service';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
-import { limit, loginLimits } from '../common/ops-limits';
+import { limit, loginLimits, recoveryLimits } from '../common/ops-limits';
 import { CodeInput, TwoFactorService, TWO_FACTOR_PARAMS } from './two-factor.service';
 import { SecurityLogService } from './security-log.service';
 import { applyContext, RequestContext, UA_MAX } from '../common/context';
@@ -60,6 +60,7 @@ interface LookupRow {
   must_change: boolean;
   locked_until: Date | null;
   status: UserStatus;
+  lock_permanent: boolean;
 }
 
 /** Login answer when the password was right but a code (or enrolment) is still needed. No session exists yet. */
@@ -185,7 +186,7 @@ export class AuthService {
   private async loginChecked(identifier: string, password: string, masked: string, ctx: ReturnType<typeof signInCtx>, ip: string | null,
     userAgent: string | undefined, requestId: string, failed: () => Promise<void>, deviceCookie?: string): Promise<LoginResult> {
 
-    const rows = await this.db.client.$queryRaw<LookupRow[]>(Prisma.sql`SELECT user_id::text AS user_id, password_hash, must_change, locked_until, status::text AS status
+    const rows = await this.db.client.$queryRaw<LookupRow[]>(Prisma.sql`SELECT user_id::text AS user_id, password_hash, must_change, locked_until, status::text AS status, lock_permanent
       FROM auth_local_lookup(${identifier})`);
     const row = rows[0];
     const locked = !!row?.locked_until && row.locked_until.getTime() > Date.now();
@@ -215,12 +216,21 @@ export class AuthService {
     // attempt gets the same 401 whether the password was right or wrong, counts for the per-address/per-identifier limiters,
     // and neither extends the lock nor resets the failure count, so guessing gains no oracle and no extra rewarded attempts.
     if (locked) {
-      const days = limit('lockout.known_ip_days');
+      // A permanent lock (SEC27-04) opens only by an admin unlock: the known-address rule never bypasses it.
+      const days = row.lock_permanent ? 0 : limit('lockout.known_ip_days');
       const known = ok && days > 0 && !!ip && isIP(ip) !== 0 && (await this.db.client.$queryRaw<{ known: boolean }[]>(Prisma.sql`
         SELECT EXISTS (SELECT 1 FROM user_sessions
           WHERE user_id = ${row.user_id}::uuid AND ip = ${ip}::inet
             AND created_at > now() - make_interval(days => ${days}::int)) AS known`))[0]?.known === true;
       if (!known) {
+        // SEC27-04: with a permanent threshold set, a wrong password while locked still counts toward it (the lock itself
+        // is not extended); a right password from an unknown address never counts. Off by default, so nothing changes.
+        if (!ok && recoveryLimits().permanentFailures > 0) {
+          await this.db.client.$transaction(async (tx) => {
+            await applyContext(tx, { ...ctx, userId: row.user_id });
+            await tx.$executeRaw`SELECT auth_local_result(${row.user_id}::uuid, false)`;
+          });
+        }
         await failed();
         await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: 'locked', ip }, row.user_id, requestId);
         await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'locked' } });
@@ -626,7 +636,7 @@ export class AuthService {
       await this.passwords.dummyVerify(password);
       throw new ProblemException(429, 'account_locked', {
         detail: 'Too many wrong passwords. The account is locked for a while.',
-        headers: { 'Retry-After': String(Math.max(1, Math.ceil((row.locked_until.getTime() - Date.now()) / 1000))) },
+        headers: { 'Retry-After': String(Math.min(86400, Math.max(1, Math.ceil((row.locked_until.getTime() - Date.now()) / 1000)))) },
       });
     }
     const ok = await this.passwords.verify(row.password_hash, password);

@@ -139,4 +139,19 @@ export class UsersController {
   reset(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<{ temporary_password: string }> {
     return this.users.resetPassword(auth, id, body);
   }
+
+  /** SEC27-04: issue a one-time recovery code (admin channel). Shown once: never cached. */
+  @Post(':id/account-recovery')
+  @HttpCode(200)
+  async accountRecovery(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<{ recovery_code: string; identifier: string; expires_at: Date }> {
+    res.setHeader('Cache-Control', 'no-store');
+    return this.users.issueRecoveryCode(auth, id, body);
+  }
+
+  /** SEC27-04: unlock a temporarily or permanently locked account (another admin, reason, step-up). */
+  @Post(':id/unlock')
+  @HttpCode(200)
+  unlock(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<{ unlocked: boolean; was_temporary: boolean; was_permanent: boolean }> {
+    return this.users.unlockAccount(auth, id, body);
+  }
 }

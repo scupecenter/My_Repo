@@ -4,7 +4,7 @@ import type { Client as Pg } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PasswordResetService } from '../src/auth/password-reset.service';
-import { API, Api, makeAdmin, makeUser, startApp, superDbFor } from './helpers';
+import { API, Api, adminApi, loggedIn, makeAdmin, makeUser, startApp, superDbFor } from './helpers';
 import { RESET_MIN_MS } from '../src/auth/password-reset.service';
 
 /**
@@ -233,5 +233,116 @@ describe('L-3: the lookup and the mail run after the answer', () => {
     expect(strip(known.body)).toEqual(strip(unknown.body));
     await app.get(PasswordResetService).idle();
     expect(await mailCount(u.id)).toBe(1);
+  });
+});
+
+/** SEC27-04: mobile and admin channels, permanent lock, admin unlock. Settings are per-suite database rows here. */
+describe('SEC27-04 account recovery, lockout and admin unlock', () => {
+  const NEW = 'Fresh-Phrase-For-2026-xq';
+  const askSms = (identifier: string, ip = newIp()): request.Test =>
+    request(app.getHttpServer()).post(`${API}/auth/local/password-reset/request`).set('X-Forwarded-For', ip).send({ identifier, channel: 'sms' });
+  const confirmCode = (identifier: string, code: string, new_password: string, ip = newIp(), extra: Record<string, string> = {}): request.Test =>
+    request(app.getHttpServer()).post(`${API}/auth/local/password-reset/confirm`).set('X-Forwarded-For', ip).send({ identifier, code, new_password, ...extra });
+  const setLimits = async (patch: Record<string, number>): Promise<void> => {
+    await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ('ops.limits', $1::jsonb, now())
+      ON CONFLICT (key) DO UPDATE SET value = settings.value || EXCLUDED.value, updated_at = now()`, [JSON.stringify(patch)]);
+    const { OpsLimitsService } = await import('../src/ops/ops-limits.service');
+    await app.get(OpsLimitsService).refresh();
+  };
+
+  it('mobile channel: the same 202 known or unknown, only a hash stored, wrong codes burn the code and count toward the lock', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const known = await askSms(u.phone);
+    const unknown = await askSms('+218900000000');
+    expect(known.status).toBe(202);
+    expect(strip(known.body)).toEqual(strip(unknown.body));
+    await app.get(PasswordResetService).idle();
+    const row = await db.query('SELECT recovery_code_hash, recovery_channel, recovery_code_expires_at, reset_hash FROM local_credentials WHERE user_id = $1', [u.id]);
+    expect(row.rows[0].recovery_channel).toBe('sms');
+    expect(row.rows[0].recovery_code_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(row.rows[0].reset_hash).toBeNull();
+    const mins = (new Date(row.rows[0].recovery_code_expires_at).getTime() - Date.now()) / 60000;
+    expect(mins).toBeGreaterThan(9);
+    expect(mins).toBeLessThanOrEqual(10);
+    // 5 wrong codes (the setting default), each from a fresh address: the code is burned and the failures counted.
+    for (let i = 0; i < 5; i++) {
+      const res = await confirmCode(u.phone, '000000', NEW);
+      expect(res.status).toBe(422);
+      expect(res.body.code).toBe('invalid_code');
+    }
+    const after = await db.query('SELECT recovery_code_hash, failed_count, locked_until FROM local_credentials WHERE user_id = $1', [u.id]);
+    expect(after.rows[0].recovery_code_hash).toBeNull();
+    expect(after.rows[0].failed_count).toBeGreaterThanOrEqual(5);
+    expect(after.rows[0].locked_until).not.toBeNull();
+    const audit = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'password_reset_code_failed' AND entity_id = $1 AND after::text LIKE '%000000%'`, [u.id]);
+    expect(audit.rows[0].n).toBe(0); // the code itself is never audited
+  });
+
+  it('failed confirms wait progressively longer from one address (429 with Retry-After)', async () => {
+    const ip = newIp();
+    expect((await confirmCode('nobody@example.test', '123456', NEW, ip)).status).toBe(422);
+    const second = await confirmCode('nobody@example.test', '123456', NEW, ip);
+    expect(second.status).toBe(429);
+    expect(Number(second.headers['retry-after'])).toBeGreaterThanOrEqual(1);
+  });
+
+  it('admin channel: another admin issues a one-time code; completion ends sessions and tells owner and admins', async () => {
+    const { admin, api } = await adminApi(app, db);
+    const target = await makeUser(db, { assigned: true });
+    const session = await loggedIn(app, target);
+    const self = await api.call('post', `/users/${admin.id}/account-recovery`, { reason: 'mine' });
+    expect(self.status).toBe(403);
+    const issued = await api.call('post', `/users/${target.id}/account-recovery`, { reason: 'lost phone' });
+    expect(issued.status).toBe(200);
+    expect(issued.body.recovery_code).toMatch(/^[0-9]{6}$/);
+    expect(issued.body.identifier).toBe(target.email);
+    const row = await db.query('SELECT recovery_code_hash, recovery_channel FROM local_credentials WHERE user_id = $1', [target.id]);
+    expect(row.rows[0].recovery_channel).toBe('admin');
+    expect(row.rows[0].recovery_code_hash).not.toContain(issued.body.recovery_code);
+    const done = await confirmCode(target.email, issued.body.recovery_code, NEW);
+    expect(done.status).toBe(204);
+    expect((await session.call('get', '/me')).status).toBe(401); // every session ended
+    const again = await confirmCode(target.email, issued.body.recovery_code, 'Another-Phrase-77');
+    expect(again.status).toBe(422); // one-time
+    expect((await new Api(app).login(target.email, NEW)).status).toBe(200);
+    const notes = await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id IN ($1, $2) AND kind = 'security_notice'`, [target.id, admin.id]);
+    expect(notes.rows[0].n).toBeGreaterThanOrEqual(2);
+    const audit = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE entity_id = $1 AND action IN ('account_recovery_admin_issued', 'password_reset_by_admin') AND COALESCE(after::text, '') LIKE $2`, [target.id, `%${issued.body.recovery_code}%`]);
+    expect(audit.rows[0].n).toBe(0);
+  });
+
+  it('permanent lock after the set failures, known address does not bypass, admin unlock restores', async () => {
+    await setLimits({ 'lockout.failures': 3, 'lockout.permanent_failures': 5 });
+    try {
+      const u = await makeUser(db, { assigned: true });
+      const api = new Api(app);
+      expect((await api.login(u.email, u.password)).status).toBe(200); // a known address
+      for (let i = 0; i < 5; i++) {
+        const res = await new Api(app).login(u.email, `Wrong-Password-${i}-xyz`);
+        expect(res.status).toBe(401);
+      }
+      const row = await db.query('SELECT lock_permanent, locked_until FROM local_credentials WHERE user_id = $1', [u.id]);
+      expect(row.rows[0].lock_permanent).toBe(true);
+      expect((await api.login(u.email, u.password)).status).toBe(401); // even the known address
+      const { api: admin } = await adminApi(app, db);
+      const self = await admin.call('post', `/users/${u.id}/unlock`, { reason: 'verified by phone' });
+      expect(self.status).toBe(200);
+      expect(self.body).toMatchObject({ unlocked: true, was_permanent: true });
+      expect((await new Api(app).login(u.email, u.password)).status).toBe(200);
+      const audit = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE entity_id = $1 AND action IN ('account_locked_permanent', 'account_unlocked')`, [u.id]);
+      expect(audit.rows[0].n).toBe(2);
+    } finally {
+      await setLimits({ 'lockout.failures': 5, 'lockout.permanent_failures': 0 });
+    }
+  });
+
+  it('unlock refuses self and non-admins; a temporary lock opens by itself', async () => {
+    const { admin, api } = await adminApi(app, db);
+    expect((await api.call('post', `/users/${admin.id}/unlock`, { reason: 'mine' })).status).toBe(403);
+    const u = await makeUser(db, { assigned: true });
+    const plain = await loggedIn(app, u);
+    expect((await plain.call('post', `/users/${admin.id}/unlock`, { reason: 'please' })).status).toBe(403);
+    await db.query(`UPDATE local_credentials SET locked_until = now() - interval '1 second', failed_count = 5 WHERE user_id = $1`, [u.id]);
+    expect((await new Api(app).login(u.email, u.password)).status).toBe(200); // automatic unlock
   });
 });

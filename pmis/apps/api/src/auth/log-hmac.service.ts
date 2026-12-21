@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
 import { APP_CONFIG, AppConfig } from '../config/config';
+import { recoveryCodeHash } from './recovery.rules';
 
 /** Keyed hash for identifiers in logs: an identifier typed in the sign-in box may be a password, so it is never stored as typed. */
 @Injectable()
@@ -9,6 +10,11 @@ export class LogHmacService {
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
     this.key = Buffer.from(config.logHmacKey, 'utf8');
+  }
+
+  /** The stored form of a 6-digit recovery code (SEC27-04): a keyed hash bound to the identifier, never the code. */
+  codeHash(identifier: string, code: string): string {
+    return recoveryCodeHash(this.key, identifier, code);
   }
 
   /** 16 hex characters: enough to group repeated attempts, too short to be a dictionary oracle on its own. */

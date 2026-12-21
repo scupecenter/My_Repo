@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12308
+  version: 0.15.12310
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12310 (2026-12-21, SEC27-04): account recovery, lockout and admin unlock completed (migration 12310, mirror `db/sql/12310_account_recovery_lockout.sql`). Additive. `POST /auth/local/password-reset/request` gains `channel` (`email` link as before, or `sms` 6-digit code to the registered mobile through the configured SMS channel); `POST /auth/local/password-reset/confirm` also accepts `identifier` + `code` (mobile or admin-issued, one-time, keyed-hash storage) and the optional extra factor `totp_code` / `factor_recovery_code`. New `POST /users/{user_id}/account-recovery` (another admin issues a one-time code, shown once) and `POST /users/{user_id}/unlock` (clears a temporary or permanent lock). `OpsLimitItem.key` gains the `recovery.*` keys and `lockout.permanent_failures` / `lockout.notify_admin` (Settings > Security > Limits: channel switches, link/code lifetimes, request/confirm limits, code attempts, progressive delay, extra factor, admin notification, permanent-lock threshold); `OpsLimitItem.unit` gains `minutes` and `days` in the schema itself and `group` gains `rates` and `registers`, matching the catalogue. The same 202/422 answers never reveal whether an account exists; completion ends every session and tells the owner and, by setting, the System Admins; no link or code is logged.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
@@ -5673,12 +5674,14 @@ paths:
     post:
       tags: [auth]
       operationId: requestPasswordReset
-      summary: Ask for a password-reset link by email (migration 0162)
+      summary: Ask for account recovery by email link or mobile code (migrations 0162, 12310)
       description: |
         Always answers the same 202, whether or not the identifier matches an account that can use the flow: nothing tells who is registered.
         Only accounts that sign in with a local password and are active can get a link; System Admins, M365 and break-glass accounts cannot (ask an admin).
-        The link is mailed to the account's registered address and works once for 30 minutes. One link per account every 2 minutes, at most 3 requests per
-        identifier and 10 per IP per hour (over the IP limit: 429 `rate_limited`). The token is only in the URL fragment of the mailed link.
+        `channel` is `email` (default: a one-time link to the registered address, only in the URL fragment) or `sms` (a one-time 6-digit code to the
+        registered mobile, sent through the configured SMS channel; only a keyed hash of the code is stored). Lifetimes, the per-account and per-IP
+        request limits and the channel switches are Settings > Security > Limits values (`recovery.*`); defaults are 30 / 10 minutes, 3 per
+        identifier and 10 per IP per hour, one issue per account every 2 minutes (over the IP limit: 429 `rate_limited`).
       security: []
       requestBody:
         required: true
@@ -5690,6 +5693,7 @@ paths:
               required: [identifier]
               properties:
                 identifier: { type: string, minLength: 1, maxLength: 254 }
+                channel: { type: string, enum: [email, sms], default: email }
       responses:
         '202':
           description: Accepted (the same for every identifier).
@@ -5724,11 +5728,15 @@ paths:
     post:
       tags: [auth]
       operationId: confirmPasswordReset
-      summary: Set a new password with the link from the mail (migration 0162)
+      summary: Set a new password with the email link or the 6-digit code (migrations 0162, 12310)
       description: |
-        A wrong, used or expired link answers 422 `invalid_code`. The new password follows the same policy as `POST /auth/local/password` and must differ from
-        the current one (422 `weak_password`). On success every session of the account ends, a notice mail is sent and nobody is signed in: two-factor still applies at
-        the next sign-in. A failed sign-in lockout is not cleared. Rate limited per IP (429).
+        Send either `token` (the email link) or `identifier` + `code` (the mobile or admin-issued 6-digit code, confirmed with the same identifier it was
+        issued for). A wrong, used or expired link or code answers the same 422 `invalid_code`; wrong codes burn the code at `recovery.code_attempts`
+        and count toward the lockout, and failed confirms wait progressively longer (429 with `Retry-After`). When `recovery.require_extra_factor` is on
+        and the account has two-factor enrolled, `totp_code` or `factor_recovery_code` is also required. The new password follows the same policy as
+        `POST /auth/local/password` and must differ from the current one (422 `weak_password`). On success every session of the account ends, the owner is
+        told by mail and in-app and the System Admins are told when `recovery.notify_admin` is on; nobody is signed in and two-factor still applies at the
+        next sign-in. A lockout in force, temporary or permanent, is not cleared. Rate limited per IP (429).
       security: []
       requestBody:
         required: true
@@ -5737,10 +5745,14 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [token, new_password]
+              required: [new_password]
               properties:
-                token: { type: string, minLength: 43, maxLength: 43 }
-                new_password: { type: string, format: password, minLength: 1, maxLength: 1024 }
+                token: { type: string, pattern: '^[A-Za-z0-9_-]{43}$', description: 'The email-link token. Send this, or identifier + code.' }
+                identifier: { type: string, minLength: 1, maxLength: 254, description: 'The identifier the code was issued for (with code).' }
+                code: { type: string, pattern: '^[0-9]{6}$', description: 'The mobile or admin-issued 6-digit code (with identifier).' }
+                totp_code: { type: string, maxLength: 32, description: 'Extra factor, when required by setting and enrolled.' }
+                factor_recovery_code: { type: string, maxLength: 64, description: 'Extra factor alternative: one two-factor recovery code.' }
+                new_password: { type: string, maxLength: 1024 }
       responses:
         '204': { description: The password was changed. }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -11333,6 +11345,86 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /users/{user_id}/account-recovery:
+    post:
+      tags: [users]
+      operationId: issueUserRecoveryCode
+      summary: Issue a one-time account-recovery code for a user (admin channel, SEC27-04)
+      description: |
+        Needs `edit` on `users` (all regions) and step-up. Not for yourself: another admin issues it, including for a System Admin
+        account. A delegate may issue only for an account with no rights yet, as with `POST /users/{user_id}/password-reset`.
+        The 6-digit code is returned once and never stored in clear (only its keyed hash, bound to the user's email, which is the
+        `identifier` the person confirms with on `POST /auth/local/password-reset/confirm`); it expires after `recovery.code_minutes`
+        and works once. Off when `recovery.admin_enabled` is 0. The owner is told in-app; completion ends every session.
+      x-step-up: true
+      x-db-path: auth_recovery_admin_issue
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The code, shown once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recovery_code, identifier, expires_at]
+                properties:
+                  recovery_code: { type: string, pattern: '^[0-9]{6}$' }
+                  identifier: { type: string, description: 'The email the person confirms with.' }
+                  expires_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /users/{user_id}/unlock:
+    post:
+      tags: [users]
+      operationId: unlockUserAccount
+      summary: Unlock a temporarily or permanently locked account (SEC27-04)
+      description: |
+        Needs `edit` on `users` (all regions) and step-up. Not for yourself: another admin unlocks. Clears a temporary lock early
+        and a permanent lock (`lockout.permanent_failures`), resets the password and two-factor failure counters, audits the unlock
+        and tells the owner in-app. A temporary lock also opens by itself when `lockout.minutes` pass.
+      x-step-up: true
+      x-db-path: idm_unlock_account
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Unlocked, and what was cleared.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unlocked, was_temporary, was_permanent]
+                properties:
+                  unlocked: { type: boolean, enum: [true] }
+                  was_temporary: { type: boolean }
+                  was_permanent: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /users/{user_id}/assignments:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -15794,7 +15886,7 @@ paths:
                 min_working_days: { type: integer, minimum: 0, maximum: 365 }
                 max_working_days: { type: integer, minimum: 0, maximum: 365 }
                 start_event: { type: string, description: 'PRED (previous task done), OPEN (record created) or G<n> (gate passed)' }
-                unit: { type: string, enum: [working, calendar, minutes, days] }
+                unit: { type: string, enum: [working, calendar] }
                 calendar_code: { type: string }
                 warning_pct: { type: [integer, "null"], minimum: 0, maximum: 100 }
                 breach_owner_role: { type: [string, "null"] }
@@ -76886,9 +76978,9 @@ components:
       description: '0.15.312. One operational limit.'
       required: [key, group, unit, default, min, max, value, is_default]
       properties:
-        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute, jobs.alert_lookback_hours, lockout.failures, lockout.minutes, lockout.known_ip_days, signin.pending_minutes, totp.enrol_minutes] }
-        group: { type: string, enum: [sessions, rows, exports, media, system] }
-        unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute, switch] }
+        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute, jobs.alert_lookback_hours, lockout.failures, lockout.minutes, lockout.known_ip_days, signin.pending_minutes, totp.enrol_minutes, recovery.email_enabled, recovery.sms_enabled, recovery.admin_enabled, recovery.link_minutes, recovery.code_minutes, recovery.request_ip_limit, recovery.request_identifier_limit, recovery.request_window_minutes, recovery.confirm_ip_limit, recovery.code_attempts, recovery.delay_base_seconds, recovery.delay_max_seconds, recovery.require_extra_factor, recovery.notify_admin, lockout.permanent_failures, lockout.notify_admin] }
+        group: { type: string, enum: [sessions, rows, exports, media, system, rates, registers] }
+        unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute, switch, minutes, days, registers] }
         default: { type: integer }
         min: { type: integer }
         max: { type: integer }

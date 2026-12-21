@@ -26,14 +26,17 @@ export function useLocalLogin() {
 
 /** "Forgot password" (contract 0.15.79): always the same 202. */
 export function useRequestPasswordReset() {
-  return useMutation<{ accepted: true }, ApiError, { identifier: string }>({
+  return useMutation<{ accepted: true }, ApiError, { identifier: string; channel?: 'email' | 'sms' }>({
     mutationFn: (body) => api.post<{ accepted: true }>('/auth/local/password-reset/request', { body }),
   });
 }
 
 /** The one-time link from the mail plus the new password (204). Nobody is signed in by it. */
+export type ConfirmPasswordReset =
+  | { token: string; new_password: string; totp_code?: string; factor_recovery_code?: string }
+  | { identifier: string; code: string; new_password: string; totp_code?: string; factor_recovery_code?: string };
 export function useConfirmPasswordReset() {
-  return useMutation<unknown, ApiError, { token: string; new_password: string }>({
+  return useMutation<unknown, ApiError, ConfirmPasswordReset>({
     mutationFn: (body) => api.post('/auth/local/password-reset/confirm', { body }),
   });
 }
@@ -162,4 +165,21 @@ export function fieldErrors(e: unknown): Record<string, string[]> {
   if (!(e instanceof ApiError)) return out;
   for (const x of e.problem.errors ?? []) (out[x.path.replace(/^\//, '')] ??= []).push(x.code);
   return out;
+}
+
+/** Admin (SEC27-04): issue a one-time recovery code, shown once (`gcTime: 0`). */
+export function useIssueRecoveryCode(userId: string) {
+  return useMutation<{ recovery_code: string; identifier: string; expires_at: string }, ApiError, { reason: string }>({
+    gcTime: 0,
+    mutationFn: (body) => api.post(`/users/${userId}/account-recovery`, { body }),
+  });
+}
+
+/** Admin (SEC27-04): unlock a temporarily or permanently locked account. */
+export function useUnlockAccount(userId: string) {
+  const qc = useQueryClient();
+  return useMutation<{ unlocked: boolean; was_temporary: boolean; was_permanent: boolean }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post(`/users/${userId}/unlock`, { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['user', userId] }); void qc.invalidateQueries({ queryKey: ['users'] }); },
+  });
 }

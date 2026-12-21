@@ -4102,11 +4102,13 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask for a password-reset link by email (migration 0162)
+         * Ask for account recovery by email link or mobile code (migrations 0162, 12310)
          * @description Always answers the same 202, whether or not the identifier matches an account that can use the flow: nothing tells who is registered.
          *     Only accounts that sign in with a local password and are active can get a link; System Admins, M365 and break-glass accounts cannot (ask an admin).
-         *     The link is mailed to the account's registered address and works once for 30 minutes. One link per account every 2 minutes, at most 3 requests per
-         *     identifier and 10 per IP per hour (over the IP limit: 429 `rate_limited`). The token is only in the URL fragment of the mailed link.
+         *     `channel` is `email` (default: a one-time link to the registered address, only in the URL fragment) or `sms` (a one-time 6-digit code to the
+         *     registered mobile, sent through the configured SMS channel; only a keyed hash of the code is stored). Lifetimes, the per-account and per-IP
+         *     request limits and the channel switches are Settings > Security > Limits values (`recovery.*`); defaults are 30 / 10 minutes, 3 per
+         *     identifier and 10 per IP per hour, one issue per account every 2 minutes (over the IP limit: 429 `rate_limited`).
          */
         post: operations["requestPasswordReset"];
         delete?: never;
@@ -4146,10 +4148,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Set a new password with the link from the mail (migration 0162)
-         * @description A wrong, used or expired link answers 422 `invalid_code`. The new password follows the same policy as `POST /auth/local/password` and must differ from
-         *     the current one (422 `weak_password`). On success every session of the account ends, a notice mail is sent and nobody is signed in: two-factor still applies at
-         *     the next sign-in. A failed sign-in lockout is not cleared. Rate limited per IP (429).
+         * Set a new password with the email link or the 6-digit code (migrations 0162, 12310)
+         * @description Send either `token` (the email link) or `identifier` + `code` (the mobile or admin-issued 6-digit code, confirmed with the same identifier it was
+         *     issued for). A wrong, used or expired link or code answers the same 422 `invalid_code`; wrong codes burn the code at `recovery.code_attempts`
+         *     and count toward the lockout, and failed confirms wait progressively longer (429 with `Retry-After`). When `recovery.require_extra_factor` is on
+         *     and the account has two-factor enrolled, `totp_code` or `factor_recovery_code` is also required. The new password follows the same policy as
+         *     `POST /auth/local/password` and must differ from the current one (422 `weak_password`). On success every session of the account ends, the owner is
+         *     told by mail and in-app and the System Admins are told when `recovery.notify_admin` is on; nobody is signed in and two-factor still applies at the
+         *     next sign-in. A lockout in force, temporary or permanent, is not cleared. Rate limited per IP (429).
          */
         post: operations["confirmPasswordReset"];
         delete?: never;
@@ -8511,6 +8517,52 @@ export interface paths {
          *     generate one; it is returned once.
          */
         post: operations["resetUserPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{user_id}/account-recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a one-time account-recovery code for a user (admin channel, SEC27-04)
+         * @description Needs `edit` on `users` (all regions) and step-up. Not for yourself: another admin issues it, including for a System Admin
+         *     account. A delegate may issue only for an account with no rights yet, as with `POST /users/{user_id}/password-reset`.
+         *     The 6-digit code is returned once and never stored in clear (only its keyed hash, bound to the user's email, which is the
+         *     `identifier` the person confirms with on `POST /auth/local/password-reset/confirm`); it expires after `recovery.code_minutes`
+         *     and works once. Off when `recovery.admin_enabled` is 0. The owner is told in-app; completion ends every session.
+         */
+        post: operations["issueUserRecoveryCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{user_id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlock a temporarily or permanently locked account (SEC27-04)
+         * @description Needs `edit` on `users` (all regions) and step-up. Not for yourself: another admin unlocks. Clears a temporary lock early
+         *     and a permanent lock (`lockout.permanent_failures`), resets the password and two-factor failure counters, audits the unlock
+         *     and tells the owner in-app. A temporary lock also opens by itself when `lockout.minutes` pass.
+         */
+        post: operations["unlockUserAccount"];
         delete?: never;
         options?: never;
         head?: never;
@@ -45107,7 +45159,7 @@ export interface components {
             };
             every: number;
             /** @enum {string} */
-            unit: "week" | "month" | "minutes" | "days";
+            unit: "week" | "month";
             /** Format: date */
             next_due: string;
             active?: boolean;
@@ -59521,11 +59573,11 @@ export interface components {
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
-            key: "users.return_claims_on_deactivation" | "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute" | "jobs.alert_lookback_hours" | "lockout.failures" | "lockout.minutes" | "lockout.known_ip_days" | "signin.pending_minutes" | "totp.enrol_minutes";
+            key: "users.return_claims_on_deactivation" | "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute" | "jobs.alert_lookback_hours" | "lockout.failures" | "lockout.minutes" | "lockout.known_ip_days" | "signin.pending_minutes" | "totp.enrol_minutes" | "recovery.email_enabled" | "recovery.sms_enabled" | "recovery.admin_enabled" | "recovery.link_minutes" | "recovery.code_minutes" | "recovery.request_ip_limit" | "recovery.request_identifier_limit" | "recovery.request_window_minutes" | "recovery.confirm_ip_limit" | "recovery.code_attempts" | "recovery.delay_base_seconds" | "recovery.delay_max_seconds" | "recovery.require_extra_factor" | "recovery.notify_admin" | "lockout.permanent_failures" | "lockout.notify_admin";
             /** @enum {string} */
-            group: "sessions" | "rows" | "exports" | "media" | "system";
+            group: "sessions" | "rows" | "exports" | "media" | "system" | "rates" | "registers";
             /** @enum {string} */
-            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute" | "switch";
+            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute" | "switch" | "minutes" | "days" | "registers";
             default: number;
             min: number;
             max: number;
@@ -78816,6 +78868,11 @@ export interface operations {
             content: {
                 "application/json": {
                     identifier: string;
+                    /**
+                     * @default email
+                     * @enum {string}
+                     */
+                    channel?: "email" | "sms";
                 };
             };
         };
@@ -78875,8 +78932,16 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    token: string;
-                    /** Format: password */
+                    /** @description The email-link token. Send this, or identifier + code. */
+                    token?: string;
+                    /** @description The identifier the code was issued for (with code). */
+                    identifier?: string;
+                    /** @description The mobile or admin-issued 6-digit code (with identifier). */
+                    code?: string;
+                    /** @description Extra factor, when required by setting and enrolled. */
+                    totp_code?: string;
+                    /** @description Extra factor alternative: one two-factor recovery code. */
+                    factor_recovery_code?: string;
                     new_password: string;
                 };
             };
@@ -85695,6 +85760,81 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    issueUserRecoveryCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description The code, shown once. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        recovery_code: string;
+                        /** @description The email the person confirms with. */
+                        identifier: string;
+                        /** Format: date-time */
+                        expires_at: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unlockUserAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Unlocked, and what was cleared. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        unlocked: true;
+                        was_temporary: boolean;
+                        was_permanent: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
