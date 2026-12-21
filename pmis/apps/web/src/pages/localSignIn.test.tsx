@@ -314,7 +314,7 @@ describe('hybrid mode list', () => {
       'GET /tasks/:id/comments', 'POST /tasks/:id/comments', 'GET /approvals',
       'POST /approvals/bulk', 'GET /matrix', 'PATCH /matrix',
       'GET /matrix/coverage', 'GET /matrix/simulate', 'GET /matrix/levels',
-      'GET /recycle-bin', 'GET /recycle-bin/documents', 'GET /recycle-bin/sites',
+      'GET /recycle-bin', 'GET /recycle-bin/documents', 'GET /recycle-bin/sites', 'GET /recycle-bin/removed',
       'POST /recycle-bin/documents/:id/restore', 'PUT /recycle-bin/retention', 'POST /recycle-bin/:id/restore',
       'GET /registers', 'GET /registers/:key/duplicate-check', 'GET /registers/:key/records',
       'POST /registers/:key/records', 'GET /registers/:key/records/:id', 'PATCH /registers/:key/records/:id',
