@@ -47,7 +47,7 @@ export class MailController {
 
 /**
  * The external monitoring path (owner answer Q167): `GET /health`, no session, words only (no counts, no names, no addresses), so a monitor outside the
- * Monitoring (Zabbix, Uptime Kuma, a cron with curl) can raise its own alarm when Sham PMIS or its mail is down. 200 when the database answers, 503 otherwise.
+ * Monitoring (Zabbix, Uptime Kuma, a cron with curl) can raise its own alarm when Sham EPM or its mail is down. 200 when the database answers, 503 otherwise.
  */
 @Controller('health')
 export class HealthController {
@@ -83,7 +83,7 @@ export class HealthController {
         on('check_storage') ? this.checks.storage(timeoutMs) : Promise.resolve('disabled' as const),
         on('check_migrations') ? this.checks.migrations().catch(() => 'unmanaged' as const) : Promise.resolve('disabled' as const),
       ]);
-      const pdf = on('check_pdf') ? this.checks.pdf() : 'disabled' as const;
+      const pdf = on('check_pdf') ? await this.checks.pdf() : 'disabled' as const;
       const degraded = mail === 'failing' || integrity === 'broken'
         || (integrity === 'unknown' && cfg.integrity_unknown_degraded === true)
         || jobs === 'failing' || storage === 'failing' || migrations === 'behind';

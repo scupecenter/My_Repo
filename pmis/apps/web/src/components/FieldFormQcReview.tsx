@@ -52,7 +52,7 @@ function QcPhoto({ submissionId, point, label }: { submissionId: string; point: 
       {show && q.isPending && <span className="text-xs text-mute">{t('field.qc_photo_loading')}</span>}
       {show && q.isError && <span role="alert" className="text-xs text-danger">{t('field.qc_photo_error')}</span>}
       {show && q.data && (
-        <img src={q.data} alt={t('field.check_photo_alt', { item: label })}
+        <img src={q.data} width={1600} height={1200} alt={t('field.check_photo_alt', { item: label })}
           className="max-h-64 w-auto rounded border border-line object-contain" data-testid={`field-qc-photo-img-${point.key}`} />
       )}
     </span>
@@ -81,17 +81,17 @@ function QcDecision({ submissionId, siteId, point }: { submissionId: string; sit
         <div className="grid gap-2 sm:grid-cols-2">
           {!point.snag_id && (
             <input className="input w-full" dir="ltr" maxLength={36} data-testid={`field-qc-snag-${point.key}`}
-              aria-label={t('field.qc_link_snag_id')} placeholder={t('field.qc_link_snag_id')}
+              aria-label={t('field.qc_link_snag_id')} placeholder={t('field.qc_link_snag_id')} aria-invalid={linksBad || undefined} aria-describedby={linksBad ? `field-qc-links-error-${point.key}` : undefined}
               value={snagId} onChange={(e) => setSnagId(e.target.value)} />
           )}
           {!point.ncr_record_id && (
             <input className="input w-full" dir="ltr" maxLength={36} data-testid={`field-qc-ncr-${point.key}`}
-              aria-label={t('field.qc_link_ncr_id')} placeholder={t('field.qc_link_ncr_id')}
+              aria-label={t('field.qc_link_ncr_id')} placeholder={t('field.qc_link_ncr_id')} aria-invalid={linksBad || undefined} aria-describedby={linksBad ? `field-qc-links-error-${point.key}` : undefined}
               value={ncrId} onChange={(e) => setNcrId(e.target.value)} />
           )}
         </div>
       )}
-      {linksBad && <p role="alert" className="text-xs text-danger">{t('field.qc_link_required')}</p>}
+      {linksBad && <p role="alert" id={`field-qc-links-error-${point.key}`} className="text-xs text-danger">{t('field.qc_link_required')}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-sm btn-accent gap-1" data-testid={`field-qc-approve-${point.key}`}
           disabled={decide.isPending || linksBad || point.result === 'fail'}

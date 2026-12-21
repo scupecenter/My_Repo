@@ -1,6 +1,6 @@
 ## GR-1: Site Daily Report (migration 1770)
 
-### إضافة
+### Addition
 - the Site Daily Report register: actuals per site and day (crew, work done, actual progress, weather, delay reason, materials received) with links to the task, issue and contractor.
 
 ### Rollout

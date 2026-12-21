@@ -6,12 +6,12 @@ import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
-import { APP_CONFIG, AppConfig } from '../config/config';
+import { APP_CONFIG, AppConfig, type WebPushConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
-import { getTransport, saveTransport } from '../db/transport-settings';
+import { getTransport, runtimeTransport, saveTransport, vapidFromTransport } from '../db/transport-settings';
 
 const PUSH_EVERY_MS = 30_000;
 const PUSH_BATCH = 50;
@@ -29,16 +29,22 @@ interface Due { sub_id: string; endpoint: string; p256dh: string; auth: string; 
 export type PushSend = (sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string) => Promise<{ statusCode: number }>;
 
 /**
- * Web Push for field engineers (item 13, contract 0.15.156). Off until VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are set in the environment;
- * the keys are never created or stored by the app. A person manages only their own browsers (definer doors, own rows). The sender job runs only
- * when JOBS_ENABLED is on and push is configured: it finds browsers with new unread in-app notifications and sends the fixed payload above. The bell and
- * the e-mail are not touched.
+ * Web Push for field engineers (item 13, contract 0.15.156). Off until the admin enters
+ * the complete VAPID settings in Settings and switches the channel on (migration 12225,
+ * gate lifted by TEST2-20261218-28 / P01 in 9982; the private key stays sealed and is
+ * unsealed in-server only at send time), or VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and
+ * VAPID_SUBJECT are set in the environment as the fallback. A person manages only their
+ * own browsers (definer doors, own rows). The sender job runs when JOBS_ENABLED is on
+ * and push is configured either way: it finds browsers with new unread in-app
+ * notifications and sends the fixed payload above. The bell and the e-mail are not touched.
  */
 @Injectable()
 export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Push');
   private timer: NodeJS.Timeout | null = null;
   private busy = false;
+  /** The VAPID config in force: stored settings when on, else the environment. Refreshed before each pass. */
+  private effective: WebPushConfig;
   /** Replaced in tests. */
   send: PushSend;
 
@@ -48,13 +54,20 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly registers: RegistersService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {
-    this.send = (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', vapidDetails: { subject: config.webPush.subject, publicKey: config.webPush.publicKey, privateKey: config.webPush.privateKey } });
+    this.effective = config.webPush;
+    this.send = (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', vapidDetails: { subject: this.effective.subject, publicKey: this.effective.publicKey, privateKey: this.effective.privateKey } });
   }
 
-  get enabled(): boolean { return this.config.webPush.enabled; }
+  get enabled(): boolean { return this.effective.enabled; }
+
+  /** Re-read the stored VAPID row (activation in Settings needs no restart); environment is the fallback. */
+  async refreshTransport(): Promise<WebPushConfig> {
+    this.effective = vapidFromTransport(await runtimeTransport(this.db, this.config, 'vapid')) ?? this.config.webPush;
+    return this.effective;
+  }
 
   onApplicationBootstrap(): void {
-    if (!this.config.jobsEnabled || !this.enabled) return;
+    if (!this.config.jobsEnabled) return;
     this.timer = setInterval(() => { void gated(this.db, 'web_push', () => this.sendDue()).catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
     this.timer.unref();
   }
@@ -66,16 +79,18 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** What the browser needs to subscribe. The public key is public by design; the private key never leaves the server. */
   config_(): { enabled: boolean; public_key: string | null } {
-    return { enabled: this.enabled, public_key: this.enabled ? this.config.webPush.publicKey : null };
+    return { enabled: this.enabled, public_key: this.enabled ? this.effective.publicKey : null };
   }
 
   async myStatus(auth: AuthContext, endpoint: string | undefined): Promise<Record<string, unknown>> {
+    await this.refreshTransport();
     const r = await this.registers.call<{ count: number; this_browser: boolean }>(auth, Prisma.sql`SELECT push_my_status(${endpoint ?? null}::text) AS r`);
     return { ...this.config_(), ...r };
   }
 
   async subscribe(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
-    if (!this.enabled) throw new ProblemException(409, 'invalid_transition', { detail: 'Web Push is not configured on this server.' });
+    await this.refreshTransport();
+    if (!this.enabled) throw new ProblemException(409, 'invalid_transition', { detail: 'Web Push is not configured: enter the complete VAPID settings in Settings and switch the channel on, or set the VAPID keys in the server environment.' });
     const b = parse(subscribeSchema, raw);
     return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_subscribe(${b.endpoint}::text, ${b.keys.p256dh}::text, ${b.keys.auth}::text, ${b.user_agent ?? null}::text) AS r`);
   }
@@ -85,21 +100,27 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_unsubscribe(${b.endpoint}::text) AS r`);
   }
 
-  /** The sealed dormant VAPID store (migration 12225): entered in Settings, OFF by default, never activates push. */
+  /** The sealed VAPID store (migration 12225, gate lifted 9982): entered and switched on in Settings, read at send time. */
   transport() { return getTransport(this.db, 'vapid'); }
   saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'vapid', raw); }
 
   async adminStatus(auth: AuthContext): Promise<Record<string, unknown>> {
+    await this.refreshTransport();
     const r = await this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_admin_status_json() AS r`);
     return { enabled: this.enabled, ...r };
   }
 
   /** One pass of the sender. Returns how many browsers were pushed and how many failed. */
   async sendDue(): Promise<{ sent: number; failed: number }> {
+    await this.refreshTransport();
     if (!this.enabled || this.busy) return { sent: 0, failed: 0 };
     this.busy = true;
     try {
-      const rows = await this.db.client.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n FROM push_due(${PUSH_BATCH}::int)`);
+      // 9998: push_due checks the signed web_push job context, like push_mark below
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('web_push'));
+        return tx.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n FROM push_due(${PUSH_BATCH}::int)`);
+      });
       if (rows.length === 0) return { sent: 0, failed: 0 };
       const id = await this.runs.start('web_push');
       let sent = 0, failed = 0;

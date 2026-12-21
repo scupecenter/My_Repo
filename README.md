@@ -1,6 +1,6 @@
 # Telecom Site Delivery Workspace
 
-A full-stack product for telecom project management. It is one product with two connected layers: a portfolio (PMO) layer for strategy, investment, governance, capacity, benefits, and portfolio decisions, and an execution (PMIS) layer for project and site delivery from acquisition and design through construction, integration, acceptance, and handover. The portfolio layer governs and reads the same execution data; it is not a separate product and does not replace project execution.
+An Enterprise Project Management (EPM) platform for telecom delivery, combining PMO governance and PMIS project execution in one product with two connected layers: a portfolio (PMO) layer for strategy, investment, governance, capacity, benefits, and portfolio decisions, and an execution (PMIS) layer for project and site delivery from acquisition and design through construction, integration, acceptance, and handover. The portfolio layer governs and reads the same execution data; it is not a separate product and does not replace project execution.
 
 ## Overview
 
@@ -29,6 +29,7 @@ The system models the standard telecom site-delivery pipeline:
 
 ## Key Features
 
+- **Visit checklists**: tick-list items with a photo per item in the offline field forms, set in Settings > Documents > Form templates reading of Field forms (EN/AR). Plan `pmis/docs/plans/2026-11-29-visit-checklists.md`.
 - **Workflow engine** with a three-level approval chain on every task, SLA calendars, deadline gates, and escalation.
 - **Regional, row-level security**: every query is filtered by the user's regions and role directly in the database.
 - **Document management**: typed, versioned documents with per-type rules (formats, sizes, photo evidence requirements), immutable file history, withdraw-not-delete semantics, and encrypted, virus-scanned file storage.
@@ -45,6 +46,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Dashboard empty state**: the dashboard can write "n/a" for a figure that is not available (never read as 0) and, when filters leave no sites, say so with a Clear filters button; both are off by default in Settings > Screens > Dashboard.
 - **Dashboard number format**: every figure on the dashboard (cards, tables, finance summary, phase table) goes through one formatter; Settings > Screens > Dashboard sets the thousands separator (on by default) and Arabic-Indic digits (off by default).
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
+- **Report Center**: a library of ready reports (by region, company and period, with grouping, totals and an as-of stamp) that reads through the same grants as the register screens.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
 - **Low-stock draft purchase request** (Warehouse > Reorder): an item at or under its reorder level offers a "Draft purchase request" link that opens the Procurement form prefilled; a person submits it. Details in `pmis/docs/customer/shortage-draft-purchase-request.md`.
 - **Automation: company document expiry rule** (Settings > Automation > Rules): one alert per company document and expiry date, with its own days, document type, audience and EN/AR text. Details in `pmis/docs/customer/company-doc-expiry-rule.md`.
@@ -132,6 +134,13 @@ npm run e2e
 
 A scripted installer (`pmis/tools/install/`) provisions a production server, including storage, backups, and updates.
 
+### Installing on your own server (production)
+
+1. Follow the customer guide [`pmis/docs/customer/10-installation-and-setup.md`](pmis/docs/customer/10-installation-and-setup.md) section 2 and the installer notes in [`pmis/tools/install/README.md`](pmis/tools/install/README.md): the installer creates the database, the roles, the environment file and the services on a clean Ubuntu server.
+2. During installation, while no system administrator exists yet, the installer asks for the first administrator's name, email, employee number, optional phone and a 12-128 character password. That account is the first administrator; no separate sign-up step creates one afterwards.
+3. Sign in for the first time with that email or employee number and password, then finish the setup wizard in Settings (section 3 of the customer guide). Create a second administrator before enabling two-factor authentication.
+4. Upgrades, rollback, backup and restore are covered in section 5 of the customer guide and in [`pmis/infra/RUNBOOK.md`](pmis/infra/RUNBOOK.md).
+
 ## Documentation
 
 - `ARCHITECTURE.md` — the system map with diagrams, layers, data model and current counts.
@@ -158,3 +167,4 @@ Row-level security on every table, least-privilege database roles, audited confi
 ## License
 
 Private and proprietary. All rights reserved. No license is granted to use, copy, modify, or distribute this software without written permission from the owner.
+- **Field mode forms and visit checklists**: admin-defined offline forms with a signature and tick-list items with a photo per item, filled on site and sent once with the field queue (customer texts `pmis/docs/customer/05-field-mode.md` and `pmis/docs/customer/visit-checklists.md`).

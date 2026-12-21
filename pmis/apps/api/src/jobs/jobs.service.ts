@@ -47,6 +47,10 @@ export interface DailyJobResult {
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
+  /** 10870: commercial checklist overdue notices (in-app only) written by this run; only when the checklist and its notify_overdue setting are on */
+  checklistOverdue?: number;
+  /** 10910 (item 8): Excel upload artefact log rows deleted past the retention_days setting */
+  excelRetentionPurged?: number;
   /** 1662: AI per-use audit rows deleted by the daily retention sweep (setting ai.config retention_days) */
   aiRetentionDeleted?: number;
   /** PMO bundle J-2 (0.15.9673): PMO ticks run by this run (all ticks are OFF when seeded). */
@@ -189,6 +193,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (expiring > 0) result.expiryNotices = expiring;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
+        const overdue = await this.checklistOverdue();
+        if (overdue > 0) result.checklistOverdue = overdue;
+        const purged = await this.excelRetentionPurge();
+        if (purged > 0) result.excelRetentionPurged = purged;
         const aiRetained = await this.aiRetention();
         if (aiRetained > 0) result.aiRetentionDeleted = aiRetained;
         const ticks = await this.pmoTicks();
@@ -236,7 +244,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** FR-8 (1097) + Report2 A2 (8040): the scheduler registry; seeded-ON loops fail open on a missing row/read error, seeded-OFF loops (sales_readiness) fail closed. */
   private jobEnabled(code: Parameters<typeof jobEnabled>[1]): Promise<boolean> {
-    return jobEnabled(this.db, code);
+    // Migration 9506: job_enabled has a door (signed-in person or signed job), so the loop asks inside a signed job context.
+    return this.db.client.$transaction(async (tx) => {
+      await this.runs.context(tx, 'job_registry');
+      return jobEnabled({ client: tx } as unknown as DbService, code);
+    });
   }
 
   private async policyStep(): Promise<PolicyTickResult | null> {
@@ -251,6 +263,12 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // OFF, so this costs one gate read until an admin activates it.
     const sales = await this.salesReadinessTick();
     if (sales > 0) result.salesReadiness = sales;
+    // 12340: steering committee automation (voting/ack deadlines, reminders,
+    // undecided re-present/escalation, safe effect retry) on the hourly step,
+    // independent of the notification_policy switch; its own registry row
+    // (steering_committee, seeded ON) is the admin switch. Never approves.
+    const steering = await this.steeringCommitteeTick();
+    if (steering > 0) result.steeringCommittee = steering;
     return result;
   }
 
@@ -303,6 +321,17 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     await this.askRetentionTick();
     return result;
   }
+  /** 10910 (item 8): delete Excel upload artefact log rows older than the retention_days setting; a failure leaves the other steps alone. */
+  private async excelRetentionPurge(): Promise<number> {
+    try {
+      const r = await this.db.client.$queryRaw<{ n: number }[]>`SELECT excel_retention_purge() AS n`;
+      return Number(r[0]?.n ?? 0);
+    } catch (e) {
+      this.log.warn(`excel retention purge failed: ${e instanceof Error ? e.message : 'failed'}`);
+      return 0;
+    }
+  }
+
 
   /** 9968: one pass of the sales-readiness tick (license/support expiry notices, periodic audit seal,
    * backup/export journal retention) through the central hourly step; no parallel engine. The
@@ -316,6 +345,27 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('sales readiness tick failed');
       await this.syslog.write('error', 'sales readiness tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 12340: one pass of the steering committee automation tick. The SQL door
+   *  reads every deadline from the frozen settings snapshot, dedupes notices,
+   *  re-presents or escalates undecided rounds and retries failed effects
+   *  safely; silence never becomes an approval. Never throws. */
+  private async steeringCommitteeTick(): Promise<number> {
+    if (!(await this.jobEnabled('steering_committee'))) return 0;
+    const n = await this.runs.run('steering_committee', async (tx) => {
+      const r = await tx.$queryRaw<{ t: Record<string, unknown> }[]>`SELECT steering_automation_run() AS t`;
+      const t = r[0]?.t ?? {};
+      const follow = (t.follow_up ?? {}) as Record<string, number>;
+      return Number(t.auto_triaged ?? 0) + Number(t.auto_returned ?? 0)
+        + Object.values(follow).reduce((x, y) => x + Number(y), 0);
+    });
+    if (n === null) {
+      this.log.warn('steering committee tick failed');
+      await this.syslog.write('error', 'steering committee tick failed', {});
       return 0;
     }
     return n;
@@ -357,7 +407,7 @@ Open the app or reply to this email to answer.
 
 رسائل جديدة في القناة الخارجية «${d.channel}». افتح التطبيق أو ردّ على هذا البريد للإجابة.
 `;
-          await tx.$executeRaw(Prisma.sql`SELECT msg_external_digest_send(${d.channel_id}::uuid, ${d.user_id}::uuid, ${`Sham PMIS: new messages in "${d.channel}"`}::text, ${body}::text)`);
+          await tx.$executeRaw(Prisma.sql`SELECT msg_external_digest_send(${d.channel_id}::uuid, ${d.user_id}::uuid, ${`Sham EPM: new messages in "${d.channel}"`}::text, ${body}::text)`);
           mailed += 1;
         }
         await tx.$executeRaw`SELECT msg_external_expire_due()`;
@@ -707,6 +757,18 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('template change notice failed');
       await this.syslog.write('error', 'template change notice failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 10870: overdue commercial checklist steps tell their owner (or the System Admins when unowned); the setting client.commercial_checklist gates it in the database, off by default. */
+  private async checklistOverdue(): Promise<number> {
+    if (!(await this.jobEnabled('client_setup_overdue'))) return 0;
+    const n = await this.runs.run('client_setup_overdue', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT client_setup_checklist_overdue_notify() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('client setup overdue notice failed');
+      await this.syslog.write('error', 'client setup overdue notice failed', {});
       return 0;
     }
     return n;

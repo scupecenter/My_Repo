@@ -5,7 +5,7 @@ import { SiteMasterGrid, type SiteMasterGridRow } from '@/components/SiteMasterG
 import { SiteMasterSourcePanel } from '@/components/SiteMasterSource';
 import { useRefreshSiteMasterRows, useSaveSiteMasterCell, useSiteMasterRowsPaged, useSiteMasterSections } from '@/api/siteMaster';
 import { SitesBulkEdit } from '@/components/SitesBulkEdit';
-import { CalendarDays, CalendarRange, Columns3, Grid3x3, FileDown, FilePlus2, FileUp, Map as MapIcon, Pencil, RotateCcw, Table2, TableProperties } from 'lucide-react';
+import { LayoutList, CalendarDays, CalendarRange, Columns3, Grid3x3, FileDown, FilePlus2, FileUp, Map as MapIcon, Pencil, RotateCcw, Table2, TableProperties } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
@@ -20,6 +20,7 @@ import { registerErrorMessage } from '@/lib/registerErrors';
 import { ExportMenu } from '@/components/RecordTools';
 import { TemplateExportMenu } from '@/components/TemplateExportMenu';
 import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
+import { SiteHub } from '@/components/SiteHub';
 import { useRememberedView } from '@/lib/viewPreference';
 import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter, type ExtraField } from '@/components/UnifiedFilter';
@@ -34,12 +35,14 @@ import type { ColDef } from '@/lib/tablePrefs';
 import { EmptyState, NoResults } from '@/components/States';
 import { MiniRail } from '@/components/Pipeline';
 import { SiteMap } from '@/components/SiteMap';
+import { GisNetworkPanel } from '@/components/GisNetworkPanel';
 import { SitesWideBatch } from '@/components/SitesWideBatch';
 import { SitesBoard, SWIMLANES, type Swimlane } from '@/components/SitesBoard';
 import { SitesCalendar } from '@/components/SitesCalendar';
 import { SitesTimeline } from '@/components/SitesTimeline';
 import { useVirtual } from '@/components/useVirtual';
-import { SITE_MASTER_MASTER, SITE_MASTER_NAV } from '@/lib/siteMasterMenus';
+import { SITE_MASTER_MASTER, SITE_MASTER_NAV, siteHubName } from '@/lib/siteMasterMenus';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { fmtDate } from '@/lib/time';
 import { DEFAULT_STREAMS, DEFAULT_VIEWS, DISMANTLE_CODE, isRealStream, statusOf, streamName, viewName } from '@/lib/streams';
 import { useFixedListCodes } from '@/api/lists';
@@ -66,8 +69,15 @@ const STATUSES_FALLBACK = ['not_started', 'in_progress', 'on_hold', 'completed',
 const TONE: Record<string, string> = { completed: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', on_hold: 'bg-waitBg text-waitInk', not_started: 'bg-lockBg text-lockInk', cancelled: 'bg-lateBg text-lateInk' };
 const STREAM_TONE: Record<string, string> = { done: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', not_started: 'bg-lockBg text-lockInk', na: 'bg-lockBg text-lockInk' };
 
+/** The Site Hub (layout=hub) is its own page body: one table of full site data with the scope filter. Every other layout is the Site list below. */
 export function Sites() {
+  const [sp] = useSearchParams();
+  return sp.get('layout') === 'hub' ? <SiteHub /> : <SitesList />;
+}
+
+function SitesList() {
   const STATUSES = useFixedListCodes('SiteStatus', STATUSES_FALLBACK);
+  const hubNames = useUiFeatures().site_hub?.names;
   const { t, i18n } = useTranslation();
   const [sp, setSp] = useSearchParams();
   const stream = sp.get('stream') ?? '';
@@ -114,7 +124,7 @@ export function Sites() {
   const gridFiltered = gridPages[0]?.filtered;
   const gridRows = gridPages.flatMap((p) => p.rows);
   // Stable identity per fetched page: SiteMasterGrid reports its selection from an effect keyed on `rows`, so a new array on every render loops forever.
-  const gridWideRows = useMemo(() => gridRows.map((r) => ({ id: r.site_id, site_code: r.site_code, row_no: r.row_no, values: r.values, cells: r.cells })), [gridRowsQ.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gridWideRows = useMemo(() => gridRows.map((r) => ({ id: r.site_id, site_code: r.site_code, row_no: r.row_no, values: r.values, cells: r.cells })), [gridRowsQ.data]); // eslint-disable-line react-hooks/exhaustive-deps -- gridRows is derived from gridRowsQ.data; keying on the query data avoids a new array identity per render
   const [siteIdsDraft, setSiteIdsDraft] = useState(() => (sp.get('site_code') ?? '').split(',').join('\n'));
   const applySiteIds = () => {
     const codes = siteIdsDraft.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
@@ -165,6 +175,7 @@ export function Sites() {
     { id: 'board', label: t('board.board'), hint: t('view.board_hint'), icon: <Columns3 size={14} />, testid: 'sites-layout-board' },
     { id: 'timeline', label: t('timeline.title'), hint: t('timeline.view_hint'), icon: <CalendarRange size={14} />, testid: 'sites-layout-timeline' },
     { id: 'calendar', label: t('calview.title'), hint: t('view.calendar_hint'), icon: <CalendarDays size={14} />, testid: 'sites-layout-calendar' },
+    { id: 'hub', label: siteHubName(hubNames, 'hub', i18n.language === 'ar'), hint: t('siteHub.hint'), icon: <LayoutList size={14} />, testid: 'sites-layout-hub' },
     { id: 'map', label: t('sites.map'), hint: t('view.map_hint'), icon: <MapIcon size={14} />, testid: 'sites-layout' },
   ];
   const applyView = (id: string) => setParams({ layout: id === 'list' ? '' : id, sel: '' });
@@ -193,7 +204,7 @@ export function Sites() {
   const viewRef = view ? (viewsQ.data ?? DEFAULT_VIEWS).find((x) => x.code === view) : undefined;
   const streamRef = stream ? (streamsQ.data?.length ? streamsQ.data : DEFAULT_STREAMS).find((x) => x.code === stream) : undefined;
   const navSection = section && section !== SITE_MASTER_MASTER ? SITE_MASTER_NAV.find((m) => m.key === section) : undefined;
-  const sectionName = navSection ? (i18n.language === 'ar' ? navSection.ar : navSection.en) : '';
+  const sectionName = navSection ? siteHubName(hubNames, navSection.key, i18n.language === 'ar') : '';
   const subMenu = view ? (viewRef ? viewName(i18n.language, viewRef) : view) : streamRef ? streamName(t, i18n.language, streamRef) : sectionName;
   const real = !!stream && isRealStream(stream, streamsQ.data); // Dismantle has no API stream yet: nothing is fetched for it
   const dismantle = stream === DISMANTLE_CODE && !real;
@@ -215,7 +226,7 @@ export function Sites() {
   const stageOptions = (inStream[0] ?? q.data?.pages[0]?.items[0])?.rail.map((r) => r.code) ?? stageCodesQ.data ?? [];
 
   // The list of a menu: its rows (the quick filter works on the loaded rows) and its columns. Site ID and Site Name stay frozen; the # column is not drawn.
-  const mRows = useMemo(() => gridRows, [gridRowsQ.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mRows = useMemo(() => gridRows, [gridRowsQ.data]); // eslint-disable-line react-hooks/exhaustive-deps -- gridRows is derived from gridRowsQ.data; keying on the query data keeps row identity stable
   const mCols = useMemo(() => (menu?.columns ?? []).filter((c) => c.ord !== 1), [menu]);
   const defsMenu: ColDef[] = [ROWNO_COL, ...mCols.map((c) => (c.ord === 2 ? { id: 'c2', w: 110, min: 70, pinned: true } : c.ord === 4 ? { id: 'c4', w: 220, min: 100, max: 340, pinned: true } : { id: `c${c.ord}`, w: 150, min: 70, max: 400 }))];
   const mCol = (id: string) => mCols.find((c) => `c${c.ord}` === id);
@@ -409,7 +420,8 @@ export function Sites() {
           { id: 'reset', label: t('table.reset'), icon: <RotateCcw size={16} />, testid: 'sites-reset-cols', onSelect: tbl.reset },
         ]} />} />
       {dismantle ? (
-        <Navigate to="/registers/dismantle" replace />
+        // Dismantle is a Site Hub sub-menu (project execution): the old stream address opens the Hub with its scope on, never an independent register.
+        <Navigate to="/sites?layout=hub&scope=dismantle" replace />
       ) : asBoard ? (
         // F5: the same filters as the list (the F3 tree included); stage, bucket and stream are list views and do not apply to the board
         <SitesBoard swimlane={lane} size={tbl.display.card}
@@ -422,7 +434,10 @@ export function Sites() {
         <SitesCalendar query={{ q: f.q || undefined, region_id: f.region_id || undefined, scenario: f.scenario || undefined, status: f.overall_status || undefined, site_code: siteCodes || undefined }} />
       ) : asMap ? (
         // SC-10: the same map as the dashboard; a stream sub-menu shows the sites whose current stream it is
-        <SiteMap testid="sites-map" height={560} outer={{ region_id: f.region_id, scenario: f.scenario, ...(real ? { stream } : {}), ...(adv ? { filter: adv } : {}) }} />
+        <div className="space-y-3">
+          <SiteMap testid="sites-map" height={560} outer={{ region_id: f.region_id, scenario: f.scenario, ...(real ? { stream } : {}), ...(adv ? { filter: adv } : {}) }} />
+          <GisNetworkPanel />
+        </div>
       ) : menu && layout === 'grid' ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-start gap-2">

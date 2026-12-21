@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth } from '../auth/decorators';
+import { Auth, ExternalCall } from '../auth/decorators';
 import { etagHeader, parseIfMatch } from '../common/etag';
 import { AskService } from './ask.service';
 
@@ -22,6 +22,7 @@ export class AskController {
     return this.svc.features();
   }
 
+  @ExternalCall()
   @Post('ask')
   @HttpCode(200)
   ask(@Auth() auth: AuthContext, @Body() body: unknown) {
@@ -49,6 +50,7 @@ export class AskController {
     return this.svc.supportingDraft(auth, body);
   }
 
+  @ExternalCall()
   @Post('ask/extensions')
   @HttpCode(200)
   extension(@Auth() auth: AuthContext, @Body() body: unknown) {

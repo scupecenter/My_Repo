@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { authorizeExcelSurface, createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCell, type ExcelRow, type ExcelWorkbook } from '../excel/excel-gateway';
 import { z } from 'zod';
 import { headersMatchWithAliases } from './header-aliases';
 import { AccessService } from '../access/access.service';
@@ -17,12 +17,13 @@ import { ImportJobsService } from './import-jobs.service';
 import { LISTS_SHEET, MASTER_INFO_PREFILLED, STREAM_INFO_PREFILLED, TemplatesService, TplColumn, TplCompat, TplPart } from './templates.service';
 import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
 import { UploadedFile, importMaxRows } from '../imports/upload.interceptor';
-import { explainUnreadable, normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
 import { openWorkbook } from '../imports/import-runner';
+import { excelAuditContext } from '../imports/excel-security';
+import { verifyTemplateIdentity } from '../imports/excel-identity';
 
 export type RejectReason =
   | 'size_or_rows_exceeded' | 'tpl_missing' | 'template_unknown_or_inactive' | 'outdated_version' | 'wrong_template' | 'checksum_mismatch' | 'import_not_allowed'
-  | 'not_xlsx' | 'macros_not_allowed' | 'tpl_invalid';
+  | 'not_xlsx' | 'macros_not_allowed' | 'tpl_invalid' | 'identity_signature_invalid';
 
 /** 0083: an upload is staged in the background above this many times imports.async_rows data rows (default 4 x 50 = 200). */
 const UPLOAD_ASYNC_FACTOR = 4;
@@ -127,7 +128,7 @@ interface ParsedStreamRow {
   pre_errors: { column: string; field: string; code: string; message: string }[];
 }
 
-/** A note about a whole upload (never blocking): a column or sheet Sham PMIS does not read, a part that was skipped. */
+/** A note about a whole upload (never blocking): a column or sheet Sham EPM does not read, a part that was skipped. */
 export interface UploadWarning {
   code: 'column_not_owned' | 'extra_column' | 'unknown_sheet' | 'part_skipped';
   sheet?: string;
@@ -137,7 +138,7 @@ export interface UploadWarning {
 }
 
 const OWNER_TEXT: Record<string, string> = {
-  calc: 'calculated by Sham PMIS', identity: 'owned by the RF & Design register', scope: 'owned by the site scope (Change Control)', baseline: 'owned by the Baseline',
+  calc: 'calculated by Sham EPM', identity: 'owned by the RF & Design register', scope: 'owned by the site scope (Change Control)', baseline: 'owned by the Baseline',
   dismantle: 'owned by the Dismantle register (TPL-DISMANTLE)', issues: 'owned by the Issue Log (TPL-ISSUES)', row: 'a row number',
 };
 
@@ -174,40 +175,40 @@ export class ImportService extends DoorService {
 
   // ------------------------------------------------------------------ upload
   private async reject(auth: AuthContext, requestId: string | undefined, reason: RejectReason, detail: string, ctx: Record<string, unknown>): Promise<never> {
-    await this.syslog.write('warn', `template upload rejected: ${reason}`, { reason, detail, ...ctx }, auth.user.id, requestId, 'template-check');
+    const audit = excelAuditContext('rejected', { reason, detail, ...ctx });
+    if (audit) await this.syslog.write('warn', `template upload rejected: ${reason}`, audit, auth.user.id, requestId, 'template-check');
     throw new ProblemException(422, 'template_rejected', { detail, extra: { reason }, commit: true });
   }
 
   async upload(auth: AuthContext, file: UploadedFile | undefined, rawBody: unknown, requestId: string | undefined): Promise<Record<string, unknown>> {
     // the right to import comes first: who may not import learns nothing about templates
-    if (!(await this.access.hasGrant(auth, 'templates', 'import'))) {
-      throw this.problems.forbidden('action_forbidden', 'You need to import on templates.');
-    }
+    await authorizeExcelSurface(this.access, auth, 'templates-import');
     const body = this.parseBody(uploadBody, rawBody ?? {});
     if (body.historical_load_reason !== undefined) await this.requireHistoricalAdmin(auth);
     if (!file || file.size === 0) throw this.problems.validation([{ path: '/file', code: 'required', message: 'Send the filled template as the form field "file".' }]);
     const ctx: Record<string, unknown> = { file_name: file.originalname.slice(0, 200), size: file.size, sha256: sha256Hex(file.buffer) };
 
-    // One import runner (10900): the shared workbook opening — guard, prefixed-SpreadsheetML repack through the
-    // same guard, and the unreadable-file explanation — with this importer's own refusal door and log line.
+    // One import runner (10900): the shared workbook opening — gate, then guard/rewrite/extraction
+    // inside the isolated reader (item 6) — with this importer's own refusal door and log line.
     const wb = await openWorkbook(file, (code, detail, extra) =>
       this.reject(auth, requestId, code as RejectReason, detail, { ...ctx, ...(extra ?? {}) }), {
       guardFallback: 'The file is not accepted.',
-      repack: normalizeSpreadsheetPrefixes,
-      unreadableWith: (buffer, error) => {
-        const why = explainUnreadable(buffer, error);
-        return { detail: why.detail, ctx: { load_error: why.logged } };
-      },
+      gate: { userId: auth.user.id, source: 'template-import' },
+      onGateVerdict: (v) => { ctx.scan_status = v.scan_status; },
+      unreadableWith: (error) => ({ detail: error.detail ?? 'The file could not be read as a spreadsheet workbook.', ctx: { load_error: error.logged ?? error.message } }),
     });
 
     // 1. the hidden sheet
     const tplSheet = wb.worksheets.find((w) => w.name === TPL_SHEET);
-    if (!tplSheet) return this.reject(auth, requestId, 'tpl_missing', 'This file is not an approved Workspace template: the hidden _tpl sheet is missing. Download the template from Sham PMIS.', ctx);
+    if (!tplSheet) return this.reject(auth, requestId, 'tpl_missing', 'This file is not an approved Workspace template: the hidden _tpl sheet is missing. Download the template from Sham EPM.', ctx);
     const kv = new Map<string, string>();
     tplSheet.eachRow((row) => {
       const k = this.text(row.getCell(1));
       if (k) kv.set(k, this.text(row.getCell(2)) ?? '');
     });
+    // Item 4: the signed identity is verified below, after the specific refusals (old or renamed
+    // template, wrong template, changed header) so each file keeps its exact reason, and always
+    // before a single row is staged.
     const templateId = kv.get('template_id') ?? '';
     const versionText = kv.get('version') ?? '';
     if (!/^TPL-[A-Z0-9_-]{2,40}$/.test(templateId) || !/^[0-9]{1,6}$/.test(versionText)) {
@@ -270,6 +271,8 @@ export class ImportService extends DoorService {
       return this.reject(auth, requestId, 'checksum_mismatch', 'The header row of the file was changed. Use the template as it was issued, without adding, moving or renaming columns.', ctx);
     }
 
+    await this.verifyIdentity(auth, requestId, ctx, kv, wb);
+
     // 5. the rows (values only; a formula is refused)
     const max = importMaxRows();
     const rows: (ParsedRow | ParsedStreamRow)[] = [];
@@ -299,6 +302,15 @@ export class ImportService extends DoorService {
     const payload = JSON.stringify(rows);
     const id = await this.stage(auth, requestId, ctx, templateId, version, issued.header_checksum, file.originalname, String(ctx.sha256), body.task_id ?? null, payload, body.mode ?? 'submit', body.historical_load_reason ?? null);
     return this.getBatch(auth, id);
+  }
+
+  /** Item 4: verify the signed identity (template/project scope/source/version/sheet set). */
+  private async verifyIdentity(auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, kv: Map<string, string>, wb: ExcelWorkbook): Promise<void> {
+    const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+    if (identity.status === 'invalid' || identity.status === 'missing') {
+      await this.reject(auth, requestId, 'identity_signature_invalid', identity.detail, { ...ctx, identity_status: identity.status, identity_key_id: identity.key_id ?? null });
+    }
+    Object.assign(ctx, { identity_status: identity.status });
   }
 
   /** Q462: marking a batch is for a System Admin (never a delegate) with a fresh step-up; the database checks both again at the write. */
@@ -337,7 +349,7 @@ export class ImportService extends DoorService {
       if (!r[0]) throw new ProblemException(500, 'internal_error', {});
       return r[0].id;
     });
-    if (!id) throw this.problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns Sham PMIS does not read.' }]);
+    if (!id) throw this.problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns Sham EPM does not read.' }]);
     return id;
   }
 
@@ -423,12 +435,12 @@ export class ImportService extends DoorService {
 
   /**
    * TPL-MASTER: every sheet of the file is a part (the Master sheet, or the sheet of a register). The columns are found by their header, so a column added to the
-   * file does not break the upload: it is ignored with a warning, as is a sheet Sham PMIS does not know and every value in a column Sham PMIS does not own. A sheet that
+   * file does not break the upload: it is ignored with a warning, as is a sheet Sham EPM does not know and every value in a column Sham EPM does not own. A sheet that
    * lacks an issued header is refused. The database then splits the Master sheet into one batch per stream, stages each register sheet as the register's own
    * template, and answers one batch per part (they share `group_id`).
    */
   private async uploadMaster(
-    auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, wb: ExcelJS.Workbook, kv: Map<string, string>,
+    auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, wb: ExcelWorkbook, kv: Map<string, string>,
     issued: { columns: unknown; header_checksum: string }, templateId: string, version: number, fileName: string, mode: string,
   ): Promise<Record<string, unknown>> {
     const parts = issued.columns as TplPart[];
@@ -460,7 +472,7 @@ export class ImportService extends DoorService {
       }
       const known = new Set(part.columns.map((c) => c.header));
       for (const h of byName.keys()) {
-        if (!known.has(h)) warnings.push({ code: 'extra_column', sheet: ws.name, column: h, message: `The column "${h}" is not owned by Sham PMIS: it is ignored.` });
+        if (!known.has(h)) warnings.push({ code: 'extra_column', sheet: ws.name, column: h, message: `The column "${h}" is not owned by Sham EPM: it is ignored.` });
       }
       const colAt = (i: number): number | undefined => byName.get((part.columns[i] as TplColumn).header);
       const ignored = new Map<string, number>();
@@ -478,10 +490,11 @@ export class ImportService extends DoorService {
       if (tooMany) return this.reject(auth, requestId, 'size_or_rows_exceeded', `The sheet "${ws.name}" has more than ${max} rows. Split it.`, { ...ctx, max_rows: max, sheet: ws.name });
       for (const [h, count] of ignored) {
         const col = part.columns.find((c) => c.header === h);
-        warnings.push({ code: 'column_not_owned', sheet: ws.name, column: h, count, message: `The column "${h}" is ${OWNER_TEXT[col?.owner ?? 'calc'] ?? 'not owned by Sham PMIS'}: ${count} value(s) ignored.` });
+        warnings.push({ code: 'column_not_owned', sheet: ws.name, column: h, count, message: `The column "${h}" is ${OWNER_TEXT[col?.owner ?? 'calc'] ?? 'not owned by Sham EPM'}: ${count} value(s) ignored.` });
       }
       if (rows.length > 0) staged.push({ sheet: ws.name, header_checksum: sha256Hex(part.columns.map((c) => c.header).join(unitSeparator)), rows });
     }
+    await this.verifyIdentity(auth, requestId, ctx, kv, wb);
     if (staged.length === 0) throw this.problems.validation([{ path: '/file', code: 'empty', message: 'The file has no data rows.' }]);
 
     // 0083: a Master file with more data rows (all its sheets) than imports.async_rows is staged in the background, one part per transaction
@@ -504,14 +517,14 @@ export class ImportService extends DoorService {
       warnings.push({ code: 'part_skipped', sheet: sk.sheet, message: `${sk.sheet}${sk.kind === 'stream' ? ` (${sk.ref})` : ''} was not staged: ${sk.detail ?? sk.reason ?? 'refused'}` });
     }
     if (result.batches.length === 0) {
-      throw this.problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns Sham PMIS does not read.' }]);
+      throw this.problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns Sham EPM does not read.' }]);
     }
     const dtos: Record<string, unknown>[] = [];
     for (const b of result.batches) dtos.push(await this.getBatch(auth, b.id));
     return { ...(dtos[0] as Record<string, unknown>), group_id: result.group_id, parts: dtos, warnings };
   }
 
-  private readCell(cell: ExcelJS.Cell): { kind: 'empty' } | { kind: 'formula' } | { kind: 'error' } | { kind: 'value'; val: unknown } {
+  private readCell(cell: ExcelCell): { kind: 'empty' } | { kind: 'formula' } | { kind: 'error' } | { kind: 'value'; val: unknown } {
     const v = cell.value;
     if (v === null || v === undefined) return { kind: 'empty' };
     let val: unknown = v;
@@ -525,7 +538,7 @@ export class ImportService extends DoorService {
     }
     if (typeof val === 'string') {
       // control characters (other than tab, line feed and carriage return) are never part of a value
-      // eslint-disable-next-line no-control-regex
+      // eslint-disable-next-line no-control-regex -- control characters are the point of this check
       val = val.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
       if (val === '') return { kind: 'empty' };
       if ((val as string).startsWith('=')) return { kind: 'formula' };
@@ -535,10 +548,10 @@ export class ImportService extends DoorService {
 
   /**
    * One row of a stream template or of the Master sheet: the Site ID and the cells of the task columns, keyed by column code. A grey task column is sent too (the
-   * database compares it with what Sham PMIS holds and reports a difference, never reads it); a grey info column is only counted for the warning of the upload.
+   * database compares it with what Sham EPM holds and reports a difference, never reads it); a grey info column is only counted for the warning of the upload.
    */
   private parseStreamRow(
-    row: ExcelJS.Row, n: number, cols: TplColumn[], sheet: string, colAt: (i: number) => number | undefined,
+    row: ExcelRow, n: number, cols: TplColumn[], sheet: string, colAt: (i: number) => number | undefined,
     notes?: { ignored: Map<string, number>; prefilled: Set<string>; countDerived?: boolean },
   ): ParsedStreamRow | null {
     const out: ParsedStreamRow = { row_no: n, sheet, cells: {}, pre_errors: [] };
@@ -560,7 +573,7 @@ export class ImportService extends DoorService {
       if (c.derived) {
         if (r.kind === 'value') {
           out.cells[c.code] = this.typed(c, r.val);
-          // a file that was not pre-filled has nothing typed in a grey column that Sham PMIS put there: the value is the user's, and it is ignored
+          // a file that was not pre-filled has nothing typed in a grey column that Sham EPM put there: the value is the user's, and it is ignored
           if (notes?.countDerived) notes.ignored.set(c.header, (notes.ignored.get(c.header) ?? 0) + 1);
         }
         return;
@@ -573,7 +586,7 @@ export class ImportService extends DoorService {
     return any ? out : null;
   }
 
-  private text(cell: ExcelJS.Cell): string | null {
+  private text(cell: ExcelCell): string | null {
     const v = cell.value;
     if (v === null || v === undefined) return null;
     if (typeof v === 'string') return v;
@@ -589,7 +602,7 @@ export class ImportService extends DoorService {
   }
 
   /** One data row. Blank cells are left out; a formula, an error value or text that starts with "=" is a cell error. A row with no values is skipped. */
-  private parseRow(row: ExcelJS.Row, n: number, cols: TplColumn[], colAt: (i: number) => number | undefined = (i) => i + 1, sheet = DATA_SHEET): ParsedRow | null {
+  private parseRow(row: ExcelRow, n: number, cols: TplColumn[], colAt: (i: number) => number | undefined = (i) => i + 1, sheet = DATA_SHEET): ParsedRow | null {
     const out: ParsedRow = { row_no: n, sheet, data: {}, custom: {}, pre_errors: [] };
     let any = false;
     const fail = (c: TplColumn, code: string, message: string) => out.pre_errors.push({ column: c.header, field: c.code, code, message });
@@ -611,7 +624,7 @@ export class ImportService extends DoorService {
       } else val = v;
       if (typeof val === 'string') {
         // control characters (other than tab, line feed and carriage return) are never part of a value
-        // eslint-disable-next-line no-control-regex
+        // eslint-disable-next-line no-control-regex -- control characters are the point of this check
         val = val.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
         if (val === '') return;
         if ((val as string).startsWith('=')) { fail(c, 'formula_not_allowed', 'Text that starts with "=" is not accepted.'); any = true; return; }
@@ -885,7 +898,7 @@ export class ImportService extends DoorService {
     const rows = await this.db.tx.$queryRaw<ErrorReportRow[]>(Prisma.sql`
       SELECT r.sheet, r.row_no, r.row_key, r.site_code, r.record_type, r.payload, r.errors, r.task_code
       FROM v_import_rows r WHERE r.batch_id = ${id}::uuid AND r.action = 'error' ORDER BY r.ord, r.row_no, r.id LIMIT 5000`);
-    const errorsSheet = (wb: ExcelJS.Workbook) => {
+    const errorsSheet = (wb: ExcelWorkbook) => {
       const ws = wb.addWorksheet('Errors', { properties: { tabColor: { argb: 'FFB3261E' } } });
       ws.addRow(['Row in the file', 'Sheet', 'Key', 'Site ID', 'Task', 'Column', 'Reason code', 'Reason']);
       ws.getRow(1).font = { bold: true };
@@ -911,10 +924,10 @@ export class ImportService extends DoorService {
       const me = await this.db.tx.$queryRaw<{ employee_id: string | null }[]>(Prisma.sql`SELECT employee_id FROM users WHERE id = ${auth.user.id}::uuid`);
       buffer = await this.templates.build(t, t.columns, layout, { prefill: false, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt: new Date(), extra: errorsSheet });
     } else {
-      const wb = new ExcelJS.Workbook();
-      wb.creator = 'Sham PMIS';
+      const wb = createExcelWorkbook('templates-import');
+      wb.creator = 'Sham EPM';
       errorsSheet(wb);
-      buffer = Buffer.from(await wb.xlsx.writeBuffer() as ArrayBuffer);
+      buffer = await writeExcelWorkbookBuffer('templates-import', wb);
     }
     await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('import_batch.error_report', 'import_batch', ${id}::text, NULL, ${JSON.stringify({ template_id: b.template_id, rows: rows.length })}::jsonb, NULL)`);
     return { buffer, fileName: `${b.template_id}_errors_${new Date().toISOString().slice(0, 10)}.xlsx` };

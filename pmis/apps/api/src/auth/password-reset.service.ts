@@ -79,7 +79,10 @@ export class PasswordResetService {
       return;
     }
     // L-3: the lookup and the mail queue run after the answer has gone, so the time of the answer is the same whether or not the account exists.
-    const job: Promise<void> = this.deliver(identifier, token, ctx, masked, ip, requestId).catch(() => undefined).finally(() => this.pending.delete(job));
+    const job: Promise<void> = this.deliver(identifier, token, ctx, masked, ip, requestId)
+      // TEST2-20261218-08: the answer stays uniform, but a delivery failure is no longer silent.
+      .catch(async (err: unknown) => { await this.syslog.write('error', 'password_reset_delivery_failed', { identifier_hmac: masked, ip, error: err instanceof Error ? err.name : 'unknown' }, undefined, requestId).catch(() => undefined); })
+      .finally(() => this.pending.delete(job));
     this.pending.add(job);
     await this.enforceMinTiming(started);
   }
@@ -101,8 +104,8 @@ export class PasswordResetService {
         try {
           await this.mail.sendToUser(row.user_id, {
             kind: 'identity.password_reset',
-            subject: 'Sham PMIS: reset your password',
-            text: `Someone asked to reset the password of your Sham PMIS account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
+            subject: 'Sham EPM: reset your password',
+            text: `Someone asked to reset the password of your Sham EPM account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
               + 'If you did not ask for this, ignore this message: your password has not changed. The link does not sign you in.',
             sensitive: true,
           });
@@ -164,8 +167,8 @@ export class PasswordResetService {
         try {
           await this.mail.sendToUser(id, {
             kind: 'identity.password_reset_done',
-            subject: 'Sham PMIS: your password was changed',
-            text: 'The password of your Sham PMIS account was just changed with a reset link, and every open session ended.\n\n'
+            subject: 'Sham EPM: your password was changed',
+            text: 'The password of your Sham EPM account was just changed with a reset link, and every open session ended.\n\n'
               + 'If this was you, no action is needed. If it was not, tell a System Admin at once.',
           });
           await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_reset_mail`;

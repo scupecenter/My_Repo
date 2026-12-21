@@ -7,7 +7,8 @@ import { parseIfMatch } from '../common/etag';
 import { FieldError, ProblemException, problems } from '../common/problem';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
-import { DUE_DATE_ESCALATION_DEFAULT, DUE_DATE_LABELS } from '../jobs/due-date-escalation';
+import { DUE_DATE_ESCALATION_DEFAULT, DUE_DATE_LABELS, inQuietHours, overdueAction, type DueDateEscalationPolicy } from '../jobs/due-date-escalation';
+import { PLC_TELECOM_TEMPLATE } from '../pmo-path/plc-core';
 
 /** A body of a settings save: an object; the reason is sent to the database apart from the closed rest. */
 function split(raw: unknown): { reason: string | null; rest: Record<string, unknown> } {
@@ -194,17 +195,93 @@ export class SettingsScreensService {
   }
 
   /** PUT /settings/ui-features (If-Match) */
-  setUiFeatures(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+  async setUiFeatures(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
     const version = parseIfMatch(ifMatch);
     const { reason, rest } = split(raw);
+    await this.assertSiteHubIdentifiersExist(rest);
     return this.one(Prisma.sql`SELECT admin_set_ui_features(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
+  /**
+   * Site Hub slice 1: a list identifier must name a real thing, not merely match a pattern. The database
+   * validator (migration 12414) checks the shape; here, before the save door, register_key/field_codes are
+   * checked against the one register catalogue (register_definitions/register_fields, active rows), stage_code
+   * against the PLC template stages (#3916) and package_code against live WBS work packages (#3873, through
+   * the definer door of migration 12414 because the application role holds no grant on pmo_wbs_nodes).
+   * An unknown identifier is refused 422 at /sections/site_hub/names, the same path the shape validator uses.
+   */
+  private async assertSiteHubIdentifiersExist(rest: Record<string, unknown>): Promise<void> {
+    const sections = rest.sections as Record<string, unknown> | undefined;
+    const hub = sections?.site_hub as Record<string, unknown> | undefined;
+    const names = Array.isArray(hub?.names) ? (hub.names as Record<string, unknown>[]) : [];
+    const rows = names.filter((n) => n && typeof n === 'object');
+    if (!rows.some((n) => n.register_key !== undefined || n.stage_code !== undefined || n.package_code !== undefined)) return;
+    const errs: FieldError[] = [];
+    const bad = (what: string) => errs.push({ path: '/sections/site_hub/names', code: 'invalid', message: `Site Hub list identifier ${what} does not exist.` });
+    const regKeys = [...new Set(rows.map((n) => n.register_key).filter((v): v is string => typeof v === 'string'))];
+    if (regKeys.length) {
+      const found = await this.db.tx.$queryRaw<{ register_key: string }[]>(Prisma.sql`
+        SELECT register_key FROM register_definitions WHERE register_key = ANY(${regKeys}::text[]) AND is_active`);
+      const known = new Set(found.map((r) => r.register_key));
+      for (const k of regKeys) if (!known.has(k)) bad(`register_key ${k}`);
+      const fieldPairs = rows.flatMap((n) => (typeof n.register_key === 'string' && Array.isArray(n.field_codes)
+        ? n.field_codes.filter((f): f is string => typeof f === 'string').map((f) => ({ reg: n.register_key as string, field: f }))
+        : []));
+      if (fieldPairs.length) {
+        const fields = await this.db.tx.$queryRaw<{ register_key: string; code: string }[]>(Prisma.sql`
+          SELECT register_key, code FROM register_fields
+          WHERE register_key = ANY(${[...new Set(fieldPairs.map((p) => p.reg))]}::text[])
+            AND code = ANY(${[...new Set(fieldPairs.map((p) => p.field))]}::text[]) AND is_active`);
+        const knownFields = new Set(fields.map((f) => `${f.register_key}\u0000${f.code}`));
+        for (const p of fieldPairs) if (!knownFields.has(`${p.reg}\u0000${p.field}`)) bad(`field_code ${p.field} of register ${p.reg}`);
+      }
+    }
+    const stages = new Set(PLC_TELECOM_TEMPLATE.map((s) => s.code));
+    for (const n of rows) if (typeof n.stage_code === 'string' && !stages.has(n.stage_code)) bad(`stage_code ${n.stage_code}`);
+    const pkgs = [...new Set(rows.map((n) => n.package_code).filter((v): v is string => typeof v === 'string'))];
+    for (const code of pkgs) {
+      const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT site_hub_package_code_exists(${code}::text) AS ok`);
+      if (r[0]?.ok !== true) bad(`package_code ${code}`);
+    }
+    if (errs.length) throw problems.validation(errs);
+  }
+
+  // ------------------------------------------------------------------ one-click grant (K-4, migration 10600)
+  /** GET /settings/one-click-grant (the one-click access grant switch, off by default) */
+  oneClickGrant(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT one_click_grant_json() AS j`);
+  }
+
+  /** PUT /settings/one-click-grant (If-Match; step-up; the database door is System Admin only, validates the reason and audits) */
+  async setOneClickGrant(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    if (typeof rest.enabled !== 'boolean' || typeof rest.notify_requester !== 'boolean') {
+      throw problems.validation([{ path: '/', code: 'invalid', message: 'Send enabled and notify_requester, both true or false.' }]);
+    }
+    if (reason === null || reason.trim().length < 3) {
+      throw problems.validation([{ path: '/reason', code: 'invalid', message: 'A reason of 3 to 1000 characters.' }]);
+    }
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_set_one_click_grant(${rest.enabled}::boolean, ${rest.notify_requester}::boolean, ${reason}::text, ${version}::int) AS j`);
+  }
+
   // ------------------------------------------------------------------ due date escalation (migration 9886)
-  /** GET /settings/due-date-escalation (view on admin.settings) */
+  /** GET /settings/due-date-escalation (view on admin.settings): the stored policy (9886)
+   * with the pure-helper preview the screen shows — labels, the seeded default, whether the
+   * current hour is inside quiet hours, and the notify/escalate action per overdue day. */
   async dueDateEscalation(): Promise<{ version: number } & Record<string, unknown>> {
-    const r = await this.one<{ version: number } & Record<string, unknown>>(Prisma.sql`SELECT due_date_escalation_json() AS j`);
-    return { ...r, labels: DUE_DATE_LABELS, defaults: DUE_DATE_ESCALATION_DEFAULT };
+    const stored = await this.one<{ version: number } & Record<string, unknown>>(Prisma.sql`SELECT due_date_escalation_json() AS j`);
+    const policy: DueDateEscalationPolicy = {
+      ...DUE_DATE_ESCALATION_DEFAULT,
+      ...(stored as Partial<DueDateEscalationPolicy>),
+      channels: { ...DUE_DATE_ESCALATION_DEFAULT.channels,
+        ...((stored.channels ?? {}) as Partial<DueDateEscalationPolicy['channels']>) },
+    };
+    const hour = new Date().getUTCHours();
+    return { ...stored, labels: DUE_DATE_LABELS, defaults: DUE_DATE_ESCALATION_DEFAULT, default_policy: DUE_DATE_ESCALATION_DEFAULT,
+      quiet_now: inQuietHours(hour, policy),
+      preview: policy.overdue_days.map((d) => ({ days_overdue: d, ...overdueAction(d, hour, policy) })) };
   }
 
   /** PUT /settings/due-date-escalation (If-Match) */
@@ -247,5 +324,31 @@ export class SettingsScreensService {
       throw problems.validation([{ path: '/enabled', code: 'invalid', message: 'Only enabled (true or false) is accepted.' }]);
     }
     return this.withStepUp(auth, Prisma.sql`SELECT admin_set_notifications_module(${rest.enabled}::boolean, ${reason}::text, ${version}::int) AS j`);
+  }
+
+  // ------------------------------------------------------------------ committee policy links (m209, migration 10602)
+  /** GET /settings/committee-policy-links (view on admin.settings) */
+  committeePolicyLinks(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT committee_policy_links_settings_json() AS j`);
+  }
+
+  /** PUT /settings/committee-policy-links (If-Match; the database door is System Admin only, validates the reason and audits) */
+  setCommitteePolicyLinks(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_committee_policy_links(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
+  // ------------------------------------------------------------------ multi-project layer (m205, migration 10602)
+  /** GET /settings/project-register-links (view on admin.settings) */
+  projectRegisterLinks(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT project_register_links_settings_json() AS j`);
+  }
+
+  /** PUT /settings/project-register-links (If-Match; the database door is System Admin only, validates the reason and audits) */
+  setProjectRegisterLinks(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_project_register_links(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 }

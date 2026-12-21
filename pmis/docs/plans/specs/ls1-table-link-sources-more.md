@@ -1,6 +1,6 @@
 # Table link sources: tasks and gates (LS-1 items 8, 9)
 
-Status (checked against main 2026-12-04): built, code found: `db/sql/1089_table_link_sources_more.sql`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Migration 1089 (mirror `db/sql/1089_table_link_sources_more.sql`). Additive: two sources in the table link picker (1088), three `register_table_links` rows and one optional field. No table, no grant to a role, no permission change.
 

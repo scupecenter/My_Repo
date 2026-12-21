@@ -1,1 +1,1 @@
-- عرض موحّد لكل الأقفال المفتوحة (سجلات الدفاتر وأعمدتها والمستودع والخطة اليومية ومواقع سير العمل (عبر الباب فقط)) وباب واحد للقفل يوجّه إلى الباب القائم نفسه بالصلاحية والسبب والتدقيق ذاتها. لا صلاحية جديدة ولا دور ولا توسيع وصول.
+- A unified view of all open locks (ledger records and their columns, warehouse, daily plan and workflow sites (through the door only)) and one lock door routing to the same existing door with the same permission, reason and audit. No new permission, role or access widening.
