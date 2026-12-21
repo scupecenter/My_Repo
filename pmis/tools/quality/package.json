@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Code quality review tools (Knip, jscpd, Spectral, Structurizr/C4 drift) for the API, web and OpenAPI contract",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=24"
   },
   "scripts": {
     "knip": "mkdir -p quality-reports && knip --config knip.json --no-exit-code --reporter json --output-file quality-reports/knip.json",
@@ -14,11 +14,22 @@
     "check:architecture-docs": "node check-architecture-docs.mjs",
     "check:c4": "node structurizr/check-drift.mjs",
     "check:medium-architecture": "node check-medium-architecture.mjs",
-    "check:architecture": "node architecture/check-architecture.mjs"
+    "check:architecture": "node architecture/check-architecture.mjs",
+    "generate:diagrams": "node architecture/generate-diagrams.mjs",
+    "check:diagrams": "node architecture/generate-diagrams.mjs --check",
+    "check:ratchet": "node check-ratchet.mjs",
+    "test:ratchet": "node --test check-ratchet.test.mjs",
+    "check:lockfile-identity": "node check-lockfile-identity.mjs",
+    "test:lockfile-identity": "node --test check-lockfile-identity.test.mjs",
+    "check:derived-files": "node check-derived-files.mjs",
+    "check:doc-snapshots": "node check-doc-snapshots.mjs",
+    "check:realapi-contract": "node check-realapi-contract.mjs",
+    "test:realapi-contract": "node --test check-realapi-contract.test.mjs",
+    "check:dependabot-coverage": "node check-dependabot-coverage.mjs && node --test check-dependabot-coverage.test.mjs"
   },
   "devDependencies": {
     "@stoplight/spectral-cli": "6.17.1",
     "jscpd": "5.4.3",
-    "knip": "6.56.0"
+    "knip": "6.56.2"
   }
 }
