@@ -17,6 +17,7 @@ describe('Settings change preview (spec settings-change-preview)', () => {
 
   it('shows what changes before the save; Back keeps the old value, Save the change applies it', async () => {
     await signIn('pm');
+    localStorage.setItem(PREVIEW_KEY, 'on');
     const u = userEvent.setup();
     renderApp(<ChangePreviewProvider><Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes></ChangePreviewProvider>, { route: '/admin/settings/dashboard' });
     await u.selectOptions(await screen.findByTestId('snapshot-schedule-weekday', {}, { timeout: 8000 }), '0');

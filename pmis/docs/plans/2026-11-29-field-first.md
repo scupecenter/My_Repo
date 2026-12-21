@@ -1,6 +1,6 @@
 # Phone layout (UX-5, part 1)
 
-Status (checked against main 2026-12-04): appears built, 8 of 8 identifiers and paths it names exist in the code.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Migration 0946 (db/sql/946_field_first_options.sql), contract 0.15.946. Additive. No table, no endpoint, no permission change.
 

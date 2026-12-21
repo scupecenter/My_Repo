@@ -358,6 +358,7 @@ model ProjectMember {
 
   @@id([project_id, user_id])
   @@index([user_id])
+  @@index([created_by])
   @@map("project_members")
 }
 
@@ -383,6 +384,7 @@ model Role {
   assignments     UserRoleAssignment[]
   field_perms     FieldPermission[]
   delegations     Delegation[]
+  @@index([default_profile_id])
 
   @@map("roles")
 }
@@ -394,6 +396,7 @@ model RoleDefaultRegion {
   region    Region @relation(fields: [region_id], references: [id])
 
   @@id([role_id, region_id])
+  @@index([region_id])
   @@map("role_default_regions")
 }
 
@@ -470,6 +473,7 @@ model User {
   @@index([department_id], map: "users_department_idx")
   project_memberships ProjectMember[] @relation("ProjectMemberships")
   project_memberships_created ProjectMember[] @relation("ProjectMembershipCreator")
+  @@index([deleted_by])
 
   @@map("users")
 }
@@ -488,6 +492,7 @@ model LocalCredential {
 
   user   User  @relation("LocalCredentialUser", fields: [user_id], references: [id], onDelete: Cascade)
   setter User? @relation("LocalCredentialSetBy", fields: [set_by], references: [id])
+  @@index([set_by])
 
   @@map("local_credentials")
 }
@@ -513,6 +518,8 @@ model UserSession {
 
   user    User  @relation("SessionUser", fields: [user_id], references: [id])
   revoker User? @relation("SessionRevokedBy", fields: [revoked_by], references: [id])
+  @@index([revoked_by])
+  @@index([user_id], map: "user_sessions_user_id_idx")
 
   @@map("user_sessions")
 }
@@ -533,6 +540,7 @@ model UserTotp {
 
   user   User  @relation("TotpUser", fields: [user_id], references: [id], onDelete: Cascade)
   setter User? @relation("TotpSetBy", fields: [set_by], references: [id])
+  @@index([set_by])
 
   @@map("user_totp")
 }
@@ -612,6 +620,7 @@ model UserRoleAssignment {
 
   @@index([user_id, valid_to])
   @@index([role_id])
+  @@index([assigned_by])
   @@map("user_role_assignments")
 }
 
@@ -710,6 +719,8 @@ model Delegation {
   @@index([target_user_id, revoked])
   @@index([target_role_id, revoked])
   @@index([target_group_id, revoked])
+  @@index([from_user_id])
+  @@index([parent_delegation_id])
   @@map("delegations")
 }
 
@@ -730,6 +741,7 @@ model DelegationRegion {
   region        Region     @relation(fields: [region_id], references: [id])
 
   @@id([delegation_id, region_id])
+  @@index([region_id])
   @@map("delegation_regions")
 }
 
@@ -817,6 +829,7 @@ model Site {
   @@index([delivery_scenario])
   @@index([project_phase, delivery_batch])
   @@index([custom], type: Gin)
+  @@index([workflow_version_id])
   @@map("sites")
 }
 
@@ -912,6 +925,7 @@ model PmoRebalanceRun {
 
   strategy PmoStrategy       @relation(fields: [strategy_id], references: [id], onDelete: Cascade)
   items    PmoRebalanceItem[]
+  @@index([strategy_id])
 
   @@map("pmo_rebalance_runs")
 }
@@ -995,6 +1009,7 @@ model PmoMetricValue {
 
   @@id([scope_key, metric_key, ref_date])
   @@index([scope_key, ref_date])
+  @@index([metric_key])
   @@map("pmo_metric_values")
 }
 
@@ -1136,6 +1151,7 @@ model Portfolio {
   creator User                   @relation("PortfolioCreatedBy", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   sites PortfolioSite[]
   status_updates PortfolioStatusUpdate[]
+  @@index([created_by])
 
   @@map("portfolios")
 }
@@ -1155,6 +1171,8 @@ model PortfolioSite {
 
   @@id([portfolio_id, site_id])
   @@index([site_id], map: "portfolio_sites_site_idx")
+  @@index([owner_id])
+  @@index([added_by])
   @@map("portfolio_sites")
 }
 
@@ -1173,6 +1191,7 @@ model PortfolioStatusUpdate {
   author    User      @relation(fields: [author_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([portfolio_id, week_start], map: "portfolio_status_updates_portfolio_idx")
+  @@index([author_id])
   @@map("portfolio_status_updates")
 }
 
@@ -1234,6 +1253,7 @@ model StageDefinition {
   @@unique([id, workflow_id])
   @@index([workflow_id, stream_code], map: "stage_definitions_stream_idx")
   @@index([custom], type: Gin)
+  @@index([stream_code])
   @@map("stage_definitions")
 }
 
@@ -1280,6 +1300,7 @@ model WorkflowViewMember {
   view WorkflowView @relation(fields: [workflow_id, view_code], references: [workflow_id, code], onDelete: Cascade)
 
   @@id([workflow_id, view_code, member_kind, member_code])
+  @@index([view_code])
   @@map("workflow_view_members")
 }
 
@@ -1393,6 +1414,7 @@ model TaskInstance {
   @@index([sla_rule_id])
   @@index([due_date])
   @@index([custom], type: Gin)
+  @@index([external_party_id])
   @@map("task_instances")
 }
 
@@ -1471,6 +1493,7 @@ model MatrixCell {
 
   @@unique([stage_id, task_def_id, level, region_id])
   @@index([stage_id, level])
+  @@index([task_def_id])
   @@map("matrix_cells")
 }
 
@@ -1584,6 +1607,7 @@ model DocumentTypePlacement {
 
   @@index([doc_type_id])
   @@index([task_def_id])
+  @@index([snag_type_id])
   @@map("document_type_placements")
 }
 
@@ -1612,6 +1636,7 @@ model DocumentSlot {
   @@index([task_id])
   @@index([site_id, doc_type_id])
   @@index([region_id, status])
+  @@index([doc_type_id])
   @@map("document_slots")
 }
 
@@ -1692,6 +1717,7 @@ model DocumentBlankForm {
   uploaded_at   DateTime @default(now()) @db.Timestamptz(6)
 
   doc_type DocumentType @relation(fields: [doc_type_id], references: [id])
+  @@index([doc_type_id])
 
   @@map("document_blank_forms")
 }
@@ -1786,6 +1812,7 @@ model Snag {
   @@index([site_id, status])
   @@index([region_id, status])
   @@index([task_id, status])
+  @@index([snag_type_id])
   @@map("snags")
 }
 
@@ -1911,6 +1938,7 @@ model ImportBatch {
 
   @@index([status, created_at])
   @@index([uploaded_by])
+  @@index([template_version_id])
   @@map("import_batches")
 }
 
@@ -1990,6 +2018,7 @@ model TemplateTaskField {
   master_column MasterColumn? @relation(fields: [master_col], references: [letter], onUpdate: Cascade)
 
   @@unique([task_code, field_key])
+  @@index([master_col], map: "template_task_fields_master_col_idx")
   @@map("template_task_fields")
 }
 
@@ -2152,6 +2181,7 @@ model Comment {
 
   @@index([task_id, created_at])
   @@index([entity_type, entity_id])
+  @@index([region_id])
   @@map("comments")
 }
 
@@ -2254,6 +2284,7 @@ model SlaRule {
 
   @@index([task_def_id, effective_from])
   @@index([region_id])
+  @@index([calendar_id])
   @@map("sla_rules")
 }
 
@@ -2579,6 +2610,7 @@ model ProgressSnapshot {
 
   @@index([snapshot_date, weight_set_id])
   @@index([region_id, snapshot_date])
+  @@index([weight_set_id])
   @@map("progress_snapshots")
 }
 
@@ -3000,6 +3032,7 @@ model MessageThread {
   participants MessageParticipant[]
   messages     Message[]
   attachments  MessageAttachment[]
+  @@index([created_by])
 
   @@map("message_threads")
 }
@@ -3034,6 +3067,7 @@ model Message {
   attachments MessageAttachment[]
 
   @@index([thread_id, created_at], map: "messages_thread_idx")
+  @@index([author_id])
   @@map("messages")
 }
 
@@ -3057,6 +3091,7 @@ model MessageAttachment {
 
   @@index([thread_id, created_at], map: "message_attachments_thread_idx")
   @@index([message_id], map: "message_attachments_message_idx")
+  @@index([uploaded_by], map: "message_attachments_uploaded_by_idx")
   @@map("message_attachments")
 }
 
@@ -3071,6 +3106,7 @@ model Announcement {
   creator    User                    @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   targets    AnnouncementTarget[]
   recipients AnnouncementRecipient[]
+  @@index([created_by])
 
   @@map("announcements")
 }
@@ -3111,6 +3147,7 @@ model AnnouncementResponse {
   recipient AnnouncementRecipient @relation(fields: [announcement_id, user_id], references: [announcement_id, user_id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([announcement_id, user_id])
+  @@index([user_id])
   @@map("announcement_responses")
 }
 
@@ -3544,6 +3581,7 @@ model GisFieldCollection {
   network         GisNetwork? @relation(fields: [network_id], references: [id], onDelete: SetNull)
 
   @@index([site_id, created_at(sort: Desc)])
+  @@index([network_id])
   @@map("gis_field_collections")
 }
 
@@ -3560,6 +3598,7 @@ model GisAiDraft {
   decided_at   DateTime? @db.Timestamptz(6)
   created_at   DateTime @default(now()) @db.Timestamptz(6)
   network      GisNetwork? @relation(fields: [network_id], references: [id], onDelete: SetNull)
+  @@index([network_id])
 
   @@map("gis_ai_drafts")
 }
@@ -3613,6 +3652,8 @@ model PmoBaselineCost {
   site    Site            @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
 
   @@unique([version_id, site_id, currency])
+  @@index([site_id])
+  @@index([region_id])
   @@map("pmo_baseline_costs")
 }
 
@@ -3637,6 +3678,8 @@ model PmoBaselineCostMatch {
   period  PmoFinancialPeriod? @relation(fields: [period_id], references: [id], onUpdate: Cascade)
 
   @@unique([version_id, site_id, currency])
+  @@index([region_id])
+  @@index([period_id])
   @@map("pmo_baseline_cost_matches")
 }
 
@@ -3880,6 +3923,7 @@ model Attachment {
   downloads          AttachmentDownload[]
 
   @@index([owner_type, owner_id, created_at(sort: Desc)], map: "attachments_owner_idx")
+  @@index([profile_key])
   @@map("attachments")
 }
 
@@ -3890,6 +3934,7 @@ model AttachmentDownload {
   downloaded_by String?    @db.Uuid
   purpose       String?
   created_at    DateTime   @default(now()) @db.Timestamptz(6)
+  @@index([attachment_id])
 
   @@map("attachment_downloads")
 }

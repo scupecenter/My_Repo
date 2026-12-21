@@ -17,6 +17,9 @@ export default tseslint.config(
       // S-6: nothing logs to stdout directly; the Logger goes through the redaction-conscious call sites.
       'no-console': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
+      // The underscore prefix marks a deliberately unused parameter/binding (door
+      // signatures keep auth, destructuring drops a column): no disable comment needed.
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       '@typescript-eslint/consistent-type-imports': 'off',
     },
   },

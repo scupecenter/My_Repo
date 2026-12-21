@@ -1,6 +1,6 @@
 # Site Master: legend for the Locked column (N-005)
 
-Status (checked against main 2026-12-04): not confirmed: no legend component for the Locked column was found by name in the code.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Problem: the Locks column of the Site Master list shows "Locked" or "Open" with no explanation.
 

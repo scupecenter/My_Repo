@@ -143,12 +143,12 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   const tq = sp.get('tq') ?? '';
   const tadv = sp.get('tadv') ?? '';
   const advTree = decodeFilter(tadv);
-  const shown = useMemo(() => stages.map((st) => ({ ...st, shown: sortByTiming(st.tasks.filter((x) => quick.every((q) => QUICK[q](x)) && (!holder || ballHolders(x).some((h) => h.id === holder)) && taskMatches(x, tq, (ar && x.name_ar) || x.name_en)), sortKey, (x) => x) })), [stages, qkey, holder, sortKey, tq, ar]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = useMemo(() => stages.map((st) => ({ ...st, shown: sortByTiming(st.tasks.filter((x) => quick.every((q) => QUICK[q](x)) && (!holder || ballHolders(x).some((h) => h.id === holder)) && taskMatches(x, tq, (ar && x.name_ar) || x.name_en)), sortKey, (x) => x) })), [stages, qkey, holder, sortKey, tq, ar]); // eslint-disable-line react-hooks/exhaustive-deps -- shown rows keyed by stages/qkey/holder/sortKey/tq/ar; quick is encoded in qkey
   const totalTasks = stages.reduce((n, st) => n + st.tasks.length, 0);
   const shownTasks = shown.flatMap((st) => st.shown);
   const listKey = shownTasks.map((x) => x.id).join(',');
-  const rowNo = useMemo(() => new Map(shownTasks.map((x, i) => [x.id, i + 1])), [listKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { onVisible?.(listKey ? listKey.split(',') : []); }, [listKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rowNo = useMemo(() => new Map(shownTasks.map((x, i) => [x.id, i + 1])), [listKey]); // eslint-disable-line react-hooks/exhaustive-deps -- row numbers keyed by listKey, the identity of shownTasks
+  useEffect(() => { onVisible?.(listKey ? listKey.split(',') : []); }, [listKey]); // eslint-disable-line react-hooks/exhaustive-deps -- report visible ids when listKey changes; onVisible identity must not retrigger it
 
   const rows = useMemo<Row[]>(() => shown.flatMap((s) => {
     if ((quick.length || holder) && !s.shown.length) return [];

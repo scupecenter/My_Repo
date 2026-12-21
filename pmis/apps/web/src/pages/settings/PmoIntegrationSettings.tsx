@@ -5,7 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldErrorId } from '@/lib/fields';
 
 /**
  * Settings > Screens > PMO integration (PMO-15, migration 9614): the connector registry, the
@@ -121,7 +121,7 @@ export function PmoIntegrationSettings() {
         <button className="btn btn-accent" data-testid="pmo-integration-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
       </div>
       <p className="text-xs text-mute">{t('pmoIntegration.change_note')}</p>
-      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
+      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <UnsavedGuard scope="settings" dirty={!!chosen && (state !== chosen.state || health !== chosen.health)} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ reason, state, health, error_code: state === 'active' && health === 'ok' ? null : chosen.error_code, error_message: chosen.error_message }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="pmo-integration-dialog" title={t('pmoIntegration.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}

@@ -9,6 +9,7 @@ info:
     - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
     - 0.15.12340 (2026-12-17, migration 12340, item 11): the steering committee as the highest approval authority within its delegation, two-way with the PMO; reports and alerts are one-way (notification plus link only, the unified screen at /steering-committee is the sole decision place). Members are registered users (chair, vice chair, member, sponsor, PMO secretary, presenter, observer) with term, alternate, time-boxed delegation and conflict-of-interest declaration; an expired membership cannot vote. Submissions arrive from Business Case onward (charter, plans, reports, risks, changes, PMBOK/PRINCE2 gates, documents) pinned by version and SHA-256 fingerprint; levels run presenter, PMO, sponsor, committee with the approval stamp visible below on the exact document version. Outcomes are approved, approved with conditions, rejected, returned, advice (non-binding, never activates a project) and deferred; quorum, delegation, alternate, reason and evidence version are enforced in the SQL doors, the signed decision and minutes are bound to the evidence-pack fingerprint, and a repeated decision event creates one decision and one set of tasks. Conditions, tasks and directions carry owner, due date, central notifications, reminders, escalation and closure with evidence visible back in the PMO; evidence changed after a decision suspends it and re-presents the submission. Settings are flexible per committee, project, party and decision kind over global defaults, including the Connect meeting bridge (voting and deciding never require a meeting; minutes are evidence only; the external decision alert is alert and link only). New paths: `GET`/`PUT /steering-committee`, `PUT /steering-committee/settings`, `POST /steering-committee/submissions`, `POST /steering-committee/submissions/{id}/review`, `POST /steering-committee/submissions/{id}/vote`, `POST /steering-committee/submissions/{id}/decide`, `POST /steering-committee/submissions/{id}/evidence`, `GET /steering-committee/submissions/{id}/verify`, `GET /steering-committee/submissions/{id}/export`, `POST /steering-committee/actions/{id}/close`, `POST /steering-committee/submissions/{id}/acknowledge`, `POST /steering-committee/submissions/{id}/escalate`, `POST /steering-committee/submissions/{id}/respond`, `POST /steering-committee/submissions/{id}/meeting`, `POST /steering-committee/submissions/{id}/connect-meeting`, `POST /steering-committee/submissions/{id}/connect-meeting/minutes-capture`, `POST /steering-committee/submissions/{id}/effects/retry`, `POST /steering-committee/tick`, `POST /steering-committee/activation-test`, `POST /steering-committee/activation-wipe`, `POST /steering-committee/committee-clear`. Additive.
     - 0.15.99986 (2026-12-20): Microsoft Teams Graph completion (migration 99986, mirror db/sql/99986_teams_graph_complete.sql). Additive, off by default, admin-activated. Config gains graph_enabled, tenant_id, client_id, organizer_upn, team_id, channel_id, cloud (global/us_gov/china), timezone and the auto-create/sync/post/record/lobby switches; the secret envelope gains client_secret (sealed by the Connect framework vault 9991, never returned). OAuth client-credentials; POST /settings/integrations/external/teams/test-connection (recorded), POST .../teams/dispatch, GET .../teams/meetings/{id}, POST .../teams/meetings/{id}/create|update|cancel|sync (idempotent link, invitees from participants, recording/transcript/attendance sync). Decision and meeting triggers queue Teams events and write the general integration outbox. Tables teams_meeting_links, teams_connection_tests; guarded, RLS definer-only, data-reset KEEP.
+    - contract completion (2026-12-18): 175 operations in 144 paths that the API code already served but this contract did not list were added from the controllers (the design48 AI surfaces and the remaining pmo/site360/reports/settings doors); a follow-up the same day added the 14 operations the first pass missed (the design48 pmo14 surface and the project portfolios), removed the phantom `/settings/<area>` a documentation comment had produced, and fixed the client-errors settings doors to serve the `/settings/...` paths below instead of `/client-errors/settings/...`. The code-to-contract route gate (tools/checks/check-openapi-routes.mjs) now fails on any served route missing here.
     - 0.15.9908 (2026-12-12, R1-4): drill-down and per-user report layouts (migration 10101, mirror `db/sql/10101_report_drill_layouts.sql`). Additive. `GET /exports/drill/{kind}/{id}` resolves a report row target to {kind, id, path, title, summary, trail} and re-checks the caller's grants on open (the module view grant and the region); a target the caller may no longer read is refused, never leaked. Kinds: a register key (a current register record), `site`, `portfolio`, `programme`, `project` (the PMO hierarchy, only when their tables have landed), `risk` (the `risks` register when it exists, else `pmo_risks`) and `cost` (the `cost_items` register when it exists, else `pmo_cost_items`); a kind whose backing content has not landed answers 404 with the dependency named. The trail is the live ancestry (register -> record, site -> project -> portfolio), each step a drill-down of its own. `GET`/`PUT`/`DELETE /exports/layouts/by-key/{report_key}` keep the caller's layout for a report (`view:<screen>:<id>`, `src_<register>`, `pack:<name>`, `pmo_<family>`): {columns: [{code, width 40..600}] in order, print_columns: [...] or null for print-like-screen} — the order is the array order (no drag-and-drop; the panel orders with buttons, so every ordering has a keyboard alternative), and the print columns are the separate print/A4 layout. Layouts are per-user view state, KEEP in the data reset like saved views. No permission key, role or grant change beyond the new table and functions.
     - 0.15.99989 (2026-12-19): Google Meet connector (migration 99989, mirror `db/sql/99989_google_meet.sql`). Additive, off by default. Kind `google_meet` joins GET/PUT /settings/integrations/external (config client_id, calendar_id, organizer_email, timezone, send_updates; sealed secret envelope {client_secret, refresh_token}, never returned; enabling names every missing field). POST /settings/integrations/external/google-meet/test-connection records the test; POST .../google-meet/meetings/{id}/create|update|cancel creates a real Meet conference through Google Calendar API conferenceData (hangoutsMeet) and writes provider/join_url on the Connect meeting, or records failed with no link; GET .../google-meet/meetings/{id} reads the link. Tables google_meet_meeting_links, google_meet_connection_tests; guarded, forced RLS, data-reset KEEP.
     - 0.15.9984 (2026-12-19): PDF reading for the AI document reader (migrations 9733 + 9984 late binding, mirrors `db/sql/9733_ai_doc_pdf_feature.sql` and `db/sql/9984_ai_doc_pdf_late_binding.sql`; specs `docs/spec/ai-foundation.md` and `docs/spec/ai-answer-citations.md`). `POST /ai/doc-reading` also takes `application/pdf` (same 10 MB cap, `content_base64` up to 14,000,000 characters): up to 50 pages, pages with text sent as text and scanned pages as images through the same vision path, and the answer cites file and page. New switch `doc_pdf` in `ai.config.features` (default off; works only with `doc_reading` on and the mode not off). 9733 widens the feature lists and 9984 re-applies the union after the later definers (9735/9937/9970) so a fresh install keeps `doc_pdf`; no table, grant or permission change. Every call is an `ai_calls` row with feature `doc_pdf`.
@@ -2907,6 +2908,140 @@ paths:
         '200': {description: The pack run., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /reports/packs/versions:
+    get:
+      tags: [reports]
+      operationId: listReportPackVersions
+      summary: Scheduled PMO pack version register (0.15.10300)
+      description: 0.15.10300. The recorded versions of one scheduled PMO pack, newest first.
+      parameters:
+      - {name: pack_key, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The versions., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [reports]
+      operationId: recordReportPackVersion
+      summary: Record a scheduled PMO pack version (0.15.10300)
+      description: 0.15.10300. Records one issued pack version with its snapshot in the version register and archive.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The recorded version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/packs/versions/{packKey}/{version}:
+    get:
+      tags: [reports]
+      operationId: getReportPackVersion
+      summary: One scheduled PMO pack version (0.15.10300)
+      description: 0.15.10300. One recorded pack version with its preserved snapshot.
+      parameters:
+      - {name: packKey, in: path, required: true, schema: {type: string}}
+      - {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/packs/compare:
+    get:
+      tags: [reports]
+      operationId: compareReportPackVersions
+      summary: Compare two scheduled PMO pack versions (0.15.10300)
+      description: 0.15.10300. The numeric changes between two recorded versions of one pack, major changes flagged.
+      parameters:
+      - {name: pack_key, in: query, required: true, schema: {type: string}}
+      - {name: a, in: query, required: true, schema: {type: integer, minimum: 1}}
+      - {name: b, in: query, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: The comparison., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/packs/archive:
+    get:
+      tags: [reports]
+      operationId: listReportPackArchive
+      summary: Scheduled PMO pack archive (0.15.10300)
+      description: 0.15.10300. The archived pack versions the caller may read, filtered by scope, kind, date and search.
+      parameters:
+      - {name: scope, in: query, required: false, schema: {type: string}}
+      - {name: kind, in: query, required: false, schema: {type: string}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      - {name: search, in: query, required: false, schema: {type: string}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1}}
+      - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0}}
+      responses:
+        '200': {description: The archive page., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/packs/archive/{id}/download:
+    get:
+      tags: [reports]
+      operationId: downloadReportPackArchive
+      summary: Download an archived pack snapshot (0.15.10300)
+      description: 0.15.10300. The preserved snapshot of one archived pack version as a JSON download; the file in its original format is re-issued by re-sending the pack.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The snapshot., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/packs/archive/{id}/resend:
+    post:
+      tags: [reports]
+      operationId: resendReportPackArchive
+      summary: Re-send an archived pack (0.15.10300)
+      description: 0.15.10300. Re-issues one archived pack version in its original format, with the caller's reason audited.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The re-send job., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/reports/where-used:
+    get:
+      tags: [reports]
+      operationId: getReportSettingWhereUsed
+      summary: Where one report setting is used (0.15.10301)
+      description: 0.15.10301. Read-only. Every use of one report setting with deep links; uses the reader may not see are hidden and counted.
+      parameters:
+      - {name: key, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The uses., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/reports/impact-preview:
+    post:
+      tags: [reports]
+      operationId: previewReportSettingImpact
+      summary: Preview the impact of a report setting value (0.15.10301)
+      description: 0.15.10301. Read-only. The impact of a proposed report setting value before saving; high-impact changes are marked and need an explicit confirmation.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The impact preview., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/reports/header-preview:
+    post:
+      tags: [reports]
+      operationId: previewReportHeader
+      summary: Preview the report header and logo (0.15.10301)
+      description: 0.15.10301. Read-only. The A4 report header as the export prints it, with the workspace logo from Identity.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The header preview., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/performance:
     get:
       tags: [reports]
@@ -31433,6 +31568,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /site-master/structure-review:
+    x-deprecated-alias: /site360/structure-review
     get:
       tags: [settings]
       operationId: listSiteHubStructureReview
@@ -31449,6 +31585,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /site-master/structure-review/{id}/decision:
+    x-deprecated-alias: /site360/structure-review/{id}/decision
     post:
       tags: [settings]
       operationId: decideSiteHubStructureReview
@@ -33128,6 +33265,127 @@ paths:
           content:
             application/json:
               schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/pmo14/surface:
+    get:
+      tags: [AI]
+      operationId: getDesign48Pmo14Surface
+      description: Returns the PMO14 surface with stored settings, server-derived scope, grants and typed operations.
+      summary: PMO14 surface with stored settings, scope, grants and typed operations
+      parameters:
+        - { name: project, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /ai/design48/pmo14/settings:
+    get:
+      tags: [AI]
+      operationId: getDesign48Pmo14Settings
+      description: Resolves the stored hierarchical PMO14 settings layers for the caller.
+      summary: Resolve stored hierarchical pmo14 settings
+      parameters:
+        - { name: project, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [AI]
+      operationId: saveDesign48Pmo14Settings
+      description: Saves one PMO14 settings layer with a recorded reason.
+      summary: Save a pmo14 settings layer with reason
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/pmo14/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: rollbackDesign48Pmo14Settings
+      description: Rolls back a PMO14 settings layer to a stored version.
+      summary: Roll back a pmo14 settings layer
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/pmo14/settings/export:
+    get:
+      tags: [AI]
+      operationId: exportDesign48Pmo14Settings
+      description: Exports the resolved PMO14 settings with their layers.
+      summary: Export pmo14 settings
+      parameters:
+        - { name: project, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /ai/design48/pmo14/records:
+    get:
+      tags: [AI]
+      operationId: listDesign48Pmo14Records
+      description: Lists scoped PMO14 records for an item, optionally filtered by kind and status.
+      summary: List scoped pmo14 records for an item
+      parameters:
+        - { name: item, in: query, required: false, schema: { type: string } }
+        - { name: kind, in: query, required: false, schema: { type: string } }
+        - { name: status, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [AI]
+      operationId: createDesign48Pmo14Record
+      description: Creates a scoped PMO14 record with typed links, events and audit.
+      summary: Create a scoped pmo14 record with links
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/pmo14/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: transitionDesign48Pmo14Record
+      description: Transitions a PMO14 record to a new status with a recorded reason.
+      summary: Transition a pmo14 record with reason
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/pmo14/tick:
+    post:
+      tags: [AI]
+      operationId: tickDesign48Pmo14
+      description: Runs the PMO14 trigger tick; administrators or ai.edit holders only.
+      summary: Run the pmo14 background trigger tick
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /ai/design48/pmo14/run:
+    post:
+      tags: [AI]
+      operationId: runDesign48Pmo14Operation
+      description: Runs one typed PMO14 operation over the stored settings; scope and permissions are server-derived.
+      summary: Run one typed pmo14 operation
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -36204,6 +36462,126 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /project-portfolios:
+    get:
+      tags: [dashboard]
+      operationId: listProjectPortfolios
+      summary: Every project portfolio with the codes of its projects (P-03, 0.15.9343)
+      description: |
+        0.15.9343. One entry per portfolio (`id`, `code`, `name_en`, `name_ar`, `is_active`) with
+        `project_codes`: the codes of its projects, listing a project only when the caller can see
+        one of its sites in their `portfolio` view regions (403 `module_forbidden` without it).
+        404 `not_found` while the setting `dashboard.portfolio` is off (default). Read only.
+      responses:
+        '200':
+          description: The portfolios.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id, code, name_en, name_ar, is_active, project_codes]
+                  properties:
+                    id: {type: string, format: uuid}
+                    code: {type: string}
+                    name_en: {type: string}
+                    name_ar: {type: [string, 'null']}
+                    is_active: {type: boolean}
+                    project_codes: {type: array, items: {type: string}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [dashboard]
+      operationId: createProjectPortfolio
+      summary: Make a project portfolio (P-03, 0.15.9343)
+      description: |
+        0.15.9343. A System Admin, or a delegation of `admin.settings` edit for all regions
+        (403 `action_forbidden` otherwise). Strict body with a recorded reason; the database door
+        `admin_create_portfolio` checks the shape again and audits the creation.
+      x-db-path: admin_create_portfolio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, code, name_en]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                code: {type: string, minLength: 2, maxLength: 32}
+                name_en: {type: string, minLength: 1, maxLength: 200}
+                name_ar: {type: string, maxLength: 200}
+      responses:
+        '200':
+          description: The created portfolio.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /project-portfolios/rollup:
+    get:
+      tags: [dashboard]
+      operationId: getProjectPortfoliosRollup
+      summary: The portfolio rollup, one layer above the project (P-03, 0.15.9343; activation + reconciliation contract 0.15.12085)
+      parameters:
+        - { name: ref_date, in: query, required: false, schema: { type: string, format: date }, description: Explicit reference date; resolved once and named in the answer (never a hidden NULL). }
+        - { name: definition_version, in: query, required: false, schema: { type: integer, minimum: 1 }, description: Metric definition version the caller reconciles against; a mismatch is declared in reconciliation.difference_reason. }
+      description: |
+        0.15.9343. The same figures as `GET /portfolio/rollup` rolled one layer up: one entry per
+        portfolio (`portfolio`, `sites`, `progress_pct`, `planned_pct`, `spi`, `rag`, its `projects`,
+        `best_project`, `worst_project`) plus `unassigned` for projects in no portfolio, over the
+        caller's `portfolio` view regions (403 `module_forbidden` without it). Answers with
+        `ref_date`, `definition_version` and `reconciliation` (requested version, `difference_reason`,
+        `excluded_projects` with reasons), so board and detail reconcile for the same user,
+        membership, date and version or declare the difference. 404 `not_found` while the setting
+        `dashboard.portfolio` is off (default). Read only; nothing is stored.
+      responses:
+        '200':
+          description: The portfolios rollup.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /project-portfolios/assign:
+    post:
+      tags: [dashboard]
+      operationId: assignProjectPortfolio
+      summary: Put a project in a portfolio, or take it out (P-03, 0.15.9343)
+      description: |
+        0.15.9343. A System Admin, or a delegation of `admin.settings` edit for all regions
+        (403 `action_forbidden` otherwise). Strict body with a recorded reason; `portfolio_code`
+        null takes the project out of its portfolio. The database door
+        `admin_assign_project_portfolio` checks the shape again and audits the move.
+      x-db-path: admin_assign_project_portfolio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, project_id, portfolio_code]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                project_id: {type: string, format: uuid}
+                portfolio_code: {type: [string, 'null'], minLength: 2, maxLength: 32}
+      responses:
+        '200':
+          description: The assignment, with the project's portfolio code (null when unassigned).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/dashboard/portfolio:
     get:
       tags: [settings]
@@ -61574,6 +61952,2690 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  # Contract completion (2026-12-18): operations present in the API code but missing from this
+  # contract, added from the controllers (method, path, parameters, body presence). The shapes
+  # are the generic door shapes; refine a schema here when its surface is next changed.
+  /ai/design48/ask29/records:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48Ask29Records
+      summary: "Read ai design48 ask29 records (records)"
+      description: "Read ai design48 ask29 records (records)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Ask29Records
+      summary: "Create or run ai design48 ask29 records (createRecord)"
+      description: "Create or run ai design48 ask29 records (createRecord)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/ask29/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Ask29RecordsByIdTransition
+      summary: "Create or run ai design48 ask29 records by id transition (transition)"
+      description: "Create or run ai design48 ask29 records by id transition (transition)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/ask29/run:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Ask29Run
+      summary: "Create or run ai design48 ask29 run (run)"
+      description: "Create or run ai design48 ask29 run (run)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/ask29/settings:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48Ask29Settings
+      summary: "Read ai design48 ask29 settings (settings)"
+      description: "Read ai design48 ask29 settings (settings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [AI]
+      operationId: putAiDesign48Ask29Settings
+      summary: "Save ai design48 ask29 settings (saveSettings)"
+      description: "Save ai design48 ask29 settings (saveSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/ask29/settings/export:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48Ask29SettingsExport
+      summary: "Read ai design48 ask29 settings export (exportSettings)"
+      description: "Read ai design48 ask29 settings export (exportSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/ask29/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Ask29SettingsRollback
+      summary: "Create or run ai design48 ask29 settings rollback (rollback)"
+      description: "Create or run ai design48 ask29 settings rollback (rollback)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/ask29/surface:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48Ask29Surface
+      summary: "Read ai design48 ask29 surface (surface)"
+      description: "Read ai design48 ask29 surface (surface)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/ask29/tick:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Ask29Tick
+      summary: "Create or run ai design48 ask29 tick (tick)"
+      description: "Create or run ai design48 ask29 tick (tick)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/automation/records:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48AutomationRecords
+      summary: "Read ai design48 automation records (records)"
+      description: "Read ai design48 automation records (records)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [AI]
+      operationId: postAiDesign48AutomationRecords
+      summary: "Create or run ai design48 automation records (createRecord)"
+      description: "Create or run ai design48 automation records (createRecord)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/automation/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48AutomationRecordsByIdTransition
+      summary: "Create or run ai design48 automation records by id transition (transition)"
+      description: "Create or run ai design48 automation records by id transition (transition)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/automation/run:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48AutomationRun
+      summary: "Create or run ai design48 automation run (run)"
+      description: "Create or run ai design48 automation run (run)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/automation/settings:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48AutomationSettings
+      summary: "Read ai design48 automation settings (settings)"
+      description: "Read ai design48 automation settings (settings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [AI]
+      operationId: putAiDesign48AutomationSettings
+      summary: "Save ai design48 automation settings (saveSettings)"
+      description: "Save ai design48 automation settings (saveSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/automation/settings/export:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48AutomationSettingsExport
+      summary: "Read ai design48 automation settings export (exportSettings)"
+      description: "Read ai design48 automation settings export (exportSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/automation/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48AutomationSettingsRollback
+      summary: "Create or run ai design48 automation settings rollback (rollback)"
+      description: "Create or run ai design48 automation settings rollback (rollback)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/automation/surface:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48AutomationSurface
+      summary: "Read ai design48 automation surface (surface)"
+      description: "Read ai design48 automation surface (surface)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/automation/tick:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48AutomationTick
+      summary: "Create or run ai design48 automation tick (tick)"
+      description: "Create or run ai design48 automation tick (tick)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/connect/records:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48ConnectRecords
+      summary: "Read ai design48 connect records (records)"
+      description: "Read ai design48 connect records (records)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [AI]
+      operationId: postAiDesign48ConnectRecords
+      summary: "Create or run ai design48 connect records (createRecord)"
+      description: "Create or run ai design48 connect records (createRecord)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/connect/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48ConnectRecordsByIdTransition
+      summary: "Create or run ai design48 connect records by id transition (transition)"
+      description: "Create or run ai design48 connect records by id transition (transition)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/connect/run:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48ConnectRun
+      summary: "Create or run ai design48 connect run (run)"
+      description: "Create or run ai design48 connect run (run)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/connect/settings:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48ConnectSettings
+      summary: "Read ai design48 connect settings (settings)"
+      description: "Read ai design48 connect settings (settings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [AI]
+      operationId: putAiDesign48ConnectSettings
+      summary: "Save ai design48 connect settings (saveSettings)"
+      description: "Save ai design48 connect settings (saveSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/connect/settings/export:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48ConnectSettingsExport
+      summary: "Read ai design48 connect settings export (exportSettings)"
+      description: "Read ai design48 connect settings export (exportSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/connect/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48ConnectSettingsRollback
+      summary: "Create or run ai design48 connect settings rollback (rollback)"
+      description: "Create or run ai design48 connect settings rollback (rollback)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/connect/surface:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48ConnectSurface
+      summary: "Read ai design48 connect surface (surface)"
+      description: "Read ai design48 connect surface (surface)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/connect/tick:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48ConnectTick
+      summary: "Create or run ai design48 connect tick (tick)"
+      description: "Create or run ai design48 connect tick (tick)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/domain/records:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48DomainRecords
+      summary: "Read ai design48 domain records (records)"
+      description: "Read ai design48 domain records (records)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [AI]
+      operationId: postAiDesign48DomainRecords
+      summary: "Create or run ai design48 domain records (createRecord)"
+      description: "Create or run ai design48 domain records (createRecord)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/domain/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48DomainRecordsByIdTransition
+      summary: "Create or run ai design48 domain records by id transition (transition)"
+      description: "Create or run ai design48 domain records by id transition (transition)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/domain/run:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48DomainRun
+      summary: "Create or run ai design48 domain run (run)"
+      description: "Create or run ai design48 domain run (run)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/domain/settings:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48DomainSettings
+      summary: "Read ai design48 domain settings (settings)"
+      description: "Read ai design48 domain settings (settings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [AI]
+      operationId: putAiDesign48DomainSettings
+      summary: "Save ai design48 domain settings (saveSettings)"
+      description: "Save ai design48 domain settings (saveSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/domain/settings/export:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48DomainSettingsExport
+      summary: "Read ai design48 domain settings export (exportSettings)"
+      description: "Read ai design48 domain settings export (exportSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/domain/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48DomainSettingsRollback
+      summary: "Create or run ai design48 domain settings rollback (rollback)"
+      description: "Create or run ai design48 domain settings rollback (rollback)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/domain/surface:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48DomainSurface
+      summary: "Read ai design48 domain surface (surface)"
+      description: "Read ai design48 domain surface (surface)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/domain/tick:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48DomainTick
+      summary: "Create or run ai design48 domain tick (tick)"
+      description: "Create or run ai design48 domain tick (tick)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/foundation/records:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48FoundationRecords
+      summary: "Read ai design48 foundation records (records)"
+      description: "Read ai design48 foundation records (records)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [AI]
+      operationId: postAiDesign48FoundationRecords
+      summary: "Create or run ai design48 foundation records (createRecord)"
+      description: "Create or run ai design48 foundation records (createRecord)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/foundation/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48FoundationRecordsByIdTransition
+      summary: "Create or run ai design48 foundation records by id transition (transition)"
+      description: "Create or run ai design48 foundation records by id transition (transition)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/foundation/run:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48FoundationRun
+      summary: "Create or run ai design48 foundation run (run)"
+      description: "Create or run ai design48 foundation run (run)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/foundation/settings:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48FoundationSettings
+      summary: "Read ai design48 foundation settings (settings)"
+      description: "Read ai design48 foundation settings (settings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [AI]
+      operationId: putAiDesign48FoundationSettings
+      summary: "Save ai design48 foundation settings (saveSettings)"
+      description: "Save ai design48 foundation settings (saveSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/foundation/settings/export:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48FoundationSettingsExport
+      summary: "Read ai design48 foundation settings export (exportSettings)"
+      description: "Read ai design48 foundation settings export (exportSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/foundation/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48FoundationSettingsRollback
+      summary: "Create or run ai design48 foundation settings rollback (rollback)"
+      description: "Create or run ai design48 foundation settings rollback (rollback)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/foundation/surface:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48FoundationSurface
+      summary: "Read ai design48 foundation surface (surface)"
+      description: "Read ai design48 foundation surface (surface)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/foundation/tick:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48FoundationTick
+      summary: "Create or run ai design48 foundation tick (tick)"
+      description: "Create or run ai design48 foundation tick (tick)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plc-external9/records:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48PlcExternal9Records
+      summary: "Read ai design48 plc external9 records (records)"
+      description: "Read ai design48 plc external9 records (records)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [AI]
+      operationId: postAiDesign48PlcExternal9Records
+      summary: "Create or run ai design48 plc external9 records (createRecord)"
+      description: "Create or run ai design48 plc external9 records (createRecord)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plc-external9/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48PlcExternal9RecordsByIdTransition
+      summary: "Create or run ai design48 plc external9 records by id transition (transition)"
+      description: "Create or run ai design48 plc external9 records by id transition (transition)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plc-external9/run:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48PlcExternal9Run
+      summary: "Create or run ai design48 plc external9 run (run)"
+      description: "Create or run ai design48 plc external9 run (run)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plc-external9/settings:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48PlcExternal9Settings
+      summary: "Read ai design48 plc external9 settings (settings)"
+      description: "Read ai design48 plc external9 settings (settings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [AI]
+      operationId: putAiDesign48PlcExternal9Settings
+      summary: "Save ai design48 plc external9 settings (saveSettings)"
+      description: "Save ai design48 plc external9 settings (saveSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plc-external9/settings/export:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48PlcExternal9SettingsExport
+      summary: "Read ai design48 plc external9 settings export (exportSettings)"
+      description: "Read ai design48 plc external9 settings export (exportSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plc-external9/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48PlcExternal9SettingsRollback
+      summary: "Create or run ai design48 plc external9 settings rollback (rollback)"
+      description: "Create or run ai design48 plc external9 settings rollback (rollback)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plc-external9/surface:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48PlcExternal9Surface
+      summary: "Read ai design48 plc external9 surface (surface)"
+      description: "Read ai design48 plc external9 surface (surface)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plc-external9/tick:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48PlcExternal9Tick
+      summary: "Create or run ai design48 plc external9 tick (tick)"
+      description: "Create or run ai design48 plc external9 tick (tick)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plcask11/records:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48Plcask11Records
+      summary: "Read ai design48 plcask11 records (records)"
+      description: "Read ai design48 plcask11 records (records)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Plcask11Records
+      summary: "Create or run ai design48 plcask11 records (createRecord)"
+      description: "Create or run ai design48 plcask11 records (createRecord)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plcask11/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Plcask11RecordsByIdTransition
+      summary: "Create or run ai design48 plcask11 records by id transition (transition)"
+      description: "Create or run ai design48 plcask11 records by id transition (transition)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plcask11/run:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Plcask11Run
+      summary: "Create or run ai design48 plcask11 run (run)"
+      description: "Create or run ai design48 plcask11 run (run)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plcask11/settings:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48Plcask11Settings
+      summary: "Read ai design48 plcask11 settings (settings)"
+      description: "Read ai design48 plcask11 settings (settings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [AI]
+      operationId: putAiDesign48Plcask11Settings
+      summary: "Save ai design48 plcask11 settings (saveSettings)"
+      description: "Save ai design48 plcask11 settings (saveSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plcask11/settings/export:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48Plcask11SettingsExport
+      summary: "Read ai design48 plcask11 settings export (exportSettings)"
+      description: "Read ai design48 plcask11 settings export (exportSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plcask11/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Plcask11SettingsRollback
+      summary: "Create or run ai design48 plcask11 settings rollback (rollback)"
+      description: "Create or run ai design48 plcask11 settings rollback (rollback)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plcask11/surface:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48Plcask11Surface
+      summary: "Read ai design48 plcask11 surface (surface)"
+      description: "Read ai design48 plcask11 surface (surface)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/plcask11/tick:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Plcask11Tick
+      summary: "Create or run ai design48 plcask11 tick (tick)"
+      description: "Create or run ai design48 plcask11 tick (tick)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report-qal/records:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48ReportQalRecords
+      summary: "Read ai design48 report qal records (records)"
+      description: "Read ai design48 report qal records (records)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [AI]
+      operationId: postAiDesign48ReportQalRecords
+      summary: "Create or run ai design48 report qal records (createRecord)"
+      description: "Create or run ai design48 report qal records (createRecord)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report-qal/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48ReportQalRecordsByIdTransition
+      summary: "Create or run ai design48 report qal records by id transition (transition)"
+      description: "Create or run ai design48 report qal records by id transition (transition)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report-qal/run:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48ReportQalRun
+      summary: "Create or run ai design48 report qal run (run)"
+      description: "Create or run ai design48 report qal run (run)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report-qal/settings:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48ReportQalSettings
+      summary: "Read ai design48 report qal settings (settings)"
+      description: "Read ai design48 report qal settings (settings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [AI]
+      operationId: putAiDesign48ReportQalSettings
+      summary: "Save ai design48 report qal settings (saveSettings)"
+      description: "Save ai design48 report qal settings (saveSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report-qal/settings/export:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48ReportQalSettingsExport
+      summary: "Read ai design48 report qal settings export (exportSettings)"
+      description: "Read ai design48 report qal settings export (exportSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report-qal/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48ReportQalSettingsRollback
+      summary: "Create or run ai design48 report qal settings rollback (rollback)"
+      description: "Create or run ai design48 report qal settings rollback (rollback)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report-qal/surface:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48ReportQalSurface
+      summary: "Read ai design48 report qal surface (surface)"
+      description: "Read ai design48 report qal surface (surface)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report-qal/tick:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48ReportQalTick
+      summary: "Create or run ai design48 report qal tick (tick)"
+      description: "Create or run ai design48 report qal tick (tick)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/search14/records:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48Search14Records
+      summary: "Read ai design48 search14 records (records)"
+      description: "Read ai design48 search14 records (records)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Search14Records
+      summary: "Create or run ai design48 search14 records (createRecord)"
+      description: "Create or run ai design48 search14 records (createRecord)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/search14/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Search14RecordsByIdTransition
+      summary: "Create or run ai design48 search14 records by id transition (transition)"
+      description: "Create or run ai design48 search14 records by id transition (transition)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/search14/run:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Search14Run
+      summary: "Create or run ai design48 search14 run (run)"
+      description: "Create or run ai design48 search14 run (run)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/search14/settings:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48Search14Settings
+      summary: "Read ai design48 search14 settings (settings)"
+      description: "Read ai design48 search14 settings (settings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [AI]
+      operationId: putAiDesign48Search14Settings
+      summary: "Save ai design48 search14 settings (saveSettings)"
+      description: "Save ai design48 search14 settings (saveSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/search14/settings/export:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48Search14SettingsExport
+      summary: "Read ai design48 search14 settings export (exportSettings)"
+      description: "Read ai design48 search14 settings export (exportSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/search14/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Search14SettingsRollback
+      summary: "Create or run ai design48 search14 settings rollback (rollback)"
+      description: "Create or run ai design48 search14 settings rollback (rollback)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/search14/surface:
+    get:
+      tags: [AI]
+      operationId: getAiDesign48Search14Surface
+      summary: "Read ai design48 search14 surface (surface)"
+      description: "Read ai design48 search14 surface (surface)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/search14/tick:
+    post:
+      tags: [AI]
+      operationId: postAiDesign48Search14Tick
+      summary: "Create or run ai design48 search14 tick (tick)"
+      description: "Create or run ai design48 search14 tick (tick)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/governance/records:
+    get:
+      tags: [AI]
+      operationId: getAiGovernanceRecords
+      summary: "Read ai governance records (records)"
+      description: "Read ai governance records (records)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [AI]
+      operationId: postAiGovernanceRecords
+      summary: "Create or run ai governance records (createRecord)"
+      description: "Create or run ai governance records (createRecord)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/governance/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: postAiGovernanceRecordsByIdTransition
+      summary: "Create or run ai governance records by id transition (transition)"
+      description: "Create or run ai governance records by id transition (transition)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/governance/run:
+    post:
+      tags: [AI]
+      operationId: postAiGovernanceRun
+      summary: "Create or run ai governance run (run)"
+      description: "Create or run ai governance run (run)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/governance/settings:
+    get:
+      tags: [AI]
+      operationId: getAiGovernanceSettings
+      summary: "Read ai governance settings (settings)"
+      description: "Read ai governance settings (settings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [AI]
+      operationId: putAiGovernanceSettings
+      summary: "Save ai governance settings (saveSettings)"
+      description: "Save ai governance settings (saveSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/governance/settings/export:
+    get:
+      tags: [AI]
+      operationId: getAiGovernanceSettingsExport
+      summary: "Read ai governance settings export (exportSettings)"
+      description: "Read ai governance settings export (exportSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/governance/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: postAiGovernanceSettingsRollback
+      summary: "Create or run ai governance settings rollback (rollback)"
+      description: "Create or run ai governance settings rollback (rollback)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/governance/surface:
+    get:
+      tags: [AI]
+      operationId: getAiGovernanceSurface
+      summary: "Read ai governance surface (surface)"
+      description: "Read ai governance surface (surface)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/governance/tick:
+    post:
+      tags: [AI]
+      operationId: postAiGovernanceTick
+      summary: "Create or run ai governance tick (tick)"
+      description: "Create or run ai governance tick (tick)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/qal/records:
+    get:
+      tags: [AI]
+      operationId: getAiQalRecords
+      summary: "Read ai qal records (records)"
+      description: "Read ai qal records (records)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [AI]
+      operationId: postAiQalRecords
+      summary: "Create or run ai qal records (createRecord)"
+      description: "Create or run ai qal records (createRecord)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/qal/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: postAiQalRecordsByIdTransition
+      summary: "Create or run ai qal records by id transition (transition)"
+      description: "Create or run ai qal records by id transition (transition)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/qal/run:
+    post:
+      tags: [AI]
+      operationId: postAiQalRun
+      summary: "Create or run ai qal run (run)"
+      description: "Create or run ai qal run (run)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/qal/settings:
+    get:
+      tags: [AI]
+      operationId: getAiQalSettings
+      summary: "Read ai qal settings (settings)"
+      description: "Read ai qal settings (settings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [AI]
+      operationId: putAiQalSettings
+      summary: "Save ai qal settings (saveSettings)"
+      description: "Save ai qal settings (saveSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/qal/settings/export:
+    get:
+      tags: [AI]
+      operationId: getAiQalSettingsExport
+      summary: "Read ai qal settings export (exportSettings)"
+      description: "Read ai qal settings export (exportSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/qal/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: postAiQalSettingsRollback
+      summary: "Create or run ai qal settings rollback (rollback)"
+      description: "Create or run ai qal settings rollback (rollback)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/qal/surface:
+    get:
+      tags: [AI]
+      operationId: getAiQalSurface
+      summary: "Read ai qal surface (surface)"
+      description: "Read ai qal surface (surface)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/qal/tick:
+    post:
+      tags: [AI]
+      operationId: postAiQalTick
+      summary: "Create or run ai qal tick (tick)"
+      description: "Create or run ai qal tick (tick)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/write/meeting-mail/assess:
+    post:
+      tags: [AI]
+      operationId: postAiWriteMeetingMailAssess
+      summary: "Create or run ai write meeting mail assess (meetingMailAssess)"
+      description: "Create or run ai write meeting mail assess (meetingMailAssess)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/write/writing/assess:
+    post:
+      tags: [AI]
+      operationId: postAiWriteWritingAssess
+      summary: "Create or run ai write writing assess (writingAssess)"
+      description: "Create or run ai write writing assess (writingAssess)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /construction/assess:
+    post:
+      tags: [contract-lifecycle]
+      operationId: postConstructionAssess
+      summary: "Create or run construction assess (constructionAssess)"
+      description: "Create or run construction assess (constructionAssess)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /list-catalogues/{code}/values/import:
+    post:
+      tags: [lists]
+      operationId: postListCataloguesByCodeValuesImport
+      summary: "Create or run list catalogues by code values import (importValues)"
+      description: "Create or run list catalogues by code values import (importValues)."
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/presence/touch:
+    post:
+      tags: [me]
+      operationId: postMePresenceTouch
+      summary: "Create or run me presence touch (touchPresence)"
+      description: "Create or run me presence touch (touchPresence)."
+      responses:
+        '204':
+          description: Done; no body.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/ai-scheduling/assess:
+    post:
+      tags: [pmo]
+      operationId: postPmoFeaturesAiSchedulingAssess
+      summary: "Create or run pmo features ai scheduling assess (assessAiScheduling)"
+      description: "Create or run pmo features ai scheduling assess (assessAiScheduling)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/ai-sector/assess:
+    post:
+      tags: [pmo]
+      operationId: postPmoFeaturesAiSectorAssess
+      summary: "Create or run pmo features ai sector assess (assessAiSector)"
+      description: "Create or run pmo features ai sector assess (assessAiSector)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/governance/assess:
+    post:
+      tags: [pmo]
+      operationId: postPmoFeaturesGovernanceAssess
+      summary: "Create or run pmo features governance assess (assessGovernanceRules)"
+      description: "Create or run pmo features governance assess (assessGovernanceRules)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/plc-change/settings:
+    get:
+      tags: [pmo]
+      operationId: getPmoFeaturesPlcChangeSettings
+      summary: "Read pmo features plc change settings (plcChangeSettings)"
+      description: "Read pmo features plc change settings (plcChangeSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/settings-defaults/assess:
+    post:
+      tags: [pmo]
+      operationId: postPmoFeaturesSettingsDefaultsAssess
+      summary: "Create or run pmo features settings defaults assess (assessSettingsDefaults)"
+      description: "Create or run pmo features settings defaults assess (assessSettingsDefaults)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/value-control/assess:
+    post:
+      tags: [pmo]
+      operationId: postPmoFeaturesValueControlAssess
+      summary: "Create or run pmo features value control assess (assessValueControl)"
+      description: "Create or run pmo features value control assess (assessValueControl)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/{site}/plc/launch-scenario-preview:
+    post:
+      tags: [pmo]
+      operationId: postPmoWbsBySitePlcLaunchScenarioPreview
+      summary: "Create or run pmo wbs by site plc launch scenario preview (launchScenarioPreview)"
+      description: "Create or run pmo wbs by site plc launch scenario preview (launchScenarioPreview)."
+      parameters:
+      - {name: site, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/initiation-resource-drafts/initiation-ai-drafts:
+    get:
+      tags: [pmo]
+      operationId: getPmoInitiationResourceDraftsInitiationAiDrafts
+      summary: "Read pmo initiation resource drafts initiation ai drafts (initiationDraftList)"
+      description: "Read pmo initiation resource drafts initiation ai drafts (initiationDraftList)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [pmo]
+      operationId: postPmoInitiationResourceDraftsInitiationAiDrafts
+      summary: "Create or run pmo initiation resource drafts initiation ai drafts (initiationDraftCreate)"
+      description: "Create or run pmo initiation resource drafts initiation ai drafts (initiationDraftCreate)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/initiation-resource-drafts/initiation-ai-drafts/{id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoInitiationResourceDraftsInitiationAiDraftsById
+      summary: "Read pmo initiation resource drafts initiation ai drafts by id (initiationDraftGet)"
+      description: "Read pmo initiation resource drafts initiation ai drafts by id (initiationDraftGet)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/initiation-resource-drafts/initiation-ai-drafts/{id}/transition:
+    post:
+      tags: [pmo]
+      operationId: postPmoInitiationResourceDraftsInitiationAiDraftsByIdTransition
+      summary: "Create or run pmo initiation resource drafts initiation ai drafts by id transition (initiationDraftTransition)"
+      description: "Create or run pmo initiation resource drafts initiation ai drafts by id transition (initiationDraftTransition)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/metrics/telecom/assess:
+    post:
+      tags: [pmo]
+      operationId: postPmoMetricsTelecomAssess
+      summary: "Create or run pmo metrics telecom assess (telecomMetricsAssess)"
+      description: "Create or run pmo metrics telecom assess (telecomMetricsAssess)."
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/settings/perf57/records:
+    get:
+      tags: [pmo]
+      operationId: getPmoSettingsPerf57Records
+      summary: "Read pmo settings perf57 records (records)"
+      description: "Read pmo settings perf57 records (records)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [pmo]
+      operationId: postPmoSettingsPerf57Records
+      summary: "Create or run pmo settings perf57 records (createRecord)"
+      description: "Create or run pmo settings perf57 records (createRecord)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/settings/perf57/records/{id}/transition:
+    post:
+      tags: [pmo]
+      operationId: postPmoSettingsPerf57RecordsByIdTransition
+      summary: "Create or run pmo settings perf57 records by id transition (transition)"
+      description: "Create or run pmo settings perf57 records by id transition (transition)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/settings/perf57/run:
+    post:
+      tags: [pmo]
+      operationId: postPmoSettingsPerf57Run
+      summary: "Create or run pmo settings perf57 run (run)"
+      description: "Create or run pmo settings perf57 run (run)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/settings/perf57/settings:
+    get:
+      tags: [pmo]
+      operationId: getPmoSettingsPerf57Settings
+      summary: "Read pmo settings perf57 settings (settings)"
+      description: "Read pmo settings perf57 settings (settings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [pmo]
+      operationId: putPmoSettingsPerf57Settings
+      summary: "Save pmo settings perf57 settings (saveSettings)"
+      description: "Save pmo settings perf57 settings (saveSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/settings/perf57/settings/export:
+    get:
+      tags: [pmo]
+      operationId: getPmoSettingsPerf57SettingsExport
+      summary: "Read pmo settings perf57 settings export (exportSettings)"
+      description: "Read pmo settings perf57 settings export (exportSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/settings/perf57/settings/rollback:
+    post:
+      tags: [pmo]
+      operationId: postPmoSettingsPerf57SettingsRollback
+      summary: "Create or run pmo settings perf57 settings rollback (rollback)"
+      description: "Create or run pmo settings perf57 settings rollback (rollback)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/settings/perf57/surface:
+    get:
+      tags: [pmo]
+      operationId: getPmoSettingsPerf57Surface
+      summary: "Read pmo settings perf57 surface (surface)"
+      description: "Read pmo settings perf57 surface (surface)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/settings/perf57/tick:
+    post:
+      tags: [pmo]
+      operationId: postPmoSettingsPerf57Tick
+      summary: "Create or run pmo settings perf57 tick (tick)"
+      description: "Create or run pmo settings perf57 tick (tick)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /portfolio/insight/assess:
+    post:
+      tags: [portfolios]
+      operationId: postPortfolioInsightAssess
+      summary: "Create or run portfolio insight assess (assess)"
+      description: "Create or run portfolio insight assess (assess)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index:
+    get:
+      tags: [reports]
+      operationId: getReportsSourceIndex
+      summary: "Read reports source index (index)"
+      description: "Read reports source index (index)."
+      parameters:
+      - {name: keys, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/certifications/expire-check:
+    post:
+      tags: [reports]
+      operationId: postReportsSourceIndexCertificationsExpireCheck
+      summary: "Create or run reports source index certifications expire check (expireCheck)"
+      description: "Create or run reports source index certifications expire check (expireCheck)."
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/certifications/{reportKey}:
+    get:
+      tags: [reports]
+      operationId: getReportsSourceIndexCertificationsByReportKey
+      summary: "Read reports source index certifications by reportKey (getCertification)"
+      description: "Read reports source index certifications by reportKey (getCertification)."
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/certifications/{reportKey}/grant:
+    post:
+      tags: [reports]
+      operationId: postReportsSourceIndexCertificationsByReportKeyGrant
+      summary: "Create or run reports source index certifications by reportKey grant (grantCertification)"
+      description: "Create or run reports source index certifications by reportKey grant (grantCertification)."
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/certifications/{reportKey}/request:
+    post:
+      tags: [reports]
+      operationId: postReportsSourceIndexCertificationsByReportKeyRequest
+      summary: "Create or run reports source index certifications by reportKey request (requestCertification)"
+      description: "Create or run reports source index certifications by reportKey request (requestCertification)."
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/certifications/{reportKey}/revoke:
+    post:
+      tags: [reports]
+      operationId: postReportsSourceIndexCertificationsByReportKeyRevoke
+      summary: "Create or run reports source index certifications by reportKey revoke (revokeCertification)"
+      description: "Create or run reports source index certifications by reportKey revoke (revokeCertification)."
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/lineage/{reportKey}:
+    get:
+      tags: [reports]
+      operationId: getReportsSourceIndexLineageByReportKey
+      summary: "Read reports source index lineage by reportKey (lineage)"
+      description: "Read reports source index lineage by reportKey (lineage)."
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/lineage/{reportKey}/snapshot:
+    post:
+      tags: [reports]
+      operationId: postReportsSourceIndexLineageByReportKeySnapshot
+      summary: "Create or run reports source index lineage by reportKey snapshot (saveLineageSnapshot)"
+      description: "Create or run reports source index lineage by reportKey snapshot (saveLineageSnapshot)."
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/settings:
+    get:
+      tags: [reports]
+      operationId: getReportsSourceIndexSettings
+      summary: "Read reports source index settings (getSettings)"
+      description: "Read reports source index settings (getSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [reports]
+      operationId: putReportsSourceIndexSettings
+      summary: "Save reports source index settings (setSettings)"
+      description: "Save reports source index settings (setSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/{sourceKey}/quality:
+    post:
+      tags: [reports]
+      operationId: postReportsSourceIndexBySourceKeyQuality
+      summary: "Create or run reports source index by sourceKey quality (setQuality)"
+      description: "Create or run reports source index by sourceKey quality (setQuality)."
+      parameters:
+      - {name: sourceKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/{sourceKey}/refresh:
+    post:
+      tags: [reports]
+      operationId: postReportsSourceIndexBySourceKeyRefresh
+      summary: "Create or run reports source index by sourceKey refresh (refresh)"
+      description: "Create or run reports source index by sourceKey refresh (refresh)."
+      parameters:
+      - {name: sourceKey, in: path, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/connect-mobile-signing-key/export:
+    post:
+      tags: [settings]
+      operationId: postSettingsConnectMobileSigningKeyExport
+      summary: "Create or run settings connect mobile signing key export (exportSigningKey)"
+      description: "Create or run settings connect mobile signing key export (exportSigningKey)."
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/connect-mobile-signing-key/generate:
+    post:
+      tags: [settings]
+      operationId: postSettingsConnectMobileSigningKeyGenerate
+      summary: "Create or run settings connect mobile signing key generate (generateSigningKey)"
+      description: "Create or run settings connect mobile signing key generate (generateSigningKey)."
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/connect-mobile-signing-key/import:
+    post:
+      tags: [settings]
+      operationId: postSettingsConnectMobileSigningKeyImport
+      summary: "Create or run settings connect mobile signing key import (importSigningKey)"
+      description: "Create or run settings connect mobile signing key import (importSigningKey)."
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/connect-mobile-signing-key/state:
+    get:
+      tags: [settings]
+      operationId: getSettingsConnectMobileSigningKeyState
+      summary: "Read settings connect mobile signing key state (signingKeyState)"
+      description: "Read settings connect mobile signing key state (signingKeyState)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engines-hub/records:
+    get:
+      tags: [settings]
+      operationId: getSettingsEnginesHubRecords
+      summary: "Read settings engines hub records (records)"
+      description: "Read settings engines hub records (records)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: postSettingsEnginesHubRecords
+      summary: "Create or run settings engines hub records (createRecord)"
+      description: "Create or run settings engines hub records (createRecord)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engines-hub/records/{id}/transition:
+    post:
+      tags: [settings]
+      operationId: postSettingsEnginesHubRecordsByIdTransition
+      summary: "Create or run settings engines hub records by id transition (transition)"
+      description: "Create or run settings engines hub records by id transition (transition)."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engines-hub/settings/export:
+    get:
+      tags: [settings]
+      operationId: getSettingsEnginesHubSettingsExport
+      summary: "Read settings engines hub settings export (exportSettings)"
+      description: "Read settings engines hub settings export (exportSettings)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engines-hub/settings/rollback:
+    post:
+      tags: [settings]
+      operationId: postSettingsEnginesHubSettingsRollback
+      summary: "Create or run settings engines hub settings rollback (rollback)"
+      description: "Create or run settings engines hub settings rollback (rollback)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engines-hub/tick:
+    post:
+      tags: [settings]
+      operationId: postSettingsEnginesHubTick
+      summary: "Create or run settings engines hub tick (tick)"
+      description: "Create or run settings engines hub tick (tick)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /site-esg-asset/assess:
+    post:
+      tags: [contract-lifecycle]
+      operationId: postSiteEsgAssetAssess
+      summary: "Create or run site esg asset assess (siteEsgAssetAssess)"
+      description: "Create or run site esg asset assess (siteEsgAssetAssess)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /site360/columns:
+    get:
+      tags: [sites]
+      operationId: getSite360Columns
+      summary: "Read site360 columns (list)"
+      description: "Read site360 columns (list)."
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [sites]
+      operationId: postSite360Columns
+      summary: "Create or run site360 columns (create)"
+      description: "Create or run site360 columns (create)."
+      responses:
+        '201':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /site360/columns/{ord}:
+    get:
+      tags: [sites]
+      operationId: getSite360ColumnsByOrd
+      summary: "Read site360 columns by ord (get)"
+      description: "Read site360 columns by ord (get)."
+      parameters:
+      - {name: ord, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    patch:
+      tags: [sites]
+      operationId: patchSite360ColumnsByOrd
+      summary: "Update site360 columns by ord (update)"
+      description: "Update site360 columns by ord (update)."
+      parameters:
+      - {name: ord, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [sites]
+      operationId: deleteSite360ColumnsByOrd
+      summary: "Delete site360 columns by ord (remove)"
+      description: "Delete site360 columns by ord (remove)."
+      parameters:
+      - {name: ord, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /site360/columns/{ord}/deactivate:
+    post:
+      tags: [sites]
+      operationId: postSite360ColumnsByOrdDeactivate
+      summary: "Create or run site360 columns by ord deactivate (deactivate)"
+      description: "Create or run site360 columns by ord deactivate (deactivate)."
+      parameters:
+      - {name: ord, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /site360/columns/{ord}/reactivate:
+    post:
+      tags: [sites]
+      operationId: postSite360ColumnsByOrdReactivate
+      summary: "Create or run site360 columns by ord reactivate (reactivate)"
+      description: "Create or run site360 columns by ord reactivate (reactivate)."
+      parameters:
+      - {name: ord, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /site360/columns/{ord}/sections:
+    patch:
+      tags: [sites]
+      operationId: patchSite360ColumnsByOrdSections
+      summary: "Update site360 columns by ord sections (setSections)"
+      description: "Update site360 columns by ord sections (setSections)."
+      parameters:
+      - {name: ord, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /site360/columns/{ord}/type-preview:
+    post:
+      tags: [sites]
+      operationId: postSite360ColumnsByOrdTypePreview
+      summary: "Create or run site360 columns by ord type preview (preview)"
+      description: "Create or run site360 columns by ord type preview (preview)."
+      parameters:
+      - {name: ord, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /site360/sections:
+    get:
+      tags: [sites]
+      operationId: getSite360Sections
+      summary: "Read site360 sections (sections)"
+      description: "Read site360 sections (sections)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /site360/sites/{siteId}/sources:
+    get:
+      tags: [sites]
+      operationId: getSite360SitesBySiteIdSources
+      summary: "Read site360 sites by siteId sources (sources)"
+      description: "Read site360 sites by siteId sources (sources)."
+      parameters:
+      - {name: siteId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /site360/{menu}/rows:
+    get:
+      tags: [sites]
+      operationId: getSite360ByMenuRows
+      summary: "Read site360 by menu rows (rows)"
+      description: "Read site360 by menu rows (rows)."
+      parameters:
+      - {name: menu, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /site360/structure-review:
+    get:
+      tags: [settings]
+      operationId: listSite360StructureReview
+      summary: "Read site360 structure review (deprecated alias of /site-master/structure-review)"
+      description: "Deprecated alias of GET /site-master/structure-review; the same queue, the same right."
+      responses:
+        '200':
+          description: The pending queue rows.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteHubStructureReviewQueue' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /site360/structure-review/{id}/decision:
+    post:
+      tags: [settings]
+      operationId: decideSite360StructureReview
+      summary: "Decide site360 structure review row (deprecated alias of /site-master/structure-review/{id}/decision)"
+      description: "Deprecated alias of POST /site-master/structure-review/{id}/decision; the same decision, step-up and mandatory note."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteHubStructureReviewDecisionRequest' }
+      responses:
+        '200':
+          description: The decided row.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteHubStructureReviewDecision' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /roles/{role_id}/impact:
     get:
       tags: [roles]
@@ -66794,6 +69856,7 @@ components:
         - guest_read_only
         - last_admin
         - not_found
+        - method_not_allowed
         - already_claimed
         - already_assigned
         - invalid_transition

@@ -76,6 +76,7 @@ export function AsBuiltItems() {
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('asb.title')}</caption>
           <thead><tr className="border-b border-line bg-card2 text-mute">{[['code', 'wh.code'], ['section', 'asb.section'], ['name', 'wh.name'], ['unit', 'asb.unit'], ['link', 'asb.link'], ['status', 'wh.status']].map(([c, l]) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(l!)}</th>)}<th /></tr></thead>
           <tbody data-testid="asb-list">
             {items.map((x) => (

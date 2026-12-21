@@ -1,9 +1,9 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, hkdfSync, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
-import { parseEncKey } from '../common/totp';
+import { decryptSecret, parseEncKey } from '../common/totp';
 import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
 import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
@@ -173,6 +173,23 @@ export function teamsGraphMissing(config: Json, env: Json): string[] {
 const PUBLIC_LIMIT = 120;
 
 /**
+ * TEST2-09 (B09) key order for integration secrets: [active, ...read-only fallbacks]. The active
+ * key is the dedicated INTEGRATION_ENC_KEY when set, else an HKDF domain-separated derivation
+ * from TOTP_ENC_KEY — never the TOTP key itself. Fallbacks (derived, then the pre-fix TOTP key)
+ * exist only so rows written before this fix still read. Null when a configured key is malformed.
+ * NOTE: the HKDF label is a key-derivation constant; changing it would orphan stored secrets.
+ */
+export function integrationEncKeys(totpEncKey: string, integrationEncKey?: string): Buffer[] | null {
+  const totp = parseEncKey(totpEncKey);
+  if (!totp) return null;
+  const derived = Buffer.from(hkdfSync('sha256', totp, Buffer.alloc(0), 'pmis-external-integrations', 32));
+  if (!integrationEncKey) return [derived, totp];
+  const dedicated = parseEncKey(integrationEncKey);
+  if (!dedicated) return null;
+  return [dedicated, derived, totp];
+}
+
+/**
  * FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): SCIM provisioning, e-signature through a configured
  * provider, two-way ERP and tracker sync, and release management. External integrations are OFF by default:
  * a System Admin enables each one in Settings with its config and secret (stored encrypted, never returned).
@@ -217,6 +234,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
+  private encKeys(): Buffer[] {
+    const keys = integrationEncKeys(this.config.totpEncKey, this.config.integrationEncKey);
+    if (!keys) throw new ProblemException(500, 'internal_error', { detail: 'The integration secret key is not configured.' });
+    return keys;
+  }
+
+  /** The key new integration secrets encrypt under: INTEGRATION_ENC_KEY when set, else the derived key. */
   /**
    * Release publish transport (9991): pinned https only — the target was
    * resolved once and every address validated public, redirects are never
@@ -232,9 +256,20 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     });
 
   private encKey(): Buffer {
-    const k = parseEncKey(this.config.totpEncKey);
-    if (!k) throw new ProblemException(500, 'internal_error', { detail: 'The integration secret key is not configured.' });
-    return k;
+    return this.encKeys()[0]!;
+  }
+
+  /** Decrypt a stored integration secret through the active key, then the read-only fallbacks. */
+  private decryptStored(kind: ExtKind, enc: string): string {
+    let lastError: unknown = null;
+    for (const key of this.encKeys()) {
+      try {
+        return decryptSecret(key, `ext:${kind}`, enc).toString('utf8');
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error('unreadable integration secret');
   }
 
   private door(sql: Prisma.Sql): Promise<Json> {
@@ -510,23 +545,25 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw new ProblemException(403, 'action_forbidden', { detail: 'E-signature is off. A System Admin enables it in Settings first.' });
     }
     const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/envelopes'}`;
-    const bad = await checkWebhookUrl(url);
+    // Pinned delivery (Strix 2026-12-18): resolve once, connect only to the validated
+    // addresses; a second DNS answer can never steer the secret-bearing request elsewhere.
+    const resolved = await resolveWebhookUrl(url);
     let externalId: string | null = null;
-    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
-    if (!error) {
+    let error: string | null = 'error' in resolved ? `provider URL refused: ${resolved.error}` : null;
+    if (!error && 'target' in resolved) {
       try {
-        const res = await this.pinnedFetch(url, {
+        const res = await requestPinnedHttpsBody(resolved.target, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
           body: JSON.stringify({
             subject: env.subject, document_ref: env.document_ref, signers: env.signers,
             record_register: env.record_register, record_id: env.record_id,
           }),
-          signal: AbortSignal.timeout(10_000),
-          redirect: 'error',
+          timeoutMs: 10_000, maxResponseBytes: 1_000_000,
         });
-        const body = (await res.json().catch(() => ({}))) as Json;
-        if (!res.ok) error = `provider answered ${res.status}`;
+        let body: Json = {};
+        try { body = JSON.parse(res.body.toString('utf8')) as Json; } catch { body = {}; }
+        if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
         else externalId = typeof body.id === 'string' ? body.id : typeof body.envelope_id === 'string' ? body.envelope_id : null;
         if (!error && !externalId) error = 'provider returned no envelope id';
       } catch {
@@ -572,11 +609,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       error = 'integration is not fully configured';
     } else {
       const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
-      const bad = await checkWebhookUrl(url);
-      if (bad) error = `provider URL refused: ${bad}`;
+      const resolved = await resolveWebhookUrl(url);
+      if ('error' in resolved) error = `provider URL refused: ${resolved.error}`;
       else {
         try {
-          const res = await this.pinnedFetch(url, {
+          const res = await requestPinnedHttpsBody(resolved.target, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
             body: JSON.stringify({
@@ -584,10 +621,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
               external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
               ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
             }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
+            timeoutMs: 10_000, maxResponseBytes: 1_000_000,
           });
-          if (!res.ok) error = `provider answered ${res.status}`;
+          if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
         } catch {
           error = 'provider request failed';
         }

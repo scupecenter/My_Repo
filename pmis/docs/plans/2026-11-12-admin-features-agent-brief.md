@@ -1,7 +1,7 @@
 # Shared brief for the 5 feature agents (Workspace, repo /home/agent/my_repo, project in pmis/)
 
 Read narrowly: pmis/owner-answers-2026-11-04.md (binding rules), the code you touch. Do not read whole blueprints.
-Status (checked against main 2026-12-04): historical record (brief, review or proposal for a point in time). It makes no build claim to check; the code is the current truth.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Read narrowly: pmis/docs/spec/owner-answers-2026-11-04.md (binding rules), the code you touch. Do not read whole blueprints.
 

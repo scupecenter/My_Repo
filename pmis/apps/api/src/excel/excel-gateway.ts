@@ -7,7 +7,7 @@ import {
   ExcelStreamWorkbookModel, ExcelWorkbookModel,
   type ExcelCellModel, type ExcelModelCellValue, type ExcelModelDataValidation,
   type ExcelRowModel, type ExcelWorksheetModel,
-} from './excel-engine';
+} from './excel-model';
 import { excelSurface, type ExcelSurface } from './excel-surfaces';
 
 /**
