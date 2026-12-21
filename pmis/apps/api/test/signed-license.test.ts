@@ -135,5 +135,10 @@ describe("signed license verification (9968)", () => {
     expect(licenseFingerprintDecision({ bound: fp, actual: "b".repeat(64) })).toBe("refuse-new-use");
     expect(licenseFingerprintDecision({ bound: null, actual: "b".repeat(64) })).toBe("allow-unbound");
     expect(licenseFingerprintDecision({ bound: fp, actual: null })).toBe("refuse-new-use");
+    // Settings (9981 section 5): enforcement off only warns; requiring binding
+    // refuses an unbound license, and only while enforcement is on.
+    expect(licenseFingerprintDecision({ bound: fp, actual: "b".repeat(64), enforceBinding: false })).toBe("allow");
+    expect(licenseFingerprintDecision({ bound: null, actual: fp, requireBinding: true })).toBe("refuse-unbound");
+    expect(licenseFingerprintDecision({ bound: null, actual: fp, requireBinding: true, enforceBinding: false })).toBe("allow-unbound");
   });
 });
