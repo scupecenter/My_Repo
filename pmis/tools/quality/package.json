@@ -14,7 +14,10 @@
     "check:architecture-docs": "node check-architecture-docs.mjs",
     "check:c4": "node structurizr/check-drift.mjs",
     "check:medium-architecture": "node check-medium-architecture.mjs",
-    "check:architecture": "node architecture/check-architecture.mjs"
+    "check:architecture": "node architecture/check-architecture.mjs",
+    "generate:architecture-map": "node architecture/generate-architecture-map.mjs",
+    "check:architecture-map": "node architecture/generate-architecture-map.mjs --check",
+    "test:architecture-map": "node --test architecture/generate-architecture-map.test.mjs"
   },
   "devDependencies": {
     "@stoplight/spectral-cli": "6.17.1",
