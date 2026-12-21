@@ -12,6 +12,7 @@ import { SavedViews } from '@/components/logs/SavedViews';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, useTablePrefs } from '@/components/TableKit';
+import { useFormatRules } from '@/components/useFormatRules';
 import type { ColDef } from '@/lib/tablePrefs';
 
 const DEFS: ColDef[] = [
@@ -55,6 +56,10 @@ export function FieldChanges() {
   const [f, setF] = useState<LogFilter>(EMPTY_FILTER);
   const q = useFieldChanges(f);
   const tbl = useTablePrefs('field-changes', DEFS);
+  const fmt = useFormatRules<FieldChange>(tbl, DEFS.map((d) => ({ id: d.id, label: t(`logs.c_${d.id}`), kind: d.id === 'at' ? 'date' : 'text' })), (r, c) => {
+    const v = c === 'at' ? r.at : c === 'site' ? r.site_code : c === 'entity' ? r.entity_label : c === 'field' ? (ar && r.field_label_ar) || r.field_label_en : c === 'change' ? valueText(r.new_value) : c === 'actor' ? r.actor?.name : c === 'via' ? r.via : c === 'ip' ? r.ip : c === 'reason' ? r.reason : c === 'device' ? r.device?.type : undefined;
+    return { v: v ?? undefined, shown: v == null ? '' : String(v) };
+  });
   const [sel, setSel] = useState<FieldChange | null>(null);
   const ar = i18n.language === 'ar';
   const cell = (r: FieldChange, c: string) => {
@@ -76,9 +81,9 @@ export function FieldChanges() {
     <div data-testid="page-field-changes">
       <PageHeader title={t('nav.logs.field_changes')} subtitle={t('logs.fc_subtitle')} settings="field_changes" />
       <Toolbar filters={<SavedViews screen="field-changes" value={f} onApply={setF} empty={EMPTY_FILTER} table={tbl} />}
-        count={<span className="text-sm text-mute" data-testid="fc-count">{t('logs.shown', { count: q.items.length })}</span>} tools={<><LayoutPanel testid="field-changes-layout" table={tbl} /><ColumnMenu density={false} api={tbl} label={(id) => t(`logs.c_${id}`)} /></>} />
+        count={<span className="text-sm text-mute" data-testid="fc-count">{t('logs.shown', { count: q.items.length })}</span>} tools={<><LayoutPanel testid="field-changes-layout" table={tbl} formatCols={fmt.formatCols} /><ColumnMenu density={false} api={tbl} label={(id) => t(`logs.c_${id}`)} /></>} />
       <LogFilters kind="field" f={f} set={setF} />
-      <LogTable tbl={tbl} label={(id) => t(`logs.c_${id}`)} rows={q.items} rowId={(r) => r.id} cell={cell} onOpen={setSel} activeId={sel?.id} testid="fc-table"
+      <LogTable tbl={tbl} label={(id) => t(`logs.c_${id}`)} rows={q.items} rowId={(r) => r.id} cell={cell} fmt={fmt} onOpen={setSel} activeId={sel?.id} testid="fc-table"
         loading={q.isLoading} error={q.isError} onRetry={() => void q.refetch()} hasMore={q.hasNextPage} onMore={() => void q.fetchNextPage()} loadingMore={q.isFetchingNextPage} />
       <DrawerFrame name="field-change" testid="fc-drawer" open={!!sel} onClose={() => setSel(null)}>{sel && <Detail r={sel} onClose={() => setSel(null)} />}</DrawerFrame>
     </div>

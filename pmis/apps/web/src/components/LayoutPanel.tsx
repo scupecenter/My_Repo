@@ -92,7 +92,7 @@ export function LayoutPanel({ testid, views, options, table, display, grouped, c
         </Popover.Trigger>
       </Tip>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} role="dialog" aria-label={t('layout.title')} className="card z-50 w-72 space-y-3 p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
+        <Popover.Content align="end" sideOffset={6} role="dialog" aria-label={t('layout.title')} className="card z-50 max-h-[50dvh] w-72 space-y-3 overflow-y-auto p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
           {views && current && (
             <div className="space-y-1" role="radiogroup" aria-label={t('view.title')} data-testid={`${testid}-views`}>
               <div className="text-xs font-semibold text-mute">{t('view.title')}</div>

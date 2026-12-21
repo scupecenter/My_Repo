@@ -20,6 +20,7 @@ import { ActiveChips, BulkBar, ColumnMenu, Empty, HEADER_H, HeaderRow, NotApplic
 import { displayAttrs, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar, WRAP_EXTRA } from './TableStandard';
 import { SavedViews } from './SavedViews';
 import { LayoutPanel } from './LayoutPanel';
+import { useFormatRules } from './useFormatRules';
 import { UnifiedFilter } from './UnifiedFilter';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { fmtDate } from '@/lib/time';
@@ -113,6 +114,11 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   const [sp, setSp] = useSearchParams();
   const api2 = useTablePrefs('task-grid', DEFS);
   const histOn = useExtra('cell_history');
+  // R3-40: the person's conditional formatting rules of this grid (display only; none unless the person adds one)
+  const fmt = useFormatRules<TaskSummary>(api2, DEFS.filter((d) => d.id !== 'rowno' && d.id !== 'template').map((d) => ({ id: d.id, label: t(LABEL[d.id] ?? d.id), kind: d.id === 'plan' || d.id === 'actual' || d.id === 'updated' ? 'date' : d.id === 'docs' ? 'number' : 'text' })), (x, c) => {
+    const v = c === 'code' ? x.task_code : c === 'task' ? ((ar && x.name_ar) || x.name_en) : c === 'status' ? x.state : c === 'plan' ? x.planned_date : c === 'actual' ? x.actual_date : c === 'sla' ? x.sla?.colour : c === 'docs' ? Math.max(0, (x.slots_required ?? 0) - (x.slots_filled ?? 0)) : c === 'updated' ? x.last_activity_at : undefined;
+    return { v: v ?? undefined, shown: v == null ? '' : String(v) };
+  });
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [active, setActive] = useState({ row: 0, col: 0 });
   const [edit, setEdit] = useState<{ id: string; field: DateCol } | null>(null);
@@ -267,7 +273,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
         search={<SearchBox testid="task-grid-search" value={tq} onChange={(x) => setParam('tq', x)} placeholder={t('tstd.search_tasks')} />}
         filter={<UnifiedFilter screen="site-tasks" value={advTree} onChange={(tree) => setParam('tadv', encodeFilter(tree))} onClearAll={clearAll} />}
         count={<TableCount testid="task-grid-count" noun="tasks" total={totalTasks} filtered={shownTasks.length} active={!!(tq || tadv || quick.length || holder)} selected={picked.size} onClear={clearAll} />}
-        layout={<LayoutPanel testid={layoutTestid ?? 'task-grid-layout'} views={views} table={api2} />}
+        layout={<LayoutPanel testid={layoutTestid ?? 'task-grid-layout'} views={views} table={api2} formatCols={fmt.formatCols} />}
         columns={<ColumnMenu density={false} api={api2} label={label} />}
         exporter={exporter}
         more={<MoreMenu items={[{ id: 'reset', label: t('table.reset'), testid: 'more-reset-cols', onSelect: api2.reset }]} />} />
@@ -308,11 +314,12 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
                 );
               }
               const task = r.task, name = (ar && task.name_ar) || task.name_en, on = picked.has(task.id), cur = selected === task.id;
+              const rf = fmt.rowRule(task);
               return (
-                <div key={task.id} role="row" aria-rowindex={ix + 1} aria-selected={on || cur} data-testid={`grid-row-${task.id}`} data-task={task.task_code} data-state={task.state} data-current={cur || undefined}
-                  data-zebra={(rowNo.get(task.id) ?? 0) % 2 === 0 ? '1' : '0'} className={`absolute inset-x-0 grid items-center border-b border-line text-sm ${on ? 'bg-accentSoft' : active.row === ix ? 'bg-hover' : api2.display.zebra && (rowNo.get(task.id) ?? 0) % 2 === 0 ? 'bg-card2' : 'bg-card'} ${cur ? 'ring-2 ring-inset ring-accent' : ''}`} style={{ ...pos, gridTemplateColumns: tracks(cols, hasSel) }}>
+                <div key={task.id} role="row" data-fmt-row={rf?.tone} title={rf ? fmt.text(rf, t) : undefined} aria-rowindex={ix + 1} aria-selected={on || cur} data-testid={`grid-row-${task.id}`} data-task={task.task_code} data-state={task.state} data-current={cur || undefined}
+                  data-zebra={(rowNo.get(task.id) ?? 0) % 2 === 0 ? '1' : '0'} className={`absolute inset-x-0 grid items-center border-b border-line text-sm ${on ? 'bg-accentSoft' : active.row === ix ? 'bg-hover' : api2.display.zebra && (rowNo.get(task.id) ?? 0) % 2 === 0 ? 'bg-card2' : 'bg-card'} ${cur ? 'ring-2 ring-inset ring-accent' : ''}`} style={{ ...pos, gridTemplateColumns: tracks(cols, hasSel), ...fmt.style(rf, false) }}>
                   <div role="gridcell" className="sticky start-0 z-10 flex justify-center bg-inherit"><SelectBox checked={on} onChange={() => flipPick(task.id)} label={t('table.select_row', { code: task.task_code })} testid={`grid-select-${task.id}`} /></div>
-                  {cols.map((c) => { const p = pin(c, hasSel, cols); return <div key={c.id} role="gridcell" data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{c.id === 'rowno' ? <RowNo n={rowNo.get(task.id) ?? ix + 1} /> : cell(c.id, task, ix, name)}</div>; })}
+                  {cols.map((c) => { const p = pin(c, hasSel, cols); const cf = c.id === 'rowno' ? undefined : fmt.cellRule(task, c.id); return <div key={c.id} role="gridcell" data-col={c.id} data-fmt={cf?.tone} title={cf ? fmt.text(cf, t) : undefined} className={`min-w-0 px-2 ${p.className}`} style={{ ...p.style, ...fmt.style(cf, true) }}>{c.id === 'rowno' ? <RowNo n={rowNo.get(task.id) ?? ix + 1} /> : cell(c.id, task, ix, name)}</div>; })}
                 </div>
               );
             })}
