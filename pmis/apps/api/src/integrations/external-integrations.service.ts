@@ -197,7 +197,7 @@ const zoomMeetingBody = z.object({
   local_id: z.string().trim().min(1).max(200).optional(),
   topic: z.string().trim().min(1).max(200),
   agenda: z.string().max(2000).default(''),
-  starts_at: z.string().datetime(),
+  starts_at: z.string().datetime({ offset: true }),
   duration_minutes: z.number().int().min(1).max(1440).default(60),
   timezone: z.string().trim().min(1).max(100).optional(),
   host_email: z.string().trim().max(320).optional(),
@@ -1953,7 +1953,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       try {
         if (q.kind === 'create_meeting') {
           const payload = (q.payload as Json) ?? {};
-          const starts = typeof payload.starts_at === 'string' ? payload.starts_at : new Date().toISOString();
+          // Queue payloads carry the database timestamptz text (+00:00 offset); normalize to
+          // ISO UTC so the create schema and the provider both receive one canonical form.
+          const startsMs = typeof payload.starts_at === 'string' ? Date.parse(payload.starts_at) : NaN;
+          const starts = Number.isFinite(startsMs) ? new Date(startsMs).toISOString() : new Date().toISOString();
           const ends = typeof payload.ends_at === 'string' ? Date.parse(payload.ends_at) : NaN;
           const duration = Number.isFinite(ends)
             ? Math.max(1, Math.min(1440, Math.round((ends - Date.parse(starts)) / 60_000))) : 60;
@@ -2248,4 +2251,5 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT release_item_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
   }
 }
+
 
