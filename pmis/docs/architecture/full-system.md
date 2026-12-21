@@ -101,4 +101,3 @@ flowchart TB
 | Platform and data | Top-level sham/ directory move (merges last) | open | #3497 |
 
 Components: 34 (16 merged, 18 open).
-
