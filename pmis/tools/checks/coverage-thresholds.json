@@ -1,0 +1,6 @@
+{
+  "owner": "test/CI carriers (ARCH46-36)",
+  "scope": "every carrier that produces coverage/coverage-summary.json; COVERAGE_REQUIRE=1 makes a missing summary blocking",
+  "disableEffect": "zeroing a threshold or removing the CI step removes the coverage floor; thresholds only rise, never fall, without a recorded decision",
+  "thresholds": { "lines": 50, "branches": 40, "functions": 50, "statements": 50 }
+}

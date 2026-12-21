@@ -229,6 +229,13 @@ jobs:
           node --test tools/checks/check-db-grants.test.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
+      # ARCH46-36: behaviour tests, not source text; coverage gate on carriers producing a summary.
+      - name: Source-text tests and coverage gate
+        run: |
+          node pmis/tools/checks/check-source-text-tests.mjs
+          node --test pmis/tools/checks/check-source-text-tests.test.mjs
+          node pmis/tools/checks/check-coverage-gate.mjs
+          node --test pmis/tools/checks/check-coverage-gate.test.mjs
 
   installer:
     name: Installer scripts (syntax and shellcheck)
