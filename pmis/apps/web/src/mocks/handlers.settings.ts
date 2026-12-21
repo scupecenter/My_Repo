@@ -342,8 +342,8 @@ export const settingsHandlers = [
   http.get(`${B}/engines/contracts/schemas`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),
   http.get(`${B}/engines/labels`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [], missing_arabic: 0 }); }),
   http.get(`${B}/engines/attachments/profiles`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),
-  http.get(`${B}/settings/api-settingsState.perf`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(apiPerfView()); }),
-  http.put(`${B}/settings/api-settingsState.perf`, async ({ request }) => {
+  http.get(`${B}/settings/api-perf`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(apiPerfView()); }),
+  http.put(`${B}/settings/api-perf`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
@@ -351,7 +351,7 @@ export const settingsHandlers = [
     Object.assign(apiPerfState.settings, settings);
     return HttpResponse.json(apiPerfState.settings);
   }),
-  http.post(`${B}/settings/api-settingsState.perf/alerts/:id/ack`, async ({ params, request }) => {
+  http.post(`${B}/settings/api-perf/alerts/:id/ack`, async ({ params, request }) => {
     const b = await body<{ reason?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     const a = apiPerfState.alerts.find((x) => x.id === params.id);
