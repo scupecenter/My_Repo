@@ -146,7 +146,7 @@ function BackgroundSlots({ cur, ro }: { cur: LoginPage; ro: boolean }) {
             <div key={n} className="rounded-md border border-line p-2 text-sm" data-testid={`lp-slot-${n}`}>
               <p className="font-semibold">{t('loginPage.slot', { n })}</p>
               {s && <p className="text-xs text-mute" data-testid={`lp-slot-${n}-state`}>{s.enabled ? t('loginPage.slot_shown') : t('loginPage.slot_hidden')}</p>}
-              {s && <img alt="" className="my-1 h-16 w-full rounded object-cover" src={`/api/v1/settings/login-page/background/${n}?v=${s.version}`} />}
+              {s && <img alt="" width={1600} height={256} className="my-1 h-16 w-full rounded object-cover" src={`/api/v1/settings/login-page/background/${n}?v=${s.version}`} />}
               <input ref={(el) => { inputs.current[n] = el; }} type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="sr-only" data-testid={`lp-slot-${n}-file`} disabled={ro}
                 aria-label={t('loginPage.slot_upload', { n })} onChange={(e) => { const f = e.target.files?.[0]; if (f) setPending({ slot: n, file: f }); e.target.value = ''; }} />
               <div className="flex flex-wrap gap-1">

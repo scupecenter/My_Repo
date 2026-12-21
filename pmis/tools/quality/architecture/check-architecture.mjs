@@ -27,6 +27,7 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contractOperationDrift, prismaSqlDrift, validateModuleBoundaries } from './module-boundaries.mjs';
+import { CONFORMANCE_ITEMS, validateConformance } from './architecture-conformance.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../../..');
@@ -221,6 +222,9 @@ failures.push(...contractOperationDrift(openapi, schemaDts));
     .map((n) => read(join(migrationsDir, n, 'migration.sql')));
   failures.push(...prismaSqlDrift(schemaPrisma, sqlTexts));
 }
+
+// 12-21: architecture conformance registry (one owner per item, PMO registers).
+for (const f of validateConformance(CONFORMANCE_ITEMS)) failures.push(`conformance 12-21: ${f}`);
 
 for (const w of warnings) console.log(`warn: ${w}`);
 if (failures.length) {

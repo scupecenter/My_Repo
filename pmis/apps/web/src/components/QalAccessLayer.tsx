@@ -86,7 +86,7 @@ export function QalAccessLayer({ contextLabel }: { contextLabel?: string }) {
           data-testid="qal-panel"
           className="fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] overflow-auto border-t border-line bg-card p-4 shadow-xl md:inset-x-auto md:bottom-auto md:end-0 md:top-0 md:h-full md:max-h-none md:border-s md:border-t-0"
           style={{
-            width: typeof window !== 'undefined' && window.innerWidth >= 1280 ? width : undefined,
+            width: typeof window !== 'undefined' && window.innerWidth >= 1280 ? width : undefined, paddingBottom: 'max(1rem, env(safe-area-inset-bottom))', paddingTop: 'max(1rem, env(safe-area-inset-top))',
             transitionDuration: reduced ? '80ms' : '200ms',
           }}
         >
