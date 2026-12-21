@@ -60,6 +60,33 @@ export const OPS_LIMIT_DEFAULTS = {
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
 
+/**
+ * Volume limits (architecture item 20): counts of rows/sites/entries/registers
+ * an admin may raise without a code ceiling or remove entirely by setting 0
+ * (= no limit) in Settings > Security > Limits. Migration 99993 makes the
+ * catalogue min 0 / max 1e9 / removable for exactly these keys; every other
+ * limit (sessions, step-up, sign-in, rates) keeps its safety range.
+ */
+export const VOLUME_LIMIT_KEYS = [
+  'assignments.max_rows',
+  'import.max_rows',
+  'master_import.max_rows',
+  'register_import.max_rows',
+  'prefill.max_rows',
+  'prefill.max_sites',
+  'export.max_rows',
+  'idempotency.max_entries',
+  'registers.custom_max',
+] as const satisfies readonly OpsLimitKey[];
+
+/** What a removed (0) volume limit reads as in code: effectively unbounded,
+ * capped at the PostgreSQL integer maximum so SQL ::int casts never overflow. */
+export const UNLIMITED_LIMIT = 2_147_483_647;
+
+export function isVolumeLimitKey(key: string): boolean {
+  return (VOLUME_LIMIT_KEYS as readonly string[]).includes(key);
+}
+
 let current: Partial<Record<OpsLimitKey, number>> = {};
 
 /** The installer and tests may still set SHAM_IMPORT_MAX_ROWS; it is the default for import.max_rows until an admin saves a value. */
@@ -72,8 +99,14 @@ function defaultFor(key: OpsLimitKey): number {
   return OPS_LIMIT_DEFAULTS[key];
 }
 
-export function limit(key: OpsLimitKey): number {
+/** The stored value exactly as set (0 = removed, for volume keys). */
+export function rawLimit(key: OpsLimitKey): number {
   return current[key] ?? defaultFor(key);
+}
+
+export function limit(key: OpsLimitKey): number {
+  const v = rawLimit(key);
+  return v === 0 && isVolumeLimitKey(key) ? UNLIMITED_LIMIT : v;
 }
 
 /** Replaces the cache with the values the database returned (`explicit` only: a key that was never set keeps the code default, so the environment override still applies). */
