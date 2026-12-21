@@ -731,7 +731,7 @@ describe('hybrid mode list', () => {
       'GET /weather/forecast', 'GET /warranty-dlp/default-months', 'GET /settings/dashboard/curve-source', 'PUT /settings/dashboard/curve-source',
       'GET /dashboard/progress-curve', 'GET /settings/dashboard/forecast-method', 'PUT /settings/dashboard/forecast-method',
       'GET /settings/dashboard/health-bands', 'PUT /settings/dashboard/health-bands', 'GET /settings/dashboard/milestone-weight-suggestion', 'PUT /settings/dashboard/milestone-weight-suggestion', 'GET /dashboard/flow', 'GET /settings/dashboard/flow',
-      'PUT /settings/dashboard/flow', 'GET /settings/change-log', 'GET /settings/goals', 'PUT /settings/goals', 'GET /goals/progress',
+      'PUT /settings/dashboard/flow', 'GET /dashboard/slips', 'GET /settings/change-log', 'GET /settings/goals', 'PUT /settings/goals', 'GET /goals/progress',
       'GET /pmo/portfolios', 'POST /pmo/portfolios', 'GET /pmo/portfolios/:id', 'PUT /pmo/portfolios/:id', 'GET /pmo/portfolios/:id/projects',
       'GET /pmo/portfolios/:id/rollup', 'GET /pmo/portfolios/:id/members', 'POST /pmo/portfolios/:id/members',
       'POST /pmo/portfolios/:id/members/remove', 'GET /pmo/portfolios/:id/sites', 'GET /pmo/projects', 'POST /pmo/projects', 'GET /pmo/projects/:id',

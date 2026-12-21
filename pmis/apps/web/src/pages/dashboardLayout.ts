@@ -19,6 +19,9 @@ export interface CardRow {
   section?: string;
 }
 
+/** Cards a layout shows only when it lists them (new content stays off until an admin turns it on). A saved layout that lists the card, shown or hidden, decides. */
+export const DEFAULT_OFF_CARDS: readonly string[] = ['slips'];
+
 /** The rows of one tab in display order: shown cards first (as stored, then the unlisted ones), hidden cards last. Unknown codes are dropped. */
 export function tabRows(
   layout: TabLayout | undefined,
@@ -34,7 +37,7 @@ export function tabRows(
     ...order.filter(known).map((code) => ({ code, shown: true })),
     ...cards
       .filter((c) => !order.includes(c) && !hidden.includes(c))
-      .map((code) => ({ code, shown: true })),
+      .map((code) => ({ code, shown: !DEFAULT_OFF_CARDS.includes(code) })),
     ...hidden
       .filter(known)
       .filter((c) => !order.includes(c))
