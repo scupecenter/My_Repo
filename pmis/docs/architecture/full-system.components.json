@@ -1,5 +1,5 @@
 {
-  "comment": "Full-system component manifest, refreshed 2026-12-21 from live GitHub state. merged = on main; open = executed/pushed in an unmerged carrier (checking, merging and operational acceptance are separate). The 54-item security and architecture-audit scope is 54 executed/pushed + 0 remaining; ARCH46-11 rename #3497 coding is pushed and merges absolutely last (rebuild over the final main if main moves first). Edit this file, then run pmis/tools/quality/architecture/generate-diagrams.mjs. CI regenerates tags automatically on every push to main and uploads the regenerated files as an artifact; the committed manifest is refreshed from that regeneration.",
+  "comment": "Full-system component manifest, rebuilt 2026-12-21 from Master decision 490 (54 = 53 executed/pushed + 1 remaining) and live GitHub state. merged = on main; open = executed/pushed in an unmerged carrier (checking, merging and operational acceptance are separate). ARCH46-11 rename #3497 is the sole remaining item and merges absolutely last. Edit this file, then run pmis/tools/quality/architecture/generate-diagrams.mjs. CI checks tags against GitHub on every push to main.",
   "layers": [
     {
       "name": "Steering and intelligence",

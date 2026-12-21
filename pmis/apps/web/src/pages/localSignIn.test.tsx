@@ -1071,6 +1071,8 @@ describe('hybrid mode list', () => {
       'GET /settings/client-setup/commercial-checklist', 'PUT /settings/client-setup/commercial-checklist', 'GET /settings/client-setup/commercial-checklist/items',
       'POST /settings/client-setup/commercial-checklist/items', 'PATCH /settings/client-setup/commercial-checklist/items/:id', 'POST /settings/client-setup/commercial-checklist/reset',
       'GET /settings/imports/excel-security', 'PUT /settings/imports/excel-security',
+      'GET /pmo-finance/hub/report', 'POST /pmo-finance/hub/allocations', 'PATCH /pmo-finance/hub/allocations/:id',
+      'POST /pmo-finance/hub/allocations/:id/disburse', 'GET /pmo-finance/hub/advisor', 'PUT /pmo-finance/hub/advisor',
       'GET /pmo-requests', 'GET /pmo-requests/:id/letter', 'GET /pmo-requests/dashboard', 'GET /settings/pmo-cycle',
       'POST /daily-plans/:date/regions/:region_id/generate-requests', 'POST /daily-plans/:date/regions/:region_id/sites/:site_id/needs',
       'POST /pmo-requests/:id/transition', 'PUT /settings/pmo-cycle',

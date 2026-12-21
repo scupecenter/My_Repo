@@ -16489,8 +16489,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The external funding sources with their totals (0.15.9613)
-         * @description 0.15.9613 (migration 9613). Every signed-in user may read it. Converted totals are null when a rate they need is missing (`rates_missing` says so).
+         * The external funding sources with their totals (0.15.9613, scoped by 12323)
+         * @description 0.15.9613 (migration 9613), read scope narrowed by migration 12323 (`pmo_hub_funding_json`), fail closed like the centre report. An admin reads every source with its global totals; an advisor reads only the sources allocated to projects the enforced FIN_ADVISOR assignment authorizes, with the global committed/disbursed/remaining figures (and the disbursement count) null; any other signed-in user reads an empty list. For an admin, converted totals are null when a rate they need is missing (`rates_missing` says so).
          */
         get: operations["listPmoFunding"];
         put?: never;
@@ -16662,6 +16662,110 @@ export interface paths {
          */
         get: operations["getPmoLedgerReconciliation"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/hub/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The central Financial Hub report (12323)
+         * @description Migration 12323. Scoped read, fail closed. Caller rights (`is_advisor`, `can_disburse`, `can_edit`); an admin reads the whole centre, an advisor only the projects the enforced assignment authorizes (per-project allocated/given/remaining per currency, per-currency totals over those projects only, per-source allocated/given over those projects with committed/received/balance null, and their allocations, at most 500, newest first), and any other signed-in user reads the flags with empty projects, totals, sources and allocations. For an admin, received and balance are null when a rate is missing (`rates_missing` says so).
+         */
+        get: operations["getPmoHubReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/hub/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set an allocation cap for one project against one funding source (reason, audited)
+         * @description Migration 12323. The Financial Advisor for that project (enforced assignment scope), or a System Admin / all-regions delegate of `settings` edit, at the `pmo_hub_allocation_create` door; an advisor naming a project outside the authorized scope is 403. The currency is the funding source currency (`currency_mismatch` otherwise); a closed source takes no new allocation (`closed`); one active allocation per funding source, project and currency (`duplicate` — update it instead). Audited as `pmo_hub_allocation_created`.
+         */
+        post: operations["createPmoHubAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/hub/allocations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an allocation cap, or close or reopen it (reason, audited)
+         * @description Migration 12323. The Financial Advisor for that allocation's project (enforced assignment scope), or a System Admin / all-regions delegate of `settings` edit, at the `pmo_hub_allocation_update` door; an advisor changing another project's cap is 403. A null or absent `allocated_amount` or `status` keeps the current value; at least one of the two must be named. The cap never drops below what was already given (`below_given`); reopening is refused while another active allocation caps the same source, project and currency (`duplicate`). The source, project and currency never change. Audited as `pmo_hub_allocation_updated`.
+         */
+        patch: operations["updatePmoHubAllocation"];
+        trace?: never;
+    };
+    "/pmo-finance/hub/allocations/{id}/disburse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give expense money out of an allocation (reason, audited)
+         * @description Migration 12323. Only a user holding an active FIN_ADVISOR assignment may give money out, at the `pmo_hub_disburse` door — admins without the assignment are refused too. Money is given in the allocation currency (`currency_mismatch`), never past the allocation cap (`exceeds_allocation`) nor past the money received against the funding source (`exceeds_source_balance`); a closed allocation or source gives no more (`closed`, `source_closed`), and a missing FX rate refuses the giving (`missing_rate`). `advance_ref` and `invoice_ref` optionally tie the giving to an advance and an invoice register entity. Audited as `pmo_hub_disbursement_given`.
+         */
+        post: operations["disbursePmoHubAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/hub/advisor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Financial Advisor position and who holds it (12323)
+         * @description Migration 12323. Scoped read, fail closed. The FIN_ADVISOR role (null when absent), whether the caller is the advisor, whether the caller may assign it (`can_assign`), and the assignments the caller may see — all of them for an admin, only their own for an advisor, none for anyone else.
+         */
+        get: operations["getPmoHubAdvisor"];
+        /**
+         * Assign the Financial Advisor position (reason, audited)
+         * @description Migration 12323. System Admin, or a delegate of `settings` edit for all regions, at the `pmo_hub_advisor_assign` door; the assignment goes through the existing identity door with the scope named explicitly — all regions/modules, or the named ones, never a silent all-scope default — and this door sets `project_scope_enforced`, which the generic identity door never does, so an assignment made there alone grants no hub right. `project_ids` optionally names the authorized projects one by one (each inside the named region scope); empty means the region scope names them. A user who already holds the position actively with an enforced scope is 409 `invalid_transition`; an active unenforced assignment of the same user is taken over and enforced. Audited as `pmo_hub_advisor_assigned`.
+         */
+        put: operations["assignPmoHubAdvisor"];
         post?: never;
         delete?: never;
         options?: never;
@@ -58937,16 +59041,18 @@ export interface components {
              */
             contract_ref_basis?: "pmo_contract" | "contracts_register" | "unresolved_until_3867" | null;
             currency: string;
-            committed_amount: number;
-            /** @description 0.15.9613. Null when the rate it needs is missing. */
+            /** @description 0.15.9613. Null in the scoped funding list for a non-admin reader (12323); the global total is admin-only. */
+            committed_amount: number | null;
+            /** @description 0.15.9613. Null when the rate it needs is missing, and for a non-admin reader of the funding list (12323). */
             committed_base: number | null;
-            /** @description 0.15.9613. In the source currency; null when a rate it needs is missing. */
+            /** @description 0.15.9613. In the source currency; null when a rate it needs is missing, and for a non-admin reader of the funding list (12323). */
             disbursed: number | null;
             disbursed_base: number | null;
             remaining: number | null;
             remaining_base: number | null;
             rates_missing: boolean;
-            disbursements: number;
+            /** @description Null for a non-admin reader of the funding list (12323). */
+            disbursements: number | null;
             /** @enum {string} */
             status: "active" | "closed";
             notes?: string | null;
@@ -59153,6 +59259,195 @@ export interface components {
                 amount: number;
                 currency: string;
             }[];
+        };
+        PmoHubAllocation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            funding_source_id: string;
+            funding_source_name: string;
+            /** Format: uuid */
+            project_id: string;
+            /** @description Migration 12323. The funding source currency. */
+            currency: string;
+            /** @description Migration 12323. The cap for this project against this source. */
+            allocated_amount: number;
+            /** @description Migration 12323. Money already given out of this allocation. */
+            given: number;
+            /** @description Migration 12323. allocated_amount minus given. */
+            remaining: number;
+            disbursements: number;
+            /** @enum {string} */
+            status: "active" | "closed";
+            reason: string;
+            /** Format: uuid */
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            updated_by: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PmoHubAllocationInput: {
+            reason: string;
+            /** Format: uuid */
+            funding_source_id: string;
+            /** Format: uuid */
+            project_id: string;
+            currency: string;
+            allocated_amount: number;
+        };
+        PmoHubAllocationUpdateInput: {
+            reason: string;
+            /** @description Migration 12323. Null or absent keeps the current cap; at least one of allocated_amount or status must be named. */
+            allocated_amount?: number | null;
+            /**
+             * @description Migration 12323. Null or absent keeps the current status.
+             * @enum {string|null}
+             */
+            status?: "active" | "closed" | null;
+        };
+        PmoHubDisburseInput: {
+            reason: string;
+            amount: number;
+            /** @description Migration 12323. The allocation currency. */
+            currency: string;
+            /** Format: uuid */
+            advance_ref?: string | null;
+            /** Format: uuid */
+            invoice_ref?: string | null;
+        };
+        PmoHubDisbursement: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            allocation_id: string;
+            /** Format: uuid */
+            funding_source_id: string;
+            /** Format: uuid */
+            project_id: string;
+            amount: number;
+            currency: string;
+            /** Format: uuid */
+            advance_ref: string | null;
+            /** Format: uuid */
+            invoice_ref: string | null;
+            /**
+             * Format: uuid
+             * @description Migration 12323. The Financial Advisor who gave the money.
+             */
+            given_by: string;
+            allocation: components["schemas"]["PmoHubAllocation"];
+            /** @description Migration 12323. Always null: global source totals cover other projects and never leave through the advisor answer. */
+            source_received: number | null;
+            /** @description Migration 12323. Always null, like source_received. */
+            source_given: number | null;
+            /** @description Migration 12323. Always null, like source_received. */
+            source_balance: number | null;
+        };
+        PmoHubProjectReport: {
+            /** Format: uuid */
+            project_id: string;
+            currency: string;
+            /** @description Migration 12323. Active allocations only. */
+            allocated: number;
+            given: number;
+            remaining: number;
+            allocations: number;
+            disbursements: number;
+        };
+        PmoHubCurrencyTotal: {
+            currency: string;
+            /** @description Migration 12323. Active allocations only; never summed across currencies. */
+            allocated: number;
+            given: number;
+            remaining: number;
+            projects: number;
+            allocations: number;
+            disbursements: number;
+        };
+        PmoHubSourceReport: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            currency: string;
+            /** @enum {string} */
+            status: "active" | "closed";
+            /** @description Migration 12323. Null for a non-admin reader: a global figure, admin-only. */
+            committed_amount: number | null;
+            /** @description Migration 12323. Null when a received amount has no rate into the source currency (rates_missing), and for a non-admin reader. */
+            received: number | null;
+            /** @description Migration 12323. Active allocations only. */
+            allocated: number;
+            given: number;
+            /** @description Migration 12323. received minus given; null when rates_missing and for a non-admin reader. */
+            balance: number | null;
+            rates_missing: boolean;
+        };
+        PmoHubReport: {
+            /** @description Migration 12323. The caller holds an active FIN_ADVISOR assignment with project_scope_enforced. */
+            is_advisor: boolean;
+            /** @description Migration 12323. Only the Financial Advisor gives money out. */
+            can_disburse: boolean;
+            /** @description Migration 12323. The advisor, or a System Admin / all-regions settings delegate, sets allocations. */
+            can_edit: boolean;
+            projects: components["schemas"]["PmoHubProjectReport"][];
+            totals: components["schemas"]["PmoHubCurrencyTotal"][];
+            sources: components["schemas"]["PmoHubSourceReport"][];
+            allocations: components["schemas"]["PmoHubAllocation"][];
+        };
+        PmoHubAdvisorAssignment: {
+            /** Format: uuid */
+            assignment_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** Format: date-time */
+            valid_from: string;
+            /** Format: date-time */
+            valid_to: string | null;
+            active: boolean;
+        };
+        PmoHubAdvisor: {
+            role: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                code: "FIN_ADVISOR";
+                name_en: string;
+                name_ar: string;
+                is_active: boolean;
+            } | null;
+            is_advisor: boolean;
+            /** @description Migration 12323. True for a System Admin or an all-regions settings delegate. */
+            can_assign: boolean;
+            advisors: components["schemas"]["PmoHubAdvisorAssignment"][];
+        };
+        PmoHubAdvisorAssignInput: {
+            reason: string;
+            /** Format: uuid */
+            user_id: string;
+            /** @description Migration 12323. The scope is named explicitly, never defaulted. */
+            all_regions: boolean;
+            region_ids?: number[];
+            all_modules: boolean;
+            module_keys?: string[];
+            /** @description Migration 12323. Authorized projects named one by one, each inside the named region scope; empty or absent means the region scope names the authorized projects. */
+            project_ids?: string[];
+        };
+        PmoHubAdvisorAssignResult: {
+            /** Format: uuid */
+            assignment_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** Format: uuid */
+            role_id: string;
+            /** @enum {string} */
+            role_code: "FIN_ADVISOR";
+            /** @description Migration 12323. Always true: this door enforces the advisor project scope. */
+            project_scope_enforced: boolean;
+            project_ids: string[];
+            advisors: components["schemas"]["PmoHubAdvisor"];
         };
         ContractorPerformanceThresholds: {
             thresholds: components["schemas"]["ContractorPerformanceSettings"];
@@ -59778,9 +60073,15 @@ export interface components {
                 invoices: boolean;
                 quick_links: boolean;
                 templates: boolean;
+                /** @description 0.15.1062: the cost card (baseline, committed, invoiced, forecast per package). */
+                cost?: boolean;
                 outstanding: boolean;
                 /** @description 0.15.1065 (GR-7): the finance controls card. */
                 controls?: boolean;
+            };
+            /** @description 0.15.1062: the budget per package code of the BOQ packages list. */
+            cost_budget?: {
+                [key: string]: number;
             };
             settle_warn_days: number;
             aging_days: number[];
@@ -59856,6 +60157,28 @@ export interface components {
             currency: string;
         };
         FinanceHubSummary: {
+            /** @description 0.15.1062 (G-4). Null when the caller cannot view the contract_boq module. Derived only. baseline = contract quantity x unit price; committed = the lines whose order is linked; invoiced = invoices not Cancelled or Disputed, put on a package through their order (an order on no package or on several goes to unassigned_invoiced); forecast = the largest of baseline, committed and invoiced. */
+            cost?: {
+                /** @example LYD */
+                currency: string;
+                packages: {
+                    package: string;
+                    /** @description From Settings > Screens > Finance hub; null when none is set. */
+                    budget: number | null;
+                    baseline: number;
+                    committed: number;
+                    invoiced: number;
+                    forecast: number;
+                }[];
+                unassigned_invoiced: number;
+                invoiced_by_region: {
+                    region_id: number | null;
+                    name_en?: string | null;
+                    name_ar?: string | null;
+                    invoiced: number;
+                }[];
+                lines_without_price: number;
+            } | null;
             /** @description Null when the caller cannot view the financial_advances module. */
             advances: {
                 /** @description Latest advances whose state is not settled, closed or cancelled. */
@@ -106368,6 +106691,165 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoHubReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hub report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoHubReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoHubAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoHubAllocationInput"];
+            };
+        };
+        responses: {
+            /** @description The created allocation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoHubAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updatePmoHubAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoHubAllocationUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The allocation after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoHubAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    disbursePmoHubAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoHubDisburseInput"];
+            };
+        };
+        responses: {
+            /** @description The disbursement, with the allocation and the source balance after it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoHubDisbursement"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoHubAdvisor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The advisor position. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoHubAdvisor"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    assignPmoHubAdvisor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoHubAdvisorAssignInput"];
+            };
+        };
+        responses: {
+            /** @description The assignment, with the advisor position after it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoHubAdvisorAssignResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };

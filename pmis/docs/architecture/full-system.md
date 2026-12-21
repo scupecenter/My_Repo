@@ -6,11 +6,10 @@
 The whole system, top layer first. Every component is tagged **merged**
 (on `main`) or **open #PR** (its carrier is still unmerged), so unmerged
 work is never presented as running reality. For merged code only see
-[merged-system.md](merged-system.md). CI regenerates the tags
-automatically on every push to `main` (`--update-tags`) and uploads the
-regenerated files as the `architecture-regenerated` artifact; the
-committed manifest is refreshed from that regeneration. Pull requests
-touching architecture inputs fail on stale tags or diagram drift.
+[merged-system.md](merged-system.md). CI checks the tags against GitHub
+on every push to `main`: a carrier that merged while still tagged open
+(or the reverse) fails the `architecture-diagrams` workflow until the
+manifest is refreshed with `--update-tags`.
 
 ```mermaid
 flowchart TB

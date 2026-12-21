@@ -116,3 +116,67 @@ export function useUnmatchPmoLedgerMatch() {
 
 export const usePmoReconciliation = (asOf?: string) =>
   useQuery({ queryKey: ["pmoReconciliation", asOf ?? null], queryFn: () => api.get<PmoReconciliation>(`/pmo-finance/ledger/reconciliation${asOf ? `?as_of=${asOf}` : ""}`) });
+
+/**
+ * Central Financial Hub of the PMO (database contract 12323_pmo_financial_hub.sql, literally):
+ * an allocation caps one project against one funding source, and only a user holding an
+ * active FIN_ADVISOR assignment gives expense money out of an allocation, within the
+ * allocation cap and the funding source balance. Settings, data entry and activation only:
+ * the advisor position is assigned in Settings > Screens > Finance hub, allocations and
+ * giving are entered on the Finance hub page, and every write needs a reason and is audited.
+ * Every ceiling and the advisor rule are enforced by the server, never by this client.
+ */
+export type PmoHubAllocation = S["PmoHubAllocation"];
+export type PmoHubDisbursement = S["PmoHubDisbursement"];
+export type PmoHubReport = S["PmoHubReport"];
+export type PmoHubAdvisor = S["PmoHubAdvisor"];
+export type PmoHubAdvisorAssignResult = S["PmoHubAdvisorAssignResult"];
+export type PmoHubAllocationInput = S["PmoHubAllocationInput"];
+export type PmoHubAllocationUpdateInput = S["PmoHubAllocationUpdateInput"];
+export type PmoHubDisburseInput = S["PmoHubDisburseInput"];
+export type PmoHubAdvisorAssignInput = S["PmoHubAdvisorAssignInput"];
+
+export const usePmoHubReport = () =>
+  useQuery({ queryKey: ["pmoHubReport"], queryFn: () => api.get<PmoHubReport>("/pmo-finance/hub/report") });
+
+/** Set an allocation cap for one project against one funding source (advisor or admin). */
+export function useCreatePmoHubAllocation() {
+  const qc = useQueryClient();
+  return useMutation<PmoHubAllocation, ApiError, PmoHubAllocationInput>({
+    mutationFn: (body) => api.post("/pmo-finance/hub/allocations", { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["pmoHubReport"] }); },
+  });
+}
+
+/** Change an allocation cap, or close / reopen it; null keeps the current value. */
+export function useUpdatePmoHubAllocation() {
+  const qc = useQueryClient();
+  return useMutation<PmoHubAllocation, ApiError, { id: string; body: PmoHubAllocationUpdateInput }>({
+    mutationFn: ({ id, body }) => api.patch(`/pmo-finance/hub/allocations/${id}`, { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["pmoHubReport"] }); },
+  });
+}
+
+/** Give expense money out of an allocation; only the Financial Advisor may do this. */
+export function useDisbursePmoHubAllocation() {
+  const qc = useQueryClient();
+  return useMutation<PmoHubDisbursement, ApiError, { id: string; body: PmoHubDisburseInput }>({
+    mutationFn: ({ id, body }) => api.post(`/pmo-finance/hub/allocations/${id}/disburse`, { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["pmoHubReport"] }); },
+  });
+}
+
+export const usePmoHubAdvisor = () =>
+  useQuery({ queryKey: ["pmoHubAdvisor"], queryFn: () => api.get<PmoHubAdvisor>("/pmo-finance/hub/advisor") });
+
+/** Assign the FIN_ADVISOR position with an explicitly named scope (admin only). */
+export function useAssignPmoHubAdvisor() {
+  const qc = useQueryClient();
+  return useMutation<PmoHubAdvisorAssignResult, ApiError, PmoHubAdvisorAssignInput>({
+    mutationFn: (body) => api.put("/pmo-finance/hub/advisor", { body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["pmoHubAdvisor"] });
+      void qc.invalidateQueries({ queryKey: ["pmoHubReport"] });
+    },
+  });
+}

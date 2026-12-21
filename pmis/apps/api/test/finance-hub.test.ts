@@ -1,5 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
 import { G } from './reg-helpers';
@@ -59,6 +61,45 @@ describe('Finance hub', () => {
     expect((await putUiFeatures(plain, { sections: { finance_hub: HUB }, reason: 'No' })).status).toBe(403);
   });
 
+  it('cost card (1062): the budget per package is validated against the BOQ packages, and the summary carries the derived cost', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    const tag = { 'If-Match': String(cur.headers.etag) };
+    const bad = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...HUB, cost_budget: { NotAPackage: 5, Civil: -1 } } }, reason: 'Bad budget' }, tag);
+    expect(bad.status).toBe(422);
+    expect(codes(bad).every((c) => c.startsWith('/sections/finance_hub/cost_budget'))).toBe(true);
+    const ok = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...HUB, widgets: { ...HUB.widgets, cost: true }, cost_budget: { Civil: 1000 } } }, reason: 'Set the budget' }, tag);
+    expect(ok.status).toBe(200);
+    const sum = await admin.api.call('get', '/finance-hub/summary');
+    expect(sum.status).toBe(200);
+    expect(sum.body.cost.packages.find((x: { package: string }) => x.package === 'Civil')).toMatchObject({ budget: 1000, baseline: 0, invoiced: 0, forecast: 0 });
+  });
+
+  it('cost and invoices totals pass the project door (12312), guarded before it lands', () => {
+    const svc = readFileSync(join(__dirname, '../src/finance-hub/finance-hub.service.ts'), 'utf8');
+    expect(svc).toContain("app_actor_project_filter(${module}, 'view'");
+    expect(svc).toContain("this.projectReach('contract_boq')");
+    expect(svc).toContain("this.projectReach('invoices')");
+    expect(svc).toContain('ps.project_id <> ALL('); // an excluded project contributes no total
+    expect(svc).toContain('if (projs === null) return Prisma.empty;'); // null (System Admin) stays unrestricted, never an empty filter
+    expect(svc).not.toContain('rows[0]?.p ?? []');
+  });
+
+  it('advances and outstanding totals pass the project door (12312) in 12323, guarded before it lands', () => {
+    // Two projects, one excluded: the advances card and the outstanding tile are
+    // database doors (0406/0816), so 12323 redefines both with the same guarded
+    // project filter the cost/invoices totals use in the service. Before 12312
+    // lands the guard keeps the old region rule; after it, an advance of the
+    // excluded project contributes no count and no amount to either total.
+    const mig = readFileSync(join(__dirname, '../prisma/migrations/12323_pmo_financial_hub/migration.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname, '../../../db/sql/12323_pmo_financial_hub.sql'), 'utf8');
+    expect(mirror).toBe(mig); // byte-identical mirrors
+    expect(mig).toContain('CREATE OR REPLACE FUNCTION public.finance_hub_advances(');
+    expect(mig).toContain('CREATE OR REPLACE FUNCTION public.finance_hub_outstanding()');
+    expect(mig).toContain(`to_regprocedure('public.app_actor_project_filter(text,"PermissionAction")')`);
+    expect(mig.match(/app_actor_project_filter\('financial_advances', 'view'/g)).toHaveLength(2);
+    expect(mig.match(/ps\.project_id <> ALL\(projs\)/g)).toHaveLength(2); // the excluded project is absent from both totals
+  });
+
   it('summary: a caller without a finance module gets null cards; the admin gets real counts under the threshold', async () => {
     const set = await putUiFeatures(admin, { sections: { finance_hub: HUB }, reason: 'Set the hub thresholds' });
     expect(set.status).toBe(200);
@@ -78,7 +119,7 @@ describe('Finance hub', () => {
 
     const mine = await plain.api.call('get', '/finance-hub/summary');
     expect(mine.status).toBe(200);
-    expect(mine.body).toEqual({ advances: null, invoices: null });
+    expect(mine.body).toEqual({ advances: null, cost: null, invoices: null });
 
     const full = await admin.api.call('get', '/finance-hub/summary');
     expect(full.status).toBe(200);

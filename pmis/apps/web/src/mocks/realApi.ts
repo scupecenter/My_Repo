@@ -2845,6 +2845,14 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/client-setup/commercial-checklist/reset'],
   ['get', '/settings/imports/excel-security'],
   ['put', '/settings/imports/excel-security'],
+  // Migration 12323: PMO financial hub report, allocations, disbursement and advisor settings.
+  ['get', '/pmo-finance/hub/report'],
+  ['post', '/pmo-finance/hub/allocations'],
+  ['patch', '/pmo-finance/hub/allocations/:id'],
+  ['post', '/pmo-finance/hub/allocations/:id/disburse'],
+  ['get', '/pmo-finance/hub/advisor'],
+  ['put', '/pmo-finance/hub/advisor'],
+  // Migrations 10285-10286 + 12413 (C1-8): PMO dashboard templates, defaults, cross-filter, prefs and hub tabs.
   // Migrations 12526-12527: unified PMO requests and the Daily Plan PMO cycle.
   ['get', '/pmo-requests'],
   ['get', '/pmo-requests/:id/letter'],
