@@ -98,6 +98,8 @@ export const outboundCustomChannelSchema = z.object({
     auth: z.enum(["none", "bearer", "basic", "api_key_header", "hmac_sha256"]),
     auth_header: z.string().trim().max(64).optional(),
     timestamp_header: z.string().trim().max(64).optional(),
+    nonce_header: z.string().trim().max(64).optional(),
+    delivery_header: z.string().trim().max(64).optional(),
     sender: z.string().trim().max(100).default(""),
     payload_template: z.string().min(1).max(2000),
     templates: z.record(z.string().max(60), z.string().min(1).max(500)).default({}),

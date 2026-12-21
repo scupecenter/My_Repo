@@ -73,8 +73,11 @@ describe("admin-defined notification channels", () => {
 
   it("signs an HMAC channel and never leaks the secret into an error", async () => {
     const def = { ...smsGateway, auth: "hmac_sha256" as const };
-    const req = buildCustomRequest(def, { to: "x", text: "hi", key: "d2" }, "fake-placeholder-key", 1700000000);
+    const req = buildCustomRequest(def, { to: "x", text: "hi", key: "d2" }, "fake-placeholder-key", 1700000000, "nonce-0123456789abcdef");
     expect(req.headers["x-timestamp"]).toBe("1700000000");
+    // ARCH46-27: fresh nonce + stable delivery key, both inside the signature
+    expect(req.headers["x-nonce"]).toBe("nonce-0123456789abcdef");
+    expect(req.headers["x-delivery"]).toBe("d2");
     expect(req.headers["x-signature"]).toMatch(/^sha256=[0-9a-f]{64}$/);
     const fetchFn = vi.fn(async () => ({ status: 401, json: async () => ({}) }));
     const r = await new CustomChannelAdapter(def, fetchFn).send({ to: "x", text: "hi", key: "d2" }, "fake-placeholder-key");

@@ -39,3 +39,19 @@ retry schedule and the delivery log are the existing Settings > Outbound ones. R
 invalidates captured deliveries signed with the old secret at once. Chat (Slack/Teams) destinations are
 unchanged: their URL is the secret and the body is the notice title only. The GitHub inbound webhook keeps its
 provider signature plus delivery-id dedup; the generic inbound receiver keeps its 9996 contract.
+
+## Every webhook surface (ARCH46-27 completion)
+
+| Surface | Signature | Timestamp/nonce | Dedup / replay effect |
+|---|---|---|---|
+| Outbound webhook destination | HMAC over `<ts>.<nonce>.<delivery>.<body>` | fresh per attempt, 300s window | stable delivery id |
+| Custom channel (`hmac_sha256`) | HMAC over `<ts>.<nonce>.<delivery key>.<body>`; header names are definition settings (`timestamp_header`/`nonce_header`/`delivery_header`/`auth_header`) | fresh per attempt | stable delivery key |
+| Generic inbound receiver | HMAC over `<ts>.<nonce>.<body>` (9996) | 300s window, nonce stored | nonce + key dedup in the database |
+| ERP/tracker sync + e-sign callback | HMAC; with `x-sham-timestamp`/`x-sham-nonce` it covers `<ts>.<nonce>.<body>` and expires | window setting `webhook_replay_window_seconds` (60-900, default 300); `webhook_require_fresh` in Settings makes the fresh form mandatory | body-hash dedup (sync) / terminal-state, no-regress door (e-sign): a legacy replay is a no-op |
+| Teams incoming webhook | provider HMAC (base64, body only — the provider form) | provider sends none | body-hash dedup, duplicate answered without reprocessing |
+| GitHub webhook | provider HMAC over the raw body | provider sends none | delivery-id dedup, idempotent dispatch |
+| Chat (Slack/Teams) destination | the URL is the secret | n/a | notice title only, no state change at the receiver |
+
+A provider that sends fresh headers is always verified fresh — a legacy body-only signature beside
+fresh headers is refused, never downgraded. Turning `webhook_require_fresh` on closes the legacy
+form entirely for that integration.

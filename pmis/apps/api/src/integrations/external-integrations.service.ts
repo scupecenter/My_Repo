@@ -15,6 +15,43 @@ import { checkWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
+
+/** Fresh-signature headers of an inbound provider webhook (ARCH46-27). */
+export interface FreshWebhookHeaders { timestamp?: string; nonce?: string }
+
+/**
+ * Verify one inbound provider webhook signature with replay expiry. With fresh headers (or when the
+ * integration setting requires them) the signature must cover `<timestamp>.<nonce>.<raw body>`, the
+ * timestamp must sit inside the window and the nonce must be well-formed; without them the legacy
+ * body-only signature is checked, whose replay the dedup/state doors already turn into a no-op.
+ * Constant-time, never throws.
+ */
+export function verifyProviderWebhook(
+  secret: string,
+  rawBody: Buffer | undefined,
+  signature: string | undefined,
+  fresh: FreshWebhookHeaders,
+  requireFresh: boolean,
+  windowSeconds: number,
+  nowMs: number = Date.now(),
+): boolean {
+  const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
+  if (!/^[0-9a-f]{64}$/.test(given)) return false;
+  const body = rawBody ?? Buffer.alloc(0);
+  const hasFresh = fresh.timestamp !== undefined || fresh.nonce !== undefined;
+  let expected: string;
+  if (hasFresh || requireFresh) {
+    const ts = fresh.timestamp ?? '';
+    const nonce = fresh.nonce ?? '';
+    if (!/^[0-9]{9,12}$/.test(ts) || !/^[A-Za-z0-9_-]{16,64}$/.test(nonce)) return false;
+    const w = Number.isFinite(windowSeconds) && windowSeconds >= 60 && windowSeconds <= 900 ? windowSeconds : 300;
+    if (Math.abs(nowMs / 1000 - Number(ts)) > w) return false;
+    expected = createHmac('sha256', secret).update(`${ts}.${nonce}.`).update(body).digest('hex');
+  } else {
+    expected = createHmac('sha256', secret).update(body).digest('hex');
+  }
+  return timingSafeEqual(Buffer.from(given, 'hex'), Buffer.from(expected, 'hex'));
+}
 export type ExtKind = (typeof EXT_KINDS)[number];
 
 const reason = z.string().trim().min(3).max(1000);
@@ -34,6 +71,13 @@ const configSchema = z.object({
   team_name: z.string().trim().min(1).max(200).optional(),
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
   message_format: z.enum(['card', 'text']).optional(),
+  /** ARCH46-27 webhook replay expiry: when true the provider must send x-sham-timestamp + x-sham-nonce
+   *  and sign `<timestamp>.<nonce>.<raw body>`; a stale/future or unsigned-fresh delivery is refused.
+   *  When false/absent a provider that sends the fresh headers is still verified fresh, and a legacy
+   *  body-only signature stays accepted because the dedup/state doors make its replay a no-op. */
+  webhook_require_fresh: z.boolean().optional(),
+  /** acceptance window in seconds for a fresh timestamp (60-900, default 300) */
+  webhook_replay_window_seconds: z.number().int().min(60).max(900).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -372,8 +416,8 @@ export class ExternalIntegrationsService {
     return this.door(Prisma.sql`SELECT esign_mark_sent(${id}::uuid, ${externalId}::text, ${error}::text) AS r`);
   }
 
-  async esignCallback(rawBody: Buffer | undefined, signature: string | undefined, body: Json, ip: string | null): Promise<Json> {
-    await this.requireWebhook('esign', rawBody, signature, ip);
+  async esignCallback(rawBody: Buffer | undefined, signature: string | undefined, body: Json, ip: string | null, fresh: FreshWebhookHeaders = {}): Promise<Json> {
+    await this.requireWebhook('esign', rawBody, signature, ip, fresh);
     return this.doorJob(Prisma.sql`SELECT esign_callback(${JSON.stringify(body)}::jsonb) AS r`, 'esign_callback');
   }
 
@@ -434,21 +478,24 @@ export class ExternalIntegrationsService {
     return { ...ev, ...marked };
   }
 
-  private async requireWebhook(kind: ExtKind, rawBody: Buffer | undefined, signature: string | undefined, ip: string | null): Promise<void> {
+  private async requireWebhook(kind: ExtKind, rawBody: Buffer | undefined, signature: string | undefined, ip: string | null, fresh: FreshWebhookHeaders = {}): Promise<void> {
     const wait = await this.limiter.hit(`ext-webhook:${kind}:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
     const s = await this.setting(kind, true);
     if (!s.enabled || !s.secret) throw problems.unauthenticated('This integration is off.');
-    const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
-    const expected = createHmac('sha256', s.secret).update(rawBody ?? Buffer.alloc(0)).digest('hex');
-    const ok = /^[0-9a-f]{64}$/.test(given) && timingSafeEqual(Buffer.from(given, 'hex'), Buffer.from(expected, 'hex'));
+    // Replay expiry (ARCH46-27): fresh timestamp+nonce signed with the body when the provider sends
+    // them, and always when the admin turned webhook_require_fresh on in Settings; the window is the
+    // webhook_replay_window_seconds setting (60-900, default 300).
+    const ok = verifyProviderWebhook(s.secret, rawBody, signature, fresh,
+      s.config.webhook_require_fresh === true,
+      typeof s.config.webhook_replay_window_seconds === 'number' ? s.config.webhook_replay_window_seconds : 300);
     if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
   }
 
   async syncWebhook(rawKind: string, rawBody: Buffer | undefined, signature: string | undefined,
-    delivery: string | undefined, body: Json, ip: string | null): Promise<Json> {
+    delivery: string | undefined, body: Json, ip: string | null, fresh: FreshWebhookHeaders = {}): Promise<Json> {
     const system = this.syncKind(rawKind);
-    await this.requireWebhook(system, rawBody, signature, ip);
+    await this.requireWebhook(system, rawBody, signature, ip, fresh);
     const payload = {
       system,
       event_type: typeof body.event_type === 'string' ? body.event_type : 'update',

@@ -19,7 +19,7 @@
  * (`{"to":"{to}","from":"{sender}","text":"{text}"}`, auth `bearer`), any REST provider that takes an
  * API-key header or an HMAC-signed body.
  */
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { classify, type FetchLike, type SendInput, type SendResult } from "./channel-registry";
 
 const CUSTOM_AUTH_KINDS = ["none", "bearer", "basic", "api_key_header", "hmac_sha256"] as const;
@@ -43,6 +43,11 @@ export interface CustomChannelDefinition {
   /** header name for `api_key_header` (default `x-api-key`); signature/timestamp header names for `hmac_sha256` */
   auth_header?: string;
   timestamp_header?: string;
+  /** nonce/delivery header names for `hmac_sha256` (defaults `x-nonce` / `x-delivery`): a fresh nonce per
+   *  attempt and the stable delivery key, both inside the signature so a captured send cannot be replayed
+   *  or re-labelled (ARCH46-27) */
+  nonce_header?: string;
+  delivery_header?: string;
   /** sender identity the provider expects (number, sender name, bot name); may be empty when the program needs none */
   sender: string;
   /** JSON body template with quoted placeholders, e.g. `{"content":"{text}"}` */
@@ -96,6 +101,8 @@ export function validateCustomChannel(def: Partial<CustomChannelDefinition>): st
   for (const [field, value] of [
     ["/auth_header", def.auth_header],
     ["/timestamp_header", def.timestamp_header],
+    ["/nonce_header", def.nonce_header],
+    ["/delivery_header", def.delivery_header],
   ] as const) {
     if (value !== undefined && (!HEADER_NAME.test(value) || FORBIDDEN_HEADERS.includes(value.toLowerCase())))
       errs.push(`${field}: a plain header name.`);
@@ -169,6 +176,7 @@ export function buildCustomRequest(
   m: SendInput & { title?: string; event?: string; link?: string; at?: string },
   secret: string,
   nowSeconds: number = Math.floor(Date.now() / 1000),
+  nonce: string = randomBytes(16).toString("hex"),
 ): { url: string; method: string; headers: Record<string, string>; body: string } {
   const body = renderCustomPayload(def.payload_template, {
     to: m.to,
@@ -185,10 +193,16 @@ export function buildCustomRequest(
   else if (def.auth === "basic") headers.authorization = `Basic ${Buffer.from(secret, "utf8").toString("base64")}`;
   else if (def.auth === "api_key_header") headers[(def.auth_header ?? "x-api-key").toLowerCase()] = secret;
   else if (def.auth === "hmac_sha256") {
+    // Replay expiry (ARCH46-27): fresh timestamp + nonce per attempt, the stable delivery key as the
+    // receiver's dedup id, and the signature over all three plus the body. A receiver refuses a
+    // timestamp outside its window (300s default) and answers a repeated delivery key without
+    // applying it twice; neither header can be swapped on a captured request.
     const ts = String(nowSeconds);
     headers[(def.timestamp_header ?? "x-timestamp").toLowerCase()] = ts;
+    headers[(def.nonce_header ?? "x-nonce").toLowerCase()] = nonce;
+    headers[(def.delivery_header ?? "x-delivery").toLowerCase()] = m.key;
     headers[(def.auth_header ?? "x-signature").toLowerCase()] =
-      `sha256=${createHmac("sha256", secret).update(`${ts}.${body}`).digest("hex")}`;
+      `sha256=${createHmac("sha256", secret).update(`${ts}.${nonce}.${m.key}.${body}`).digest("hex")}`;
   }
   return { url: def.endpoint, method: def.method, headers, body };
 }
