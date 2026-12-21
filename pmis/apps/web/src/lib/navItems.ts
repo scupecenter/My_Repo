@@ -23,6 +23,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'ste
   { key: 'status_updates', to: '/status-updates', icon: 'weekly', group: 'work' },
   { key: 'dashboard', to: '/dashboard', icon: 'dashboard', group: 'home' },
   // PMO dashboards (3977): display-only live readings; every card opens the owning hub, no work is done here
+  // 12340: the steering committee is its own heading above PMO (the highest approval authority, not a PMO sub-screen)
+  { key: 'steering_committee', to: '/steering-committee', icon: 'approval', group: 'steering' },
   { key: 'pmo_dashboards', to: '/pmo/dashboards', icon: 'dashboard', group: 'home' },
   { key: 'pmo', to: '/pmo', icon: 'dashboard', group: 'registers' },
   // Ask (3210/9939): drawn only while the one Ask gate (useAskGate) is visible (Shell and the command palette filter it otherwise)
@@ -126,7 +128,7 @@ export const ANY_OF: Record<string, string[]> = { contractors: ['procurement', '
  * Entries opened by `view` on a module that is not a screen of the server's module list (the rule of the API: a System Admin, or view on the module; a full
  * delegation holds view on every module). The System Log (owner request 2026-11-09): GET /system-log answers 403 to anyone else (log_can_read_ops).
  */
-export const BY_MODULE_VIEW: Record<string, string> = { 'pmo_dashboards': 'dashboard', 'pmo': 'dashboard', 'ai': 'ai', 'logs.system': 'admin.system_log', 'logs.jobs': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents', 'library.media': 'sites.documents', 'library.templates': 'sites.documents', 'library.wiki': 'library', 'library.docs': 'library' };
+export const BY_MODULE_VIEW: Record<string, string> = { 'steering_committee': 'dashboard', 'pmo_dashboards': 'dashboard', 'pmo': 'dashboard', 'ai': 'ai', 'logs.system': 'admin.system_log', 'logs.jobs': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents', 'library.media': 'sites.documents', 'library.templates': 'sites.documents', 'library.wiki': 'library', 'library.docs': 'library' };
 /** Entries only a System Admin sees (the server answers 403 to anyone else). */
 export const ADMIN_ONLY = new Set(['master_import', 'data_reset', 'recycle_bin', 'logs.online', 'logs.alerts', 'logs.jobs', 'logs.job_runs', 'logs.deployments', 'logs.integrity', 'logs.mail']);
 export type NavItem = (typeof NAV)[number];
