@@ -217,7 +217,6 @@ export const CANDIDATE_VERBS = new Set([
   'unfreeze',
   'upgrade',
   'warmup',
-  'wipe',
 ]);
 
 const VERBS = new Set(Object.keys(BASELINE));
