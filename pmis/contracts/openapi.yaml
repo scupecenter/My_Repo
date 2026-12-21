@@ -93584,7 +93584,7 @@ components:
     SalesSignedLicenseState:
       type: object
       additionalProperties: false
-      required: [status, signed, license_id, issued_to, edition, seat_limit, seats_used, seats_remaining, modules, expires_at, grace_days, grace_ends_at, verified_at, signing_key_fingerprint, signature_fingerprint_prefix, warnings]
+      required: [status, signed, license_id, issued_to, edition, seat_limit, seats_used, seats_remaining, modules, expires_at, grace_days, grace_ends_at, verified_at, signing_key_fingerprint, signature_fingerprint_prefix, installation_fingerprint, actual_installation_fingerprint, fingerprint_match, warnings]
       properties:
         status: { type: string, enum: [not_activated, active, expired, revoked, superseded, unsigned, in_grace] }
         signed: { type: boolean }
@@ -93601,7 +93601,10 @@ components:
         verified_at: { type: [string, 'null'] }
         signing_key_fingerprint: { type: [string, 'null'] }
         signature_fingerprint_prefix: { type: [string, 'null'] }
-        warnings: { type: array, items: { type: string, enum: [unsigned_license, in_grace, expiry_approaching, seats_near_limit] } }
+        installation_fingerprint: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$' }
+        actual_installation_fingerprint: { type: [string, 'null'] }
+        fingerprint_match: { type: [boolean, 'null'] }
+        warnings: { type: array, items: { type: string, enum: [unsigned_license, in_grace, expiry_approaching, seats_near_limit, installation_fingerprint_mismatch] } }
     SalesProtectionEvent:
       type: object
       additionalProperties: false
@@ -93616,11 +93619,12 @@ components:
     SalesProtectionStatus:
       type: object
       additionalProperties: false
-      required: [settings, installed_version, installed_at, update_trust, vendor_key_installed, vendor_key_fingerprint, license, integrity, events]
+      required: [settings, installed_version, installed_at, installation_fingerprint, update_trust, vendor_key_installed, vendor_key_fingerprint, license, integrity, events]
       properties:
         settings: { $ref: '#/components/schemas/SalesProtectionSettings' }
         installed_version: { type: [string, 'null'] }
         installed_at: { type: [string, 'null'] }
+        installation_fingerprint: { type: [string, 'null'] }
         update_trust: { $ref: '#/components/schemas/SalesUpdateTrustSettings' }
         vendor_key_installed: { type: boolean }
         vendor_key_fingerprint: { type: [string, 'null'] }
@@ -93649,6 +93653,7 @@ components:
         issued_at: { type: [string, 'null'] }
         expires_at: { type: [string, 'null'] }
         grace_days: { type: integer, minimum: 0, maximum: 365 }
+        installation_fingerprint: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$' }
     SalesImportSignedLicenseInput:
       type: object
       additionalProperties: false

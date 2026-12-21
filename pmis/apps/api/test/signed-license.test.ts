@@ -2,6 +2,7 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   canonicalJson,
+  licenseFingerprintDecision,
   publicKeyFingerprint,
   SignedLicenseError,
   verifySignedLicense,
@@ -121,5 +122,18 @@ describe("signed license verification (9968)", () => {
     expect(out.payload.seat_limit).toBeNull();
     expect(out.payload.modules).toEqual([]);
     expect(out.payload.expires_at).toBeNull();
+  });
+  it("item 19: installation_fingerprint binds the license; unbound legacy stays null", () => {
+    const fp = "a".repeat(64);
+    expect(verifySignedLicense(signed({ ...payload, installation_fingerprint: fp }), vendorPem).payload.installation_fingerprint).toBe(fp);
+    expect(verifySignedLicense(signed(payload), vendorPem).payload.installation_fingerprint).toBeNull();
+    expect(() => verifySignedLicense(signed({ ...payload, installation_fingerprint: "xyz" }), vendorPem)).toThrowError(SignedLicenseError);
+  });
+  it("item 19: mismatch refuses new use only, never a kill-key", () => {
+    const fp = "a".repeat(64);
+    expect(licenseFingerprintDecision({ bound: fp, actual: fp })).toBe("allow");
+    expect(licenseFingerprintDecision({ bound: fp, actual: "b".repeat(64) })).toBe("refuse-new-use");
+    expect(licenseFingerprintDecision({ bound: null, actual: "b".repeat(64) })).toBe("allow-unbound");
+    expect(licenseFingerprintDecision({ bound: fp, actual: null })).toBe("refuse-new-use");
   });
 });

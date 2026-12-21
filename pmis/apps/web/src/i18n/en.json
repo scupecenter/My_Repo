@@ -2300,6 +2300,7 @@
     "trust_save": "Save signed-update trust settings",
     "prot_title": "Protection",
     "prot_note": "Vendor-signed license gates and protection status. The license is verified offline against the vendor public key; gates refuse only new use (new seats, unlicensed modules, use after expiry plus grace). Existing users, data and these settings always keep working — there is no kill-key.",
+    "prot_installation_fingerprint": "This installation fingerprint (give it to the vendor to bind the license)",
     "prot_version": "Installed version",
     "prot_key_fingerprint": "Vendor/update key fingerprint (SHA-256)",
     "prot_key_not_installed": "No vendor public key installed yet — signed licenses cannot be verified until release packaging installs the real key.",

@@ -22,6 +22,10 @@ export interface SignedLicensePayload {
   issued_at: string | null;
   expires_at: string | null;
   grace_days: number;
+  /** Architecture item 19: installation this license was issued for (SHA-256 hex), or null for
+   * an unbound legacy license. A bound license refuses NEW use only on a different
+   * installation; never a kill-key (reads, existing users, Settings, import door stay open). */
+  installation_fingerprint: string | null;
 }
 
 export class SignedLicenseError extends Error {
@@ -76,6 +80,13 @@ function parsePayload(raw: unknown): SignedLicensePayload {
   const modules = p.modules ?? [];
   if (!Array.isArray(modules) || modules.some((m) => typeof m !== "string" || !m.trim() || m.length > 80))
     throw bad("The module list is a list of module names (empty licenses every module).");
+  const rawFingerprint = p.installation_fingerprint ?? null;
+  const installationFingerprint =
+    rawFingerprint === null || rawFingerprint === ""
+      ? null
+      : typeof rawFingerprint === "string" && /^[0-9a-f]{64}$/.test(rawFingerprint.trim().toLowerCase())
+        ? rawFingerprint.trim().toLowerCase()
+        : (() => { throw bad("The license installation_fingerprint is a SHA-256 hex fingerprint or null."); })();
   const grace = p.grace_days ?? 30;
   if (!Number.isInteger(grace) || (grace as number) < 0 || (grace as number) > 365)
     throw bad("Grace days are a whole number from 0 to 365.");
@@ -93,6 +104,7 @@ function parsePayload(raw: unknown): SignedLicensePayload {
     issued_at: dateOrNull(p.issued_at, "issued_at"),
     expires_at: dateOrNull(p.expires_at, "expires_at"),
     grace_days: grace as number,
+    installation_fingerprint: installationFingerprint,
   };
 }
 
@@ -196,4 +208,16 @@ export function integrityManifestStatus(
     }
   }
   return null;
+}
+
+/** Item 19 decision, mirrored in SQL by license_gate_check (9981 section 4): a bound license
+ * on a different (or unknown) installation refuses new use only; unbound legacy keeps working. */
+export function licenseFingerprintDecision(input: {
+  bound: string | null | undefined;
+  actual: string | null | undefined;
+}): "allow" | "allow-unbound" | "refuse-new-use" {
+  const bound = input.bound?.trim().toLowerCase() || null;
+  if (!bound) return "allow-unbound";
+  const actual = input.actual?.trim().toLowerCase() || null;
+  return actual !== null && bound === actual ? "allow" : "refuse-new-use";
 }

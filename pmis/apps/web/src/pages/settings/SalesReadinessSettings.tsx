@@ -490,6 +490,7 @@ function ProtectionSection() {
       <QueryError query={q} testid="sales-protection-error" />
       <QueryError query={settingsQ} testid="sales-protection-settings-error" />
       <div className="grid gap-1 text-sm" data-testid="sales-protection-status">
+        <p>{t("salesReadiness.prot_installation_fingerprint")}: <span className="font-mono text-xs break-all" dir="ltr" data-testid="sales-protection-installation-fingerprint">{d.installation_fingerprint ?? "—"}</span></p>
         <p>{t("salesReadiness.prot_version")}: <span className="font-mono text-xs" data-testid="sales-protection-version">{d.installed_version ?? "—"}</span></p>
         <p>{t("salesReadiness.prot_key_fingerprint")}:{" "}
           {d.vendor_key_installed

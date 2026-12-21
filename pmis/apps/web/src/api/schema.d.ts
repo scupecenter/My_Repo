@@ -72173,7 +72173,10 @@ export interface components {
             verified_at: string | null;
             signing_key_fingerprint: string | null;
             signature_fingerprint_prefix: string | null;
-            warnings: ("unsigned_license" | "in_grace" | "expiry_approaching" | "seats_near_limit")[];
+            installation_fingerprint: string | null;
+            actual_installation_fingerprint: string | null;
+            fingerprint_match: boolean | null;
+            warnings: ("unsigned_license" | "in_grace" | "expiry_approaching" | "seats_near_limit" | "installation_fingerprint_mismatch")[];
         };
         SalesProtectionEvent: {
             id: string;
@@ -72188,6 +72191,7 @@ export interface components {
             settings: components["schemas"]["SalesProtectionSettings"];
             installed_version: string | null;
             installed_at: string | null;
+            installation_fingerprint: string | null;
             update_trust: components["schemas"]["SalesUpdateTrustSettings"];
             vendor_key_installed: boolean;
             vendor_key_fingerprint: string | null;
@@ -72213,6 +72217,7 @@ export interface components {
             issued_at?: string | null;
             expires_at?: string | null;
             grace_days?: number;
+            installation_fingerprint?: string | null;
         } & {
             [key: string]: unknown;
         };

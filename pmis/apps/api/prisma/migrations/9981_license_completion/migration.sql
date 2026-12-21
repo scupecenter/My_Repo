@@ -13,6 +13,7 @@
 --      settings and the license import door stay open, and the very first user (the
 --      bootstrap admin, seats_used = 0) is never refused, so a fresh installation can
 --      always sign in and import its signed license or turn the requirement off.
+--   4. Architecture item 19: installation fingerprint binding (section 4 below).
 --   3. license_expiry_job_json() / license_expiry_job_set(enabled, reason): the
 --      sales_readiness registry switch (license-expiry notices) read and switched from
 --      the license section itself, admin.settings edit, reason, audited — no hidden
@@ -191,3 +192,389 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('license_completion_applied', 'workflow', NULL,
   jsonb_build_object('migration', 9981, 'note', 'Signed license is the activation: text key refused while require_signed_license is on, gate enforces it for new seat/module use (bootstrap first user and reads/settings stay open), license-expiry notice switch in the license section.'),
   'License completion (migration 9981) on carrier #4067.');
+
+-- 4. Architecture item 19 (2026-12-21): bind a vendor-signed license to one installation.
+-- Appended inside 9981 because 9981 sorts after 9968 in lexicographic migration order and
+-- is still unmerged on this carrier; a 12xxx number would replay before 9968 on a fresh
+-- database. The installation singleton gains a fingerprint generated once here and never
+-- changed by any door; the protection screen and installer_status show it so the vendor can
+-- issue a license whose signed payload carries it as installation_fingerprint. The gate then
+-- refuses NEW use only (new seats, new module writes) on a different installation. No
+-- kill-key: reads, existing users/data, Settings and the import door keep working, and an
+-- unbound legacy license (null fingerprint) keeps working exactly as before. The fingerprint
+-- is an entitlement like seats/modules: the signed guard requires it to equal the payload.
+
+ALTER TABLE public.installation
+  ADD COLUMN IF NOT EXISTS fingerprint char(64)
+    CHECK (fingerprint IS NULL OR fingerprint ~ '^[0-9a-f]{64}$');
+-- Generated once, at this migration, from two random UUIDs; no door updates it afterwards.
+UPDATE public.installation
+   SET fingerprint = md5(gen_random_uuid()::text) || md5(gen_random_uuid()::text)
+ WHERE id = 1 AND fingerprint IS NULL;
+
+ALTER TABLE public.installation_licenses
+  ADD COLUMN IF NOT EXISTS installation_fingerprint char(64)
+    CHECK (installation_fingerprint IS NULL OR installation_fingerprint ~ '^[0-9a-f]{64}$');
+
+-- The actual fingerprint of this installation (null only before the seed row exists).
+CREATE OR REPLACE FUNCTION public.installation_fingerprint() RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT i.fingerprint FROM public.installation i WHERE i.id = 1
+$$;
+
+CREATE OR REPLACE FUNCTION public.license_signed_state() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE st jsonb := public.sales_protection_settings(); lic public.installation_licenses%ROWTYPE;
+        seats int; signed boolean; actual_fp text; lic_status text; grace int; warnings jsonb := '[]'::jsonb;
+BEGIN
+  SELECT * INTO lic FROM public.installation_licenses ORDER BY activated_at DESC, id DESC LIMIT 1;
+  SELECT count(*) INTO seats FROM public.users u WHERE u.deleted_at IS NULL AND u.status::text <> 'disabled';
+  signed := lic.id IS NOT NULL AND lic.signed_payload IS NOT NULL
+            AND lic.signature_fingerprint IS NOT NULL AND lic.signing_key_fingerprint IS NOT NULL;
+  grace := coalesce(lic.grace_days, 30);
+  actual_fp := public.installation_fingerprint();
+  lic_status := CASE
+    WHEN lic.id IS NULL THEN 'not_activated'
+    WHEN lic.status <> 'active' THEN lic.status
+    WHEN NOT signed THEN 'unsigned'
+    WHEN lic.expires_at IS NOT NULL AND lic.expires_at + make_interval(days => grace) < now() THEN 'expired'
+    WHEN lic.expires_at IS NOT NULL AND lic.expires_at < now() THEN 'in_grace'
+    ELSE 'active' END;
+  IF lic_status = 'unsigned' AND coalesce((st ->> 'require_signed_license')::boolean, true) THEN
+    warnings := warnings || jsonb_build_array('unsigned_license');
+  END IF;
+  IF signed AND lic.expires_at IS NOT NULL
+     AND lic.expires_at <= now() + make_interval(days => greatest(coalesce((st ->> 'warn_days')::int, 30), 0))
+     AND lic_status IN ('active', 'in_grace') THEN
+    warnings := warnings || jsonb_build_array(CASE WHEN lic_status = 'in_grace' THEN 'in_grace' ELSE 'expiry_approaching' END);
+  END IF;
+  IF signed AND lic.installation_fingerprint IS NOT NULL
+     AND lic.installation_fingerprint IS DISTINCT FROM actual_fp THEN
+    warnings := warnings || jsonb_build_array('installation_fingerprint_mismatch');
+  END IF;
+  IF signed AND lic.seat_limit IS NOT NULL AND lic.seat_limit > 0 AND seats >= ceil(lic.seat_limit * 0.9) THEN
+    warnings := warnings || jsonb_build_array('seats_near_limit');
+  END IF;
+  RETURN jsonb_build_object(
+    'status', lic_status, 'signed', signed,
+    'license_id', lic.license_id, 'issued_to', lic.issued_to, 'edition', lic.edition,
+    'seat_limit', CASE WHEN signed THEN lic.seat_limit ELSE NULL END,
+    'seats_used', seats,
+    'seats_remaining', CASE WHEN NOT signed OR lic.seat_limit IS NULL THEN NULL
+                             ELSE greatest(lic.seat_limit - seats, 0) END,
+    'modules', CASE WHEN signed THEN coalesce(lic.modules, '[]'::jsonb) ELSE '[]'::jsonb END,
+    'expires_at', lic.expires_at, 'grace_days', grace,
+    'grace_ends_at', CASE WHEN lic.expires_at IS NULL THEN NULL
+                          ELSE lic.expires_at + make_interval(days => grace) END,
+    'verified_at', lic.verified_at,
+    'signing_key_fingerprint', lic.signing_key_fingerprint,
+    'signature_fingerprint_prefix', left(lic.signature_fingerprint, 8),
+    'installation_fingerprint', lic.installation_fingerprint,
+    'actual_installation_fingerprint', actual_fp,
+    'fingerprint_match', CASE WHEN lic.installation_fingerprint IS NULL THEN NULL
+                              ELSE lic.installation_fingerprint = actual_fp END,
+    'warnings', warnings);
+END $$;
+
+
+CREATE OR REPLACE FUNCTION public.license_gate_check(p_kind text, p_module text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE st jsonb := public.sales_protection_settings(); ls jsonb := public.license_signed_state();
+        reason text := NULL;
+BEGIN
+  IF NOT coalesce((st ->> 'enabled')::boolean, true) THEN
+    RETURN jsonb_build_object('allowed', true, 'reason', NULL, 'license_status', ls ->> 'status');
+  END IF;
+  -- Bootstrap: the first user is never refused, so a fresh installation can sign in
+  -- and import its signed license (or turn the requirement off) from Settings.
+  IF p_kind = 'seat' AND coalesce((ls ->> 'seats_used')::int, 0) = 0 THEN
+    RETURN jsonb_build_object('allowed', true, 'reason', NULL, 'license_status', ls ->> 'status');
+  END IF;
+  IF coalesce((st ->> 'require_signed_license')::boolean, true)
+     AND NOT (coalesce((ls ->> 'signed')::boolean, false)
+              AND (ls ->> 'status') IN ('active', 'in_grace')) THEN
+    reason := CASE WHEN (ls ->> 'status') = 'expired' THEN 'license_expired'
+                   ELSE 'signed_license_required' END;
+  ELSIF (ls ->> 'installation_fingerprint') IS NOT NULL
+     AND coalesce((ls ->> 'fingerprint_match')::boolean, false) = false THEN
+    reason := 'installation_fingerprint_mismatch';
+  ELSIF NOT coalesce((ls ->> 'signed')::boolean, false)
+     OR (ls ->> 'status') IN ('revoked', 'superseded', 'not_activated', 'unsigned') THEN
+    RETURN jsonb_build_object('allowed', true, 'reason', NULL, 'license_status', ls ->> 'status');
+  ELSIF (ls ->> 'status') = 'expired' AND coalesce((st ->> 'enforce_expiry')::boolean, true) THEN
+    reason := 'license_expired';
+  ELSIF p_kind = 'seat' AND coalesce((st ->> 'enforce_seats')::boolean, true)
+        AND (ls ->> 'seat_limit') IS NOT NULL
+        AND (ls ->> 'seats_used')::int >= (ls ->> 'seat_limit')::int THEN
+    reason := 'seat_limit_reached';
+  ELSIF p_kind = 'module' AND coalesce((st ->> 'enforce_modules')::boolean, true)
+        AND jsonb_array_length(ls -> 'modules') > 0
+        AND NOT (ls -> 'modules' ? coalesce(p_module, '')) THEN
+    reason := 'module_not_licensed';
+  END IF;
+  RETURN jsonb_build_object('allowed', reason IS NULL, 'reason', reason,
+    'module', p_module, 'license_status', ls ->> 'status',
+    'seat_limit', ls -> 'seat_limit', 'seats_used', ls -> 'seats_used',
+    'expires_at', ls -> 'expires_at', 'grace_ends_at', ls -> 'grace_ends_at',
+    'installation_fingerprint', ls -> 'installation_fingerprint',
+    'actual_installation_fingerprint', ls -> 'actual_installation_fingerprint',
+    'fingerprint_match', ls -> 'fingerprint_match');
+END $$;
+
+
+CREATE OR REPLACE FUNCTION public.license_module_gate(p_module text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE gate jsonb := public.license_gate_check('module', p_module); detail text;
+BEGIN
+  IF coalesce((gate ->> 'allowed')::boolean, true) THEN RETURN gate; END IF;
+  detail := CASE gate ->> 'reason'
+    WHEN 'installation_fingerprint_mismatch' THEN 'This signed license was issued for a different installation, so new use of the module is refused. Import a signed license bound to this installation (its fingerprint is on the protection screen); existing data stays readable.'
+    WHEN 'license_expired' THEN 'The signed license has expired and its grace period has ended. Import a renewed signed license; existing data and users are untouched.'
+    WHEN 'module_not_licensed' THEN 'The module ' || coalesce(p_module, '') || ' is not in the signed license. Import a signed license that includes it.'
+    ELSE 'The signed license does not allow this new use.' END;
+  PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+    public.reg_err_item('/module', 'invalid', detail), 'detail', detail, 'reason', gate ->> 'reason'));
+  RETURN gate;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.users_protection_seat_guard() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE gate jsonb; detail text;
+BEGIN
+  IF NEW.deleted_at IS NOT NULL OR NEW.status::text = 'disabled' THEN RETURN NEW; END IF;
+  -- Only NEW use is judged: an insert, or a reactivation (disabled/deleted -> active).
+  -- An already-active user being edited keeps their seat.
+  IF TG_OP = 'UPDATE' AND OLD.deleted_at IS NULL AND OLD.status::text <> 'disabled' THEN
+    RETURN NEW;
+  END IF;
+  -- Serialize seat-taking until commit, so two concurrent inserts cannot both see the
+  -- same free seat and overshoot the signed limit.
+  PERFORM pg_advisory_xact_lock(hashtext('sales_protection_seats'));
+  gate := public.license_gate_check('seat', NULL);
+  IF coalesce((gate ->> 'allowed')::boolean, true) THEN RETURN NEW; END IF;
+  detail := CASE gate ->> 'reason'
+    WHEN 'installation_fingerprint_mismatch' THEN 'This signed license was issued for a different installation, so new users cannot be added. Import a signed license bound to this installation (its fingerprint is on the protection screen); existing users and data keep working.'
+    WHEN 'license_expired' THEN 'The signed license has expired and its grace period has ended, so new users cannot be added. Import a renewed signed license in Settings; existing users and data keep working.'
+    ELSE 'The signed license seat limit (' || coalesce(gate ->> 'seat_limit', '') || ') is reached, so a new user cannot be added. Import a signed license with more seats in Settings.' END;
+  PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+    public.reg_err_item('/seats', 'invalid', detail), 'detail', detail, 'reason', gate ->> 'reason'));
+  RETURN NEW;
+END $$;
+
+
+CREATE OR REPLACE FUNCTION public.installation_licenses_signed_guard() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE st jsonb := public.sales_protection_settings(); payload_ok boolean;
+BEGIN
+  IF NOT coalesce((st ->> 'enabled')::boolean, true)
+     OR NOT coalesce((st ->> 'require_signed_license')::boolean, true) THEN
+    RETURN NEW;
+  END IF;
+  -- Entitlements may only ever equal the signed payload carried in the same row. Changing
+  -- a fingerprint alongside forged entitlements no longer passes: the payload itself must
+  -- be present in the same write and every entitlement must match it exactly (the import door
+  -- is the only writer that can produce that, after Ed25519 verification in the API).
+  payload_ok := NEW.signed_payload IS NOT NULL
+    AND NEW.signature_fingerprint IS NOT NULL
+    AND NEW.signing_key_fingerprint IS NOT NULL
+    AND NEW.license_id IS NOT DISTINCT FROM nullif(btrim(coalesce(NEW.signed_payload ->> 'license_id', '')), '')
+    AND NEW.issued_to = btrim(coalesce(NEW.signed_payload ->> 'issued_to', ''))
+    AND NEW.seat_limit IS NOT DISTINCT FROM
+        (CASE WHEN NEW.signed_payload -> 'seat_limit' = 'null'::jsonb THEN NULL
+              ELSE (NEW.signed_payload ->> 'seat_limit')::int END)
+    AND NEW.modules = coalesce(NEW.signed_payload -> 'modules', '[]'::jsonb)
+    AND NEW.edition IS NOT DISTINCT FROM nullif(NEW.signed_payload ->> 'edition', '')
+    AND NEW.expires_at IS NOT DISTINCT FROM nullif(NEW.signed_payload ->> 'expires_at', '')::timestamptz
+    AND NEW.grace_days = coalesce(nullif(NEW.signed_payload ->> 'grace_days', '')::int, 30)
+    AND NEW.installation_fingerprint IS NOT DISTINCT FROM
+        nullif(lower(btrim(coalesce(NEW.signed_payload ->> 'installation_fingerprint', ''))), '');
+  IF TG_OP = 'INSERT' THEN
+    -- A fresh row carrying entitlements (seats, modules, edition, non-default grace) must
+    -- carry its matching signed payload; the plain 9961 activation row stays allowed.
+    IF (NEW.installation_fingerprint IS NOT NULL OR NEW.seat_limit IS NOT NULL OR coalesce(jsonb_array_length(NEW.modules), 0) > 0
+        OR NEW.edition IS NOT NULL OR NEW.grace_days <> 30)
+       AND NOT payload_ok THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/license', 'invalid',
+          'License seats, modules, edition, expiry and grace change only by importing a vendor-signed license. Unsigned edits are refused.'),
+        'detail', 'License entitlements change only by importing a vendor-signed license.'));
+    END IF;
+  ELSIF (NEW.seat_limit IS DISTINCT FROM OLD.seat_limit
+          OR NEW.modules IS DISTINCT FROM OLD.modules
+          OR NEW.edition IS DISTINCT FROM OLD.edition
+          OR NEW.expires_at IS DISTINCT FROM OLD.expires_at
+          OR NEW.grace_days IS DISTINCT FROM OLD.grace_days
+          OR NEW.license_id IS DISTINCT FROM OLD.license_id
+          OR NEW.issued_to IS DISTINCT FROM OLD.issued_to
+          OR NEW.installation_fingerprint IS DISTINCT FROM OLD.installation_fingerprint)
+     AND NOT payload_ok THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/license', 'invalid',
+        'License seats, modules, edition, expiry and grace change only by importing a vendor-signed license. Unsigned edits are refused.'),
+      'detail', 'License entitlements change only by importing a vendor-signed license.'));
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.license_import_signed(p_payload jsonb, p_signature_fingerprint text,
+    p_signing_key_fingerprint text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.installation_licenses%ROWTYPE; detail text;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_signature_fingerprint !~ '^[0-9a-f]{64}$' OR p_signing_key_fingerprint !~ '^[0-9a-f]{64}$' THEN
+    detail := 'A signed license needs the signature and signing-key fingerprints of the verified document.';
+  ELSIF p_payload IS NULL OR jsonb_typeof(p_payload) <> 'object'
+     OR btrim(coalesce(p_payload ->> 'license_id', '')) = ''
+     OR btrim(coalesce(p_payload ->> 'issued_to', '')) = ''
+     OR (p_payload -> 'seat_limit' <> 'null'::jsonb
+         AND (jsonb_typeof(p_payload -> 'seat_limit') <> 'number'
+              OR (p_payload ->> 'seat_limit')::numeric <> floor((p_payload ->> 'seat_limit')::numeric)
+              OR (p_payload ->> 'seat_limit')::int < 0))
+     OR jsonb_typeof(coalesce(p_payload -> 'modules', '[]'::jsonb)) <> 'array'
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p_payload -> 'modules', '[]'::jsonb)) m
+                WHERE jsonb_typeof(m) <> 'string')
+     OR (nullif(p_payload ->> 'edition', '') IS NOT NULL
+         AND (p_payload ->> 'edition') NOT IN ('standard', 'professional', 'enterprise'))
+     OR (nullif(p_payload ->> 'installation_fingerprint', '') IS NOT NULL
+         AND lower(btrim(p_payload ->> 'installation_fingerprint')) !~ '^[0-9a-f]{64}$')
+     OR (p_payload -> 'grace_days' IS NOT NULL AND p_payload -> 'grace_days' <> 'null'::jsonb
+         AND ((p_payload ->> 'grace_days')::numeric <> floor((p_payload ->> 'grace_days')::numeric)
+              OR (p_payload ->> 'grace_days')::int NOT BETWEEN 0 AND 365)) THEN
+    detail := 'The signed license payload is not valid: license_id, issued_to, a seat limit or null, a module list, an edition and grace days 0 to 365.';
+  END IF;
+  IF detail IS NOT NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/license', 'invalid', detail), 'detail', detail));
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('sales_license_activation'));
+  SELECT * INTO r FROM public.installation_licenses WHERE key_fingerprint = p_signature_fingerprint;
+  IF r.id IS NOT NULL AND r.status = 'active'
+     AND r.signed_payload = p_payload
+     AND r.signature_fingerprint = p_signature_fingerprint
+     AND r.signing_key_fingerprint = p_signing_key_fingerprint THEN
+    RETURN jsonb_build_object('license', public.license_signed_state(), 'already_imported', true);
+  END IF;
+  UPDATE public.installation_licenses SET status = 'superseded' WHERE status = 'active' AND id IS DISTINCT FROM r.id;
+  IF r.id IS NOT NULL THEN
+    -- Re-import rewrites the whole signed record (payload, both fingerprints and every
+    -- entitlement from the payload), never only the status: a tampered or stale row is
+    -- repaired to exactly what was signed.
+    UPDATE public.installation_licenses SET status = 'active', activated_at = clock_timestamp(),
+      activated_by = public.app_actor(), revoked_at = NULL, revoke_reason = NULL,
+      issued_to = btrim(p_payload ->> 'issued_to'),
+      expires_at = nullif(p_payload ->> 'expires_at', '')::timestamptz,
+      seat_limit = CASE WHEN p_payload -> 'seat_limit' = 'null'::jsonb THEN NULL
+                        ELSE (p_payload ->> 'seat_limit')::int END,
+      modules = coalesce(p_payload -> 'modules', '[]'::jsonb),
+      edition = nullif(p_payload ->> 'edition', ''),
+      activation_mode = 'offline',
+      grace_days = coalesce(nullif(p_payload ->> 'grace_days', '')::int, 30),
+      installation_fingerprint = nullif(lower(btrim(coalesce(p_payload ->> 'installation_fingerprint', ''))), ''),
+      license_id = btrim(p_payload ->> 'license_id'),
+      signed_payload = p_payload,
+      signature_fingerprint = p_signature_fingerprint,
+      signing_key_fingerprint = p_signing_key_fingerprint,
+      verified_at = clock_timestamp()
+    WHERE id = r.id RETURNING * INTO r;
+  ELSE
+    INSERT INTO public.installation_licenses
+      (key_fingerprint, issued_to, expires_at, activated_by, seat_limit, modules, edition,
+       activation_mode, grace_days, license_id, signed_payload, signature_fingerprint,
+       signing_key_fingerprint, verified_at, installation_fingerprint)
+    VALUES (p_signature_fingerprint, btrim(p_payload ->> 'issued_to'),
+      nullif(p_payload ->> 'expires_at', '')::timestamptz, public.app_actor(),
+      CASE WHEN p_payload -> 'seat_limit' = 'null'::jsonb THEN NULL ELSE (p_payload ->> 'seat_limit')::int END,
+      coalesce(p_payload -> 'modules', '[]'::jsonb), nullif(p_payload ->> 'edition', ''),
+      'offline', coalesce(nullif(p_payload ->> 'grace_days', '')::int, 30),
+      btrim(p_payload ->> 'license_id'), p_payload, p_signature_fingerprint,
+      p_signing_key_fingerprint, clock_timestamp(),
+      nullif(lower(btrim(coalesce(p_payload ->> 'installation_fingerprint', ''))), ''))
+    RETURNING * INTO r;
+  END IF;
+  INSERT INTO public.protection_events (kind, detail, fingerprint_prefix, actor_id)
+  VALUES ('license_imported',
+    'Signed license ' || r.license_id || ' for ' || r.issued_to || ' imported and verified offline.',
+    left(p_signature_fingerprint, 8), public.app_actor());
+  PERFORM public.log_audit_write('license_import_signed', 'installation_license', r.id::text, NULL,
+    jsonb_build_object('license_id', r.license_id, 'issued_to', r.issued_to, 'edition', r.edition,
+      'seat_limit', r.seat_limit, 'modules', r.modules, 'expires_at', r.expires_at,
+      'grace_days', r.grace_days, 'installation_fingerprint', r.installation_fingerprint,
+      'signing_key_fingerprint', r.signing_key_fingerprint,
+      'signature_fingerprint_prefix', left(r.signature_fingerprint, 8)), btrim(p_reason));
+  PERFORM public.sales_protection_notify('license_imported',
+    'Signed license ' || r.license_id || ' for ' || r.issued_to || ' was imported and verified offline.');
+  RETURN jsonb_build_object('license', public.license_signed_state(), 'already_imported', false);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.protection_status_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE st jsonb := public.sales_protection_settings();
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN jsonb_build_object(
+    'settings', st,
+    'installed_version', (SELECT i.installed_version FROM public.installation i WHERE i.id = 1),
+    'installed_at', (SELECT i.installed_at FROM public.installation i WHERE i.id = 1),
+    'installation_fingerprint', public.installation_fingerprint(),
+    'update_trust', public.sales_update_trust_settings(),
+    'license', public.license_signed_state(),
+    'integrity', jsonb_build_object(
+      'status', coalesce(st ->> 'integrity_status', 'unknown'),
+      'detail', coalesce(st ->> 'integrity_detail', ''),
+      'checked_at', st -> 'integrity_checked_at',
+      'source', 'settings'),
+    'events', coalesce((SELECT jsonb_agg(to_jsonb(e) ORDER BY e.created_at DESC, e.id DESC) FROM (
+        SELECT id, kind, detail, fingerprint_prefix, actor_id, created_at
+          FROM public.protection_events ORDER BY created_at DESC, id DESC LIMIT 100) e), '[]'::jsonb));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.installer_status() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_object(
+    'installed_version', i.installed_version,
+    'installed_at', i.installed_at,
+    'installation_fingerprint', i.fingerprint,
+    'runs', (SELECT count(*) FROM public.installer_runs),
+    'last_run', (SELECT row_to_json(r) FROM (SELECT kind, from_version, to_version, status, backup_ref, recorded_at
+      FROM public.installer_runs ORDER BY recorded_at DESC, id DESC LIMIT 1) r),
+    'upgrade_script', 'tools/install/update.sh',
+    'rollback_script', 'tools/install/rollback.sh',
+    'pre_update_backup_script', 'tools/install/pre-update-backup.sh')
+  FROM public.installation i WHERE i.id = 1
+$$;
+
+-- Guarded writer: record one upgrade or rollback run (admin.settings edit for all regions, reason,
+-- audited installer_run_record). A successful run moves the installed version; a failed run does not.
+
+GRANT SELECT, UPDATE ON public.installation TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE ON public.installation_licenses TO pmis_definer;
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['installation_fingerprint()', 'installer_status()',
+    'license_signed_state()', 'license_gate_check(text,text)', 'license_module_gate(text)',
+    'users_protection_seat_guard()', 'installation_licenses_signed_guard()',
+    'license_import_signed(jsonb,text,text,text)', 'protection_status_json()'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.installer_status(), public.license_module_gate(text),
+      public.license_gate_check(text,text),
+      public.license_import_signed(jsonb,text,text,text),
+      public.protection_status_json() TO pmis_app;
+  END IF;
+END $$;
+
+
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('license_installation_fingerprint_applied', 'workflow', NULL,
+  jsonb_build_object('migration', 9981, 'item', 'ARCH46-20261221-19', 'note', 'Signed license may bind to one installation fingerprint; mismatch refuses new use only, no kill-key; unbound legacy licenses unchanged.'),
+  'License installation fingerprint (architecture item 19, inside migration 9981 on carrier #4067).');
