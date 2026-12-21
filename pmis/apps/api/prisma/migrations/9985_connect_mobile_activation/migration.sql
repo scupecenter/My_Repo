@@ -319,7 +319,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'mobile_build_config_state()', 'mobile_build_config_set(jsonb,text,text)',
-    'mobile_build_config_for_server()', 'mobile_sealed_inventory()',
+    'mobile_build_config_for_server()',
     'mobile_sealed_inventory_for_admin()', 'mobile_build_token_create(text,text,text)', 'mobile_my_push_devices_for_test()',
     'mobile_build_token_revoke(text)', 'mobile_build_inventory(text,text,text,text,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
@@ -327,6 +327,13 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
   END LOOP;
+  -- Architecture item 10: the sealed inventory itself is never granted to the app role.
+  -- Only its two gated doors are: mobile_sealed_inventory_for_admin() (settings admin) and
+  -- mobile_build_inventory(...) (one-time token + verified runner identity), both SECURITY
+  -- DEFINER, so the inner call runs as the owner. Revoke explicitly for databases where an
+  -- earlier draft of this migration already granted it.
+  EXECUTE 'REVOKE ALL ON FUNCTION public.mobile_sealed_inventory() FROM PUBLIC, pmis_app';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.mobile_sealed_inventory() TO pmis_definer';
   EXECUTE 'ALTER TABLE public.connect_mobile_build_tokens OWNER TO pmis_definer';
   EXECUTE 'REVOKE ALL ON public.connect_mobile_build_tokens FROM PUBLIC';
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
