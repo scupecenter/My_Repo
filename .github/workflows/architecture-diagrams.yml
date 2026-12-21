@@ -3,7 +3,8 @@
 #   full-system.md   - merged + unmerged, every component tagged merged/open #PR
 # plus the relations-map foreign-key appendix, generated from the current
 # migrations. Runs on EVERY push to main (every merge, no path filter) and
-# on pull requests that touch architecture inputs: regeneration must match
+# on pull requests that touch architecture inputs (no base-branch filter:
+# stacked carriers get the same gate as main-based ones): regeneration must match
 # the committed files byte for byte and full-system tags must match live
 # GitHub carrier states, otherwise the job fails on drift.
 name: Architecture diagrams
@@ -12,12 +13,13 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
     paths:
       - 'pmis/docs/architecture/**'
       - 'pmis/docs/reference/relations-map.md'
       - 'pmis/apps/api/prisma/migrations/**'
+      - 'pmis/db/sql/**'
       - 'pmis/tools/quality/architecture/**'
+      - 'pmis/tools/quality/structurizr/inventory.json'
       - 'ARCHITECTURE.md'
       - '.github/workflows/architecture-diagrams.yml'
   workflow_dispatch:
