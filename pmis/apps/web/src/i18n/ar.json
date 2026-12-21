@@ -2358,6 +2358,8 @@
     "prot_src_settings": "حقل إعدادات الحماية",
     "prot_enabled": "تفعيل بوابات الحماية",
     "prot_require_signed": "اشتراط ترخيص موقّع من المورّد للاستحقاقات",
+    "prot_enforce_installation_binding": "فرض ربط بصمة التثبيت (عدم التطابق يرفض الاستخدام الجديد والاستيراد)",
+    "prot_require_installation_binding": "اشتراط ترخيص مربوط بالتثبيت (غير المربوط يرفض الاستخدام الجديد)",
     "prot_enforce_seats": "فرض حد المقاعد الموقّع",
     "prot_enforce_modules": "فرض الوحدات المرخصة",
     "prot_enforce_expiry": "فرض الانتهاء وفترة السماح على الاستخدام الجديد",
