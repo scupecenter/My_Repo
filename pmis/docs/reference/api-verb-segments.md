@@ -149,7 +149,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `sweep` | 1 | `POST /connect/advanced/messages/edit-history/sweep` |
 | `tick` | 23 | `POST /ai/design48/ask29/tick` |
 | `touch` | 1 | `POST /me/presence/touch` |
-| `transition` | 26 | `POST /ai/design48/ask29/records/:id/transition` |
+| `transition` | 27 | `POST /ai/design48/ask29/records/:id/transition` |
 | `triage` | 3 | `GET /daily-plans/:date/regions/:regionId/triage` |
 | `undo` | 2 | `POST /settings/client-setup/migration-import/runs/:id/undo` |
 | `unmatch` | 1 | `POST /pmo-finance/ledger/matches/:matchId/unmatch` |
