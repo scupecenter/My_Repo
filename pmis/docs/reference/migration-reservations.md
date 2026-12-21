@@ -392,7 +392,7 @@ historical exceptions so the gate can run on any tree.
 | 12340 | steering_committee | #4050 |
 | 99991 | steering_connect_bridge_guard | #4050 (Connect-bridge FK/triggers for 12340; 12340 replays before 2120_meetings in lexicographic order so connect_meetings does not exist yet; guard also declares steering.committee in the settings registry, registers the steering_committee job and grants the reset role on the steering tables; it defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
 
-| 9981 | ai_key_clear_test_audit | this PR (clear a provider key + audit the AI connection test; sorts after 1661/9970 so ai_provider/ai_state exist; extracted from the stacked carriers, stacks not merged) |
+| 9987 | ai_key_clear_test_audit | this PR (clear a provider key + audit the AI connection test; renumbered from 9981 on the union with main 0fc81773 because 9981 is assignment_project_scope_late_binding in #1257 merged; 9987 verified free in this registry, sorts after 1661/9970 so ai_provider/ai_state exist; extracted from the stacked carriers, stacks not merged) |
 | 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
 | 10285 | pmo_dashboard_templates | #3977 (PMO dashboard templates) |
 | 10286 | pmo_cross_filter_defaults | #3977 (cross-filter and defaults per role) |

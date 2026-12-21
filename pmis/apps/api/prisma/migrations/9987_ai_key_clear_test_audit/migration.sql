@@ -1,4 +1,4 @@
--- 9981: clear a provider key (renumbered from 9974, Strix 2026-12-18: 9974 is one_click_grant_registry_guard in #3926, which merges first) + audit the AI connection test (Settings > AI). Additive: no new table, no new permission
+-- 9987: clear a provider key (renumbered from 9981 on the union with main 0fc81773: 9981 is assignment_project_scope_late_binding in #1257, merged first; originally 9974) + audit the AI connection test (Settings > AI). Additive: no new table, no new permission
 -- key, no role change, no new grant on a table. Extracted onto current main from the stacked carriers that carried
 -- these doors (key clear / DNS pinning / test audit, and redirect refusal in the API client); the stacks themselves
 -- are not merged. A provider key could be replaced but never removed: an admin now clears it with a reason, step-up
@@ -7,7 +7,7 @@
 -- the provider, exactly as for a provider that never had one. The connection test (one fixed ping, no workspace
 -- data, made by the API under the same endpoint rules and external lock as a real call) now records every outcome
 -- in the audit trail through admin_ai_test_audit; it writes no ai_calls row and needs no mode switched on.
--- Lexicographic order: 9981 sorts after 1661 (ai_provider, ai_state) and after 9970 (the last ai_state definition),
+-- Lexicographic order: 9987 sorts after 1661 (ai_provider, ai_state) and after 9970 (the last ai_state definition),
 -- so every object referenced here already exists on a fresh database.
 
 CREATE OR REPLACE FUNCTION admin_clear_ai_key(p_provider text, p_reason text) RETURNS jsonb
@@ -87,4 +87,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('ai_key_clear_test_audit_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'ai.config', 'doors', jsonb_build_array('admin_clear_ai_key', 'admin_ai_test_audit')),
-        'Clear a provider key and audit the AI connection test (migration 9981). No new table, key or grant.');
+        'Clear a provider key and audit the AI connection test (migration 9987). No new table, key or grant.');
