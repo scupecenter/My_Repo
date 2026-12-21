@@ -7051,7 +7051,7 @@ paths:
                 button_text_ar: {type: string, maxLength: 100}
                 reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
-        '200': {description: The saved identity provider., content: {application/json: {schema: {type: object, required: [id, label, entity_id, enabled, version, linked_users], properties: {id: {type: string, format: uuid}, label: {type: string}, label_ar: {type: string}, sort_order: {type: integer}, entity_id: {type: string}, sso_url: {type: string}, slo_url: {type: string}, cert_set: {type: boolean}, cert_fingerprint: {type: string}, cert_expires_at: {type: string, format: date-time, nullable: true}, first_name_attribute: {type: string}, last_name_attribute: {type: string}, enabled: {type: boolean}, enforce_sso: {type: boolean}, jit_provision: {type: boolean}, allowed_domains: {type: array, items: {type: string}}, version: {type: integer}, linked_users: {type: integer}, login_url: {type: string}}}}}}
+        '200': {description: The saved identity provider., content: {application/json: {schema: {type: object, required: [id, label, entity_id, enabled, version, linked_users], properties: {id: {type: string, format: uuid}, label: {type: string}, label_ar: {type: string}, sort_order: {type: integer}, entity_id: {type: string}, sso_url: {type: string}, slo_url: {type: string}, cert_set: {type: boolean}, cert_fingerprint: {type: string}, cert_expires_at: {type: [string, 'null'], format: date-time}, first_name_attribute: {type: string}, last_name_attribute: {type: string}, enabled: {type: boolean}, enforce_sso: {type: boolean}, jit_provision: {type: boolean}, allowed_domains: {type: array, items: {type: string}}, version: {type: integer}, linked_users: {type: integer}, login_url: {type: string}}}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -7088,7 +7088,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
-        '200': {description: The test result., content: {application/json: {schema: {type: object, required: [provider, idp_id, ok, detail, checked_at], properties: {provider: {type: string}, idp_id: {type: string, format: uuid}, label: {type: string}, ok: {type: boolean}, code: {type: string}, detail: {type: string}, cert_fingerprint: {type: string}, cert_expires_at: {type: string, format: date-time, nullable: true}, checked_at: {type: string, format: date-time}}}}}}
+        '200': {description: The test result., content: {application/json: {schema: {type: object, required: [provider, idp_id, ok, detail, checked_at], properties: {provider: {type: string}, idp_id: {type: string, format: uuid}, label: {type: string}, ok: {type: boolean}, code: {type: string}, detail: {type: string}, cert_fingerprint: {type: string}, cert_expires_at: {type: [string, 'null'], format: date-time}, checked_at: {type: string, format: date-time}}}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}

@@ -72,7 +72,7 @@ export const useDeleteSamlIdp = () => {
 
 
 /** Test connection per SAML IdP (9634): saved data, disabled included, before activation. */
-export interface SamlIdpTestResult {
+interface SamlIdpTestResult {
   provider: string; idp_id: string; label: string; ok: boolean; detail: string;
   code?: string; cert_fingerprint?: string; cert_expires_at?: string; checked_at: string;
 }

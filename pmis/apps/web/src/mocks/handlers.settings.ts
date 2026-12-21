@@ -1,7 +1,6 @@
 import { threadCfg } from './commentThreads';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { isFooterContactEmail } from '@/lib/systemFooter';
-import { DEFAULT_DISPLAY_NAME, SYSTEM_IDENTIFIER } from '@/lib/engines';
 /** SSO (migration 9632): single sign-on with Microsoft 365 / Entra ID, in memory, off by default. Secrets are write-only and never stored here. */
 export const sso: {
   enabled: boolean; tenant_id: string; oidc_enabled: boolean; saml_enabled: boolean; jit_provision: boolean;
@@ -50,7 +49,7 @@ const SSO_DEFAULTS = JSON.parse(JSON.stringify(sso)) as typeof sso;
 /** Identity completion (9633) mock state: SAML IdPs and link consent, in memory. */
 export const samlIdps: Array<Record<string, unknown> & { id: string; label: string; entity_id: string; enabled: boolean; version: number; button_text_en: string; button_text_ar: string }> = [];
 const ssoLinkAllowed = new Map<string, { oidc: boolean; saml: boolean; ldap: boolean }>();
-export const ssoLinked = new Map<string, Array<{ provider: string; saml_idp_id: string | null; external_id: string }>>();
+const ssoLinked = new Map<string, Array<{ provider: string; saml_idp_id: string | null; external_id: string }>>();
 const m365View = () => ({
   config: {
     enabled: sso.enabled, tenant_id: sso.tenant_id,

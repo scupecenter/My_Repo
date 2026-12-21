@@ -199,8 +199,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1028 migration folders under `pmis/apps/api/prisma/migrations` on main
-(720 tables, 1124 foreign keys) by
+Generated from the 1029 migration folders under `pmis/apps/api/prisma/migrations` on main
+(720 tables, 1125 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -342,7 +342,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **report_templates**: `report_template_defaults` (template_id), `report_template_uses` (template_id), `report_template_versions` (template_id)
 - **roles**: `delegations` (target_role_id), `field_permissions` (role_id), `role_aliases` (role_id), `role_default_modules` (role_id), `role_default_regions` (role_id), `user_role_assignments` (role_id)
 - **rollout_plans**: `rollout_plan_events` (plan_id), `rollout_plan_lines` (plan_id)
-- **saml_idps**: `sso_identities` (saml_idp_id)
+- **saml_idps**: `sso_auth_states` (saml_idp_id), `sso_identities` (saml_idp_id)
 - **saved_views**: `home_view_pins` (view_id), `report_folder_assignments` (report_id), `report_tag_links` (report_id), `report_template_uses` (report_id), `saved_view_region_targets` (view_id), `saved_view_targets` (view_id), `saved_view_versions` (view_id), `user_default_views` (view_id)
 - **scope_flags**: `scenario_task_rules` (flag_expr)
 - **score_profiles**: `score_factors` (profile_key), `score_history` (profile_key)

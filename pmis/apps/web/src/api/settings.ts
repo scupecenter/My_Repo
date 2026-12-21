@@ -8,7 +8,7 @@ import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput
   EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic, SsoPublic, SsoSettings, SsoSettingsInput, SsoTestResult } from './types';
+import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SsoPublic, SsoSettings, SsoSettingsInput, SsoTestResult } from './types';
 // The public signed-out reads live in ./publicSettings (entry-chunk weight, SKILLS-FIX-20261218-18); re-exported so signed-in imports are unchanged.
 export { useLoginPagePublic, useUiProductName, type UiProductName } from './publicSettings';
 import type { UiProductName } from './publicSettings';
