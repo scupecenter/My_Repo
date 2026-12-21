@@ -578,3 +578,171 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('license_installation_fingerprint_applied', 'workflow', NULL,
   jsonb_build_object('migration', 9981, 'item', 'ARCH46-20261221-19', 'note', 'Signed license may bind to one installation fingerprint; mismatch refuses new use only, no kill-key; unbound legacy licenses unchanged.'),
   'License installation fingerprint (architecture item 19, inside migration 9981 on carrier #4067).');
+
+-- 5. Item 19 settings (2026-12-21): the binding gets its own switches in
+-- sales.protection, beside enforce_seats/modules/expiry. Safe defaults:
+-- enforce_installation_binding=true (a bound license for another installation
+-- refuses new use, as section 4 shipped) and require_installation_binding=false
+-- (an unbound legacy license keeps working until an admin, having received a
+-- bound license, switches the requirement on). Turning enforcement off makes
+-- a mismatch warn-only (protection screen + warnings) and never deletes or
+-- unbinds anything; the fingerprint itself is shown to admins only and no
+-- secret is stored or echoed. Owner: admin.settings edit + step-up + reason
+-- (admin_set_sales_protection_settings, audited); scope: global, this
+-- installation; disabling protection (enabled=false) still opens every gate.
+CREATE OR REPLACE FUNCTION public.sales_protection_settings() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb; d jsonb := '{"enabled": true, "require_signed_license": true, "enforce_seats": true, "enforce_modules": true, "enforce_expiry": true, "enforce_installation_binding": true, "require_installation_binding": false, "warn_days": 30, "notify_on_reject": true, "notify_on_gate": true, "notify_on_import": true, "notify_license_expiry": true, "integrity_status": "unknown", "integrity_detail": "", "integrity_checked_at": null}'::jsonb;
+BEGIN
+  SELECT s.value INTO v FROM public.settings s WHERE s.key = 'sales.protection';
+  IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
+  RETURN d || v;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.admin_set_sales_protection_settings(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; nxt jsonb;
+  d jsonb := '{"enabled": true, "require_signed_license": true, "enforce_seats": true, "enforce_modules": true, "enforce_expiry": true, "enforce_installation_binding": true, "require_installation_binding": false, "warn_days": 30, "notify_on_reject": true, "notify_on_gate": true, "notify_on_import": true, "notify_license_expiry": true, "integrity_status": "unknown", "integrity_detail": "", "integrity_checked_at": null}'::jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN (SELECT jsonb_object_keys(d)))
+     OR jsonb_typeof(p_body -> 'enabled') <> 'boolean' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/settings', 'invalid', 'The settings object carries only the known keys and an enabled flag.')));
+  END IF;
+  nxt := d || p_body;
+  IF EXISTS (SELECT 1 FROM unnest(ARRAY['require_signed_license', 'enforce_seats', 'enforce_modules', 'enforce_expiry', 'enforce_installation_binding', 'require_installation_binding', 'notify_on_reject', 'notify_on_gate', 'notify_on_import', 'notify_license_expiry']) k
+             WHERE jsonb_typeof(nxt -> k) <> 'boolean')
+     OR jsonb_typeof(nxt -> 'warn_days') <> 'number' OR (nxt ->> 'warn_days')::numeric <> floor((nxt ->> 'warn_days')::numeric)
+     OR (nxt ->> 'warn_days')::int NOT BETWEEN 0 AND 365
+     OR (nxt ->> 'integrity_status') NOT IN ('unknown', 'ok', 'mismatch', 'not_configured')
+     OR jsonb_typeof(nxt -> 'integrity_detail') <> 'string' OR char_length(nxt ->> 'integrity_detail') > 1000
+     OR (nxt -> 'integrity_checked_at' <> 'null'::jsonb AND jsonb_typeof(nxt -> 'integrity_checked_at') <> 'string') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/settings', 'invalid', 'Boolean flags, warn_days 0 to 365, and an integrity status of unknown, ok, mismatch or not_configured.')));
+  END IF;
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('sales.protection', d, 'Signed-license protection gates and protection status (migration 9968). Changed only through admin_set_sales_protection_settings.', now())
+  ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'sales.protection' FOR UPDATE;
+  cur := public.sales_protection_settings();
+  IF p_version IS NOT NULL AND p_version <> public.settings_etag('sales.protection') THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF cur = nxt THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the settings.')); END IF;
+  UPDATE public.settings SET value = nxt, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'sales.protection';
+  PERFORM public.log_audit_write('sales_protection_settings_update', 'setting', 'sales.protection', cur, nxt, btrim(p_reason));
+  INSERT INTO public.protection_events (kind, detail, actor_id)
+  VALUES ('settings_changed', 'Protection settings changed: ' || btrim(p_reason), public.app_actor());
+  RETURN public.sales_protection_settings_state();
+END $$;
+
+-- Gate: section 4 judgement plus the two binding switches. Mismatch refuses
+-- new use only while enforcement is on; an unbound signed license refuses new
+-- use only while binding is required AND enforcement is on. Reads, existing
+-- users/data, Settings and the import door are never refused here.
+CREATE OR REPLACE FUNCTION public.license_gate_check(p_kind text, p_module text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE st jsonb := public.sales_protection_settings(); ls jsonb := public.license_signed_state();
+        reason text := NULL;
+BEGIN
+  IF NOT coalesce((st ->> 'enabled')::boolean, true) THEN
+    RETURN jsonb_build_object('allowed', true, 'reason', NULL, 'license_status', ls ->> 'status');
+  END IF;
+  IF p_kind = 'seat' AND coalesce((ls ->> 'seats_used')::int, 0) = 0 THEN
+    RETURN jsonb_build_object('allowed', true, 'reason', NULL, 'license_status', ls ->> 'status');
+  END IF;
+  IF coalesce((st ->> 'require_signed_license')::boolean, true)
+     AND NOT (coalesce((ls ->> 'signed')::boolean, false)
+              AND (ls ->> 'status') IN ('active', 'in_grace')) THEN
+    reason := CASE WHEN (ls ->> 'status') = 'expired' THEN 'license_expired'
+                   ELSE 'signed_license_required' END;
+  ELSIF coalesce((st ->> 'enforce_installation_binding')::boolean, true)
+     AND (ls ->> 'installation_fingerprint') IS NOT NULL
+     AND coalesce((ls ->> 'fingerprint_match')::boolean, false) = false THEN
+    reason := 'installation_fingerprint_mismatch';
+  ELSIF coalesce((st ->> 'enforce_installation_binding')::boolean, true)
+     AND coalesce((st ->> 'require_installation_binding')::boolean, false)
+     AND coalesce((ls ->> 'signed')::boolean, false)
+     AND (ls ->> 'status') IN ('active', 'in_grace')
+     AND (ls ->> 'installation_fingerprint') IS NULL THEN
+    reason := 'installation_binding_required';
+  ELSIF NOT coalesce((ls ->> 'signed')::boolean, false)
+     OR (ls ->> 'status') IN ('revoked', 'superseded', 'not_activated', 'unsigned') THEN
+    RETURN jsonb_build_object('allowed', true, 'reason', NULL, 'license_status', ls ->> 'status');
+  ELSIF (ls ->> 'status') = 'expired' AND coalesce((st ->> 'enforce_expiry')::boolean, true) THEN
+    reason := 'license_expired';
+  ELSIF p_kind = 'seat' AND coalesce((st ->> 'enforce_seats')::boolean, true)
+        AND (ls ->> 'seat_limit') IS NOT NULL
+        AND (ls ->> 'seats_used')::int >= (ls ->> 'seat_limit')::int THEN
+    reason := 'seat_limit_reached';
+  ELSIF p_kind = 'module' AND coalesce((st ->> 'enforce_modules')::boolean, true)
+        AND jsonb_array_length(ls -> 'modules') > 0
+        AND NOT (ls -> 'modules' ? coalesce(p_module, '')) THEN
+    reason := 'module_not_licensed';
+  END IF;
+  RETURN jsonb_build_object('allowed', reason IS NULL, 'reason', reason,
+    'module', p_module, 'license_status', ls ->> 'status',
+    'seat_limit', ls -> 'seat_limit', 'seats_used', ls -> 'seats_used',
+    'expires_at', ls -> 'expires_at', 'grace_ends_at', ls -> 'grace_ends_at',
+    'installation_fingerprint', ls -> 'installation_fingerprint',
+    'actual_installation_fingerprint', ls -> 'actual_installation_fingerprint',
+    'fingerprint_match', ls -> 'fingerprint_match');
+END $$;
+
+-- Plain refusal text for the new reason in both gate doors (in-place patch,
+-- idempotent; the doors themselves are section 4 above).
+DO $$
+DECLARE d text;
+BEGIN
+  d := pg_get_functiondef('public.license_module_gate(text)'::regprocedure);
+  IF position('installation_binding_required' IN d) = 0 THEN
+    IF position('WHEN ''installation_fingerprint_mismatch''' IN d) = 0 THEN
+      RAISE EXCEPTION 'license_module_gate: mismatch anchor not found';
+    END IF;
+    EXECUTE replace(d, 'WHEN ''installation_fingerprint_mismatch''',
+      'WHEN ''installation_binding_required'' THEN ''The protection settings require a license bound to this installation, so new use of the module is refused. Import a signed license carrying this installation fingerprint (shown on the protection screen); existing data stays readable.''
+    WHEN ''installation_fingerprint_mismatch''');
+  END IF;
+  d := pg_get_functiondef('public.users_protection_seat_guard()'::regprocedure);
+  IF position('installation_binding_required' IN d) = 0 THEN
+    IF position('WHEN ''installation_fingerprint_mismatch''' IN d) = 0 THEN
+      RAISE EXCEPTION 'users_protection_seat_guard: mismatch anchor not found';
+    END IF;
+    EXECUTE replace(d, 'WHEN ''installation_fingerprint_mismatch''',
+      'WHEN ''installation_binding_required'' THEN ''The protection settings require a license bound to this installation, so new users cannot be added. Import a signed license carrying this installation fingerprint (shown on the protection screen); existing users and data keep working.''
+    WHEN ''installation_fingerprint_mismatch''');
+  END IF;
+END $$;
+
+-- Registry declaration carries the complete new default (9968 pattern); an
+-- admin-set value in settings is never touched.
+UPDATE public.settings_registry
+   SET default_value = '{"enabled": true, "require_signed_license": true, "enforce_seats": true, "enforce_modules": true, "enforce_expiry": true, "enforce_installation_binding": true, "require_installation_binding": false, "warn_days": 30, "notify_on_reject": true, "notify_on_gate": true, "notify_on_import": true, "notify_license_expiry": true, "integrity_status": "unknown", "integrity_detail": "", "integrity_checked_at": null}'::jsonb,
+       description = 'Signed-license protection gates and protection status (migrations 9968+9981): seats, modules, expiry and installation-fingerprint binding (enforce on, require-bound off by default). Changed only through admin_set_sales_protection_settings.',
+       updated_at = now()
+ WHERE key = 'sales.protection';
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['sales_protection_settings()',
+    'admin_set_sales_protection_settings(jsonb,text,integer)',
+    'license_gate_check(text,text)', 'license_module_gate(text)',
+    'users_protection_seat_guard()'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION
+      public.admin_set_sales_protection_settings(jsonb,text,integer),
+      public.license_module_gate(text), public.license_gate_check(text,text) TO pmis_app;
+  END IF;
+END $$;
+
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('license_installation_binding_settings_applied', 'workflow', NULL,
+  jsonb_build_object('migration', 9981, 'item', 'ARCH46-20261221-19', 'note', 'Installation-binding switches in sales.protection: enforce on, require-bound off by default; mismatch/unbound refuse new use and import only while enforced; no kill-key, no secret shown.'),
+  'License installation binding settings (architecture item 19, inside migration 9981 on carrier #4067).');
