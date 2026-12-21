@@ -54,14 +54,14 @@ export const ENGINE_OWNERS = {
 };
 
 /** Layers an engine module may import from (never pmo/project/connect). */
-export const ENGINE_ALLOWED_LAYERS = ['platform', 'engine', 'settings-automation'];
+const ENGINE_ALLOWED_LAYERS = ['platform', 'engine', 'settings-automation'];
 
 /**
  * Existing engine -> upper-layer imports, recorded 2026-12-21 (item 12).
  * Shrink-only ratchet: a NEW such edge fails CI; removing one warns so the
  * entry is deleted in the same change. Never add a line for new code.
  */
-export const ENGINE_UPPER_IMPORT_BASELINE = [
+const ENGINE_UPPER_IMPORT_BASELINE = [
   'approvals-engine->ai-design48',
   'calendar->imports',
   'data-quality->documents',
@@ -73,7 +73,7 @@ export const ENGINE_UPPER_IMPORT_BASELINE = [
   'workflow->views',
 ];
 
-export function moduleLayerMap() {
+function moduleLayerMap() {
   const map = new Map();
   const failures = [];
   for (const [layer, mods] of Object.entries(MODULE_LAYERS)) {
@@ -172,7 +172,7 @@ export function validateModuleBoundaries(modules, edges, ceilings) {
 const CONTRACT_METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 
 /** OpenAPI operations as "METHOD /path" (paths section only). */
-export function openApiOperations(openapiText) {
+function openApiOperations(openapiText) {
   const ops = new Set();
   let inPaths = false;
   let current = null;
@@ -189,7 +189,7 @@ export function openApiOperations(openapiText) {
 }
 
 /** Generated schema.d.ts operations as "METHOD /path" (`x?: never` is absent). */
-export function schemaDtsOperations(schemaDtsText) {
+function schemaDtsOperations(schemaDtsText) {
   const ops = new Set();
   let current = null;
   for (const line of schemaDtsText.split('\n')) {
@@ -220,7 +220,7 @@ export function contractOperationDrift(openapiText, schemaDtsText) {
 }
 
 /** Tables a migration creates (comments never create anything). */
-export function sqlCreatedTables(sqlTexts) {
+function sqlCreatedTables(sqlTexts) {
   const created = new Set();
   for (const text of sqlTexts) {
     const live = text.replace(/--.*$/gm, '');

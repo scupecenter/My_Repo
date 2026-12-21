@@ -879,7 +879,6 @@ export type AutomationFlowLog = import('./schema').components['schemas']['Automa
 export const useAutomationFlows = () => useQuery({ queryKey: ['automationFlows'], queryFn: () => api.get<AutomationFlowsData>('/settings/automation-flows') });
 export const getAutomationFlowPreview = (id: string) => api.get<AutomationFlowPreview>(`/settings/automation-flows/${id}/preview`);
 export const getAutomationFlowLog = (id: string) => api.get<AutomationFlowLog>(`/settings/automation-flows/${id}/log`);
-export type AutomationEventBus = import('./schema').components['schemas']['AutomationEventBus'];
 export type AutomationEventReplay = import('./schema').components['schemas']['AutomationEventReplay'];
 export const useReplayAutomationEvent = () => {
   const qc = useQueryClient();

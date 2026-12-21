@@ -24,7 +24,7 @@ export const circuitSettingsSchema = z.object({
 }).strict();
 export type CircuitSettings = z.infer<typeof circuitSettingsSchema>;
 
-export const CIRCUIT_DEFAULTS: CircuitSettings = {
+const CIRCUIT_DEFAULTS: CircuitSettings = {
   enabled: true, failure_threshold: 5, open_seconds: 60,
   half_open_probes: 1, success_threshold: 1, alert: true,
 };
@@ -37,12 +37,12 @@ export function circuitSettings(raw: unknown): CircuitSettings {
     return Math.min(Math.max(v, lo), hi);
   };
   return {
-    enabled: typeof r.enabled === 'boolean' ? r.enabled : true,
-    failure_threshold: num('failure_threshold', 5, 1, 100),
-    open_seconds: num('open_seconds', 60, 5, 86400),
-    half_open_probes: num('half_open_probes', 1, 1, 10),
-    success_threshold: num('success_threshold', 1, 1, 10),
-    alert: typeof r.alert === 'boolean' ? r.alert : true,
+    enabled: typeof r.enabled === 'boolean' ? r.enabled : CIRCUIT_DEFAULTS.enabled,
+    failure_threshold: num('failure_threshold', CIRCUIT_DEFAULTS.failure_threshold, 1, 100),
+    open_seconds: num('open_seconds', CIRCUIT_DEFAULTS.open_seconds, 5, 86400),
+    half_open_probes: num('half_open_probes', CIRCUIT_DEFAULTS.half_open_probes, 1, 10),
+    success_threshold: num('success_threshold', CIRCUIT_DEFAULTS.success_threshold, 1, 10),
+    alert: typeof r.alert === 'boolean' ? r.alert : CIRCUIT_DEFAULTS.alert,
   };
 }
 
