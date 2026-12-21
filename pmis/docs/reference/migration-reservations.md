@@ -381,3 +381,4 @@ historical exceptions so the gate can run on any tree.
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
+| 99995 | arch46_excel_signed_default | #4051 (ARCH46-26: signed Excel template identity mandatory by default; patches excel_security_cfg() defaults in place and moves a stored exact-old-default pair, other keys untouched; 99995 verified free on main 5d72fe44 2026-12-21) |

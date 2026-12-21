@@ -60,8 +60,10 @@ export interface ExcelSecuritySettings {
 
 export const EXCEL_SECURITY_DEFAULTS: ExcelSecuritySettings = {
   enabled: true,
-  require_signed_template: false,
-  allow_legacy_unsigned: true,
+  // ARCH46-26: a signed template identity is mandatory by default; an admin may relax
+  // both switches explicitly in Settings > Data > Imports > Excel security.
+  require_signed_template: true,
+  allow_legacy_unsigned: false,
   legacy_until: null,
   accept_compatible_versions: true,
   compatible_version_lag: 5,

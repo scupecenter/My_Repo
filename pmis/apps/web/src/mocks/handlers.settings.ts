@@ -758,7 +758,7 @@ const mergeView = () => ({ templates_owner: MERGE.templates_owner, default: fals
 const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as string | null };
 // 10910: Excel security settings (defaults mirror imports/excel-security.ts)
 const EXCEL_SEC = {
-  enabled: true, require_signed_template: false, allow_legacy_unsigned: true,
+  enabled: true, require_signed_template: true, allow_legacy_unsigned: false,
   accept_compatible_versions: true, compatible_version_lag: 5,
   max_file_bytes: 5242880, max_uncompressed_bytes: 41943040, max_entries: 500, max_sheets: 128,
   max_rows_per_sheet: 100000, max_columns_per_sheet: 512, max_cell_chars: 32767, max_cells_total: 2000000,
