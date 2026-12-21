@@ -213,7 +213,7 @@
         {
           "id": "c4-inventory",
           "name": "C4 inventory refresh carrier",
-          "state": "open",
+          "state": "merged",
           "pr": 4060
         },
         {
