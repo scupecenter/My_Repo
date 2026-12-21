@@ -3,6 +3,7 @@ import { parseEncKey } from '../common/totp';
 import { MasterKeys, parseMasterKeys } from './file-crypto';
 import { parseContextKey } from '../common/session-context';
 import { readEnvWithFallback } from '../common/env-fallback';
+import { assertProductionGuard, httpSecurityFromEnv, type HttpSecuritySettings } from '../security/http-security';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
@@ -49,6 +50,13 @@ const schema = z.object({
   SCAN_FAILURE: z.enum(['fail_closed', 'fail_open']).optional(),
   // Page policy apply (SEC-3, migration 1121): the API writes the chosen mode here and the systemd unit sham-pmis-csp.path applies it to nginx. Default /etc/sham/csp-mode.
   CSP_STATE_FILE: z.string().optional(),
+  // SEC27-05/06: browser security headers + CORS, settings-driven (see security/http-security.ts).
+  // CORS_ALLOWED_ORIGINS is EMPTY by default: no cross-origin browser read is granted until exact origins are listed.
+  CORS_ALLOWED_ORIGINS: z.string().optional(),
+  PERMISSIONS_POLICY: z.string().optional(),
+  CROSS_ORIGIN_OPENER_POLICY: z.string().optional(),
+  CROSS_ORIGIN_EMBEDDER_POLICY: z.string().optional(),
+  CROSS_ORIGIN_RESOURCE_POLICY: z.string().optional(),
   // Web Push (item 13, contract 0.15.156). Off unless all three are set. The keys come only from the environment; the app never creates or stores them.
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
@@ -153,6 +161,8 @@ export interface AppConfig {
   scan: ScanConfig;
   /** Where the page policy mode is written for the systemd apply unit (CSP_STATE_FILE, default /etc/sham/csp-mode). */
   cspStateFile?: string;
+  /** SEC27-05/06 headers + CORS settings. Optional: test literals may omit it (safe defaults apply). */
+  httpSecurity?: HttpSecuritySettings;
   /** Outbound mail (migration 0055). Absent or enabled=false: mails are recorded in the outbox as `logged`, never sent. */
   mail?: MailConfig;
   /** Base of the links in mails. */
@@ -252,6 +262,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error(`Invalid configuration:\n${lines.join('\n')}`);
   }
   const v = parsed.data;
+  const httpSecurity = (() => { try { return httpSecurityFromEnv({ CORS_ALLOWED_ORIGINS: v.CORS_ALLOWED_ORIGINS, PERMISSIONS_POLICY: v.PERMISSIONS_POLICY, CROSS_ORIGIN_OPENER_POLICY: v.CROSS_ORIGIN_OPENER_POLICY, CROSS_ORIGIN_EMBEDDER_POLICY: v.CROSS_ORIGIN_EMBEDDER_POLICY, CROSS_ORIGIN_RESOURCE_POLICY: v.CROSS_ORIGIN_RESOURCE_POLICY }); } catch (e) { throw new Error(`Invalid configuration:\n  ${e instanceof Error ? e.message : 'http security settings'}`, { cause: e }); } })();
+  const appBaseUrl = (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })();
+  // SEC27-08: production refuses settings that silently weaken the browser protections.
+  assertProductionGuard({ nodeEnv: v.NODE_ENV, cookieSecure: v.COOKIE_SECURE, appBaseUrl, httpSecurity });
   return {
     nodeEnv: v.NODE_ENV,
     databaseUrl: v.DATABASE_URL,
@@ -271,7 +285,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mail: mailFrom(v),
     webPush: webPushFrom(v),
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
-    appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
+    appBaseUrl,
+    httpSecurity,
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
   };
 }
