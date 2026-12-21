@@ -1,0 +1,1 @@
+- Outbound webhook deliveries now expire: each attempt carries a fresh timestamp and nonce, the stable delivery id for receiver dedup, and a signature over all three plus the body (ARCH46-27). Receivers verify within 300 seconds and dedup on `x-sham-delivery`; see `docs/spec/outbound-webhook-replay.md`.

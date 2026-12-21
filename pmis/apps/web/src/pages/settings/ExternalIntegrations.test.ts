@@ -32,6 +32,13 @@ describe('External integrations settings fields', () => {
       expect(field(kind, 'push_path')).toBeDefined();
     }
     expect(field('erp', 'company_code')).toBeDefined();
+    // ARCH46-27: replay window + nonce retention + require-fresh on every inbound webhook card.
+    for (const kind of ['esign', 'erp', 'jira']) {
+      expect(keys(kind)).toEqual(expect.arrayContaining(
+        ['webhook_require_fresh', 'webhook_replay_window_seconds', 'webhook_nonce_retention_seconds']));
+      expect(field(kind, 'webhook_replay_window_seconds')).toMatchObject({ type: 'number', min: 60, max: 900 });
+      expect(field(kind, 'webhook_nonce_retention_seconds')).toMatchObject({ type: 'number', min: 900, max: 2592000 });
+    }
     expect(field('scim', 'issuer')).toBeDefined();
     expect(field('release', 'system_name')).toBeDefined();
     // Release activation: the admin sets the connection-test path and the
