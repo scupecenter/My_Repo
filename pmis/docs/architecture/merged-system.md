@@ -85,8 +85,8 @@ flowchart TB
 
 | Container | Component | Description |
 |---|---|---|
-| Web App | Pages | src/pages (897 files) |
-| Web App | API Clients | src/api (209 files) + generated schema.d.ts from OpenAPI |
+| Web App | Pages | src/pages (899 files) |
+| Web App | API Clients | src/api (210 files) + generated schema.d.ts from OpenAPI |
 | Web App | Mocks | src/mocks (85 files) - dev/test only, must not ship as behaviour |
 | Connect Mobile Library | Offline Sync | src/sync.ts, offline.ts, offline-store.ts |
 | Connect Mobile Library | Push | src/push.ts |
@@ -105,9 +105,9 @@ flowchart TB
 | API | DB Access | db (9): DbService ratchet baseline 331 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup and the trial gate go through the platform DbDoorService), $queryRaw ratchet baseline 271 files, DbCallService gateway in 5 files |
 | API | Connect Mobile API | connect-mobile (6), push, connect-advanced, connect-ask |
 | Worker | - | Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts) |
-| Database | - | PostgreSQL 16, RLS, definer functions, audit; 238 Prisma models, 35 enums; 1026 migrations + 1026 numbered db/sql mirrors |
+| Database | - | PostgreSQL 16, RLS, definer functions, audit; 238 Prisma models, 35 enums; 1035 migrations + 1035 numbered db/sql mirrors |
 | Object Storage | - | Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps |
-| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2189 paths, 2743 operations, 5.47 MB |
+| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2215 paths, 2772 operations, 5.52 MB |
 | Shared Contracts Package | - | pmis/packages/contracts: 16 files, src/index.ts 11 KB |
 
 ## Relationships
