@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OPS_LIMIT_DEFAULTS, applyLimits, globalRatePlan, resetLimits } from '../src/common/ops-limits';
-import { AI_PLATFORM_DEFAULTS, costBudget, normalizePlatform, validatePlatform } from '../src/ai/ai-platform';
+import { AI_PLATFORM_DEFAULTS, costBudget, normalizePlatform, platformGate, resolveHierarchy, validatePlatform } from '../src/ai/ai-platform';
 import { hardCostRefusal } from '../src/ai/ai-platform-context';
 
 /**
@@ -57,5 +57,32 @@ describe('AI cost caps (ARCH46-25)', () => {
     expect(costBudget(p, 80, 100).state).toBe('alert');
     expect(costBudget(p, 100, 100).state).toBe('soft_stop');
     expect(costBudget(p, 500, 0).state).toBe('unlimited');
+  });
+
+  it('one cap, one authority: a hierarchy override narrows but never raises or removes the platform cap', () => {
+    const withOverride = (platformCap: number, overrideCap: number) => normalizePlatform({
+      enabled: true,
+      limits: { max_cost_per_day: platformCap },
+      hierarchy: { enabled: true, overrides: [{ level: 'global', scope_id: '', capability: '*', max_cost_per_day: overrideCap }] },
+    });
+    // Raising above the platform cap is clamped to it; 0 (remove) is clamped to it too.
+    expect(resolveHierarchy(withOverride(10, 50), { capability: 'ask' }).max_cost_per_day).toBe(10);
+    expect(resolveHierarchy(withOverride(10, 0), { capability: 'ask' }).max_cost_per_day).toBe(10);
+    // Narrowing for a scope still works, and an override may set a cap while the platform has none.
+    expect(resolveHierarchy(withOverride(10, 4), { capability: 'ask' }).max_cost_per_day).toBe(4);
+    expect(resolveHierarchy(withOverride(0, 4), { capability: 'ask' }).max_cost_per_day).toBe(4);
+    expect(resolveHierarchy(withOverride(0, 0), { capability: 'ask' }).max_cost_per_day).toBe(0);
+  });
+
+  it('the platform gate soft-stops on the monthly cap exactly like the daily one, on or off', () => {
+    const off = normalizePlatform({ enabled: false, limits: { max_cost_per_day: 0, max_cost_per_month: 100 } });
+    expect(platformGate(off, { capability: 'ask', spent_this_month: 99 }).allowed).toBe(true);
+    const refusedOff = platformGate(off, { capability: 'ask', spent_this_month: 100 });
+    expect(refusedOff.allowed).toBe(false);
+    expect(refusedOff.reason).toContain('monthly');
+    const on = normalizePlatform({ enabled: true, limits: { max_cost_per_day: 0, max_cost_per_month: 100 } });
+    expect(platformGate(on, { capability: 'ask', spent_this_month: 100 }).allowed).toBe(false);
+    const removed = normalizePlatform({ enabled: true, limits: { max_cost_per_day: 0, max_cost_per_month: 0 } });
+    expect(platformGate(removed, { capability: 'ask', spent_today: 999, spent_this_month: 999 }).allowed).toBe(true);
   });
 });

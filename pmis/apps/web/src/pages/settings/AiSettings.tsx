@@ -556,6 +556,8 @@ export function AiSettings() {
         </div>
         <p className="text-sm text-mute" data-testid="aiset-platform-cost">
           {t('aiset.platform_cost_today', { spent: String(platCost.spent_today ?? 0), limit: String(platCost.limit ?? 0), state: String(platCost.state ?? 'unlimited') })}
+          {' '}
+          {t('aiset.platform_cost_month', { spent: String(platCost.spent_this_month ?? 0), limit: String(platCost.month_limit ?? 0), state: String(platCost.month_state ?? 'unlimited') })}
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
           {platList('aiset.platform_kill_capabilities', ['kill_switch', 'capabilities'], 'aiset-platform-kill-capabilities')}

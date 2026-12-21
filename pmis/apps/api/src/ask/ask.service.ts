@@ -600,6 +600,9 @@ export class AskService extends DoorService {
       // 3240: local_model via AI only -- provider/key/egress/DLP/governance/audit are AI's.
       const ai = await this.ai(auth);
       if (!ai) throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The AI engine is not available for the local-model tier.' });
+      // ARCH46-25: the one daily+monthly AI cost cap, before anything is read or run --
+      // the same refusal /ai/ask gives, never masked as an unavailable engine below.
+      await ai.assertCostHeadroom();
       const desc = (await this.filters.describe('sites')) as { items: { key: string; type: string; label_en: string }[] };
       const fields = desc.items.filter((x) => !/^[fc]:/.test(x.key)).map((x) => ({ key: x.key, type: x.type, label_en: x.label_en }));
       let reply;
@@ -607,7 +610,9 @@ export class AskService extends DoorService {
         const payload = modelPayload(question, fields);
         const r = await ai.runFeature('ask', `${String(payload.instruction)}\n${JSON.stringify({ question: payload.question, screens: payload.screens })}`);
         reply = parseModelReply(r.text);
-      } catch {
+      } catch (e) {
+        // A cost-cap refusal (429) is the cap speaking, not an engine failure: pass it on.
+        if (e instanceof ProblemException && e.getStatus() === 429) throw e;
         throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The AI engine did not answer with a reliable query. Try again, or ask a simpler question.' });
       }
       if (reply.kind === 'none') {
@@ -764,6 +769,11 @@ export class AskService extends DoorService {
       await audit('none', 0);
       return { id: 'ask-none', text, sources: [], citations: [], engine: 'none', caps, bundle: this.bundle('none', question, {}, f, input.context ?? null, text) };
     }
+    // ARCH46-25: over either AI cost cap (daily/monthly) nothing is read and nothing runs
+    // on this door either -- Ask, Connect (through answerConnectThread) and /ai/ask share
+    // the one cap and authority. The deterministic branch above already answered without
+    // the model, so reaching the cap never cancels the Ask feature itself.
+    await ai.assertCostHeadroom();
     const cfg = await ai.askSettings();
     if (!cfg.allow_unanchored && !input.records?.length) {
       throw new ProblemException(422, 'validation_failed', { detail: 'Ask is set to anchored questions only.' });
@@ -944,6 +954,7 @@ export class AskService extends DoorService {
       if (!ai) {
         out = { action: b.action, mode, status: 'ai_unavailable', draft: source, is_draft: true };
       } else {
+        await ai.assertCostHeadroom();
         const prompt = [
           mode === 'draft' ? `Draft the following as a reviewable draft. Instruction: ${instruction}` : '',
           mode === 'rewrite' ? `Rewrite the text${b.tone ? ` in a ${b.tone} tone` : ''}, keeping every fact, number, identifier and date unchanged.` : '',

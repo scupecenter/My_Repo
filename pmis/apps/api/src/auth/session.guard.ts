@@ -71,9 +71,11 @@ export class SessionGuard implements CanActivate {
       throw problems.unauthenticated();
     }
     const found = await this.sessions.load(token, (sid) => void this.securityLog.sessionExpired(sid, contextFromRequest(req)));
-    if (!found) throw problems.unauthenticated('The session has ended. Sign in again.');
+    // ARCH46-25: a dead or suspended session still counts against the general per-address
+    // window, so replaying one cannot walk around the limit the public routes obey.
+    if (!found) { await this.globalRate(null, req.ip ?? null); throw problems.unauthenticated('The session has ended. Sign in again.'); }
     const { session, user } = found;
-    if (user.status === 'suspended' || user.status === 'disabled') throw problems.unauthenticated('The session has ended. Sign in again.');
+    if (user.status === 'suspended' || user.status === 'disabled') { await this.globalRate(null, req.ip ?? null); throw problems.unauthenticated('The session has ended. Sign in again.'); }
 
     const live = (req.header('x-sham-live') ?? req.header('x-pmis-live')) === '1';
 
@@ -133,7 +135,8 @@ export class SessionGuard implements CanActivate {
    */
   private async canActivateWithToken(req: Request, secret: string, incompleteOk: boolean): Promise<boolean> {
     const id = await this.apiTokens.identify(secret);
-    if (!id) throw problems.unauthenticated('The API token is not valid.');
+    // ARCH46-25: an unknown token counts against the general per-address window too.
+    if (!id) { await this.globalRate(null, req.ip ?? null); throw problems.unauthenticated('The API token is not valid.'); }
     const wait = await this.limiter.hit(`api-token:${id.id}`, TOKEN_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     if (!tokenMayCall(id.scopes, req.method, apiPath(req.originalUrl))) {

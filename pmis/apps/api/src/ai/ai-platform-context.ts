@@ -56,7 +56,16 @@ export async function aiCostSpentThisMonth(db: DbService): Promise<{ spent: numb
 
 export async function aiCostSnapshot(db: DbService, p: AiPlatformSettings, limit: number): Promise<Record<string, unknown>> {
   const { spent, calls } = await aiCostSpentToday(db);
-  return { day: new Date().toISOString().slice(0, 10), calls, durable: true, ...costBudget(p, spent, limit) };
+  // ARCH46-25: the monthly cap reads on the same snapshot as the daily one, from the same
+  // durable ledger, so every screen shows the same spend against the same two caps.
+  const month = await aiCostSpentThisMonth(db);
+  const monthBudget = costBudget(p, month.spent, p.limits.max_cost_per_month);
+  return {
+    day: new Date().toISOString().slice(0, 10), calls, durable: true, ...costBudget(p, spent, limit),
+    month: new Date().toISOString().slice(0, 7), month_calls: month.calls,
+    spent_this_month: monthBudget.spent_today, month_limit: monthBudget.limit,
+    month_remaining: monthBudget.remaining, month_state: monthBudget.state,
+  };
 }
 
 /** Worst-case estimate when fallback may try every reachable provider: the request is sent once

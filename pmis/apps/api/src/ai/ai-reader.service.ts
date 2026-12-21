@@ -9,7 +9,7 @@ import {
   platformGate, platformStatus, semanticRefusal, validatePlatform,
   type AiIncidentKind, type AiNumberCitation, type AiPlatformSettings, type AiQueryPlan,
 } from "./ai-platform";
-import { aiCostSnapshot, aiCostSpentToday, aiPlatformCallerContext } from "./ai-platform-context";
+import { aiCostSnapshot, aiCostSpentThisMonth, aiCostSpentToday, aiPlatformCallerContext } from "./ai-platform-context";
 
 /**
  * AI record reader (BUILD-AI-01 lane B, contract 0.15.9586, citations spec docs/spec/ai-answer-citations.md).
@@ -107,7 +107,8 @@ export class AiReaderService {
     const platform = await this.platformSettings();
     const ctx = platform.enabled ? await aiPlatformCallerContext(this.db) : {};
     const spent = platform.limits.max_cost_per_day > 0 ? (await aiCostSpentToday(this.db)).spent : 0;
-    const gate = platformGate(platform, { ...ctx, capability: "reader", tool: "ai.records.read", spent_today: spent });
+    const spentMonth = platform.limits.max_cost_per_month > 0 ? (await aiCostSpentThisMonth(this.db)).spent : 0;
+    const gate = platformGate(platform, { ...ctx, capability: "reader", tool: "ai.records.read", spent_today: spent, spent_this_month: spentMonth });
     if (!gate.allowed) throw problems.forbidden("action_forbidden", gate.reason ?? "AI platform gate refused the read.");
   }
 
@@ -168,10 +169,11 @@ export class AiReaderService {
     const ctx = { tenant: b.tenant ?? caller.tenant, project: b.project ?? caller.project,
       user: b.user ?? caller.user, roles: b.roles ?? caller.roles };
     const spent = p.limits.max_cost_per_day > 0 ? (await aiCostSpentToday(this.db)).spent : 0;
+    const spentMonth = p.limits.max_cost_per_month > 0 ? (await aiCostSpentThisMonth(this.db)).spent : 0;
     return {
       context: ctx,
       cost: await aiCostSnapshot(this.db, p, p.limits.max_cost_per_day),
-      gate: platformGate(p, { ...ctx, capability: b.capability ?? "ask", tool: b.tool, text: b.text, provider_kind: b.provider_kind, region: b.region, spent_today: spent }),
+      gate: platformGate(p, { ...ctx, capability: b.capability ?? "ask", tool: b.tool, text: b.text, provider_kind: b.provider_kind, region: b.region, spent_today: spent, spent_this_month: spentMonth }),
       plan: b.steps ? planOrchestration(p, b.steps, { ...ctx, capability: b.capability ?? "ask" }) : null,
       semantic_refusal: b.metric ? semanticRefusal(p, b.metric) : null,
       drift: b.baseline && b.current ? driftReport(p, b.baseline, b.current) : null,

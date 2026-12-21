@@ -177,7 +177,16 @@ export function resolveHierarchy(p: AiPlatformSettings, ctx: AiPlatformContext, 
       if (o.expires_at && Date.parse(o.expires_at) <= now.getTime()) { out.expired_ignored += 1; continue; }
       if (o.enabled !== undefined) { out.enabled = o.enabled; out.provenance.enabled = level; }
       if (o.max_records !== undefined) { out.max_records = o.max_records; out.provenance.max_records = level; }
-      if (o.max_cost_per_day !== undefined) { out.max_cost_per_day = o.max_cost_per_day; out.provenance.max_cost_per_day = level; }
+      if (o.max_cost_per_day !== undefined) {
+        // ARCH46-25: one cap, one authority. A hierarchy override may narrow the platform
+        // daily cap for its scope (or set one while the platform cap is removed), but it may
+        // never raise it or remove it (0) -- only Settings > AI limits do that, for every door.
+        const platformCap = p.limits.max_cost_per_day;
+        out.max_cost_per_day = platformCap > 0
+          ? (o.max_cost_per_day > 0 ? Math.min(o.max_cost_per_day, platformCap) : platformCap)
+          : o.max_cost_per_day;
+        out.provenance.max_cost_per_day = level;
+      }
     }
   }
   return out;
@@ -589,6 +598,8 @@ export interface AiPlatformGateInput extends AiPlatformContext {
   text?: string; field_codes?: string[]; provider_kind?: "local" | "external"; region?: string; training?: boolean; classification?: AiClassification;
   /** The live estimated cost already spent today; at/over the effective daily limit the gate soft-stops new calls. */
   spent_today?: number;
+  /** ARCH46-25: the same ledger summed over the month; at/over limits.max_cost_per_month the gate soft-stops too. */
+  spent_this_month?: number;
 }
 /** The one pre-flight gate every AI surface runs: hierarchy, kill switch, classification/egress, secrets, tools. */
 export function platformGate(p: AiPlatformSettings, input: AiPlatformGateInput):
@@ -597,11 +608,15 @@ export function platformGate(p: AiPlatformSettings, input: AiPlatformGateInput):
   const detected = classifyText(p, input.text ?? "", input.field_codes ?? []);
   const classification = input.classification && AI_CLASSIFICATION_ORDER.indexOf(input.classification) > AI_CLASSIFICATION_ORDER.indexOf(detected) ? input.classification : detected;
   if (!p.enabled) {
-    // The daily cost cap is the one platform limit that binds on its own: an admin who set
-    // max_cost_per_day gets the hard stop even with the rest of the platform layer off.
+    // The cost caps are the platform limits that bind on their own: an admin who set
+    // max_cost_per_day / max_cost_per_month gets the hard stop even with the rest of the
+    // platform layer off (ARCH46-25: the monthly twin binds exactly like the daily one).
     const cap = costBudget(p, input.spent_today ?? 0, effective.max_cost_per_day);
     if (cap.state === "soft_stop")
       return { allowed: false, reason: `AI daily cost hard stop: estimated ${cap.spent_today.toFixed(4)} of ${cap.limit} spent today; new calls are refused until tomorrow or an admin raises the limit`, classification, effective, redact_required: false };
+    const monthCap = costBudget(p, input.spent_this_month ?? 0, p.limits.max_cost_per_month);
+    if (monthCap.state === "soft_stop")
+      return { allowed: false, reason: `AI monthly cost hard stop: estimated ${monthCap.spent_today.toFixed(4)} of ${monthCap.limit} spent this month; new calls are refused until next month or an admin raises the limit`, classification, effective, redact_required: false };
     return { allowed: true, reason: null, classification, effective, redact_required: false };
   }
   if (!effective.enabled) return { allowed: false, reason: "AI capability is disabled by the settings hierarchy for this scope", classification, effective, redact_required: false };
@@ -610,6 +625,9 @@ export function platformGate(p: AiPlatformSettings, input: AiPlatformGateInput):
   const budget = costBudget(p, input.spent_today ?? 0, effective.max_cost_per_day);
   if (budget.state === "soft_stop")
     return { allowed: false, reason: `AI daily cost soft stop: estimated ${budget.spent_today.toFixed(4)} of ${budget.limit} spent today; new calls are refused until tomorrow or an admin raises the limit (in-flight calls finish)`, classification, effective, redact_required: false };
+  const monthBudget = costBudget(p, input.spent_this_month ?? 0, p.limits.max_cost_per_month);
+  if (monthBudget.state === "soft_stop")
+    return { allowed: false, reason: `AI monthly cost soft stop: estimated ${monthBudget.spent_today.toFixed(4)} of ${monthBudget.limit} spent this month; new calls are refused until next month or an admin raises the limit (in-flight calls finish)`, classification, effective, redact_required: false };
   if (input.tool) {
     const tool = toolRefusal(p, input.tool, { ...input, classification });
     if (tool) return { allowed: false, reason: tool, classification, effective, redact_required: false };

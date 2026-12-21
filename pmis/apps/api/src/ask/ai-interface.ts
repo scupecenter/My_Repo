@@ -33,6 +33,11 @@ type AiAskFeature = 'ask' | 'writing' | 'summarize';
 
 export interface AiInterface {
   askSettings(): Promise<AiAskSettingsLike>;
+  /** ARCH46-25: the one AI cost cap (daily + monthly, Settings > AI) checked before any
+   * record is read for a model answer, on the Ask and Connect doors exactly as on /ai/ask.
+   * Deterministic Ask answers never call this, so reaching the cap stops model spend only,
+   * never the Ask feature itself. Throws 429 while either cap is already spent. */
+  assertCostHeadroom(): Promise<void>;
   runFeature(feature: AiAskFeature, prompt: string, citedValues?: number[], sourceKinds?: string[]): Promise<{ id: string; text: string }>;
   readRecords(
     anchors: { kind: string; id: string }[] | undefined,
@@ -74,6 +79,7 @@ export async function loadAiInterface(
       | {
           runFeature?: (feature: string, prompt: string, images?: unknown[], sourceKinds?: string[], opts?: { cited_values?: number[] }) => Promise<{ id: string; text: string }>;
           askSettings?: () => Promise<Partial<AiAskSettingsLike>>;
+          assertCostHeadroom?: () => Promise<void>;
         }
       | undefined;
     if (!ai?.runFeature) return null;
@@ -93,6 +99,9 @@ export async function loadAiInterface(
           system_prompt_extra: typeof s.system_prompt_extra === 'string' ? s.system_prompt_extra : '',
         };
       },
+      // The same durable daily+monthly cap /ai/ask checks; absent on an older AI carrier
+      // it is a no-op and the call-time hard gate in runFeature still refuses exceedance.
+      assertCostHeadroom: async () => { await ai.assertCostHeadroom?.(); },
       // Source kinds ride along so the knowledge allowlist/blocklist governs this path too.
       runFeature: (feature, prompt, citedValues, sourceKinds) =>
         ai.runFeature!(featureOf(feature), prompt, [], [...new Set(sourceKinds ?? [])], { cited_values: citedValues ?? [] }),

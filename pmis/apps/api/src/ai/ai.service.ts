@@ -426,10 +426,19 @@ export class AiService {
     const platform = await this.platformSettings();
     const limit = platform.limits.max_cost_per_day;
     const monthLimit = platform.limits.max_cost_per_month;
-    if (limit > 0 && (await aiCostSpentToday(this.db)).spent >= limit)
-      throw new ProblemException(429, "rate_limited", { detail: "AI daily cost hard cap is reached; the question was not read or run." });
-    if (monthLimit > 0 && (await aiCostSpentThisMonth(this.db)).spent >= monthLimit)
-      throw new ProblemException(429, "rate_limited", { detail: "AI monthly cost hard cap is reached; the question was not read or run." });
+    // ARCH46-25: alert/audit on the pre-flight refusal too, same System Log event the
+    // call-time gate writes, whichever door (AI, Ask, Connect) asked first. commit:true
+    // so the audit row survives the refused request's rollback.
+    const dailySpent = limit > 0 ? (await aiCostSpentToday(this.db)).spent : 0;
+    if (limit > 0 && dailySpent >= limit) {
+      await this.syslog.write("warn", "ai_cost_cap_reached", { period: "daily", spent: dailySpent, limit, preflight: true });
+      throw new ProblemException(429, "rate_limited", { detail: "AI daily cost hard cap is reached; the question was not read or run.", commit: true });
+    }
+    const monthSpent = monthLimit > 0 ? (await aiCostSpentThisMonth(this.db)).spent : 0;
+    if (monthLimit > 0 && monthSpent >= monthLimit) {
+      await this.syslog.write("warn", "ai_cost_cap_reached", { period: "monthly", spent: monthSpent, limit: monthLimit, preflight: true });
+      throw new ProblemException(429, "rate_limited", { detail: "AI monthly cost hard cap is reached; the question was not read or run.", commit: true });
+    }
   }
 
   /** Stamps the settled estimated cost on the call's audit row (the durable ledger, 99987). */
@@ -673,11 +682,10 @@ export class AiService {
     await this.hardCostGateAll(platform, gov,
       order.filter((kind) => cfg.providers[kind]?.endpoint_url && cfg.providers[kind]?.embeddings_model
         && (kind !== "external" || cfg.external_allowed))
-        .map((kind) => ({ kind, model: cfg.providers[kind].embeddings_model })),
+        .map((kind) => ({ kind, model: cfg.providers[kind].embeddings_model ?? "" })),
       Buffer.byteLength(clean), 0);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('semantic_index'::text, ${primary}::text, ${cfg.providers[primary].embeddings_model || ""}::text, ${Buffer.byteLength(clean)}::int, ${clean}::text) AS r`);
     let lastCode = "error";
-    let attempted = 0;
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = primary;
     let lastModel = cfg.providers[primary].embeddings_model || "";
@@ -686,7 +694,6 @@ export class AiService {
       const model = p?.embeddings_model ?? "";
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
-      attempted += 1;
       attemptPrices.push(this.costPer1k(gov, platform, kind, model));
       lastKind = kind;
       lastModel = model;
@@ -728,8 +735,9 @@ export class AiService {
     const sensitivity0: AiSensitivity = opts.sensitivity ?? "internal";
     const caller = platform.enabled ? await aiPlatformCallerContext(this.db) : {};
     const spentToday = platform.limits.max_cost_per_day > 0 ? (await aiCostSpentToday(this.db)).spent : 0;
+    const spentMonth = platform.limits.max_cost_per_month > 0 ? (await aiCostSpentThisMonth(this.db)).spent : 0;
     const gate = platformGate(platform, {
-      ...caller, spent_today: spentToday,
+      ...caller, spent_today: spentToday, spent_this_month: spentMonth,
       capability: feature, tool: "ai.feature.run", text: prompt,
       provider_kind: opts.forceProvider ?? cfg.provider,
       classification: sensitivity0 === "restricted" ? "restricted" : sensitivity0 === "sensitive" ? "sensitive" : undefined,

@@ -283,6 +283,7 @@ describe('PMO39 membership-first on every Ask door', () => {
       };
       const ai = {
         askSettings: async () => ({}),
+        assertCostHeadroom: async () => { events.push('cost-cap'); },
         runFeature: async () => { throw new Error('model reached'); },
       };
       return new AiAskService(reader as never, ai as never, db as never);

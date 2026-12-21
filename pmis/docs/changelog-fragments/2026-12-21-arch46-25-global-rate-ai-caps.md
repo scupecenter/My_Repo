@@ -8,3 +8,12 @@ Log alert/audit row. The AI hard cost cap gains a monthly twin (`limits.max_cost
 in Settings > AI, 0 = unlimited) summed from the same durable `ai_calls` ledger; crossing
 the alert percentage or either cap writes a System Log row and the call is refused before
 it starts. #4060 untouched.
+
+Completion (same carrier): the rates group now renders in Settings > Security > Limits (it
+was stored but hidden, so the general limits could not be raised or removed from the
+screen); a dead, suspended or unknown-token request counts against the per-address window;
+Ask and Connect check the same daily+monthly cap before any record is read for a model
+answer (deterministic Ask still answers, so the cap never cancels the feature), with the
+refusal audited and never masked as an engine failure; a hierarchy override may narrow the
+platform daily cap but never raise or remove it; the platform gate and the Settings > AI
+cost line read the monthly cap beside the daily one.
