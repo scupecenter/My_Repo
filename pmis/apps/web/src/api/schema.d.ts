@@ -43775,7 +43775,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/exports/drill/{kind}/{id}": {
     "/steering-committee": {
         parameters: {
             query?: never;
@@ -43784,11 +43783,6 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Drill down from a report row to its record (0.15.9908)
-         * @description 0.15.9908. Resolves the target and re-checks the caller's grants on open (the module view grant and the region). A target the caller may no longer read is 403; a kind whose backing content has not landed is 404 with the dependency named. The trail is the live ancestry; each step is a drill-down of its own.
-         */
-        get: operations["drillDown"];
-        put?: never;
          * The steering committee unified screen (committees, members, settings, submission inbox)
          * @description 0.15.12340. One screen payload: committees with members and resolved settings, and submissions with evidence, reviews, votes, signed decisions, actions, effects, notifications and the approval stamp. The optional submission query selects one submission. Needs view on dashboard or reports.
          */
@@ -43885,7 +43879,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/exports/layouts/by-key/{report_key}": {
     "/steering-committee/submissions": {
         parameters: {
             query?: never;
@@ -43893,22 +43886,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The caller's saved layout for a report (0.15.9908)
-         * @description 0.15.9908. The layout, or null when none is saved. The key travels URL-encoded.
-         */
-        get: operations["getReportLayout"];
-        /**
-         * Save the caller's layout for a report (0.15.9908)
-         * @description 0.15.9908. Columns in order with a width each (40 to 600); print_columns is the separate print layout, or null for print-like-screen.
-         */
-        put: operations["saveReportLayout"];
-        post?: never;
-        /**
-         * Delete the caller's layout for a report (0.15.9908)
-         * @description 0.15.9908. Back to the default layout.
-         */
-        delete: operations["deleteReportLayout"];
         get?: never;
         put?: never;
         /**
@@ -44217,6 +44194,54 @@ export interface paths {
          */
         post: operations["postSteeringCommitteeTick"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/drill/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drill down from a report row to its record (0.15.9908)
+         * @description 0.15.9908. Resolves the target and re-checks the caller's grants on open (the module view grant and the region). A target the caller may no longer read is 403; a kind whose backing content has not landed is 404 with the dependency named. The trail is the live ancestry; each step is a drill-down of its own.
+         */
+        get: operations["drillDown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/layouts/by-key/{report_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's saved layout for a report (0.15.9908)
+         * @description 0.15.9908. The layout, or null when none is saved. The key travels URL-encoded.
+         */
+        get: operations["getReportLayout"];
+        /**
+         * Save the caller's layout for a report (0.15.9908)
+         * @description 0.15.9908. Columns in order with a width each (40 to 600); print_columns is the separate print layout, or null for print-like-screen.
+         */
+        put: operations["saveReportLayout"];
+        post?: never;
+        /**
+         * Delete the caller's layout for a report (0.15.9908)
+         * @description 0.15.9908. Back to the default layout.
+         */
+        delete: operations["deleteReportLayout"];
         options?: never;
         head?: never;
         patch?: never;
@@ -150145,7 +150170,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    drillDown: {
     getSteeringCommittee: {
         parameters: {
             query?: {
@@ -151041,7 +151065,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getPmoHubDashboardSettings: {
+    drillDown: {
         parameters: {
             query?: never;
             header?: never;

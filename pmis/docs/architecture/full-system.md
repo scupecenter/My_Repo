@@ -14,7 +14,7 @@ manifest is refreshed with `--update-tags`.
 ```mermaid
 flowchart TB
   subgraph L0["Steering and intelligence"]
-    nsteering["Steering Committee<br/>open #4050"]
+    nsteering["Steering Committee<br/>merged"]
     ncommittee_links["Committee decision links and report<br/>open #3980"]
     npending_decisions["Pending decisions list<br/>merged"]
     ntask_approvals["Task and register approvals<br/>open #2119"]
@@ -65,7 +65,7 @@ flowchart TB
 
 | Layer | Component | State | Carrier |
 |---|---|---|---|
-| Steering and intelligence | Steering Committee | open | #4050 |
+| Steering and intelligence | Steering Committee | merged | #4050 |
 | Steering and intelligence | Committee decision links and report | open | #3980 |
 | Steering and intelligence | Pending decisions list | merged | #2105 |
 | Steering and intelligence | Task and register approvals | open | #2119 |
@@ -100,4 +100,5 @@ flowchart TB
 | Platform and data | C4 inventory refresh carrier | open | #4060 |
 | Platform and data | Top-level sham/ directory move (merges last) | open | #3497 |
 
-Components: 34 (14 merged, 20 open).
+Components: 34 (15 merged, 19 open).
+

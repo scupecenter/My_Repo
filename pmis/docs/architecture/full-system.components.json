@@ -2,7 +2,7 @@
   "comment": "Full-system component manifest: merged = on main, open = carrier PR still unmerged. Edit this file, then run pmis/tools/quality/architecture/generate-diagrams.mjs. CI checks tags against GitHub on every push to main.",
   "layers": [
     { "name": "Steering and intelligence", "components": [
-      { "id": "steering", "name": "Steering Committee", "state": "open", "pr": 4050 },
+      { "id": "steering", "name": "Steering Committee", "state": "merged", "pr": 4050 },
       { "id": "committee-links", "name": "Committee decision links and report", "state": "open", "pr": 3980 },
       { "id": "pending-decisions", "name": "Pending decisions list", "state": "merged", "pr": 2105 },
       { "id": "task-approvals", "name": "Task and register approvals", "state": "open", "pr": 2119 },
@@ -47,3 +47,4 @@
     ]}
   ]
 }
+
