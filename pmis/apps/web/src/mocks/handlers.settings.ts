@@ -6534,7 +6534,7 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
   http.get(`${B}/sales-readiness/protection`, () => { const g = guard(); if (g) return g;
     const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protEvents?: Record<string, unknown>[]; protLicense?: Record<string, unknown> };
     s.protSettings ??= { enabled: true, require_signed_license: true, enforce_seats: true, enforce_modules: true,
-      enforce_expiry: true, warn_days: 30, notify_on_reject: true, notify_on_gate: true, notify_on_import: true,
+      enforce_expiry: true, enforce_installation_binding: true, require_installation_binding: false, warn_days: 30, notify_on_reject: true, notify_on_gate: true, notify_on_import: true,
       notify_license_expiry: true, integrity_status: 'unknown', integrity_detail: '', integrity_checked_at: null };
     return HttpResponse.json({ settings: s.protSettings, installed_version: '0.15.9965', installed_at: '2026-12-11T00:00:00.000Z', installation_fingerprint: 'a'.repeat(64),
       update_trust: { require_signed_updates: true, trusted_key_fingerprint: '', allow_downgrade: false, notify_on_reject: true, key_rotation_note: '' },
@@ -6548,7 +6548,7 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
   http.get(`${B}/sales-readiness/protection/settings`, () => { const g = guard(); if (g) return g;
     const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protVersion?: number };
     s.protSettings ??= { enabled: true, require_signed_license: true, enforce_seats: true, enforce_modules: true,
-      enforce_expiry: true, warn_days: 30, notify_on_reject: true, notify_on_gate: true, notify_on_import: true,
+      enforce_expiry: true, enforce_installation_binding: true, require_installation_binding: false, warn_days: 30, notify_on_reject: true, notify_on_gate: true, notify_on_import: true,
       notify_license_expiry: true, integrity_status: 'unknown', integrity_detail: '', integrity_checked_at: null };
     return HttpResponse.json({ settings: s.protSettings, version: s.protVersion ?? 1 }); }),
   http.put(`${B}/sales-readiness/protection/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g;
