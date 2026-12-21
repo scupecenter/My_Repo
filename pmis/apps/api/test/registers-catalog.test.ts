@@ -13,6 +13,7 @@ import {
 import { startApp, superDb } from "./helpers";
 import {
   G,
+  PMO_LINKAGE,
   PMO_LINKAGE_RISKS_CHANGE,
   Team,
   approveFlex,
@@ -146,7 +147,9 @@ const SPECS: Spec[] = [
     module: "quality",
     type: "snag",
     fieldsInclude: ["record_code", "stage", "severity", "approved_by"],
-    data: () => ({
+    data: (t) => ({
+      ...PMO_LINKAGE,
+      responsible_user: t.entry.user.id,
       record_code: `QI-${U}`,
       stage: "CW QC",
       severity: "Major",
@@ -170,6 +173,8 @@ const SPECS: Spec[] = [
       "issue_status",
     ],
     data: (t) => ({
+      ...PMO_LINKAGE,
+      responsible_user: t.entry.user.id,
       pending_issue: "Access key missing",
       raised_date: "2026-01-05",
       issue_status: "Open",
@@ -642,7 +647,7 @@ describe("rules of the spec", () => {
     const na = await q.entry.api.call("post", recPath("quality"), {
       site_id: q.site.id,
       record_type: "itp",
-      data: { record_code: `QI-N-${U}`, result: "N/A" },
+      data: { ...PMO_LINKAGE, responsible_user: q.entry.user.id, record_code: `QI-N-${U}`, result: "N/A" },
     });
     expect(
       (
@@ -659,6 +664,8 @@ describe("rules of the spec", () => {
       site_id: q.site.id,
       record_type: "itp",
       data: {
+        ...PMO_LINKAGE,
+        responsible_user: q.entry.user.id,
         record_code: `QI-O-${U}`,
         result: "N/A",
         na_reason: "No ITP for this scope",
@@ -672,7 +679,7 @@ describe("rules of the spec", () => {
     const snag = await q.entry.api.call("post", recPath("quality"), {
       site_id: q.site.id,
       record_type: "snag",
-      data: { record_code: `QI-G-${U}` },
+      data: { ...PMO_LINKAGE, responsible_user: q.entry.user.id, record_code: `QI-G-${U}` },
     });
     expect(
       (
@@ -768,6 +775,8 @@ describe("rules of the spec", () => {
         site_id: i.site.id,
         ...owner,
         data: {
+          ...PMO_LINKAGE,
+          responsible_user: i.entry.user.id,
           pending_issue: "x",
           raised_date: "2026-01-05",
           issue_status: "Open",

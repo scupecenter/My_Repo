@@ -3,7 +3,7 @@
 Why: the web e2e suite runs on the in-browser mock API, so it cannot prove database rules (guard triggers, SQL doors, RLS, If-Match, audit rows). This runbook starts the real API on a scratch PostgreSQL database with the web app pointed at it, so a Playwright run exercises the feature end to end. Every PR checklist has a Walkthrough step (below).
 
 ## One call
-Needs PostgreSQL 16 listening on `127.0.0.1:5433` with trust auth for the superuser `postgres` (override with `PG_HOST`, `PG_PORT`, `PG_SUPER`), `psql`, node 22 and Chrome.
+Needs PostgreSQL 16 listening on `127.0.0.1:5433` with trust auth for the superuser `postgres` (override with `PG_HOST`, `PG_PORT`, `PG_SUPER`), `psql`, node 24 and Chrome.
 
     cd pmis && tools/walkthrough/start.sh     # about 90 s the first time; prints READY api:3000 web:5174
     tools/walkthrough/stop.sh

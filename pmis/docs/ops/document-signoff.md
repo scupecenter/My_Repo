@@ -9,7 +9,7 @@
 - Rights: one new permission `sign_documents` (region-scoped, default off, in the permission grid). The table `document_signoffs` grants only SELECT and INSERT to the application role; row-level rules allow reading by the document's region and visibility, and inserting only with the sign right for that region. A database trigger re-checks the level order and the switch, so a bypassed API still cannot skip level 1 or sign a revoked document.
 - Rollback: switch the setting off. Signed copies already made stay as ordinary stored files; the panel disappears.
 
-## Trust core (migration 12312)
+## Trust core (migration 12316)
 
 - One scoped assurance policy (`trust_assurance_policies`: global/organization/project/role/document_type, latest row wins, winning source shown) and one hash-chained evidence register (`trust_evidence_log`, insert-only) over this carrier. Key purposes stay separated at their owners (`trust_key_purposes` names purposes and status only, no key material; one status vocabulary: active, rotating, retired, compromised). Migrations apply lexicographically, so 12312 (trust tables/policy/evidence) runs before 1453 (sign-off table) and everything touching `document_signoffs` is late-bound in 1453.
 - Activation is a real switch (`trust.settings.enabled`, off by default): while it is off, mandatory trust doors fail closed (`trust_not_activated`); setup doors stay open so an admin prepares, then activates. The activation test is ok only when the chain verifies and trust is activated.

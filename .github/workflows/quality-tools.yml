@@ -1,7 +1,8 @@
 # Code quality review tools beside the dependency graph: Structurizr/C4
 # (architecture model validity and drift), Knip (unused files,
 # exports and dependencies), jscpd (copy-paste clones) and Spectral (OpenAPI
-# contract) on every pull request and push to main; SonarQube Community
+# contract), ast-grep (structural rules) and hadolint (Dockerfile lint)
+# on every pull request and push to main; SonarQube Community
 # (bugs, vulnerabilities, code smells, complexity, duplication) weekly and on
 # manual dispatch as a temporary server inside the job, with no account and
 # no stored secret. Since 2026-12-16 every tool is a shrink-only ratchet
@@ -13,49 +14,12 @@
 name: Code quality tools
 
 on:
+  # TEST2-20261218-37/39 (A01/A03): no base-branch or paths filter — stacked carriers run it, and the
+  # jobs can be made required without the paths trap (a path-skipped required check never reports).
   pull_request:
-    branches: [main]
     types: [opened, synchronize, reopened, labeled]
-    paths:
-      - 'pmis/apps/api/src/**'
-      - 'pmis/apps/api/test/**'
-      - 'pmis/apps/web/src/**'
-      - 'pmis/apps/web/e2e/**'
-      - 'pmis/contracts/openapi.yaml'
-      - 'pmis/tools/quality/**'
-      - 'ARCHITECTURE.md'
-      - 'pmis/packages/**'
-      - 'pmis/docs/architecture/c4/**'
-      - 'pmis/docs/adr/**'
-      - 'pmis/tools/checks/**'
-      - '.jscpd.json'
-      - '.spectral.yaml'
-      - 'sonar-project.properties'
-      - '.github/workflows/**'
-      - '.github/tool-pins.json'
-      - '.github/scripts/**'
-      - '.github/semgrep/**'
   push:
     branches: [main]
-    paths:
-      - 'pmis/apps/api/src/**'
-      - 'pmis/apps/api/test/**'
-      - 'pmis/apps/web/src/**'
-      - 'pmis/apps/web/e2e/**'
-      - 'pmis/contracts/openapi.yaml'
-      - 'pmis/tools/quality/**'
-      - 'ARCHITECTURE.md'
-      - 'pmis/packages/**'
-      - 'pmis/docs/architecture/c4/**'
-      - 'pmis/docs/adr/**'
-      - 'pmis/tools/checks/**'
-      - '.jscpd.json'
-      - '.spectral.yaml'
-      - 'sonar-project.properties'
-      - '.github/workflows/**'
-      - '.github/tool-pins.json'
-      - '.github/scripts/**'
-      - '.github/semgrep/**'
   schedule:
     - cron: '43 3 * * 1'
   workflow_dispatch:
@@ -65,7 +29,7 @@ permissions:
 
 concurrency:
   group: quality-tools-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cancel main: a cancellation must not hide a failure
 
 jobs:
   tool-pins:
@@ -79,6 +43,37 @@ jobs:
           persist-credentials: false
       - name: Reject any unpinned image/action/rule reference
         run: python3 .github/scripts/check-tool-pins.py
+
+  structural-lint:
+    name: ast-grep + hadolint (structural and Dockerfile lint gate)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+
+      # Pinned official release binaries, sha256-verified before use
+      # (same pinning discipline as the tool images in tool-pins.json).
+      - name: Download pinned ast-grep 0.51.4 and hadolint 2.16.1
+        run: |
+          set -euo pipefail
+          mkdir -p .structural-lint-tools
+          curl -fsSL -o .structural-lint-tools/ast-grep.zip \
+            https://github.com/ast-grep/ast-grep/releases/download/0.51.4/app-x86_64-unknown-linux-gnu.zip
+          echo "d45e3e09868fe7feda84a8d3ea507529c651b5a251e4a39b628a4030180b02e1  .structural-lint-tools/ast-grep.zip" | sha256sum -c -
+          unzip -o -q .structural-lint-tools/ast-grep.zip -d .structural-lint-tools
+          curl -fsSL -o .structural-lint-tools/hadolint \
+            https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-linux-x86_64
+          echo "a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244  .structural-lint-tools/hadolint" | sha256sum -c -
+          chmod +x .structural-lint-tools/ast-grep .structural-lint-tools/hadolint
+
+      # Self-test fixtures first (bad caught, clean passes for both
+      # tools), then the real scan: ast-grep rules over the API/web
+      # sources and hadolint over every Dockerfile in the tree.
+      - name: ast-grep + hadolint gate (self-test, then real scan)
+        run: bash .github/scripts/check-structural-lint.sh .structural-lint-tools/ast-grep .structural-lint-tools/hadolint
 
   quality:
     name: Knip + jscpd + Spectral (shrink-only ratchet gate)
@@ -118,11 +113,38 @@ jobs:
       - name: High architecture gate (C4 high items)
         run: node pmis/tools/quality/architecture/check-architecture.mjs
 
+      # Lockfile root-identity gate: every package-lock.json must name
+      # the same package (and version) as the package.json beside it, so
+      # vulnerability scanners never match a stale root name against an
+      # unrelated public package (the forms lockfile false positive).
+      - name: Lockfile identity gate (lockfile root matches package.json)
+        run: |
+          node pmis/tools/quality/check-lockfile-identity.mjs
+          node --test pmis/tools/quality/check-lockfile-identity.test.mjs
+
       - name: Install quality tools and app dependencies
         run: |
           (cd pmis/tools/quality && npm ci --ignore-scripts --no-audit --no-fund)
           (cd pmis/apps/api && npm ci --ignore-scripts --no-audit --no-fund)
           (cd pmis/apps/web && npm ci --ignore-scripts --no-audit --no-fund)
+
+      # Derived-files registry + stale doc-snapshot ratchet
+      # (SKILLS-FIX-20261218-31/36): every generated file many carriers touch
+      # names its source, generator and drift gate; dated status snapshots
+      # in docs may only shrink.
+      - name: Derived files registry and doc snapshot ratchet
+        run: |
+          node pmis/tools/quality/check-derived-files.mjs
+          node pmis/tools/quality/check-realapi-contract.mjs
+          node --test pmis/tools/quality/check-realapi-contract.test.mjs
+          node pmis/tools/quality/check-doc-snapshots.mjs
+
+      # schema.d.ts is generated from contracts/openapi.yaml (gen:api);
+      # regenerating must be a no-op or the committed copy has drifted.
+      - name: Generated API types match the contract (gen:api drift)
+        run: |
+          (cd pmis/apps/web && npm run gen:api)
+          git diff --exit-code -- pmis/apps/web/src/api/schema.d.ts
 
       - name: Knip (unused files, exports, dependencies)
         working-directory: pmis/tools/quality
@@ -239,14 +261,14 @@ jobs:
           test -n "$pulled"
           image="$pulled"
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
+            "$image" \
             validate -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
+            "$image" \
             export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
             -format mermaid -output /usr/local/structurizr/structurizr-c4-reports
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
+            "$image" \
             export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
             -format json -output /usr/local/structurizr/structurizr-c4-reports
           test -n "$(ls -A structurizr-c4-reports)"
@@ -279,7 +301,7 @@ jobs:
 
   sonar:
     name: SonarQube Community (temporary in-job server, ratchet gate)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'quality-sonar')
+    if: github.event_name == 'schedule' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'quality-sonar')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     # Same throwaway CI-only PostgreSQL test values as ci.yml (never reused

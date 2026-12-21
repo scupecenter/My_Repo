@@ -5,6 +5,15 @@ Headings used: **Decisions** · **Added** · **Changed** · **Security** · **Op
 The binding reference for delivery rules is `docs/adr/0018-delivery-process.md` and `../CONTRIBUTING.md`; this file recounts when and why they changed.
 
 
+## 2026-12-21: Security and architecture-audit scope executed and pushed
+**Decisions**
+- The former agreed scope 118 closed 118 executed and 0 remaining, closed by merge with #4060. The current agreed scope is 54: 8 security items plus 46 architecture-audit items, 54 executed and pushed in their carriers and 0 remaining by the coding/pushed criterion. Executed and pushed is not merged and not operationally accepted; checking, repair, merging and operational acceptance continue separately, by priority, on exact heads.
+- The Steering Committee is a separate layer above the PMO and decides only above its delegation. All registers live in the PMO layer as the single source of truth and appear inside each project filtered to that project's data and permissions; Site Hub, its lists and Dismantle are perspectives on the same source, never a second register, and Site Hub standard lists are defined from scratch inside the system with no Excel seed.
+- One SSO stack (#4058) replaces the competing implementations; the unique items were moved into it and the competitors closed after line-by-line containment proof. Calendar ownership is #3884, with #3847 closed as fully duplicated in it.
+- The `pmis/` to `sham/` rename (#3497) is coded and pushed and merges absolutely last, after every carrier still editing inside `pmis/`, rebuilt over the final `main` if `main` moves first.
+**Security**
+- Secure payment settings, password policy, session security, account recovery and lock, security headers with empty-default CORS, a unified security/audit log and a production-mode guard are executed and pushed in their carriers with complete settings; signed system-generated Excel templates and webhook timestamp/nonce replay protection likewise. None of this is claimed merged or operationally accepted here.
+
 ## 2026-12-11: PMO foundation (9643–9646)
 **Added**
 - Unified Project Management Office foundation: the projects table with sites linked to the project, a single portfolio model with membership at enforced levels (executive/office/delivery) and an actual membership filter determining what each user sees, the strategic layer above the portfolio with strategic fit and a single rebalancing and termination path, a shared metrics dictionary with a reference date and calculation time, benefit-to-objective linking with a documented measurement source, contractor existence and freshness checks, an alerts bar, an export dialog, settings interfaces for export, customisation and reports, a single settings page linking the seven scattered settings pages without moving any code, and site lists for each region with a back link to /pmo, a recorded rounding-deviation limit and a live matching check. The projects board shows any number of projects with no fixed limit, and readings are calculated directly from the data with no hand-written number.

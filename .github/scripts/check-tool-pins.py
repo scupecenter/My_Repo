@@ -96,6 +96,12 @@ for fname, text in workflows.items():
             if not re.search(r"tool-image-[a-z-]+-[0-9a-f]{64}-linux-amd64-v1", line):
                 err(fname, i + 1, "tool-image cache key must contain the full pinned digest")
 
+for b in PINS.get("binaries", []):
+    if b["url"] not in all_text:
+        err("tool-pins.json", 0, "pinned binary %s url not used in any workflow" % b["name"])
+    if b["sha256"] not in all_text:
+        err("tool-pins.json", 0, "pinned binary %s sha256 not verified in any workflow" % b["name"])
+
 rules = PINS["semgrep_rules"]
 rules_path = os.path.join(ROOT, rules["path"])
 if not os.path.isfile(rules_path):

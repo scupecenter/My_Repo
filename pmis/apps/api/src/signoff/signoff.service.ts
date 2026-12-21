@@ -398,7 +398,7 @@ export class SignoffService {
     };
   }
 
-  // ---------------------------------------------------------------- trust core (12312)
+  // ---------------------------------------------------------------- trust core (12316)
 
   /** POST /documents/signoffs/lifecycle: void, supersede or expire — a new row, never erasure (item 5). */
   async lifecycle(auth: AuthContext, raw: unknown) {

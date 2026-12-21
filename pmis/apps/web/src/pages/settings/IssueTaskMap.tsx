@@ -50,6 +50,7 @@ export function IssueTaskMap() {
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('issueMap.title')}</caption>
           <thead className="text-mute"><tr>{['task', 'stage', 'category', 'reason', 'actions'].map((k) => <th key={k} className="p-2 text-start">{t(`issueMap.col_${k}`)}</th>)}</tr></thead>
           <tbody data-testid="issue-map-rows">
             {d.items.map((r) => (

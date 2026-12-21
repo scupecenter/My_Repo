@@ -20,9 +20,12 @@
 //   node generate-diagrams.mjs --update-tags
 //        refresh manifest states from GitHub, then regenerate
 //
-// CI (.github/workflows/architecture-diagrams.yml) runs --check and
-// --check-tags on every push to main (every merge) and on pull requests
-// that touch architecture inputs, so drift fails instead of going stale.
+// CI (.github/workflows/architecture-diagrams.yml) runs --check on every
+// push to main (every merge), then --update-tags and regeneration, uploading
+// the regenerated files as an artifact for committing back (the workflow
+// token is read-only, so it never commits to protected main itself). Pull
+// requests that touch architecture inputs run --check and --check-tags, so
+// stale tags or diagram drift fail there instead of going stale.
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,7 +41,7 @@ const P = {
   migrations: "pmis/apps/api/prisma/migrations",
 };
 const read = (p) => readFileSync(join(root, p), "utf8");
-const esc = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ").trim();
+const esc = (s) => String(s ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ").trim();
 const mid = (s) => "n" + String(s).replace(/[^A-Za-z0-9]/g, "_");
 
 // ---------- 1. merged-only diagram from the C4 export ----------
@@ -131,10 +134,11 @@ function fullDiagram(manifest) {
   lines.push("The whole system, top layer first. Every component is tagged **merged**");
   lines.push("(on `main`) or **open #PR** (its carrier is still unmerged), so unmerged");
   lines.push("work is never presented as running reality. For merged code only see");
-  lines.push("[merged-system.md](merged-system.md). CI checks the tags against GitHub");
-  lines.push("on every push to `main`: a carrier that merged while still tagged open");
-  lines.push("(or the reverse) fails the `architecture-diagrams` workflow until the");
-  lines.push("manifest is refreshed with `--update-tags`.");
+  lines.push("[merged-system.md](merged-system.md). CI regenerates the tags");
+  lines.push("automatically on every push to `main` (`--update-tags`) and uploads the");
+  lines.push("regenerated files as the `architecture-regenerated` artifact; the");
+  lines.push("committed manifest is refreshed from that regeneration. Pull requests");
+  lines.push("touching architecture inputs fail on stale tags or diagram drift.");
   lines.push("");
   lines.push("```mermaid");
   lines.push("flowchart TB");
@@ -283,15 +287,41 @@ function relationsMap() {
 
 // ---------- GitHub tag checks ----------
 async function prState(n) {
+  // The PR number comes from the committed manifest file; only a positive
+  // integer may reach the outbound GitHub request (CodeQL
+  // js/file-access-to-http), never arbitrary file data.
+  const prNumber = Number(n);
+  if (!Number.isSafeInteger(prNumber) || prNumber <= 0) throw new Error(`invalid PR number in manifest: ${n}`);
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
-  const res = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY || "scupecenter/My_Repo"}/pulls/${n}`, {
-    headers: { Accept: "application/vnd.github+json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-  });
-  if (!res.ok) throw new Error(`GitHub PR #${n}: HTTP ${res.status}`);
-  const d = await res.json();
-  return d.merged_at ? "merged" : d.state === "open" ? "open" : "closed-unmerged";
+  // GitHub intermittently answers a single PR read with 502/503/504 (seen
+  // 2026-12-21: #3916 failed this gate in CI with HTTP 503 while the
+  // diagrams themselves were current, and #3886 answered 503 once locally
+  // before succeeding). Retry only those transient failures, with a short
+  // backoff, instead of failing the drift gate on them; any other HTTP
+  // status still fails immediately, and a transient failure that survives
+  // every attempt still fails the gate.
+  let lastError;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, attempt * 2000));
+    let res;
+    try {
+      res = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY || "scupecenter/My_Repo"}/pulls/${prNumber}`, {
+        headers: { Accept: "application/vnd.github+json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      });
+    } catch (error) {
+      lastError = error;
+      continue;
+    }
+    if (res.ok) {
+      const d = await res.json();
+      return d.merged_at ? "merged" : d.state === "open" ? "open" : "closed-unmerged";
+    }
+    lastError = new Error(`GitHub PR #${prNumber}: HTTP ${res.status}`);
+    if (![502, 503, 504].includes(res.status)) throw lastError;
+  }
+  throw lastError;
 }
-async function checkTags(manifest, update) {
+async function checkTags(manifest, update, allowMergedDrift = false) {
   let drift = 0;
   for (const layer of manifest.layers) for (const c of layer.components) {
     if (!c.pr) continue;
@@ -299,8 +329,14 @@ async function checkTags(manifest, update) {
     const want = live === "merged" ? "merged" : "open";
     if (live === "closed-unmerged") { console.error(`#${c.pr} (${c.name}) closed unmerged - retag or remove the component`); drift++; }
     else if (c.state !== want) {
-      console.error(`#${c.pr} (${c.name}) tagged ${c.state}, live ${live}`);
-      drift++; if (update) c.state = want;
+      // On main after a merge, a tag flipping open -> merged is the expected
+      // result of the merge itself (audit item 7): with --allow-merged-drift
+      // it is reported for regeneration, not counted as a failure. A carrier
+      // closed unmerged always fails: its component must be retagged/removed.
+      const mergedDrift = allowMergedDrift && live === "merged";
+      console.error(`#${c.pr} (${c.name}) tagged ${c.state}, live ${live}${mergedDrift ? " (merged drift: regenerate, not a failure)" : ""}`);
+      if (!mergedDrift) drift++;
+      if (update) c.state = want;
     }
   }
   return drift;
@@ -310,8 +346,8 @@ async function checkTags(manifest, update) {
 const mode = process.argv[2] || "--write";
 const manifest = JSON.parse(read(P.manifest));
 if (mode === "--check-tags" || mode === "--update-tags") {
-  const drift = await checkTags(manifest, mode === "--update-tags");
-  if (mode === "--update-tags" && drift) writeFileSync(join(root, P.manifest), JSON.stringify(manifest, null, 2) + "\n");
+  const drift = await checkTags(manifest, mode === "--update-tags", process.argv.includes("--allow-merged-drift"));
+  if (mode === "--update-tags") writeFileSync(join(root, P.manifest), JSON.stringify(manifest, null, 2) + "\n");
   if (mode === "--check-tags" && drift) { console.error(`full-system tags drift: ${drift}`); process.exit(1); }
   console.log(`full-system tags ${mode === "--update-tags" ? "updated" : "current"} (drift ${drift})`);
   if (mode === "--check-tags") process.exit(0);

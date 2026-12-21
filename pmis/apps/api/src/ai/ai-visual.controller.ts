@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
+import { ExternalCall } from '../common/decorators';
 import { AiVisualService } from "./ai-visual.service";
 
 /** Contract 0.15.12234 (migration 12234, ISDP-09): AI visual inspection drafts for human review. */
@@ -27,6 +28,7 @@ export class AiVisualController {
     return this.svc.get(id);
   }
 
+  @ExternalCall()
   @Post("ai/visual-inspection/:id/run")
   @HttpCode(200)
   async run(@Param("id") id: string, @Body() body: unknown) {

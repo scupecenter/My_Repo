@@ -1,4 +1,4 @@
-# Trust core over document sign-off (12312)
+# Trust core over document sign-off (12316)
 
 Scoped assurance policy (entity/project/type/role, visible source, bounded
 visible exception/override), frozen-copy SHA-256 with independent verification,

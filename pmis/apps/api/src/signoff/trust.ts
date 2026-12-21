@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 
 /**
- * Trust core (migration 12312, items 1, 2, 3, 5, 9, 18, 23 and Steering 10).
+ * Trust core (migration 12316, items 1, 2, 3, 5, 9, 18, 23 and Steering 10).
  * One policy and one evidence register; key purposes stay separate and are
  * described by status only here -- no key material ever enters this module,
- * the policy table or the evidence log. The SQL doors in 12312 mirror these
+ * the policy table or the evidence log. The SQL doors in 12316 mirror these
  * pure rules so the database, not only the API, fails closed.
  */
 export type Assurance = 0 | 1 | 2 | 3;
@@ -170,7 +170,7 @@ export interface EvidenceEntry {
   source_sha256: string | null;
   copy_sha256: string | null;
   payload: Record<string, unknown>;
-  /** Canonical payload text as stored by SQL (12312); preferred when present. */
+  /** Canonical payload text as stored by SQL (12316); preferred when present. */
   payload_text?: string;
   prev_hash: string;
   entry_hash: string;
@@ -198,7 +198,7 @@ export function verifyChain(entries: EvidenceEntry[]): { ok: boolean; broken_seq
 }
 
 /** Item 1: purposes are separate; description and status only, no secrets.
- * One status vocabulary everywhere: this list, the SQL check in 12312, the API
+ * One status vocabulary everywhere: this list, the SQL check in 12316, the API
  * body and the settings screen all use exactly these four states. */
 export const KEY_PURPOSE_STATUSES = ['active', 'rotating', 'retired', 'compromised'] as const;
 export type KeyPurposeStatus = (typeof KEY_PURPOSE_STATUSES)[number];

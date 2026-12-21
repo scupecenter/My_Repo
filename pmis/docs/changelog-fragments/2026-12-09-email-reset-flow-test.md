@@ -1,0 +1,4 @@
+## test: end-to-end password-reset flow test over real SMTP for the live stack
+
+### إضافة
+- Test tooling only. `tools/check-email-reset-flow.mjs` (zero-dependency, `node:tls` + `fetch`) runs the whole forgot-password loop against a live deployment: request (202), the reset mail really sent over SMTP and read back from the mailbox over IMAP (matched by the `X-Sham-Kind: identity.password_reset` header, token link extracted from the mail), confirm (204), old-password invalidation (previous password 401, new one signs in), token replay (422 `invalid_code`), then the same flow back to the original password so the account is left as found. No data wipe: only the dedicated test account's password changes, twice, ending at its original value; 2 of the 3 hourly per-account reset requests per run. Run book: `docs/ops/email-reset-flow-test.md`. No product change, no migration.

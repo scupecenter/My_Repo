@@ -13,7 +13,6 @@ export type SalesReadinessBackups = S["SalesReadinessBackups"];
 export type SalesReadinessBackup = S["SalesReadinessBackup"];
 export type SalesReadinessRestore = S["SalesReadinessRestore"];
 export type SalesReadinessAuditExports = S["SalesReadinessAuditExports"];
-export type SalesReadinessAuditExport = S["SalesReadinessAuditExport"];
 export type SalesReadinessAuditExportResult = S["SalesReadinessAuditExportResult"];
 export type SalesReadinessSla = S["SalesReadinessSla"];
 export type SalesReadinessSlaPolicy = S["SalesReadinessSlaPolicy"];
@@ -152,7 +151,6 @@ export function useSetSalesCaseStatus(caseId: string) {
 
 /** License entitlements, vendor support and offline packages (migration 9966, settings sales.entitlements, off by default).
  * Types come from the OpenAPI components (schema.d.ts), not hand copies. */
-export type SalesEntitlementsSettings = S["SalesEntitlementsSettings"];
 export type SalesEntitlementsSettingsState = S["SalesEntitlementsSettingsState"];
 export type SalesEntitlementsSettingsInput = S["SalesEntitlementsSettingsInput"];
 export type SalesEntitlementsState = S["SalesEntitlementsState"];
@@ -175,7 +173,6 @@ export function useSaveSalesEntitlements(kind: string) {
 
 /** Signed-update trust (migration 9967, settings sales.update_trust): signed updates required and
  * downgrades refused by default; only the trusted key fingerprint is entered or shown. */
-export type SalesUpdateTrustSettings = S["SalesUpdateTrustSettings"];
 export type SalesUpdateTrustSettingsState = S["SalesUpdateTrustSettingsState"];
 export type SalesUpdateTrustSettingsInput = S["SalesUpdateTrustSettingsInput"];
 export const useSalesUpdateTrustSettings = () =>
