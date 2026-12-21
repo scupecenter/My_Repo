@@ -8,6 +8,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { ProblemException } from "../common/problem";
 import {
   integrityManifestStatus,
+  licenseFingerprintDecision,
   publicKeyFingerprint,
   SignedLicenseError,
   verifySignedLicense,
@@ -614,6 +615,45 @@ export class SalesReadinessService {
         });
       }
       throw e;
+    }
+    // Item 19 settings (9981 section 5): a bound license for a different
+    // installation, or an unbound one while binding is required, is refused
+    // at import (recorded + notified like a forged one) while enforcement is
+    // on. With enforcement off the import proceeds and the gate only warns.
+    // No fingerprint is ever echoed beyond the one the protection screen
+    // already shows the admin; the license secret never reaches the log.
+    const protection = (await this.call(
+      Prisma.sql`SELECT protection_status_json() AS j`,
+    )) as {
+      installation_fingerprint?: string | null;
+      settings?: {
+        enforce_installation_binding?: boolean;
+        require_installation_binding?: boolean;
+      };
+    };
+    const decision = licenseFingerprintDecision({
+      bound: verified.payload.installation_fingerprint,
+      actual: protection.installation_fingerprint ?? null,
+      enforceBinding: protection.settings?.enforce_installation_binding !== false,
+      requireBinding: protection.settings?.require_installation_binding === true,
+    });
+    if (decision === "refuse-new-use" || decision === "refuse-unbound") {
+      const message =
+        decision === "refuse-unbound"
+          ? "This signed license is not bound to an installation, and the protection settings require an installation-bound license. Ask the vendor to re-issue it with this installation fingerprint (shown on the protection screen)."
+          : "This signed license was issued for a different installation, so it was refused and recorded. Import a signed license bound to this installation (its fingerprint is on the protection screen); existing data stays readable.";
+      try {
+        await this.call(
+          Prisma.sql`SELECT protection_record_event('license_rejected'::text, ${message}::text, ${null}::text) AS j`,
+        );
+      } catch {
+        /* the refusal stands even if recording fails */
+      }
+      throw new ProblemException(422, "validation_failed", {
+        detail: message,
+        errors: [{ path: "/document", code: decision, message }],
+        commit: true,
+      });
     }
     return this.call(
       Prisma.sql`SELECT license_import_signed(${JSON.stringify(verified.payload)}::jsonb,
