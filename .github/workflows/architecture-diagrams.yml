@@ -30,7 +30,7 @@ permissions:
 
 concurrency:
   group: architecture-diagrams-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cancel main: a cancellation must not hide a failure
 
 jobs:
   diagrams:
@@ -49,4 +49,24 @@ jobs:
       - name: Check full-system merged/open tags against live carrier states
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags
+        run: |
+          # On a carrier, stale tags block. On main, a tag that just merged is
+          # the expected result of the merge itself: report it and regenerate
+          # (artifact below) instead of failing main's exact head (audit item 7).
+          if [ "${{ github.event_name }}" = "push" ]; then
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags --allow-merged-drift
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --update-tags
+            node pmis/tools/quality/architecture/generate-diagrams.mjs
+          else
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags
+          fi
+      - name: Upload regenerated architecture files (main only)
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
+        with:
+          name: architecture-regenerated
+          path: |
+            pmis/docs/architecture/full-system.components.json
+            pmis/docs/architecture/full-system.md
+            pmis/docs/architecture/merged-system.md
+            pmis/docs/reference/relations-map.md
