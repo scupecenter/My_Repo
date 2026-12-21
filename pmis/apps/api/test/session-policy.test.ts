@@ -55,3 +55,20 @@ it('parallel sign-ins of one user never overrun the cap, and another user is unt
     await admin.end();
   }
 });
+
+it('IP binding stamps the mode and address at sign-in only while the setting is on (ARCH46-31)', async () => {
+  await db.query('BEGIN');
+  try {
+    const user = await makeUser(db, { status: 'active' });
+    const add = async (ip: string | null) => (await db.query(
+      `INSERT INTO user_sessions (user_id, token_hash, auth_method, csrf_token, expires_at, ip) VALUES ($1,$2,'local',$3,now()+interval '12 hours',$4::inet) RETURNING ip_bound_mode, bound_ip::text AS bound_ip`,
+      [user.id, randomBytes(32).toString('hex'), randomBytes(32).toString('hex'), ip])).rows[0];
+    await db.query(`UPDATE settings SET value = jsonb_build_object('session.bind_ip', 0) WHERE key='ops.limits'`);
+    expect(await add('203.0.113.7')).toMatchObject({ ip_bound_mode: 0, bound_ip: null });
+    await db.query(`UPDATE settings SET value = jsonb_build_object('session.bind_ip', 1) WHERE key='ops.limits'`);
+    expect(await add('203.0.113.7')).toMatchObject({ ip_bound_mode: 1, bound_ip: '203.0.113.7' });
+    expect(await add(null)).toMatchObject({ ip_bound_mode: 0, bound_ip: null }); // nothing to bind to
+    await db.query(`UPDATE settings SET value = jsonb_build_object('session.bind_ip', 2) WHERE key='ops.limits'`);
+    expect(await add('2001:db8::5')).toMatchObject({ ip_bound_mode: 2, bound_ip: '2001:db8::5' });
+  } finally { await db.query('ROLLBACK'); }
+});

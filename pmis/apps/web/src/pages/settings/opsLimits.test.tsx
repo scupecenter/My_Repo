@@ -47,8 +47,12 @@ describe('Settings, Limits', () => {
     await screen.findByTestId('page-ops-limits');
     const cap = screen.getByTestId('oplimits-session_max_concurrent');
     const bind = screen.getByTestId('oplimits-session_bind_device');
+    const bindIp = screen.getByTestId('oplimits-session_bind_ip');
     expect(cap).toHaveValue('0');
     expect(bind).not.toBeChecked();
+    expect(bindIp).toHaveValue('0');
+    await u.selectOptions(bindIp, '1');
+    expect(bindIp).toHaveValue('1');
     await u.clear(cap);
     await u.type(cap, '2');
     await u.click(bind);
@@ -60,6 +64,8 @@ describe('Settings, Limits', () => {
     expect(bind).toBeChecked();
     await u.click(screen.getByTestId('oplimits-session_max_concurrent-reset'));
     await u.click(screen.getByTestId('oplimits-session_bind_device-reset'));
+    await u.click(screen.getByTestId('oplimits-session_bind_ip-reset'));
+    expect(bindIp).toHaveValue('0');
     expect(cap).toHaveValue('0');
     expect(bind).not.toBeChecked();
   });

@@ -16439,6 +16439,11 @@
     "session_max_concurrent_hint": "0 means no limit (default). A new sign-in ends the oldest live session when the cap is reached. Existing sessions are not ended when saving this setting.",
     "session_bind_device": "Bind new sessions to this browser",
     "session_bind_device_hint": "Off by default. New sessions need a separate browser cookie, not an IP match. Does not stop theft of both cookies. Turning it off releases binding.",
+    "session_bind_ip": "Bind new sessions to the sign-in IP address",
+    "session_bind_ip_hint": "Off by default. Network keeps a session inside the sign-in network (IPv4 /24, IPv6 /64) so movement inside one site keeps working; exact needs the same address. Existing sessions are not bound. Turning it off releases binding.",
+    "session_bind_ip_off": "Off",
+    "session_bind_ip_network": "Same network",
+    "session_bind_ip_exact": "Exact address",
 
     "title": "Operational limits",
     "note": "The numbers the system keeps for itself: how long a sign-in lasts, how recent a password check must be, and how many rows one request or file may carry. Every value starts at the number the system always used, so nothing changes until you change one. Each change asks for your password again, needs a reason and is written to the audit log.",

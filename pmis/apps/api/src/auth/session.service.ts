@@ -29,6 +29,8 @@ interface LoadedRow {
   revoked: boolean;
   revoke_reason: string | null;
   device_bound: boolean;
+  ip_bound_mode: number;
+  bound_ip: string | null;
   user_id: string;
   user_status: UserStatus;
   email: string;
@@ -51,6 +53,32 @@ export function parseCookie(header: string | undefined, name: string): string | 
     if (part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
   }
   return undefined;
+}
+
+/** ARCH46-31 IP binding check. Mode 0 (off) always passes; mode 2 needs the exact address; mode 1
+ * needs the same network (IPv4 /24, IPv6 /64) so ordinary movement inside one site or carrier NAT
+ * pool keeps working while a stolen cookie used from another network fails. IPv4-mapped IPv6
+ * addresses compare as their IPv4 form. A bound session presented with no known address fails. */
+export function ipBindingOk(mode: number, boundIp: string | null, ip: string | null): boolean {
+  if (!mode) return true;
+  if (!boundIp || !ip) return false;
+  const norm = (v: string): string => {
+    const s = v.trim().toLowerCase();
+    return s.startsWith('::ffff:') && isIP(s.slice(7)) === 4 ? s.slice(7) : s;
+  };
+  const a = norm(boundIp); const b = norm(ip);
+  if (mode === 2) return a === b;
+  const net = (v: string): string | null => {
+    if (isIP(v) === 4) return v.split('.').slice(0, 3).join('.');
+    if (isIP(v) === 6) {
+      const head = v.split('::')[0]!.split(':').filter(Boolean);
+      const groups = v.includes('::') ? [...head, ...Array(Math.max(0, 8 - head.length - (v.split('::')[1]?.split(':').filter(Boolean).length ?? 0))).fill('0'), ...(v.split('::')[1]?.split(':').filter(Boolean) ?? [])] : head;
+      return groups.slice(0, 4).map((g) => parseInt(g || '0', 16).toString(16)).join(':');
+    }
+    return null;
+  };
+  const na = net(a); const nb = net(b);
+  return na !== null && na === nb;
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -88,7 +116,7 @@ export class SessionService {
   }
 
   /** Finds the live session behind a cookie token, with its user. Null when unknown, revoked or past a limit. */
-  async load(token: string, onExpired?: (sessionId: string) => void, deviceCookie?: string | null): Promise<{ session: SessionRow; user: UserRow } | null> {
+  async load(token: string, onExpired?: (sessionId: string) => void, deviceCookie?: string | null, ip?: string | null): Promise<{ session: SessionRow; user: UserRow } | null> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
     const rows = await this.db.client.$queryRaw<LoadedRow[]>(Prisma.sql`
       SELECT s.id::text AS id, s.auth_method::text AS auth_method, s.csrf_token, s.created_at, s.last_activity_at, s.expires_at,
@@ -96,6 +124,8 @@ export class SessionService {
              (s.revoked_at IS NULL AND s.expires_at > now() AND s.last_activity_at > now() - make_interval(hours => ops_limit('session.idle_hours'))) AS valid,
              (s.revoked_at IS NOT NULL) AS revoked, s.revoke_reason,
              (s.device_bound AND ops_limit('session.bind_device') = 1) AS device_bound,
+             (CASE WHEN ops_limit('session.bind_ip') = 0 THEN 0 ELSE s.ip_bound_mode END) AS ip_bound_mode,
+             s.bound_ip::text AS bound_ip,
              u.id::text AS user_id, u.status::text AS user_status, u.email, u.display_name, u.employee_id, u.phone, u.locale, u.theme,
              u.ui_brand, ui_effective_brand(u.ui_brand) AS brand
       FROM user_sessions s JOIN users u ON u.id = s.user_id
@@ -109,6 +139,10 @@ export class SessionService {
     // Internal post-sign-in loads omit this argument. Every HTTP session load is
     // through SessionGuard, which passes the cookie or null (never undefined).
     if (r.device_bound && deviceCookie !== undefined && (!deviceCookie || !safeEqual(deviceCookie, this.deviceProof(token)))) return null;
+    // ARCH46-31: same contract as the device proof -- internal loads omit ip (undefined) and skip
+    // the check; every HTTP load through SessionGuard passes the request address or null.
+    // Turning session.bind_ip off releases binding (the SELECT above zeroes the mode).
+    if (ip !== undefined && !ipBindingOk(r.ip_bound_mode, r.bound_ip, ip)) return null;
     return {
       session: {
         id: r.id, authMethod: r.auth_method, csrfToken: r.csrf_token, createdAt: r.created_at, lastActivityAt: r.last_activity_at,

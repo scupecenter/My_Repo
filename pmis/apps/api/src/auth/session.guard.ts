@@ -47,7 +47,7 @@ export class SessionGuard implements CanActivate {
       if (bearer) return this.canActivateWithToken(req, bearer, incompleteOk);
       throw problems.unauthenticated();
     }
-    const found = await this.sessions.load(token, (sid) => void this.securityLog.sessionExpired(sid, contextFromRequest(req)), parseCookie(req.headers.cookie, SESSION_DEVICE_COOKIE) ?? parseCookie(req.headers.cookie, LEGACY_DEVICE_COOKIE_NAME) ?? null);
+    const found = await this.sessions.load(token, (sid) => void this.securityLog.sessionExpired(sid, contextFromRequest(req)), parseCookie(req.headers.cookie, SESSION_DEVICE_COOKIE) ?? parseCookie(req.headers.cookie, LEGACY_DEVICE_COOKIE_NAME) ?? null, req.ip ?? null);
     if (!found) throw problems.unauthenticated('The session has ended. Sign in again.');
     const { session, user } = found;
     if (user.status === 'suspended' || user.status === 'disabled') throw problems.unauthenticated('The session has ended. Sign in again.');

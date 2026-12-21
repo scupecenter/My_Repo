@@ -1,9 +1,9 @@
--- 1351: optional concurrent-session cap and browser binding (off by default).
+-- 1351: optional concurrent-session cap, browser binding and IP binding (all off by default; ARCH46-31).
 -- Existing sessions and existing policy are unchanged until an admin saves options.
 DO $$
 DECLARE d text;
   anchor text := 'jsonb_build_object(''key'', ''session.idle_hours''';
-  entries text := E'jsonb_build_object(''key'', ''session.max_concurrent'', ''group'', ''sessions'', ''unit'', ''entries'', ''default'', 0, ''min'', 0, ''max'', 1000),\n    jsonb_build_object(''key'', ''session.bind_device'', ''group'', ''sessions'', ''unit'', ''entries'', ''default'', 0, ''min'', 0, ''max'', 1),\n    ';
+  entries text := E'jsonb_build_object(''key'', ''session.max_concurrent'', ''group'', ''sessions'', ''unit'', ''entries'', ''default'', 0, ''min'', 0, ''max'', 1000),\n    jsonb_build_object(''key'', ''session.bind_device'', ''group'', ''sessions'', ''unit'', ''entries'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''session.bind_ip'', ''group'', ''sessions'', ''unit'', ''entries'', ''default'', 0, ''min'', 0, ''max'', 2),\n    ';
 BEGIN
   d := pg_get_functiondef('public.ops_limits_catalogue()'::regprocedure);
   IF position('session.max_concurrent' IN d) > 0 THEN RETURN; END IF;
@@ -12,6 +12,11 @@ BEGIN
 END $$;
 
 ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS device_bound boolean NOT NULL DEFAULT false;
+-- ARCH46-31 IP binding: the mode in force at sign-in (0 off, 1 network /24 or /64, 2 exact address)
+-- and the address the session was created from. Existing sessions stay mode 0 (never retro-bound).
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS ip_bound_mode smallint NOT NULL DEFAULT 0
+  CHECK (ip_bound_mode BETWEEN 0 AND 2);
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS bound_ip inet;
 
 CREATE OR REPLACE FUNCTION session_policy_on_create() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -22,6 +27,10 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended(NEW.user_id::text, 1351));
   cap := public.ops_limit('session.max_concurrent');
   NEW.device_bound := public.ops_limit('session.bind_device') = 1;
+  -- No known address at sign-in means nothing to bind to: the session stays unbound rather than
+  -- bound to an address nobody can present again.
+  NEW.ip_bound_mode := CASE WHEN NEW.ip IS NULL THEN 0 ELSE public.ops_limit('session.bind_ip') END;
+  NEW.bound_ip := CASE WHEN NEW.ip_bound_mode = 0 THEN NULL ELSE NEW.ip END;
   IF cap > 0 THEN
     -- the audit row needs an actor; a sign-in has none yet, so the new session's user acts for this statement only
     prev_actor := coalesce(current_setting('app.user_id', true), '');

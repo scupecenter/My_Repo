@@ -552,6 +552,7 @@ const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number
   { key: 'users.return_claims_on_deactivation', group: 'sessions', unit: 'switch', default: 1, min: 0, max: 1 },
   { key: 'session.max_concurrent', group: 'sessions', unit: 'entries', default: 0, min: 0, max: 1000 },
   { key: 'session.bind_device', group: 'sessions', unit: 'entries', default: 0, min: 0, max: 1 },
+  { key: 'session.bind_ip', group: 'sessions', unit: 'entries', default: 0, min: 0, max: 2 },
   { key: 'session.idle_hours', group: 'sessions', unit: 'hours', default: 8, min: 1, max: 24 },
   { key: 'session.absolute_hours', group: 'sessions', unit: 'hours', default: 12, min: 1, max: 72 },
   { key: 'stepup.seconds', group: 'sessions', unit: 'seconds', default: 300, min: 30, max: 3600 },

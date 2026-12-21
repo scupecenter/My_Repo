@@ -62,12 +62,16 @@ export function OpsLimits() {
                 </label>
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    {i.key === 'session.bind_device' ? <input id={`oplimits-${id(i.key)}`} type="checkbox" data-testid={`oplimits-${id(i.key)}`} checked={num(i) === 1} disabled={ro} onChange={(e) => setDraft({ ...draft, [i.key]: e.target.checked ? '1' : '0' })} /> : <input id={`oplimits-${id(i.key)}`} type="text" inputMode="numeric" dir="ltr" className="input w-32 text-end" data-testid={`oplimits-${id(i.key)}`}
+                    {i.key === 'session.bind_device' ? <input id={`oplimits-${id(i.key)}`} type="checkbox" data-testid={`oplimits-${id(i.key)}`} checked={num(i) === 1} disabled={ro} onChange={(e) => setDraft({ ...draft, [i.key]: e.target.checked ? '1' : '0' })} /> : i.key === 'session.bind_ip' ? <select id={`oplimits-${id(i.key)}`} className="input w-56" data-testid={`oplimits-${id(i.key)}`} value={text(i)} disabled={ro} onChange={(e) => setDraft({ ...draft, [i.key]: e.target.value })}>
+                      <option value="0">{t('oplimits.session_bind_ip_off')}</option>
+                      <option value="1">{t('oplimits.session_bind_ip_network')}</option>
+                      <option value="2">{t('oplimits.session_bind_ip_exact')}</option>
+                    </select> : <input id={`oplimits-${id(i.key)}`} type="text" inputMode="numeric" dir="ltr" className="input w-32 text-end" data-testid={`oplimits-${id(i.key)}`}
                       value={text(i)} disabled={ro} aria-invalid={bad(i)} onChange={(e) => setDraft({ ...draft, [i.key]: e.target.value })} />}
-                    {i.key !== 'session.bind_device' && <span className="text-sm text-mute">{unit(i)}</span>}
+                    {i.key !== 'session.bind_device' && i.key !== 'session.bind_ip' && <span className="text-sm text-mute">{unit(i)}</span>}
                     {!ro && isCustom && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`oplimits-${id(i.key)}-reset`} onClick={() => setDraft({ ...draft, [i.key]: String(i.default) })}>{t('oplimits.reset')}</button>}
                   </div>
-                  <p className="text-xs text-mute">{t(`oplimits.${id(i.key)}_hint`)} {i.key !== 'session.bind_device' && <>{t('oplimits.default', { value: i.default, unit: unit(i) })}. {t('oplimits.range', { min: i.min, max: i.max })}.</>}</p>
+                  <p className="text-xs text-mute">{t(`oplimits.${id(i.key)}_hint`)} {i.key !== 'session.bind_device' && i.key !== 'session.bind_ip' && <>{t('oplimits.default', { value: i.default, unit: unit(i) })}. {t('oplimits.range', { min: i.min, max: i.max })}.</>}</p>
                   {bad(i) && <p className="text-xs text-danger" role="alert" data-testid={`oplimits-${id(i.key)}-error`}>{t('oplimits.bad_value', { min: i.min, max: i.max })}</p>}
                 </div>
               </div>
