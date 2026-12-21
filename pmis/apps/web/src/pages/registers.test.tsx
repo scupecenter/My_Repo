@@ -38,6 +38,23 @@ describe('Register list', () => {
     expect(screen.queryByTestId('register-filter-state')).toBeNull();
   });
 
+  it('offers the four audit system columns, and shows the last-modified date and person once added (FT-22)', async () => {
+    await signIn('pm');
+    renderApp(<Routed />, at('procurement'));
+    await screen.findByTestId(`reg-row-${recId(1)}`);
+    const u = userEvent.setup();
+    await u.click(screen.getByTestId('cols-menu'));
+    expect(await screen.findByTestId('col-toggle-sys:updated_at')).toBeInTheDocument();
+    expect(screen.getByTestId('col-toggle-sys:updated_by')).toBeInTheDocument();
+    expect(screen.getByTestId('col-toggle-sys:created_by')).toBeInTheDocument();
+    expect(screen.getByTestId('col-toggle-sys:created_at')).toBeInTheDocument();
+    await u.click(screen.getByTestId('col-toggle-sys:updated_at'));
+    await u.click(screen.getByTestId('col-toggle-sys:updated_by'));
+    const row = await screen.findByTestId(`reg-row-${recId(1)}`);
+    expect(await within(row).findByTestId(`reg-cell-${recId(1)}-sys:updated_at`)).toHaveTextContent(/20 Oct 2026/);
+    expect(within(row).getByTestId(`reg-cell-${recId(1)}-sys:updated_by`)).toHaveTextContent('1509');
+  });
+
   it('keeps the older state parameter as a chip that narrows the list', async () => {
     await signIn('pm');
     renderApp(<Routed />, at('procurement', '?state=entry'));
