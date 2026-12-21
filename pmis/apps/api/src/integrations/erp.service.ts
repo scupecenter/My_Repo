@@ -392,7 +392,7 @@ export class ErpIntegrationService extends TickingJobService {
     try {
       if (run.kind === "push") {
         const out = await this.drain();
-        await this.finish(run.id, "ok", { sent: out.sent, failed: out.failed }, null);
+        await this.finish(run.id, "ok", { sent: out.sent, failed: out.failed, deferred: out.deferred }, null);
       } else if (run.kind === "health") {
         const h = await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext("integration_health"));
@@ -420,8 +420,8 @@ export class ErpIntegrationService extends TickingJobService {
   }
 
   /** The outbound drain: claim, fan out the outbox, deliver pinned-https with the HMAC signature, mark per the retry policy. */
-  private async drain(): Promise<{ claimed: number; sent: number; failed: number }> {
-    const out = { claimed: 0, sent: 0, failed: 0 };
+  private async drain(): Promise<{ claimed: number; sent: number; failed: number; deferred: number }> {
+    const out = { claimed: 0, sent: 0, failed: 0, deferred: 0 };
     // Fan out unprocessed outbox rows first (idempotent per link+subscription+outbox).
     const due = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext("integration_fanout"));
@@ -462,10 +462,13 @@ export class ErpIntegrationService extends TickingJobService {
     // (integrations.circuit_breaker: enabled, failure_threshold, open_seconds,
     // half_open_probes, alert_on_open) are read by the database doors; opening
     // alerts system admins through the central notifications unit and audits.
-    // An open breaker short-circuits without touching the downstream; the mark
-    // below still runs, so retry/backoff and the automatic dead-letter (9574)
-    // plus auto-requeue (9576) path decides the row. A breaker-door failure
-    // never stops deliveries (fail open to the previous behaviour).
+    // An open breaker short-circuits without touching the downstream: the row
+    // is deferred to the next probe time with its claim attempt handed back
+    // (integration_circuit_defer), so an open window never burns retries into
+    // the dead letter; only a real attempt is marked (retry/backoff and the
+    // automatic dead-letter 9574 plus auto-requeue 9576 decide that row).
+    // A breaker-door failure never stops deliveries (fail open to the
+    // previous behaviour), and a defer failure falls back to the mark.
     let circuitOpen = 0;
     let deadLettered = 0;
     for (const d of claimed) {
@@ -479,9 +482,22 @@ export class ErpIntegrationService extends TickingJobService {
       } catch (e) {
         this.log.warn(`integration circuit allow failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
       }
+      if (!allowed) {
+        circuitOpen++;
+        try {
+          await this.db.client.$transaction(async (tx) => {
+            await applyContext(tx, jobContext("integration_send"));
+            await tx.$queryRaw(Prisma.sql`SELECT integration_circuit_defer(${d.id}::uuid) AS u`);
+          });
+          out.deferred++;
+          continue;
+        } catch (e) {
+          this.log.warn(`integration circuit defer failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
+          // fall through to the mark below: the row is decided by retry/dead-letter as before
+        }
+      }
       const r = allowed ? await this.post(d) : { ok: false, http: null, error: "circuit_open" };
-      if (!allowed) circuitOpen++;
-      else {
+      if (allowed) {
         try {
           await this.db.client.$transaction(async (tx) => {
             await applyContext(tx, jobContext("integration_send"));
@@ -503,7 +519,7 @@ export class ErpIntegrationService extends TickingJobService {
       if (r.ok) out.sent++;
       else out.failed++;
     }
-    await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} delivery(s) not delivered` : null, { sent: out.sent, failed: out.failed, circuit_open: circuitOpen, dead_lettered: deadLettered });
+    await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} delivery(s) not delivered` : null, { sent: out.sent, failed: out.failed, deferred: out.deferred, circuit_open: circuitOpen, dead_lettered: deadLettered });
     return out;
   }
 
