@@ -215,9 +215,19 @@ export function integrityManifestStatus(
 export function licenseFingerprintDecision(input: {
   bound: string | null | undefined;
   actual: string | null | undefined;
-}): "allow" | "allow-unbound" | "refuse-new-use" {
+  /** sales.protection enforce_installation_binding (default true): off = mismatch only warns. */
+  enforceBinding?: boolean;
+  /** sales.protection require_installation_binding (default false): on = an unbound
+   * signed license refuses new use until a bound one is imported. */
+  requireBinding?: boolean;
+}): "allow" | "allow-unbound" | "refuse-new-use" | "refuse-unbound" {
   const bound = input.bound?.trim().toLowerCase() || null;
-  if (!bound) return "allow-unbound";
+  if (!bound) {
+    return input.requireBinding === true && input.enforceBinding !== false
+      ? "refuse-unbound"
+      : "allow-unbound";
+  }
   const actual = input.actual?.trim().toLowerCase() || null;
-  return actual !== null && bound === actual ? "allow" : "refuse-new-use";
+  if (actual !== null && bound === actual) return "allow";
+  return input.enforceBinding === false ? "allow" : "refuse-new-use";
 }
