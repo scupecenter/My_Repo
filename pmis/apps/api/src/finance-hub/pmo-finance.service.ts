@@ -402,21 +402,14 @@ export class PmoFinanceService {
 
   /**
    * Change an allocation cap and/or close or reopen it. A null `allocated_amount` or
-   * `status` keeps the current value, resolved from the allocation row before the door
-   * is called with concrete values; the door refuses a cap below what was already given.
+   * `status` keeps the current value, resolved inside the door after authorization
+   * (no pre-read here, so an out-of-scope caller is refused 403, not a 404 leak);
+   * the door refuses a cap below what was already given.
    */
   async updateHubAllocation(id: string, raw: unknown): Promise<PmoHubAllocation> {
     const b = parse(hubAllocationUpdateSchema, raw);
-    let allocated = b.allocated_amount ?? null;
-    let status = b.status ?? null;
-    if (allocated === null || status === null) {
-      const cur = await this.db.tx.$queryRaw<{ j: PmoHubAllocation }[]>(Prisma.sql`
-        SELECT pmo_hub_allocation_row(${id}::uuid) AS j`);
-      allocated ??= Number(cur[0]!.j.allocated_amount);
-      status ??= cur[0]!.j.status;
-    }
     const r = await this.db.tx.$queryRaw<{ j: PmoHubAllocation }[]>(Prisma.sql`
-      SELECT pmo_hub_allocation_update(${id}::uuid, ${allocated}::numeric, ${status}::text, ${b.reason}::text) AS j`);
+      SELECT pmo_hub_allocation_update(${id}::uuid, ${b.allocated_amount ?? null}::numeric, ${b.status ?? null}::text, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
 

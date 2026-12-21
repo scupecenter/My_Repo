@@ -365,7 +365,7 @@ BEGIN
   -- out-of-scope id answer the same way to an advisor.
   IF NOT public.pmo_hub_is_admin()
      AND NOT public.pmo_hub_advisor_project_allowed(public.app_actor(), p_project) THEN
-    RAISE EXCEPTION 'only the Financial Advisor for this project sets its allocation cap' USING ERRCODE = 'insufficient_privilege';
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the Financial Advisor for this project sets its allocation cap.'));
   END IF;
   IF p_currency IS NULL OR p_currency !~ '^[A-Z]{3}$' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/currency', 'invalid', 'A three-letter currency code.')));
@@ -405,11 +405,14 @@ DECLARE prev jsonb; given numeric; alloc_project uuid;
 BEGIN
   PERFORM public.pmo_hub_require_advisor_or_admin();
   PERFORM public.calc_require_reason(p_reason);
-  IF p_allocated IS NULL OR p_allocated <= 0 OR p_allocated > 1000000000000 THEN
+  IF p_allocated IS NOT NULL AND (p_allocated <= 0 OR p_allocated > 1000000000000) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/allocated_amount', 'out_of_range', 'A number above 0 and up to 1e12.')));
   END IF;
-  IF p_status IS NULL OR p_status NOT IN ('active', 'closed') THEN
+  IF p_status IS NOT NULL AND p_status NOT IN ('active', 'closed') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/status', 'invalid', 'active or closed.')));
+  END IF;
+  IF p_allocated IS NULL AND p_status IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/allocated_amount', 'required', 'Name allocated_amount, status, or both; a null keeps the current value.')));
   END IF;
   SELECT a.project_id INTO alloc_project FROM public.pmo_hub_allocations a WHERE a.id = p_id FOR UPDATE;
   IF alloc_project IS NULL THEN
@@ -418,8 +421,12 @@ BEGIN
   -- An advisor changes a cap only on an authorized project (an admin any).
   IF NOT public.pmo_hub_is_admin()
      AND NOT public.pmo_hub_advisor_project_allowed(public.app_actor(), alloc_project) THEN
-    RAISE EXCEPTION 'only the Financial Advisor for this project changes its allocation cap' USING ERRCODE = 'insufficient_privilege';
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the Financial Advisor for this project changes its allocation cap.'));
   END IF;
+  -- A null keeps the current value, resolved here after authorization so an
+  -- out-of-scope caller is refused 403, never shown the row or a 404 leak.
+  SELECT coalesce(p_allocated, a.allocated_amount), coalesce(p_status, a.status)
+    INTO p_allocated, p_status FROM public.pmo_hub_allocations a WHERE a.id = p_id;
   SELECT public.pmo_hub_allocation_row(p_id) INTO prev;
   SELECT coalesce(sum(amount), 0) INTO given FROM public.pmo_hub_disbursements WHERE allocation_id = p_id;
   IF round(p_allocated, 2) < given THEN
@@ -471,7 +478,7 @@ BEGIN
   -- closed before 1221 lands too); the 1221 project door applies on top
   -- when it exists.
   IF NOT public.pmo_hub_advisor_project_allowed(public.app_actor(), alloc.project_id) THEN
-    RAISE EXCEPTION 'only the Financial Advisor for this project gives money out of the Financial Hub' USING ERRCODE = 'insufficient_privilege';
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the Financial Advisor for this project gives money out of the Financial Hub.'));
   END IF;
   -- No pmo_assert_financial_advisor(project) here: that 12312 door also
   -- requires project membership, and the Financial Advisor is a central PMO
