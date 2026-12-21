@@ -1,16 +1,14 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Put, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { CompanyRecordsService, COMPANY_FILE_MAX_BYTES } from './company-records.service';
 import { ExportAction } from '../security/export-lock';
-import { UploadCapInterceptor } from '../common/upload-cap.interceptor';
+import { streamUpload, type StreamedFile } from '../common/stream-upload';
 
-const upload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: COMPANY_FILE_MAX_BYTES + 1024, files: 1, fields: 12, parts: 14 } });
-type Uploaded = { buffer: Buffer; originalname: string } | undefined;
+const upload = () => streamUpload({ hardBytes: COMPANY_FILE_MAX_BYTES + 1024, fields: 12, parts: 14 });
+type Uploaded = StreamedFile | undefined;
 
 /** Companies proposal K3 (migration 0745): company contacts, documents with expiry, compliance, and the document types of Settings. */
 @Controller()
@@ -69,7 +67,7 @@ export class CompanyRecordsController {
 
   @Post('companies/:id/documents')
   @HttpCode(201)
-  @UseInterceptors(upload(), UploadCapInterceptor)
+  @UseInterceptors(upload())
   async addDocument(@Param('id') id: string, @Body() body: unknown, @UploadedFile() file: Uploaded, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.saveDocument(id, null, undefined, body, file);
     res.setHeader('ETag', etagHeader(Number(r.version)));
@@ -77,7 +75,7 @@ export class CompanyRecordsController {
   }
 
   @Patch('companies/:id/documents/:doc_id')
-  @UseInterceptors(upload(), UploadCapInterceptor)
+  @UseInterceptors(upload())
   async saveDocument(
     @Param('id') id: string, @Param('doc_id') did: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @UploadedFile() file: Uploaded,
     @Res({ passthrough: true }) res: Response,

@@ -1,11 +1,11 @@
-## 2026-12-06: موافقات متجر التطبيقات وسجلات الإصدارات (FT-32 الجزء 2)
-**قرارات**
-- الفصل بين الأدوار في قاعدة البيانات: طالب الإجراء لا يقرّر طلبه ولا ينفّذه؛ القرار والتنفيذ لمدير النظام فقط، وكل خطوة تُدوَّن في سجل التدقيق.
-**إضافة**
-- طلبات (تثبيت، إزالة، إيقاف، استئناف، استرجاع) بمدة صلاحية، مع سحب الطلب قبل التنفيذ.
-- سجل إصدار لكل جزء: البصمة، نتيجة الفحص وتاريخه، نطاق التوافق، الاعتماديات والتعارضات، ومنع التفعيل عند فشل الفحص أو عدم التوافق.
-- استرجاع مسجَّل يعيد الإعدادات من لقطة الإصدار دون فقد.
-- صفحة الإعدادات «موافقات المتجر» (عربي RTL وإنجليزي): مدة الصلاحية، التنبيهات، مدة الاحتفاظ.
-- جدولان جديدان (9401 و9402) بحماية على مستوى الصف وأبواب قاعدة بيانات، ومسارات `/settings/marketplace/*` (العقد 0.15.5073).
-**مفتوح**
-- قيمة `system.contract_version` غير مضبوطة بعد، فيُعرض نطاق التوافق «غير متحقق منه» ويُمنع تفعيل إصدار له نطاق حتى تُسجَّل.
+## 2026-12-06: App marketplace approvals and version registers (FT-32 part 2)
+**Decisions**
+- Separation of duties in the database: the action requester neither decides nor executes their request; decision and execution are for the System Admin only, and every step is recorded in the audit log.
+**Added**
+- Requests (install, remove, stop, resume, rollback) with a validity period, with withdrawal of the request before execution.
+- A version register per part: the fingerprint, check result and date, compatibility range, dependencies and conflicts, and blocking activation on check failure or incompatibility.
+- A recorded rollback restores the settings from the version snapshot without loss.
+- The "Marketplace approvals" settings page (Arabic RTL and English): validity period, alerts, retention period.
+- Two new tables (9401 and 9402) with row-level protection and database doors, and the routes `/settings/marketplace/*` (contract 0.15.5073).
+**Open**
+- The `system.contract_version` value is not set yet, so the compatibility range shows "unverified" and activating a version with a range is blocked until it is recorded.

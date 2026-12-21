@@ -28,6 +28,8 @@ export interface ObjectStorage {
   readonly driver: 's3' | 'local';
   put(key: string, body: Buffer): Promise<void>;
   putFile(key: string, path: string, size: number): Promise<void>;
+  /** A user upload streamed from a temp file (ARCH46-24): virus-scanned and encrypted by streaming, never buffered whole. */
+  putUploadedFile(key: string, path: string, size: number, sha256?: string): Promise<void>;
   get(key: string): Promise<Readable>;
   remove(key: string): Promise<void>;
   /** Writes a stream of known length. `replace` overwrites an existing object (only the re-encrypt maintenance uses it). */
@@ -59,6 +61,9 @@ export class LocalStorage implements ObjectStorage {
     await fs.writeFile(p, body, { flag: 'wx', mode: 0o600 });
   }
   async putFile(key: string, path: string): Promise<void> {
+    await this.putStream(key, createReadStream(path), 0);
+  }
+  async putUploadedFile(key: string, path: string): Promise<void> {
     await this.putStream(key, createReadStream(path), 0);
   }
   async putStream(key: string, body: Readable, _size: number, replace = false): Promise<void> {
@@ -102,6 +107,9 @@ export class S3Storage implements ObjectStorage {
     await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: body.length, ContentType: 'application/octet-stream' }));
   }
   async putFile(key: string, path: string, size: number): Promise<void> {
+    await this.putStream(key, createReadStream(path), size);
+  }
+  async putUploadedFile(key: string, path: string, size: number): Promise<void> {
     await this.putStream(key, createReadStream(path), size);
   }
   async putStream(key: string, body: Readable, size: number): Promise<void> {
@@ -251,14 +259,14 @@ export class ProtectedStorage implements ObjectStorage {
   }
 
   /** Scans an upload. Returns the scan status to store: clean, or pending_rescan when clamd was down and SCAN_FAILURE is fail_open. */
-  private async scanUpload(key: string, body: Buffer): Promise<'clean' | 'pending_rescan'> {
+  private async scanUpload(key: string, body: Buffer | Readable, size = Buffer.isBuffer(body) ? body.length : 0, knownSha?: string): Promise<'clean' | 'pending_rescan'> {
     if (!this.scanner) return 'clean';
     try {
       const v = await this.scanner.scan(body);
       if (!v.infected) return 'clean';
-      const sha = sha256Hex(body);
-      await this.events.log('warn', 'upload refused: malware', { storage_key: key, signature: v.signature, size_bytes: body.length, sha256: sha });
-      await this.meta.malwareAlert('A file upload was refused: malware found', { storage_key: key, signature: v.signature, size_bytes: body.length, sha256: sha, stage: 'upload' }, `malware_upload:${key}`);
+      const sha = knownSha ?? (Buffer.isBuffer(body) ? sha256Hex(body) : '');
+      await this.events.log('warn', 'upload refused: malware', { storage_key: key, signature: v.signature, size_bytes: size, sha256: sha });
+      await this.meta.malwareAlert('A file upload was refused: malware found', { storage_key: key, signature: v.signature, size_bytes: size, sha256: sha, stage: 'upload' }, `malware_upload:${key}`);
       throw new ProblemException(422, 'file_rejected', {
         detail: 'The file contains malware and was not stored.', extra: { reason: 'malware' },
         errors: [{ path: '/file', code: 'malware', message: 'The file was refused by the virus scan.' }],
@@ -306,8 +314,15 @@ export class ProtectedStorage implements ObjectStorage {
     await this.encryptAndStore(key, createReadStream(path), size, 'clean');   // generated content (zip exports): not scanned
   }
 
+  /** ARCH46-24: a user upload from its temp file: clamd scans the stream first, then it is encrypted by streaming. */
+  async putUploadedFile(key: string, path: string, size: number, sha256?: string): Promise<void> {
+    checkKey(key);
+    const scan = await this.scanUpload(key, createReadStream(path), size, sha256);
+    await this.encryptAndStore(key, createReadStream(path), size, scan);
+  }
+
   /**
-   * Content Sham PMIS generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
+   * Content Sham EPM generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
    * virus scanner, so a clamd outage does not stop the export. The caller sanitizes the content (CSV cells that could run as a formula are quoted).
    * A zip of uploaded files never comes here: it is built only from files that passed the scan.
    */

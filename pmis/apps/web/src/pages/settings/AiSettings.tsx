@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useTestAiConnection } from '@/api/ai';
-import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGovernance, type AiProviderKind } from '@/api/types';
+import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useSetAiSemantic, useSetAiVisual, useTestAiConnection } from '@/api/ai';
+import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGovernance, type AiProviderKind, type AiSemanticSettings, type AiSemanticState, type AiVisualScopeKind, type AiVisualSettings, type AiVisualState } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -9,7 +9,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { AiWriteSettings } from './AiWriteSettings';
 
-const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory'] as const;
+const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection'] as const;
 /** Ready-made connections: picking one fills only the endpoint; the admin adds model names and the sealed key.
  * Local servers and paid providers share this screen; Anthropic/Azure wire shapes are detected server-side. */
 const PRESETS: Record<AiProviderKind, { key: string; endpoint: string }[]> = {
@@ -159,6 +159,9 @@ export function AiSettings() {
             <input className="input" dir="ltr" type="number" min={3000} max={120000} step={1000} data-testid={`aiset-timeout-${kind}`} value={p.timeout_ms} onChange={(e) => setP(kind, { timeout_ms: Number(e.target.value) })} />
           </label>
         </div>
+        <label className="block space-y-1 text-sm" title={t('aiset.embeddings_model_tip')}><span>{t('aiset.embeddings_model')}</span>
+          <input className="input" dir="ltr" maxLength={120} data-testid={`aiset-embeddings-${kind}`} value={p.embeddings_model} onChange={(e) => setP(kind, { embeddings_model: e.target.value })} />
+        </label>
         <div className="flex items-center gap-2 text-sm text-mute">
           <button type="button" className="btn" data-testid={`aiset-key-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyOpen(true); }}>{cur.has_key?.[kind] ? t('aiset.key_replace') : t('aiset.key_set')}</button>
           {cur.has_key?.[kind] && <span data-testid={`aiset-key-state-${kind}`}>{t('aiset.key_saved')}</span>}
@@ -343,6 +346,8 @@ export function AiSettings() {
         <GovJson label={t('aiset.gov_knowledge_sources')} testid="aiset-gov-knowledge-sources" value={cfg.governance.knowledge.sources} onChange={(v) => setGov('knowledge', { sources: v })} />
         <GovJson label={t('aiset.gov_routing_rules')} testid="aiset-gov-routing-rules" value={cfg.governance.routing.rules} onChange={(v) => setGov('routing', { rules: v })} />
       </fieldset>
+      <AiSemanticSection state={cur.semantic ?? null} enabled={cfg.features.semantic_index} />
+      <AiVisualSection state={cur.visual ?? null} enabled={cfg.features.visual_inspection} />
       <fieldset className="space-y-2 rounded border p-3" data-testid="aiset-platform">
         <legend className="px-1 text-sm font-medium">{t('aiset.platform_title')}</legend>
         <p className="text-xs text-mute">{t('aiset.platform_note')}</p>
@@ -424,6 +429,7 @@ export function AiSettings() {
         <div>
           <h3 className="font-medium">{t('aiset.calls_title')}</h3>
           <table className="w-full text-sm" data-testid="aiset-calls">
+            <caption className="sr-only">{t('aiset.calls_title')}</caption>
             <thead><tr><th>{t('aiset.c_when')}</th><th>{t('aiset.c_user')}</th><th>{t('aiset.c_feature')}</th><th>{t('aiset.c_provider')}</th><th>{t('aiset.c_status')}</th><th>{t('aiset.c_bytes')}</th></tr></thead>
             <tbody>
               {calls.data.items.map((c) => (
@@ -437,3 +443,133 @@ export function AiSettings() {
   );
 }
 
+const SEM_SOURCES = ['documents', 'messages', 'mail', 'calendar', 'dashboards'] as const;
+
+/**
+ * 0.15.9735 (migration 9735): the semantic index block of Settings > AI - the five per-source doors (each off on its
+ * own), the chunking knobs and the per-source ingestion state. Shown only while the semantic_index feature switch is
+ * on; saved through its own door with a reason and a step-up, like the AI configuration. A dim change answers
+ * reindex_required and the block says the next ticks rebuild the index.
+ */
+function AiSemanticSection({ state, enabled }: { state: AiSemanticState | null; enabled: boolean }) {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const setSem = useSetAiSemantic();
+  const [draft, setDraft] = useState<AiSemanticSettings | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!enabled || !state) return null;
+  const cur = state.settings;
+  const sem = draft ?? cur;
+  const dirty = draft !== null && JSON.stringify(sem) !== JSON.stringify(cur);
+  const ok = sem.embedding_dim >= 384 && sem.embedding_dim <= 3072 && sem.chunk_chars >= 500 && sem.chunk_chars <= 4000 && sem.chunk_overlap >= 0 && sem.chunk_overlap <= 400 && sem.chunk_overlap < sem.chunk_chars && sem.max_candidates >= 1 && sem.max_candidates <= 100 && (sem.min_score ?? 0) >= 0 && (sem.min_score ?? 0) <= 1;
+  const save = (reason: string) => setSem.mutate({ version: state.version, settings: sem, reason }, {
+    onSuccess: (r) => { toast(t('settings.audited')); setOpen(false); setDraft(null); if (r.reindex_required) toast(t('aiset.sem_reindex')); },
+  });
+  return (
+    <fieldset className="space-y-2 rounded border border-line p-3" data-testid="aiset-semantic">
+      <legend className="px-1 text-sm font-medium">{t('aiset.sem_title')}</legend>
+      <div className="flex flex-wrap gap-4 text-sm">
+        {SEM_SOURCES.map((s) => (
+          <label key={s} className="flex items-center gap-2" title={t(`aiset.sem_src_${s}_tip`)}>
+            <input type="checkbox" data-testid={`aiset-sem-src-${s}`} checked={sem.sources[s]} onChange={(e) => setDraft({ ...sem, sources: { ...sem.sources, [s]: e.target.checked } })} />{t(`aiset.sem_src_${s}`)}
+          </label>
+        ))}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-4">
+        <label className="space-y-1 text-sm" title={t('aiset.sem_dim_tip')}><span>{t('aiset.sem_dim')}</span>
+          <input className="input" dir="ltr" type="number" min={384} max={3072} data-testid="aiset-sem-dim" value={sem.embedding_dim} onChange={(e) => setDraft({ ...sem, embedding_dim: Number(e.target.value) })} />
+        </label>
+        <label className="space-y-1 text-sm" title={t('aiset.sem_chars_tip')}><span>{t('aiset.sem_chars')}</span>
+          <input className="input" dir="ltr" type="number" min={500} max={4000} data-testid="aiset-sem-chars" value={sem.chunk_chars} onChange={(e) => setDraft({ ...sem, chunk_chars: Number(e.target.value) })} />
+        </label>
+        <label className="space-y-1 text-sm" title={t('aiset.sem_overlap_tip')}><span>{t('aiset.sem_overlap')}</span>
+          <input className="input" dir="ltr" type="number" min={0} max={400} data-testid="aiset-sem-overlap" value={sem.chunk_overlap} onChange={(e) => setDraft({ ...sem, chunk_overlap: Number(e.target.value) })} />
+        </label>
+        <label className="space-y-1 text-sm" title={t('aiset.sem_candidates_tip')}><span>{t('aiset.sem_candidates')}</span>
+          <input className="input" dir="ltr" type="number" min={1} max={100} data-testid="aiset-sem-candidates" value={sem.max_candidates} onChange={(e) => setDraft({ ...sem, max_candidates: Number(e.target.value) })} />
+        </label>
+        <label className="space-y-1 text-sm"><span>{t('aiset.sem_min_score')}</span>
+          <input className="input" dir="ltr" type="number" min={0} max={1} step={0.05} data-testid="aiset-sem-min-score" value={sem.min_score ?? 0} onChange={(e) => setDraft({ ...sem, min_score: Number(e.target.value) })} />
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="aiset-sem-emergency-stop" checked={!!sem.emergency_stop} onChange={(e) => setDraft({ ...sem, emergency_stop: e.target.checked })} />{t('aiset.sem_emergency_stop')}
+        </label>
+      </div>
+      <div className="w-full text-sm" role="table" data-testid="aiset-sem-status">
+        <div role="row" className="grid grid-cols-4 gap-2 font-medium"><span role="columnheader">{t('aiset.sem_st_source')}</span><span role="columnheader">{t('aiset.sem_st_indexed')}</span><span role="columnheader">{t('aiset.sem_st_run')}</span><span role="columnheader">{t('aiset.sem_st_status')}</span></div>
+        {SEM_SOURCES.map((s) => {
+          const st = state.sources[{ documents: 'document', messages: 'message', mail: 'mail', calendar: 'calendar', dashboards: 'dashboard' }[s]];
+          return <div key={s} role="row" className="grid grid-cols-4 gap-2" data-testid={`aiset-sem-st-${s}`}><span role="cell">{t(`aiset.sem_src_${s}`)}</span><span role="cell" dir="ltr">{st?.indexed_count ?? 0}</span><span role="cell">{st?.last_run_at ? fmtDateTime(st.last_run_at, i18n.language) : '-'}</span><span role="cell">{st?.last_status ?? 'never'}</span></div>;
+        })}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-accent ms-auto" data-testid="aiset-sem-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      </div>
+      <FormDialog open={open} onClose={() => setOpen(false)} title={t('aiset.sem_save_title')} testid="aiset-sem-dialog" onSubmit={save} busy={setSem.isPending} error={setSem.isError ? errText(setSem.error, t) : null} disabled={!ok} submitLabel={t('common.save')} />
+    </fieldset>
+  );
+}
+
+const VISUAL_SCOPES = ['quality_photo', 'site', 'task', 'kcp'] as const;
+
+/**
+ * 0.15.12234 (migration 12234, ISDP-09): the visual-inspection block of Settings > AI - scope, vision
+ * model, image limits, confidence, retention, cost cap, external lock, emergency stop and the human
+ * review rules. Shown only while the visual_inspection switch is on; saved through its own door.
+ */
+function AiVisualSection({ state, enabled }: { state: AiVisualState | null; enabled: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const setVis = useSetAiVisual();
+  const [draft, setDraft] = useState<AiVisualSettings | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!enabled || !state) return null;
+  const cur = state.settings;
+  const vis = draft ?? cur;
+  const dirty = draft !== null && JSON.stringify(vis) !== JSON.stringify(cur);
+  const ok = vis.scope_kinds.length >= 1 && vis.max_images >= 1 && vis.max_images <= 4 && vis.max_image_mb >= 1 && vis.max_image_mb <= 10
+    && vis.min_confidence >= 0 && vis.min_confidence <= 1 && vis.retention_days >= 7 && vis.draft_ttl_days >= 1
+    && vis.daily_cost_cap >= 0 && vis.cost_per_call >= 0 && vis.escalation_hours >= 1;
+  const save = (reason: string) => setVis.mutate({ version: state.version, settings: vis, reason }, {
+    onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); },
+  });
+  const num = (k: 'max_images' | 'max_image_mb' | 'min_confidence' | 'retention_days' | 'draft_ttl_days' | 'daily_cost_cap' | 'cost_per_call' | 'escalation_hours', step = 1) => (
+    <label key={k} className="space-y-1 text-sm"><span>{t(`aiset.vis_${k}`)}</span>
+      <input className="input" dir="ltr" type="number" step={step} data-testid={`aiset-vis-${k}`} value={vis[k]}
+        onChange={(e) => setDraft({ ...vis, [k]: Number(e.target.value) })} /></label>
+  );
+  const bool = (k: 'allow_external' | 'emergency_stop' | 'auto_request_on_photo' | 'notify_reviewers' | 'require_different_reviewer') => (
+    <label key={k} className="flex items-center gap-2 text-sm">
+      <input type="checkbox" data-testid={`aiset-vis-${k}`} checked={vis[k]} onChange={(e) => setDraft({ ...vis, [k]: e.target.checked })} />{t(`aiset.vis_${k}`)}
+    </label>
+  );
+  return (
+    <fieldset className="space-y-2 rounded border border-line p-3" data-testid="aiset-visual">
+      <legend className="px-1 text-sm font-medium">{t('aiset.vis_title')}</legend>
+      <p className="text-xs text-mute">{t('aiset.vis_note')}</p>
+      <div className="flex flex-wrap gap-4 text-sm">
+        {VISUAL_SCOPES.map((k) => (
+          <label key={k} className="flex items-center gap-2">
+            <input type="checkbox" data-testid={`aiset-vis-scope-${k}`} checked={vis.scope_kinds.includes(k)}
+              onChange={(e) => setDraft({ ...vis, scope_kinds: e.target.checked ? [...vis.scope_kinds, k] : vis.scope_kinds.filter((x: AiVisualScopeKind) => x !== k) })} />{t(`aiset.vis_scope_${k}`)}
+          </label>
+        ))}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-4">
+        <label className="space-y-1 text-sm"><span>{t('aiset.vis_model')}</span>
+          <input className="input" dir="ltr" data-testid="aiset-vis-model" value={vis.model} onChange={(e) => setDraft({ ...vis, model: e.target.value })} /></label>
+        {num('max_images')}{num('max_image_mb')}{num('min_confidence', 0.05)}{num('retention_days')}
+        {num('draft_ttl_days')}{num('daily_cost_cap')}{num('cost_per_call', 0.01)}{num('escalation_hours')}
+        <label className="space-y-1 text-sm"><span>{t('aiset.vis_cost_unit')}</span>
+          <input className="input" dir="ltr" data-testid="aiset-vis-cost-unit" value={vis.cost_unit} onChange={(e) => setDraft({ ...vis, cost_unit: e.target.value })} /></label>
+      </div>
+      <div className="flex flex-wrap gap-4">
+        {bool('allow_external')}{bool('emergency_stop')}{bool('auto_request_on_photo')}{bool('notify_reviewers')}{bool('require_different_reviewer')}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-accent ms-auto" data-testid="aiset-vis-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      </div>
+      <FormDialog open={open} onClose={() => setOpen(false)} title={t('aiset.vis_save_title')} testid="aiset-vis-dialog" onSubmit={save} busy={setVis.isPending} error={setVis.isError ? errText(setVis.error, t) : null} disabled={!ok} submitLabel={t('common.save')} />
+    </fieldset>
+  );
+}

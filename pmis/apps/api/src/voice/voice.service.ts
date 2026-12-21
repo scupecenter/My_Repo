@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
@@ -8,7 +7,8 @@ import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { sniffAudio } from './voice-sniff';
-import { APPROVED_VOICES, generatedSpeechLabel } from './approved-voices';
+import { hashFile, readFileHead, type StreamedFile } from '../common/stream-upload';
+import { APPROVED_VOICES, clampSpeechRate, generatedSpeechLabel, voiceUseGate } from './approved-voices';
 
 type Json = Record<string, unknown>;
 
@@ -43,16 +43,20 @@ export class VoiceService extends DoorService {
     super(db, { preconditionDetail: 'The settings changed since you read them. Reload and try again.' });
   }
 
-
+  /** AI-14.06: the config carries the approved system-voice catalogue only (no cloning), the
+   * generated-speech label and the speech rate clamped to the approved range. */
   async config(): Promise<Json> {
-    const r = await this.run<Json>(Prisma.sql`SELECT voice_config_get() AS r`);
-    // AI-14.06: reading aloud uses only the approved system-voice catalogue;
-    // cloning a real person's voice is never offered here.
-    return { ...r, approved_voices: APPROVED_VOICES, generated_speech: generatedSpeechLabel({ labelGeneratedSpeech: true }) };
+    const cfg = await this.run<Json>(Prisma.sql`SELECT voice_config_get() AS r`);
+    const rate = typeof cfg.tts_rate === 'number' ? cfg.tts_rate : 1;
+    return { ...cfg, approved_voices: APPROVED_VOICES.filter((v) => voiceUseGate({ kind: 'catalogue', voiceId: v.voiceId }).allowed), voice_cloning_allowed: false,
+      generated_speech_label: generatedSpeechLabel({ labelGeneratedSpeech: cfg.tts_enabled === true }),
+      tts_rate_clamped: clampSpeechRate(rate) };
   }
 
   saveConfig(version: number | null, raw: unknown): Promise<Json> {
     const { reason, ...cfg } = parse(configSchema, raw);
+    // AI-14.06: the stored speech rate never leaves the approved 0.75x-1.5x range.
+    if (typeof cfg.tts_rate === 'number') cfg.tts_rate = clampSpeechRate(cfg.tts_rate);
     return this.run<Json>(Prisma.sql`SELECT voice_config_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
   }
 
@@ -62,7 +66,7 @@ export class VoiceService extends DoorService {
   }
 
   /** The audio is checked, scanned and stored first; the row follows. A row that the database refuses removes the object again. */
-  async add(file: { buffer: Buffer } | undefined, fields: unknown): Promise<Json> {
+  async add(file: StreamedFile | undefined, fields: unknown): Promise<Json> {
     const b = parse(upload, fields);
     if (!file) throw new ProblemException(422, 'validation_failed', { detail: 'Send the recording as the multipart field "file".', errors: [{ path: '/file', code: 'required', message: 'Send the recording as the multipart field "file".' }] });
     // the read and write checks, the switch and the limits come before anything is stored
@@ -70,14 +74,15 @@ export class VoiceService extends DoorService {
     if (!state.enabled) throw new ProblemException(403, 'action_forbidden', { detail: 'Voice notes are off.' });
     if (!state.can_add) throw new ProblemException(403, 'action_forbidden', { detail: 'You need the edit right in the region of this record.' });
     const cfg = await this.config();
-    if (file.buffer.length > Number(cfg.max_mb) * 1048576) throw new ProblemException(413, 'file_too_large', { detail: `A voice note may be ${String(cfg.max_mb)} MB at most.`, extra: { max_mb: cfg.max_mb } });
+    if (file.size > Number(cfg.max_mb) * 1048576) throw new ProblemException(413, 'file_too_large', { detail: `A voice note may be ${String(cfg.max_mb)} MB at most.`, extra: { max_mb: cfg.max_mb } });
     if (b.duration_ms > Number(cfg.max_seconds) * 1000) throw new ProblemException(422, 'validation_failed', { detail: `A voice note may be ${String(cfg.max_seconds)} seconds at most.`, errors: [{ path: '/duration_ms', code: 'too_long', message: `At most ${String(cfg.max_seconds)} seconds.` }] });
-    const sn = sniffAudio(file.buffer);
+    const sn = sniffAudio(await readFileHead(file.path));
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: 'format_not_allowed' }, errors: [{ path: '/file', code: 'format_not_allowed', message: sn.detail }] });
     const key = newObjectKey('docs');
-    await this.storage.store.put(key, file.buffer); // clamd scans first; an infected file is refused with 422 and never stored
+    const sha256 = await hashFile(file.path);
+    await this.storage.store.putUploadedFile(key, file.path, file.size, sha256); // clamd scans the stream first; an infected file is refused with 422 and never stored
     try {
-      const meta = { storage_key: key, mime_type: sn.mime, ext: sn.ext, size_bytes: file.buffer.length, sha256: createHash('sha256').update(file.buffer).digest('hex'), duration_ms: b.duration_ms };
+      const meta = { storage_key: key, mime_type: sn.mime, ext: sn.ext, size_bytes: file.size, sha256, duration_ms: b.duration_ms };
       return await this.run<Json>(Prisma.sql`SELECT voice_add(${b.target_type}::text, ${b.target_id}::uuid, ${JSON.stringify(meta)}::jsonb) AS r`);
     } catch (e) {
       await this.storage.store.remove(key).catch(() => undefined);

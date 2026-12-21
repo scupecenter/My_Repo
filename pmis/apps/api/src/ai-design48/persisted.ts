@@ -4,6 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
 import type { DbService } from '../db/db.service';
 import { beginContext } from '../common/session-context';
+import { jobEnabled } from '../jobs/job-gate';
 
 /**
  * Persisted ai-design48 core (replaces the constants/JSON slice): hierarchical
@@ -35,6 +36,14 @@ const AI48_ITEM_MODULE: Record<string, string> = {
   'AI-07.01': 'meetings', 'AI-07.04': 'mail.self', 'AI-07.05': 'mail.self',
   'MOB-13': 'messages', 'MOB-11': 'messages',
   'SEC-06': 'admin.settings', 'MOB-16': 'admin.settings', 'SURF-09': 'admin.settings',
+  'AI-03.01': 'reports', 'AI-03.02': 'reports', 'AI-03.03': 'reports', 'AI-03.04': 'reports',
+  'AI-03.05': 'reports', 'AI-03.06': 'reports', 'AI-03.07': 'reports', 'AI-03.08': 'reports',
+  'AI-03.09': 'reports', 'AI-03.10': 'reports', 'AI-03.11': 'reports', 'AI-03.12': 'reports',
+  'AI-03.13': 'reports', 'AI-03.14': 'reports', 'AI-03.15': 'reports', 'AI-03.16': 'reports',
+  'PLATREV-20': 'reports', 'PLATREV-21': 'reports', 'PLATREV-23': 'reports', 'PLATREV-24': 'reports',
+  'PLATREV-25': 'reports', 'PLATREV-30': 'reports',
+  'MOB-06': 'reports', 'MOB-07': 'reports', 'MOB-08': 'quality',
+  'MOB-12': 'admin.settings', 'MOB-14': 'admin.settings', 'AI-14.07': 'admin.settings', 'AI-14.10': 'admin.settings',
   'APPROVED-04': 'risks', 'APPROVED-08': 'audit', 'APPROVED-16': 'risks', 'APPROVED-18': 'sites',
   'APPROVED-25': 'audit', 'APPROVED-33': 'rf_design', 'APPROVED-34': 'sites', 'APPROVED-35': 'sites',
   'AI-06.01': 'library', 'AI-06.04': 'library', 'AI-06.05': 'library', 'AI-08.01': 'quality',
@@ -53,6 +62,10 @@ const AI48_ITEM_MODULE: Record<string, string> = {
   'APPROVED38-22': 'benefits_realization', 'APPROVED38-36': 'lessons_learned',
   'AI-10.01': 'invoices', 'AI-10.03': 'contractors', 'AI-10.04': 'audit', 'AI-10.05': 'approvals',
   'AI-13.06': 'templates', 'AI-13.09': 'approvals', 'AI-13.10': 'messages', 'PLATREV-08': 'my_work',
+  'AI-04.01': 'quality', 'AI-04.02': 'quality', 'AI-04.03': 'quality', 'AI-04.05': 'quality', 'AI-04.06': 'quality', 'AI-04.07': 'quality', 'SYS-08': 'quality',
+  'AI-01.08': 'audit', 'SURF-04': 'audit', 'SYS-11': 'audit',
+  'PLATREV-14': 'meetings', 'PLATREV-17': 'meetings',
+  'AI-07.02': 'mail.self', 'AI-07.03': 'mail.self',
 };
 
 
@@ -80,7 +93,22 @@ const AI48_STORE_CONFIG: PersistedStoreConfig = {
   jobName: 'ai48_triggers',
 };
 
-const ACTIONS: DbAction[] = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer'];
+const ACTIONS: DbAction[] = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer', 'draft', 'edit_definition', 'publish', 'propose_data', 'approve_data'];
+
+/** TEST2-20261218-29 (P02): process-wide background-tick ownership. Every surface (and the automation
+ * service) used to start its own 5-minute timer for the same trigger_tick — 22 identical timers. The first
+ * claimant owns a tick key; later claimants start no timer. Returns true when this caller owns the tick. */
+const tickOwners = new Set<string>();
+export function claimBackgroundTick(key: string): boolean {
+  if (tickOwners.has(key)) return false;
+  tickOwners.add(key);
+  return true;
+}
+export function releaseBackgroundTick(key: string): void { tickOwners.delete(key); }
+/** The process gates every background loop obeys (config jobsEnabled): api role = HTTP only, JOBS_ENABLED=false stops all. */
+export function backgroundJobsAllowed(): boolean {
+  return process.env.PROCESS_ROLE !== 'api' && process.env.JOBS_ENABLED !== 'false' && process.env.NODE_ENV !== 'test';
+}
 
 export class Ai48Store {
   constructor(
@@ -88,6 +116,10 @@ export class Ai48Store {
     protected readonly access: AccessService,
     protected readonly cfg: PersistedStoreConfig = AI48_STORE_CONFIG,
   ) {}
+
+  /** TEST2-20261218-29 (P02): identity of this store's background tick, so one process-wide timer owns each
+   * distinct trigger_tick instead of every surface service starting its own identical 5-minute timer. */
+  tickKey(): string { return `${this.cfg.prefix}:${this.cfg.jobName}`; }
 
   moduleOf(item: string): string {
     return this.cfg.itemModule[item] ?? this.cfg.defaultModule;
@@ -174,8 +206,11 @@ export class Ai48Store {
     return this.one(Prisma.sql`SELECT ${this.fn('trigger_tick')}() AS r`);
   }
 
-  /** Background trigger pass (SYS-09): signed job context, no UI needed. */
+  /** Background trigger pass (SYS-09): signed job context, no UI needed. TEST2-20261218-29
+   * (P02): the one ai48 tick is also a job_registry loop (code ai48_triggers, seeded in
+   * migration 9982), so an admin can switch it off in Logs > Job runs with a reason. */
   async backgroundTick(): Promise<void> {
+    if (this.cfg.jobName === 'ai48_triggers' && !(await jobEnabled(this.db, 'ai48_triggers'))) return;
     await this.db.client.$transaction(async (tx) => {
       await beginContext(tx, { jobName: this.cfg.jobName, via: 'job' });
       await tx.$queryRaw(Prisma.sql`SELECT ${this.fn('trigger_tick')}() AS r`);

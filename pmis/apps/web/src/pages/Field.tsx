@@ -11,6 +11,9 @@ import type { Snag } from '@/api/qc';
 import { useUiFeatures } from '@/api/uiFeatures';
 import type { RegisterDefinition, RegisterRecord, RegisterRecordInput, TaskSummary } from '@/api/types';
 import { FieldFormsPanel, type FormDraft } from '@/components/FieldFormsPanel';
+import { GisFieldCollect } from '@/components/GisFieldCollect';
+import type { GisCollectionInput } from '@/lib/gis';
+import { GIS_COLLECTION_KIND, registerGisFieldSender } from '@/lib/gisField';
 import { FieldRegistersPanel, type EntryDraft } from '@/components/FieldRegistersPanel';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
@@ -221,13 +224,25 @@ export function Field() {
   async function addForm(d: FormDraft): Promise<boolean> {
     if (!store || !siteId) return false;
     const code = sites.find((s) => s.id === siteId)?.code ?? '';
-    return queueAction({ kind: 'form_submit', snagId: `form:${newActionId()}`, snagLabel: `${d.formLabel} ${code}`.trim(), siteId, formCode: d.formCode, answers: d.answers, signature: d.signature, signerName: d.signerName, capturedAt: new Date().toISOString() });
+    return queueAction({ kind: 'form_submit', snagId: `form:${newActionId()}`, snagLabel: `${d.formLabel} ${code}`.trim(), siteId, formCode: d.formCode, answers: d.answers, signature: d.signature, signerName: d.signerName, photos: d.photos, links: d.links, capturedAt: new Date().toISOString() });
   }
   /** A register entry (0.15.1502): a new record or a change of one, queued with the data and (for a change) the version it was read at. Each record is its own group. */
   async function addEntry(d: EntryDraft): Promise<boolean> {
     if (!store || !siteId) return false;
     const code = sites.find((s) => s.id === siteId)?.code ?? '';
     return queueAction({ kind: 'register_entry', snagId: `reg:${d.recordId ?? newActionId()}`, snagLabel: `${d.registerLabel} ${code}`.trim(), siteId, registerKey: d.registerKey, recordId: d.recordId, baseVersion: d.baseVersion, recordData: d.data, capturedAt: new Date().toISOString() });
+  }
+  // ISDP-08: one GIS field point, queued like a form; the action id is the client_id, so an offline replay never duplicates it.
+  async function addGisCollection(input: GisCollectionInput): Promise<boolean> {
+    if (!store) return false;
+    registerGisFieldSender();
+    const code = sites.find((s) => s.id === input.site_id)?.code ?? '';
+    const r = await enqueue(store, { kind: GIS_COLLECTION_KIND, groupId: `gis:${input.site_id}`, label: `${t('gis.field_title')} ${code}`.trim(), payload: { ...input }, capturedAt: input.captured_at, lat: input.latitude, lon: input.longitude }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+    return true;
   }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
@@ -293,6 +308,7 @@ export function Field() {
   if (!cfg.enabled) {
     return (
       <div className="space-y-3" data-testid="page-field">
+      <p><Link className="underline" to="/ai/design48/mobile">Connect Mobile AI</Link></p>
         <PageHeader title={t('field.title')} settings="field_pwa" />
         <p className="card p-4 text-mute" data-testid="field-off">{t('field.off')}</p>
       </div>
@@ -422,6 +438,7 @@ export function Field() {
       {regKeys.length > 0 && <FieldRegistersPanel siteId={siteId ?? null} keys={regKeys} defs={regDefs.data?.data} entries={regEntries.data?.data} onQueue={addEntry} loadEntries={setRegOpen} />}
 
       {tab === 'forms' && <FieldFormsPanel siteId={siteId ?? null} online={online} onQueue={addForm} />}
+      <GisFieldCollect siteId={siteId ?? null} onQueue={addGisCollection} />
 
       {tab === 'records' && <section className="card space-y-3 p-4" data-testid="field-records">
         <h2 className="font-bold">{t('field.records_title')}</h2>
@@ -486,7 +503,7 @@ export function Field() {
         )}
       </section>}
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label={t('field.title')} data-testid="field-tabs">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)] backdrop-blur" aria-label={t('field.title')} data-testid="field-tabs">
         <div className="mx-auto flex max-w-lg">
           {tabs.map((x) => (
             <button key={x.key} type="button" onClick={() => setTab(x.key)} aria-current={tab === x.key ? 'page' : undefined}

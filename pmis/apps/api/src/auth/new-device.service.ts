@@ -18,6 +18,7 @@ import { MailService } from '../mail/mail.service';
 
 /** The cookie that names this browser (random, 32 bytes; only its SHA-256 is stored, next to the account). */
 const DEVICE_COOKIE = 'sham_dev';
+const LEGACY_DEVICE_COOKIE = 'pmis_dev';
 const DEVICE_COOKIE_PATH = '/api/v1/auth/local';
 const DEVICE_COOKIE_MS = 400 * 24 * 3_600_000;
 const BYPASS_PER_MINUTE = 10;
@@ -98,7 +99,7 @@ export class NewDeviceService {
 
   // ------------------------------------------------------------------ sign-in side
   deviceFrom(req: Request): string | undefined {
-    const t = parseCookie(req.headers.cookie, DEVICE_COOKIE);
+    const t = parseCookie(req.headers.cookie, DEVICE_COOKIE) ?? parseCookie(req.headers.cookie, LEGACY_DEVICE_COOKIE);
     return t && /^[A-Za-z0-9_-]{43}$/.test(t) ? t : undefined;
   }
 
@@ -133,7 +134,7 @@ export class NewDeviceService {
     try {
       const id = await this.mail.sendToUser(userId, {
         kind: 'identity.new_device_code',
-        subject: 'Sham PMIS: your sign-in code',
+        subject: 'Sham EPM: your sign-in code',
         text: mailText(code, minutes),
         sensitive: true,
       });
@@ -181,5 +182,5 @@ export class NewDeviceService {
 }
 
 export const newDeviceMailText = (code: string, minutes: number): string =>
-  `Someone signed in to your Sham PMIS account from a browser it has not seen before.\n\nYour sign-in code is: ${code}\n\nIt works once and expires in ${minutes} minutes. `
+  `Someone signed in to your Sham EPM account from a browser it has not seen before.\n\nYour sign-in code is: ${code}\n\nIt works once and expires in ${minutes} minutes. `
   + 'If this was not you, do not share the code and tell a System Admin: your password may be known to someone else.';

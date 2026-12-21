@@ -1,18 +1,17 @@
 import { ExportAction } from '../security/export-lock';
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors, Patch } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { DocumentsService, HARD_MAX_BYTES } from './documents.service';
 import { LibraryService } from './library.service';
 import { ZipService } from './zip.service';
-import { UploadCapInterceptor } from '../common/upload-cap.interceptor';
+import { streamUpload, type StreamedFile } from '../common/stream-upload';
 
-const upload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: HARD_MAX_BYTES, files: 1, fields: 10, parts: 12 } });
-type Uploaded = { buffer: Buffer; originalname: string } | undefined;
+// ARCH46-24: streamed to a temp file under the upload.max_mb setting cap, never buffered in memory
+const upload = () => streamUpload({ hardBytes: HARD_MAX_BYTES, fields: 10, parts: 12 });
+type Uploaded = StreamedFile | undefined;
 
 @Controller()
 export class DocumentsController {
@@ -40,7 +39,7 @@ export class DocumentsController {
 
   @Post('tasks/:id/slots/:slotId/files')
   @HttpCode(201)
-  @UseInterceptors(upload(), UploadCapInterceptor)
+  @UseInterceptors(upload())
   uploadFile(@Auth() auth: AuthContext, @Param('id') id: string, @Param('slotId') slotId: string, @UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
     return this.docs.upload(auth, id, slotId, file, body);
   }
@@ -64,7 +63,7 @@ export class DocumentsController {
 
   @Post('registers/:key/records/:id/slots/:slotId/files')
   @HttpCode(201)
-  @UseInterceptors(upload(), UploadCapInterceptor)
+  @UseInterceptors(upload())
   uploadRecordFile(
     @Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Param('slotId') slotId: string, @UploadedFile() file: Uploaded,
     @Body() body: Record<string, unknown> | undefined,
@@ -85,7 +84,7 @@ export class DocumentsController {
 
   @Post('photo-slots/daily-plan/files')
   @HttpCode(201)
-  @UseInterceptors(upload(), UploadCapInterceptor)
+  @UseInterceptors(upload())
   uploadDailyPlanPhoto(@UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
     return this.docs.uploadDailyPlanPhoto(file, body);
   }
@@ -102,7 +101,7 @@ export class DocumentsController {
 
   @Post('photo-slots/status-update/files')
   @HttpCode(201)
-  @UseInterceptors(upload(), UploadCapInterceptor)
+  @UseInterceptors(upload())
   uploadStatusUpdatePhoto(@UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
     return this.docs.uploadStatusUpdatePhoto(file, body);
   }
@@ -196,8 +195,11 @@ export class LibraryController {
 
   @Get(':id/blank-form')
   async blank(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
-    await this.lib.get(auth, id).catch(() => undefined);
-    await this.docs.downloadRegions(); // explicit second layer: the download right on Documents, before the id is looked up
+    // The blank form's gate is the Documents download right (downloadBlank enforces it again
+    // and audits), checked before the id is looked up so ids cannot be enumerated. Library
+    // read is not required: a slot offers the blank form to download-right holders. No
+    // swallowed library read here — a failure must never pass silently.
+    await this.docs.downloadRegions();
     const fileId = await this.docs.blankFormId(id);
     const r = await this.docs.download(auth, fileId);
     for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v);
@@ -206,7 +208,7 @@ export class LibraryController {
 
   @Post(':id/blank-form')
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 21 * 1024 * 1024, files: 1, fields: 5, parts: 7 } }), UploadCapInterceptor)
+  @UseInterceptors(streamUpload({ hardBytes: 21 * 1024 * 1024, fields: 5, parts: 7 }))
   async attachBlank(
     @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @UploadedFile() file: Uploaded,
     @Body() body: Record<string, unknown> | undefined, @Res({ passthrough: true }) res: Response,

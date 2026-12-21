@@ -1,3 +1,3 @@
-## 2026-12-03: اختبارات تثبيت عمودي الجدول العريض على مسارات أدوات الجدول (N-019)
-**تعديل**
-- اختبارات جديدة تثبت أن الجدول العريض يضع الترويسة وكل صف على قالب مسارات واحد: العمودان # ومعرّف الموقع مثبتان عند إزاحتين ثابتتين، ثم مسار واحد لكل عمود بيانات بعرضه الأدنى، واسم كل عمود على خط الشبكة الخاص به. اختبارات فقط، لا تغيير في الكود ولا ترحيل ولا تغيير في العقد.
+## 2026-12-03: Tests pinning the wide table's two columns to table-tool tracks (N-019)
+**Changed**
+- New tests prove the wide table puts the header and every row on one track template: the # and Site ID columns pinned at fixed offsets, then one track per data column at its minimum width, and each column name on its own grid line. Tests only; no code change, no migration, and no contract change.

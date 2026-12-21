@@ -91,7 +91,7 @@ export function ClientBrandingSettings() {
       </fieldset>
       <div className="flex flex-wrap items-center gap-3" data-testid="client-branding-logo">
         {logo?.enabled
-          ? <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} alt="" className="h-10 w-10 rounded-md object-contain" />
+          ? <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} alt="" width={40} height={40} className="h-10 w-10 rounded-md object-contain" />
           : <span className="text-sm text-mute">{t('clientSetup.logo_none')}</span>}
         <span className="text-sm">{t('clientSetup.logo_note')}</span>
         {!dis && (
@@ -105,7 +105,7 @@ export function ClientBrandingSettings() {
       </div>
       <div aria-hidden className="overflow-hidden rounded-md border border-line" data-testid="client-branding-preview">
         <div className="flex items-center gap-2 px-3 py-2 font-bold" style={{ background: v.primary_color || undefined, color: v.primary_color ? '#fff' : undefined }}>
-          {logo?.enabled && <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} alt="" className="h-6 w-6 rounded object-contain" />}
+          {logo?.enabled && <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} alt="" width={24} height={24} className="h-6 w-6 rounded object-contain" />}
           {v.client_name || t('clientSetup.preview_name')}
         </div>
         <div className="flex items-center gap-2 px-3 py-2 text-sm">
@@ -224,7 +224,7 @@ function Area({ testid, label, value, disabled, onChange }: { testid: string; la
   );
 }
 
-/** Settings > Client Setup > System footer (12230). Sham and the year are fixed and have no input. */
+/** Settings > Client Setup > System footer (12230). The identifier (one code source) and the year have no input. */
 export function ClientFooterSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();

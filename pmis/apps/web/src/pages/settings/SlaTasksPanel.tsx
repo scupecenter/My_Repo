@@ -50,6 +50,7 @@ export function SlaTasksPanel() {
       </p>
       <div className="overflow-x-auto" role="region" tabIndex={0} aria-label={t('slaTasks.title')}>
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('slaTasks.title')}</caption>
           <thead className="text-mute"><tr>{['task', 'stage', 'where', 'status', 'sla', 'actions'].map((k) => <th key={k} className="p-2 text-start">{t(`slaTasks.col_${k}`)}</th>)}</tr></thead>
           <tbody data-testid="sla-tasks-rows">
             {rows.length === 0 && <tr><td className="p-2 text-mute" colSpan={6}>{t('slaTasks.empty')}</td></tr>}

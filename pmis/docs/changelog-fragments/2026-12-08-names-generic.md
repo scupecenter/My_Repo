@@ -1,3 +1,3 @@
-## 2026-12-08: إزالة أسماء الأدوات والمورّدين من المستودع
-**توثيق**
-- كل ذكر لأسماء أدوات أو مورّدين أو وكلاء في المعرّفات والتعليقات والوثائق والبذور والتجهيزات استُبدل بصياغة عامة: ملف القرارات القديم صار «ملف القرارات»، وبادئات الفروع وروابط الجلسات ومسارات الأدوات صارت عامة. أُعيدت تسمية مستندَي `docs/spec/project-decisions-preserved.md` و`docs/spec/project-decisions-line-map.csv` ومقتطف سجل واحد. تعليقات 21 ترحيلًا ومراياها في `db/sql` عُدّلت باللفظ نفسه. لا تغيير في أي سلوك أو جدول أو منحة أو صلاحية أو إعداد.
+## 2026-12-08: Removing tool and vendor names from the repository
+**Documentation**
+- Every mention of tool, vendor or agent names in identifiers, comments, documents, seeds and fixtures was replaced with generic wording: the old decisions file became "the decisions file", and branch prefixes, session links and tool paths became generic. The two documents `docs/spec/project-decisions-preserved.md` and `docs/spec/project-decisions-line-map.csv` and one changelog fragment were renamed. The comments of 21 migrations and their mirrors in `db/sql` were edited with the same wording. No change to any behavior, table, grant, permission or setting.

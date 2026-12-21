@@ -1,5 +1,5 @@
-## 2026-12-06: الصيانة المستحقة على صفحة الموقع (GAP2-13)
-**إضافة**
-- تظهر جداول الصيانة الوقائية المستحقة المرتبطة بالموقع على صفحة الموقع نفسها (بجانب المسودة الأسبوعية)، من أي سجل، مع اسم السجل في كل سطر. زر «إنشاء مسودة» يحفظ مسودة واحدة باسم المستخدم عبر مسار إنشاء السجل القائم، وتنتقل الجدولة إلى استحقاقها التالي.
-**أمان**
-- لا جدول ولا دور ولا مفتاح صلاحية جديد: بابا الجداول والإنشاء القائمان، ولا يُنشأ شيء بمؤقّت. ترافقها هجرتان للأداء فقط: 8614 (فهرس ثلاثي لرقم الهاتف المُطبَّع في بحث قائمة المستخدمين، مع تطبيع نص البحث) و8615 (إعادة كتابة `auth_local_lookup` بثلاثة فروع مفهرسة بنفس النتيجة تمامًا)؛ العقود 0.15.8614 و0.15.8615.
+## 2026-12-06: due maintenance on the site page (GAP2-13)
+**Addition**
+- Due preventive-maintenance schedules linked to the site appear on the site page itself (beside the weekly draft), from any register, with the register name on each line. A "Create draft" button saves one draft in the user's name through the existing register-creation route, and the schedule moves to its next due date.
+**Security**
+- No new table, role or permission key: the existing schedules and creation doors, and nothing is created by a timer. Accompanied by two performance-only migrations: 8614 (a trigram index for the normalised phone number in user-list search, with search-text normalisation) and 8615 (rewriting `auth_local_lookup` with three indexed branches with exactly the same result); contracts 0.15.8614 and 0.15.8615.

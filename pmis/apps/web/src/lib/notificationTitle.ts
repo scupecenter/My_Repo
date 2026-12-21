@@ -4,6 +4,7 @@
 import type { TFunction } from 'i18next';
 
 const EXACT: Record<string, string> = {
+  "Report quality alert": "t_report_quality_alert",
   "A new site was approved": "t_a_new_site_was_approved",
   "A report source turned critical": "t_a_report_source_turned_critical",
   "A report certification is expiring soon": "t_a_report_certification_is_expiring_soon",
@@ -12,6 +13,7 @@ const EXACT: Record<string, string> = {
   "A structure proposal waits for review": "t_a_structure_proposal_waits_for_review",
   "Approval reminder": "t_approval_reminder",
   "Approval escalated": "t_approval_escalated",
+  "Approval waiting": "t_approval_waiting",
   "Task idle": "t_task_idle",
   "Due date": "t_due_date",
   "Overdue": "t_overdue",
@@ -100,7 +102,12 @@ const EXACT: Record<string, string> = {
   "Allocation released": "t_allocation_released",
   "Allocation cancelled": "t_allocation_cancelled",
   "Allocation resolved": "t_allocation_resolved",
-  "External channel": "t_external_channel"
+  "External channel": "t_external_channel",
+  "Your Permit to Work is": "t_your_permit_to_work_is",
+  "A Permit to Work is": "t_a_permit_to_work_is",
+  "Your Permit to Work was extended": "t_your_permit_to_work_was_extended",
+  "A Permit to Work was extended": "t_a_permit_to_work_was_extended",
+  "Stop work on a Permit to Work": "t_stop_work_on_a_permit_to_work"
 };
 
 const PATTERNS: [RegExp, string][] = [

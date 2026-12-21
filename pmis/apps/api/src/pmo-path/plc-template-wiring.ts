@@ -31,6 +31,7 @@ import {
   previewPlcCopy,
   submitPlcCopy,
   type PlcProjectCopy,
+  type PlcSiteHubList,
   type PlcSettingValue,
   type PlcStage,
   type PlcTemplate,
@@ -233,6 +234,8 @@ export interface PlcProjectCopyPreviewInput {
   settings: { category: string; values: PlcSettingValue[] }[];
   submittedBy: string;
   submittedAt: string;
+  /** The live Site Hub list definition, read server-side by the caller; pinned into the copy at submit/approval. */
+  siteHub?: { lists: PlcSiteHubList[]; definitionVersion: number };
   migration?: PlcVersionMigration;
   scopeUnits?: PlcPlanScopeUnit[];
 }
@@ -286,6 +289,7 @@ export function plcProjectCopyPreview(input: PlcProjectCopyPreviewInput) {
   const snapshot = submitPlcCopy({
     copy,
     settings: input.settings,
+    siteHub: input.siteHub,
     submittedBy: input.submittedBy,
     submittedAt: input.submittedAt,
   });
@@ -307,6 +311,7 @@ export function plcProjectCopyPreview(input: PlcProjectCopyPreviewInput) {
       lifecycleVersion: snapshot.lifecycleVersion,
       fingerprint: snapshot.fingerprint,
       policy: snapshot.policy,
+      siteHub: snapshot.siteHub ?? null,
       submittedBy: snapshot.submittedBy,
       submittedAt: snapshot.submittedAt,
       materialChangeAfterApproval: 'change_request_never_write_over',

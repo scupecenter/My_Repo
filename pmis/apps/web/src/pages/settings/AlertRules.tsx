@@ -1,14 +1,14 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { getAlertRuleLog, useAlertRules, useAlertRuleRuns, useCreateAlertRule, useUpdateAlertRule } from '@/api/settings';
+import { getAlertRuleLog, getDeviationScope, useAlertRules, useAlertRuleRuns, useCreateAlertRule, useDeleteAlertRule, useSaveDeviationScope, useTestDeviationAlert, useUpdateAlertRule, type DeviationAlertScope } from '@/api/settings';
 import type { AlertRuleLog } from '@/api/settings';
 import type { AlertRule, AlertRuleInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { SwitchRow } from '@/components/SwitchRow';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldErrorId } from '@/lib/fields';
 import { alertRuleTargetHref } from '@/lib/alertRuleTargets';
 import { fmtDateTime } from '@/lib/time';
 import { QueryFallback } from '@/components/States';
@@ -57,12 +57,15 @@ interface Form {
   op: string;
   value: string;
   locked: boolean;
+  od_late: string;
+  od_repeat: string;
+  od_holders: boolean;
 }
 
 const EMPTY: Form = {
   id: null, version: 0, code: '', kind: 'weekly_status_missing', register_key: '', date_field: '', state: '', days: '7', field_code: '', type_code: '', repeat_weekly: false, min_rows: '1', overdue_days: '0', party_type: '', min_late_days: '1', min_snags: '1', fail_values: '', snag_field: '', auto_snag: false, as_type: '', as_severity: '', as_scope: 'CW', draft_pr: false, points: '2', min_rej: '3', factor: '2',
   audience: 'system_admin', module: '', title_en: '', title_ar: '', body_en: '', body_ar: '', link: '', enabled: true,
-  kpi: '', op: 'above', value: '', locked: false,
+  kpi: '', op: 'above', value: '', locked: false, od_late: '1', od_repeat: '7', od_holders: true,
 };
 
 const toForm = (r: AlertRule): Form => ({
@@ -77,6 +80,7 @@ const toForm = (r: AlertRule): Form => ({
   audience: String(r.audience.type ?? 'system_admin'), module: String(r.audience.module ?? ''),
   title_en: r.title_en, title_ar: r.title_ar, body_en: r.body_en, body_ar: r.body_ar, link: r.link ?? '', enabled: r.enabled,
   kpi: String(r.params.kpi ?? ''), op: String(r.params.op ?? 'above'), value: r.params.value === undefined ? '' : String(r.params.value), locked: r.locked,
+  od_late: String(r.params.days_late ?? '1'), od_repeat: String(r.params.repeat_days ?? '7'), od_holders: r.params.holders !== false,
 });
 
 const toBody = (f: Form): AlertRuleInput => ({
@@ -90,6 +94,7 @@ const toBody = (f: Form): AlertRuleInput => ({
     : f.kind === 'date_approaching' ? { register_key: f.register_key, date_field: f.date_field, days_before: Number(f.days), ...(Number(f.overdue_days) > 0 ? { overdue_days: Number(f.overdue_days) } : {}) }
     : f.kind === 'region_progress_drop' ? { points: Number(f.points), days: Number(f.days) }
     : f.kind === 'stuck_site' ? { days: Number(f.days) }
+    : f.kind === 'task_overdue' ? { days_late: Number(f.od_late), repeat_days: Number(f.od_repeat), holders: f.od_holders }
     : f.kind === 'dlp_ending' ? { days_before: Number(f.days) }
     : f.kind === 'result_failed' ? { register_key: f.register_key, field_code: f.field_code.trim(), fail_values: f.fail_values.split(',').map((x) => x.trim()).filter(Boolean), ...(f.snag_field.trim() ? { snag_field: f.snag_field.trim() } : {}), ...(f.auto_snag ? { auto_snag: { snag_type: f.as_type.trim(), severity: f.as_severity.trim(), scope: f.as_scope } } : {}) }
     : f.kind === 'contractor_rejection_spike' ? { days: Number(f.days), min_rejections: Number(f.min_rej), factor: Number(f.factor) }
@@ -134,6 +139,52 @@ function RuleLog({ rule }: { rule: AlertRule }) {
   );
 }
 
+
+const DEVIATION_KINDS = ['report_threshold', 'pmo_evm_variance', 'pmo_risk_threshold', 'pmo_gate_due', 'pmo_benefits_review_due', 'pmo_budget_overrun', 'pmo_capacity_crisis'];
+
+/** DIRECT-ACT-49 (9995): explicit project scope, exception-report link, central-matrix type, test alert and delete for one deviation rule. No channel secret field exists here. */
+function DeviationPanel({ rule }: { rule: AlertRule }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const saveScope = useSaveDeviationScope();
+  const testAlert = useTestDeviationAlert();
+  const deleteRule = useDeleteAlertRule();
+  const [scope, setScope] = useState<DeviationAlertScope | null>(null);
+  const [projectId, setProjectId] = useState('');
+  const [reportKey, setReportKey] = useState('exception');
+  const [notifType, setNotifType] = useState('alert_rule');
+  const [reason, setReason] = useState('');
+  useEffect(() => { let live = true; getDeviationScope(rule.id).then((sc) => { if (!live) return; setScope(sc); setProjectId(sc.project_id ?? ''); setReportKey(sc.exception_report_key); setNotifType(sc.notification_type); }).catch(() => undefined); return () => { live = false; }; }, [rule.id]);
+  const ready = reason.trim().length >= 3;
+  return (
+    <div className="space-y-2 rounded border border-line p-3" data-testid={`ar-deviation-${rule.code}`}>
+      <div className="font-semibold">{t('alertRules.deviation_title')}</div>
+      <p className="text-mute">{t('alertRules.deviation_note')}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="text-sm font-semibold">{t('alertRules.deviation_project')}
+          <input className="input mt-1 font-normal" dir="ltr" data-testid={`ar-dev-project-${rule.code}`} value={projectId} onChange={(e) => setProjectId(e.target.value)} placeholder={t('alertRules.deviation_project_hint')} /></label>
+        <label className="text-sm font-semibold">{t('alertRules.deviation_report')}
+          <input className="input mt-1 font-normal" dir="ltr" data-testid={`ar-dev-report-${rule.code}`} value={reportKey} onChange={(e) => setReportKey(e.target.value)} /></label>
+        <label className="text-sm font-semibold">{t('alertRules.deviation_type')}
+          <input className="input mt-1 font-normal" dir="ltr" data-testid={`ar-dev-type-${rule.code}`} value={notifType} onChange={(e) => setNotifType(e.target.value)} /></label>
+        <label className="text-sm font-semibold">{t('alertRules.deviation_reason')}
+          <input className="input mt-1 font-normal" maxLength={1000} data-testid={`ar-dev-reason-${rule.code}`} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      </div>
+      {scope?.link && <p className="text-sm"><Link className="underline" to={scope.link} data-testid={`ar-dev-link-${rule.code}`}>{t('alertRules.deviation_open_report')}</Link></p>}
+      {scope?.last_test_status && <p className="text-sm" data-testid={`ar-dev-last-test-${rule.code}`}>{t('alertRules.deviation_last_test', { status: scope.last_test_status })}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" disabled={!ready || saveScope.isPending} data-testid={`ar-dev-save-${rule.code}`}
+          onClick={() => saveScope.mutate({ id: rule.id, project_id: projectId.trim() || null, exception_report_key: reportKey.trim(), notification_type: notifType.trim(), reason: reason.trim() }, { onSuccess: (sc) => { setScope(sc); toast(t('settings.audited')); } })}>{t('alertRules.deviation_save')}</button>
+        <button type="button" className="btn" disabled={!ready || testAlert.isPending} data-testid={`ar-dev-test-${rule.code}`}
+          onClick={() => testAlert.mutate({ id: rule.id, reason: reason.trim() }, { onSuccess: (r) => { setScope(r); toast(t('alertRules.deviation_test_done', { status: r.test_status })); } })}>{t('alertRules.deviation_test')}</button>
+        <button type="button" className="btn" disabled={!ready || deleteRule.isPending} data-testid={`ar-dev-delete-${rule.code}`}
+          onClick={() => { if (window.confirm(t('alertRules.deviation_delete_confirm'))) deleteRule.mutate({ id: rule.id, reason: reason.trim() }, { onSuccess: () => toast(t('alertRules.deviation_deleted')) }); }}>{t('alertRules.deviation_delete')}</button>
+      </div>
+      {(saveScope.error || testAlert.error || deleteRule.error) && <p className="text-bad">{errText(saveScope.error ?? testAlert.error ?? deleteRule.error, t)}</p>}
+    </div>
+  );
+}
+
 export function AlertRules() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -165,13 +216,14 @@ export function AlertRules() {
     || (v.kind === 'company_doc_expiry' && v.days.trim() !== '' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'dlp_ending' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'result_failed' && (v.register_key === '' || v.field_code.trim() === '' || v.fail_values.split(',').map((x) => x.trim()).filter(Boolean).length === 0 || (v.auto_snag && (v.as_type.trim() === '' || v.as_severity.trim() === ''))))
+    || (v.kind === 'task_overdue' && (!/^[0-9]+$/.test(v.od_late) || Number(v.od_late) > 365 || !/^[0-9]+$/.test(v.od_repeat) || Number(v.od_repeat) < 1 || Number(v.od_repeat) > 60))
     || (v.kind === 'stuck_site' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 365))
     || (v.kind === 'contractor_rejection_spike' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 90 || !/^[0-9]+$/.test(v.min_rej) || Number(v.min_rej) < 1 || Number(v.min_rej) > 1000 || v.factor.trim() === '' || Number.isNaN(Number(v.factor)) || Number(v.factor) < 1 || Number(v.factor) > 100))
     || ((v.kind === 'advance_unsettled' || v.kind === 'invoice_due_soon') && v.days.trim() !== '' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365 || (v.kind === 'advance_unsettled' && Number(v.days) < 1)))
     || (v.kind === 'kpi_threshold' && (v.kpi === '' || v.value.trim() === '' || Number.isNaN(Number(v.value)) || Number(v.value) < 0 || Number(v.value) > 100000))
     || (v.audience === 'module' && v.module === '')
     || v.title_en.trim() === '' || v.title_ar.trim() === '' || v.body_en.trim() === '' || v.body_ar.trim() === '';
-  const fe = (p: string) => errs[p] ? <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p> : null;
+  const fe = (p: string) => errs[p] ? <p role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk">{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p> : null;
   const save = (reason: string) => {
     if (!v) return;
     // on a field error the dialog closes so the error shows at its field in the form (a modal would hide it)
@@ -189,6 +241,7 @@ export function AlertRules() {
         </p>
       )}
       <table className="w-full text-sm">
+        <caption className="sr-only">{t('alertRules.title')}</caption>
         <thead><tr className="text-start text-mute">
           <th className="p-1 text-start">{t('alertRules.col_code')}</th>
           <th className="p-1 text-start">{t('alertRules.col_kind')}</th>
@@ -225,7 +278,7 @@ export function AlertRules() {
                 </tr>
                 {openLog === r.code && (
                   <tr className="border-t border-line">
-                    <td colSpan={7} className="p-2"><RuleLog rule={r} /></td>
+                    <td colSpan={7} className="space-y-2 p-2"><RuleLog rule={r} />{DEVIATION_KINDS.includes(r.kind) && <DeviationPanel rule={r} />}</td>
                   </tr>
                 )}
               </Fragment>
@@ -375,6 +428,16 @@ export function AlertRules() {
               </div>
             </div>
           )}
+          {v.kind === 'task_overdue' && (
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="text-sm font-semibold">{t('alertRules.od_late')}
+                <input type="number" min={0} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-od-late" value={v.od_late} onChange={(e) => setF({ ...v, od_late: e.target.value })} /></label>
+              <label className="text-sm font-semibold">{t('alertRules.od_repeat')}
+                <input type="number" min={1} max={60} className="input mt-1 w-28 font-normal" data-testid="ar-od-repeat" value={v.od_repeat} onChange={(e) => setF({ ...v, od_repeat: e.target.value })} /></label>
+              <label className="flex items-center gap-2 pb-2 text-sm font-semibold">
+                <input type="checkbox" data-testid="ar-od-holders" checked={v.od_holders} onChange={(e) => setF({ ...v, od_holders: e.target.checked })} />{t('alertRules.od_holders')}</label>
+            </div>
+          )}
           {v.kind === 'stuck_site' && (
             <label className="block text-sm font-semibold" title={t('alertRules.idle_hint')}>{t('alertRules.idle_days')}
               <input type="number" min={1} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
@@ -422,7 +485,7 @@ export function AlertRules() {
             <SwitchRow label={t('alertRules.enabled')} checked={v.enabled} testid="ar-enabled" onChange={(on) => setF({ ...v, enabled: on })} />
             <SwitchRow label={t('alertRules.locked')} checked={v.locked} testid="ar-locked" onChange={(on) => setF({ ...v, locked: on })} />
           </div>
-          {['/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/overdue_days', '/params/state', '/params/days', '/params/field_code', '/params/min_rows', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
+          {['/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/overdue_days', '/params/state', '/params/days', '/params/days_late', '/params/repeat_days', '/params/holders', '/params/field_code', '/params/min_rows', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
           <div className="flex gap-2">
             <button className="btn btn-accent" data-testid="ar-save" disabled={bad || busy} onClick={() => setAskReason(true)}>{t('common.save')}</button>
             <button className="btn" data-testid="ar-cancel" onClick={() => setF(null)}>{t('common.cancel')}</button>

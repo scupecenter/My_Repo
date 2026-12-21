@@ -1,9 +1,9 @@
-## 2026-12-11: هيكل العمل مع محاكاة ماذا لو وتسوية الموارد (PMO-06)
+## 2026-12-11: Work breakdown structure with what-if simulation and resource levelling (PMO-06)
 
-### إضافة
-- هيكل عمل هرمي لكل موقع: حزم عمل بمستويات وتبعيات FS/SS/FF/SF مع تأخير، ومدد بأيام العمل على تقويم العمل الافتراضي، وجهد ومهارة وربط اختياري بمعلم من خط الأساس. المسار الحرج يُحسب مقابل نسخة خط الأساس المعتمدة السارية.
-- محاكاة للجدول بنفس أنواع تعديلات محاكاة ماذا لو الثلاثة على مستوى حزم العمل: تأخر توريد، أو إزاحة عقدة، أو طواقم إضافية. لا يُكتب شيء في الخطة عند التشغيل؛ يُحفظ صف سجل واحد لكل تشغيل. يمكن قراءة تعديلات سيناريو ماذا لو محفوظ عندما تكون جداوله موجودة.
-- معاينة تسوية الموارد مقابل خطة السعة: الطلب الأسبوعي لكل مهارة مع الحركات المقترحة فقط؛ لا يُطبَّق شيء، والنقل يتم عبر حفظ العقدة العادي. الترحيل 9648.
+### Added
+- A hierarchical work breakdown structure for each site: work packages with levels and FS/SS/FF/SF dependencies with lag, durations in working days on the default work calendar, effort, skill and an optional link to a baseline milestone. The critical path is computed against the current approved baseline version.
+- Schedule simulation with the same three what-if adjustment types at work-package level: supply delay, node shift, or extra crews. Nothing is written to the plan when it runs; one log row is saved per run. The adjustments of a saved what-if scenario can be read when its schedules exist.
+- A resource-levelling preview against the capacity plan: the weekly demand per skill with the proposed moves only; nothing is applied, and transfer happens through the normal node save. Migration 9648.
 
-### تعديل
-- متوقف افتراضيا: قسم `ui.features.pmo_wbs` مغلق، والشاشة مخفية ومسارات `/pmo-wbs/*` تردّ 404 ما دام مغلقا.
+### Changed
+- Off by default: the `ui.features.pmo_wbs` section is closed, the screen is hidden and the `/pmo-wbs/*` routes return 404 while it is closed.

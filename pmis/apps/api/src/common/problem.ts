@@ -1,17 +1,20 @@
 import { HttpException } from '@nestjs/common';
 
+/** Base of every problem `type` URI; the problem filter and the 405 middleware share it. */
+export const PROBLEM_BASE = 'https://pmis.aljeel.internal/problems/';
+
 /** Error codes of contracts/openapi.yaml (ErrorCode). */
 export type ErrorCode =
   | 'validation_failed' | 'unauthenticated' | 'mfa_required' | 'step_up_required' | 'pending_assignment'
   | 'module_forbidden' | 'license_module_not_licensed' | 'action_forbidden' | 'field_read_only' | 'not_eligible_holder' | 'self_beneficiary'
-  | 'delegate_forbidden' | 'guest_read_only' | 'last_admin' | 'not_found' | 'already_claimed' | 'already_assigned'
+  | 'delegate_forbidden' | 'guest_read_only' | 'last_admin' | 'not_found' | 'method_not_allowed' | 'already_claimed' | 'already_assigned'
   | 'invalid_transition' | 'note_required' | 'role_in_use' | 'precondition_failed' | 'precondition_required' | 'duplicate' | 'rate_limited'
   | 'account_locked' | 'invalid_credentials' | 'invalid_code' | 'invalid_enrol_code' | 'enrol_code_expired' | 'password_change_required' | 'weak_password' | 'internal_error'
   | 'mandatory_slots_missing' | 'mandatory_fields_missing' | 'open_snags' | 'empty_cell' | 'insufficient_stock' | 'item_in_use' | 'template_rejected'
   | 'file_too_large' | 'file_rejected' | 'malware_scan_unavailable' | 'export_expired' | 'team_scope_mismatch' | 'two_factor_enforced'
   | 'legal_hold' | 'restricted_document'
   | 'scope_scenario_conflict' | 'override_not_revertible' | 'week_locked' | 'timer_running' | 'timer_not_running'
-  | 'scope_scenario_conflict' | 'override_not_revertible' | 'unknown_module'
+  | 'unknown_module'
   | 'gone' | 'conflict'
   | 'too_many_rows' | 'integrity_too_large' | 'mail_not_configured'
   | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan' | 'procurement_pending' | 'permit_missing'
@@ -55,6 +58,7 @@ const TITLES: Record<string, string> = {
   guest_read_only: 'A guest account can only view',
   last_admin: 'At least one active System Admin must remain',
   not_found: 'Not found',
+  method_not_allowed: 'Method not allowed',
   already_assigned: 'Already assigned',
   note_required: 'A note is required',
   not_eligible_holder: 'You do not hold this level',
@@ -180,7 +184,7 @@ export const problems = {
   badRequest: (detail: string) => new ProblemException(400, 'validation_failed', { detail }),
   /** 0143 (ADR 0002 item 3): require_mfa is on, the account has no second factor and no MFA exemption is in force. */
   mfaRequired: () => new ProblemException(401, 'mfa_required', {
-    detail: 'Sham PMIS requires two-factor sign-in for your account. Ask an administrator to turn two-factor on for you.',
+    detail: 'Sham EPM requires two-factor sign-in for your account. Ask an administrator to turn two-factor on for you.',
   }),
   rateLimited: (retryAfterSeconds: number) =>
     new ProblemException(429, 'rate_limited', { detail: 'Too many attempts. Try again later.', headers: { 'Retry-After': String(retryAfterSeconds) } }),

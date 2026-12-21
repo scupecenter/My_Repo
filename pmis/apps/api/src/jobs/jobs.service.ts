@@ -9,6 +9,8 @@ import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { AutomationFlowsService } from './automation-flows.service';
 import { jobHour, onJobHoursChange } from '../common/job-hours';
 import { jobEnabled } from './job-gate';
+import { AiService } from '../ai/ai.service';
+import { redactText } from '../ai/ai.client';
 
 const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
@@ -45,12 +47,19 @@ export interface DailyJobResult {
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
+  /** 10870: commercial checklist overdue notices (in-app only) written by this run; only when the checklist and its notify_overdue setting are on */
+  checklistOverdue?: number;
+  /** 10910 (item 8): Excel upload artefact log rows deleted past the retention_days setting */
+  excelRetentionPurged?: number;
   /** 1662: AI per-use audit rows deleted by the daily retention sweep (setting ai.config retention_days) */
   aiRetentionDeleted?: number;
   /** PMO bundle J-2 (0.15.9673): PMO ticks run by this run (all ticks are OFF when seeded). */
   pmoTicks?: number;
   /** 9734: expired ask sessions deleted by the daily ask-memory sweep (ITEM-ASK-MEMORY) */
   aiAskMemoryDeleted?: number;
+  aiVisualExpired?: number;
+  /** 9735: index chunks the daily tombstone sweep removed because their source vanished */
+  semanticTombstoned?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -103,6 +112,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
     private readonly dash: DashboardExtrasService,
+    private readonly ai: AiService,
     private readonly automation: AutomationFlowsService,
   ) {}
 
@@ -183,12 +193,20 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (expiring > 0) result.expiryNotices = expiring;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
+        const overdue = await this.checklistOverdue();
+        if (overdue > 0) result.checklistOverdue = overdue;
+        const purged = await this.excelRetentionPurge();
+        if (purged > 0) result.excelRetentionPurged = purged;
         const aiRetained = await this.aiRetention();
         if (aiRetained > 0) result.aiRetentionDeleted = aiRetained;
         const ticks = await this.pmoTicks();
         if (ticks > 0) result.pmoTicks = ticks;
         const askMemory = await this.aiAskMemory();
         if (askMemory > 0) result.aiAskMemoryDeleted = askMemory;
+        const visual = await this.aiVisualRetention();
+        if (visual > 0) result.aiVisualExpired = visual;
+        const tombstoned = await this.semanticTombstones();
+        if (tombstoned > 0) result.semanticTombstoned = tombstoned;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
@@ -226,7 +244,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** FR-8 (1097) + Report2 A2 (8040): the scheduler registry; seeded-ON loops fail open on a missing row/read error, seeded-OFF loops (sales_readiness) fail closed. */
   private jobEnabled(code: Parameters<typeof jobEnabled>[1]): Promise<boolean> {
-    return jobEnabled(this.db, code);
+    // Migration 9506: job_enabled has a door (signed-in person or signed job), so the loop asks inside a signed job context.
+    return this.db.client.$transaction(async (tx) => {
+      await this.runs.context(tx, 'job_registry');
+      return jobEnabled({ client: tx } as unknown as DbService, code);
+    });
   }
 
   private async policyStep(): Promise<PolicyTickResult | null> {
@@ -241,6 +263,12 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // OFF, so this costs one gate read until an admin activates it.
     const sales = await this.salesReadinessTick();
     if (sales > 0) result.salesReadiness = sales;
+    // 12340: steering committee automation (voting/ack deadlines, reminders,
+    // undecided re-present/escalation, safe effect retry) on the hourly step,
+    // independent of the notification_policy switch; its own registry row
+    // (steering_committee, seeded ON) is the admin switch. Never approves.
+    const steering = await this.steeringCommitteeTick();
+    if (steering > 0) result.steeringCommittee = steering;
     return result;
   }
 
@@ -274,6 +302,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // (job_registry code sla_escalation, Settings > Logs > Scheduler, listed there as hourly), idempotent: one notice per person and task, so the daily run writes nothing twice.
     const escalated = await this.slaEscalations();
     if (escalated > 0) result.slaEscalations = escalated;
+    const semantic = await this.semanticIngest();
+    if (semantic > 0) result.semanticIndexed = semantic;
     if (due) {
       const approvals = await this.approvalDigest();
       if (approvals > 0) result.approvalDigests = approvals;
@@ -291,6 +321,17 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     await this.askRetentionTick();
     return result;
   }
+  /** 10910 (item 8): delete Excel upload artefact log rows older than the retention_days setting; a failure leaves the other steps alone. */
+  private async excelRetentionPurge(): Promise<number> {
+    try {
+      const r = await this.db.client.$queryRaw<{ n: number }[]>`SELECT excel_retention_purge() AS n`;
+      return Number(r[0]?.n ?? 0);
+    } catch (e) {
+      this.log.warn(`excel retention purge failed: ${e instanceof Error ? e.message : 'failed'}`);
+      return 0;
+    }
+  }
+
 
   /** 9968: one pass of the sales-readiness tick (license/support expiry notices, periodic audit seal,
    * backup/export journal retention) through the central hourly step; no parallel engine. The
@@ -304,6 +345,27 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('sales readiness tick failed');
       await this.syslog.write('error', 'sales readiness tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 12340: one pass of the steering committee automation tick. The SQL door
+   *  reads every deadline from the frozen settings snapshot, dedupes notices,
+   *  re-presents or escalates undecided rounds and retries failed effects
+   *  safely; silence never becomes an approval. Never throws. */
+  private async steeringCommitteeTick(): Promise<number> {
+    if (!(await this.jobEnabled('steering_committee'))) return 0;
+    const n = await this.runs.run('steering_committee', async (tx) => {
+      const r = await tx.$queryRaw<{ t: Record<string, unknown> }[]>`SELECT steering_automation_run() AS t`;
+      const t = r[0]?.t ?? {};
+      const follow = (t.follow_up ?? {}) as Record<string, number>;
+      return Number(t.auto_triaged ?? 0) + Number(t.auto_returned ?? 0)
+        + Object.values(follow).reduce((x, y) => x + Number(y), 0);
+    });
+    if (n === null) {
+      this.log.warn('steering committee tick failed');
+      await this.syslog.write('error', 'steering committee tick failed', {});
       return 0;
     }
     return n;
@@ -345,7 +407,7 @@ Open the app or reply to this email to answer.
 
 رسائل جديدة في القناة الخارجية «${d.channel}». افتح التطبيق أو ردّ على هذا البريد للإجابة.
 `;
-          await tx.$executeRaw(Prisma.sql`SELECT msg_external_digest_send(${d.channel_id}::uuid, ${d.user_id}::uuid, ${`Sham PMIS: new messages in "${d.channel}"`}::text, ${body}::text)`);
+          await tx.$executeRaw(Prisma.sql`SELECT msg_external_digest_send(${d.channel_id}::uuid, ${d.user_id}::uuid, ${`Sham EPM: new messages in "${d.channel}"`}::text, ${body}::text)`);
           mailed += 1;
         }
         await tx.$executeRaw`SELECT msg_external_expire_due()`;
@@ -574,6 +636,120 @@ Open the app or reply to this email to answer.
     return n;
   }
 
+  /** 12234 (ISDP-09): daily visual-inspection tick - expire stale drafts, escalate pending once, purge by retention. Never decides a draft. */
+  private async aiVisualRetention(): Promise<number> {
+    if (!(await this.jobEnabled('ai_visual_retention'))) return 0;
+    const n = await this.runs.run('ai_visual_retention', async (tx) => {
+      const r = (await tx.$queryRaw<{ r: { expired?: number; escalated?: number; purged?: number } }[]>`SELECT ai_visual_tick() AS r`)[0]?.r;
+      return Number(r?.expired ?? 0) + Number(r?.escalated ?? 0) + Number(r?.purged ?? 0);
+    });
+    if (n === null) {
+      this.log.warn('ai visual retention sweep failed');
+      await this.syslog.write('error', 'ai visual retention sweep failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /**
+   * 9735 (ITEM-ASK-SEMANTIC-INDEX): the hourly ingestion of the semantic index, one tick per source kind. A tick is
+   * inert while its source switch in ai.semantic is off (the registry row exists so Settings shows it like every tick;
+   * the source switch is the real gate). At this head only the documents module exists; the other kinds' ticks are
+   * no-ops until their modules land (the Connect M-chain). Chunk text is the same field set the AI reader would show a
+   * fully-entitled reader, minus the masked fields of privacy.masked_fields (scope ai), with the redact[] list applied
+   * before embedding. Every embedding call is an audited ai_calls row (feature semantic_index) under the job context.
+   */
+  private async semanticIngest(): Promise<number> {
+    let total = 0;
+    total += await this.semanticIngestDocuments();
+    // messages / mail / calendar / dashboards: no backing module at this head; the doors are generic and ready.
+    return total;
+  }
+
+  private async semanticIngestDocuments(): Promise<number> {
+    if (!(await this.jobEnabled('ai_semantic_ingest_documents'))) return 0;
+    const cfgRows = await this.db.tx.$queryRaw<{ c: { features?: Record<string, boolean>; redact?: string[]; provider?: string; providers?: Record<string, { embeddings_model?: string }> } }[]>`SELECT ai_cfg() AS c`;
+    const cfg = cfgRows[0]?.c;
+    if (!cfg?.features?.semantic_index) return 0;
+    const semRows = await this.db.tx.$queryRaw<{ s: { sources?: Record<string, boolean>; chunk_chars?: number; chunk_overlap?: number } }[]>`SELECT ai_semantic_cfg() AS s`;
+    const sem = semRows[0]?.s;
+    if (!sem?.sources?.documents || (sem as { emergency_stop?: boolean }).emergency_stop) return 0;
+    if (!(cfg.providers?.[cfg.provider ?? 'local']?.embeddings_model)) {
+      await this.db.tx.$executeRaw`SELECT ai_semantic_mark('document'::text, 'not_configured'::text, ${null}::int, ${null}::timestamptz)`;
+      return 0;
+    }
+    const chunkChars = sem.chunk_chars ?? 1200;
+    const overlap = sem.chunk_overlap ?? 120;
+    const n = await this.runs.run('ai_semantic_ingest_documents', async (tx) => {
+      const st = (await tx.$queryRaw<{ s: { sources?: Record<string, { last_seen_at?: string | null }> } }[]>`SELECT ai_semantic_status() AS s`)[0]?.s;
+      const wm = st?.sources?.document?.last_seen_at ? new Date(st.sources.document.last_seen_at) : new Date(0);
+      const maskedRows = await tx.$queryRaw<{ m: string[] }[]>`SELECT masked_fields_for('ai'::text) AS m`;
+      const masked = new Set(maskedRows[0]?.m ?? []);
+      const docs = await tx.$queryRaw<
+        { id: string; original_name: string; doc_type: string; code: string; status: string; version: number; mime_type: string; size_bytes: bigint | number; uploaded_at: Date; approved_date: Date | null; valid_to: Date | null; site_code: string | null; site_id: string | null }[]
+      >`SELECT f.id::text, f.original_name, dt.name_en AS doc_type, dt.code, sl.status::text, f.version,
+                f.mime_type, f.size_bytes, f.uploaded_at, f.approved_date, sl.valid_to, s.site_code, sl.site_id::text
+           FROM document_files f
+           JOIN document_slots sl ON sl.id = f.slot_id
+           JOIN document_types dt ON dt.id = sl.doc_type_id
+           LEFT JOIN sites s ON s.id = sl.site_id
+          WHERE f.is_current AND f.withdrawn_at IS NULL AND f.uploaded_at > ${wm}
+          ORDER BY f.uploaded_at ASC
+          LIMIT 50`;
+      let upserted = 0;
+      let seen = wm;
+      for (const d of docs) {
+        const all: [string, string | number | null][] = [
+          ['original_name', d.original_name], ['doc_type', d.doc_type], ['doc_type_code', d.code], ['status', d.status],
+          ['version', d.version], ['mime_type', d.mime_type], ['size_bytes', Number(d.size_bytes)],
+          ['uploaded_at', d.uploaded_at.toISOString()], ['approved_date', d.approved_date ? d.approved_date.toISOString().slice(0, 10) : null],
+          ['valid_to', d.valid_to ? d.valid_to.toISOString().slice(0, 10) : null], ['site_code', d.site_code],
+        ];
+        const text = redactText(all.filter(([code]) => !masked.has(code)).map(([code, v]) => `${code}: ${v ?? ''}`).join('\n'), cfg.redact ?? []);
+        const chunks: string[] = [];
+        for (let at = 0; at < text.length; at += chunkChars - overlap) chunks.push(text.slice(at, at + chunkChars));
+        const rows: { source_kind: string; source_id: string; chunk_seq: number; content: string; embedding: string; region_id: string | null; source_updated_at: string }[] = [];
+        for (let i = 0; i < chunks.length; i++) {
+          const vector = await this.ai.runEmbeddings(chunks[i]!);
+          rows.push({ source_kind: 'document', source_id: d.id, chunk_seq: i, content: chunks[i]!, embedding: `[${vector.join(',')}]`, region_id: d.site_id, source_updated_at: d.uploaded_at.toISOString() });
+        }
+        for (let at = 0; at < rows.length; at += 500) {
+          upserted += Number((await tx.$queryRaw<{ n: number }[]>`SELECT ai_semantic_upsert(${JSON.stringify(rows.slice(at, at + 500))}::jsonb) AS n`)[0]?.n ?? 0);
+        }
+        if (d.uploaded_at > seen) seen = d.uploaded_at;
+      }
+      const after = (await tx.$queryRaw<{ s: { sources?: Record<string, { indexed_count?: number }> } }[]>`SELECT ai_semantic_status() AS s`)[0]?.s;
+      await tx.$executeRaw`SELECT ai_semantic_mark('document'::text, 'ok'::text, ${after?.sources?.document?.indexed_count ?? 0}::int, ${seen.toISOString()}::timestamptz)`;
+      return upserted;
+    });
+    if (n === null) {
+      this.log.warn('ai semantic documents ingestion failed');
+      await this.syslog.write('error', 'ai semantic documents ingestion failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 9735: the daily tombstone sweep: chunks whose source vanished are forgotten (documents only at this head). */
+  private async semanticTombstones(): Promise<number> {
+    if (!(await this.jobEnabled('ai_semantic_tombstones'))) return 0;
+    const n = await this.runs.run('ai_semantic_tombstones', async (tx) => {
+      const ids = await tx.$queryRaw<{ id: string }[]>`SELECT ai_semantic_indexed_ids('document'::text) AS id`;
+      let gone = 0;
+      for (const { id } of ids) {
+        const alive = await tx.$queryRaw<{ ok: boolean }[]>`SELECT EXISTS (SELECT 1 FROM document_files f WHERE f.id = ${id}::uuid AND f.is_current AND f.withdrawn_at IS NULL) AS ok`;
+        if (!alive[0]?.ok) gone += Number((await tx.$queryRaw<{ n: number }[]>`SELECT ai_semantic_forget('document'::text, ${id}::text) AS n`)[0]?.n ?? 0);
+      }
+      return gone;
+    });
+    if (n === null) {
+      this.log.warn('ai semantic tombstone sweep failed');
+      await this.syslog.write('error', 'ai semantic tombstone sweep failed', {});
+      return 0;
+    }
+    return n;
+  }
+
   /** 0367 (P3): in-app notice to the entry holders when a register template gets a new version; the setting is templates.change_notice. */
   private async templateChanges(): Promise<number> {
     if (!(await this.jobEnabled('template_change_notice'))) return 0;
@@ -581,6 +757,18 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('template change notice failed');
       await this.syslog.write('error', 'template change notice failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 10870: overdue commercial checklist steps tell their owner (or the System Admins when unowned); the setting client.commercial_checklist gates it in the database, off by default. */
+  private async checklistOverdue(): Promise<number> {
+    if (!(await this.jobEnabled('client_setup_overdue'))) return 0;
+    const n = await this.runs.run('client_setup_overdue', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT client_setup_checklist_overdue_notify() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('client setup overdue notice failed');
+      await this.syslog.write('error', 'client setup overdue notice failed', {});
       return 0;
     }
     return n;

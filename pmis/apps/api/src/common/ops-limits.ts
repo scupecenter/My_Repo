@@ -32,6 +32,10 @@ export const OPS_LIMIT_DEFAULTS = {
   'registers.custom_max': 20,
   // 1581 (item 24): one optional upload size limit for all uploads; 0 = no change, above 0 it only lowers a cap
   'upload.max_mb': 0,
+  // ARCH46-24: how many large uploads may stream at once; the rest are refused 429, never buffered
+  'upload.max_concurrent': 4,
+  // ARCH46-24: one AI provider answer (stream or embeddings) may not exceed this many KB on the wire
+  'ai.max_response_kb': 1024,
   // 1636 (Settings deep review item 12A): the failed-jobs lookback of the admin alerts strip
   'jobs.alert_lookback_hours': 24,
 } as const;

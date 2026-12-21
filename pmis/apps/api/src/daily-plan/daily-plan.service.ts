@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { createExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { SyslogService } from '../auth/syslog.service';
@@ -175,7 +175,7 @@ export class DailyPlanService {
       messages: {
         fileRequired: 'Send the filled TPL-DAILY-PLAN template as the form field "file".',
         guardFallback: 'The file is not accepted: upload the TPL-DAILY-PLAN template (.xlsx).',
-        tplMissing: 'This file is not an approved Sham PMIS template: the hidden _tpl sheet is missing. Download TPL-DAILY-PLAN from the Templates page.',
+        tplMissing: 'This file is not an approved Sham EPM template: the hidden _tpl sheet is missing. Download TPL-DAILY-PLAN from the Templates page.',
         wrongTemplate: (id) => `This file is not the Daily Plan template (TPL-DAILY-PLAN); it names ${id || 'no template'}.`,
         unknownOrInactive: 'The Daily Plan template is not in use.',
         outdated: (v, cur) => `This file was made from version ${v} of TPL-DAILY-PLAN; the current version is ${cur}. Download the template again.`,
@@ -196,6 +196,37 @@ export class DailyPlanService {
     };
     const run = await runTemplateImport({ db: this.db, syslog: this.syslog }, profile, { file, userId: auth.user.id, requestId, ctx: undefined });
     return { ...run.out, template_id: 'TPL-DAILY-PLAN', template_version: run.version, source: 'template', file_name: run.fileName, status: 'applied' };
+  }
+
+  /** PMO cycle (12527): declare a plan row's needs (vehicle / custody / assignment). POST .../sites/{siteId}/needs */
+  setRowNeeds(d: string, r: string, site: string, body: unknown): Promise<J> {
+    if (!uuidSchema.safeParse(site).success) throw problems.notFound('The site is not in this plan.');
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
+    return this.one(Prisma.sql`SELECT dp_set_row_needs(${region(r)}::integer, ${date(d)}::date, ${site}::uuid, ${JSON.stringify(body)}::jsonb) AS j`);
+  }
+  /** PMO cycle (12527): generate the unified requests of an approved plan (idempotent; locking also generates). */
+  generateRequests(d: string, r: string): Promise<J> {
+    return this.one(Prisma.sql`SELECT dp_generate_requests(${region(r)}::integer, ${date(d)}::date) AS j`);
+  }
+  pmoRequests(q: Query): Promise<J[]> {
+    const st = oneParam(q, 'status'); const kind = oneParam(q, 'kind');
+    return this.one(Prisma.sql`SELECT pmo_requests_json(${st ?? null}::text, ${kind ?? null}::text) AS j`);
+  }
+  pmoTransition(id: string, body: unknown): Promise<J> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound('The PMO request does not exist.');
+    const b = (body && typeof body === 'object' ? body : {}) as J;
+    return this.one(Prisma.sql`SELECT pmo_request_transition(${id}::uuid, ${String(b.action ?? '')}::text, ${typeof b.reason === 'string' ? b.reason : null}::text, ${typeof b.body === 'string' ? b.body : null}::text) AS j`);
+  }
+  pmoLetter(id: string): Promise<J> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound('No issued assignment letter for this request.');
+    return this.one(Prisma.sql`SELECT pmo_assignment_letter(${id}::uuid) AS j`);
+  }
+  pmoDashboard(): Promise<J> { return this.one(Prisma.sql`SELECT pmo_requests_dashboard() AS j`); }
+  pmoCycleSettings(): Promise<{ version: number }> { return this.one(Prisma.sql`SELECT pmo_cycle_settings_json() AS j`); }
+  setPmoCycleSettings(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_pmo_cycle_settings(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::integer) AS j`);
   }
 
   /** GET /settings/daily-plan */
@@ -231,8 +262,8 @@ const cellText = (row: J, key: string, n: number): string | number => {
 
 /** The workbook: the title row and the table of each day, one below the other, as in the owner's sheet. */
 async function buildWorkbook(progress: J, tomorrow: J): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'Sham PMIS';
+  const wb = createExcelWorkbook('daily-plan');
+  wb.creator = 'Sham EPM';
   const ws = wb.addWorksheet('Daily Plan', { views: [{ state: 'frozen', ySplit: 0 }] });
   const block = (title: string, cols: [string, string][], rows: J[]) => {
     const t = ws.addRow([title]);
@@ -258,5 +289,5 @@ async function buildWorkbook(progress: J, tomorrow: J): Promise<Buffer> {
   block(`Tomorrow Plan ${String(tomorrow.date)}`, TOMORROW_EXPORT_COLUMNS, (tomorrow.rows as J[]) ?? []);
   const widths = [6, 14, 16, 14, 11, 11, 12, 12, 24, 24, 20, 36, 36, 30];
   widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return await writeExcelWorkbookBuffer('daily-plan', wb);
 }

@@ -1,10 +1,10 @@
 ## 2026-12-10: ERP linkage - PR-B backend routes part 1 (9780)
 
-### إضافة
-- مسارات الشاشات (9917-9922 و9924-9927): قائمة الهويات الآلية (بيانات وصفية فقط)، جدول التسوية مع ترقيم مؤشر، رسم وصلات الأقسام/السجلات/الوصلات، قراءة/كتابة ملكية الحقول (this_system/erp/shared مع owner_warn_on_edit)، تجاهل الرسائل الميتة، إيقاف الوصلة مؤقتا وكتمها حتى وقت معين، وسياسات الوصلة قابلة للتعديل مع If-Match.
-- حقل masked_fields جديد على اشتراك الصادر: حدود الإخفاء لكل اشتراك مستقبلي (0.15.9927).
-- سياسة التعارض erp_wins تنضم لعدة واحدة: queue/erp_wins/system_wins/newest_wins، على الوصلة وحمولة الحل معا (0.15.9928).
+### Addition
+- Screen routes (9917-9922 and 9924-9927): automated-identity list (metadata only), reconciliation table with cursor pagination, graph of department/register/link connections, read/write field ownership (this_system/erp/shared with owner_warn_on_edit), ignoring dead messages, pausing a link and muting it until a set time, and editable link policies with If-Match.
+- A new masked_fields field on the outbound subscription: masking limits per future subscription (0.15.9927).
+- The erp_wins conflict policy joins a single set: queue/erp_wins/system_wins/newest_wins, on both the link and the resolution payload (0.15.9928).
 
-### أمان
-- جدول integration_field_ownership الجديد بأمان مستوى الصف المفروض حرفيا بلا سياسة (الوصول عبر الأبواب فقط)، وهو في خطة إعادة الضبط كإعداد محفوظ (KEEP).
-- كل باب كتابة جديد يتطلب مبررا ويسجل سطر تدقيق؛ الكتم يرفض تاريخا ماضيا، والتجاهل يرفض أي رسالة ليست ميتة.
+### Security
+- The new integration_field_ownership table with literally forced row-level security and no policy (access through the doors only), and it is in the reset plan as a kept setting (KEEP).
+- Every new write door requires a justification and records an audit line; muting refuses a past date, and ignoring refuses any message that is not dead.

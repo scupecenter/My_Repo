@@ -108,7 +108,7 @@ test('the foundation sections mount guarded inside the entry page: absent carrie
   expect(await screen.findByTestId('pmo-totals-projects')).toHaveTextContent('2');
 });
 
-test('density is comfortable by default and compact only tightens spacing (Primer presentation)', async () => {
+test('density is comfortable by default and compact only tightens spacing (Carbon presentation)', async () => {
   const u = userEvent.setup();
   await signIn('pm');
   await turnOn();

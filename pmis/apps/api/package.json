@@ -2,10 +2,12 @@
   "name": "@sham/sham-api",
   "private": true,
   "version": "0.1.0",
-  "description": "Sham PMIS API (NestJS, Prisma, PostgreSQL 16): local sign-in and user/group admin",
+  "description": "EPM API combining PMO governance and PMIS project execution for telecom delivery (NestJS, Prisma, PostgreSQL 16)",
   "engines": {
-    "node": ">=22"
+    "node": ">=24",
+    "npm": ">=11"
   },
+  "packageManager": "npm@11.21.3",
   "scripts": {
     "postinstall": "prisma generate",
     "build": "prisma generate && tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/master-import/register-maps', 'dist/master-import/register-maps', { recursive: true })\"",
@@ -29,7 +31,6 @@
     "@prisma/client": "^7.10.1",
     "@simplewebauthn/server": "14.2.1",
     "argon2": "^0.45.3",
-    "exceljs": "^4.4.0",
     "express": "5.3.0",
     "fflate": "^0.8.4",
     "mammoth": "1.13.1",
@@ -66,9 +67,6 @@
   "overrides": {
     "multer": "^2.5.0",
     "effect": "^3.22.1",
-    "deepmerge-ts": "^8.0.2",
-    "uuid": "^11.1.1",
-    "unzipper": "^0.12.5",
-    "glob": "14.0.6"
+    "deepmerge-ts": "^8.0.2"
   }
 }

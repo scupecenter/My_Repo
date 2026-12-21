@@ -1,5 +1,5 @@
-## 2026-12-07: نسخة مشفّرة اختيارية من النسخ الاحتياطي في مجلد Drive خاص
-**إضافة**
-- بطاقة جديدة «نسخة النسخ الاحتياطي على Drive» في الإعدادات > البيانات > القيم النظامية: خيار «إرسال نسخة النسخ الاحتياطي إلى Drive» (متوقف افتراضياً) وعدد النسخ المحفوظة (من 1 إلى 60، الافتراضي 7). التغيير يحتاج صلاحية تعديل الإعدادات مع سبب ويُسجَّل في التدقيق.
-- سكربت الخادم `infra/backup/db-drive-upload.sh`: لا يفعل شيئاً والخيار متوقف. عند التفعيل يتحقق من النسخة الاحتياطية ومن أن المجلد خاص، ثم يشفّر نسخة ويقرأها للتأكد قبل الإرسال، ويقارن الحجم والبصمة بعد الرفع، ولا ينقل النسخ الأقدم إلى سلة Drive (قابل للاسترجاع، لا حذف نهائي) إلا بعد رفع ناجح. التفاصيل في `infra/RUNBOOK.md` القسم 8.7b.
-- ترحيل 8860 يضيف صفّين إلى كتالوج القيم النظامية فقط: بلا جدول ولا دور ولا صلاحية ولا منح ولا تغيير في RLS. لا يحل محل أي نسخة احتياطية، ولا يُحتسب لإعادة ضبط البيانات.
+## 2026-12-07: Optional encrypted copy of the backup in a private Drive folder
+**Added**
+- A new "Backup copy on Drive" card in Settings > Data > System values: an "Send a backup copy to Drive" option (off by default) and the number of copies kept (from 1 to 60, default 7). The change needs the settings-edit permission with a reason and is recorded in audit.
+- The server script `infra/backup/db-drive-upload.sh`: does nothing while the option is off. When enabled it verifies the backup and that the folder is private, then encrypts a copy and reads it back to confirm before sending, compares size and fingerprint after upload, and moves older copies to the Drive trash (recoverable, no permanent deletion) only after a successful upload. Details in `infra/RUNBOOK.md` section 8.7b.
+- Migration 8860 adds two rows to the system-values catalogue only: no table, role, permission, grant or RLS change. It replaces no backup, and is not counted for data reset.

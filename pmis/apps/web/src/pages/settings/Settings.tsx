@@ -88,6 +88,7 @@ import { ApiPerfSettings } from './ApiPerfSettings';
 import { TrainingModeSettings } from './TrainingMode';
 import { AccessExplanationSettings } from './AccessExplanation';
 import { AccessReviewSettings } from './AccessReview';
+import { ProjectAuthoritySettings } from './ProjectAuthority';
 import { ViewLogSettingsPage } from './ViewLog';
 import { ConfigChanges } from './ConfigChanges';
 import { StructureByTemplate } from './StructureByTemplate';
@@ -99,7 +100,7 @@ import { ContractorMerge } from './ContractorMerge';
 import { KanbanWip } from './KanbanWip';
 import { NumberSequences } from './NumberSequences';
 import { Studio } from './studio/Studio';
-import { SiteMasterColumns } from './SiteMasterColumns';
+import { SiteHubRegistersSettings } from './SiteHubRegistersSettings';
 import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
 import { PmoAdvancedSettings } from './PmoAdvancedSettings';
@@ -110,6 +111,7 @@ import { Identity } from './Identity';
 import { ClientBrandingSettings, ClientFooterSettings, ClientTrialSettings } from './ClientSetup';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
+import { PmoCycleSettings } from './PmoCycleSettings';
 import { EmailInSettingsPage } from './EmailIn';
 import { WarehouseLots } from './WarehouseLots';
 import { FileLimitsSettings } from './FileLimitsSettings';
@@ -147,7 +149,7 @@ import { AutomationCentre } from './AutomationCentre';
 import { Orchestration } from './Orchestration';
 import { AutomationFlows } from './AutomationFlows';
 import { AlertSettingsPanel } from './AlertSettings';
-import { PEOPLE_TABS, peopleTabAllowed } from '@/components/PeopleAdmin';
+import { PEOPLE_TABS, peopleTabAllowed } from '@/lib/peopleTabs';
 import { TemplateMappingPanel } from '../TemplateMapping';
 import { LoginPageSettings } from './LoginPage';
 import { CapacitySettings } from './CapacitySettings';
@@ -188,6 +190,9 @@ import { MaskedFields } from './MaskedFields';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SettingsBundle } from './SettingsBundle';
+import { ApprovalEngineSettings } from './ApprovalEngineSettings';
+import { ClientSetupMigrationImport } from './ClientSetupMigrationImport';
+import { ClientSetupChecklist } from './ClientSetupChecklist';
 import { SettingsSidebar } from './SettingsSidebar';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
@@ -205,6 +210,7 @@ import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
 import { ReportLibrarySettings } from './ReportLibrarySettings';
+import { ReportCatalogueSettings } from './ReportCatalogueSettings';
 import { SystemFooter } from '@/components/SystemFooter';
 import { PmoBenefitsSettings } from './PmoBenefitsSettings';
 import { PmoWbsSettings } from './PmoWbsSettings';
@@ -242,9 +248,9 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   'documents/mail': 'alerts/mail',
   imports: 'data/imports',
   'historical-waiver': 'data/historical',
-  // W3 (2026-11-24): the SiteMaster tab is gone; its Master column menus live in Settings > Workflow > Columns, with the same rights.
-  site360: 'workflow/columns',
-  'site360-columns': 'workflow/columns',
+  // Site Hub slice 1 (decision 450): the Master column menus and the Site Hub lists are defined in Settings > Registers alone.
+  site360: 'registers/columns?register=stream:design_acq',
+  'site360-columns': 'registers/columns?register=stream:design_acq',
 };
 
 /** N-050: may the signed-in user open the security settings pages? Undefined (still loading) reads as visible, so the nav does not jump for admins; the API blocks either way. */
@@ -320,14 +326,14 @@ function Layout() {
       <p className="text-sm text-mute" data-testid="settings-identity">{productName}</p>
       <ChangePreviewSwitch />
       <div className="mt-3 flex flex-col gap-4 md:flex-row">
-        <aside className="primer-settings-aside w-full shrink-0 space-y-3 self-start p-3 md:sticky md:top-4 md:w-60" data-testid="settings-aside">
+        <aside className="carbon-settings-aside w-full shrink-0 space-y-3 self-start p-3 md:sticky md:top-4 md:w-60" data-testid="settings-aside">
           {!onHome && <SettingsSearch />}
           <SettingsSidebar tabs={tabs} countOf={countOf} changedTabs={changedTabs} />
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
             {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
           </button>
         </aside>
-        <div className="primer-settings-panel min-w-0 flex-1 space-y-3 p-4" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
+        <div className="carbon-settings-panel min-w-0 flex-1 space-y-3 p-4" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
           {!onSecurity && <SettingsUnsavedBanner />}
           <Fragment key={epoch}><Outlet /></Fragment>
           {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
@@ -377,7 +383,8 @@ function TabFrame({ tab }: { tab: string }) {
 /** Keeps the search and hash of an old URL, so `register-columns?register=gecol` still opens that register. */
 function LegacyRedirect({ to }: { to: string }) {
   const { search, hash } = useLocation();
-  return <Navigate to={{ pathname: `/admin/settings/${to}`, search, hash }} replace />;
+  const [path, query] = to.split('?');
+  return <Navigate to={{ pathname: `/admin/settings/${path}`, search: search || (query ? `?${query}` : ''), hash }} replace />;
 }
 
 /** The first page of Settings (review item 11): every tab with its sections, so nobody has to guess where a setting lives. System-admin-only sections are hidden from others. */
@@ -467,6 +474,8 @@ export function SettingsRoutes() {
           <Route path="branding" element={<ClientBrandingSettings />} />
           <Route path="trial" element={<ClientTrialSettings />} />
           <Route path="footer" element={<ClientFooterSettings />} />
+          <Route path="import" element={<ClientSetupMigrationImport />} />
+          <Route path="checklist" element={<ClientSetupChecklist />} />
         </Route>
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
@@ -508,6 +517,7 @@ export function SettingsRoutes() {
           <Route path="allocation" element={<PmoAllocationSettings />} />
           <Route path="reports" element={<PmoReportsSettings />} />
           <Route path="advanced" element={<PmoAdvancedSettings />} />
+          <Route path="cycle" element={<PmoCycleSettings />} />
         </Route>
         <Route path="mail" element={<TabFrame tab="mail" />}>
           <Route index element={<Navigate to="mailbox" replace />} />
@@ -531,11 +541,12 @@ export function SettingsRoutes() {
           <Route path="rules" element={<AlertRules />} />
           <Route path="triggers" element={<LinkTriggers />} />
           <Route path="push" element={<WebPushSettings />} />
+          <Route path="approval-engine" element={<ApprovalEngineSettings />} />
         </Route>
         <Route path="workflow" element={<TabFrame tab="workflow" />}>
           <Route index element={<Navigate to="editor" replace />} />
           <Route path="editor" element={<Studio />} />
-          <Route path="columns" element={<SiteMasterColumns />} />
+          <Route path="columns" element={<LegacyRedirect to="registers/columns?register=stream:design_acq" />} />
           <Route path="sequence" element={<SequenceSettings />} />
           <Route path="freeze" element={<Freeze />} />
           <Route path="idle" element={<Idle />} />
@@ -556,6 +567,7 @@ export function SettingsRoutes() {
         <Route path="registers" element={<TabFrame tab="registers" />}>
           <Route index element={<Navigate to="columns" replace />} />
           <Route path="columns" element={<RegisterColumns />} />
+          <Route path="site-hub" element={<SiteHubRegistersSettings />} />
           <Route path="custom" element={<CustomRegisters />} />
           <Route path="intake" element={<IntakeForms />} />
           <Route path="lists" element={<Lists />} />
@@ -624,6 +636,8 @@ export function SettingsRoutes() {
                   <Route path="external-services" element={<ExternalServicesSettings />} />
                   <Route path="settings-health" element={<SettingsHealth />} />
                   <Route path="report-library" element={<ReportLibrarySettings />} />
+                  <Route path="report-catalogue" element={<ReportCatalogueSettings />} />
+          <Route path="engines" element={<EnginesSettings />} />
         </Route>
         <Route path="security" element={<TabFrame tab="security" />}>
           <Route index element={<Navigate to="staff" replace />} />
@@ -649,6 +663,7 @@ export function SettingsRoutes() {
           <Route path="passkeys" element={<><Passkeys /><RequireMfaCard /></>} />
           <Route path="signinblock" element={<SigninBlockSettings />} />
           <Route path="explain" element={<AccessExplanationSettings />} />
+          <Route path="project-authority" element={<RequireSecurity><ProjectAuthoritySettings /></RequireSecurity>} />
           <Route path="review" element={<AccessReviewSettings />} />
           <Route path="viewlog" element={<ViewLogSettingsPage />} />
           <Route path="tokens" element={<ApiTokens />} />

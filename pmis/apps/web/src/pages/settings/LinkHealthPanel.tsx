@@ -31,7 +31,7 @@ export function LinkHealthPanel() {
     const keep = (l: RegisterLinkHealth) => (show === 'all' || (show === 'broken' && l.orphan_rows > 0) || (show === 'empty' && l.empty_rows > 0) || (show === 'healthy' && l.orphan_rows === 0))
       && (!s || `${l.register_key} ${l.field_code} ${l.target_register} ${nameOf(l.register_key)} ${nameOf(l.target_register)}`.toLowerCase().includes(s));
     return items.filter(keep).sort((a, b) => b.orphan_rows - a.orphan_rows || b.empty_rows - a.empty_rows || a.register_key.localeCompare(b.register_key));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- check run keyed by items/show/search/defs/language; the runner identity must not retrigger it
   }, [items, show, search, defs.data, i18n.language]);
   if (q.isLoading || q.isError || !q.data) return null;
   const total = items.reduce((n, l) => ({ rows: n.rows + l.rows, val: n.val + l.with_value, bad: n.bad + l.orphan_rows, empty: n.empty + l.empty_rows }), { rows: 0, val: 0, bad: 0, empty: 0 });

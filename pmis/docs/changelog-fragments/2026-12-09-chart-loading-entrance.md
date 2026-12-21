@@ -1,6 +1,6 @@
-## الرسوم البيانية: عنصر تحميل بشكل الرسم وتحديث سلس (UX-14)
+## Charts: a chart-shaped loading placeholder and smooth updating (UX-14)
 
-### إضافة
-- أثناء تجهيز الرسم يظهر مكانه عنصر هادئ بشكل نوعه (أعمدة أو خط أو حلقة) وبالارتفاع نفسه فلا تقفز الصفحة. يكون ساكنًا عند تقليل الحركة.
-- مفتاح شخصي «تحديث سلس للرسوم» في الإعدادات > الشاشات > الواجهة > «على هذا الجهاز»، متوقف افتراضيًا: يمتلئ الرسم مرة واحدة، وعند التحديث تنزلق القيم بدل إعادة الرسم.
-- لا ترحيل ولا تغيير في العقد ولا في الصلاحيات.
+### Added
+- While a chart is being prepared, a quiet placeholder in the shape of its type (bars, line or ring) and at the same height appears in its place, so the page does not jump. It is still when motion is reduced.
+- A personal "Smooth chart updates" switch in Settings > Screens > Interface > "On this device", off by default: the chart fills once, and on update the values slide instead of redrawing.
+- No migration and no change to the contract or permissions.

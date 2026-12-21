@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, HttpCode } from '@nestjs/common';
+import { ExternalCall } from '../common/decorators';
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { AiAskService } from "./ai-ask.service";
@@ -9,12 +10,13 @@ import type { AskAnswer, AskSession, AskSessionSummary } from "./ai-ask.service"
  *  structured visible dialogue state (server-verified context envelope), clarification instead of guessing, the unified
  *  INT-02 result bundle on every answer, and POST /ai/ask/convert to a proposed task / report / decision (proposal only).
  *  Union with main: GET /ai/ask/availability (the one Ask entry gate) and POST /ai/ask/connect-thread
- *  (delegated to the Ask module) stay exactly as main has them; the session doors above are
- *  the memory carrier delta grafted onto that structure. */
+ *  (delegated to the Ask module) stay exactly as main has them; the session/semantic doors above are
+ *  the memory/semantic carrier delta grafted onto that structure. */
 @Controller()
 export class AiAskController {
   constructor(private readonly svc: AiAskService) {}
 
+  @ExternalCall()
   @Post("ai/ask")
   @HttpCode(200)
   async ask(@Body() body: unknown): Promise<AskAnswer> {
@@ -76,6 +78,7 @@ export class AiAskController {
   }
 
   /** POST /ai/ask/connect-thread: delegated to the Ask module's answerConnectThread. */
+  @ExternalCall()
   @Post("ai/ask/connect-thread")
   @HttpCode(200)
   async connectThread(@Auth() auth: AuthContext, @Body() body: unknown): Promise<{ written: boolean; reason?: string; id?: string }> {

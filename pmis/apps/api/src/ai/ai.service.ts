@@ -24,10 +24,11 @@ import {
   type AiPlatformSettings,
 } from "./ai-platform";
 import { aiCostMeter, aiPlatformCallerContext, estimateCallCost } from "./ai-platform-context";
+import { visualSettingsBody } from "./ai-visual";
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
 // every switch lives in ai.config.features, off by default, and no carrier's save may drop another's.
-const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask", "ask_memory", "semantic_index", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
+const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "doc_pdf", "ask", "ask_memory", "semantic_index", "visual_inspection", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
 
 /** The AI Ask settings defaults (9937): today's behaviour until an admin changes them in Settings > AI. */
 const AI_ASK_DEFAULTS = {
@@ -179,7 +180,7 @@ const putBody = configBody.extend({
   usage: z.unknown().optional(), enabled: z.unknown().optional(), has_key: z.unknown().optional(),
   version: z.unknown().optional(), can_edit: z.unknown().optional(),
   updated_at: z.unknown().optional(), updated_by: z.unknown().optional(),
-  semantic: z.unknown().optional(), write: z.unknown().optional(),
+  semantic: z.unknown().optional(), visual: z.unknown().optional(), write: z.unknown().optional(),
 }).strict();
 /** 9735: the semantic settings door (sources each off on their own, chunking knobs); saved through admin_set_ai_semantic. */
 const semanticBody = z.object({
@@ -256,8 +257,8 @@ export class AiService {
     }
     const parsed = parse(putBody, input);
     const { reason, ...rest } = parsed;
-    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined, semantic: undefined, write: undefined };
-    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by', 'semantic', 'write'] as const) delete body[k];
+    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined, semantic: undefined, visual: undefined, write: undefined };
+    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by', 'semantic', 'visual', 'write'] as const) delete body[k];
     await this.access.requireAdmin("ai", "edit");
     for (const kind of ["local", "external"] as const) {
       const p = body.providers[kind];
@@ -308,6 +309,16 @@ export class AiService {
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     return this.one(Prisma.sql`SELECT admin_set_ai_semantic(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
+  }
+
+  /** 12234 (ISDP-09): saves the visual-inspection settings through the guarded door (reason, If-Match, step-up, audit). */
+  async setVisual(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const body = parse(visualSettingsBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const { reason, ...settings } = body;
+    await this.access.requireAdmin("ai", "edit");
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_set_ai_visual(${JSON.stringify(settings)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
   async setKey(auth: AuthContext, raw: unknown): Promise<AiState> {
@@ -588,6 +599,19 @@ export class AiService {
   }
 
   /**
+   * The cheap door check before any heavy work (a PDF is parsed only after it): the same refusals as ai_call_begin, which stays the
+   * authority and checks again when the call is audited. doc_pdf needs doc_reading on as well. Throws the door's problem on a refusal.
+   */
+  async assertFeatureOn(feature: AiFeature): Promise<void> {
+    const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
+    if (cfg.access === "off") throw problems.forbidden("action_forbidden", "AI is switched off.");
+    const on = (f: string) => cfg.features?.[f] === true;
+    if (!on(feature) || (feature === "doc_pdf" && !on("doc_reading"))) throw problems.forbidden("action_forbidden", "This AI feature is switched off.");
+    const can = await this.one<boolean>(Prisma.sql`SELECT app_has_permission(app_actor(), 'ai', 'view') AS r`);
+    if (!can) throw problems.forbidden("action_forbidden", "No right to use AI features.");
+  }
+
+  /**
    * Runs one AI call for the signed-in user: the door checks the mode, the switches, the right, the provider lock and the
    * daily caps and writes the audit row; the model answer comes back as plain text (never saved anywhere by the client
    * itself). The active provider is tried first; while fallback is on, a failure retries once against the other provider
@@ -596,7 +620,7 @@ export class AiService {
    */
   async runFeature(
     feature: AiFeature, prompt: string, images: { mime: string; data_base64: string }[] = [], sourceKinds: string[] = [],
-    opts: { language?: "ar" | "en"; sensitivity?: AiSensitivity; forceProvider?: AiProviderKind; forceModel?: string; cited_values?: number[] } = {},
+    opts: { language?: "ar" | "en"; sensitivity?: AiSensitivity; forceProvider?: AiProviderKind; forceModel?: string; model?: string; cited_values?: number[]; allowExternal?: boolean } = {},
   ): Promise<{
     id: string; text: string; trace: AiTrace | null;
     routing: { order: AiProviderKind[]; reason: string; rule_id: string | null; provider_used: AiProviderKind };
@@ -631,7 +655,10 @@ export class AiService {
           configured: cfg.provider, legacyFallback: cfg.fallback, feature, language, sensitivity,
           models: { local: providerModel(cfg.providers.local), external: providerModel(cfg.providers.external) },
         });
-    const order = decision.order;
+    // ISDP-09: a feature may forbid the external provider outright (visual photos); then the
+    // external provider is removed from the order before any call, fallback included.
+    const order = opts.allowExternal === false ? decision.order.filter((k) => k !== "external") : decision.order;
+    if (!order.length) throw new ProblemException(403, "action_forbidden", { detail: "The external provider is not allowed for this feature and no local provider is in the routing order." });
     // The active system-prompt version (8404) prefixes the call while versioning is on; rollback is
     // activating an approved earlier version in Settings > AI, audited with the configuration.
     const active = gov.versioning.enabled ? activePrompt(gov) : null;
@@ -639,7 +666,7 @@ export class AiService {
     const clean = gate.redact_required ? redactPii(redactText(systemText + prompt, cfg.redact ?? [])) : redactText(systemText + prompt, cfg.redact ?? []);
     const imageBytes = images.reduce((n, im) => n + im.data_base64.length, 0);
     const beginKind = order.find((k) => k !== "external" || cfg.external_allowed) ?? order[0]!;
-    const beginModel = opts.forceProvider === beginKind && opts.forceModel ? opts.forceModel : providerModel(cfg.providers[beginKind]);
+    const beginModel = opts.forceProvider === beginKind && opts.forceModel ? opts.forceModel : opts.model && (beginKind === cfg.provider || opts.allowExternal === false) ? opts.model : providerModel(cfg.providers[beginKind]);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin(${feature}::text, ${beginKind}::text, ${beginModel}::text, ${(Buffer.byteLength(clean) + imageBytes)}::int, ${clean}::text) AS r`);
     const trace = traceFor(gov, clean, callId);
     // Every call is stamped with model (ai_calls.model) + prompt/agent version while versioning is
@@ -658,7 +685,7 @@ export class AiService {
     let attempted = 0;
     for (const kind of order) {
       const p = cfg.providers[kind];
-      const model = opts.forceProvider === kind && opts.forceModel ? opts.forceModel : providerModel(p);
+      const model = opts.forceProvider === kind && opts.forceModel ? opts.forceModel : opts.model && (kind === cfg.provider || opts.allowExternal === false) ? opts.model : providerModel(p);
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
       const refused = registryRefusal(gov, model, kind);
       if (refused) { lastCode = refused.slice(0, 60); continue; }

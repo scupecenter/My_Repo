@@ -21,6 +21,7 @@ import { StorageService, newObjectKey } from './storage.service';
 import { thumbKeysOf } from '../common/thumbs';
 import { suggestSlots } from './suggest';
 import { photoMinCount, photosMissing } from './photo-missing.rules';
+import { hashFile, readFileCapped, readFileHead, type StreamedFile } from '../common/stream-upload';
 
 export const SITE_DOCS = 'sites.documents';
 /** The largest file any document may allow (the library caps max_size_mb at 200); the multipart parser stops there. */
@@ -70,7 +71,7 @@ export interface DocumentSlotDto {
   can_upload: boolean;
   blank_form_file_id: string | null;
   valid_to: string | null;
-  /** Q226: the rule of this conditional document waits for data Sham PMIS does not have yet (no approved Procurement order): the task cannot be approved. */
+  /** Q226: the rule of this conditional document waits for data Sham EPM does not have yet (no approved Procurement order): the task cannot be approved. */
   determination_pending: boolean;
   /** Q229: the slot kept the approval of the previous version of its record (setting documents.new_version_inherit). */
   inherited_approval: boolean;
@@ -337,7 +338,7 @@ export class DocumentsService {
   private async slotDtosBase(owner: SlotOwner): Promise<Omit<DocumentSlotDto, 'needs_signature' | 'needs_stamp' | 'awaiting_signed_copy'>[]> {
     const where =
       owner.kind === 'task' ? Prisma.sql`ds.task_id = ${owner.key}::uuid`
-      : owner.kind === 'daily_plan' ? Prisma.sql`ds.daily_plan_row_id IN (SELECT id FROM daily_plan_rows WHERE plan_id = ${owner.key}::uuid)`
+      : owner.kind === 'daily_plan' ? Prisma.sql`ds.daily_plan_row_id IN (SELECT doc_dp_photo_row_ids(${owner.key}::uuid))`
       : owner.kind === 'status_update' ? Prisma.sql`ds.status_update_id = ${owner.key}::uuid`
       : Prisma.sql`ds.register_entity_id = ${owner.key}::uuid`;
     const slots = await this.db.tx.$queryRaw<SlotRow[]>(Prisma.sql`
@@ -497,13 +498,17 @@ export class DocumentsService {
     const def = defs[0];
     if (!def) throw problems.notFound('This register does not exist.');
     const regions = await this.access.requireRegions(def.module_key, 'view');
+    // Attachments pass the record's own project door (12312), not the Documents grant
+    // alone: a record of an excluded project is absent here exactly as in Registers.
+    const projs = await this.access.projects(def.module_key, 'view');
     if (!uuidSchema.safeParse(recordId).success) throw problems.notFound();
     const rows = await this.db.tx.$queryRaw<RecordCtx[]>(Prisma.sql`
       SELECT r.id::text AS id, r.entity_id::text AS entity_id, r.register_key, r.record_type, ${def.module_key}::text AS module_key, r.site_id::text AS site_id, r.region_id,
         r.state, r.task_id::text AS task_id, s.site_code, r.data, r.custom, CASE WHEN s.id IS NULL THEN NULL ELSE to_jsonb(s) END AS site
       FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
       WHERE r.id = ${recordId}::uuid AND r.register_key = ${key}
-        ${regions === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${regions}::int[]))`}`);
+        ${regions === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${regions}::int[]))`}
+        ${projs === null ? Prisma.empty : Prisma.sql`AND (r.site_id IS NULL OR s.project_id IS NULL OR s.project_id = ANY(${projs}::uuid[]))`}`);
     const r = rows[0];
     if (!r) throw problems.notFound('The record does not exist or is not visible to you.');
     return r;
@@ -540,8 +545,13 @@ export class DocumentsService {
     let can = false;
     if (r.state === 'entry' && (await this.access.hasGrant(auth, r.module_key, 'edit'))) {
       const regions = await this.access.regions(r.module_key, 'edit');
+      // Uploading is a write: the (module, edit) project scope must cover the record's
+      // project too (12312); a site with no project is global, as in Registers.
+      const projs = await this.access.projects(r.module_key, 'edit');
+      const projectId = typeof r.site?.project_id === 'string' ? r.site.project_id : null;
+      const projectOk = projs === null || projectId === null || projs.includes(projectId);
       // Q228: a global record (no site, no region) is edited by a holder of the module's edit right in any region
-      if (regions === null || (r.region_id === null ? regions.length > 0 : regions.includes(r.region_id))) {
+      if (projectOk && (regions === null || (r.region_id === null ? regions.length > 0 : regions.includes(r.region_id)))) {
         const q = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
           SELECT ((reg_is_eligible(x.id, 'entry', ${auth.user.id}::uuid) OR (app_actor_is_system_admin() AND NOT reg_has_holder(x.id, 'entry')))
                   AND (x.ball_in_court_user_id IS NULL OR x.ball_in_court_user_id = ${auth.user.id}::uuid OR NOT reg_is_eligible(x.id, 'entry', x.ball_in_court_user_id))) AS ok
@@ -587,7 +597,7 @@ export class DocumentsService {
   }
 
   async uploadRecord(
-    auth: AuthContext, key: string, recordId: string, slotId: string, file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined,
+    auth: AuthContext, key: string, recordId: string, slotId: string, file: StreamedFile | undefined, body: Record<string, unknown> | undefined,
   ): Promise<DocumentFileDto> {
     const { r, slot } = await this.recordSlotOf(auth, key, recordId, slotId);
     const owner = await this.recordOwner(auth, r);
@@ -610,9 +620,13 @@ export class DocumentsService {
   /** A photo slot's site and the owner the screens use: the plan of a Daily Plan row, or the status update. */
   private async photoOwnerOf(kind: 'daily_plan' | 'status_update', slotId: string): Promise<{ owner: SlotOwner; site_id: string }> {
     if (!uuidSchema.safeParse(slotId).success) throw problems.notFound();
+    // daily_plans/daily_plan_rows carry no app-role grant (app_grants.sql: doors only), so the plan of a Daily Plan
+    // photo slot is read through the definer door doc_dp_photo_owner (12313), never by joining those tables here.
     const q = await this.db.tx.$queryRaw<{ key: string | null; site_id: string; site_code: string; region_id: number; plan_date: string | null }[]>(Prisma.sql`
-      SELECT coalesce(r.plan_id, ds.status_update_id)::text AS key, ds.site_id::text AS site_id, s.site_code, ds.region_id, p.plan_date::text AS plan_date
-      FROM document_slots ds JOIN sites s ON s.id = ds.site_id LEFT JOIN daily_plan_rows r ON r.id = ds.daily_plan_row_id LEFT JOIN daily_plans p ON p.id = r.plan_id
+      SELECT ${kind === 'daily_plan' ? Prisma.sql`(doc_dp_photo_owner(ds.id) ->> 'plan_id')` : Prisma.sql`ds.status_update_id::text`} AS key,
+        ds.site_id::text AS site_id, s.site_code, ds.region_id,
+        ${kind === 'daily_plan' ? Prisma.sql`(doc_dp_photo_owner(ds.id) ->> 'plan_date')` : Prisma.sql`NULL::text`} AS plan_date
+      FROM document_slots ds JOIN sites s ON s.id = ds.site_id
       WHERE ds.id = ${slotId}::uuid AND ${kind === 'daily_plan' ? Prisma.sql`ds.daily_plan_row_id IS NOT NULL` : Prisma.sql`ds.status_update_id IS NOT NULL`}`);
     const x = q[0];
     if (!x || !x.key) throw problems.notFound();
@@ -654,7 +668,7 @@ export class DocumentsService {
   }
 
   /** POST /photo-slots/daily-plan/files (multipart: region_id, date, site_id, file): makes the row and the slot on first use, then the same upload checks. */
-  async uploadDailyPlanPhoto(file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined): Promise<DocumentFileDto> {
+  async uploadDailyPlanPhoto(file: StreamedFile | undefined, body: Record<string, unknown> | undefined): Promise<DocumentFileDto> {
     const b = parse(photoBody, body ?? {});
     if (b.region_id === undefined || b.date === undefined) throw problems.validation([{ path: '/region_id', code: 'required', message: 'region_id and date are needed.' }]);
     const sid = await this.call(async () => (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_dp_photo_slot(${b.region_id}::int, ${b.date}::date, ${b.site_id}::uuid, 'PHOTO_DAILY_PLAN')::text AS id`))[0]!.id);
@@ -662,14 +676,14 @@ export class DocumentsService {
   }
 
   /** POST /photo-slots/status-update/files (multipart: update_id, site_id, file). */
-  async uploadStatusUpdatePhoto(file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined): Promise<DocumentFileDto> {
+  async uploadStatusUpdatePhoto(file: StreamedFile | undefined, body: Record<string, unknown> | undefined): Promise<DocumentFileDto> {
     const b = parse(photoBody, body ?? {});
     if (b.update_id === undefined) throw problems.validation([{ path: '/update_id', code: 'required', message: 'update_id is needed.' }]);
     const sid = await this.call(async () => (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_su_photo_slot(${b.update_id}::uuid, ${b.site_id}::uuid, 'PHOTO_STATUS_UPDATE')::text AS id`))[0]!.id);
     return this.uploadPhoto('status_update', sid, file, body);
   }
 
-  private async uploadPhoto(kind: 'daily_plan' | 'status_update', slotId: string, file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined): Promise<DocumentFileDto> {
+  private async uploadPhoto(kind: 'daily_plan' | 'status_update', slotId: string, file: StreamedFile | undefined, body: Record<string, unknown> | undefined): Promise<DocumentFileDto> {
     const { owner } = await this.photoOwnerOf(kind, slotId);
     const reload = () => this.slotDtos(owner);
     const slot = (await reload()).find((x) => x.id === slotId);
@@ -691,7 +705,7 @@ export class DocumentsService {
   // ----------------------------------------------------------------------------------------------------------------- upload
 
   async upload(
-    auth: AuthContext, taskId: string, slotId: string, file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined,
+    auth: AuthContext, taskId: string, slotId: string, file: StreamedFile | undefined, body: Record<string, unknown> | undefined,
   ): Promise<DocumentFileDto> {
     const { task, slot } = await this.slotOf(auth, taskId, slotId);
     const closed = !this.takesFiles(task) ? `Documents can be uploaded only while the task is pending or ongoing (it is ${task.state}).` : null;
@@ -701,7 +715,7 @@ export class DocumentsService {
 
   /** The upload checks and the store, for a slot of a task or of a register record (same rules, ADR 0008). */
   async uploadInto(
-    owner: SlotOwner, slot: DocumentSlotDto, file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined,
+    owner: SlotOwner, slot: DocumentSlotDto, file: StreamedFile | undefined, body: Record<string, unknown> | undefined,
     reload: () => Promise<DocumentSlotDto[]>,
   ): Promise<DocumentFileDto> {
     const slotId = slot.id;
@@ -715,10 +729,11 @@ export class DocumentsService {
       throw new ProblemException(403, 'not_eligible_holder', { detail: `You are not a holder of the level the ${owner.kind === 'task' ? 'task' : owner.kind === 'record' ? 'record' : 'screen'} is at.` });
     }
     const limit = slot.max_size_mb * 1024 * 1024;
-    if (file.buffer.length > limit) {
+    if (file.size > limit) {
       throw new ProblemException(413, 'file_too_large', { detail: `The file is larger than the ${slot.max_size_mb} MB this document allows.`, extra: { max_size_mb: slot.max_size_mb } });
     }
-    const sn = sniff(file.buffer, file.originalname);
+    const head = await readFileHead(file.path);
+    const sn = sniff(head, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
     if (!formatAllowed(sn, slot.formats)) {
       const msg = `A ${sn.ext} file is not allowed here: use ${slot.formats.join(', ')}.`;
@@ -730,7 +745,7 @@ export class DocumentsService {
         const msg = `Photos must be ${pr.formats.join(', ')}.`;
         throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'format_not_allowed', allowed: pr.formats }, errors: [{ path: '/file', code: 'format_not_allowed', message: msg }] });
       }
-      if (pr.maxMb && file.buffer.length > pr.maxMb * 1024 * 1024) {
+      if (pr.maxMb && file.size > pr.maxMb * 1024 * 1024) {
         throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${pr.maxMb} MB at most.`, extra: { max_size_mb: pr.maxMb } });
       }
     }
@@ -739,29 +754,31 @@ export class DocumentsService {
       const msg = `The slot holds ${slot.max_files} file(s) at most: replace one.`;
       throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'too_many_files' }, errors: [{ path: '/file', code: 'too_many_files', message: msg }] });
     }
-    const capture = sn.image && ['jpg', 'tiff', 'heic'].includes(sn.ext) ? readExifDate(file.buffer) : null;
+    const capture = sn.image && ['jpg', 'tiff', 'heic'].includes(sn.ext) ? readExifDate(head) : null;
     // MB-02: the stamp of the in-app camera (photo slots) is stored with the file and drawn on the image; the capture date above came from the original bytes
     const parsedStamp = parseStamp(body?.stamp);
     if (parsedStamp.errors.length) throw problems.validation(parsedStamp.errors);
-    let bytes = file.buffer;
+    let bytes: Buffer | null = null;
     let stampMeta: Record<string, unknown> | null = null;
     if (parsedStamp.stamp && slot.kind === 'photo') {
-      // the site fields and the engineer are written from the database, never taken from the client
+      // the site fields and the engineer are written from the database, never taken from the client;
+      // the stamp is drawn only on an image small enough to hold (ARCH46-24), larger photos keep the stamp as metadata
       const trusted = await serverStamp(this.db.tx, parsedStamp.stamp, owner.site_code, { taskId: owner.kind === 'task' ? owner.key : null, fallback: null });
-      const burned = sn.image ? await burnStamp(file.buffer, sn.mime, trusted) : null;
+      const burned = sn.image && file.size <= 64 * 1024 * 1024 ? await burnStamp(await readFileCapped(file.path, 64 * 1024 * 1024), sn.mime, trusted) : null;
       const usable = burned !== null && burned.length <= limit;
       if (usable) bytes = burned;
       stampMeta = { ...trusted, burned_in: usable };
     }
-    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const sha256 = bytes ? createHash('sha256').update(bytes).digest('hex') : await hashFile(file.path);
     const key = newObjectKey('docs');
     const storedName = displayName({ site_code: owner.site_code, task_code: owner.name_code, doc_code: slot.doc_code, candidate_label: slot.candidate_label, approved_date: null, uploaded_at: new Date(), ext: sn.ext, version: 1, is_current: true });
-    await this.storage.store.put(key, bytes);
+    if (bytes) await this.storage.store.put(key, bytes);
+    else await this.storage.store.putUploadedFile(key, file.path, file.size, sha256);
     let fileId: string;
     try {
       const meta = {
         storage_key: key, original_name: cleanOriginalName(file.originalname) || 'file', stored_name: storedName, mime_type: sn.mime, ext: sn.ext,
-        size_bytes: bytes.length, sha256, stamp: stampMeta, replaces_file_group_id: replaces, capture_date: capture ? capture.toISOString() : null,
+        size_bytes: bytes ? bytes.length : file.size, sha256, stamp: stampMeta, replaces_file_group_id: replaces, capture_date: capture ? capture.toISOString() : null,
         unknown_capture_date: slot.kind === 'photo' && sn.image && capture === null,
       };
       fileId = await this.call(async () => {
@@ -773,7 +790,7 @@ export class DocumentsService {
       throw e;
     }
     // Media geotag (0477): the point, the capture time and the media kind of an image are read from the bytes in hand (never fails the upload)
-    if (sn.image) await this.geo.record('document_file', fileId, bytes, sn.mime);
+    if (sn.image) await this.geo.record('document_file', fileId, bytes ?? head, sn.mime);
     // 0555: the uploader may mark this version as the signed and the stamped copy (form fields signed and stamped)
     const flag = (v: unknown) => v === true || v === 'true' || v === '1';
     if (body && (body.signed !== undefined || body.stamped !== undefined)) {
@@ -805,7 +822,8 @@ export class DocumentsService {
   // ----------------------------------------------------------------------------------------------------------------- register scope
   /**
    * Files in register-record slots (Q131) are visible only to callers who also hold the register's own module (view) in the slot's
-   * region; the Documents screen grant alone is not enough (security review of 0047). Returns one SQL condition on `s`.
+   * region AND project scope (12312); the Documents screen grant alone is not enough (security review of 0047).
+   * A slot whose site has no project is global. Returns one SQL condition on `s`.
    */
   async registerScopeSql(everything = false): Promise<Prisma.Sql> {
     if (everything) return Prisma.sql`true`;
@@ -816,8 +834,13 @@ export class DocumentsService {
     const parts: Prisma.Sql[] = [Prisma.sql`s.register_key IS NULL`];
     for (const [module, keys] of byModule) {
       const r = await this.access.regions(module, 'view');
-      if (r === null) allKeys.push(...keys);
-      else if (r.length > 0) parts.push(Prisma.sql`(s.register_key = ANY(${keys}::text[]) AND (s.region_id = ANY(${r}::int[]) OR s.is_global))`);
+      const projs = await this.access.projects(module, 'view');
+      if (r === null && projs === null) { allKeys.push(...keys); continue; }
+      if (r !== null && r.length === 0) continue;
+      const region = r === null ? Prisma.sql`true` : Prisma.sql`(s.region_id = ANY(${r}::int[]) OR s.is_global)`;
+      const project = projs === null ? Prisma.sql`true`
+        : Prisma.sql`(s.site_id IS NULL OR NOT EXISTS (SELECT 1 FROM sites ps WHERE ps.id = s.site_id AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
+      parts.push(Prisma.sql`(s.register_key = ANY(${keys}::text[]) AND ${region} AND ${project})`);
     }
     if (allKeys.length > 0) parts.push(Prisma.sql`s.register_key = ANY(${allKeys}::text[])`);
     return Prisma.sql`(${Prisma.join(parts, ' OR ')})`;
@@ -861,14 +884,17 @@ export class DocumentsService {
 
   /** A QC snag photo (Q132), served through the same download path and audit (SnagPhoto.file_id). Null when the id is not a visible snag photo. */
   private async downloadSnagPhoto(id: string, regions: number[] | null): Promise<{ file: StreamableFile; headers: Record<string, string> } | null> {
-    const rows = await this.db.tx.$queryRaw<{ id: string; snag_id: string; site_id: string; region_id: number; site_code: string; scope: string; storage_key: string; mime_type: string; ext: string | null; size_bytes: bigint; sha256: string; uploaded_at: Date; shot_type: string | null }[]>(Prisma.sql`
-      SELECT p.id::text AS id, p.snag_id::text AS snag_id, s.site_id::text AS site_id, s.region_id, si.site_code, s.scope, p.storage_key, p.mime_type, p.ext, p.size_bytes, p.sha256, p.uploaded_at, p.shot_type
+    const rows = await this.db.tx.$queryRaw<{ id: string; snag_id: string; site_id: string; region_id: number; site_code: string; project_id: string | null; scope: string; storage_key: string; mime_type: string; ext: string | null; size_bytes: bigint; sha256: string; uploaded_at: Date; shot_type: string | null }[]>(Prisma.sql`
+      SELECT p.id::text AS id, p.snag_id::text AS snag_id, s.site_id::text AS site_id, s.region_id, si.site_code, si.project_id::text AS project_id, s.scope, p.storage_key, p.mime_type, p.ext, p.size_bytes, p.sha256, p.uploaded_at, p.shot_type
       FROM snag_photos p JOIN snags s ON s.id = p.snag_id JOIN sites si ON si.id = s.site_id WHERE p.id = ${id}::uuid`);
     const p = rows[0];
     if (!p || (regions !== null && !regions.includes(p.region_id))) return null;
     // a snag photo also needs the Quality module (view) in the snag's region, not only the Documents grant (security review of 0047)
     const quality = await this.access.regions('quality', 'view');
     if (quality !== null && !quality.includes(p.region_id)) return null;
+    // And the quality project door (12312): a snag photo of an excluded project is absent.
+    const projs = await this.access.projects('quality', 'view');
+    if (projs !== null && p.project_id !== null && !projs.includes(p.project_id)) return null;
     const name = displayName({ site_code: p.site_code, task_code: `SNAG-${p.scope}`, doc_code: p.snag_id.slice(0, 8).toUpperCase(), candidate_label: p.shot_type, approved_date: null, uploaded_at: p.uploaded_at, ext: p.ext ?? 'jpg', version: 1, is_current: true });
     await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_audit('document_file_download', 'snag_photo', ${p.id}::text, ${p.site_id}::uuid, ${p.region_id}::int,
       ${JSON.stringify({ photo_id: p.id, snag_id: p.snag_id, download_name: name, sha256: p.sha256, size_bytes: Number(p.size_bytes) })}::jsonb)`);
