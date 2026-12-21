@@ -198,6 +198,37 @@ export class DailyPlanService {
     return { ...run.out, template_id: 'TPL-DAILY-PLAN', template_version: run.version, source: 'template', file_name: run.fileName, status: 'applied' };
   }
 
+  /** PMO cycle (12527): declare a plan row's needs (vehicle / custody / assignment). POST .../sites/{siteId}/needs */
+  setRowNeeds(d: string, r: string, site: string, body: unknown): Promise<J> {
+    if (!uuidSchema.safeParse(site).success) throw problems.notFound('The site is not in this plan.');
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
+    return this.one(Prisma.sql`SELECT dp_set_row_needs(${region(r)}::integer, ${date(d)}::date, ${site}::uuid, ${JSON.stringify(body)}::jsonb) AS j`);
+  }
+  /** PMO cycle (12527): generate the unified requests of an approved plan (idempotent; locking also generates). */
+  generateRequests(d: string, r: string): Promise<J> {
+    return this.one(Prisma.sql`SELECT dp_generate_requests(${region(r)}::integer, ${date(d)}::date) AS j`);
+  }
+  pmoRequests(q: Query): Promise<J[]> {
+    const st = oneParam(q, 'status'); const kind = oneParam(q, 'kind');
+    return this.one(Prisma.sql`SELECT pmo_requests_json(${st ?? null}::text, ${kind ?? null}::text) AS j`);
+  }
+  pmoTransition(id: string, body: unknown): Promise<J> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound('The PMO request does not exist.');
+    const b = (body && typeof body === 'object' ? body : {}) as J;
+    return this.one(Prisma.sql`SELECT pmo_request_transition(${id}::uuid, ${String(b.action ?? '')}::text, ${typeof b.reason === 'string' ? b.reason : null}::text, ${typeof b.body === 'string' ? b.body : null}::text) AS j`);
+  }
+  pmoLetter(id: string): Promise<J> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound('No issued assignment letter for this request.');
+    return this.one(Prisma.sql`SELECT pmo_assignment_letter(${id}::uuid) AS j`);
+  }
+  pmoDashboard(): Promise<J> { return this.one(Prisma.sql`SELECT pmo_requests_dashboard() AS j`); }
+  pmoCycleSettings(): Promise<{ version: number }> { return this.one(Prisma.sql`SELECT pmo_cycle_settings_json() AS j`); }
+  setPmoCycleSettings(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_pmo_cycle_settings(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::integer) AS j`);
+  }
+
   /** GET /settings/daily-plan */
   settings(): Promise<{ version: number }> {
     return this.one(Prisma.sql`SELECT dp_settings_json() AS j`);
