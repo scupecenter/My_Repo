@@ -15,12 +15,12 @@ export function requestIdMiddleware(req: Request & { id?: string }, res: Respons
 
 /** Plain security headers for a JSON API behind nginx, plus SEC27-05 Permissions-Policy and COOP/COEP/CORP from the settings. */
 export function makeSecurityHeaders(settings: HttpSecuritySettings = DEFAULT_HTTP_SECURITY) {
-  return (_req: Request, res: Response, next: NextFunction): void => {
+  return (req: Request, res: Response, next: NextFunction): void => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'DENY');
-    applySecurityHeaders(res, settings);
+    applySecurityHeaders(res, settings, req.path ?? req.url ?? '/');
     next();
   };
 }

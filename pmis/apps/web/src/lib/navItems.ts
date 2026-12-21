@@ -86,6 +86,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'admin.online', to: '/admin/online', icon: 'online', group: 'admin' },
   { key: 'announcements', to: '/admin/announcements', icon: 'announcement', group: 'admin' },
   { key: 'audit', to: '/audit', icon: 'audit', group: 'logs' },
+  { key: 'logs.unified', to: '/admin/logs/unified', icon: 'audit', group: 'logs' },
   { key: 'logs.field_changes', to: '/admin/logs/field-changes', icon: 'fieldChanges', group: 'logs' },
   { key: 'admin.security_log', to: '/admin/security-log', icon: 'securityLog', group: 'logs' },
   { key: 'logs.system', to: '/admin/logs/system', icon: 'issue', group: 'logs' },
@@ -100,7 +101,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
 
 /** Entries opened by a grant rather than by the server's module list (security log, online now). */
 export const BY_GRANT: Record<string, string> = {
-  'admin.security_log': 'view_security_log', 'admin.online': 'manage_users', audit: 'view_audit', 'logs.field_changes': 'view_audit', 'logs.activity_report': 'view_audit',
+  'admin.security_log': 'view_security_log', 'admin.online': 'manage_users', audit: 'view_audit', 'logs.field_changes': 'view_audit', 'logs.unified': 'view_audit', 'logs.activity_report': 'view_audit',
 };
 /** Entries shown when the caller may use any one of these modules (0.12.9, P4b: the contractors reports and the read-only match table, Q147). */
 export const ANY_OF: Record<string, string[]> = { contractors: ['procurement', 'contractors'], data_hub: ['templates'], finance_hub: ['financial_advances', 'invoices'], column_mapping: ['templates'], field: ['my_work'] };

@@ -56371,6 +56371,14 @@ export interface components {
             malware_retro_scan_now?: boolean;
         };
         /** @description 0.15.191. The support access setting (`security.support_access`, migration 0291). */
+        CorsEnvironment: {
+            origins: string[];
+            methods: ("GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "HEAD")[];
+            allowed_headers: string[];
+            exposed_headers: string[];
+            credentials: boolean;
+            max_age_seconds: number;
+        };
         SecurityHttp: {
             /** @description Exact origins allowed for cross-origin browser reads (https://host[:port], no wildcard, no path). Empty (default) grants none. */
             cors_origins: string[];
@@ -56408,6 +56416,28 @@ export interface components {
             guard_require_secure_cookie: boolean;
             guard_require_https_base_url: boolean;
             guard_forbid_weak_headers: boolean;
+            header_exceptions: {
+                id: string;
+                target: string;
+                value: string;
+                path_prefix: string;
+                reason: string;
+                /** Format: date-time */
+                expires_at: string;
+            }[];
+            cors_environments: {
+                production: components["schemas"]["CorsEnvironment"];
+                staging: components["schemas"]["CorsEnvironment"];
+                development: components["schemas"]["CorsEnvironment"];
+            };
+            guard_exception: {
+                reason: string;
+                /** Format: date-time */
+                expires_at: string;
+            } | null;
+            security_log_alert_min_severity: "info" | "low" | "medium" | "high" | "critical";
+            security_log_alerts_enabled: boolean;
+            security_log_export_requires_step_up: boolean;
             /**
              * @description Where the values in force come from.
              * @enum {string}
@@ -56418,11 +56448,14 @@ export interface components {
                 node_env: string;
                 cookie_secure: boolean;
                 app_base_url_https: boolean | null;
+                cors_environment: "production" | "staging" | "development";
+                weak_secrets: string[];
+                debug_switches: string[];
             };
             /** @description Production-guard problems of the values in force; empty when safe or not production. */
             guard_problems: string[];
             /** @description What an administrator must be told: `production_guard_off`, `weak_headers`, `http_cors_origin`, `cors_credentials_off`. */
-            notices: ("production_guard_off" | "weak_headers" | "http_cors_origin" | "cors_credentials_off")[];
+            notices: ("production_guard_off" | "weak_headers" | "http_cors_origin" | "cors_credentials_off" | "production_guard_exception" | "header_exception_active")[];
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -56468,6 +56501,28 @@ export interface components {
             guard_require_secure_cookie: boolean;
             guard_require_https_base_url: boolean;
             guard_forbid_weak_headers: boolean;
+            header_exceptions: {
+                id: string;
+                target: string;
+                value: string;
+                path_prefix: string;
+                reason: string;
+                /** Format: date-time */
+                expires_at: string;
+            }[];
+            cors_environments: {
+                production: components["schemas"]["CorsEnvironment"];
+                staging: components["schemas"]["CorsEnvironment"];
+                development: components["schemas"]["CorsEnvironment"];
+            };
+            guard_exception: {
+                reason: string;
+                /** Format: date-time */
+                expires_at: string;
+            } | null;
+            security_log_alert_min_severity: "info" | "low" | "medium" | "high" | "critical";
+            security_log_alerts_enabled: boolean;
+            security_log_export_requires_step_up: boolean;
         };
         SupportAccessSetting: {
             /** @description false until a System Admin turns it on. */

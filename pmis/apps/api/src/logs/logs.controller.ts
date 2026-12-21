@@ -116,6 +116,20 @@ export class LogsAdminController {
     return this.logs.unifiedList(q);
   }
 
+  /** SEC27-07 sealed export of the unified log (export rights, step-up by setting, audited). */
+  @ExportAction()
+  @Post('security-audit-log/exports')
+  @HttpCode(200)
+  unifiedExport(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.logs.unifiedExportSealed(auth, body ?? {});
+  }
+
+  @Post('security-audit-log/exports/verify')
+  @HttpCode(200)
+  unifiedVerify(@Body() body: unknown) {
+    return this.logs.unifiedVerifySealed(body);
+  }
+
   @Get('system-log')
   systemLog(@Query() q: Q) {
     return this.logs.systemList(q);

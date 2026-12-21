@@ -521,10 +521,18 @@ const secHttp = { cors_origins: [] as string[],
   coop: 'same-origin', coep: 'credentialless', corp: 'same-origin', cors_max_age_seconds: 600, cors_allow_credentials: true,
   security_log_default_source: 'all', security_log_page_size: 50, production_guard_enabled: true,
   guard_require_https_cors: true, guard_require_secure_cookie: true, guard_require_https_base_url: true,
-  guard_forbid_weak_headers: true, version: 1, updated_at: null as string | null,
+  guard_forbid_weak_headers: true,
+  header_exceptions: [] as { id: string; target: string; value: string; path_prefix: string; reason: string; expires_at: string }[],
+  cors_environments: Object.fromEntries(['production', 'staging', 'development'].map((env) => [env, {
+    origins: [] as string[], methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allowed_headers: ['authorization', 'content-type', 'if-match', 'idempotency-key', 'x-request-id', 'x-csrf-token', 'x-step-up'],
+    exposed_headers: ['etag', 'x-request-id'], credentials: false, max_age_seconds: 600 }])),
+  guard_exception: null as { reason: string; expires_at: string } | null,
+  security_log_alert_min_severity: 'high', security_log_alerts_enabled: true, security_log_export_requires_step_up: true,
+  version: 1, updated_at: null as string | null,
   updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 const secHttpView = () => ({ ...secHttp, source: secHttp.updated_at ? 'database' : 'environment',
-  environment: { node_env: 'production', cookie_secure: true, app_base_url_https: true }, guard_problems: [] as string[],
+  environment: { node_env: 'production', cookie_secure: true, app_base_url_https: true, cors_environment: 'production', weak_secrets: [] as string[], debug_switches: [] as string[] }, guard_problems: [] as string[],
   notices: [...(secHttp.production_guard_enabled ? [] : ['production_guard_off']),
     ...(secHttp.permissions_policy === 'off' || ['off', 'unsafe-none'].includes(secHttp.coop) || ['off', 'unsafe-none'].includes(secHttp.coep) || ['off', 'cross-origin'].includes(secHttp.corp) ? ['weak_headers'] : []),
     ...(secHttp.cors_origins.some((o) => o.startsWith('http://')) ? ['http_cors_origin'] : []),
@@ -3395,7 +3403,8 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown> & { reason?: string }>(request);
     const keys = ['cors_origins', 'permissions_policy', 'coop', 'coep', 'corp', 'cors_max_age_seconds', 'cors_allow_credentials',
       'security_log_default_source', 'security_log_page_size', 'production_guard_enabled', 'guard_require_https_cors',
-      'guard_require_secure_cookie', 'guard_require_https_base_url', 'guard_forbid_weak_headers'];
+      'guard_require_secure_cookie', 'guard_require_https_base_url', 'guard_forbid_weak_headers',
+      'header_exceptions', 'cors_environments', 'guard_exception', 'security_log_alert_min_severity', 'security_log_alerts_enabled', 'security_log_export_requires_step_up'];
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => ![...keys, 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     for (const k of keys) if (!(k in b)) errs.push({ path: `/${k}`, code: 'required' });
     if (!Array.isArray(b.cors_origins) || b.cors_origins.some((o) => typeof o !== 'string' || !/^https?:\/\/[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$/.test(o))) errs.push({ path: '/cors_origins', code: 'invalid' });

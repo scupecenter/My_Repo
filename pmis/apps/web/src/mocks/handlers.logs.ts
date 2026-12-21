@@ -101,12 +101,32 @@ export const logsHandlers = [
     const source = u.searchParams.get('source') ?? 'all';
     if (!['all', 'audit', 'security'].includes(source)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/source', code: 'invalid' }] });
     const limit = lim(u);
+    const severity = u.searchParams.get('severity');
+    const outcome = u.searchParams.get('outcome');
+    const sevOf = (event: string, out: string) => /failed|refused|rejected|denied/.test(event) ? 'high' : out === 'failure' ? 'medium' : 'info';
+    const rank = (v: string) => ['info', 'low', 'medium', 'high', 'critical'].indexOf(v);
     const items = [
-      ...(source === 'security' ? [] : audit.map((r) => ({ source: 'audit' as const, ...r }))),
-      ...(source === 'audit' ? [] : securityEntries.map((r) => ({ source: 'security' as const, ...r }))),
-    ].sort((x, y) => (x.at < y.at ? 1 : -1)).slice(0, limit);
-    return HttpResponse.json({ items, page: { limit, next_cursor: null,
-      sources: { audit: items.filter((i) => i.source === 'audit').length, security: items.filter((i) => i.source === 'security').length } } });
+      ...(source === 'security' ? [] : audit.map((r) => ({ source: 'audit' as const, ...r, event: r.action, outcome: 'success', severity: sevOf(r.action, 'success'), links: { self: `/admin/logs/unified?id=audit:${r.id}`, audit: `/audit?action=${encodeURIComponent(r.action)}` } }))),
+      ...(source === 'audit' ? [] : securityEntries.map((r) => ({ source: 'security' as const, ...r, severity: sevOf(r.event, r.outcome), links: { self: `/admin/logs/unified?id=security:${r.id}`, security: `/admin/security-log?event=${encodeURIComponent(r.event)}` } }))),
+    ].filter((i) => (!severity || rank(i.severity) >= rank(severity)) && (!outcome || i.outcome === outcome))
+      .sort((x, y) => (x.at < y.at ? 1 : -1)).slice(0, limit);
+    return HttpResponse.json({ items,
+      timeline: items.map((i) => ({ at: i.at, id: `${i.source}:${i.id}`, event: i.event, severity: i.severity, outcome: i.outcome })),
+      page: { limit, next_cursor: null,
+        sources: { audit: items.filter((i) => i.source === 'audit').length, security: items.filter((i) => i.source === 'security').length } },
+      settings: { alert_min_severity: 'high', alerts_enabled: true, export_requires_step_up: true, retention_screen: '/admin/settings/security/retention', read_only: true } });
+  }),
+  http.post(`${B}/security-audit-log/exports`, async () => {
+    const g = guard(); if (g) return g;
+    const body = 'id,source,at,event,outcome,severity\nsecurity:71,security,2026-11-02T09:30:00Z,sign_in_failed,failure,high\n';
+    return HttpResponse.json({ filename: 'unified-log.csv', content_type: 'text/csv; charset=utf-8', rows: 1, body,
+      seal: 'mock-seal-0123456789abcdef0123456789abcdef', seal_algorithm: 'HMAC-SHA256',
+      verify: 'POST /security-audit-log/exports/verify with {body, seal}' });
+  }),
+  http.post(`${B}/security-audit-log/exports/verify`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await request.json() as { body?: string; seal?: string };
+    return HttpResponse.json({ valid: typeof b.body === 'string' && b.seal === 'mock-seal-0123456789abcdef0123456789abcdef', seal_algorithm: 'HMAC-SHA256' });
   }),
   http.get(`${B}/audit-log`, ({ request }) => {
     const g = guard(); if (g) return g;

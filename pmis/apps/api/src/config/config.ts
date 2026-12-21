@@ -3,7 +3,7 @@ import { parseEncKey } from '../common/totp';
 import { MasterKeys, parseMasterKeys } from './file-crypto';
 import { parseContextKey } from '../common/session-context';
 import { readEnvWithFallback } from '../common/env-fallback';
-import { assertProductionGuard, httpSecurityFromEnv, type HttpSecuritySettings } from '../security/http-security';
+import { assertProductionGuard, httpSecurityFromEnv, secretIsWeak, type HttpSecuritySettings } from '../security/http-security';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
@@ -172,6 +172,8 @@ export interface AppConfig {
   httpHeadersStateFile?: string;
   /** SEC27-05/06 headers + CORS settings. Optional: test literals may omit it (safe defaults apply). */
   httpSecurity?: HttpSecuritySettings;
+  /** Production-guard facts (names only): weak/development secrets and debug switches found in the environment. */
+  guardFacts?: { weakSecrets: string[]; debugSwitches: string[] };
   /** Outbound mail (migration 0055). Absent or enabled=false: mails are recorded in the outbox as `logged`, never sent. */
   mail?: MailConfig;
   /** Base of the links in mails. */
@@ -275,8 +277,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const v = parsed.data;
   const httpSecurity = (() => { try { return httpSecurityFromEnv({ CORS_ALLOWED_ORIGINS: v.CORS_ALLOWED_ORIGINS, PERMISSIONS_POLICY: v.PERMISSIONS_POLICY, CROSS_ORIGIN_OPENER_POLICY: v.CROSS_ORIGIN_OPENER_POLICY, CROSS_ORIGIN_EMBEDDER_POLICY: v.CROSS_ORIGIN_EMBEDDER_POLICY, CROSS_ORIGIN_RESOURCE_POLICY: v.CROSS_ORIGIN_RESOURCE_POLICY }); } catch (e) { throw new Error(`Invalid configuration:\n  ${e instanceof Error ? e.message : 'http security settings'}`, { cause: e }); } })();
   const appBaseUrl = (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })();
+  // SEC27-08 guard facts: names only, never values. Weak/development secrets and debug switches
+  // refuse a production start (a documented guard exception on the Settings screen covers a
+  // stored setting at runtime; the bootstrap itself has no exception).
+  const guardFacts = {
+    weakSecrets: ([
+      ['LOG_HMAC_KEY', v.LOG_HMAC_KEY], ['TOTP_ENC_KEY', v.TOTP_ENC_KEY],
+      ['SHAM_CONTEXT_KEY', v.SHAM_CONTEXT_KEY], ['FILE_ENC_KEY', v.FILE_ENC_KEY],
+    ] as [string, string][]).filter(([, value]) => secretIsWeak(value)).map(([name]) => name),
+    debugSwitches: ['DEBUG', 'NODE_DEBUG'].filter((name) => (env[name] ?? '').trim() !== '')
+      .concat((env.LOG_LEVEL ?? '').trim().toLowerCase() === 'debug' ? ['LOG_LEVEL=debug'] : []),
+  };
   // SEC27-08: production refuses settings that silently weaken the browser protections.
-  assertProductionGuard({ nodeEnv: v.NODE_ENV, cookieSecure: v.COOKIE_SECURE, appBaseUrl, httpSecurity });
+  assertProductionGuard({ nodeEnv: v.NODE_ENV, cookieSecure: v.COOKIE_SECURE, appBaseUrl, httpSecurity, ...guardFacts });
   return {
     nodeEnv: v.NODE_ENV,
     databaseUrl: v.DATABASE_URL,
@@ -299,6 +312,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
     appBaseUrl,
     httpSecurity,
+    guardFacts,
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
     anchorExternal: v.LOG_ANCHOR_EXTERNAL_URL?.trim() && v.LOG_ANCHOR_EXTERNAL_SECRET?.trim()
       ? { url: v.LOG_ANCHOR_EXTERNAL_URL.trim(), secret: v.LOG_ANCHOR_EXTERNAL_SECRET.trim() }

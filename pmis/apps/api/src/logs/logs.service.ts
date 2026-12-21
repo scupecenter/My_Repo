@@ -1,5 +1,5 @@
 import { fileLimit } from '../file-limits/file-limits';
-import { Injectable, Logger, StreamableFile } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { isIP } from 'node:net';
 import { z } from 'zod';
@@ -21,6 +21,11 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { applyContext, jobContext, parseDevice } from '../common/context';
 import { WorkbookInput, activityWorkbook } from './activity-workbook';
 import { limit } from '../common/ops-limits';
+import { APP_CONFIG, type AppConfig } from '../config/config';
+import {
+  httpSecurityFromStored, logSeverity, redactSecrets, sealExport, severityRank, verifyExportSeal,
+  type LogSeverity,
+} from '../security/http-security';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:?\d{2})$/;
@@ -192,6 +197,7 @@ export class LogsService {
     private readonly storage: StorageService,
     private readonly syslog: SyslogService,
     private readonly filters: FilterCatalogService,
+    @Optional() @Inject(APP_CONFIG) private readonly config?: AppConfig,
   ) {}
 
   /** Waits for export jobs started by this process (tests, shutdown). */
@@ -431,37 +437,148 @@ export class LogsService {
     // when the caller sends neither; explicit parameters always win. A missing setting (or a
     // database without migration 9977 yet) keeps all/50.
     const defaults = { source: 'all', limit: 50 };
-    if ((q.source === undefined || q.limit === undefined) && this.db?.tx) {
+    let logSettings = httpSecurityFromStored(null);
+    if (this.db?.tx) {
       try {
-        const rows = await this.db.tx.$queryRaw<{ r: { security_log_default_source?: unknown; security_log_page_size?: unknown } | null }[]>`SELECT http_security_cfg() AS r`;
-        const cfg = rows[0]?.r;
-        if (cfg && ['all', 'audit', 'security'].includes(String(cfg.security_log_default_source))) defaults.source = String(cfg.security_log_default_source);
-        if (cfg && Number.isInteger(cfg.security_log_page_size) && Number(cfg.security_log_page_size) >= 1 && Number(cfg.security_log_page_size) <= 200) {
-          defaults.limit = Number(cfg.security_log_page_size);
-        }
+        const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>`SELECT http_security_cfg() AS r`;
+        logSettings = httpSecurityFromStored(rows[0]?.r ?? null);
+        if (q.source === undefined) defaults.source = logSettings.securityLogDefaultSource;
+        if (q.limit === undefined) defaults.limit = logSettings.securityLogPageSize;
       } catch { /* defaults stand */ }
     }
     const limit = q.limit === undefined ? defaults.limit : parseLimit(q.limit);
     const source = oneParam(q, 'source') ?? defaults.source;
     if (!['all', 'audit', 'security'].includes(source)) throw fieldError('/source', 'source is all, audit or security.');
+    const severity = oneParam(q, 'severity');
+    if (severity && !(SEVERITIES as readonly string[]).includes(severity)) throw fieldError('/severity', `severity is one of ${SEVERITIES.join(', ')}.`);
+    const outcome = oneParam(q, 'outcome');
+    if (outcome && !['success', 'failure', 'info'].includes(outcome)) throw fieldError('/outcome', 'outcome is success, failure or info.');
+    const projectId = oneParam(q, 'project_id');
+    if (projectId && !UUID_RE.test(projectId)) throw fieldError('/project_id', 'project_id is a uuid.');
+    // Project scope: a project outside the caller's scope answers nothing, not even a count.
+    let projectSiteIds: Set<string> | null = null;
+    if (projectId) {
+      projectSiteIds = new Set();
+      if (this.db?.tx) {
+        try {
+          const vis = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT log_project_visible(${projectId.toLowerCase()}::uuid) AS ok`);
+          if (vis[0]?.ok) {
+            const sites = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id::text AS id FROM sites WHERE project_id = ${projectId.toLowerCase()}::uuid`);
+            projectSiteIds = new Set(sites.map((r) => r.id));
+          }
+        } catch { projectSiteIds = new Set(); }
+      }
+    }
     const common: Query = {};
     for (const k of ['from', 'to', 'q', 'ip']) if (q[k] !== undefined) common[k] = q[k];
-    const sub: Query = { ...common, limit: String(limit) };
+    // Filtering by severity/outcome/project happens on the merged rows, so fetch a wider window.
+    const fetchLimit = severity || outcome || projectId ? Math.min(200, limit * 4) : limit;
+    const sub: Query = { ...common, limit: String(fetchLimit) };
     // Sequential: both halves read inside the one request transaction.
-    const audit = source === 'security' ? { items: [] as { at: string; id: number }[] } : await this.auditList(sub);
-    const security = source === 'audit' ? { items: [] as { at: string; id: number }[] } : await this.securityList(sub);
+    const audit = source === 'security' ? { items: [] as Record<string, unknown>[] } : await this.auditList(sub);
+    const security = source === 'audit' || projectId ? { items: [] as Record<string, unknown>[] } : await this.securityList(sub);
+    const enrich = (sourceName: 'audit' | 'security', r: Record<string, unknown>) => {
+      const event = String(r.action ?? r.event ?? '');
+      const rowOutcome = typeof r.outcome === 'string' ? r.outcome
+        : /(_failed|_refused|_rejected|_denied)/.test(event) ? 'failure' : 'success';
+      const sev: LogSeverity = logSeverity(sourceName, event, rowOutcome, r.privileged === true);
+      const out: Record<string, unknown> = { source: sourceName, ...r, event, outcome: rowOutcome, severity: sev };
+      if ('before' in out) out.before = redactSecrets(out.before);
+      if ('after' in out) out.after = redactSecrets(out.after);
+      if ('details' in out) out.details = redactSecrets(out.details);
+      if ('detail' in out) out.detail = redactSecrets(out.detail);
+      out.links = {
+        self: `/admin/logs/unified?id=${sourceName}:${String(r.id)}`,
+        ...(sourceName === 'audit' ? { audit: `/audit?action=${encodeURIComponent(event)}` } : { security: `/admin/security-log?event=${encodeURIComponent(event)}` }),
+        ...(typeof r.site_id === 'string' ? { site: `/sites/${r.site_id}` } : {}),
+      };
+      return out;
+    };
     const items = [
-      ...audit.items.map((r) => ({ source: 'audit' as const, ...r })),
-      ...security.items.map((r) => ({ source: 'security' as const, ...r })),
-    ].sort((a, b) => (a.at === b.at ? (a.source === b.source ? Number(b.id) - Number(a.id) : a.source < b.source ? -1 : 1) : a.at < b.at ? 1 : -1))
+      ...(audit.items as Record<string, unknown>[]).map((r) => enrich('audit', r)),
+      ...(security.items as Record<string, unknown>[]).map((r) => enrich('security', r)),
+    ].filter((i) => (!severity || severityRank(String(i.severity)) >= severityRank(severity))
+      && (!outcome || i.outcome === outcome)
+      && (!projectSiteIds || (typeof i.site_id === 'string' && projectSiteIds.has(i.site_id))))
+      .sort((a, b) => (a.at === b.at ? (a.source === b.source ? Number(b.id) - Number(a.id) : String(a.source) < String(b.source) ? -1 : 1) : String(a.at) < String(b.at) ? 1 : -1))
       .slice(0, limit);
+    await this.alertDangerousLogEvents(items, logSettings);
     return {
       items,
+      timeline: items.map((i) => ({ at: i.at, id: `${String(i.source)}:${String(i.id)}`, event: i.event, severity: i.severity, outcome: i.outcome })),
       page: {
         limit, next_cursor: null,
         sources: { audit: items.filter((i) => i.source === 'audit').length, security: items.filter((i) => i.source === 'security').length },
       },
+      settings: {
+        alert_min_severity: logSettings.securityLogAlertMinSeverity,
+        alerts_enabled: logSettings.securityLogAlertsEnabled,
+        export_requires_step_up: logSettings.securityLogExportRequiresStepUp,
+        retention_screen: '/admin/settings/security/retention',
+        read_only: true,
+      },
     };
+  }
+
+  /** Dangerous unified-log events at/above the configured severity raise one deduped alert each. */
+  private async alertDangerousLogEvents(items: Record<string, unknown>[], settings: ReturnType<typeof httpSecurityFromStored>): Promise<void> {
+    if (!settings.securityLogAlertsEnabled || !this.db?.tx) return;
+    for (const i of items) {
+      if (severityRank(String(i.severity)) < severityRank(settings.securityLogAlertMinSeverity)) continue;
+      const actor = i.actor as { id?: string } | null | undefined;
+      const user = i.user as { id?: string } | null | undefined;
+      await this.db.tx.$queryRaw(Prisma.sql`
+        SELECT sec_alert_raise('dangerous_log_event'::text, ${i.severity === 'critical' ? 'critical' : 'high'}::text,
+          ${`Dangerous log event: ${String(i.event)}`}::text,
+          ${JSON.stringify({ id: `${String(i.source)}:${String(i.id)}`, event: i.event, outcome: i.outcome, at: i.at })}::jsonb,
+          ${`dangerous_log_event:${String(i.source)}:${String(i.id)}`}::text,
+          ${actor?.id ?? user?.id ?? null}::uuid, ${typeof i.ip === 'string' ? i.ip : null}::text)`).catch(() => undefined);
+    }
+  }
+
+  /** Sealed unified-log export: CSV bytes plus an HMAC seal verifiable with the log key. Audited. */
+  async unifiedExportSealed(auth: AuthContext, raw: unknown) {
+    const b = parse(z.object({
+      from: z.string().optional(), to: z.string().optional(), q: z.string().max(200).optional(), ip: z.string().optional(),
+      source: z.enum(['all', 'audit', 'security']).optional(),
+      severity: z.enum(SEVERITIES).optional(), outcome: z.enum(['success', 'failure', 'info']).optional(),
+      project_id: z.string().uuid().optional(), limit: z.number().int().min(1).max(200).optional(),
+    }).strict(), raw ?? {});
+    const cfgRows = await this.db.tx.$queryRaw<{ r: unknown }[]>`SELECT http_security_cfg() AS r`.catch(() => []);
+    const settings = httpSecurityFromStored(cfgRows[0]?.r ?? null);
+    if (settings.securityLogExportRequiresStepUp) await this.stepUp.require(auth);
+    const perm = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+      SELECT (public.app_actor_is_system_admin()
+        OR (app_has_permission(${auth.user.id}::uuid, 'audit', 'export'::"PermissionAction")
+            AND sec_can_read()
+            AND app_has_permission(${auth.user.id}::uuid, 'admin.security_log', 'export'::"PermissionAction"))) AS ok`);
+    if (!perm[0]?.ok) throw new ProblemException(403, 'action_forbidden', { detail: 'Exporting the unified log needs the audit and security-log export rights.' });
+    const q: Query = { limit: String(b.limit ?? 200) };
+    for (const k of ['from', 'to', 'q', 'ip', 'source', 'severity', 'outcome', 'project_id'] as const) {
+      if (b[k] !== undefined) q[k] = b[k];
+    }
+    const { items } = await this.unifiedList(q);
+    const head = 'id,source,at,event,outcome,severity,actor_id,entity_type,entity_id,site_code,ip,request_id,reason,detail';
+    const body = [head, ...items.map((i) => {
+      const actor = i.actor as { id?: string } | null | undefined;
+      return [`${String(i.source)}:${String(i.id)}`, i.source, i.at, i.event, i.outcome, i.severity, actor?.id ?? '',
+        i.entity_type ?? '', i.entity_id ?? '', i.site_code ?? '', i.ip ?? '', i.request_id ?? '', i.reason ?? '',
+        JSON.stringify(i.details ?? i.detail ?? { before: i.before ?? null, after: i.after ?? null })].map(csvCell).join(',');
+    })].join('\n') + '\n';
+    const seal = sealExport(this.config?.logHmacKey ?? '', body);
+    await this.db.tx.$queryRaw(Prisma.sql`
+      SELECT log_audit_write('unified_log.export'::text, 'audit_log'::text, NULL::text, NULL::jsonb,
+        ${JSON.stringify({ rows: items.length, filters: b, seal })}::jsonb, 'sealed unified log export'::text)`);
+    return {
+      filename: `unified-log-${new Date().toISOString().slice(0, 10)}.csv`,
+      content_type: 'text/csv; charset=utf-8', rows: items.length, body, seal,
+      seal_algorithm: 'HMAC-SHA256', verify: 'POST /security-audit-log/exports/verify with {body, seal}',
+    };
+  }
+
+  unifiedVerifySealed(raw: unknown) {
+    const b = parse(z.object({ body: z.string().max(20_000_000), seal: z.string().trim().min(32).max(128) }).strict(), raw);
+    return { valid: verifyExportSeal(this.config?.logHmacKey ?? '', b.body, b.seal), seal_algorithm: 'HMAC-SHA256' };
   }
 
   // ------------------------------------------------------------------ System Log

@@ -19,11 +19,11 @@ describe('ARCH46-27 webhook replay', () => {
   });
   it('a stale or future timestamp outside the window is refused', () => {
     const now = 1_800_000_000_000;
-    expect(timestampFresh('1800000000', now, 300)).toBe(true);
-    expect(timestampFresh('1799999000', now, 300)).toBe(false);
-    expect(timestampFresh('1800001000', now, 300)).toBe(false);
-    expect(timestampFresh(undefined, now, 300)).toBe(false);
-    expect(timestampFresh('not-a-time', now, 300)).toBe(false);
+    expect(timestampFresh('1800000000', now)).toBe(true);
+    expect(timestampFresh('1799999000', now)).toBe(false);
+    expect(timestampFresh('1800001000', now)).toBe(false);
+    expect(timestampFresh(undefined, now)).toBe(false);
+    expect(timestampFresh('not-a-time', now)).toBe(false);
   });
   it('signature covers timestamp, nonce and body; tampering any part fails', () => {
     const sig = `sha256=${signInbound('s3cret', '1800000000', 'nonce-1234', '{"a":1}')}`;

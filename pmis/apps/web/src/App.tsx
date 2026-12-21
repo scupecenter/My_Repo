@@ -135,6 +135,7 @@ const SecurityAlerts = lazy(() => import('@/pages/logs/SecurityAlerts').then((m)
 const MailDelivery = lazy(() => import('@/pages/logs/MailDelivery').then((m) => ({ default: m.MailDelivery })));
 const IntegrityRuns = lazy(() => import('@/pages/logs/IntegrityRuns').then((m) => ({ default: m.IntegrityRuns })));
 const SystemLog = lazy(() => import('@/pages/logs/SystemLog').then((m) => ({ default: m.SystemLog })));
+const UnifiedLog = lazy(() => import('@/pages/logs/UnifiedLog').then((m) => ({ default: m.UnifiedLog })));
 const SettingsRoutes = lazy(() => import('@/pages/settings/Settings').then((m) => ({ default: m.SettingsRoutes })));
 const SystemFooterPage = lazy(() => import('@/pages/SystemFooterPage').then((m) => ({ default: m.SystemFooterPage })));
 
@@ -348,6 +349,7 @@ function staffRoutes() {
         <Route path="admin/logs/activity-report" element={<ActivityReport />} />
         <Route path="admin/logs/mail" element={<MailDelivery />} />
         <Route path="admin/logs/system" element={<SystemLog />} />
+        <Route path="admin/logs/unified" element={<UnifiedLog />} />
         <Route path="admin/logs/integrity" element={<IntegrityRuns />} />
         <Route path="settings/*" element={<SettingsAlias />} />
         {wildcardRoute(<Soon />)}

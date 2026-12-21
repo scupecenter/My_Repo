@@ -1461,6 +1461,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/security-http'],
   ['put', '/settings/security-http'],
   ['get', '/security-audit-log'],
+  ['post', '/security-audit-log/exports'],
+  ['post', '/security-audit-log/exports/verify'],
   ['get', '/settings/security-pages-access'],
   ['get', '/settings/security-role-access'],
   ['put', '/settings/security-role-access'],
