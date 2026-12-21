@@ -134,6 +134,13 @@ npm run e2e
 
 A scripted installer (`pmis/tools/install/`) provisions a production server, including storage, backups, and updates.
 
+### Installing on your own server (production)
+
+1. Follow the customer guide [`pmis/docs/customer/10-installation-and-setup.md`](pmis/docs/customer/10-installation-and-setup.md) section 2 and the installer notes in [`pmis/tools/install/README.md`](pmis/tools/install/README.md): the installer creates the database, the roles, the environment file and the services on a clean Ubuntu server.
+2. During installation, while no system administrator exists yet, the installer asks for the first administrator's name, email, employee number, optional phone and a 12-128 character password. That account is the first administrator; no separate sign-up step creates one afterwards.
+3. Sign in for the first time with that email or employee number and password, then finish the setup wizard in Settings (section 3 of the customer guide). Create a second administrator before enabling two-factor authentication.
+4. Upgrades, rollback, backup and restore are covered in section 5 of the customer guide and in [`pmis/infra/RUNBOOK.md`](pmis/infra/RUNBOOK.md).
+
 ## Documentation
 
 - `ARCHITECTURE.md` — the system map with diagrams, layers, data model and current counts.

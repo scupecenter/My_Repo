@@ -46,6 +46,7 @@ export function OpsPhaseCard({ ops }: { ops: Ops }) {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm" data-testid="dash-phase-table">
+              <caption className="sr-only">{t('dash.phase.title')}</caption>
               <thead>
                 <tr className="text-xs text-mute">
                   <th className="py-1 pe-2 text-start font-medium">{t("dash.phase.col_phase")}</th>

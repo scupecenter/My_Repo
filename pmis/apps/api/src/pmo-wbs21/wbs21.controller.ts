@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
-import { Auth } from '../auth/decorators';
+import { Auth, ExternalCall } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { Wbs21Service } from './wbs21.service';
 
@@ -42,6 +42,7 @@ export class Wbs21Controller {
   @HttpCode(200)
   async tick(@Auth() auth: AuthContext) { return this.svc.tick(auth); }
 
+  @ExternalCall()
   @Post('pmo/wbs21/run')
   @HttpCode(200)
   async run(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.run(auth, body); }

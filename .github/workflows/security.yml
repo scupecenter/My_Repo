@@ -6,7 +6,8 @@
 name: Security
 
 on:
-  pull_request: # every base branch: stacked carriers get CI on their exact head too (audit item 3)
+  # TEST2-20261218-37 (A01): stacked carriers get the security scan too, not only main-based ones.
+  pull_request:
     types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
@@ -193,7 +194,12 @@ jobs:
       - name: Install checkov
         run: pip install checkov==3.2.300
       - name: Scan Dockerfiles and workflows
-        run: checkov -d . --framework dockerfile github_actions --compact --soft-fail
+        # TEST2-20261218-40 (A04): no --soft-fail — this required check now fails on findings.
+        # Measured zero failed before the flip (dockerfile 176 passed/0 failed, github_actions
+        # 929 passed/0 failed, 3 documented skips, checkov 3.2.300, codeql.yml included).
+        # The job name keeps its historical '(checkov, report only)' text until branch protection
+        # is renamed with it, so the required context never goes missing.
+        run: checkov -d . --framework dockerfile github_actions --compact
 
   # OWASP Dependency-Check (wired 2026-12-16; previously not in CI at all):
   # weekly, manual dispatch, and on pull requests labeled security-owasp.
@@ -217,7 +223,7 @@ jobs:
   # cannot poison the cache.
   owasp-dependency-check:
     name: OWASP Dependency-Check (CVSS >= 7 gate)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'security-owasp')
+    if: github.event_name == 'schedule' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'security-owasp')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:

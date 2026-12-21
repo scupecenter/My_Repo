@@ -4,8 +4,10 @@
   "version": "0.1.0",
   "description": "EPM API combining PMO governance and PMIS project execution for telecom delivery (NestJS, Prisma, PostgreSQL 16)",
   "engines": {
-    "node": ">=22"
+    "node": ">=24",
+    "npm": ">=11"
   },
+  "packageManager": "npm@11.21.3",
   "scripts": {
     "postinstall": "prisma generate",
     "build": "prisma generate && tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/master-import/register-maps', 'dist/master-import/register-maps', { recursive: true })\"",

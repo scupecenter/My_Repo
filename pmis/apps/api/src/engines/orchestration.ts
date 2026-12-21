@@ -38,48 +38,57 @@ export interface EngineEntry {
 
 type Row = [string, EngineLayer, string[], string[], string, string[], string];
 const ROWS: Row[] = [
-  ['settings', 'both', ['request'], ['permissions', 'audit_logs'], 'Settings (registry + scoped values, admin.settings)', [], '#3907'],
-  ['state_approval', 'both', ['event:state_changed', 'schedule:escalation_tick'], ['time', 'notifications', 'automation', 'locks'], 'Settings > Workflow / Approval levels', ['sla_escalation', 'approval_digest'], '#4026'],
-  ['time', 'both', ['schedule:daily', 'event:date_reached'], ['state_approval', 'notifications', 'automation'], 'Settings > Schedules (jobs.hours, calendars, SLA rules)', ['daily', 'calendar_year_reset', 'expiry_radar'], '#4026'],
-  ['notifications', 'both', ['event:notify_emit', 'schedule:policy_tick'], ['settings', 'automation', 'integration'], 'Settings > Alerts > Notifications (type x channel, OFF default)', ['notification_policy', 'daily_digest', 'weekly_digest', 'mail_send', 'web_push'], '#3881/#3889'],
-  ['metrics', 'both', ['schedule:snapshot', 'event:record_changed'], ['registers', 'project_portfolio', 'report_center'], 'PMO settings > Metrics dictionary (tables are the source)', ['dashboard_snapshot'], '#3913'],
-  ['import', 'both', ['request:upload', 'schedule:resume'], ['registers', 'template_form', 'entity_merge_dedupe', 'data_quality'], 'Settings > Data > Engines + Imports (mapping, preview)', ['import_batch_resume'], '#2145'],
-  ['export_print', 'both', ['request', 'schedule:export_schedules'], ['report_center', 'template_form'], 'Settings > Data > Engines + Export schedules', ['export_schedules'], '#2145'],
-  ['template_form', 'both', ['request:generate', 'event:record_created'], ['documents_esign', 'registers'], 'Settings > Data > Engines + Documents > Forms', ['template_change_notice'], '#2145'],
-  ['search', 'both', ['event:record_changed', 'schedule:index'], ['registers', 'documents_esign', 'labels_i18n'], 'Settings > Data > System values > search_engine', ['document_text_index', 'document_ocr'], '#4029'],
-  ['scoring_health', 'both', ['schedule:recompute', 'event:record_changed'], ['metrics', 'project_portfolio', 'notifications'], 'Settings > Data > System values > scoring_engine + Health bands', ['daily'], '#4029'],
-  ['validation_contract', 'both', ['request:save'], ['registers', 'settings'], 'Settings > Data > System values > contract_engine (registry door)', [], '#4029'],
-  ['labels_i18n', 'both', ['request', 'event:new_key'], ['settings'], 'Settings > Interface + System values > label_engine (require_arabic OFF)', [], '#4029'],
-  ['attachment', 'both', ['request:upload', 'schedule:rescan'], ['documents_esign', 'retention_archive', 'search'], 'Settings > Data > File limits + System values > attachment_engine (quarantine OFF)', ['malware_rescan', 'storage_purge'], '#4029'],
+  ['settings', 'both', ['request'], ['permissions', 'audit_logs'], 'Settings (registry + scoped values, admin.settings)', [], 'main'],
+  ['state_approval', 'both', ['event:state_changed', 'schedule:escalation_tick'], ['time', 'notifications', 'automation', 'locks'], 'Settings > Workflow / Approval levels', ['sla_escalation', 'approval_digest'], 'main'],
+  ['time', 'both', ['schedule:daily', 'event:date_reached'], ['state_approval', 'notifications', 'automation'], 'Settings > Schedules (jobs.hours, calendars, SLA rules)', ['daily', 'calendar_year_reset', 'expiry_radar'], 'main'],
+  ['notifications', 'both', ['event:notify_emit', 'schedule:policy_tick'], ['settings', 'automation', 'integration'], 'Settings > Alerts > Notifications (type x channel, OFF default)', ['notification_policy', 'daily_digest', 'weekly_digest', 'mail_send', 'web_push'], 'main'],
+  ['metrics', 'both', ['schedule:snapshot', 'event:record_changed'], ['registers', 'project_portfolio', 'report_center'], 'PMO settings > Metrics dictionary (tables are the source)', ['dashboard_snapshot'], 'main'],
+  ['import', 'both', ['request:upload', 'schedule:resume'], ['registers', 'template_form', 'entity_merge_dedupe', 'data_quality'], 'Settings > Data > Engines + Imports (mapping, preview)', ['import_batch_resume'], 'main'],
+  ['export_print', 'both', ['request', 'schedule:export_schedules'], ['report_center', 'template_form'], 'Settings > Data > Engines + Export schedules', ['export_schedules'], 'main'],
+  ['template_form', 'both', ['request:generate', 'event:record_created'], ['documents_esign', 'registers'], 'Settings > Data > Engines + Documents > Forms', ['template_change_notice'], 'main'],
+  ['search', 'both', ['event:record_changed', 'schedule:index'], ['registers', 'documents_esign', 'labels_i18n'], 'Settings > Data > System values > search_engine', ['document_text_index', 'document_ocr'], 'main'],
+  ['scoring_health', 'both', ['schedule:recompute', 'event:record_changed'], ['metrics', 'project_portfolio', 'notifications'], 'Settings > Data > System values > scoring_engine + Health bands', ['daily'], 'main'],
+  ['validation_contract', 'both', ['request:save'], ['registers', 'settings'], 'Settings > Data > System values > contract_engine (registry door)', [], 'main'],
+  ['labels_i18n', 'both', ['request', 'event:new_key'], ['settings'], 'Settings > Interface + System values > label_engine (require_arabic OFF)', [], 'main'],
+  ['attachment', 'both', ['request:upload', 'schedule:rescan'], ['documents_esign', 'retention_archive', 'search'], 'Settings > Data > File limits + System values > attachment_engine (quarantine OFF)', ['malware_rescan', 'storage_purge'], 'main'],
   ['permissions', 'both', ['request'], ['identity_auth', 'audit_logs', 'settings'], 'Settings > Access (matrix, simulate, scope flags)', ['module_no_grants'], 'main'],
   ['audit_logs', 'both', ['event:write', 'schedule:integrity'], ['permissions', 'retention_archive'], 'Settings > Security > View log', ['integrity_chain', 'log_purge', 'security_alerts'], 'main'],
   ['registers', 'both', ['request:save', 'event:record_event'], ['relations_graph', 'validation_contract', 'automation', 'search'], 'Settings > Registers (columns, lists, derive, links)', ['link_triggers'], 'main'],
-  ['branding_client_setup', 'both', ['request:install'], ['settings', 'identity_auth', 'import'], 'Settings > Identity (white-label, trial, checklist; admin activates)', [], '#4024/#4025'],
-  ['relations_graph', 'both', ['request:validate', 'event:link_changed'], ['registers', 'project_portfolio'], 'Settings > Register links (editor); catalogue is read-only', ['link_triggers'], '#4028'],
-  ['locks', 'both', ['request:acquire', 'schedule:expire'], ['state_approval', 'presence_realtime'], 'Settings > Security > Locks', ['daily'], '#4026'],
-  ['automation', 'both', ['event:engine_event', 'event:pmo_event', 'event:record_event', 'schedule:daily_scan', 'schedule:per_flow'], ['notifications', 'state_approval', 'registers', 'integration', 'project_portfolio'], 'Settings > Alerts > Automations (automation.orchestration master + per-action + event_intake + outbox, ALL OFF; rules OFF; preview + fire log)', ['automation_flows', 'alert_rules'], '#3471'],
-  ['integration', 'both', ['event:webhook_in', 'schedule:outbound_retry'], ['automation', 'notifications', 'registers'], 'Settings > Integrations (destinations, inbound, OFF default)', ['outbound_send'], '#3862'],
-  ['report_center', 'both', ['request', 'schedule:report_schedules', 'event:threshold'], ['metrics', 'export_print', 'notifications', 'saved_views'], 'Report Center settings (definitions, schedules, alerts)', ['export_schedules'], '#4015'],
+  ['branding_client_setup', 'both', ['request:install'], ['settings', 'identity_auth', 'import'], 'Settings > Identity (white-label, trial, checklist; admin activates)', [], 'main'],
+  ['relations_graph', 'both', ['request:validate', 'event:link_changed'], ['registers', 'project_portfolio'], 'Settings > Register links (editor); catalogue is read-only', ['link_triggers'], 'main'],
+  ['locks', 'both', ['request:acquire', 'schedule:expire'], ['state_approval', 'presence_realtime'], 'Settings > Security > Locks', ['daily'], 'main'],
+  ['automation', 'both', ['event:engine_event', 'event:pmo_event', 'event:record_event', 'schedule:daily_scan', 'schedule:per_flow'], ['notifications', 'state_approval', 'registers', 'integration', 'project_portfolio'], 'Settings > Alerts > Automations (automation.orchestration master + per-action + event_intake + outbox, ALL OFF; rules OFF; preview + fire log)', ['automation_flows', 'alert_rules'], 'main'],
+  ['integration', 'both', ['event:webhook_in', 'schedule:outbound_retry'], ['automation', 'notifications', 'registers'], 'Settings > Integrations (destinations, inbound, OFF default)', ['outbound_send'], 'main'],
+  ['report_center', 'both', ['request', 'schedule:report_schedules', 'event:threshold'], ['metrics', 'export_print', 'notifications', 'saved_views'], 'Report Center settings (definitions, schedules, alerts)', ['export_schedules'], 'main'],
   ['connect_messaging', 'both', ['event:message', 'event:presence'], ['notifications', 'presence_realtime', 'identity_auth'], 'Connect settings (DND, presence; notifications stay outside Connect)', [], 'main'],
-  ['comments', 'both', ['event:comment'], ['notifications', 'registers', 'documents_esign'], 'Settings > Alerts > Threads (OFF default)', [], '#1941'],
-  ['data_quality', 'both', ['schedule:scan', 'event:record_changed'], ['registers', 'automation', 'notifications'], 'Settings > Data > Quality (checks; remediation via automation flows)', ['daily'], '#4006'],
-  ['allocation_capacity', 'pmo', ['schedule:pmo_ticks', 'event:demand_accepted'], ['project_portfolio', 'finance_evm', 'automation'], 'PMO settings > Allocation', ['pmo_ticks'], '#3916'],
-  ['finance_evm', 'pmo', ['schedule:pmo_ticks', 'event:record_changed'], ['project_portfolio', 'metrics', 'report_center'], 'PMO settings > Finance (multi-currency, overrun tick OFF)', ['pmo_ticks'], '#3872'],
-  ['project_portfolio', 'both', ['event:gate_decided', 'event:demand_accepted', 'schedule:pmo_ticks'], ['state_approval', 'metrics', 'automation', 'relations_graph', 'finance_evm'], 'PMO settings (type, gates, path; ticks OFF default)', ['pmo_ticks', 'daily_plan'], '#3916'],
+  ['comments', 'both', ['event:comment'], ['notifications', 'registers', 'documents_esign'], 'Settings > Alerts > Threads (OFF default)', [], 'main'],
+  ['data_quality', 'both', ['schedule:scan', 'event:record_changed'], ['registers', 'automation', 'notifications'], 'Settings > Data > Quality (checks; remediation via automation flows)', ['daily'], 'main'],
+  ['allocation_capacity', 'pmo', ['schedule:pmo_ticks', 'event:demand_accepted'], ['project_portfolio', 'finance_evm', 'automation'], 'PMO settings > Allocation', ['pmo_ticks'], 'main'],
+  ['finance_evm', 'pmo', ['schedule:pmo_ticks', 'event:record_changed'], ['project_portfolio', 'metrics', 'report_center'], 'PMO settings > Finance (multi-currency, overrun tick OFF)', ['pmo_ticks'], 'main'],
+  ['project_portfolio', 'both', ['event:gate_decided', 'event:demand_accepted', 'schedule:pmo_ticks'], ['state_approval', 'metrics', 'automation', 'relations_graph', 'finance_evm'], 'PMO settings (type, gates, path; ticks OFF default)', ['pmo_ticks', 'daily_plan'], 'main'],
   ['widget_kpi', 'both', ['request', 'schedule:snapshot'], ['metrics', 'saved_views'], 'Settings > Custom widgets (OFF default; reads metrics dictionary)', ['dashboard_snapshot'], '#1942'],
   ['identity_auth', 'both', ['request:sign_in', 'schedule:expiry'], ['permissions', 'audit_logs', 'notifications'], 'Settings > Security (SSO/SCIM, MFA, passkeys, invitations)', ['historical_waiver_expire'], '#3906'],
   ['numbering', 'both', ['event:record_created'], ['registers', 'documents_esign'], 'Settings > Documents > Numbering (format, scope, reset)', [], '#1934'],
   ['retention_archive', 'both', ['schedule:purge'], ['attachment', 'audit_logs', 'documents_esign'], 'Settings > Security > Retention + Recycle bin (keep by default)', ['storage_purge', 'log_purge'], 'main'],
   ['backup_dr', 'both', ['schedule:backup_check'], ['settings', 'retention_archive'], 'Settings > Backup (schedule, verify, retention)', ['backup_check'], '#3898'],
-  ['offline_sync', 'both', ['event:reconnect', 'request:sync'], ['registers', 'connect_messaging', 'entity_merge_dedupe'], 'Field mode / mobile settings (queue kinds, conflict rule)', [], '#3053'],
+  ['offline_sync', 'both', ['event:reconnect', 'request:sync'], ['registers', 'connect_messaging', 'entity_merge_dedupe'], 'Field mode / mobile settings (queue kinds, conflict rule)', [], 'main'],
   ['presence_realtime', 'both', ['event:heartbeat'], ['connect_messaging', 'locks'], 'Presence opt-in setting (visibility OFF default)', [], 'main'],
   ['saved_views', 'both', ['request', 'schedule:subscription'], ['registers', 'report_center', 'notifications', 'automation'], 'Views (filter, grouping, share, subscription)', ['daily_digest'], '#3713'],
   ['entity_merge_dedupe', 'both', ['request:merge', 'schedule:scan'], ['registers', 'import', 'audit_logs'], 'Duplicate rows / merge door (relink + audit; auto-merge is a decision, not built)', ['contractor_alerts'], '#4016'],
-  ['documents_esign', 'both', ['request:send_envelope', 'event:slot_filled'], ['attachment', 'template_form', 'notifications', 'integration'], 'Documents settings (slots; e-sign OFF default)', ['document_ocr'], '#4028'],
+  ['documents_esign', 'both', ['request:send_envelope', 'event:slot_filled'], ['attachment', 'template_form', 'notifications', 'integration'], 'Documents settings (slots; e-sign OFF default)', ['document_ocr'], 'main'],
+  ['ai_ask', 'both', ['request:ask', 'schedule:ai_retention'], ['settings', 'search', 'audit_logs', 'notifications'], 'Settings > AI (providers, features, Ask gates, governance; OFF default)', ['ai_retention', 'ai_ask_memory'], '#4059'],
+  ['excel_file_protection', 'both', ['request:upload', 'request:download'], ['attachment', 'template_form', 'validation_contract'], 'Settings > Data > File limits + Excel template identity (internal engine only)', [], 'main'],
+  ['trust_signing', 'both', ['request:sign', 'event:envelope_signed'], ['documents_esign', 'identity_auth', 'audit_logs', 'integration'], 'Settings > Trust (signing keys, HSM/KMS, vendor keys; OFF default)', [], '#4051'],
+  ['steering_committee', 'pmo', ['request:meeting', 'event:decision', 'schedule:pmo_ticks'], ['project_portfolio', 'state_approval', 'connect_messaging', 'report_center'], 'PMO settings > Steering committee (levels, meetings, minutes; highest approval authority)', ['pmo_ticks'], '#4050'],
+  ['app_marketplace', 'both', ['request:install', 'event:release'], ['settings', 'permissions', 'audit_logs'], 'Settings > App Marketplace (system packages only, admin activates)', [], 'main'],
+  ['gis_maps', 'both', ['request:map', 'event:site_changed'], ['registers', 'project_portfolio', 'search'], 'Settings > GIS (layers, map provider option; OFF default)', [], 'main'],
+  ['positions_permissions', 'both', ['request:assign', 'event:role_changed'], ['permissions', 'identity_auth', 'audit_logs'], 'Settings > Access > Positions (responsibilities per role, one-click grant)', ['module_no_grants'], '#3926'],
+  ['design_carbon', 'both', ['request:render'], ['labels_i18n', 'settings'], 'Settings > Interface (Carbon design profile, density, theme)', [], 'main'],
+  ['plc_lifecycle', 'pmo', ['event:gate_decided', 'schedule:pmo_ticks'], ['project_portfolio', 'state_approval', 'metrics', 'report_center'], 'PMO settings > Project life cycle (phases, gates, acceptance; ticks OFF default)', ['pmo_ticks'], 'main'],
 ];
 
 /** Frozen engine count (architecture review P4): a new engine replaces/merges, never silently grows the list. */
-export const EXPECTED_ENGINE_COUNT = 38;
+export const EXPECTED_ENGINE_COUNT = 47;
 
 export const ENGINE_REGISTRY: EngineEntry[] = ROWS.map(
   ([key, layer, triggers, links, settings_door, job_codes, carrier]) =>
@@ -96,7 +105,7 @@ export function registryErrors(entries: EngineEntry[] = ENGINE_REGISTRY): string
     keys.add(e.key);
     if (!e.triggers.length) errs.push(`no_triggers:${e.key}`);
     if (e.settings_door.trim().length < 20) errs.push(`no_settings_door:${e.key}`);
-    if (!e.carrier.trim()) errs.push(`no_carrier:${e.key}`);
+    if (!/^(main|#\d+(\/#\d+)*)$/.test(e.carrier.trim())) errs.push(`stale_carrier:${e.key}:${e.carrier}`);
     if (new Set(e.links).size !== e.links.length) errs.push(`duplicate_link:${e.key}`);
     if (new Set(e.job_codes).size !== e.job_codes.length) errs.push(`duplicate_job_code:${e.key}`);
   }
