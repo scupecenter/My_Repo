@@ -141,16 +141,14 @@ describe('pmo allocation', () => {
   });
 
   it('simulates without writing and keeps saved simulations', async () => {
-    // The simulation horizon starts today (pmo_alloc_simulate: from_d =
-    // cal_today()), so the proposal week is the next Monday, never a fixed
-    // calendar week that expires into the past.
+    // The simulation window starts today, so the proposal must sit in a future week:
+    // next Monday to Friday, 100 hours against a 40-hour week is over capacity.
     const monday = new Date();
-    monday.setUTCDate(monday.getUTCDate() + ((8 - monday.getUTCDay()) % 7 || 7));
+    monday.setUTCDate(monday.getUTCDate() + (((8 - monday.getUTCDay()) % 7) || 7));
+    const friday = new Date(monday);
+    friday.setUTCDate(friday.getUTCDate() + 4);
     const iso = (d: Date): string => d.toISOString().slice(0, 10);
-    const proposal = {
-      site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100,
-      start_date: iso(monday), end_date: iso(new Date(monday.getTime() + 4 * 86_400_000)),
-    };
+    const proposal = { site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: iso(monday), end_date: iso(friday) };
     const before = (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM pmo_allocations WHERE region_id = ${REGION}`))[0]?.n;
     const sim = await reader.api.call('post', '/pmo/allocations/simulate', {
       region_id: REGION,
@@ -161,14 +159,14 @@ describe('pmo allocation', () => {
     const after = (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM pmo_allocations WHERE region_id = ${REGION}`))[0]?.n;
     expect(after).toBe(before);
     const saved = await admin.api.call('post', '/pmo/allocation-simulations', {
-      name: 'Simulation cover', region_id: REGION,
+      name: 'December cover', region_id: REGION,
       proposals: [proposal],
     });
     expect(saved.status).toBe(201);
     const simId = saved.body.id as string;
     const list = await reader.api.call('get', '/pmo/allocation-simulations');
     expect((list.body.items as { id: string }[]).some((x) => x.id === simId)).toBe(true);
-    expect((await admin.api.call('put', `/pmo/allocation-simulations/${simId}`, { name: 'Simulation cover', region_id: REGION, version: 99, proposals: [proposal] })).status).toBe(412);
+    expect((await admin.api.call('put', `/pmo/allocation-simulations/${simId}`, { name: 'December cover', region_id: REGION, version: 99, proposals: [proposal] })).status).toBe(412);
     expect((await admin.api.call('delete', `/pmo/allocation-simulations/${simId}`)).status).toBe(204);
     expect((await reader.api.call('get', `/pmo/allocation-simulations/${simId}`)).status).toBe(404);
   });
