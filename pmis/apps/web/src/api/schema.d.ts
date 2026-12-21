@@ -4663,12 +4663,12 @@ export interface paths {
         };
         /**
          * the VAPID settings (sealed store, migrations 12225/12412)
-         * @description 0.15.12412. OFF by default; the secret is write-only (has_secret only). Saving with enabled=true activates the channel at once from these settings.
+         * @description 0.15.12412. OFF by default; the secret is write-only (has_secret only). Saving with enabled=true activates the channel at once from these settings (effective_enabled=true, activation_gate=settings); the sealed Settings entry is the only source; off or cleared fails closed, with no server-environment fallback.
          */
         get: operations["getWebPushTransportSetting"];
         /**
          * Save the stored VAPID settings (admin.settings, reason, audited)
-         * @description 0.15.9636. The secret is sealed write-only; clear_secret removes it. Saving with enabled=true activates at once from these settings; the secret is never returned.
+         * @description 0.15.12412. The secret is sealed write-only; clear_secret removes it. Saving with enabled=true activates at once; switching off or clearing the secret fails closed; the server environment is never a fallback.
          */
         put: operations["saveWebPushTransportSetting"];
         post?: never;
@@ -4685,12 +4685,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Send one real VAPID test push to the admin's own browsers (DIRECT-ACT-41)
-         * @description 0.15.12412. Sealed Settings keys only; off or cleared fails closed with no server-environment fallback.
-         */
         get?: never;
         put?: never;
+        /**
+         * Send one real VAPID test push to the admin's own browsers (DIRECT-ACT-41)
+         * @description 0.15.12412. Sends one fixed-payload test push with the sealed VAPID keys entered and switched
+         *     on in Settings, to the requesting System Admin's own subscribed browsers only. Nothing is sent
+         *     while the Settings entry is off or cleared (server-environment keys are never read) or when the
+         *     admin has no subscribed browser; the answer says which, with browser, sent and failed counts.
+         *     No endpoint, browser key or secret is returned, and no notification cursor moves.
+         */
         post: operations["testSendAdminWebPush"];
         delete?: never;
         options?: never;
@@ -12961,12 +12965,12 @@ export interface paths {
         };
         /**
          * the SMTP settings (sealed store, migrations 12225/12412)
-         * @description 0.15.12412. OFF by default; the secret is write-only (has_secret only). Saving with enabled=true activates the channel at once from these settings.
+         * @description 0.15.12412. OFF by default; the secret is write-only (has_secret only). Saving with enabled=true activates the channel at once from these settings (effective_enabled=true, activation_gate=settings); the sealed Settings entry is the only source; off or cleared fails closed, with no server-environment fallback.
          */
         get: operations["getMailTransportSetting"];
         /**
          * Save the stored SMTP settings (admin.settings, reason, audited)
-         * @description 0.15.9636. The secret is sealed write-only; clear_secret removes it. Saving with enabled=true activates at once from these settings; the secret is never returned.
+         * @description 0.15.12412. The secret is sealed write-only; clear_secret removes it. Saving with enabled=true activates at once; switching off or clearing the secret fails closed; the server environment is never a fallback. With tls none and a username, config.allow_plain_auth must be true (the admin's explicit consent in Settings) or mail fails closed and the sealed password is never sent unencrypted.
          */
         put: operations["saveMailTransportSetting"];
         post?: never;
@@ -50658,6 +50662,26 @@ export interface components {
             /** Format: date-time */
             last_pushed_at: string | null;
         };
+        WebPushTestSend: {
+            ok: boolean;
+            browsers: number;
+            sent: number;
+            failed: number;
+            detail: string;
+        };
+        PushProvidersStatus: {
+            webpush: {
+                enabled: boolean;
+            };
+            firebase: {
+                registered: boolean;
+                project_id: string | null;
+            };
+            supabase: {
+                registered: boolean;
+                url: string | null;
+            };
+        };
         PmoTile: {
             key?: string;
             /** @enum {string} */
@@ -56043,26 +56067,6 @@ export interface components {
             };
             lookup?: {
                 [key: string]: unknown;
-            };
-        };
-        WebPushTestSend: {
-            ok: boolean;
-            browsers: number;
-            sent: number;
-            failed: number;
-            detail: string;
-        };
-        PushProvidersStatus: {
-            webpush: {
-                enabled: boolean;
-            };
-            firebase: {
-                registered: boolean;
-                project_id: string | null;
-            };
-            supabase: {
-                registered: boolean;
-                url: string | null;
             };
         };
         Department: {
@@ -70173,6 +70177,39 @@ export interface components {
             reason: string;
             version?: number;
         };
+        MailTemplate: {
+            /**
+             * @example identity.password_reset
+             * @example mail.test
+             * @example notification
+             */
+            kind: string;
+            /** @description A disabled template never suppresses mail: the mail goes as composed. */
+            enabled: boolean;
+            subject_template: string;
+            /** @description Must keep the body placeholder, so the composed mail and any secret link in it are never lost. */
+            body_template: string;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
+        };
+        MailTemplates: {
+            items: components["schemas"]["MailTemplate"][];
+            placeholders: ("subject" | "body" | "kind" | "app_url")[];
+        };
+        MailTemplateInput: {
+            enabled: boolean;
+            subject_template: string;
+            body_template: string;
+            reason: string;
+            version?: number;
+        };
+        MailTemplateResetInput: {
+            reason: string;
+            version?: number;
+        };
         MailStatus: {
             /** @description SMTP is entered and switched on in Settings (migration 12412); no server-environment fallback. */
             enabled: boolean;
@@ -73640,39 +73677,6 @@ export interface components {
             reason: string;
             /** Format: uuid */
             user_id: string;
-        };
-        MailTemplate: {
-            /**
-             * @example identity.password_reset
-             * @example mail.test
-             * @example notification
-             */
-            kind: string;
-            /** @description A disabled template never suppresses mail: the mail goes as composed. */
-            enabled: boolean;
-            subject_template: string;
-            /** @description Must keep the body placeholder, so the composed mail and any secret link in it are never lost. */
-            body_template: string;
-            version: number;
-            /** Format: date-time */
-            updated_at: string | null;
-            /** Format: uuid */
-            updated_by: string | null;
-        };
-        MailTemplates: {
-            items: components["schemas"]["MailTemplate"][];
-            placeholders: ("subject" | "body" | "kind" | "app_url")[];
-        };
-        MailTemplateInput: {
-            enabled: boolean;
-            subject_template: string;
-            body_template: string;
-            reason: string;
-            version?: number;
-        };
-        MailTemplateResetInput: {
-            reason: string;
-            version?: number;
         };
         /** @description 0.15.9674. The removed portfolio board seat. */
         PmoBoardRemove: {
@@ -86011,6 +86015,50 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    testSendAdminWebPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test-send result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebPushTestSend"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAdminPushProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registration status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushProvidersStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getDocumentSearchIndex: {
         parameters: {
             query?: never;
@@ -91624,50 +91672,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-        };
-    };
-    testSendAdminWebPush: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The test-send result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WebPushTestSend"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getAdminPushProviders: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The registration status. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PushProvidersStatus"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     exportAnnouncementResponses: {
@@ -99817,6 +99821,90 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listMailTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailTemplates"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveMailTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description The stored template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resetMailTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailTemplateResetInput"];
+            };
+        };
+        responses: {
+            /** @description The stored template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     sendTestMail: {
         parameters: {
             query?: never;
@@ -106123,90 +106211,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listMailTemplates: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The templates. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailTemplates"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    saveMailTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MailTemplateInput"];
-            };
-        };
-        responses: {
-            /** @description The stored template. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailTemplate"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    resetMailTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MailTemplateResetInput"];
-            };
-        };
-        responses: {
-            /** @description The stored template. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailTemplate"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };
     };
