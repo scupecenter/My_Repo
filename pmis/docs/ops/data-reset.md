@@ -663,6 +663,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | api_perf_samples | KEEP | Server-side API performance samples (migration 9612): safe labels only (method, route template, status class, timings, query counts). Operational evidence, purged by its own retention job. |
 | api_perf_alerts | KEEP | Aggregated API performance alerts and their acknowledgements (migration 9612): regression, N+1 and query-budget breaches. Operational evidence, never deleted while open. |
 | inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
+| inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations, 4084): configuration. |
+| inbound_keys | KEEP | The signing keys of the inbound sources (4084): configuration, a key is revoked and never deleted. |
 | legal_holds | KEEP | The legal holds of Documents (migration 1370): who placed and who released each hold, when and why. Evidence, never deleted by a reset. While any hold is active a real reset is refused (a dry run is not). Written only by the definer doors `legal_hold_place` and `legal_hold_release`. |
 | inbound_proposals | KEEP | Inbound intake proposals log (4085, append-only). |
 | inbound_files | KEEP | Held inbound files log (4086, append-only). |
