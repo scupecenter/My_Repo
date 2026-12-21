@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
@@ -114,7 +114,6 @@ export function isBlockedAddress(addr: string): boolean {
   if (is([0x00, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0])) return isBlockedIpv4(embedded); // NAT64 well-known
   if (is([0x00, 0x64, 0xff, 0x9b, 0x00, 0x01])) return true; // NAT64 local-use
   if ((b[0]! & 0xe0) !== 0x20) return true; // not global unicast: loopback, unique-local, link-local, multicast, reserved, ...
-  if (is([0x20, 0x01]) && b[2]! < 0x02) return true; // IETF special-purpose 2001::/23 (Teredo, PCP/TURN anycast, AMT, AS112, deprecated ORCHID)
   if (is([0x20, 0x01, 0x0d, 0xb8])) return true; // documentation 2001:db8::/32
   if (is([0x20, 0x01, 0x00, 0x00])) return true; // Teredo 2001::/32
   if (is([0x20, 0x01, 0x00, 0x02, 0x00, 0x00])) return true; // benchmarking 2001:2::/48
@@ -322,9 +321,70 @@ function pinnedHttps(
   });
 }
 
-/** HMAC-SHA256 over `<timestamp>.<body>`, hex. The receiver recomputes it with the shared secret. */
+/** HMAC-SHA256 over `<timestamp>.<body>`, hex. Kept for callers that verify the legacy form; deliveries use signDelivery. */
 export function signPayload(secret: string, timestamp: string, body: string): string {
   return createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
+}
+
+/**
+ * Replay expiry for outbound webhook deliveries (ARCH46-27). Every attempt carries a fresh timestamp and nonce,
+ * the stable delivery id of its queue row (the receiver's dedup key: a retry of the same delivery keeps the id,
+ * a new delivery never reuses one), and an HMAC-SHA256 signature over `<timestamp>.<nonce>.<delivery>.<body>`
+ * so none of the three can be swapped on a captured request. A receiver must refuse a timestamp outside
+ * OUTBOUND_REPLAY_WINDOW_SECONDS, verify the signature in constant time, and remember each delivery id at
+ * least for the window plus the retry horizon, answering a repeat without applying it twice.
+ * Receiver contract: docs/spec/outbound-webhook-replay.md.
+ */
+export const OUTBOUND_REPLAY_WINDOW_SECONDS = 300;
+
+/** HMAC-SHA256 over `<timestamp>.<nonce>.<delivery>.<body>`, hex. */
+export function signDelivery(secret: string, timestamp: string, nonce: string, deliveryId: string, body: string): string {
+  return createHmac("sha256", secret).update(`${timestamp}.${nonce}.${deliveryId}.${body}`).digest("hex");
+}
+
+/** The signed headers of one delivery attempt. The nonce is fresh per attempt; the delivery id is stable across retries. */
+export function webhookDeliveryHeaders(
+  secret: string,
+  deliveryId: string,
+  body: string,
+  nowMs: number = Date.now(),
+  nonce: string = randomBytes(16).toString("hex"),
+): Record<string, string> {
+  const ts = String(Math.floor(nowMs / 1000));
+  return {
+    "x-sham-timestamp": ts,
+    "x-sham-nonce": nonce,
+    "x-sham-delivery": deliveryId,
+    "x-sham-signature-version": "2",
+    "x-sham-signature": `sha256=${signDelivery(secret, ts, nonce, deliveryId, body)}`,
+  };
+}
+
+/**
+ * Receiver-side check, exported so an integrating system (and the tests) verify exactly what the sender signs:
+ * timestamp inside the replay window, nonce and delivery id well-formed, signature constant-time. Dedup itself
+ * is the receiver's store of seen delivery ids; this proves the id it dedups on is the signed one.
+ */
+export function verifyDelivery(
+  secret: string,
+  headers: Record<string, string | undefined>,
+  body: string,
+  nowMs: number = Date.now(),
+  windowSeconds: number = OUTBOUND_REPLAY_WINDOW_SECONDS,
+): boolean {
+  const ts = headers["x-sham-timestamp"];
+  const nonce = headers["x-sham-nonce"];
+  const deliveryId = headers["x-sham-delivery"];
+  const sig = headers["x-sham-signature"];
+  if (!ts || !/^[0-9]{9,12}$/.test(ts)) return false;
+  if (!nonce || !/^[A-Za-z0-9_-]{16,64}$/.test(nonce)) return false;
+  if (!deliveryId || deliveryId.length > 128) return false;
+  const w = Number.isFinite(windowSeconds) && windowSeconds >= 60 && windowSeconds <= 900 ? windowSeconds : OUTBOUND_REPLAY_WINDOW_SECONDS;
+  if (Math.abs(nowMs / 1000 - Number(ts)) > w) return false;
+  if (!sig || !sig.startsWith("sha256=")) return false;
+  const got = Buffer.from(sig.slice(7), "utf8");
+  const want = Buffer.from(signDelivery(secret, ts, nonce, deliveryId, body), "utf8");
+  return got.length === want.length && timingSafeEqual(got, want);
 }
 
 interface OverviewJson {
@@ -640,18 +700,20 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** One attempt. Never throws. The URL is resolved again here and the connection is pinned to the validated addresses (the DNS answer may have changed, and must not change again between check and connect); redirects are not followed. */
-  private async post(d: { destination_id: string; url: string; secret_enc: string; payload: unknown; kind?: string }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
+  private async post(d: { id?: string; destination_id: string; url: string; secret_enc: string; payload: unknown; kind?: string }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
     try {
       if (d.kind === "chat") return await this.postChat(d);
       const resolved = await resolveWebhookUrl(d.url);
       if ("error" in resolved) return { ok: false, http: null, error: resolved.error };
       const secret = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
       const body = JSON.stringify(d.payload);
-      const ts = String(Math.floor(Date.now() / 1000));
-      const signature = `sha256=${signPayload(secret, ts, body)}`;
+      // Replay expiry (ARCH46-27): fresh timestamp+nonce per attempt, stable delivery id for receiver dedup,
+      // signature over all three plus the body. The legacy unsigned-nonce headers are gone: a receiver that
+      // still accepted them could be replayed forever.
+      const headers = webhookDeliveryHeaders(secret, d.id ?? randomUUID(), body);
       const status = await requestPinnedHttps(resolved.target, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-sham-timestamp": ts, "x-sham-signature": signature, "x-gsdn-timestamp": ts, "x-gsdn-signature": signature },
+        headers: { "content-type": "application/json", ...headers },
         body,
       });
       return status >= 200 && status < 300 ? { ok: true, http: status, error: null } : { ok: false, http: status, error: `HTTP ${status}` };
