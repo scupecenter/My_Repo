@@ -220,7 +220,7 @@ export function WideTable<R extends WideTableRow>({
                                 return <input {...common} type="checkbox" className="h-4 w-4" checked={editing.draft === 'true'} onChange={(e) => setEditing({ ...editing, draft: e.target.checked ? 'true' : 'false', error: null })} onKeyDown={keys} />;
                               }
                               return kind === 'date'
-                                ? <DateInput {...common} picker={false} className="input h-7 w-36 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys} />
+                                ? <DateInput {...common} picker={false} className="input h-7 w-36 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => { const v = e.target.value; setEditing((cur) => (cur ? { ...cur, draft: v, error: null } : cur)); }} onKeyDown={keys} />
                                 : <input {...common} type={kind} step={kind === 'number' ? 'any' : undefined} className="input h-7 w-36 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys} />;
                             })()}
                             <button type="button" disabled={editing.pending} className="btn px-2 py-0.5 text-xs" data-testid={`wide-save-${k}-${c.key}`} onClick={() => void save(r, c, x)}>{t('common.save')}</button>

@@ -47,10 +47,18 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark'], ['en', 'dark'], 
     // 2. one cell edit
     await page.getByTestId('wide-edit-S360-001-78').click();
     const input = page.getByTestId('wide-input-S360-001-78');
-    await input.fill('2026-06-15');
+    // type the new date as a person does: fill() leaves this editor empty on the Carbon app scope,
+    // and typing over a selection drops the first digit, so clear the editor first, then type
+    await input.fill('');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('');
+    await input.pressSequentially('2026-06-15', { delay: 50 });
+    await expect(input).toHaveValue('2026-06-15');
     await shot('wide-cell-edit');
     await page.getByTestId('wide-save-S360-001-78').click();
     await expect(page.getByTestId('wide-input-S360-001-78')).toHaveCount(0);
+    // the saved value must be back in the cell before reopening the editor, or the draft starts from the stale row
+    await expect(page.getByTestId('wide-cell-S360-001-78')).toContainText('2026');
     await page.getByTestId('wide-edit-S360-001-78').click();
     await expect(page.getByTestId('wide-input-S360-001-78')).toHaveValue('2026-06-15');
     await page.keyboard.press('Escape');

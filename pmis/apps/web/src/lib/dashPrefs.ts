@@ -5,7 +5,7 @@ import { loadPref, savePref } from './localPref';
  * The reader's own view settings of the Dashboard (DB-P1 density, DB-P2 number size, ...). Kept in this browser like the other view
  * preferences (lib/localPref.ts): they change how the Dashboard looks for this person only, never what any card counts or who can see it.
  */
-export const DASH_DENSITIES = ['comfortable', 'compact'] as const;
+export const DASH_DENSITIES = ['comfortable', 'normal', 'compact'] as const;
 export type DashDensity = (typeof DASH_DENSITIES)[number];
 
 export type DashPrefs = { density: DashDensity };

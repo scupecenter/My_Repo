@@ -52,11 +52,15 @@ describe('carbon presentation (PMO, tables, forms, filters; dashboard excluded)'
       expect(css, sel).toContain(sel);
     }
     // the dashboard keeps its own design and presentation, outside this foundation:
-    // no rule may scope to it (the header comment names the exclusion only)
-    expect(css).not.toContain(":where([data-testid='page-dashboard']");
-    expect(css).not.toContain("[data-testid='page-dashboard']) .");
-    expect(css).not.toContain(",[data-testid='page-dashboard']");
-    expect(css).not.toContain("[data-testid='page-dashboard'],");
+    // app-scope rules reach every screen (TEST2-13) but always exclude the dashboard
+    // subtree (TEST2-14), and Carbon never reads the dashboard's own density
+    expect(css).toContain("[data-carbon='app']");
+    expect(css).toContain(".btn:not([data-testid='page-dashboard'] .btn)");
+    expect(css).toContain(".input:not([data-testid='page-dashboard'] .input)");
+    expect(css).toContain(".gx-row:not([data-testid='page-dashboard'] .gx-row)");
+    expect(css).not.toContain('data-dash' + '-density');
+    expect(css).not.toMatch(/^\.gx-(head|row)\{/m);
+    expect(css).not.toContain(":where([data-testid='page-dashboard']) .");
     // FormControl states and the advanced AND/OR grouping stay visible
     expect(css).toContain("[aria-invalid='true']");
     expect(css).toContain("[data-testid^='filter-group-']");
@@ -77,6 +81,13 @@ describe('carbon presentation (PMO, tables, forms, filters; dashboard excluded)'
     expect(css).not.toContain('.pipe .st');
     // the PMO underline-nav selected state stays Carbon
     expect(css).toContain(":where([data-carbon='underline-nav']) button[aria-pressed='true']");
+  });
+
+  it('has three real density grades 48/40/32 (normal is not folded)', () => {
+    expect(css).toContain('--cds-row-lg:48px');
+    expect(css).toContain('--cds-row-md:40px');
+    expect(css).toContain('--cds-row-sm:32px');
+    expect(css).toContain("[data-density='normal']");
   });
 
   it('respects reduced motion, forced colours and print', () => {

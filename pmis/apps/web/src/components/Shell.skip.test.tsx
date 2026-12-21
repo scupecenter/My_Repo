@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 const src = readFileSync('src/components/Shell.tsx', 'utf8');
 
-describe('N-069 skip link and announcer (switch: skip_link)', () => {
+describe('N-069 skip link and announcer (locked accessibility basics)', () => {
   it('has a skip link targeting a focusable main landmark', () => {
     expect(src).toContain('href="#main-content"');
     expect(src).toContain('id="main-content" tabIndex={-1}');
@@ -12,13 +12,12 @@ describe('N-069 skip link and announcer (switch: skip_link)', () => {
     expect(src).toContain('data-testid="route-announcer"');
     expect(src).toContain('aria-live="polite"');
   });
-  it('both can be switched off in Settings > Screens > Interface > On this device', async () => {
+  it('neither can be switched off: accessibility basics are locked on', async () => {
     expect(src).toContain('useExtra("skip_link")');
     const { UI_EXTRAS, getExtra, setExtra } = await import('@/lib/uiExtras');
-    expect(UI_EXTRAS).toContain('skip_link');
+    expect(UI_EXTRAS).not.toContain('skip_link');
     expect(getExtra('skip_link')).toBe(true);
     setExtra('skip_link', false);
-    expect(getExtra('skip_link')).toBe(false);
-    setExtra('skip_link', true);
+    expect(getExtra('skip_link')).toBe(true);
   });
 });

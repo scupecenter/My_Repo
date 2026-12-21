@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/api/client';
+import { useTranslation } from 'react-i18next';
+import { EmptyState, LoadingSkeleton } from '@/components/States';
 
 interface HubSurface {
   group: string; route: string; settingsKey: string;
@@ -18,6 +20,7 @@ interface HubSurface {
  * dead-letter replay is never automatic.
  */
 export function EnginesHubPage() {
+  const { t } = useTranslation();
   const [surface, setSurface] = useState<HubSurface | null>(null);
   const [error, setError] = useState('');
   const [result, setResult] = useState('');
@@ -40,12 +43,13 @@ export function EnginesHubPage() {
   }
 
   if (error) return <main><h1>Engines hub</h1><p role="alert">{error}</p></main>;
-  if (!surface) return <main><h1>Engines hub</h1><p>Loading…</p></main>;
+  if (!surface) return <main><h1>Engines hub</h1><LoadingSkeleton testid="engines-hub-loading" /></main>;
   return (
     <main>
       <h1>Engines hub: unified calendar/comments/data-quality and integration monitoring</h1>
       <p><a href="/settings">Settings</a></p>
       <section aria-label="Items">
+        {surface.items.length === 0 ? <EmptyState title={t('states.no_results')} testid="engines-hub-empty" /> : null}
         {surface.items.map((i) => (
           <p key={i.item}>{i.item} · {i.module} · {i.grants.join(', ') || 'no grants'}</p>
         ))}

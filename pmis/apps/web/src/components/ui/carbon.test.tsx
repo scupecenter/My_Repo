@@ -1,18 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Dialog, Menu, SearchInput, Table, TBody, Td, Th, THead, Tabs, Tr } from '.';
-import { DEFAULT_UI_DENSITY, resolveUiDensity, uiDensityFromTableDensity } from './density';
+import { CARBON_ROW_HEIGHTS, DEFAULT_UI_DENSITY, resolveUiDensity, uiDensityFromAppearance, uiDensityFromTableDensity } from './density';
 
 describe('adapted Carbon foundation primitives', () => {
-  it('density defaults to comfortable, compact is optional, stored values are only mapped', () => {
+  it('density has three real grades 48/40/32 and no stored value is folded', () => {
     expect(DEFAULT_UI_DENSITY).toBe('comfortable');
+    expect(CARBON_ROW_HEIGHTS).toEqual({ comfortable: 48, normal: 40, compact: 32 });
     expect(resolveUiDensity(undefined)).toBe('comfortable');
+    expect(resolveUiDensity('normal')).toBe('normal');
     expect(resolveUiDensity('compact')).toBe('compact');
     expect(resolveUiDensity('bogus')).toBe('comfortable');
     expect(uiDensityFromTableDensity('compact')).toBe('compact');
-    expect(uiDensityFromTableDensity('normal')).toBe('comfortable');
+    expect(uiDensityFromTableDensity('normal')).toBe('normal');
     expect(uiDensityFromTableDensity('comfortable')).toBe('comfortable');
     expect(uiDensityFromTableDensity(undefined)).toBe('comfortable');
+    expect(uiDensityFromAppearance('standard')).toBe('normal');
+    expect(uiDensityFromAppearance('compact')).toBe('compact');
   });
   it('SearchInput is a search field and clear only reports to the caller', () => {
     const onClear = vi.fn();
@@ -59,6 +63,8 @@ describe('adapted Carbon foundation primitives', () => {
     expect(screen.getByRole('table', { name: 'Sites' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Code' })).toBeInTheDocument();
     expect(container.querySelector('[data-density]')).toHaveAttribute('data-density', 'comfortable');
+    rerender(<Table density="normal" aria-label="Sites"><TBody><Tr><Td>TR101</Td></Tr></TBody></Table>);
+    expect(container.querySelector('[data-density]')).toHaveAttribute('data-density', 'normal');
     rerender(<Table density="compact" aria-label="Sites"><TBody><Tr><Td>TR101</Td></Tr></TBody></Table>);
     expect(container.querySelector('[data-density]')).toHaveAttribute('data-density', 'compact');
   });

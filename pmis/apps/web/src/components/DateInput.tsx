@@ -67,7 +67,7 @@ export const DateInput = forwardRef<HTMLInputElement, Props>(function DateInput(
         title={t('common.date_hint')}
         aria-invalid={out(normaliseDateText(text)) || (text !== '' && !isIsoDate(normaliseDateText(text))) || undefined}
         value={text} onChange={change}
-        onBlur={(e) => { if (text !== '' && !isIsoDate(normaliseDateText(text))) setText(value ?? ''); rest.onBlur?.(e); }}
+        onBlur={(e) => { const raw = normaliseDateText(text); if (text !== '' && !isIsoDate(raw)) setText(value ?? ''); else if (raw !== (value ?? '')) { e.target.value = raw; onChange(e); } rest.onBlur?.(e); }}
       />
       {withPicker && <button type="button" className="absolute inset-y-0 end-0 flex w-10 items-center justify-center text-mute hover:text-ink disabled:opacity-40" disabled={disabled}
         aria-label={t('common.pick_date')} data-testid={testid ? `${testid}-pick` : undefined} onClick={open}>

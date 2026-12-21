@@ -7,6 +7,7 @@ import { useExpiryRadar } from '@/api/expiryRadar';
 import { useRegisterDefs } from '@/api/registers';
 import type { Page, RegisterRecord } from '@/api/types';
 import { SavedViews } from '@/components/SavedViews';
+import { QueryError } from '@/components/States';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 const LIMIT = 200;
@@ -70,6 +71,13 @@ export function ExpiryList() {
     { id: 'days', label: t('radar.list_days'), w: 140, cell: (r) => (r.days < 0 ? t('radar.list_overdue', { n: -r.days }) : t('radar.list_in', { n: r.days })), text: (r) => String(r.days) },
   ];
   const loading = radar.isLoading || defs.isLoading || results.some((x) => x.isLoading);
+  const failed = [radar, defs, ...results].find((x) => x.isError);
+  if (failed) return (
+    <section className="space-y-2" data-testid="radar-list">
+      <h3 className="text-base font-semibold">{t('radar.list_title')}</h3>
+      <QueryError error={failed.error} onRetry={() => { void radar.refetch(); void defs.refetch(); results.forEach((x) => { if (x.isError) void x.refetch(); }); }} testid="radar-list-error" />
+    </section>
+  );
   return (
     <section className="space-y-2" data-testid="radar-list">
       <h3 className="text-base font-semibold">{t('radar.list_title')}</h3>

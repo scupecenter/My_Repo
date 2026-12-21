@@ -126,7 +126,8 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-rewire" checked={rewire} onChange={(e) => setRewire(e.target.checked)} />{t('studio.rewire')}</label>
         <section aria-live="polite" className="rounded-lg border border-line bg-hover p-3 text-sm" data-testid="studio-add-chain">
           <h4 className="font-semibold">{t('wfe.chain')}</h4>
-          {!pv && <p className="text-mute">{t('wfe.chain_empty')}</p>}
+          {preview.isPending && <p role="status" aria-busy="true" data-testid="studio-add-preview-loading" className="text-mute">{t('common.loading')}</p>}
+          {!pv && !preview.isPending && <p className="text-mute">{t('wfe.chain_empty')}</p>}
           {cycle && <p role="alert" className="text-lateInk" data-testid="studio-add-cycle">{t('wfe.err_cycle_insert')}</p>}
           {pv?.valid && (pv.rewiring.length === 0
             ? <p className="mono" dir="ltr" data-testid="studio-add-chain-line">{pv.predecessors.join(', ') || '-'} {'→'} <b>{code || '?'}</b></p>

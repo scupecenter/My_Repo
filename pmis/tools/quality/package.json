@@ -13,6 +13,8 @@
     "summary": "node summarize.mjs",
     "check:architecture-docs": "node check-architecture-docs.mjs",
     "check:c4": "node structurizr/check-drift.mjs",
+    "diagrams": "node architecture/generate-diagrams.mjs",
+    "check:diagrams": "node architecture/generate-diagrams.mjs --check",
     "check:medium-architecture": "node check-medium-architecture.mjs",
     "check:architecture": "node architecture/check-architecture.mjs",
     "generate:diagrams": "node architecture/generate-diagrams.mjs",

@@ -94,6 +94,13 @@ jobs:
             pmis/apps/api/package-lock.json
             pmis/apps/web/package-lock.json
 
+      # TEST2-17: the former Primer foundation must not return through an old
+      # carrier merged without restacking onto current main (Carbon is the foundation).
+      - name: No-Primer guard (restack old carriers onto main)
+        run: |
+          node pmis/tools/checks/check-no-primer.mjs
+          node --test pmis/tools/checks/check-no-primer.test.mjs
+
       # Zero-baseline gate (C4-20261215-21/22): ADR index complete, every
       # api folder described in api-folders.json, 0 identical ts/tsx files.
       - name: Architecture docs gate (ADR index, api folders, duplicates)

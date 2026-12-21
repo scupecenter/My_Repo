@@ -7059,6 +7059,7 @@
     "density": "Density",
     "density_comfortable": "Comfortable",
     "density_compact": "Compact",
+    "density_normal": "Normal",
     "reset": "Reset view",
     "density_hint": "Compact fits more cards on the screen. Only the spacing changes, not the numbers.",
     "saved_here": "These settings are saved in this browser and change only your own view."
@@ -12238,6 +12239,8 @@
     "registers": "Registers ({{count}})",
     "records": "{{count}} records",
     "empty_sites": "No sites are shared with you yet.",
+    "empty_regions": "No regions are shared with you yet.",
+    "empty_modules": "No modules are shared with you yet.",
     "empty_registers": "No registers are shared with you yet."
   },
   "guestaccess": {
@@ -15551,6 +15554,8 @@
     "draft_found": "A draft of what you typed here was kept.",
     "draft_restore": "Restore",
     "draft_discard": "Discard",
+    "toggle_switch": "Toggle switch",
+    "toggle_locked": "Locked: {{reason}}",
     "site_hub": "Site Hub",
     "site_hub_hint": "One table of full site data. Define the standard and additional lists with their register, field, stage and package identifiers, pin columns, set the order of the scope filter and the scopes that are on by default (none ticked shows every column), and hide Master columns from the Hub.",
     "site_hub_pinned": "Pinned columns (0 to 6)",
@@ -15676,6 +15681,8 @@
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",
+    "extra_carbon_foundation": "Carbon interface foundation on every screen",
+    "extra_carbon_foundation_hint": "Applies the Carbon presentation (40px controls, square corners, bottom-border fields) to every screen except the Dashboard, which keeps its own design. Turn it off to return to the previous presentation.",
     "extra_copy_link_hint": "Shows a button in a task or record drawer that copies the address of that record.",
     "extra_skip_link": "Skip link and page announcement",
     "extra_skip_link_hint": "Shows a hidden \"Skip to content\" link for keyboard users and announces each page change to screen readers.",
