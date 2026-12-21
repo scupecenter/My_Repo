@@ -196,6 +196,7 @@ PREV_SERVER_NAME='' PREV_HTTPS_PORT='' PREV_HTTP_PORT='' PREV_CERT_PATH='' PREV_
 PREV_DB_PASSWORD='' PREV_API_PORT='' PREV_LOG_HMAC_KEY='' PREV_TOTP_ENC_KEY='' PREV_FILE_ENC_KEY='' PREV_PMIS_CONTEXT_KEY=''
 PREV_STORAGE_MODE='' PREV_STORAGE_DIR='' PREV_MINIO_PORT='' PREV_MINIO_DIR='' PREV_S3_ACCESS_KEY='' PREV_S3_SECRET_KEY='' PREV_MINIO_ROOT_PASSWORD=''
 PREV_TLS_MODE='' PREV_LE_NAME='' PREV_CSP_MODE='' PREV_HSTS_INCLUDE_SUBDOMAINS=''
+PREV_PERMISSIONS_POLICY='' PREV_COOP_VALUE='' PREV_COEP_VALUE='' PREV_CORP_VALUE='' PREV_CORS_ALLOWED_ORIGINS=''
 if [[ -r $CONF_DIR/install.conf ]]; then
   # shellcheck disable=SC1091
   . "$CONF_DIR/install.conf"
@@ -749,6 +750,19 @@ HSTS_INCLUDE_SUBDOMAINS=${HSTS_INCLUDE_SUBDOMAINS:-${PREV_HSTS_INCLUDE_SUBDOMAIN
 case $HSTS_INCLUDE_SUBDOMAINS in on|off) ;; *) die "HSTS_INCLUDE_SUBDOMAINS must be on or off (got: $HSTS_INCLUDE_SUBDOMAINS)" ;; esac
 HSTS_VALUE="max-age=31536000"
 [[ $HSTS_INCLUDE_SUBDOMAINS == on ]] && HSTS_VALUE="$HSTS_VALUE; includeSubDomains"
+# SEC27-05/06: Permissions-Policy + COOP/COEP/CORP and CORS are settings, kept in install.conf like
+# CSP_MODE/HSTS; the same values go to nginx (templates) and to the API (sham.env). CORS is EMPTY by
+# default: no cross-origin browser read is granted until exact https origins are listed.
+PERMISSIONS_POLICY=${PERMISSIONS_POLICY:-${PREV_PERMISSIONS_POLICY:-camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), clipboard-write=(self), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), autoplay=(), encrypted-media=(), picture-in-picture=(), web-share=(), xr-spatial-tracking=()}}
+case $PERMISSIONS_POLICY in *'"'*|*"'"*|*'<'*|*'>'*) die "PERMISSIONS_POLICY must not contain quotes or angle brackets" ;; esac
+COOP_VALUE=${CROSS_ORIGIN_OPENER_POLICY:-${PREV_COOP_VALUE:-same-origin}}
+case $COOP_VALUE in same-origin|same-origin-allow-popups) ;; *) die "CROSS_ORIGIN_OPENER_POLICY must be same-origin or same-origin-allow-popups in production (got: $COOP_VALUE)" ;; esac
+COEP_VALUE=${CROSS_ORIGIN_EMBEDDER_POLICY:-${PREV_COEP_VALUE:-credentialless}}
+case $COEP_VALUE in require-corp|credentialless) ;; *) die "CROSS_ORIGIN_EMBEDDER_POLICY must be require-corp or credentialless in production (got: $COEP_VALUE)" ;; esac
+CORP_VALUE=${CROSS_ORIGIN_RESOURCE_POLICY:-${PREV_CORP_VALUE:-same-origin}}
+case $CORP_VALUE in same-origin|same-site) ;; *) die "CROSS_ORIGIN_RESOURCE_POLICY must be same-origin or same-site in production (got: $CORP_VALUE)" ;; esac
+CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-${PREV_CORS_ALLOWED_ORIGINS:-}}
+case $CORS_ALLOWED_ORIGINS in *'*'*|*' '*) die "CORS_ALLOWED_ORIGINS is a comma-separated list of exact https origins, no wildcard, no spaces (got: $CORS_ALLOWED_ORIGINS)" ;; esac
 service_dir "$ANCHOR_DIR" 750
 umask 027
 cat > "$CONF_DIR/sham.env" <<EOF
@@ -768,6 +782,12 @@ $S3_LINES
 # Mail: fill SMTP_HOST, SMTP_FROM (and SMTP_USER / SMTP_PASS when the relay needs them), then: sudo systemctl restart sham-api
 $MAIL_LINES
 LOG_ANCHOR_DIR=$ANCHOR_DIR
+# SEC27-05/06 (installer settings; empty CORS = no cross-origin browser reads)
+CORS_ALLOWED_ORIGINS=$CORS_ALLOWED_ORIGINS
+PERMISSIONS_POLICY="$PERMISSIONS_POLICY"
+CROSS_ORIGIN_OPENER_POLICY=$COOP_VALUE
+CROSS_ORIGIN_EMBEDDER_POLICY=$COEP_VALUE
+CROSS_ORIGIN_RESOURCE_POLICY=$CORP_VALUE
 EOF
 cat > "$CONF_DIR/install.conf" <<EOF
 # Answers of the last run of install-ubuntu.sh (no secrets). They are the defaults of the next run.
@@ -783,6 +803,11 @@ PREV_TLS_MODE='$SAVED_TLS_MODE'
 PREV_LE_NAME='$SAVED_LE_NAME'
 PREV_CSP_MODE='$CSP_MODE'
 PREV_HSTS_INCLUDE_SUBDOMAINS='$HSTS_INCLUDE_SUBDOMAINS'
+PREV_PERMISSIONS_POLICY='$PERMISSIONS_POLICY'
+PREV_COOP_VALUE='$COOP_VALUE'
+PREV_COEP_VALUE='$COEP_VALUE'
+PREV_CORP_VALUE='$CORP_VALUE'
+PREV_CORS_ALLOWED_ORIGINS='$CORS_ALLOWED_ORIGINS'
 EOF
 umask 022
 chown root:"$SERVICE_USER" "$CONF_DIR/sham.env"; chmod 640 "$CONF_DIR/sham.env"; chmod 600 "$CONF_DIR/install.conf"
@@ -961,14 +986,14 @@ fi
 # page security policy is unchanged). Put the tiles in TILES_DIR as {z}/{x}/{y}.png and set the address /tiles/{z}/{x}/{y}.png in Settings > Screens > Map.
 TILES_LOCATION=''
 if [[ -n "${TILES_DIR:-}" ]]; then
-  TILES_LOCATION=$(render_template "$TEMPLATES/nginx-tiles.location.tpl" - TILES_DIR="${TILES_DIR%/}" NGX_CSP_INC="$NGX_CSP_INC" HSTS_VALUE="$HSTS_VALUE") || die "Could not write the map tiles location."
+  TILES_LOCATION=$(render_template "$TEMPLATES/nginx-tiles.location.tpl" - TILES_DIR="${TILES_DIR%/}" NGX_CSP_INC="$NGX_CSP_INC" HSTS_VALUE="$HSTS_VALUE" PERMISSIONS_POLICY="$PERMISSIONS_POLICY" COOP_VALUE="$COOP_VALUE" COEP_VALUE="$COEP_VALUE" CORP_VALUE="$CORP_VALUE") || die "Could not write the map tiles location."
 fi
 # the site as it is now, put back if nginx rejects the new one (nothing is reloaded in that case)
 SITE_BEFORE=$(mktemp)
 if [[ -f $SITE ]]; then cp -f "$SITE" "$SITE_BEFORE"; else rm -f "$SITE_BEFORE"; fi
 render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" HTTPS_PORT="$HTTPS_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
   REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_PORT="$API_PORT" \
-  NGX_CSP_INC="$NGX_CSP_INC" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" || die "Could not write the nginx site."
+  NGX_CSP_INC="$NGX_CSP_INC" HSTS_VALUE="$HSTS_VALUE" PERMISSIONS_POLICY="$PERMISSIONS_POLICY" COOP_VALUE="$COOP_VALUE" COEP_VALUE="$COEP_VALUE" CORP_VALUE="$CORP_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" || die "Could not write the nginx site."
 # S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
 # The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
 # also covers a flooded address before the API spends work on it.
