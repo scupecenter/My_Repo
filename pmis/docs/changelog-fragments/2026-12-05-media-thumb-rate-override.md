@@ -1,8 +1,8 @@
-## تجاوز معدل المصغّرات لمعرض الوسائط (AH-1)
+## Media gallery thumbnail rate override (AH-1)
 
-### إضافة
-- حقل جديد في الإعدادات > المستندات > الوسائط > المصغّرات: «عدد المصغّرات في الدقيقة» (من 0 إلى 2000). القيمة 0 تعني العمل بالحد العام `media.thumbnails_per_minute` (الإعدادات > الأمان > الحدود)، والقيمة من 1 إلى 2000 تحلّ محلّه لهذا المعرض فقط.
-- مصدر إعداد واحد: لا مفتاح إعدادات جديد ولا محدِّد ثانٍ. يُحسب فقط إنشاء مصغّر جديد، أما المصغّر المنشأ سابقًا فيُقدَّم دون عدّ.
+### Added
+- A new field in Settings > Documents > Media > Thumbnails: "Thumbnails per minute" (from 0 to 2000). Value 0 means working with the global limit `media.thumbnails_per_minute` (Settings > Security > Limits), and a value from 1 to 2000 replaces it for this gallery only.
+- One settings source: no new settings key and no second limiter. Only creating a new thumbnail counts; an already-created thumbnail is served without counting.
 
-### تعديل
-- الترحيل 8073 يوسّع دالة التحقق `media_gallery_normalize` بالمفتاح `rate_per_min` (القيمة الافتراضية 0 وقراءة متساهلة للقيم المخزّنة سابقًا). العقد 0.15.8073.
+### Changed
+- Migration 8073 widens the validation function `media_gallery_normalize` with the `rate_per_min` key (default 0 and lenient reading of previously stored values). Contract 0.15.8073.

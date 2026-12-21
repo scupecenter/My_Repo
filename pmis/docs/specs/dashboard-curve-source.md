@@ -1,6 +1,6 @@
 # Progress curve source (contract 0.15.1190)
 
-Status (checked against main 2026-12-04): appears built, 7 of 7 identifiers and paths it names exist in the code.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 The dashboard progress curve (planned against actual, weekly velocity, forecast date) used to read only the frozen weekly Project Status snapshots. Those carry central items typed by hand (manual values and manual plan points).
 

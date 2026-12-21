@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useGecolOrderWarnings, useSetGecolOrderWarnings, type GecolOrderWarningsInput } from '@/api/p4c';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria, fieldErrorId } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
 
 /**
@@ -46,13 +46,13 @@ export function GecolOrderWarnings() {
               </li>
             ))}
             <li>
-              <select className="input w-auto" aria-label={t('gecolOrder.add_step')} data-testid={`gow-add-${i}`} value="" onChange={(e) => e.target.value && setChain(i, [...chain, e.target.value])}>
+              <select className="input w-auto" aria-label={t('gecolOrder.add_step')} data-testid={`gow-add-${i}`} value="" onChange={(e) => e.target.value && setChain(i, [...chain, e.target.value])} {...fieldAria(errs, `/chains/${i}`)}>
                 <option value="">{t('gecolOrder.add_step')}</option>
                 {fields.filter((f) => !chain.includes(f.code)).map((f) => <option key={f.code} value={f.code}>{label(f.code)}</option>)}
               </select>
             </li>
           </ol>
-          {errs[`/chains/${i}`] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[`/chains/${i}`]}`)}</p>}
+          {errs[`/chains/${i}`] && <p role="alert" id={fieldErrorId(`/chains/${i}`)} className="text-xs text-lateInk">{t(`fieldError.${errs[`/chains/${i}`]}`)}</p>}
           <button type="button" className="btn btn-ghost mt-1 text-sm" data-testid={`gow-remove-chain-${i}`} onClick={() => setDraft({ ...cur, chains: cur.chains.filter((_, k) => k !== i) })}>{t('gecolOrder.remove_chain')}</button>
         </fieldset>
       ))}

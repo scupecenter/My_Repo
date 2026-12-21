@@ -4,7 +4,7 @@
  * rules over the risk aggregation / exposure trend this carrier already
  * owns: every score names its components, no black box. Off by default.
  */
-export const PREDICTIVE_SETTINGS = {
+const PREDICTIVE_SETTINGS = {
   enabled: false, forecast_weeks: 4, warn_slope_pct: 5, critical_slope_pct: 15,
   health_weights: { spi: 30, risk_exposure: 25, overdue_responses: 20, exceptions: 15, freshness: 10 },
   control_tower: { ack_sla_hours: 24, escalation_sla_hours: 72, max_escalation_level: 3, notify_channels: ["in_app", "email"] },

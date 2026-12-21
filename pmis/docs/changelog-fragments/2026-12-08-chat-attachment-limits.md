@@ -1,5 +1,5 @@
-## 2026-12-08: حدود مرفقات المحادثة تتبع إعدادات المراسلة
+## 2026-12-08: Chat attachment limits follow the messaging settings
 
-**تغيير**
-- رفع ملف داخل محادثة (`POST /messages/threads/:id/attachments`) يلتزم بحجم الملف وقائمة الأنواع في إعدادات المراسلة عند تشغيلها، والسقف 25 م.ب كما هو؛ وأثناء الإطفاء يبقى السلوك السابق.
-- سطر حدود المرفقات (عدد الملفات والحجم) بجانب زر الإرفاق في المحادثة، مع اختبارات واجهة وخادم واختبار إشارات @.
+**Changed**
+- Uploading a file inside a chat (`POST /messages/threads/:id/attachments`) follows the file size and type list in the messaging settings when they are on, with the 25 MB ceiling as is; while off, the previous behaviour remains.
+- An attachment-limits line (file count and size) beside the attach button in chat, with interface and server tests and an @ mentions test.

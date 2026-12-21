@@ -88,7 +88,7 @@ export function PanoramaView({ src, label }: { src: string; label: string }) {
   if (flat) {
     return (
       <div className="h-full w-full overflow-x-auto overflow-y-hidden bg-card2" data-testid="pano-flat" role="region" tabIndex={0} aria-label={label}>
-        <img src={src} alt={label} className="h-full max-w-none" draggable={false} />
+        <img src={src} width={4096} height={2048} alt={label} className="h-full max-w-none" draggable={false} />
       </div>
     );
   }
