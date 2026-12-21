@@ -68,3 +68,18 @@ BEGIN
     last_error=left(coalesce(p_error,''),500),updated_at=now() WHERE link_id=p_link;
   RETURN jsonb_build_object('state',s.state,'failures',s.consecutive_failures);
 END $$;
+
+-- Grants (the 9574 pattern): definer-owned, never PUBLIC.
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['integration_circuit_cfg()','integration_circuit_allow(uuid)',
+    'integration_circuit_record(uuid,boolean,text)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;
