@@ -13,8 +13,7 @@
 name: Code quality tools
 
 on:
-  pull_request:
-    branches: [main]
+  pull_request: # every base branch: stacked carriers get CI on their exact head too (audit item 3)
     types: [opened, synchronize, reopened, labeled]
     paths:
       - 'pmis/apps/api/src/**'
@@ -65,7 +64,7 @@ permissions:
 
 concurrency:
   group: quality-tools-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cancel main: a cancellation must not hide a failure
 
 jobs:
   tool-pins:

@@ -291,7 +291,7 @@ async function prState(n) {
   const d = await res.json();
   return d.merged_at ? "merged" : d.state === "open" ? "open" : "closed-unmerged";
 }
-async function checkTags(manifest, update) {
+async function checkTags(manifest, update, allowMergedDrift = false) {
   let drift = 0;
   for (const layer of manifest.layers) for (const c of layer.components) {
     if (!c.pr) continue;
@@ -299,8 +299,14 @@ async function checkTags(manifest, update) {
     const want = live === "merged" ? "merged" : "open";
     if (live === "closed-unmerged") { console.error(`#${c.pr} (${c.name}) closed unmerged - retag or remove the component`); drift++; }
     else if (c.state !== want) {
-      console.error(`#${c.pr} (${c.name}) tagged ${c.state}, live ${live}`);
-      drift++; if (update) c.state = want;
+      // On main after a merge, a tag flipping open -> merged is the expected
+      // result of the merge itself (audit item 7): with --allow-merged-drift
+      // it is reported for regeneration, not counted as a failure. A carrier
+      // closed unmerged always fails: its component must be retagged/removed.
+      const mergedDrift = allowMergedDrift && live === "merged";
+      console.error(`#${c.pr} (${c.name}) tagged ${c.state}, live ${live}${mergedDrift ? " (merged drift: regenerate, not a failure)" : ""}`);
+      if (!mergedDrift) drift++;
+      if (update) c.state = want;
     }
   }
   return drift;
@@ -310,8 +316,8 @@ async function checkTags(manifest, update) {
 const mode = process.argv[2] || "--write";
 const manifest = JSON.parse(read(P.manifest));
 if (mode === "--check-tags" || mode === "--update-tags") {
-  const drift = await checkTags(manifest, mode === "--update-tags");
-  if (mode === "--update-tags" && drift) writeFileSync(join(root, P.manifest), JSON.stringify(manifest, null, 2) + "\n");
+  const drift = await checkTags(manifest, mode === "--update-tags", process.argv.includes("--allow-merged-drift"));
+  if (mode === "--update-tags") writeFileSync(join(root, P.manifest), JSON.stringify(manifest, null, 2) + "\n");
   if (mode === "--check-tags" && drift) { console.error(`full-system tags drift: ${drift}`); process.exit(1); }
   console.log(`full-system tags ${mode === "--update-tags" ? "updated" : "current"} (drift ${drift})`);
   if (mode === "--check-tags") process.exit(0);
