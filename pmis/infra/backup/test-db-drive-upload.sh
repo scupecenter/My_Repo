@@ -73,9 +73,12 @@ class H(BaseHTTPRequestHandler):
         log.write("GET " + self.path.split("?")[0] + "\n"); log.flush()
         if "q=" in self.path: return self.send(200, {"files": [{"id": "newid"}] + [{"id": i} for i in state["files"]]})
         perms = {"anyone": [{"type": "anyone", "role": "reader"}], "group": [{"type": "group", "role": "reader", "emailAddress": "g@example.test"}],
-                 "user": [{"type": "user", "role": "writer", "emailAddress": "other@example.test"}]}.get(state["shared"],
+                 "user": [{"type": "user", "role": "writer", "emailAddress": "other@example.test"}], "noperms": None}.get(state["shared"],
                  [{"type": "user", "role": "owner", "emailAddress": "owner@example.test"}, {"type": "user", "role": "writer", "emailAddress": "svc@example.test"}])
-        self.send(200, {"id": "folder", "mimeType": "application/vnd.google-apps.folder", "trashed": False, "permissions": perms})
+        body = {"id": "folder", "mimeType": "application/vnd.google-apps.folder", "trashed": False}
+        if perms is not None: body["permissions"] = perms
+        if state["shared"] == "drive": body["driveId"] = "0Axyz"; body["permissions"] = [{"type": "user", "role": "owner", "emailAddress": "owner@example.test"}, {"type": "user", "role": "writer", "emailAddress": "svc@example.test"}]
+        self.send(200, body)
     def do_PATCH(self):
         if not self.authed(): return
         n = int(self.headers.get("Content-Length", 0)); body = self.rfile.read(n).decode(); log.write("PATCH " + self.path.split("?")[0] + " " + body + "\n"); log.flush(); self.send(200, {})
@@ -100,7 +103,7 @@ grep -q "backup_drive" "$LOG" || fail "case 3 no System Log row"
 start_server() { : >"$T/req"; rm -f "$T/port"; python3 "$T/server.py" "$T/req" "$1" "$T/port" & SRV=$!; for _ in $(seq 50); do [[ -s $T/port ]] && break; sleep 0.1; done
   export DB_DRIVE_API_BASE="http://127.0.0.1:$(cat "$T/port")" DB_DRIVE_TOKEN_URL="http://127.0.0.1:$(cat "$T/port")/token"; }
 # 4 shared folder: anyone, a group, another user
-for who in shared group user; do
+for who in shared group user noperms drive; do
   case $who in shared) mode=anyone;; *) mode=$who;; esac
   start_server $mode
   rc=$(T_ENABLED=true run); [[ $rc == 1 ]] || fail "case 4 ($mode) exit $rc"; grep -q "service account only" "$T/out" || fail "case 4 ($mode) text"
@@ -116,4 +119,19 @@ grep -q '^DELETE' "$T/req" && fail "case 5 deleted a copy for good"
 grep -q "drive_upload_ok" "$LOG" || fail "case 5 no ok row"
 grep -q "^NOAUTH" "$T/req" && fail "case 5 a request had no Bearer header"
 ls -d "$T/work"/drive-upload.* >/dev/null 2>&1 && fail "case 5 left the work folder behind"
-echo "test-db-drive-upload: 5 cases passed"
+# 6 the work folder parent: a link, or writable by others without the sticky bit, is refused (no Drive request)
+mkdir "$T/real" "$T/open"; ln -s "$T/real" "$T/link"; chmod 777 "$T/open"
+start_server private
+rc=$(T_ENABLED=true DB_DRIVE_TMP="$T/link" run); [[ $rc == 1 ]] || fail "case 6 link exit $rc"; grep -q "not a plain folder" "$T/out" || fail "case 6 link text"
+rc=$(T_ENABLED=true DB_DRIVE_TMP="$T/open" run); [[ $rc == 1 ]] || fail "case 6 open exit $rc"; grep -q "sticky" "$T/out" || fail "case 6 open text"
+chmod 1777 "$T/open"
+rc=$(T_ENABLED=true DB_DRIVE_TMP="$T/open" run); [[ $rc == 0 ]] || { cat "$T/out"; fail "case 6 sticky exit $rc"; }
+kill "$SRV"; wait "$SRV" 2>/dev/null || true
+# 7 a key file that is a link is refused
+ln -s "$T/enc.key" "$T/enc.link"
+rc=$(T_ENABLED=true DB_DRIVE_ENC_KEY_FILE="$T/enc.link" run); [[ $rc == 2 ]] || fail "case 7 exit $rc"
+# 8 the age identity is refused inside the postgres home and inside the repository
+rc=$(T_ENABLED=true HOME="$T" run); [[ $rc == 2 ]] || fail "case 8 home exit $rc"; grep -q "postgres home" "$T/out" || fail "case 8 home text"
+REPO_KEY="$(cd "$HERE/../../.." && pwd -P)/enc.repo-test.key"; cp "$T/enc.key" "$REPO_KEY"; chmod 600 "$REPO_KEY"
+rc=$(T_ENABLED=true DB_DRIVE_ENC_KEY_FILE="$REPO_KEY" run); rm -f "$REPO_KEY"; [[ $rc == 2 ]] || fail "case 8 repo exit $rc"; grep -q "inside the repository" "$T/out" || fail "case 8 repo text"
+echo "test-db-drive-upload: 8 cases passed"

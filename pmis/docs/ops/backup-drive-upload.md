@@ -15,7 +15,7 @@ Migration 8860 (mirror `db/sql/8860_backup_drive_values.sql`, contract 0.15.8860
 
 1. The setting is on, and the server has the folder id, the service account key file and the age identity file (both files mode 600).
 2. The repository check finds no error, and the System Log holds a successful backup inside the backup window.
-3. The Drive folder is a folder, is not in the bin and is shared with nobody except the service account and its owner (no "anyone", domain, group or other user).
+3. The Drive folder is a folder, is not in the bin and is shared with nobody except the service account and its owner (no "anyone", domain, group or other user). The script also refuses a folder inside a shared drive and a folder whose permission list it cannot read (it then cannot prove the folder is private); give the service account edit access to a folder of its own.
 4. The copy is encrypted with age (authenticated) and read back (listed with pg_restore) before it leaves the server.
 5. After the upload, the size and the checksum of the stored file equal the local file.
 
