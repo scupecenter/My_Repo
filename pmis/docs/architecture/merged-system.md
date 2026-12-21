@@ -85,7 +85,7 @@ flowchart TB
 
 | Container | Component | Description |
 |---|---|---|
-| Web App | Pages | src/pages (890 files) |
+| Web App | Pages | src/pages (891 files) |
 | Web App | API Clients | src/api (208 files) + generated schema.d.ts from OpenAPI |
 | Web App | Mocks | src/mocks (85 files) - dev/test only, must not ship as behaviour |
 | Connect Mobile Library | Offline Sync | src/sync.ts, offline.ts, offline-store.ts |
