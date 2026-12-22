@@ -85,6 +85,6 @@ export class ErpAdminController {
   archiveTemplate(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.archiveEdiTemplate(id, body); }
 
   @Put("inbound-sources/:id/link")
-  saveInboundLink(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.saveInboundLink(id, body); }
+  saveInboundLink(@Auth() _auth: AuthContext, @Param("id") id: string, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown) { void _auth; return this.svc.saveInboundLink(id, ifMatch, body); }
 }
 
