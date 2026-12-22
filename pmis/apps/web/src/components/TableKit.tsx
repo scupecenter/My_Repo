@@ -335,10 +335,18 @@ export function HeaderRow({
   hint,
   colTestId,
   sort,
+  sortState,
+  onSort,
+  sortable,
 }: {
   api: TableApi;
   /** The column the rows are currently sorted by, where the screen sorts: announced with aria-sort on that column header only. */
   sort?: { id: string; dir: "asc" | "desc" } | null;
+  /** Engine sorting (TanStack SortingState): every sorted column, in priority order. Announced with aria-sort; the arrow shows direction and, for a multi-sort, its rank. */
+  sortState?: { id: string; desc: boolean }[];
+  /** Click on a sortable header sorts by it; Shift-click adds it as the next level (multi-sort). */
+  onSort?: (id: string, multi: boolean) => void;
+  sortable?: (id: string) => boolean;
   /** a test id for the header cell of a column (a screen that keeps its own header ids) */
   colTestId?: (id: string) => string | undefined;
   label: (id: string) => string;
@@ -388,11 +396,14 @@ export function HeaderRow({
       )}
       {api.cols.map((c) => {
         const p = pin(c, sel, api.cols);
+        const rank = sortState?.findIndex((x) => x.id === c.id) ?? -1;
+        const sorted = rank >= 0 ? sortState![rank] : undefined;
+        const canSort = !!onSort && (sortable ? sortable(c.id) : true);
         return (
           <div
             key={c.id}
             role="columnheader"
-            aria-sort={sort?.id === c.id ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
+            aria-sort={sorted ? (sorted.desc ? "descending" : "ascending") : sort?.id === c.id ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
             tabIndex={-1}
             data-col={c.id}
             data-testid={colTestId?.(c.id)}
@@ -422,7 +433,22 @@ export function HeaderRow({
             className={`relative truncate py-2 ps-2 ${colMenu ? "pe-7" : "pe-2"} ${over === c.id ? "bg-accentSoft" : "bg-inherit"} ${p.className}`}
             style={p.style}
           >
-            <Trunc text={label(c.id)} />
+            {canSort ? (
+              <button
+                type="button"
+                data-testid={`col-sort-${c.id}`}
+                aria-label={t("table.sort_by", { col: label(c.id) })}
+                title={t("table.sort_hint")}
+                className="flex max-w-full items-center gap-1 text-start font-semibold hover:text-accentText focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent"
+                onClick={(e) => { e.stopPropagation(); onSort!(c.id, e.shiftKey); }}
+                onDragStart={(e) => e.preventDefault()}
+              >
+                <Trunc text={label(c.id)} />
+                {sorted && <span aria-hidden data-testid={`col-sort-dir-${c.id}`} className="shrink-0 text-xs">{sorted.desc ? "↓" : "↑"}{sortState!.length > 1 ? rank + 1 : ""}</span>}
+              </button>
+            ) : (
+              <Trunc text={label(c.id)} />
+            )}
             {colMenu && (
               <HeaderMenu col={c.id} name={label(c.id)} items={colMenu(c.id)} />
             )}

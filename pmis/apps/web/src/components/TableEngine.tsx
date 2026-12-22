@@ -1,0 +1,283 @@
+import {
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type ColumnFiltersState,
+  type PaginationState,
+  type Row,
+  type RowSelectionState,
+  type SortingState,
+} from '@tanstack/react-table';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { useMemo, useState, type RefObject } from 'react';
+import { computeTotal, type TotalFn } from '@/lib/columnTotals';
+import type { Density } from '@/lib/tablePrefs';
+import type { TableApi } from './TableKit';
+import { toCsv } from './TableStandard';
+
+/**
+ * The one table engine (TanStack Table + TanStack Virtual) behind the central
+ * register list and the shared StandardTable.
+ *
+ * Ownership stays where it already was, so nothing leaks between the two
+ * perspectives and no permission changes:
+ * - the server decides which rows and which fields a caller may see; the
+ *   engine only ever receives those rows/columns (a forbidden or hidden
+ *   field never becomes a column, exactly as TableKit prefs already enforce);
+ * - column order, visibility, width, pinning and density stay in the
+ *   per-user, per-screen TableKit prefs (`tbl`); the engine mirrors them
+ *   into TanStack state instead of keeping a second store;
+ * - search and the filter tree of a register stay server-side; the engine's
+ *   global/column filters serve tables whose rows are already fully loaded.
+ * Sorting a register therefore sorts the loaded rows only, and the screen
+ * says so while a sort is active.
+ */
+
+export type EngineValue = string | number | boolean | null | undefined;
+
+export interface EngineCol<T> {
+  id: string;
+  /** header text, also the CSV head */
+  label: string;
+  /** raw value for sorting, filtering and totals; defaults to `text` */
+  value?: (row: T) => EngineValue;
+  /** plain text of the cell: searched and exported */
+  text: (row: T) => string;
+  /** a button column: never sorted, filtered, totalled or exported */
+  action?: boolean;
+  sortable?: boolean;
+  filterable?: boolean;
+  /** numeric column: the totals row may aggregate it */
+  numeric?: boolean;
+}
+
+/** Arabic-aware search folding: diacritics and tatweel drop, hamza/ya/ta-marbuta variants fold, Latin lower-cases. Search only; displayed text is never rewritten. */
+export function normalizeSearchText(v: string): string {
+  return v
+    .normalize('NFKD')
+    .replace(/[\u064b-\u0652\u0670\u0640]/g, '')
+    .replace(/[إأآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .toLowerCase()
+    .trim();
+}
+
+const isBlank = (v: EngineValue): boolean => v === null || v === undefined || v === '';
+
+/** One comparison for every column: numbers numerically, dates/booleans by value, text with the locale collator (Arabic included, numeric runs in order). Blanks compare equal here; TanStack's sortUndefined keeps them last in both directions. */
+export function compareEngineValues(a: EngineValue, b: EngineValue, lang: string): number {
+  if (isBlank(a) || isBlank(b)) return 0;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b);
+  return new Intl.Collator(lang, { numeric: true, sensitivity: 'base' }).compare(String(a), String(b));
+}
+
+export const selectionToSet = (s: RowSelectionState): Set<string> =>
+  new Set(Object.entries(s).filter(([, on]) => on).map(([id]) => id));
+
+export const setToSelection = (ids: ReadonlySet<string>): RowSelectionState =>
+  Object.fromEntries([...ids].map((id) => [id, true]));
+
+export interface TableEngineOptions<T> {
+  rows: T[];
+  cols: EngineCol<T>[];
+  rowId: (row: T) => string;
+  lang: string;
+  /** TableKit prefs of the screen: order, hidden, width, pinning, density */
+  tbl?: TableApi;
+  /** global search text over the loaded rows (client tables only) */
+  globalFilter?: string;
+  columnFilters?: ColumnFiltersState;
+  onColumnFiltersChange?: (f: ColumnFiltersState) => void;
+  /** controlled selection (the register's picked set); omit for internal state */
+  selected?: ReadonlySet<string>;
+  onSelectedChange?: (ids: Set<string>) => void;
+  enableRowSelection?: boolean | ((row: T) => boolean);
+  /** rows per page; omit (or 0) for no client pagination (server paging / virtual scroll instead) */
+  pageSize?: number;
+  initialSorting?: SortingState;
+}
+
+export function useTableEngine<T>(opts: TableEngineOptions<T>) {
+  const { rows, cols, rowId, lang, tbl, pageSize } = opts;
+  const [sorting, setSorting] = useState<SortingState>(opts.initialSorting ?? []);
+  const [ownFilters, setOwnFilters] = useState<ColumnFiltersState>([]);
+  const [ownSelection, setOwnSelection] = useState<RowSelectionState>({});
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: pageSize ?? 50 });
+  const columnFilters = opts.columnFilters ?? ownFilters;
+  const rowSelection = opts.selected ? setToSelection(opts.selected) : ownSelection;
+
+  const columns = useMemo<ColumnDef<T>[]>(
+    () =>
+      cols.map((c) => ({
+        id: c.id,
+        accessorFn: (row: T) => c.value?.(row) ?? c.text(row),
+        header: c.label,
+        enableSorting: !c.action && c.sortable !== false,
+        enableColumnFilter: !c.action && c.filterable !== false,
+        enableGlobalFilter: !c.action,
+        sortUndefined: 'last' as const,
+        sortingFn: (a: Row<T>, b: Row<T>) =>
+          compareEngineValues(a.getValue(c.id) as EngineValue, b.getValue(c.id) as EngineValue, lang),
+        filterFn: (row: Row<T>, _id: string, filterValue: unknown) =>
+          normalizeSearchText(c.text(row.original)).includes(normalizeSearchText(String(filterValue ?? ''))),
+      })),
+    [cols, lang],
+  );
+
+  // TableKit prefs are the single store for columns: mirror, never duplicate.
+  const columnOrder = tbl?.menuCols.map((c) => c.id);
+  const columnVisibility = tbl
+    ? Object.fromEntries(tbl.menuCols.map((c) => [c.id, !!c.pinned || !tbl.prefs.hidden.includes(c.id)]))
+    : undefined;
+  const columnSizing = tbl ? Object.fromEntries(tbl.cols.map((c) => [c.id, c.px])) : undefined;
+  const columnPinning = tbl ? { left: tbl.cols.filter((c) => c.pinned).map((c) => c.id) } : undefined;
+
+  const table = useReactTable({
+    data: rows,
+    columns,
+    getRowId: (row) => rowId(row),
+    state: {
+      sorting,
+      columnFilters,
+      globalFilter: opts.globalFilter ?? '',
+      rowSelection,
+      ...(pageSize ? { pagination } : {}),
+      ...(tbl ? { columnOrder, columnVisibility, columnSizing, columnPinning } : {}),
+    },
+    onSortingChange: setSorting,
+    onColumnFiltersChange: (updater) => {
+      const next = typeof updater === 'function' ? updater(columnFilters) : updater;
+      if (opts.onColumnFiltersChange) opts.onColumnFiltersChange(next);
+      else setOwnFilters(next);
+    },
+    onRowSelectionChange: (updater) => {
+      const next = typeof updater === 'function' ? updater(rowSelection) : updater;
+      if (opts.onSelectedChange) opts.onSelectedChange(selectionToSet(next));
+      else setOwnSelection(next);
+    },
+    onPaginationChange: setPagination,
+    enableRowSelection:
+      typeof opts.enableRowSelection === 'function'
+        ? (row: Row<T>) => (opts.enableRowSelection as (r: T) => boolean)(row.original)
+        : opts.enableRowSelection ?? false,
+    enableMultiSort: true,
+    isMultiSortEvent: (e) => e.shiftKey,
+    globalFilterFn: (row: Row<T>, _id: string, filterValue: unknown) => {
+      const needle = normalizeSearchText(String(filterValue ?? ''));
+      return !needle || cols.some((c) => !c.action && normalizeSearchText(c.text(row.original)).includes(needle));
+    },
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    ...(pageSize ? { getPaginationRowModel: getPaginationRowModel() } : {}),
+  });
+
+  /** Rows after filtering + sorting, before pagination: the export and totals scope. */
+  const filteredRows = table.getFilteredRowModel().rows;
+  const sortedRows = table.getSortedRowModel().rows;
+  const pageRows = pageSize ? table.getPaginationRowModel().rows : sortedRows;
+
+  const toggleSort = (id: string, multi: boolean) => {
+    const col = table.getColumn(id);
+    if (!col?.getCanSort()) return;
+    col.toggleSorting(undefined, multi);
+  };
+
+  /** Totals of the numeric columns over the filtered (not just paged) rows. */
+  const totals = (fn: TotalFn = 'sum'): Record<string, number | null> =>
+    Object.fromEntries(
+      cols
+        .filter((c) => c.numeric && !c.action)
+        .map((c) => [
+          c.id,
+          computeTotal(
+            filteredRows.map((r) => {
+              const v = c.value?.(r.original);
+              return typeof v === 'number' ? v : v === null || v === undefined || v === '' ? null : Number(v);
+            }),
+            fn,
+          ),
+        ]),
+    );
+
+  /** Head + rows of the visible, non-action columns over the filtered + sorted rows: the export scope. The screen downloads it through its existing gated export button. */
+  const exportData = (onlySelected = false): { head: string[]; rows: string[][] } => {
+    const visible = new Set(table.getVisibleLeafColumns().map((c) => c.id));
+    const out = cols.filter((c) => visible.has(c.id) && !c.action);
+    const source = onlySelected ? sortedRows.filter((r) => r.getIsSelected()) : sortedRows;
+    return { head: out.map((c) => c.label), rows: source.map((r) => out.map((c) => c.text(r.original))) };
+  };
+  const exportCsv = (onlySelected = false): string => {
+    const d = exportData(onlySelected);
+    return toCsv(d.head, d.rows);
+  };
+
+  return {
+    table,
+    sorting,
+    setSorting,
+    toggleSort,
+    columnFilters,
+    setColumnFilters: (f: ColumnFiltersState) =>
+      opts.onColumnFiltersChange ? opts.onColumnFiltersChange(f) : setOwnFilters(f),
+    selected: selectionToSet(rowSelection),
+    pagination,
+    setPagination,
+    pageCount: pageSize ? table.getPageCount() : 1,
+    filteredRows,
+    sortedRows,
+    pageRows,
+    totals,
+    exportData,
+    exportCsv,
+    density: tbl?.density,
+  };
+}
+export type TableEngine<T> = ReturnType<typeof useTableEngine<T>>;
+
+/** Estimated row height per density, matching TableKit rowPad (py-1/py-2/py-3 on text-sm). */
+export const densityRowHeight = (d: Density | undefined): number => (d === 'compact' ? 33 : d === 'normal' ? 41 : 49);
+
+/**
+ * Virtual scrolling for long tables: only the rows near the viewport render.
+ * Below `from` rows every row renders (small tables and tests see the whole
+ * list, exactly as before). Vertical only, so RTL layout is untouched; the
+ * caller draws top/bottom spacers of `padTop`/`padBottom` pixels.
+ */
+export function useEngineVirtualizer(opts: {
+  count: number;
+  scrollRef: RefObject<HTMLElement | null>;
+  density?: Density;
+  from?: number;
+  enabled?: boolean;
+}) {
+  const from = opts.from ?? 150;
+  const on = (opts.enabled ?? true) && opts.count > from;
+  const rowH = densityRowHeight(opts.density);
+  const virtualizer = useVirtualizer({
+    count: opts.count,
+    getScrollElement: () => opts.scrollRef.current,
+    estimateSize: () => rowH,
+    overscan: 8,
+    enabled: on,
+  });
+  const items = on ? virtualizer.getVirtualItems() : [];
+  const start = on && items.length ? items[0].index : 0;
+  const end = on && items.length ? items[items.length - 1].index + 1 : opts.count;
+  return {
+    on,
+    rowH,
+    start,
+    end,
+    padTop: on ? start * rowH : 0,
+    padBottom: on ? Math.max(0, opts.count - end) * rowH : 0,
+    virtualizer,
+  };
+}

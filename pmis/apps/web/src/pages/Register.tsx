@@ -70,6 +70,8 @@ import { useOpenRecordMode } from "@/lib/openRecordPref";
 import { GridCellEditor, INLINE_TYPES } from "@/components/GridCellEditor";
 import { FieldValue } from "@/components/FieldValue";
 import { RegisterGrid } from "@/components/RegisterGrid";
+import { useEngineVirtualizer, useTableEngine, type EngineCol, type EngineValue } from "@/components/TableEngine";
+import { fmtTotal } from "@/lib/columnTotals";
 import { RejectDialog } from "@/components/RejectDialog";
 import { TemplateUploadDialog } from "@/components/TemplateUploadDialog";
 import { Holders } from "@/components/HolderChip";
@@ -442,6 +444,55 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       return n;
     });
   const allPicked = real.length > 0 && real.every((r) => picked.has(r.id));
+  // The one table engine (TanStack) drives the list/grid row model of every register this screen serves: multi-sort
+  // (Shift-click) with Arabic collation over the loaded rows, selection synced with the picked set the bulk actions
+  // use, totals of the numeric fields, the selected-rows CSV scope and virtual scrolling. Search and the filter
+  // tree stay server-side (the rows here are already only what the caller may see, fields only what the catalogue
+  // lists for them), column order/visibility/width/density stay in the TableKit prefs the engine mirrors, and
+  // server paging (load more / select-all-matching) is unchanged.
+  const engineCols: EngineCol<RegisterRecord>[] = defs.map((d) => {
+    const fc = d.id.startsWith("f:") ? fieldCols.find((x) => `f:${x.code}` === d.id) : undefined;
+    const raw = (r: RegisterRecord): EngineValue => {
+      if (fc) {
+        const v = r.data[fc.code];
+        return typeof v === "number" || typeof v === "boolean" || typeof v === "string" ? v : v === null || v === undefined ? null : showValue(fc, v, i18n.language, t);
+      }
+      switch (d.id) {
+        case "site": return r.site_code ?? null;
+        case "region": return rname(r.region_id as number | null);
+        case "type": return r.record_type ?? null;
+        case "state": return t(`regState.${r.state}`);
+        default: return null;
+      }
+    };
+    return {
+      id: d.id,
+      label: label(d.id),
+      value: raw,
+      text: (r) => {
+        const v = raw(r);
+        return v === null || v === undefined ? "" : String(v);
+      },
+      numeric: fc?.type === "number",
+      sortable: d.id !== "rowno" && d.id !== "ball",
+      filterable: false, // filtering is the server filter tree above, never a second client filter over one page
+    };
+  });
+  const engine = useTableEngine<RegisterRecord>({
+    rows: items,
+    cols: engineCols,
+    rowId: (r) => r.id,
+    lang: i18n.language,
+    tbl,
+    selected: picked,
+    onSelectedChange: setPicked,
+    enableRowSelection: (r) => !r.id.startsWith("tmp-"),
+  });
+  const sortedItems = engine.sortedRows.map((r) => r.original);
+  const listScrollRef = useRef<HTMLDivElement>(null);
+  const listVirt = useEngineVirtualizer({ count: sortedItems.length, scrollRef: listScrollRef, density: tbl.density });
+  const numericVisible = tbl.cols.filter((c) => engineCols.find((x) => x.id === c.id)?.numeric);
+  const listTotals = numericVisible.length ? engine.totals("sum") : {};
   // N-059: "Select all N matching rows": load the remaining pages of the filters (up to Settings > Screens > Tables > select-all limit) and pick them all, so
   // the bulk actions and the export run on the whole filtered set through the same loops as a hand-made selection
   const selectAllMax = useSelectAllMax();
@@ -592,12 +643,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   };
   // export the selected rows as CSV (what the table shows, readable values; the UTF-8 mark keeps Arabic right in Excel)
   const exportPicked = () => {
-    const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const head = [label("site"), label("state"), ...fieldCols.map((c) => fieldLabel(c, i18n.language))];
-    const lines = real
-      .filter((r) => picked.has(r.id))
-      .map((r) => [r.site_code ?? "", r.state ?? "", ...fieldCols.map((c) => showValue(c, r.data[c.code], i18n.language, t))].map(q).join(","));
-    const url = URL.createObjectURL(new Blob(["\ufeff" + [head.map(q).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    // engine scope: the visible columns, the picked rows, in the current sort order
+    const url = URL.createObjectURL(new Blob(["\ufeff" + engine.exportCsv(true)], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `${key}-selected.csv`;
@@ -1190,10 +1237,16 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       )}
       <WhatsNewHint id="register-board-preview-2026-11">{t("whatsnew.register_traits")}</WhatsNewHint>
       <ActiveChips chips={chips} onClear={clearAll} />
+      {engine.sorting.length > 0 && (
+        <p className="mb-2 flex items-center gap-2 text-xs text-mute" data-testid="register-sort-scope">
+          <span>{t("table.sort_loaded", { count: real.length })}</span>
+          <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="register-sort-clear" onClick={() => engine.setSorting([])}>{t("states.clear_filters")}</button>
+        </p>
+      )}
       {view === "grid" && (
         <RegisterGrid
           testid="register-grid"
-          rows={real}
+          rows={sortedItems.filter((r) => !r.id.startsWith("tmp-"))}
           columns={[
             { id: "site", label: label("site") },
             { id: "region", label: label("region") },
@@ -1355,6 +1408,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           {layout === "list" && (
           <div className="card gx overflow-hidden" {...displayAttrs(tbl.display)} data-testid="register-list-card">
             <div
+              ref={listScrollRef}
               className="relative max-h-[calc(100dvh-18rem)] min-h-40 overflow-auto"
               data-testid="register-scroll"
             >
@@ -1362,6 +1416,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 api={tbl}
                 label={label}
                 colMenu={grid.colMenu}
+                sortState={engine.sorting}
+                onSort={engine.toggleSort}
+                sortable={(id) => id !== "rowno" && id !== "ball"}
                 select={{
                   checked: allPicked,
                   indeterminate: picked.size > 0,
@@ -1378,7 +1435,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 role={items.length ? "list" : undefined}
                 style={{ minWidth: W }}
               >
-                {items.map((r, i) => {
+                {listVirt.padTop > 0 && <div role="presentation" data-testid="register-pad-top" style={{ height: listVirt.padTop }} />}
+                {sortedItems.slice(listVirt.start, listVirt.end).map((r, vi) => {
+                  const i = listVirt.start + vi;
                   const tmp = r.id.startsWith("tmp-"),
                     on = picked.has(r.id),
                     cur = recordId === r.id;
@@ -1425,7 +1484,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                         {!tmp && (
                           <SelectBox
                             checked={on}
-                            onChange={() => flip(r.id)}
+                            onChange={() => engine.table.getRow(r.id)?.toggleSelected()}
                             label={t("table.select_row", {
                               code: r.site_code ?? r.id,
                             })}
@@ -1454,6 +1513,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                     </div>
                   );
                 })}
+                {listVirt.padBottom > 0 && <div role="presentation" data-testid="register-pad-bottom" style={{ height: listVirt.padBottom }} />}
                 {list.isLoading && <LoadingSkeleton />}
                 {list.isSuccess &&
                   !items.length &&
@@ -1469,6 +1529,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   <ErrorState onRetry={() => void list.refetch()} />
                 )}
               </div>
+              {numericVisible.length > 0 && (
+                <div role="row" data-testid="register-totals" title={t("table.totals_loaded")} className="sticky bottom-0 z-20 grid items-center border-t-2 border-line bg-card text-sm font-semibold" style={{ gridTemplateColumns: tracks(tbl.cols, true), minWidth: W }}>
+                  <div role="cell" className="sticky start-0 z-10 bg-inherit" />
+                  {tbl.cols.map((c, i) => {
+                    const p = pin(c, true, tbl.cols);
+                    const numeric = engineCols.find((x) => x.id === c.id)?.numeric;
+                    return (
+                      <div key={c.id} role="cell" data-col={c.id} data-testid={`register-total-${c.id}`} className={`min-w-0 truncate px-2 py-1 tabular-nums ${p.className}`} style={p.style}>
+                        {numeric ? fmtTotal(listTotals[c.id] ?? null, i18n.language) : i === 0 ? t("totals.label") : ""}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
           )}

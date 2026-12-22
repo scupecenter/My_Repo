@@ -6479,7 +6479,15 @@
     "filter_reached": "المرحلة المنجزة: {{v}}",
     "filter_ref_date": "حتى تاريخ {{v}}",
     "filter_cluster": "المجموعة: {{v}}",
-    "normal": "عادي"
+    "normal": "عادي",
+    "sort_by": "فرز حسب {{col}}",
+    "sort_hint": "انقر للفرز؛ مع Shift يُضاف مستوى ثانٍ. الفرز يسري على الصفوف المحمّلة.",
+    "sort_loaded": "مفرز داخل الصفوف المحمّلة ({{count}})",
+    "filter_col": "تصفية {{col}}",
+    "page_of": "صفحة {{page}} من {{pages}}",
+    "page_prev": "الصفحة السابقة",
+    "page_next": "الصفحة التالية",
+    "totals_loaded": "مجاميع الصفوف المحمّلة"
   },
   "twoFactor": {
     "badge_label": "التحقق الثنائي",
