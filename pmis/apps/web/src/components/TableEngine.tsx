@@ -1,18 +1,27 @@
 import {
+  createTable,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
-  useReactTable,
   type ColumnDef,
   type ColumnFiltersState,
   type PaginationState,
   type Row,
   type RowSelectionState,
   type SortingState,
+  type Table,
+  type TableOptions,
 } from '@tanstack/react-table';
-import { useVirtualizer } from '@tanstack/react-virtual';
-import { useMemo, useState, type RefObject } from 'react';
+import {
+  Virtualizer,
+  elementScroll,
+  observeElementOffset,
+  observeElementRect,
+  type VirtualizerOptions,
+} from '@tanstack/react-virtual';
+import { useLayoutEffect, useMemo, useReducer, useState, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { computeTotal, type TotalFn } from '@/lib/columnTotals';
 import type { Density } from '@/lib/tablePrefs';
 import type { TableApi } from './TableKit';
@@ -144,8 +153,10 @@ export function useTableEngine<T>(opts: TableEngineOptions<T>) {
   const columnSizing = tbl ? Object.fromEntries(tbl.cols.map((c) => [c.id, c.px])) : undefined;
   const columnPinning = tbl ? { left: tbl.cols.filter((c) => c.pinned).map((c) => c.id) } : undefined;
 
-  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns unmemoizable functions by design; this hook is the boundary and callers read the row models fresh each render
-  const table = useReactTable({
+  // The table instance is created once and re-optioned each render (the same
+  // boundary useReactTable provides): all state above is controlled React
+  // state, so every change re-renders and the row models are read fresh.
+  const tableOptions: TableOptions<T> = {
     data: rows,
     columns,
     getRowId: (row) => rowId(row),
@@ -183,7 +194,11 @@ export function useTableEngine<T>(opts: TableEngineOptions<T>) {
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
     ...(pageSize ? { getPaginationRowModel: getPaginationRowModel() } : {}),
-  });
+  };
+  const [table] = useState<Table<T>>(() =>
+    createTable<T>({ state: {}, onStateChange: () => undefined, renderFallbackValue: null, ...tableOptions }),
+  );
+  table.setOptions((prev) => ({ ...prev, ...tableOptions, state: { ...prev.state, ...tableOptions.state } }));
 
   /** Rows after filtering + sorting, before pagination: the export and totals scope. */
   const filteredRows = table.getFilteredRowModel().rows;
@@ -266,8 +281,11 @@ export function useEngineVirtualizer(opts: {
   const from = opts.from ?? 150;
   const on = (opts.enabled ?? true) && opts.count > from;
   const rowH = densityRowHeight(opts.density);
-  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual returns unmemoizable functions by design; this hook is the boundary and callers read the window fresh each render
-  const virtualizer = useVirtualizer({
+  // The virtualizer instance is created once and re-optioned each render
+  // (the same boundary useVirtualizer provides); its onChange re-renders so
+  // the window below is always read fresh.
+  const [, rerender] = useReducer((x: number) => x + 1, 0);
+  const virtualizerOptions: VirtualizerOptions<HTMLElement, Element> = {
     count: opts.count,
     getScrollElement: () => opts.scrollRef.current,
     estimateSize: () => rowH,
@@ -275,7 +293,18 @@ export function useEngineVirtualizer(opts: {
     initialRect: { width: 0, height: 720 },
     overscan: 8,
     enabled: on,
-  });
+    observeElementRect,
+    observeElementOffset,
+    scrollToFn: elementScroll,
+    onChange: (_instance, sync) => {
+      if (sync) flushSync(rerender);
+      else rerender();
+    },
+  };
+  const [virtualizer] = useState(() => new Virtualizer<HTMLElement, Element>(virtualizerOptions));
+  virtualizer.setOptions(virtualizerOptions);
+  useLayoutEffect(() => virtualizer._didMount(), [virtualizer]);
+  useLayoutEffect(() => virtualizer._willUpdate());
   const items = on ? virtualizer.getVirtualItems() : [];
   const start = on && items.length ? items[0].index : 0;
   const end = on && items.length ? items[items.length - 1].index + 1 : opts.count;

@@ -26,7 +26,7 @@ import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { InitiationDraftsPanel } from "@/components/InitiationDraftsPanel";
 import { useRagThresholds } from "@/api/ragThresholds";
 import { ragContext } from "@/lib/rag";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -450,9 +450,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // tree stay server-side (the rows here are already only what the caller may see, fields only what the catalogue
   // lists for them), column order/visibility/width/density stay in the TableKit prefs the engine mirrors, and
   // server paging (load more / select-all-matching) is unchanged.
-  const engineColSig = `${key}|${i18n.language}|${defs.map((d) => d.id).join(",")}|${fieldCols.map((c) => `${c.code}:${c.type}`).join(",")}`;
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- engine columns keyed by register/language/field signature; label and region names read the current language
-  const engineCols: EngineCol<RegisterRecord>[] = useMemo(() => defs.map((d) => {
+  const engineCols: EngineCol<RegisterRecord>[] = defs.map((d) => {
     const fc = d.id.startsWith("f:") ? fieldCols.find((x) => `f:${x.code}` === d.id) : undefined;
     const raw = (r: RegisterRecord): EngineValue => {
       if (fc) {
@@ -479,7 +477,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       sortable: d.id !== "rowno" && d.id !== "ball",
       filterable: false, // filtering is the server filter tree above, never a second client filter over one page
     };
-  }), [engineColSig]);
+  });
   const engine = useTableEngine<RegisterRecord>({
     rows: items,
     cols: engineCols,
