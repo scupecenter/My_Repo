@@ -91,12 +91,12 @@ flowchart TB
 | Steering and intelligence | Task and register approvals | open | #2119 |
 | Steering and intelligence | Dashboard and PMO templates | merged | #3977 |
 | Steering and intelligence | Report Center drill-down and layouts | merged | #3990 |
-| PMO governance | Central registers in PMO, two perspectives, one source | open | #4068 |
+| PMO governance | Central registers in PMO, two perspectives, one source | merged | #4068 |
 | PMO governance | Assignment scope and seeded roles | merged | #1257 |
 | PMO governance | Benefits and PMO templates | open | #4011 |
 | PMO governance | Automation path and intake channels | merged | #3916 |
-| PMO governance | Single event bus, order, dedupe, retry, dead-letter | open | #4068 |
-| PMO governance | Declared module boundaries and dependency checks | open | #4068 |
+| PMO governance | Single event bus, order, dedupe, retry, dead-letter | merged | #4068 |
+| PMO governance | Declared module boundaries and dependency checks | merged | #4068 |
 | Project execution (PMIS) | Plan cycle and specialist closure | merged | #1399 |
 | Project execution (PMIS) | Site Hub lists and dismantle | merged | #1156 |
 | Project execution (PMIS) | Projects, tasks and site workflow | merged | - |
@@ -139,4 +139,4 @@ flowchart TB
 | Platform and data | Behaviour tests, coverage, dead-code and giant-file gates | open | #3744 |
 | Platform and data | Unified packages, lockfiles and Dependabot coverage | open | #849 |
 
-Components: 53 (20 merged, 33 open).
+Components: 53 (23 merged, 30 open).
