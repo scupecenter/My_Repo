@@ -28395,7 +28395,7 @@ export interface paths {
         /**
          * Requests waiting for a decision, in one list (0.15.4385)
          * @description 0.15.4385. Oldest first. Kinds: `email_change`, `phone_change`, `access_request`, `structure_proposal`, `link_trigger`, `data_reset`, `site_draft`,
-         *     `library_form_template`. Each kind is read through the door that already exists for it, so a caller sees the kinds they may decide and no others
+         *     `library_form_template`, and from 0.15.4530 `task_approval`, `register_approval`, `import_intake` and `steering_committee` (the review and approval levels where the caller is the holder, the pending names of the data intake queue through its own gate, and a steering-committee submission at committee stage for a caller who may actually vote on it and has not voted for that seat). Each kind is read through the door that already exists for it, so a caller sees the kinds they may decide and no others
          *     (a kind with no right is absent, not an error). `door` is the screen where the decision is made; this endpoint decides nothing. `limit` caps each kind.
          */
         get: operations["listMyPendingDecisions"];
@@ -52480,7 +52480,7 @@ export interface components {
         };
         PendingDecision: {
             /** @enum {string} */
-            kind: "email_change" | "phone_change" | "access_request" | "structure_proposal" | "link_trigger" | "data_reset" | "site_draft" | "library_form_template";
+            kind: "email_change" | "phone_change" | "access_request" | "structure_proposal" | "link_trigger" | "data_reset" | "site_draft" | "library_form_template" | "task_approval" | "register_approval" | "import_intake" | "steering_committee";
             /** Format: uuid */
             ref: string;
             title: string;
