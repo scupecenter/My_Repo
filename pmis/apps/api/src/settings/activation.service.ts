@@ -21,10 +21,10 @@ import type { AuthContext } from '../auth/auth.types';
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
-export const PAYMENT_PROVIDERS = ['stripe', 'paypal', 'generic'] as const;
-export const PAYMENT_ENVIRONMENTS = ['test', 'production'] as const;
-export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
-export type PaymentEnvironment = (typeof PAYMENT_ENVIRONMENTS)[number];
+const PAYMENT_PROVIDERS = ['stripe', 'paypal', 'generic'] as const;
+const PAYMENT_ENVIRONMENTS = ['test', 'production'] as const;
+type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
+type PaymentEnvironment = (typeof PAYMENT_ENVIRONMENTS)[number];
 const providerEnum = z.enum(PAYMENT_PROVIDERS);
 const environmentEnum = z.enum(PAYMENT_ENVIRONMENTS);
 const pathField = (fallback: string) =>
@@ -177,7 +177,7 @@ export function paypalAmount(amountMinor: number, currency: string): string {
 /** One gateway in one environment is one slot; slots never share secrets or limits. */
 export const paymentSlotKey = (provider: string, environment: string): string =>
   `${provider}:${environment}`;
-export function defaultPaymentBaseUrl(provider: string, environment: string): string {
+function defaultPaymentBaseUrl(provider: string, environment: string): string {
   if (provider === 'paypal') {
     return environment === 'test'
       ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com';
@@ -316,7 +316,7 @@ const completenessSummary = (c: LanguageCompleteness) => ({
 });
 
 /** Minor-unit exponent by currency (zero- and three-decimal currencies differ). */
-export function currencyExponent(currency: string): number {
+function currencyExponent(currency: string): number {
   const code = currency.toUpperCase();
   if (['HUF', 'JPY', 'TWD'].includes(code)) return 0;
   if (['BHD', 'JOD', 'KWD', 'OMR', 'TND'].includes(code)) return 3;
@@ -561,6 +561,24 @@ export class ActivationService {
       ? '' : this.unsealSlot('gateway', b.provider, b.environment, jsonStr(slot!.secret_enc)));
     return { ...b, base_url: baseUrl, secret };
   }
+  /** A stored slot as a connection candidate; the secret defaults to the stored one. */
+  private candidateFromSlot(cfg: Json, provider: PaymentProvider, environment: PaymentEnvironment, secret?: string) {
+    return this.paymentCandidate({
+      provider, environment,
+      base_url: typeof cfg.base_url === 'string' ? cfg.base_url : undefined,
+      client_id: jsonStr(cfg.client_id), secret,
+      currency: jsonStr(cfg.currency, 'USD'),
+      test_path: jsonStr(cfg.test_path, '/health'), checkout_path: jsonStr(cfg.checkout_path, '/checkout'),
+      status_path: jsonStr(cfg.status_path, '/status'),
+      refund_path: jsonStr(cfg.refund_path, '/refund'), cancel_path: jsonStr(cfg.cancel_path, '/cancel'),
+      settlement_timeout_minutes: Number(cfg.settlement_timeout_minutes ?? 1440),
+      min_amount_minor: Number(cfg.min_amount_minor ?? 0),
+      max_amount_minor: Number(cfg.max_amount_minor ?? 0),
+      allowed_currencies: (cfg.allowed_currencies as string[] | undefined) ?? [],
+      allowed_countries: (cfg.allowed_countries as string[] | undefined) ?? [],
+      three_d_secure: (jsonStr(cfg.three_d_secure, 'when_supported')) as 'off' | 'when_supported' | 'required',
+    });
+  }
   private async probePayment(c: Awaited<ReturnType<ActivationService['paymentCandidate']>>): Promise<{ ok: boolean; detail: string }> {
     if (!c.base_url || !c.secret) return { ok: false, detail: 'Base URL and secret are both needed to test.' };
     const hostProblem = paymentHostProblem(c.provider, c.base_url);
@@ -706,21 +724,7 @@ export class ActivationService {
       throw problems.validation([{ path: '/secret', code: 'unchanged', message: 'The new secret is the same as the stored one; rotation needs a different secret.' }],
         'The payment secret was not rotated: enter a different secret.');
     }
-    const candidate = await this.paymentCandidate({
-      provider, environment,
-      base_url: typeof cfg.base_url === 'string' ? cfg.base_url : undefined,
-      client_id: jsonStr(cfg.client_id), secret: b.secret,
-      currency: jsonStr(cfg.currency, 'USD'),
-      test_path: jsonStr(cfg.test_path, '/health'), checkout_path: jsonStr(cfg.checkout_path, '/checkout'),
-      status_path: jsonStr(cfg.status_path, '/status'),
-      refund_path: jsonStr(cfg.refund_path, '/refund'), cancel_path: jsonStr(cfg.cancel_path, '/cancel'),
-      settlement_timeout_minutes: Number(cfg.settlement_timeout_minutes ?? 1440),
-      min_amount_minor: Number(cfg.min_amount_minor ?? 0),
-      max_amount_minor: Number(cfg.max_amount_minor ?? 0),
-      allowed_currencies: (cfg.allowed_currencies as string[] | undefined) ?? [],
-      allowed_countries: (cfg.allowed_countries as string[] | undefined) ?? [],
-      three_d_secure: (jsonStr(cfg.three_d_secure, 'when_supported')) as 'off' | 'when_supported' | 'required',
-    });
+    const candidate = await this.candidateFromSlot(cfg, provider, environment, b.secret);
     const result = await this.probePayment(candidate);
     if (!result.ok) throw problems.validation([{ path: '/secret', code: 'connection_failed', message: result.detail }],
       'The payment secret was not rotated: the connection test with the new secret failed, so nothing was saved.');
@@ -801,21 +805,7 @@ export class ActivationService {
     if (!cfg.secret_enc) throw problems.badRequest('The payment secret was revoked or never entered. Rotate in a new secret in Settings first.');
     const provider = jsonStr(cfg.provider) as PaymentProvider;
     const environment = jsonStr(cfg.environment) as PaymentEnvironment;
-    const c = await this.paymentCandidate({
-      provider, environment,
-      base_url: typeof cfg.base_url === 'string' ? cfg.base_url : undefined,
-      client_id: jsonStr(cfg.client_id), currency: jsonStr(cfg.currency, 'USD'),
-      test_path: jsonStr(cfg.test_path, '/health'),
-      checkout_path: jsonStr(cfg.checkout_path, '/checkout'),
-      status_path: jsonStr(cfg.status_path, '/status'),
-      refund_path: jsonStr(cfg.refund_path, '/refund'), cancel_path: jsonStr(cfg.cancel_path, '/cancel'),
-      settlement_timeout_minutes: Number(cfg.settlement_timeout_minutes ?? 1440),
-      min_amount_minor: Number(cfg.min_amount_minor ?? 0),
-      max_amount_minor: Number(cfg.max_amount_minor ?? 0),
-      allowed_currencies: (cfg.allowed_currencies as string[] | undefined) ?? [],
-      allowed_countries: (cfg.allowed_countries as string[] | undefined) ?? [],
-      three_d_secure: (jsonStr(cfg.three_d_secure, 'when_supported')) as 'off' | 'when_supported' | 'required',
-    });
+    const c = await this.candidateFromSlot(cfg, provider, environment);
     const hostProblem = paymentHostProblem(c.provider, c.base_url);
     if (hostProblem) throw problems.badRequest(hostProblem);
     const envProblem = paymentEnvironmentProblem(c.provider, c.environment, c.base_url, c.secret);
@@ -826,6 +816,25 @@ export class ActivationService {
   }
   /** The slot an invoice checkout was created on, so settlement, refund and cancel
    * always talk to the same gateway and environment that took the money. */
+  /** The invoice a webhook names, refused when it was checked out on another gateway. */
+  private async webhookInvoice(invoiceId: string, ref: string, provider: string, environment: string): Promise<Json> {
+    let inv: Json | null = null;
+    if (invoiceId) inv = await this.door.doorJ<Json | null>(
+      Prisma.sql`SELECT payment_invoice_json(${invoiceId}::uuid) AS j`).catch(() => null);
+    if (!inv && ref) inv = await this.door.doorJ<Json | null>(
+      Prisma.sql`SELECT payment_invoice_by_ref_json(${ref}::text) AS j`);
+    if (!inv) throw problems.notFound('The webhook names no known invoice checkout.');
+    const invSlot = this.invoiceSelector(jsonObj(inv.data));
+    if ((invSlot.provider && invSlot.provider !== provider)
+        || (invSlot.environment && invSlot.environment !== environment)) {
+      await this.paymentAlert(String(inv.id), 'payment_settlement_exception',
+        'Payment settlement mismatch',
+        `A ${provider} (${environment}) webhook named an invoice checked out on `
+        + `${invSlot.provider} (${invSlot.environment ?? 'production'}); nothing was settled.`);
+      throw problems.badRequest('The webhook gateway does not match the invoice checkout gateway.');
+    }
+    return inv;
+  }
   private invoiceSelector(data: Json): { provider?: string; environment?: string } {
     const provider = jsonStr(data.gateway_provider);
     return provider
@@ -1092,21 +1101,7 @@ export class ActivationService {
       const unit = jsonArr(obj.purchase_units)[0];
       const invoiceId = String(unit?.custom_id ?? obj.custom_id ?? event.invoice_id ?? '');
       const ref = String(jsonObj(jsonObj(obj.supplementary_data).related_ids).order_id ?? obj.id ?? '');
-      let inv: Json | null = null;
-      if (invoiceId) inv = await this.door.doorJ<Json | null>(
-        Prisma.sql`SELECT payment_invoice_json(${invoiceId}::uuid) AS j`).catch(() => null);
-      if (!inv && ref) inv = await this.door.doorJ<Json | null>(
-        Prisma.sql`SELECT payment_invoice_by_ref_json(${ref}::text) AS j`);
-      if (!inv) throw problems.notFound('The webhook names no known invoice checkout.');
-      const invSlot = this.invoiceSelector(jsonObj(inv.data));
-      if ((invSlot.provider && invSlot.provider !== provider)
-        || (invSlot.environment && invSlot.environment !== environment)) {
-        await this.paymentAlert(String(inv.id), 'payment_settlement_exception',
-        'Payment settlement mismatch',
-          `A ${provider} (${environment}) webhook named an invoice checked out on `
-          + `${invSlot.provider} (${invSlot.environment ?? 'production'}); nothing was settled.`);
-        throw problems.badRequest('The webhook gateway does not match the invoice checkout gateway.');
-      }
+      const inv = await this.webhookInvoice(invoiceId, ref, provider, environment);
       const applied = await this.querySettlement(String(inv.id));
       return { received: true, ...applied };
     }
@@ -1124,21 +1119,7 @@ export class ActivationService {
     const obj = jsonObj(jsonObj(event.data).object ?? event.resource ?? event);
     const ref = String(obj.id ?? event.gateway_ref ?? '');
     const invoiceId = String(jsonObj(obj.metadata).invoice_id ?? obj.custom_id ?? event.invoice_id ?? '');
-    let inv: Json | null = null;
-    if (invoiceId) inv = await this.door.doorJ<Json | null>(
-      Prisma.sql`SELECT payment_invoice_json(${invoiceId}::uuid) AS j`).catch(() => null);
-    if (!inv && ref) inv = await this.door.doorJ<Json | null>(
-      Prisma.sql`SELECT payment_invoice_by_ref_json(${ref}::text) AS j`);
-    if (!inv) throw problems.notFound('The webhook names no known invoice checkout.');
-    const invSlot = this.invoiceSelector(jsonObj(inv.data));
-    if ((invSlot.provider && invSlot.provider !== provider)
-        || (invSlot.environment && invSlot.environment !== environment)) {
-      await this.paymentAlert(String(inv.id), 'payment_settlement_exception',
-        'Payment settlement mismatch',
-        `A ${provider} (${environment}) webhook named an invoice checked out on `
-        + `${invSlot.provider} (${invSlot.environment ?? 'production'}); nothing was settled.`);
-      throw problems.badRequest('The webhook gateway does not match the invoice checkout gateway.');
-    }
+    const inv = await this.webhookInvoice(invoiceId, ref, provider, environment);
     const unit = jsonArr(obj.purchase_units)[0];
     const objAmount = jsonObj(obj.amount);
     const unitAmount = jsonObj(unit?.amount);

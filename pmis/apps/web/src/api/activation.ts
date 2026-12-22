@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
 /** Activation settings: payment gateway, signed-license vendor key, added languages. */
-export type PaymentGatewaySettings = {
+type PaymentGatewaySettings = {
   enabled: boolean; provider: 'stripe' | 'paypal' | 'generic';
   environment: 'test' | 'production'; base_url: string; client_id: string;
   has_secret: boolean; currency: string; test_path: string; checkout_path: string;
