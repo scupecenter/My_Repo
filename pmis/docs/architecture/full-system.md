@@ -105,7 +105,7 @@ flowchart TB
 | Connect, notifications, AI, settings | Connect: Slack | open | #3883 |
 | Connect, notifications, AI, settings | Connect: Zoom | merged | #4052 |
 | Connect, notifications, AI, settings | Connect: Calendar sync | open | #3884 |
-| Connect, notifications, AI, settings | Connect: SharePoint and OneDrive | open | #4053 |
+| Connect, notifications, AI, settings | Connect: SharePoint and OneDrive | open | #4302 |
 | Connect, notifications, AI, settings | Jira sync and template import | open | #3908 |
 | Connect, notifications, AI, settings | ERP template packs | open | #3790 |
 | Connect, notifications, AI, settings | MS Project and P6 sync | open | #3886 |
@@ -133,7 +133,7 @@ flowchart TB
 | Platform and data | Performance budget, no fixed system limit, settings-raisable caps | open | #1488 |
 | Platform and data | External monitoring heartbeat from settings | open | #2734 |
 | Platform and data | Identity RLS without permissive read policies | open | #2948 |
-| Platform and data | Offline install package, explicit-failure rollback | open | #4030 |
+| Platform and data | Offline install package, explicit-failure rollback | merged | #4030 |
 | Platform and data | Backup on by default, restore drill, time consistency | open | #841 |
 | Platform and data | Exact-head merge gates, generated hot files, migration reservation | merged | #3980 |
 | Platform and data | Behaviour tests, coverage, dead-code and giant-file gates | open | #3744 |
