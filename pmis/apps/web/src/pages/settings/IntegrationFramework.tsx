@@ -17,6 +17,9 @@ interface Connection {
   key: string; provider: string; display_name: string; enabled: boolean; auth_type: string;
   config: Record<string, unknown>; has_secret: boolean; secret_key_id: string | null;
   oauth_connected: boolean; oauth_expires_at: string | null;
+  oauth_refresh_status?: string | null; oauth_refresh_expires_at?: string | null;
+  oauth_refresh_failed_at?: string | null; oauth_refresh_error?: string | null;
+  circuit?: { state: string; consecutive_failures: number; last_error: string | null } | null;
   last_test_status: string | null; last_test_at: string | null; last_test_detail: string | null;
 }
 
@@ -128,6 +131,7 @@ export function IntegrationFramework() {
   const [form, setForm] = useState({
     key: '', provider: '', display_name: '', auth_type: 'api_key', base_url: '', test_path: '/', auth_header: '',
     client_id: '', authorize_url: '', token_url: '', redirect_uri: '', scopes: '', secret: '', enabled: false, reason: '', field_map: '', preview_rows: '',
+    circuit_threshold: '5', circuit_open_seconds: '60', circuit_half_open_probes: '1', circuit_success_threshold: '1',
   });
   const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
   const invalidate = () => qc.invalidateQueries({ queryKey: ['integration-connections'] });
@@ -145,6 +149,14 @@ export function IntegrationFramework() {
         ...(form.token_url ? { token_url: form.token_url } : {}),
         ...(form.redirect_uri ? { redirect_uri: form.redirect_uri } : {}),
         ...(form.scopes.trim() ? { scopes: form.scopes.trim().split(/\s+/) } : {}),
+        circuit_breaker: {
+          enabled: true,
+          failure_threshold: Number(form.circuit_threshold) || 5,
+          open_seconds: Number(form.circuit_open_seconds) || 60,
+          half_open_probes: Number(form.circuit_half_open_probes) || 1,
+          success_threshold: Number(form.circuit_success_threshold) || 1,
+          alert: true,
+        },
       },
       ...(form.secret ? { secret: form.secret } : {}),
       reason: form.reason,
@@ -190,6 +202,18 @@ export function IntegrationFramework() {
             <span className="text-mute">{c.provider} · {c.auth_type} · {c.enabled ? t('intfw.on') : t('intfw.off')}</span>
             {c.has_secret && <span className="text-mute">{t('intfw.has_secret')}{c.secret_key_id ? ` (${c.secret_key_id})` : ''}</span>}
             {c.oauth_connected && <span className="text-mute">{t('intfw.oauth')}</span>}
+            {c.oauth_refresh_status && c.oauth_refresh_status !== 'unknown' && (
+              <span className={c.oauth_refresh_status === 'ok' ? 'text-mute' : 'text-danger'} data-testid={`intfw-refresh-${c.key}`}>
+                {t('intfw.refresh_status')}: {c.oauth_refresh_status}
+                {c.oauth_refresh_expires_at ? ` · ${c.oauth_refresh_expires_at}` : ''}
+                {c.oauth_refresh_error ? ` · ${c.oauth_refresh_error}` : ''}
+              </span>
+            )}
+            {c.circuit && (
+              <span className={c.circuit.state === 'open' ? 'text-danger' : 'text-mute'} data-testid={`intfw-circuit-${c.key}`}>
+                {t('intfw.circuit_state')}: {c.circuit.state} ({c.circuit.consecutive_failures})
+              </span>
+            )}
             {c.last_test_status && <span className="text-mute">{t('intfw.last_test')}: {c.last_test_status}</span>}
             {fieldMapText(c) && <span className="text-mute" data-testid={`intfw-field-map-${c.key}`}>{t('intfw.field_map')}: {fieldMapText(c).split('\n').join(' · ')}</span>}
             <span className="ms-auto flex gap-2">
@@ -231,6 +255,10 @@ export function IntegrationFramework() {
           <textarea className="input w-full" rows={3} data-testid="intfw-preview-rows" placeholder={t('intfw.preview_rows_hint')}
             value={form.preview_rows} onChange={(e) => set('preview_rows', e.target.value)} />
         </label>
+        {field(t('intfw.circuit_threshold'), 'circuit_threshold', 'number')}
+        {field(t('intfw.circuit_open_seconds'), 'circuit_open_seconds', 'number')}
+        {field(t('intfw.circuit_half_open_probes'), 'circuit_half_open_probes', 'number')}
+        {field(t('intfw.circuit_success_threshold'), 'circuit_success_threshold', 'number')}
         {field(t('intfw.secret'), 'secret', 'password')}{field(t('intfw.reason'), 'reason')}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} />

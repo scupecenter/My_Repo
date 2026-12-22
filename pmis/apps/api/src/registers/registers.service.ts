@@ -22,6 +22,7 @@ import { resolveMentions } from '../db/mentions';
 import { commentRowById, commentSchema, commentPostSql, listCommentRows } from '../comments/comment-engine';
 import { evidenceDot } from '../site-master/evidence-dot';
 import { normaliseNumber } from './duplicate-numbers';
+import { REGISTER_PERSPECTIVE_DOMAINS, classifyAllRegisters, dashboardReportScope, perspectiveOf, registerPerspectives, type Perspective } from './register-perspectives.rules';
 import { withSlaDueDate, workOrderAiDraft, workOrderErrors, workOrderSettings, workOrderSummary, type WorkOrderSettings } from './work-orders.rules';
 import { blockingNcrs, capaClosureErrorsFor, capaDueDate, failureEventKey, qualityCapaSettings, reinspectionGate, severityOpensNcr, type QualityCapaSettings } from './quality-capa.rules';
 import {
@@ -330,6 +331,89 @@ export class RegistersService {
     return { items: rows };
   }
 
+  /**
+   * PMO register unification, procurement group: procurement, warehouse,
+   * contracts, companies, contractors, tenders and tools as one register
+   * seen from two perspectives (PMO portfolio rollup, read only; PMIS
+   * project/site records through the existing doors). Read only, no new
+   * register or permission: a domain appears only when the caller already
+   * holds `view` on its module. The response also classifies every active
+   * register exactly once from its single definition and names the shared
+   * dashboard/report scope; classification is descriptive only and creates
+   * no collective ownership, second register or second source, and a
+   * register is named only when its module may be viewed. Enforcement lives
+   * in PmoReadOnlyGuard (writes) and in the PMO read scope below
+   * (authorized projects only).
+   */
+  async perspectives(auth: AuthContext): Promise<{ items: unknown[]; classification: unknown[]; dashboard_report_scope: unknown[] }> {
+    const granted = new Set<string>();
+    const check = async (moduleKey: string) => {
+      if (!granted.has(moduleKey) && await this.access.hasGrant(auth, moduleKey, 'view')) granted.add(moduleKey);
+      return granted.has(moduleKey);
+    };
+    for (const d of REGISTER_PERSPECTIVE_DOMAINS) await check(d.module_key);
+    // Classify EVERY active register from its one definition (no second register,
+    // no per-project copy); a register is named only when its module may be viewed.
+    const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string; site_scoped: boolean; name_en: string | null; name_ar: string | null; rules: { owner_unit?: string } | null }[]>(Prisma.sql`
+      SELECT register_key, module_key, site_scoped, name_en, name_ar, rules FROM register_definitions
+      WHERE is_active AND enabled ORDER BY sort_order`);
+    const classification = [];
+    for (const c of classifyAllRegisters(defs)) {
+      if (await check(c.module_key)) classification.push(c);
+    }
+    return {
+      items: registerPerspectives(granted),
+      classification,
+      dashboard_report_scope: [dashboardReportScope('pmo'), dashboardReportScope('pmis')],
+    };
+  }
+
+  /** The perspective of a read on a classified register; an unknown value is refused, never ignored. */
+  private perspectiveParam(_key: string, value: unknown): Perspective | null {
+    const p = perspectiveOf(value);
+    if (p === 'invalid') throw problems.validation([{ path: '/perspective', code: 'invalid', message: 'perspective is pmo or pmis.' }]);
+    return p; // every register is classified: both perspectives read the one source, project-scoped
+  }
+
+  /**
+   * Perspective read scope: a site-scoped record reaches either perspective
+   * only when its site belongs to a project the caller is a member of
+   * (project_members); a System Admin reads the whole portfolio. Global
+   * master records belong to no project and stay visible by module grant.
+   * Applied to list, counts, search and direct-id reads alike, so an
+   * unauthorized project's record does not leak by any of those paths.
+   */
+  private pmoProjectScope(auth: AuthContext, alias = 'r'): Prisma.Sql {
+    if (auth.state.isAdmin) return Prisma.sql`true`;
+    const a = Prisma.raw(alias);
+    return Prisma.sql`(${a}.is_global OR EXISTS (
+      SELECT 1 FROM sites ps JOIN project_members pm ON pm.project_id = ps.project_id AND pm.user_id = ${auth.user.id}::uuid
+      WHERE ps.id = ${a}.site_id))`;
+  }
+
+  /** The one-project filter of the PMIS perspective (?project_id=): validated, never ignored. */
+  private projectParam(value: unknown): string | null {
+    const v = oneParam({ project_id: value } as Record<string, unknown>, 'project_id');
+    if (v === undefined) return null;
+    if (!uuidSchema.safeParse(v).success) throw problems.validation([{ path: '/project_id', code: 'invalid', message: 'project_id is a uuid.' }]);
+    return v;
+  }
+
+  /**
+   * One project only: a site-scoped record reaches the inside-project register
+   * only when its site belongs to that project, so another project's record is
+   * absent from the list, the counts, the search and the direct link alike.
+   * Global master records belong to no project and stay visible by module
+   * grant, exactly as in the PMO perspective. Combined with the perspective
+   * membership scope above, naming a project the caller is not a member of
+   * returns no site-scoped record at all (no leak, no revealing error).
+   */
+  private oneProjectScope(projectId: string, alias = 'r'): Prisma.Sql {
+    const a = Prisma.raw(alias);
+    return Prisma.sql`(${a}.is_global OR EXISTS (
+      SELECT 1 FROM sites ps WHERE ps.id = ${a}.site_id AND ps.project_id = ${projectId}::uuid))`;
+  }
+
   async list(auth: AuthContext): Promise<{ items: unknown[] }> {
     const defs = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
       SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
@@ -536,14 +620,17 @@ export class RegistersService {
    * not view alone -- decides: a person who may view project B but edit only project A
    * gets 404 on a B write, never a 403 that reveals the record. Region visibility stays
    * the view rule; the database doors still decide holder, state and version again.
+   * A perspective read (PMO/PMIS, procurement group) adds its project-membership /
+   * one-project scope on top of both doors; writes never carry a perspective.
    */
-  private async rowFor(auth: AuthContext, key: string, id: string, action: DbAction = 'view'): Promise<{ row: RecordRow; def: DefRow }> {
+  private async rowFor(auth: AuthContext, key: string, id: string, action: DbAction = 'view', perspective?: Perspective | null, projectId?: string | null): Promise<{ row: RecordRow; def: DefRow }> {
     const def = await this.definition(key);
     const regs = await this.access.requireRegions(def.module_key, 'view');
     const projs = await this.access.projects(def.module_key, 'view');
     const writeProjs = action === 'view' ? projs : await this.access.projects(def.module_key, action);
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    const rows = await this.db.tx.$queryRaw<RecordRow[]>(this.baseSelect(auth, Prisma.sql`r.id = ${id}::uuid AND r.register_key = ${key} AND ${this.visibility(regs, projs)} AND ${this.visibility(null, writeProjs)}`));
+    const scope = Prisma.sql`${perspective ? Prisma.sql` AND ${this.pmoProjectScope(auth)}` : Prisma.empty}${projectId ? Prisma.sql` AND ${this.oneProjectScope(projectId)}` : Prisma.empty}`;
+    const rows = await this.db.tx.$queryRaw<RecordRow[]>(this.baseSelect(auth, Prisma.sql`r.id = ${id}::uuid AND r.register_key = ${key} AND ${this.visibility(regs, projs)} AND ${this.visibility(null, writeProjs)}${scope}`));
     const row = rows[0];
     if (!row) throw problems.notFound('The record does not exist or is not visible to you.');
     return { row, def };
@@ -555,7 +642,11 @@ export class RegistersService {
     const projs = await this.access.projects(def.module_key, 'view');
     const limit = parseLimit(oneParam(q, 'limit'));
     const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
+    const perspective = this.perspectiveParam(key, oneParam(q, 'perspective'));
+    const projectId = this.projectParam(oneParam(q, 'project_id'));
     const conds: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs, projs)];
+    if (perspective) conds.push(this.pmoProjectScope(auth));
+    if (projectId) conds.push(this.oneProjectScope(projectId));
     const site = oneParam(q, 'site_id');
     if (site !== undefined) {
       if (!uuidSchema.safeParse(site).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
@@ -589,6 +680,8 @@ export class RegistersService {
     else if (search.kind === 'list') conds.push(Prisma.sql`(upper(s.site_code) = ANY(${search.codes}::text[]) OR upper(s.owner_site_id) = ANY(${search.codes}::text[]))`);
     // the screen: the latest version of each record of the register the caller may see (W8 item 6: the total counts these)
     const scope: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs, projs)];
+    if (perspective) scope.push(this.pmoProjectScope(auth));
+    if (projectId) scope.push(this.oneProjectScope(projectId));
     if (oneParam(q, 'all_versions') !== 'true' && entity === undefined) {
       const latest = Prisma.sql`NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`;
       conds.push(latest);
@@ -606,10 +699,11 @@ export class RegistersService {
     const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
     // found / not found: sites in the register's regions AND in the caller's Sites view regions (never a region where the caller cannot see sites)
     // Found/not-found answers under the register's project scope too (12312): a pasted
-    // site of an excluded project is "not found" here, never confirmed to exist.
+    // site of an excluded project is "not found" here, never confirmed to exist. A
+    // perspective / one-project read answers no pasted search at all (procurement group).
     const pastedScope = projs === null ? siteScope(regs, await this.access.regions('sites', 'view'))
       : Prisma.sql`${siteScope(regs, await this.access.regions('sites', 'view'))} AND (s.project_id IS NULL OR s.project_id = ANY(${projs}::uuid[]))`;
-    const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, pastedScope) : undefined;
+    const pasted = search.kind === 'list' && perspective === null && projectId === null ? await pastedSearchResult(this.db.tx, search, pastedScope) : undefined;
     if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
     // D62: choose the page first (ids only, same filter, same sort), then compute the per-row workflow functions for those rows alone (the same pattern as GET /users, #408)
     const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
@@ -620,28 +714,32 @@ export class RegistersService {
       : [];
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    return { items: await this.dtos(auth, page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
+    return { items: await this.dtos(auth, page, perspective), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
   }
 
-  async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo): Promise<Record<string, unknown>> {
-    const { row } = await this.rowFor(auth, key, id);
-    const [dto] = await this.dtos(auth, [row]);
+  async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo, perspectiveValue?: unknown, projectValue?: unknown): Promise<Record<string, unknown>> {
+    const perspective = this.perspectiveParam(key, perspectiveValue);
+    const { row } = await this.rowFor(auth, key, id, 'view', perspective, this.projectParam(projectValue));
+    const [dto] = await this.dtos(auth, [row], perspective);
     if (!dto) throw problems.notFound();
     if (info) dto.last_transition = info;
     return dto;
   }
 
-  async versions(auth: AuthContext, key: string, id: string): Promise<{ items: unknown[] }> {
-    const { row, def } = await this.rowFor(auth, key, id);
+  async versions(auth: AuthContext, key: string, id: string, perspectiveValue?: unknown, projectValue?: unknown): Promise<{ items: unknown[] }> {
+    const perspective = this.perspectiveParam(key, perspectiveValue);
+    const projectId = this.projectParam(projectValue);
+    const { row, def } = await this.rowFor(auth, key, id, 'view', perspective, projectId);
     const regs = await this.access.requireRegions(def.module_key, 'view');
     const projs = await this.access.projects(def.module_key, 'view');
+    const scope = Prisma.sql`${perspective ? Prisma.sql` AND ${this.pmoProjectScope(auth)}` : Prisma.empty}${projectId ? Prisma.sql` AND ${this.oneProjectScope(projectId)}` : Prisma.empty}`;
     const rows = await this.db.tx.$queryRaw<RecordRow[]>(
-      this.baseSelect(auth, Prisma.sql`r.entity_id = ${row.entity_id}::uuid AND ${this.visibility(regs, projs)}`, Prisma.sql`ORDER BY r.version_no DESC`));
-    return { items: await this.dtos(auth, rows) };
+      this.baseSelect(auth, Prisma.sql`r.entity_id = ${row.entity_id}::uuid AND ${this.visibility(regs, projs)}${scope}`, Prisma.sql`ORDER BY r.version_no DESC`));
+    return { items: await this.dtos(auth, rows, perspective) };
   }
 
   async history(auth: AuthContext, key: string, id: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
-    const { row } = await this.rowFor(auth, key, id);
+    const { row } = await this.rowFor(auth, key, id, 'view', this.perspectiveParam(key, oneParam(q, 'perspective')), this.projectParam(oneParam(q, 'project_id')));
     const { limit, after } = historyPageQuery(q);
     const rows = await this.db.tx.$queryRaw<
       { id: string; level: number; action: string; acted_by: string | null; note: string | null; before_state: string | null; after_state: string | null; self_approval: boolean; stepup_verified: boolean; batch_row_id: string | null; previous_path: boolean; created_at: Date; ts: string }[]
@@ -655,7 +753,7 @@ export class RegistersService {
   }
 
   // ------------------------------------------------------------------ DTOs
-  private async dtos(auth: AuthContext, rows: RecordRow[]): Promise<Record<string, unknown>[]> {
+  private async dtos(auth: AuthContext, rows: RecordRow[], perspective: Perspective | null = null): Promise<Record<string, unknown>[]> {
     if (rows.length === 0) return [];
     const cells = [...new Set(rows.map((r) => r.cell_id).filter((x): x is string => !!x))];
     const userIds = [...new Set(rows.flatMap((r) => [r.pinned, r.created_by, r.approved_by, r.triage_by]).filter((x): x is string => !!x))];
@@ -856,10 +954,12 @@ export class RegistersService {
         && !['closed', 'verified'].includes(String(r.data?.ncr_status ?? '').trim().toLowerCase()) && (await can(module, 'approve', r.region_id))) actions.push('close_capa');
       // 0103 (0.15.22): a locked record is read-only for everyone but a System Admin (the database decides again)
       dto.locked = r.locked === true;
-      dto.allowed_actions = dto.locked && !auth.state.isAdmin ? actions.filter((a) => !['edit', 'submit', 'void', 'new_version'].includes(a)) : actions;
+      // PMO perspective: read only on the server (PmoReadOnlyGuard) and no write action is offered here either
+      dto.allowed_actions = perspective === 'pmo' ? [] : dto.locked && !auth.state.isAdmin ? actions.filter((a) => !['edit', 'submit', 'void', 'new_version'].includes(a)) : actions;
+      if (perspective === 'pmo') { dto.perspective = 'pmo'; dto.writes = false; }
       out.push(dto);
     }
-    await this.attachRefs(out);
+    await this.attachRefs(out, perspective !== null);
     return out;
   }
 
@@ -911,8 +1011,16 @@ export class RegistersService {
     return m;
   }
 
-  /** GET /registers/{key}/duplicate-check?field=&value=&entity_id= : while typing, how many other records already hold this number (B2, warn only). */
-  async duplicateCheck(_auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ field: string; count: number; sites: string[] }> {
+  /**
+   * GET /registers/{key}/duplicate-check?field=&value=&entity_id= : while typing, how many other records already hold this number (B2, warn only).
+   * Architecture item 14: the count and the site codes follow the same
+   * perspective / one-project scope as the list, counts, search and direct
+   * read of the one register — a duplicate hint must never reveal another
+   * project's record or site to a perspective reader.
+   */
+  async duplicateCheck(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ field: string; count: number; sites: string[] }> {
+    const perspective = this.perspectiveParam(key, oneParam(q, 'perspective'));
+    const projectId = this.projectParam(oneParam(q, 'project_id'));
     const fields = (await this.warnedFields([key])).get(key);
     const field = oneParam(q, 'field');
     if (!fields || !field || !fields.includes(field)) throw problems.validation([{ path: '/field', code: 'invalid', message: 'This register and field are not checked for duplicate numbers.' }]);
@@ -929,6 +1037,8 @@ export class RegistersService {
       WHERE x.register_key = ${key} AND x.is_current AND x.state <> 'voided' AND lower(btrim(x.data ->> ${field})) = ${value}
         AND (${entity ?? null}::uuid IS NULL OR x.entity_id <> ${entity ?? null}::uuid) AND app_region_read(x.is_global, x.region_id)
         AND ${this.projectReach('x', projs)}
+        ${perspective ? Prisma.sql`AND ${this.pmoProjectScope(auth, 'x')}` : Prisma.empty}
+        ${projectId ? Prisma.sql`AND ${this.oneProjectScope(projectId, 'x')}` : Prisma.empty}
       ORDER BY x.entity_id LIMIT 50`);
     return { field, count: rows.length, sites: [...new Set(rows.map((r) => r.site_code).filter((c): c is string => !!c))].slice(0, 5) };
   }
@@ -937,7 +1047,7 @@ export class RegistersService {
    * 0057: the display data of the ids a record holds (people, sites, Warehouse items, files, tasks) and the `list_other` warning of a value that is not in its
    * list (accepted while the list allows another value, Q104).
    */
-  private async attachRefs(out: Record<string, unknown>[]): Promise<void> {
+  private async attachRefs(out: Record<string, unknown>[], perspectiveScoped = false): Promise<void> {
     const meta = new Map<string, { rows: FieldRow[]; cats: Map<string, CatalogueInfo> }>();
     for (const d of out) if (!meta.has(d.register_key as string)) meta.set(d.register_key as string, await this.fieldRows(d.register_key as string));
     const ids = { users: new Set<string>(), sites: new Set<string>(), items: new Set<string>(), files: new Set<string>(), tasks: new Set<string>(), issues: new Set<string>(), risks: new Set<string>() };
@@ -973,7 +1083,8 @@ export class RegistersService {
       }
       d.warnings = warnings;
     }
-    await this.attachDuplicateWarnings(out);
+    // a perspective read is project-scoped: the region-scoped duplicate count would hint at another project's record
+    if (!perspectiveScoped) await this.attachDuplicateWarnings(out);
     // Linked issue/risk titles pass their own register project door (12312), not region alone.
     const issueProjs = ids.issues.size ? await this.access.projects('issues', 'view') : null;
     const riskProjs = ids.risks.size ? await this.access.projects('risks', 'view') : null;
@@ -1474,9 +1585,11 @@ export class RegistersService {
   }
 
   // ------------------------------------------------------------------ Q111: the explicit conversion of the old free text of a meeting
-  async legacyProposal(auth: AuthContext, key: string, id: string): Promise<Record<string, unknown>> {
+  async legacyProposal(auth: AuthContext, key: string, id: string, perspectiveValue?: unknown, projectValue?: unknown): Promise<Record<string, unknown>> {
     if (key !== 'meetings') throw problems.notFound('Only a meeting has old text to convert.');
-    const { row } = await this.rowFor(auth, key, id);
+    // Item 14: a perspective / one-project read of the proposal answers 404
+    // for another project's meeting, exactly like the record read itself.
+    const { row } = await this.rowFor(auth, key, id, 'view', this.perspectiveParam(key, perspectiveValue), this.projectParam(projectValue));
     const d = row.data as Record<string, unknown>;
     const str = (k: string) => (typeof d[k] === 'string' ? (d[k] as string) : null);
     const done = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
@@ -1525,7 +1638,7 @@ export class RegistersService {
 
   // ------------------------------------------------------------------ comments (X3)
   async comments(auth: AuthContext, key: string, id: string, q: Record<string, unknown>) {
-    const { row, def } = await this.rowFor(auth, key, id);
+    const { row, def } = await this.rowFor(auth, key, id, 'view', this.perspectiveParam(key, oneParam(q, 'perspective')), this.projectParam(oneParam(q, 'project_id')));
     const regs = await this.access.requireRegions(def.module_key, 'view');
     const { page, limit, next_cursor } = await listCommentRows(this.db.tx, { kind: 'register_record', id: row.id, key }, q, regs);
     return { items: await this.workflow.commentDtos(page, auth.user.id), page: { limit, next_cursor } };
