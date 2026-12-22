@@ -5,7 +5,6 @@ import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
 import { DbService } from './db.service';
 import type { Tx } from './tx';
-import { assertAskProjectMember, type AskProjectScopedRecord } from '../ask/ask-contract';
 
 /**
  * The one SQL door: a definer-function call inside a savepoint, so a database
@@ -155,14 +154,18 @@ export interface AskProjectQueryTx {
 export async function assertAskProjectScope(tx: AskProjectQueryTx, projectId: string): Promise<void> {
   const q = askProjectMemberQuery(projectId);
   const rows = await tx.$queryRawUnsafe<{ ok: boolean }[]>(q.text, ...q.values);
-  assertAskProjectMember(rows[0]?.ok === true);
+  if (rows[0]?.ok !== true) {
+    throw new ProblemException(403, 'action_forbidden', {
+      detail: 'Ask project scope needs membership in that project.',
+    });
+  }
 }
 
 /** PMO39: the `source:id` keys of these records that belong to the project. */
 export async function askProjectRecordKeys(
   tx: AskProjectQueryTx,
   projectId: string,
-  records: readonly AskProjectScopedRecord[],
+  records: readonly { kind: string; id: string }[],
 ): Promise<Set<string>> {
   if (!records.length) return new Set();
   const q = askProjectScopeQuery(projectId, records.map((r) => r.id));
