@@ -106,8 +106,8 @@ describe('PMO unification committees and decisions (12623)', () => {
       [plcLink.steering_submission_id])).kind).toBe('gate_pmbok');
 
     const register = (await one(
-      `INSERT INTO pmo_decision_register (kind, subject_key, decided_by, outcome, rationale)
-       VALUES ('investment', $1, $2, 'approved_with_conditions', 'Investment approved with permit condition')
+      `INSERT INTO pmo_decision_register (kind, subject_key, decided_by, outcome, rationale, conditions)
+       VALUES ('investment', $1, $2, 'approved_with_conditions', 'Investment approved with permit condition', 'Permit condition stated')
        RETURNING id`, [`invest-${TAG}`, chair])).id;
     const registerLink = await one(
       `SELECT steering_decision_id FROM pmo_decision_register WHERE id = $1`, [register]);
@@ -201,6 +201,7 @@ describe('PMO unification committees and decisions (12623)', () => {
         .steering_decision_id).toBeNull();
       await db.query(
         `UPDATE settings SET value = value || '{"enabled":true}'::jsonb WHERE key = 'steering.unification'`);
+      await db.query('BEGIN');
       await beginAs(db, admin);
       const status = (await one(`SELECT steering_unification_backfill('wave 5a test backfill') AS s`)).s;
       expect(status.sources.pmo_decision_register.linked)
@@ -213,7 +214,9 @@ describe('PMO unification committees and decisions (12623)', () => {
       expect((await one(
         `SELECT count(*)::int AS n FROM steering_decisions
           WHERE origin_source = 'pmo_decision_register' AND origin_ref = $1`, [register])).n).toBe(1);
+      await db.query('COMMIT');
     } finally {
+      await db.query('ROLLBACK').catch(() => undefined);
       await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'steering.unification'`,
         [JSON.stringify(prev)]);
     }
@@ -230,6 +233,7 @@ describe('PMO unification committees and decisions (12623)', () => {
       `INSERT INTO steering_committee_members (committee_id, user_id, role) VALUES
        ($1, $2, 'chair'), ($1, $3, 'pmo_secretary')`, [committee, chair, pmo]);
 
+    await db.query('BEGIN');
     await beginAs(db, presenter);
     const proposal = (await one(
       `SELECT steering_route_proposal($1::jsonb, 'wave 5a chain proposal') AS j`,
@@ -243,18 +247,23 @@ describe('PMO unification committees and decisions (12623)', () => {
     expect(proposal.stage).toBe('pmo_review');
     expect(proposal.plc_decision_id).toBeTruthy();
     const sid = proposal.submission_id as string;
+    await db.query('COMMIT');
 
     // No decision before the chain reaches the committee, even for the chair.
+    await db.query('BEGIN');
     await beginAs(db, chair);
     await expect(db.query(
       `SELECT steering_route_decision($1::jsonb, 'wave 5a early decision')`,
       [JSON.stringify({ submission_id: sid, outcome: 'approved', rationale: 'Too early' })]))
       .rejects.toThrow(/decision only at committee/);
+    await db.query('ROLLBACK');
 
     // PMO review passes the complete file up to the committee.
+    await db.query('BEGIN');
     await beginAs(db, pmo);
     await one(`SELECT steering_review($1, $2::jsonb, 'wave 5a pmo pass') AS j`,
       [sid, JSON.stringify({ outcome: 'pass' })]);
+    await db.query('COMMIT');
     expect((await one(`SELECT stage FROM steering_submissions WHERE id = $1`, [sid])).stage)
       .toBe('committee');
 
@@ -268,6 +277,7 @@ describe('PMO unification committees and decisions (12623)', () => {
 
     // The chair records the decision; it descends to the presenter with an
     // acknowledgement deadline and closes the plc proposal with one trace.
+    await db.query('BEGIN');
     await beginAs(db, chair);
     const decision = (await one(
       `SELECT steering_route_decision($1::jsonb, 'wave 5a committee decision') AS j`,
@@ -288,6 +298,7 @@ describe('PMO unification committees and decisions (12623)', () => {
       `SELECT count(*)::int AS n FROM audit_log
         WHERE entity_id IN ($1, $2) AND action IN ('steering_route_proposal','steering_route_decision')`,
       [sid, decision.decision_id])).n).toBe(2);
+    await db.query('COMMIT');
   });
 
   it('propagates updates both directions and cross-fills the PMO register', async () => {
