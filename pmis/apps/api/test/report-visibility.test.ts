@@ -115,7 +115,7 @@ describe('report visibility (10140)', () => {
     await db.query(`SELECT report_engine_register($1::uuid, 'sites_active', 'test register')`, [viewLive]);
     await db.query(`SELECT report_engine_register($1::uuid, 'no_such_metric_xyz', 'test register')`, [viewGone]);
     await db.query('COMMIT');
-    const run = await a.api.call('post', '/reports/visibility/reconciliation/run');
+    const run = await a.api.call('post', '/reports/visibility/reconciliation/runs');
     expect(run.status).toBe(200);
     expect(run.body.status).toBe('drift');
     expect(run.body.missing_metric).toContain('no_such_metric_xyz');

@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 
-export type RoleLevel = 'executive' | 'pmo' | 'delivery';
+type RoleLevel = 'executive' | 'pmo' | 'delivery';
 
-export interface RoleDepth {
+interface RoleDepth {
   domains: string[];
   max_drill_depth: number;
   show_variances: boolean;
@@ -11,14 +11,14 @@ export interface RoleDepth {
   allow_record_drill: boolean;
 }
 
-export interface VisibilityMembership {
+interface VisibilityMembership {
   portfolio_key: string;
   project_key: string;
   role_level: RoleLevel;
   depth: RoleDepth;
 }
 
-export interface PmoTypeDepth {
+interface PmoTypeDepth {
   type: 'supportive' | 'controlling' | 'directive' | 'strategic';
   max_drill_depth: number;
   show_variances: boolean;
@@ -28,14 +28,14 @@ export interface PmoTypeDepth {
   direct_management: boolean;
 }
 
-export interface ReportVisibility {
+interface ReportVisibility {
   pmo_type: PmoTypeDepth;
   memberships: VisibilityMembership[];
   role_depth: Record<RoleLevel, RoleDepth>;
   viewer_regions: number[] | null;
 }
 
-export interface ReconciliationItem {
+interface ReconciliationItem {
   report_view_id: string;
   report_name: string;
   metric_key: string;
@@ -45,7 +45,7 @@ export interface ReconciliationItem {
   last_detail: Record<string, unknown>;
 }
 
-export interface ReconcileResult {
+interface ReconcileResult {
   status: 'ok' | 'drift' | 'deferred';
   checked_at: string;
   missing_metric: string[];
@@ -82,7 +82,7 @@ export const useReconciliation = (enabled = true) =>
 export const useRunReconciliation = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post<ReconcileResult>('/reports/visibility/reconciliation/run', {}),
+    mutationFn: () => api.post<ReconcileResult>('/reports/visibility/reconciliation/runs', {}),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-reconciliation'] }),
   });
 };

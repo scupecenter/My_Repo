@@ -2729,7 +2729,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/visibility'],
   ['get', '/reports/visibility/depth'],
   ['get', '/reports/visibility/reconciliation'],
-  ['post', '/reports/visibility/reconciliation/run'],
+  ['post', '/reports/visibility/reconciliation/runs'],
   ['post', '/reports/visibility/reconciliation/register'],
   ['put', '/reports/visibility/roles/:x'],
   ['post', '/reports/visibility/members'],

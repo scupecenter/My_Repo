@@ -8,6 +8,6 @@
 - One engine (P1-14): the Center consumes the PMO-09 metrics dictionary (#3874) and never computes a
   metric of its own (`GET /reports/visibility/metrics/:key/value` reads `pmo_metric_value`). The
   reconciliation registry maps every Center report to exactly one dictionary metric, and
-  `POST /reports/visibility/reconciliation/run` flags any drift.
+  `POST /reports/visibility/reconciliation/runs` flags any drift.
 - Load test (25 concurrent visibility reads) and security tests (executive / delivery depth) in
   `report-visibility.test.ts` (m-44).

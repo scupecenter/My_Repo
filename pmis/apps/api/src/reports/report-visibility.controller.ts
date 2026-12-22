@@ -31,7 +31,7 @@ export class ReportVisibilityController {
   }
 
   /** Runs the single-engine reconciliation (registry against the PMO-09 dictionary). */
-  @Post('reconciliation/run')
+  @Post('reconciliation/runs')
   reconcile() {
     return this.visibility.reconcile();
   }
