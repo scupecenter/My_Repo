@@ -10,11 +10,14 @@ export interface LinkType {
   to_kind: string;
   source: string;
   is_active: boolean;
+  block_self: boolean;
+  block_duplicate: boolean;
+  block_loop: boolean;
   sort_order: number;
   version: number;
   link_count: number;
 }
-type LinkTypePatch = { name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
+type LinkTypePatch = { name_en?: string; name_ar?: string | null; is_active?: boolean; block_self?: boolean; block_duplicate?: boolean; block_loop?: boolean; sort_order?: number };
 
 export const useLinkTypes = () =>
   useQuery({ queryKey: ['link-types'], staleTime: 60_000, queryFn: () => api.get<{ items: LinkType[] }>('/link-types').then((r) => r.items) });
