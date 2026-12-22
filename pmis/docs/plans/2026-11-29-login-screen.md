@@ -1,6 +1,6 @@
 # Login screen settings (N-104 to N-107, banner of N-095)
 
-Status (checked against main 2026-12-09): 9 of 9 points executed, 0 open.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 ## Done (verified 2026-12-09)
 

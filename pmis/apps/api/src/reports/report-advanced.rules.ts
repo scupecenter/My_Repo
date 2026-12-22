@@ -467,7 +467,7 @@ export function cacheKey(input: {
   const stable = (v: unknown): string => {
     if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
     if (v && typeof v === 'object') {
-      return `{${Object.keys(v as Record<string, unknown>).sort()
+      return `{${Object.keys(v as Record<string, unknown>).sort((a, b) => a.localeCompare(b))
         .map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(',')}}`;
     }
     return JSON.stringify(v) ?? 'null';

@@ -1,6 +1,6 @@
 # Screen gate (DS-8)
 
-Status (checked against main 2026-12-04): built, code found: `apps/web/e2e/visual-gate.spec.ts`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Test-only. `apps/web/e2e/visual-gate.spec.ts` walks the main screens on the demo data: Home, Dashboard, Sites list, Site Master, two Site tabs, a register, Settings and the command bar.
 

@@ -1,31 +1,338 @@
-import type { FlowSettings } from '@/api/dashboardFlow';
 import { threadCfg } from './commentThreads';
-// MSW handlers for phase 3b: work calendar, rules, freeze, DLP, idle days, notification policy, log retention,
-// staff visibility, security log, integrity, online now. Synthetic data; validation mirrors the contract.
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { isFooterContactEmail } from '@/lib/systemFooter';
-import { DEFAULT_DISPLAY_NAME, SYSTEM_IDENTIFIER } from '@/lib/engines';
-import { sblock } from './signinBlock';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLogEntry, SlaPublishPreview, SlaRuleSet, SlaTaskRule, TeamScopeMatch, TeamScopeMatchInput, TeamSpecialization, WeightSet } from '@/api/types';
+import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLogEntry, SlaTaskRule, TeamScopeMatch, TeamScopeMatchInput } from '@/api/types';
 import { tripoliToday } from '@/lib/today';
-import { weightIssues } from '@/lib/weights';
-import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, aiSemantic, aiSemanticState, aiVisual, aiVisualRows, type AiAskSessionRec, type FieldFormQcPointRec, type FieldFormRow } from './db';
-import { BRANDS, isBrand } from '@/lib/brands';
+import { sblock, accountKeyOf, capacityPlan, fieldFormRows, fieldForms, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, aiSemantic, aiSemanticState, aiVisual, aiVisualRows, type AiAskSessionRec, type FieldFormQcPointRec, type FieldFormRow } from './db';
+import { isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
-import { byId, staffRef, uid } from './ids';
+import { byId, uid } from './ids';
 import { STAFF } from './staff';
 import { SITE_COUNT, mapItem, siteIdOf, siteIndex, siteMeta } from './sites';
 import type { TableDisplaySetting } from '@/api/display';
-import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
-import { CONNECT_MOBILE_SEED, connectMobileValue, resolveConnectMobileSettings } from '@/api/connectMobile';
-import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
+import { type UiFeaturesSetting } from '@/api/uiFeatures';
+import { connectMobileValue, resolveConnectMobileSettings } from '@/api/connectMobile';
+import { CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, GATES, MILESTONES, OPEN_TASKS, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
 import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
+import {
+  settingsState,
+  B,
+  DdeState,
+  DDE,
+  TODAY,
+  C,
+  flowConfig,
+  TD,
+  UF,
+  pmoAllocSettings,
+  SM,
+  PTM,
+  CR,
+  PERF_DEFAULT,
+  ALERT_RULES,
+  AutomationFlowRow,
+  AUTOMATION_FLOWS,
+  AUTOMATION_CATALOGUE,
+  pmfSettingsView,
+  PmfSource,
+  PmfEntry,
+  pmfEntryStatus,
+  pmfRecon,
+  notificationIntelligence,
+  CF,
+  MEASURES,
+  scoreOf,
+  FL_RANGES,
+  flEnv,
+  SC_DEFAULTS,
+  SC_RUN,
+  scOut,
+  PERF_ROWS,
+  GECOL_HLC_COUNTS,
+  validateContractorRules,
+  isAdmin,
+  targetPolicy,
+  targetPolicyView,
+  FieldFormsBody,
+  formKindOk,
+  QcKind,
+  qcQuality,
+  qcFailed,
+  buildQcPoints,
+  qcPointsOf,
+  qcStateOf,
+  needAdmin,
+  fields,
+  reasonErr,
+  tag,
+  SV_CATALOGUE,
+  svState,
+  svOut,
+  ver,
+  SC_SCOPES,
+  scRows,
+  regItems,
+  regBody,
+  scOwner,
+  PMO_TYPE_VALUES,
+  PmoType,
+  PMO_TYPE_GOV,
+  pmoTypeView,
+  ref,
+  me,
+  int,
+  headerAliases,
+  body,
+  slaOut,
+  slaSummary,
+  wOut,
+  canon,
+  wCanon,
+  dateErrs,
+  calEngine,
+  Cat,
+  validateScopeMatch,
+  matchRules,
+  validateSlaRules,
+  slaPreview,
+  WeightInput,
+  validateWeightInput,
+  weightErrors,
+  contrib,
+  progress,
+  CC,
+  AL,
+  MP,
+  MK,
+  locks,
+  OPS_CATALOGUE,
+  opsLimits,
+  opsView,
+  training,
+  trainingView,
+  whLots,
+  whLotsView,
+  locksView,
+  sblockView,
+  viewLog,
+  viewLogView,
+  secPages,
+  secPagesView,
+  emailIn,
+  emailInView,
+  emailInDrafts,
+  dlocks,
+  dlocksView,
+  support,
+  SupportGrant,
+  supportGrants,
+  SUPPORT_RIGHTS,
+  guestCfg,
+  GuestRow,
+  guestRows,
+  GUEST_MODULES,
+  guestView,
+  guestDto,
+  newDeviceView,
+  passkeyView,
+  supportView,
+  supportDto,
+  FIN_ROLES,
+  finReaders,
+  financeReadersView,
+  productName,
+  productNameView,
+  identityView,
+  clientBranding,
+  clientTrial,
+  trialDerived,
+  clientSetupView,
+  FOOTER_KEYS,
+  systemFooter,
+  systemFooterView,
+  CARD_FIELDS,
+  loginPageView,
+  NL,
+  navView,
+  cleanNavLayout,
+  IM,
+  TN,
+  tplNoticeView,
+  importsView,
+  MERGE,
+  mergeView,
+  MATCH,
+  EXCEL_SEC,
+  excelSecView,
+  matchView,
+  policyView,
+  confirmation,
+  summary,
+  changed,
+  validatePolicy,
+  CwItem,
+  dashView,
+  snapView,
+  tabView,
+  cxView,
+  RAG_CAT,
+  mpProjects,
+  mpView,
+  mpDirectory,
+  ragView,
+  RAG2_CAT,
+  rag2View,
+  fcView,
+  WdmRow,
+  WxCfg,
+  wxDays,
+  csView,
+  askPublic,
+  askView,
+  fmView,
+  portfolioSettingsView,
+  exceptionSettingsView,
+  insightView,
+  insightGate,
+  PMO_ROLLUP,
+  PMO_PORTFOLIOS_ROLLUP,
+  bandsView,
+  inView,
+  ObDest,
+  obView,
+  chView,
+  MockGoal,
+  goalsView,
+  goalsProgress,
+  SLA_TASKS,
+  slaCounts,
+  BIN,
+  MATRIX_COVERAGE,
+  MockPm,
+  pmView,
+  DR,
+  dupRowsView,
+  tokCfg,
+  TOKEN_SCOPES,
+  TokRow,
+  tokRows,
+  tokView,
+  tokDto,
+  BI,
+  BI_DATASETS,
+  MaskedField,
+  MASK,
+  maskView,
+  biView,
+  coverageDoors,
+  coverageView,
+  MpaReq,
+  MpaRel,
+  mpaCompat,
+  mpaRelView,
+  mpaMe,
+  mpaExpire,
+  PmoPathFlowRow,
+  PP,
+  ppTicks,
+  ppFlows,
+  ppKinds,
+  ppGovernance,
+  ppAreas,
+  PmoMockConnector,
+  pmoConnectors,
+  pmoConnectorView,
+  pmoConnectorsView,
+  PMO_WIRING_MODULES,
+  PMO_WIRING_LINKS,
+  pmoWiringChecks,
+  pmoWiringView,
+  pmoErrorStatesView,
+  PmoBaselineVersionRow,
+  PmoFinancialPeriodRow,
+  PmoScenarioRefRow,
+  PmoScenarioRow,
+  PmoPersonRateRow,
+  PmoCostMatchRow,
+  PB,
+  pbCounters,
+  pbStatus,
+  savedAiAnswers,
+  PF,
+  apiPerfState,
+  apiPerfView,
+  SalesReadinessRun,
+  SalesReadinessStep,
+  SalesReadinessBackupRow,
+  SalesReadinessRestoreRow,
+  SalesReadinessSlaHours,
+  SalesReadinessCaseRow,
+  SR,
+  srStatus,
+  setORCHESTRATION,
+  setGOVERNANCE,
+  setPmfSettings,
+  setPmfSources,
+  setPmfRates,
+  setPmfClasses,
+  setPmfEntries,
+  setFbud,
+  setPerf,
+  setMapGoogleKey,
+  setMapGoogleKeyVersion,
+  setPC,
+  setScoreCfg,
+  setScoreAdj,
+  setCustomF,
+  setFrozen,
+  setEnginesState,
+  setFlState,
+  setCmPushKeys,
+  setMcState,
+  setScState,
+  setPmoTypeState,
+  setPmoLimitsState,
+  setReminderDays,
+  setSecPagesBy,
+  setDashState,
+  setCwState,
+  setFileSources,
+  setLinkTypes,
+  setEntityKinds,
+  setSnapState,
+  setTabState,
+  setCxState,
+  setRagState,
+  setMultiProject,
+  setPortfolioState,
+  setRag2State,
+  setFcState,
+  setWdmState,
+  setWxState,
+  setCsState,
+  setFmState,
+  setExceptionState,
+  setInsightState,
+  setBandsState,
+  setShwState,
+  setInState,
+  setObState,
+  setChState,
+  setGoalsState,
+  setPmState,
+  setMpaSettings,
+  setCmState,
+  setAskState,
+} from './handlers.settings.state';
+export { cleanNavLayout, customWidgetItems, flowConfig, getUiFeaturesSection, outboundRecipientChannels, resetMarketplaceApprovalsMock, resetRegItems, resolveSpec, validateContractorRules, validatePolicy, validateScopeMatch, whLotsEnabled } from './handlers.settings.state';
 
+/** DIRECT-ACT-48: the PMO export settings with the PDF engine activation, kept like the API door. */
+let pmoExportState = { default_format: 'pdf', pdf_orientation: 'portrait', site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, pdf_engine_enabled: true, pdf_chromium_path: null as string | null, pdf_no_sandbox: false, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null, version: 1, can_edit: true };
+const pmoExportView = () => ({ ...pmoExportState });
 const B = API_BASE;
 // 9886: the due-date overdue escalation policy (off by default; email/push stay off)
 interface DdeState { enabled: boolean; overdue_days: number[]; escalate_after_days: number; quiet_start: number; quiet_end: number; channels: { in_app: boolean; email: boolean; push: boolean }; version: number }
@@ -1701,23 +2008,23 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/matrix/coverage`, () => { const g = guard(); if (g) return g; return HttpResponse.json(MATRIX_COVERAGE); }),
   // ------------------------------------------------------------------ preventive-maintenance schedules (contract 0.15.161)
-  http.get(`${B}/settings/pm-schedules`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmView(), tag(pmState.version)); }),
+  http.get(`${B}/settings/pm-schedules`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmView(), tag(settingsState.pmState.version)); }),
   http.put(`${B}/settings/pm-schedules`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { schedules: MockPm[] };
-    pmState = { ...pmState, version: pmState.version + 1, schedules: b.schedules.map((x) => ({ ...x, last_generated_at: pmState.schedules.find((o) => o.id === x.id)?.last_generated_at, last_record_id: pmState.schedules.find((o) => o.id === x.id)?.last_record_id })), updated_at: new Date().toISOString() };
-    return HttpResponse.json(pmView(), tag(pmState.version));
+    setPmState({ ...settingsState.pmState, version: settingsState.pmState.version + 1, schedules: b.schedules.map((x) => ({ ...x, last_generated_at: settingsState.pmState.schedules.find((o) => o.id === x.id)?.last_generated_at, last_record_id: settingsState.pmState.schedules.find((o) => o.id === x.id)?.last_record_id })), updated_at: new Date().toISOString() });
+    return HttpResponse.json(pmView(), tag(settingsState.pmState.version));
   }),
   http.post(`${B}/pm-schedules/:id/generate`, ({ params }) => {
     const g = guard(); if (g) return g;
-    const x = pmState.schedules.find((o) => o.id === params.id);
+    const x = settingsState.pmState.schedules.find((o) => o.id === params.id);
     if (!x) return problem(404, 'not_found', 'Schedule not found');
     const today = tripoliToday();
     if (x.active === false || x.next_due > today) return problem(409, 'invalid_transition', 'This schedule is not due.');
     let d = new Date(`${x.next_due}T00:00:00Z`);
     while (d.toISOString().slice(0, 10) <= today) { if (x.unit === 'week') d = new Date(d.getTime() + 7 * x.every * 86400000); else d.setUTCMonth(d.getUTCMonth() + x.every); }
     x.next_due = d.toISOString().slice(0, 10); x.last_generated_at = new Date().toISOString(); x.last_record_id = crypto.randomUUID();
-    pmState = { ...pmState, version: pmState.version + 1 };
+    setPmState({ ...settingsState.pmState, version: settingsState.pmState.version + 1 });
     return HttpResponse.json({ record_id: x.last_record_id, register_key: x.register_key, next_due: x.next_due }, { status: 201 });
   }),
   // ------------------------------------------------------------------ dashboard settings (F20, contract 0.15.24)
@@ -1750,19 +2057,19 @@ export const settingsHandlers = [
     Object.assign(cur, { enabled: b.enabled, weeks: b.weeks, task_series: b.task_series, version: cur.version + 1 });
     return HttpResponse.json(cur, tag(cur.version));
   }),
-  http.get(`${B}/settings/dashboard`, () => { const g = guard(); if (g) return g; return HttpResponse.json(dashView(), tag(dashState.version)); }),
+  http.get(`${B}/settings/dashboard`, () => { const g = guard(); if (g) return g; return HttpResponse.json(dashView(), tag(settingsState.dashState.version)); }),
   http.put(`${B}/settings/dashboard`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { targets: typeof dashState.targets; thresholds: typeof dashState.thresholds; tabs: typeof dashState.tabs };
-    dashState = { ...dashState, version: dashState.version + 1, targets: b.targets, thresholds: b.thresholds, tabs: b.tabs, updated_at: new Date().toISOString() };
-    return HttpResponse.json(dashView(), tag(dashState.version));
+    const b = (await request.json()) as { targets: typeof settingsState.dashState.targets; thresholds: typeof settingsState.dashState.thresholds; tabs: typeof settingsState.dashState.tabs };
+    setDashState({ ...settingsState.dashState, version: settingsState.dashState.version + 1, targets: b.targets, thresholds: b.thresholds, tabs: b.tabs, updated_at: new Date().toISOString() });
+    return HttpResponse.json(dashView(), tag(settingsState.dashState.version));
   }),
   // ------------------------------------------------------------------ link types and record links (FR-2, contract 0.15.922)
-  http.get(`${B}/link-types`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: linkTypes }); }),
+  http.get(`${B}/link-types`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: settingsState.linkTypes }); }),
   http.patch(`${B}/settings/link-types/:code`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const cur = linkTypes.find((k) => k.code === params.code);
+    const cur = settingsState.linkTypes.find((k) => k.code === params.code);
     if (!cur) return problem(404, 'not_found', 'Unknown link type');
     const p = ver(request, cur.version); if (p) return p;
     const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
@@ -1771,16 +2078,16 @@ export const settingsHandlers = [
     if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
     if (errs.length) return fields(...errs);
     const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
-    linkTypes = linkTypes.map((k) => (k.code === cur.code ? next : k));
+    setLinkTypes(settingsState.linkTypes.map((k) => (k.code === cur.code ? next : k)));
     return HttpResponse.json(next, tag(next.version));
   }),
   http.get(`${B}/record-links`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); return HttpResponse.json({ kind: u.searchParams.get('kind') ?? '', id: u.searchParams.get('id') ?? '', items: [], hidden: 0 }); }),
   // ------------------------------------------------------------------ file sources and record files (FR-4, contract 0.15.923)
-  http.get(`${B}/file-sources`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: fileSources }); }),
+  http.get(`${B}/file-sources`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: settingsState.fileSources }); }),
   http.patch(`${B}/settings/file-sources/:source`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const cur = fileSources.find((k) => k.source === params.source);
+    const cur = settingsState.fileSources.find((k) => k.source === params.source);
     if (!cur) return problem(404, 'not_found', 'Unknown file source');
     const p = ver(request, cur.version); if (p) return p;
     const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
@@ -1789,16 +2096,16 @@ export const settingsHandlers = [
     if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
     if (errs.length) return fields(...errs);
     const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
-    fileSources = fileSources.map((k) => (k.source === cur.source ? next : k));
+    setFileSources(settingsState.fileSources.map((k) => (k.source === cur.source ? next : k)));
     return HttpResponse.json(next, tag(next.version));
   }),
   http.get(`${B}/files`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); return HttpResponse.json({ kind: u.searchParams.get('kind') ?? '', id: u.searchParams.get('id') ?? '', items: [], hidden: 0 }); }),
   // ------------------------------------------------------------------ entity kinds (FR-1, contract 0.15.921)
-  http.get(`${B}/entity-kinds`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: entityKinds }); }),
+  http.get(`${B}/entity-kinds`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: settingsState.entityKinds }); }),
   http.patch(`${B}/settings/entity-kinds/:kind`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const cur = entityKinds.find((k) => k.kind === params.kind);
+    const cur = settingsState.entityKinds.find((k) => k.kind === params.kind);
     if (!cur) return problem(404, 'not_found', 'Unknown entity kind');
     const p = ver(request, cur.version); if (p) return p;
     const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
@@ -1807,43 +2114,43 @@ export const settingsHandlers = [
     if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
     if (errs.length) return fields(...errs);
     const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
-    entityKinds = entityKinds.map((k) => (k.kind === cur.kind ? next : k));
+    setEntityKinds(settingsState.entityKinds.map((k) => (k.kind === cur.kind ? next : k)));
     return HttpResponse.json(next, tag(next.version));
   }),
-  http.get(`${B}/settings/dashboard/custom-widgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...cwState }, tag(cwState.version)); }),
+  http.get(`${B}/settings/dashboard/custom-widgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...settingsState.cwState }, tag(settingsState.cwState.version)); }),
   http.put(`${B}/settings/dashboard/custom-widgets`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, cwState.version); if (p) return p;
+    const p = ver(request, settingsState.cwState.version); if (p) return p;
     const b = (await request.json()) as { items?: CwItem[]; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (!Array.isArray(b.items) || b.items.length > 30) errs.push({ path: '/items', code: 'invalid' });
     (b.items ?? []).forEach((w, i) => { if (!/^custom_[0-9]{1,6}$/.test(w.code) || !w.name_en?.trim()) errs.push({ path: `/items/${i}`, code: 'invalid' }); });
     if (errs.length) return fields(...errs);
-    cwState = { ...cwState, version: cwState.version + 1, items: b.items!, updated_at: new Date().toISOString() };
-    return HttpResponse.json({ ...cwState }, tag(cwState.version));
+    setCwState({ ...settingsState.cwState, version: settingsState.cwState.version + 1, items: b.items!, updated_at: new Date().toISOString() });
+    return HttpResponse.json({ ...settingsState.cwState }, tag(settingsState.cwState.version));
   }),
   // ------------------------------------------------------------------ weekly snapshot day (contract 0.15.430, settings review gap 3)
-  http.get(`${B}/settings/dashboard/snapshot-schedule`, () => { const g = guard(); if (g) return g; return HttpResponse.json(snapView(), tag(snapState.version)); }),
+  http.get(`${B}/settings/dashboard/snapshot-schedule`, () => { const g = guard(); if (g) return g; return HttpResponse.json(snapView(), tag(settingsState.snapState.version)); }),
   http.put(`${B}/settings/dashboard/snapshot-schedule`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, snapState.version); if (p) return p;
+    const p = ver(request, settingsState.snapState.version); if (p) return p;
     const b = (await request.json()) as { weekday?: number; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (!Number.isInteger(b.weekday) || b.weekday! < 0 || b.weekday! > 6) errs.push({ path: '/weekday', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    snapState = { ...snapState, version: snapState.version + 1, weekday: b.weekday!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(snapView(), tag(snapState.version));
+    setSnapState({ ...settingsState.snapState, version: settingsState.snapState.version + 1, weekday: b.weekday!, updated_at: new Date().toISOString() });
+    return HttpResponse.json(snapView(), tag(settingsState.snapState.version));
   }),
   // ------------------------------------------------------------------ CW and TE tab activities (contract 0.15.1220)
-  http.get(`${B}/settings/dashboard/tab-activities`, () => { const g = guard(); if (g) return g; return HttpResponse.json(tabView(), tag(tabState.version)); }),
+  http.get(`${B}/settings/dashboard/tab-activities`, () => { const g = guard(); if (g) return g; return HttpResponse.json(tabView(), tag(settingsState.tabState.version)); }),
   http.put(`${B}/settings/dashboard/tab-activities`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, tabState.version); if (p) return p;
+    const p = ver(request, settingsState.tabState.version); if (p) return p;
     const b = (await request.json()) as { cw?: string[]; te?: string[]; reason?: string };
     const ok = (a?: string[]) => Array.isArray(a) && a.length >= 1 && a.length <= 30 && new Set(a).size === a.length && a.every((c) => /^[A-Z][0-9]{1,3}$/.test(c));
     const errs: { path: string; code: string }[] = [];
@@ -1851,15 +2158,15 @@ export const settingsHandlers = [
     if (!ok(b.te)) errs.push({ path: '/te', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    tabState = { ...tabState, version: tabState.version + 1, cw: b.cw!, te: b.te!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(tabView(), tag(tabState.version));
+    setTabState({ ...settingsState.tabState, version: settingsState.tabState.version + 1, cw: b.cw!, te: b.te!, updated_at: new Date().toISOString() });
+    return HttpResponse.json(tabView(), tag(settingsState.tabState.version));
   }),
   // ------------------------------------------------------------------ site-complexity weighting switch (contract 0.15.4682)
-  http.get(`${B}/settings/dashboard/site-complexity-weighting`, () => { const g = guard(); if (g) return g; return HttpResponse.json(cxView(), tag(cxState.version)); }),
+  http.get(`${B}/settings/dashboard/site-complexity-weighting`, () => { const g = guard(); if (g) return g; return HttpResponse.json(cxView(), tag(settingsState.cxState.version)); }),
   http.put(`${B}/settings/dashboard/site-complexity-weighting`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, cxState.version); if (p) return p;
+    const p = ver(request, settingsState.cxState.version); if (p) return p;
     const b = (await request.json()) as { enabled?: boolean; min_coefficient?: number; max_coefficient?: number; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
@@ -1867,8 +2174,8 @@ export const settingsHandlers = [
     if (b.max_coefficient !== undefined && !(b.max_coefficient >= 1 && b.max_coefficient <= 20)) errs.push({ path: '/max_coefficient', code: 'out_of_range' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    cxState = { ...cxState, version: cxState.version + 1, enabled: b.enabled!, min_coefficient: b.min_coefficient ?? cxState.min_coefficient, max_coefficient: b.max_coefficient ?? cxState.max_coefficient, updated_at: new Date().toISOString() };
-    return HttpResponse.json(cxView(), tag(cxState.version));
+    setCxState({ ...settingsState.cxState, version: settingsState.cxState.version + 1, enabled: b.enabled!, min_coefficient: b.min_coefficient ?? settingsState.cxState.min_coefficient, max_coefficient: b.max_coefficient ?? settingsState.cxState.max_coefficient, updated_at: new Date().toISOString() });
+    return HttpResponse.json(cxView(), tag(settingsState.cxState.version));
   }),
   // ------------------------------------------------------------------ progress figure colours (contract 0.15.432, settings review gap 5)
   // ------------------------------------------------------------------ inbound integrations (contract 0.15.4084, gap 12): off by default
@@ -1878,30 +2185,30 @@ export const settingsHandlers = [
     const b = (await request.json()) as Record<string, unknown> & { code?: string; label?: string; register_key?: string; reason?: string };
     if (!/^[a-z][a-z0-9_-]{2,39}$/.test(b.code ?? '')) return fields({ path: '/code', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    inState = { sources: [...inState.sources, { id: `e0000000-0000-4000-8000-00000000000${inState.sources.length + 1}`, code: b.code!, label: b.label ?? '', register_key: b.register_key ?? '', record_type: null, site_id: null, field_map: (b.field_map as { from: string; to: string }[]) ?? [], enabled: false, dry_run: true, daily_cap: 200, rate_per_min: 60, ip_allowlist: [], pull_url: null, pull_interval_min: 60, pull_last_at: null, pull_token: false, archived: false, mode: 'create_draft', match_field: null, pending_proposals: 0, rev: 1, keys: [], today: { accepted: 0, dry_run: 0, rejected: 0, retry: 0 } }] };
+    setInState({ sources: [...settingsState.inState.sources, { id: `e0000000-0000-4000-8000-00000000000${settingsState.inState.sources.length + 1}`, code: b.code!, label: b.label ?? '', register_key: b.register_key ?? '', record_type: null, site_id: null, field_map: (b.field_map as { from: string; to: string }[]) ?? [], enabled: false, dry_run: true, daily_cap: 200, rate_per_min: 60, ip_allowlist: [], pull_url: null, pull_interval_min: 60, pull_last_at: null, pull_token: false, archived: false, mode: 'create_draft', match_field: null, pending_proposals: 0, rev: 1, keys: [], today: { accepted: 0, dry_run: 0, rejected: 0, retry: 0 } }] });
     return HttpResponse.json(inView());
   }),
   http.put(`${B}/settings/integrations/inbound/sources/:id`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x, enabled: b.enabled === true, dry_run: b.dry_run !== false, label: (b.label as string) ?? x.label, rev: x.rev + 1 } : x)) };
+    setInState({ sources: settingsState.inState.sources.map((x) => (x.id === params.id ? { ...x, enabled: b.enabled === true, dry_run: b.dry_run !== false, label: (b.label as string) ?? x.label, rev: x.rev + 1 } : x)) });
     return HttpResponse.json(inView());
   }),
   http.post(`${B}/settings/integrations/inbound/sources/:id/archive`, async ({ params }) => {
     const g = needAdmin(); if (g) return g;
-    inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x, archived: true } : x)) };
+    setInState({ sources: settingsState.inState.sources.map((x) => (x.id === params.id ? { ...x, archived: true } : x)) });
     return HttpResponse.json(inView());
   }),
   http.post(`${B}/settings/integrations/inbound/sources/:id/keys`, async ({ params }) => {
     const g = needAdmin(); if (g) return g;
-    const keyId = `ik_${String(inState.sources.reduce((n, x) => n + x.keys.length, 1)).padStart(16, '0')}`;
-    inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x, keys: [...x.keys, { key_id: keyId, status: 'active' as const, created_at: new Date().toISOString(), expires_at: null, last_used_at: null }] } : x)) };
+    const keyId = `ik_${String(settingsState.inState.sources.reduce((n, x) => n + x.keys.length, 1)).padStart(16, '0')}`;
+    setInState({ sources: settingsState.inState.sources.map((x) => (x.id === params.id ? { ...x, keys: [...x.keys, { key_id: keyId, status: 'active' as const, created_at: new Date().toISOString(), expires_at: null, last_used_at: null }] } : x)) });
     return HttpResponse.json({ key_id: keyId, secret: 'demo-secret-shown-once', overview: inView() });
   }),
   http.post(`${B}/settings/integrations/inbound/keys/:keyId/revoke`, async ({ params }) => {
     const g = needAdmin(); if (g) return g;
-    inState = { sources: inState.sources.map((x) => ({ ...x, keys: x.keys.map((k) => (k.key_id === params.keyId ? { ...k, status: 'revoked' as const } : k)) })) };
+    setInState({ sources: settingsState.inState.sources.map((x) => ({ ...x, keys: x.keys.map((k) => (k.key_id === params.keyId ? { ...k, status: 'revoked' as const } : k)) })) });
     return HttpResponse.json(inView());
   }),
   http.put(`${B}/settings/integrations/inbound/sources/:id/pull`, async ({ request, params }) => {
@@ -1909,7 +2216,7 @@ export const settingsHandlers = [
     const b = (await request.json()) as { pull_url?: string | null; pull_interval_min?: number; pull_token?: string | null; clear_token?: boolean; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (b.pull_url !== null && b.pull_url !== undefined && !/^https:\/\//.test(b.pull_url)) return fields({ path: '/pull_url', code: 'invalid' });
-    inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x, pull_url: b.pull_url ?? null, pull_interval_min: b.pull_interval_min ?? x.pull_interval_min, pull_token: b.clear_token ? false : b.pull_token ? true : x.pull_token, rev: x.rev + 1 } : x)) };
+    setInState({ sources: settingsState.inState.sources.map((x) => (x.id === params.id ? { ...x, pull_url: b.pull_url ?? null, pull_interval_min: b.pull_interval_min ?? x.pull_interval_min, pull_token: b.clear_token ? false : b.pull_token ? true : x.pull_token, rev: x.rev + 1 } : x)) });
     return HttpResponse.json(inView());
   }),
   http.post(`${B}/settings/integrations/inbound/sources/:id/mode`, async ({ request, params }) => {
@@ -1917,7 +2224,7 @@ export const settingsHandlers = [
     const b = (await request.json()) as { mode?: string; match_field?: string | null; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (b.mode === 'propose_change' && !b.match_field) return fields({ path: '/match_field', code: 'invalid' });
-    inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x, mode: b.mode === 'propose_change' ? 'propose_change' as const : 'create_draft' as const, match_field: b.mode === 'propose_change' ? b.match_field ?? null : null } : x)) };
+    setInState({ sources: settingsState.inState.sources.map((x) => (x.id === params.id ? { ...x, mode: b.mode === 'propose_change' ? 'propose_change' as const : 'create_draft' as const, match_field: b.mode === 'propose_change' ? b.match_field ?? null : null } : x)) });
     return HttpResponse.json(inView());
   }),
   http.get(`${B}/settings/integrations/inbound/sources/:id/proposals`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
@@ -1932,15 +2239,15 @@ export const settingsHandlers = [
     return HttpResponse.json({ mapped: b.body ?? {}, errors: [], register_key: 'issues' });
   }),
   // ------------------------------------------------------------------ outbound notifications (contract 0.15.475, D8): off by default
-  http.get(`${B}/settings/integrations/outbound`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(obView(), tag(obState.version)); }),
+  http.get(`${B}/settings/integrations/outbound`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(obView(), tag(settingsState.obState.version)); }),
   http.put(`${B}/settings/integrations/outbound/enabled`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, obState.version); if (p) return p;
+    const p = ver(request, settingsState.obState.version); if (p) return p;
     const b = (await request.json()) as { enabled?: boolean; reason?: string };
     if (typeof b.enabled !== 'boolean' || (b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    obState = { ...obState, version: obState.version + 1, enabled: b.enabled };
-    return HttpResponse.json(obView(), tag(obState.version));
+    setObState({ ...settingsState.obState, version: settingsState.obState.version + 1, enabled: b.enabled });
+    return HttpResponse.json(obView(), tag(settingsState.obState.version));
   }),
   http.post(`${B}/settings/integrations/outbound/destinations`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -1953,21 +2260,21 @@ export const settingsHandlers = [
     if (!(b.events ?? []).length) errs.push({ path: '/events', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    obState = { ...obState, destinations: [...obState.destinations, { id: `d0000000-0000-4000-8000-00000000000${obState.destinations.length + 1}`, kind: b.kind as ObDest['kind'], label: b.label ?? '', target: b.kind === 'chat' ? `https://${new URL(b.target ?? 'https://x').hostname}/\u2026` : (b.target ?? ''), has_secret: b.kind === 'webhook' || b.kind === 'chat', events: b.events ?? [], registers: b.registers ?? [], active: b.active !== false, archived_at: null, updated_at: new Date().toISOString(), queued: 0, dead: 0 }] };
+    setObState({ ...settingsState.obState, destinations: [...settingsState.obState.destinations, { id: `d0000000-0000-4000-8000-00000000000${settingsState.obState.destinations.length + 1}`, kind: b.kind as ObDest['kind'], label: b.label ?? '', target: b.kind === 'chat' ? `https://${new URL(b.target ?? 'https://x').hostname}/\u2026` : (b.target ?? ''), has_secret: b.kind === 'webhook' || b.kind === 'chat', events: b.events ?? [], registers: b.registers ?? [], active: b.active !== false, archived_at: null, updated_at: new Date().toISOString(), queued: 0, dead: 0 }] });
     return HttpResponse.json(obView());
   }),
   http.put(`${B}/settings/integrations/outbound/destinations/:id`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { label?: string; target?: string; events?: string[]; registers?: string[]; active?: boolean; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    obState = { ...obState, destinations: obState.destinations.map((d) => (d.id === params.id ? { ...d, registers: b.registers ?? d.registers, label: b.label ?? d.label, target: b.target ?? d.target, events: b.events ?? d.events, active: b.active ?? d.active } : d)) };
+    setObState({ ...settingsState.obState, destinations: settingsState.obState.destinations.map((d) => (d.id === params.id ? { ...d, registers: b.registers ?? d.registers, label: b.label ?? d.label, target: b.target ?? d.target, events: b.events ?? d.events, active: b.active ?? d.active } : d)) });
     return HttpResponse.json(obView());
   }),
   http.post(`${B}/settings/integrations/outbound/destinations/:id/archive`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    obState = { ...obState, destinations: obState.destinations.map((d) => (d.id === params.id ? { ...d, active: false, archived_at: new Date().toISOString() } : d)) };
+    setObState({ ...settingsState.obState, destinations: settingsState.obState.destinations.map((d) => (d.id === params.id ? { ...d, active: false, archived_at: new Date().toISOString() } : d)) });
     return HttpResponse.json(obView());
   }),
   http.get(`${B}/settings/integrations/outbound/channels`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(chView()); }),
@@ -1976,15 +2283,15 @@ export const settingsHandlers = [
     const b = (await request.json()) as { reason?: string; secret?: string; definition?: Record<string, unknown> & { key?: string; sender?: string; templates?: Record<string, string>; max_attempts?: number; backoff_minutes?: number[]; auth?: string } };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     const def = b.definition ?? {};
-    if (!/^custom_[a-z][a-z0-9_]{1,39}$/.test(def.key ?? '') || chState.some((c) => c.channel === def.key)) return fields({ path: '/key', code: 'invalid' });
+    if (!/^custom_[a-z][a-z0-9_]{1,39}$/.test(def.key ?? '') || settingsState.chState.some((c) => c.channel === def.key)) return fields({ path: '/key', code: 'invalid' });
     if (def.auth !== 'none' && !b.secret) return fields({ path: '/secret', code: 'required' });
-    chState = [...chState, { channel: def.key!, enabled: false, provider: 'custom', definition: def, sender: def.sender ?? '', has_key: !!b.secret, to_recipient: false, templates: def.templates ?? {}, max_attempts: def.max_attempts ?? 3, backoff_minutes: def.backoff_minutes ?? [1, 5, 30], version: 1, updated_at: new Date().toISOString(), queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }];
+    setChState([...settingsState.chState, { channel: def.key!, enabled: false, provider: 'custom', definition: def, sender: def.sender ?? '', has_key: !!b.secret, to_recipient: false, templates: def.templates ?? {}, max_attempts: def.max_attempts ?? 3, backoff_minutes: def.backoff_minutes ?? [1, 5, 30], version: 1, updated_at: new Date().toISOString(), queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }]);
     return HttpResponse.json(chView());
   }),
   http.put(`${B}/settings/integrations/outbound/channels/:key`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { enabled?: boolean; sender?: string; secret?: string; clear_key?: boolean; to_recipient?: boolean; templates?: Record<string, string>; max_attempts?: number; backoff_minutes?: number[]; reason?: string };
-    const cur = chState.find((c) => c.channel === params.key);
+    const cur = settingsState.chState.find((c) => c.channel === params.key);
     if (!cur) return problem(404, 'not_found', 'No such channel');
     const errs: { path: string; code: string }[] = [];
     const hasKey = b.clear_key ? false : cur.has_key || !!b.secret;
@@ -1992,17 +2299,17 @@ export const settingsHandlers = [
     if (b.enabled && (cur.channel === 'whatsapp' || cur.channel === 'sms') && !(b.sender ?? '').trim()) errs.push({ path: '/sender', code: 'required' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    chState = chState.map((c) => (c.channel === params.key ? { ...c, enabled: !!b.enabled, sender: (b.sender ?? '').trim(), has_key: hasKey, to_recipient: typeof b.to_recipient === "boolean" ? b.to_recipient : c.to_recipient, templates: b.templates ?? {}, max_attempts: b.max_attempts ?? c.max_attempts, backoff_minutes: b.backoff_minutes ?? c.backoff_minutes, version: c.version + 1 } : c));
+    setChState(settingsState.chState.map((c) => (c.channel === params.key ? { ...c, enabled: !!b.enabled, sender: (b.sender ?? '').trim(), has_key: hasKey, to_recipient: typeof b.to_recipient === "boolean" ? b.to_recipient : c.to_recipient, templates: b.templates ?? {}, max_attempts: b.max_attempts ?? c.max_attempts, backoff_minutes: b.backoff_minutes ?? c.backoff_minutes, version: c.version + 1 } : c)));
     return HttpResponse.json(chView());
   }),
   http.post(`${B}/settings/integrations/outbound/destinations/:id/test`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    const d = obState.destinations.find((x) => x.id === params.id);
+    const d = settingsState.obState.destinations.find((x) => x.id === params.id);
     if (!d) return problem(404, 'not_found', 'No such destination');
-    const ch = chState.find((c) => c.channel === d.kind);
-    if (!obState.enabled || (ch && !ch.enabled)) return fields({ path: '/channel', code: 'off' });
+    const ch = settingsState.chState.find((c) => c.channel === d.kind);
+    if (!settingsState.obState.enabled || (ch && !ch.enabled)) return fields({ path: '/channel', code: 'off' });
     return HttpResponse.json({ delivery_id: 'e0000000-0000-4000-8000-000000000001' });
   }),
   http.post(`${B}/settings/integrations/outbound/deliveries/:id/requeue`, async ({ request, params }) => {
@@ -2013,42 +2320,42 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/settings/integrations/outbound/deliveries`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   // ------------------------------------------------------------------ curve source (contract 0.15.1190)
-  http.get(`${B}/settings/dashboard/curve-source`, () => { const g = guard(); if (g) return g; return HttpResponse.json(csView(), tag(csState.version)); }),
+  http.get(`${B}/settings/dashboard/curve-source`, () => { const g = guard(); if (g) return g; return HttpResponse.json(csView(), tag(settingsState.csState.version)); }),
   http.put(`${B}/settings/dashboard/curve-source`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, csState.version); if (p) return p;
+    const p = ver(request, settingsState.csState.version); if (p) return p;
     const b = (await request.json()) as { source?: string; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (b.source !== 'snapshots' && b.source !== 'tasks' && b.source !== 'tasks_reports') errs.push({ path: '/source', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    csState = { ...csState, version: csState.version + 1, source: b.source!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(csView(), tag(csState.version));
+    setCsState({ ...settingsState.csState, version: settingsState.csState.version + 1, source: b.source!, updated_at: new Date().toISOString() });
+    return HttpResponse.json(csView(), tag(settingsState.csState.version));
   }),
-  http.get(`${B}/dashboard/progress-curve`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ source: csState.source, reports_applied: false, points: csState.source === 'snapshots' ? [] : [{ date: '2026-11-15', progress_pct: 10, planned_pct: 12 }, { date: '2026-11-22', progress_pct: 14, planned_pct: 18 }, { date: '2026-11-29', progress_pct: 19, planned_pct: 24 }] }); }),
+  http.get(`${B}/dashboard/progress-curve`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ source: settingsState.csState.source, reports_applied: false, points: settingsState.csState.source === 'snapshots' ? [] : [{ date: '2026-11-15', progress_pct: 10, planned_pct: 12 }, { date: '2026-11-22', progress_pct: 14, planned_pct: 18 }, { date: '2026-11-29', progress_pct: 19, planned_pct: 24 }] }); }),
   // ------------------------------------------------------------------ forecast method (contract 0.15.474, phase 5)
-  http.get(`${B}/settings/dashboard/forecast-method`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fmView(), tag(fmState.version)); }),
+  http.get(`${B}/settings/dashboard/forecast-method`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fmView(), tag(settingsState.fmState.version)); }),
   http.put(`${B}/settings/dashboard/forecast-method`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, fmState.version); if (p) return p;
+    const p = ver(request, settingsState.fmState.version); if (p) return p;
     const b = (await request.json()) as { method?: string; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (b.method !== 'mean' && b.method !== 'linear') errs.push({ path: '/method', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    fmState = { ...fmState, version: fmState.version + 1, method: b.method!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(fmView(), tag(fmState.version));
+    setFmState({ ...settingsState.fmState, version: settingsState.fmState.version + 1, method: b.method!, updated_at: new Date().toISOString() });
+    return HttpResponse.json(fmView(), tag(settingsState.fmState.version));
   }),
-  http.get(`${B}/settings/rag-thresholds`, () => { const g = guard(); if (g) return g; return HttpResponse.json(rag2View(), tag(rag2State.version)); }),
+  http.get(`${B}/settings/rag-thresholds`, () => { const g = guard(); if (g) return g; return HttpResponse.json(rag2View(), tag(settingsState.rag2State.version)); }),
   http.put(`${B}/settings/rag-thresholds`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, rag2State.version); if (p) return p;
+    const p = ver(request, settingsState.rag2State.version); if (p) return p;
     const b = (await request.json()) as { items?: Record<string, { enabled?: unknown; green?: unknown; amber?: unknown }>; reason?: string };
     const errs: { path: string; code: string }[] = [];
-    const saved: typeof rag2State.saved = { ...rag2State.saved };
+    const saved: typeof settingsState.rag2State.saved = { ...settingsState.rag2State.saved };
     for (const [k, it] of Object.entries(b.items ?? {})) {
       const c = RAG2_CAT.find((x) => x.code === k);
       if (!c) { errs.push({ path: `/items/${k}`, code: 'unknown_key' }); continue; }
@@ -2059,17 +2366,17 @@ export const settingsHandlers = [
     }
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    rag2State = { version: rag2State.version + 1, saved, updated_at: new Date().toISOString() };
-    return HttpResponse.json(rag2View(), tag(rag2State.version));
+    setRag2State({ version: settingsState.rag2State.version + 1, saved, updated_at: new Date().toISOString() });
+    return HttpResponse.json(rag2View(), tag(settingsState.rag2State.version));
   }),
-  http.get(`${B}/settings/dashboard/progress-rag`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ragView(), tag(ragState.version)); }),
+  http.get(`${B}/settings/dashboard/progress-rag`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ragView(), tag(settingsState.ragState.version)); }),
   http.put(`${B}/settings/dashboard/progress-rag`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, ragState.version); if (p) return p;
+    const p = ver(request, settingsState.ragState.version); if (p) return p;
     const b = (await request.json()) as { items?: Record<string, { enabled?: unknown; green?: unknown; amber?: unknown }>; reason?: string };
     const errs: { path: string; code: string }[] = [];
-    const saved: typeof ragState.saved = {};
+    const saved: typeof settingsState.ragState.saved = {};
     for (const c of RAG_CAT) {
       const it = b.items?.[c.code];
       if (!it || typeof it.enabled !== 'boolean' || typeof it.green !== 'number' || typeof it.amber !== 'number') { errs.push({ path: `/items/${c.code}`, code: 'required' }); continue; }
@@ -2079,28 +2386,28 @@ export const settingsHandlers = [
     }
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    ragState = { version: ragState.version + 1, saved, updated_at: new Date().toISOString() };
-    return HttpResponse.json(ragView(), tag(ragState.version));
+    setRagState({ version: settingsState.ragState.version + 1, saved, updated_at: new Date().toISOString() });
+    return HttpResponse.json(ragView(), tag(settingsState.ragState.version));
   }),
   // ------------------------------------------------------------------ portfolio rollup (PMO-01, reusing #1938/#1945/#2488/#3488/#3096)
-  http.get(`${B}/settings/dashboard/portfolio`, () => { const g = guard(); if (g) return g; return HttpResponse.json(portfolioSettingsView(), tag(portfolioState.version)); }),
+  http.get(`${B}/settings/dashboard/portfolio`, () => { const g = guard(); if (g) return g; return HttpResponse.json(portfolioSettingsView(), tag(settingsState.portfolioState.version)); }),
   http.put(`${B}/settings/dashboard/portfolio`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, portfolioState.version); if (p) return p;
+    const p = ver(request, settingsState.portfolioState.version); if (p) return p;
     const b = (await request.json()) as { enabled?: boolean; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    portfolioState = { ...portfolioState, version: portfolioState.version + 1, enabled: b.enabled!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(portfolioSettingsView(), tag(portfolioState.version));
+    setPortfolioState({ ...settingsState.portfolioState, version: settingsState.portfolioState.version + 1, enabled: b.enabled!, updated_at: new Date().toISOString() });
+    return HttpResponse.json(portfolioSettingsView(), tag(settingsState.portfolioState.version));
   }),
-  http.get(`${B}/settings/dashboard/portfolio-exceptions`, () => { const g = guard(); if (g) return g; return HttpResponse.json(exceptionSettingsView(), tag(exceptionState.version)); }),
+  http.get(`${B}/settings/dashboard/portfolio-exceptions`, () => { const g = guard(); if (g) return g; return HttpResponse.json(exceptionSettingsView(), tag(settingsState.exceptionState.version)); }),
   http.put(`${B}/settings/dashboard/portfolio-exceptions`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, exceptionState.version); if (p) return p;
+    const p = ver(request, settingsState.exceptionState.version); if (p) return p;
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     const errs: { path: string; code: string }[] = [];
     const num = (k: string, lo: number, hi: number) => { if (typeof b[k] !== 'number' || (b[k] as number) < lo || (b[k] as number) > hi) errs.push({ path: `/${k}`, code: 'invalid' }); };
@@ -2112,21 +2419,21 @@ export const settingsHandlers = [
     if (typeof b.include_unassigned !== 'boolean') errs.push({ path: '/include_unassigned', code: 'required' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    exceptionState = { ...exceptionState, enabled: b.enabled as boolean, spi_threshold: b.spi_threshold as number, lag_pp_threshold: b.lag_pp_threshold as number, site_lag_pp_threshold: b.site_lag_pp_threshold as number, decision_window_days: b.decision_window_days as number, max_items: b.max_items as number, ordering: b.ordering as typeof exceptionState.ordering, include_regions: b.include_regions as boolean, include_unassigned: b.include_unassigned as boolean, freshness_warn_days: b.freshness_warn_days as number, perf_p95_budget_ms: b.perf_p95_budget_ms as number, version: exceptionState.version + 1, updated_at: new Date().toISOString() };
-    return HttpResponse.json(exceptionSettingsView(), tag(exceptionState.version));
+    setExceptionState({ ...settingsState.exceptionState, enabled: b.enabled as boolean, spi_threshold: b.spi_threshold as number, lag_pp_threshold: b.lag_pp_threshold as number, site_lag_pp_threshold: b.site_lag_pp_threshold as number, decision_window_days: b.decision_window_days as number, max_items: b.max_items as number, ordering: b.ordering as typeof settingsState.exceptionState.ordering, include_regions: b.include_regions as boolean, include_unassigned: b.include_unassigned as boolean, freshness_warn_days: b.freshness_warn_days as number, perf_p95_budget_ms: b.perf_p95_budget_ms as number, version: settingsState.exceptionState.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(exceptionSettingsView(), tag(settingsState.exceptionState.version));
   }),
-  http.get(`${B}/settings/dashboard/portfolio-insight`, () => { const g = guard(); if (g) return g; return HttpResponse.json(insightView(), tag(insightState.version)); }),
+  http.get(`${B}/settings/dashboard/portfolio-insight`, () => { const g = guard(); if (g) return g; return HttpResponse.json(insightView(), tag(settingsState.insightState.version)); }),
   http.put(`${B}/settings/dashboard/portfolio-insight`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, insightState.version); if (p) return p;
+    const p = ver(request, settingsState.insightState.version); if (p) return p;
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     if (typeof b.enabled !== 'boolean' || (b.reason ?? '').trim().length < 3) return fields({ path: '/enabled', code: 'required' });
     const settings = { ...b }; delete settings.reason;
-    insightState = { settings: { ...insightState.settings, ...settings } as typeof insightState.settings, version: insightState.version + 1, updated_at: new Date().toISOString() };
-    return HttpResponse.json(insightView(), tag(insightState.version));
+    setInsightState({ settings: { ...settingsState.insightState.settings, ...settings } as typeof settingsState.insightState.settings, version: settingsState.insightState.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(insightView(), tag(settingsState.insightState.version));
   }),
-  http.get(`${B}/portfolio/insight`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ settings: insightState.settings, stakeholder_engagements: [{ code: 'STK-1', title_en: 'Ministry', title_ar: 'الوزارة' }], benchmark_metrics: [{ code: 'BM-1', title_en: 'SPI', title_ar: null }], telecom_capabilities: [{ code: 'CAP-1', title_en: 'Radio access', title_ar: null }], site_coverage_profiles: [{ code: 'COV-1', title_en: 'Tripoli 4G', title_ar: null }], lesson_project_links: [{ code: 'LES-1', title_en: 'Early permits', title_ar: null }] }); }),
+  http.get(`${B}/portfolio/insight`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ settings: settingsState.insightState.settings, stakeholder_engagements: [{ code: 'STK-1', title_en: 'Ministry', title_ar: 'الوزارة' }], benchmark_metrics: [{ code: 'BM-1', title_en: 'SPI', title_ar: null }], telecom_capabilities: [{ code: 'CAP-1', title_en: 'Radio access', title_ar: null }], site_coverage_profiles: [{ code: 'COV-1', title_en: 'Tripoli 4G', title_ar: null }], lesson_project_links: [{ code: 'LES-1', title_en: 'Early permits', title_ar: null }] }); }),
   http.get(`${B}/portfolio/insight/stakeholder-engagement`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ overdue_actions: 1, by_sentiment: { supportive: 1 }, quadrants: { manage_closely: 1, keep_satisfied: 0, keep_informed: 0, monitor: 0 } }); }),
   http.get(`${B}/portfolio/insight/benchmark`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ metric_code: 'spi', period: '2026-12', median: 0.9, best: 1, higher_is_better: true, rows: [] }); }),
   http.get(`${B}/portfolio/insight/capability-map`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ target_maturity: 3, domains: [{ domain: 'radio_access', capabilities: 1, avg_maturity: 2, avg_target: 3, below_target: 1 }] }); }),
@@ -2134,7 +2441,7 @@ export const settingsHandlers = [
   http.get(`${B}/portfolio/insight/coverage-layer`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ layer: [{ site_code: 'BG105', name: 'Tripoli', name_ar: null, technology: '4G', status: 'on_air', radius_km: 5 }] }); }),
   http.get(`${B}/portfolio/insight/lessons`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ project_ref: 'north', lessons: [] }); }),
   http.post(`${B}/portfolio/insight/:kind`, async ({ request }) => { const g = needAdmin() ?? insightGate(); if (g) return g; const b = (await request.json()) as { code?: string; title_en?: string; reason?: string }; if (!b.code || !b.title_en || (b.reason ?? '').trim().length < 3) return fields({ path: '/code', code: 'required' }); return HttpResponse.json({ id: 'insight-1', version: 1 }); }),
-  http.get(`${B}/portfolio/rollup`, () => { const g = guard(); if (g) return g; if (!portfolioState.enabled) return problem(404, 'not_found', 'The portfolio rollup is off.'); return HttpResponse.json(PMO_ROLLUP); }),
+  http.get(`${B}/portfolio/rollup`, () => { const g = guard(); if (g) return g; if (!settingsState.portfolioState.enabled) return problem(404, 'not_found', 'The portfolio rollup is off.'); return HttpResponse.json(PMO_ROLLUP); }),
   http.get(`${B}/project-portfolios/rollup`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PMO_PORTFOLIOS_ROLLUP); }),
   // ------------------------------------------------------------------ Multi Project (contract 0.15.7226)
   http.get(`${B}/projects`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mpDirectory()); }),
@@ -2142,26 +2449,26 @@ export const settingsHandlers = [
     const g = guard(); if (g) return g;
     const b = (await request.json()) as { code?: string };
     if (!mpProjects.some((p) => p.code === b.code)) return fields({ path: '/code', code: 'invalid' });
-    multiProject = { ...multiProject, default_project_code: b.code as string };
+    setMultiProject({ ...settingsState.multiProject, default_project_code: b.code as string });
     return HttpResponse.json(mpDirectory());
   }),
-  http.get(`${B}/settings/multi-project`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mpView(), tag(multiProject.version)); }),
+  http.get(`${B}/settings/multi-project`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mpView(), tag(settingsState.multiProject.version)); }),
   http.put(`${B}/settings/multi-project`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, multiProject.version); if (p) return p;
+    const p = ver(request, settingsState.multiProject.version); if (p) return p;
     const b = (await request.json()) as Record<string, unknown>;
     const errs: { path: string; code: string }[] = [];
     for (const k of ['enabled', 'picker_after_login', 'switcher_visible', 'allow_cross_project_links', 'portfolio_readonly']) if (typeof b[k] !== 'boolean') errs.push({ path: `/${k}`, code: 'required' });
     if (typeof b.default_project_code !== 'string' || !mpProjects.some((x) => x.code === b.default_project_code)) errs.push({ path: '/default_project_code', code: 'invalid' });
     if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    multiProject = {
+    setMultiProject({
       enabled: b.enabled as boolean, picker_after_login: b.picker_after_login as boolean, switcher_visible: b.switcher_visible as boolean,
       default_project_code: b.default_project_code as string, allow_cross_project_links: b.allow_cross_project_links as boolean,
-      portfolio_readonly: b.portfolio_readonly as boolean, isolation: typeof b.isolation === 'boolean' ? b.isolation : multiProject.isolation, version: multiProject.version + 1, updated_at: new Date().toISOString(),
-    };
-    return HttpResponse.json(mpView(), tag(multiProject.version));
+      portfolio_readonly: b.portfolio_readonly as boolean, isolation: typeof b.isolation === 'boolean' ? b.isolation : settingsState.multiProject.isolation, version: settingsState.multiProject.version + 1, updated_at: new Date().toISOString(),
+    });
+    return HttpResponse.json(mpView(), tag(settingsState.multiProject.version));
   }),
   // ------------------------------------------------------------------ change log of the dashboard and goals settings (contract 0.15.433, settings review gap 6)
   http.get(`${B}/settings/change-log`, ({ request }) => {
@@ -2175,25 +2482,25 @@ export const settingsHandlers = [
     });
   }),
   // ------------------------------------------------------------------ forecast window (contract 0.15.431, settings review gap 4)
-  http.get(`${B}/settings/dashboard/forecast-window`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fcView(), tag(fcState.version)); }),
+  http.get(`${B}/settings/dashboard/forecast-window`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fcView(), tag(settingsState.fcState.version)); }),
   http.put(`${B}/settings/dashboard/forecast-window`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, fcState.version); if (p) return p;
+    const p = ver(request, settingsState.fcState.version); if (p) return p;
     const b = (await request.json()) as { weeks?: number; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (!Number.isInteger(b.weeks) || b.weeks! < 2 || b.weeks! > 12) errs.push({ path: '/weeks', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    fcState = { ...fcState, version: fcState.version + 1, weeks: b.weeks!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(fcView(), tag(fcState.version));
+    setFcState({ ...settingsState.fcState, version: settingsState.fcState.version + 1, weeks: b.weeks!, updated_at: new Date().toISOString() });
+    return HttpResponse.json(fcView(), tag(settingsState.fcState.version));
   }),
   // ------------------------------------------------------------------ default warranty months (contract 0.15.1366, GR-4)
-  http.get(`${B}/settings/warranty-default-months`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...wdmState }, tag(wdmState.version)); }),
+  http.get(`${B}/settings/warranty-default-months`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...settingsState.wdmState }, tag(settingsState.wdmState.version)); }),
   http.put(`${B}/settings/warranty-default-months`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, wdmState.version); if (p) return p;
+    const p = ver(request, settingsState.wdmState.version); if (p) return p;
     const b = (await request.json()) as { rows?: WdmRow[]; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -2207,15 +2514,15 @@ export const settingsHandlers = [
     });
     if (!Array.isArray(b.rows) || b.rows.length > 200) errs.push({ path: '/rows', code: 'invalid' });
     if (errs.length) return fields(...errs);
-    wdmState = { ...wdmState, version: wdmState.version + 1, rows: b.rows!, updated_at: new Date().toISOString() };
-    return HttpResponse.json({ ...wdmState }, tag(wdmState.version));
+    setWdmState({ ...settingsState.wdmState, version: settingsState.wdmState.version + 1, rows: b.rows!, updated_at: new Date().toISOString() });
+    return HttpResponse.json({ ...settingsState.wdmState }, tag(settingsState.wdmState.version));
   }),
   // ------------------------------------------------------------------ weather overlay (contract 0.15.2770, N-136)
-  http.get(`${B}/settings/weather`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...wxState }, tag(wxState.version)); }),
+  http.get(`${B}/settings/weather`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...settingsState.wxState }, tag(settingsState.wxState.version)); }),
   http.put(`${B}/settings/weather`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, wxState.version); if (p) return p;
+    const p = ver(request, settingsState.wxState.version); if (p) return p;
     const b = (await request.json()) as Partial<WxCfg> & { reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -2224,29 +2531,43 @@ export const settingsHandlers = [
     const range: Record<string, [number, number]> = { days: [1, 7], refresh_minutes: [60, 1440], rain_mm: [1, 500], wind_kmh: [10, 300], heat_c: [20, 60] };
     for (const [k, [lo, hi]] of Object.entries(range)) { const v = (b as Record<string, unknown>)[k]; if (!Number.isInteger(v) || (v as number) < lo || (v as number) > hi) errs.push({ path: `/${k}`, code: 'invalid' }); }
     if (errs.length) return fields(...errs);
-    wxState = { ...wxState, enabled: b.enabled!, provider: b.provider!, days: b.days!, refresh_minutes: b.refresh_minutes!, rain_mm: b.rain_mm!, wind_kmh: b.wind_kmh!, heat_c: b.heat_c!, version: wxState.version + 1, updated_at: new Date().toISOString() };
-    return HttpResponse.json({ ...wxState }, tag(wxState.version));
+    setWxState({ ...settingsState.wxState, enabled: b.enabled!, provider: b.provider!, days: b.days!, refresh_minutes: b.refresh_minutes!, rain_mm: b.rain_mm!, wind_kmh: b.wind_kmh!, heat_c: b.heat_c!, version: settingsState.wxState.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json({ ...settingsState.wxState }, tag(settingsState.wxState.version));
   }),
   http.get(`${B}/weather/forecast`, () => {
     const g = guard(); if (g) return g;
-    const head = { enabled: wxState.enabled, provider: wxState.provider, days: wxState.days, thresholds: { rain_mm: wxState.rain_mm, wind_kmh: wxState.wind_kmh, heat_c: wxState.heat_c } };
-    if (!wxState.enabled) return HttpResponse.json({ ...head, sites: [] });
+    const head = { enabled: settingsState.wxState.enabled, provider: settingsState.wxState.provider, days: settingsState.wxState.days, thresholds: { rain_mm: settingsState.wxState.rain_mm, wind_kmh: settingsState.wxState.wind_kmh, heat_c: settingsState.wxState.heat_c } };
+    if (!settingsState.wxState.enabled) return HttpResponse.json({ ...head, sites: [] });
     const sites = Array.from({ length: SITE_COUNT }, (_, i) => ({ i, m: mapItem(i) })).filter((x) => x.m.overall_status !== 'cancelled' && x.m.has_coordinates)
-      .map((x) => ({ site_id: x.m.id, provider: wxState.provider, fetched_at: new Date().toISOString(), days: wxDays(x.i) }));
+      .map((x) => ({ site_id: x.m.id, provider: settingsState.wxState.provider, fetched_at: new Date().toISOString(), days: wxDays(x.i) }));
     return HttpResponse.json({ ...head, sites });
   }),
   http.get(`${B}/warranty-dlp/default-months`, ({ request }) => {
     const g = guard(); if (g) return g;
     const c = new URL(request.url).searchParams.get('contractor');
-    const hit = c ? wdmState.rows.find((r) => r.contractor === c && !r.scope) : undefined;
+    const hit = c ? settingsState.wdmState.rows.find((r) => r.contractor === c && !r.scope) : undefined;
     return HttpResponse.json(hit ? { months: hit.months, source: 'contractor' } : { months: null, source: null });
   }),
+  http.get(`${B}/settings/dashboard/site-health-weights`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...settingsState.shwState }, tag(settingsState.shwState.version)); }),
+  http.put(`${B}/settings/dashboard/site-health-weights`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, settingsState.shwState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, number | string>;
+    const errs: { path: string; code: string }[] = [];
+    for (const k of ['tasks', 'docs', 'snags', 'delay']) if (!Number.isInteger(b[k]) || (b[k] as number) < 0 || (b[k] as number) > 100) errs.push({ path: `/${k}`, code: 'invalid' });
+    if (!errs.length && ['tasks', 'docs', 'snags', 'delay'].every((k) => b[k] === 0)) errs.push({ path: '/tasks', code: 'all_zero' });
+    if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    setShwState({ ...settingsState.shwState, version: settingsState.shwState.version + 1, tasks: b.tasks as number, docs: b.docs as number, snags: b.snags as number, delay: b.delay as number, updated_at: new Date().toISOString() });
+    return HttpResponse.json({ ...settingsState.shwState }, tag(settingsState.shwState.version));
+  }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
-  http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),
+  http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(settingsState.bandsState.version)); }),
   http.put(`${B}/settings/dashboard/health-bands`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, bandsState.version); if (p) return p;
+    const p = ver(request, settingsState.bandsState.version); if (p) return p;
     const b = (await request.json()) as { green?: number; amber?: number; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (!Number.isInteger(b.green) || b.green! < 1 || b.green! > 100) errs.push({ path: '/green', code: 'invalid' });
@@ -2254,16 +2575,16 @@ export const settingsHandlers = [
     if (!errs.length && b.green! <= b.amber!) errs.push({ path: '/green', code: 'invalid_order' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    bandsState = { ...bandsState, version: bandsState.version + 1, green: b.green!, amber: b.amber!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(bandsView(), tag(bandsState.version));
+    setBandsState({ ...settingsState.bandsState, version: settingsState.bandsState.version + 1, green: b.green!, amber: b.amber!, updated_at: new Date().toISOString() });
+    return HttpResponse.json(bandsView(), tag(settingsState.bandsState.version));
   }),
   // ------------------------------------------------------------------ goals (contract 0.15.160)
-  http.get(`${B}/settings/goals`, () => { const g = guard(); if (g) return g; return HttpResponse.json(goalsView(), tag(goalsState.version)); }),
+  http.get(`${B}/settings/goals`, () => { const g = guard(); if (g) return g; return HttpResponse.json(goalsView(), tag(settingsState.goalsState.version)); }),
   http.put(`${B}/settings/goals`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { goals: MockGoal[] };
-    goalsState = { ...goalsState, version: goalsState.version + 1, goals: b.goals, updated_at: new Date().toISOString() };
-    return HttpResponse.json(goalsView(), tag(goalsState.version));
+    setGoalsState({ ...settingsState.goalsState, version: settingsState.goalsState.version + 1, goals: b.goals, updated_at: new Date().toISOString() });
+    return HttpResponse.json(goalsView(), tag(settingsState.goalsState.version));
   }),
   http.get(`${B}/goals/progress`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ goals: goalsProgress() }); }),
   // ------------------------------------------------------------------ calendar
@@ -2334,7 +2655,7 @@ export const settingsHandlers = [
   }),
   // 0.14.2 (Q440): confirm or withdraw the official calendar
   // 0.15.849 (B-025): days before a tentative holiday that the daily job reminds the System Admins
-  http.get(`${B}/settings/calendar/reminder-days`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ reminder_days: reminderDays }); }),
+  http.get(`${B}/settings/calendar/reminder-days`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ reminder_days: settingsState.reminderDays }); }),
   http.put(`${B}/settings/calendar/reminder-days`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reminder_days?: unknown; reason?: string } & Record<string, unknown>>(request);
@@ -2342,8 +2663,8 @@ export const settingsHandlers = [
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     if (!Number.isInteger(b.reminder_days) || (b.reminder_days as number) < 1 || (b.reminder_days as number) > 90) errs.push({ path: '/reminder_days', code: 'out_of_range' });
     if (errs.length) return fields(...errs);
-    reminderDays = b.reminder_days as number;
-    return HttpResponse.json({ reminder_days: reminderDays });
+    setReminderDays(b.reminder_days as number);
+    return HttpResponse.json({ reminder_days: settingsState.reminderDays });
   }),
   // 0.15.3150 (ENG-28): the switch of the shared calendar engine
   http.get(`${B}/settings/calendar/engine`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...calEngine, can_edit: true }, tag(calEngine.version)); }),
@@ -2678,7 +2999,7 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown> & { reason?: string; features?: Record<string, unknown>; providers?: Record<string, Record<string, unknown>> }>(request);
     const known = ['access', 'provider', 'providers', 'external_allowed', 'fallback', 'features', 'per_user_daily', 'global_daily', 'keep_text', 'redact', 'retention_days', 'memory', 'ask', 'governance', 'reason'];
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !known.includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection'];
+    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection'];
     const provBad = (kind: string, p: Record<string, unknown> | undefined) => !p || typeof p !== 'object' || Object.keys(p).some((k) => !['endpoint_url', 'models', 'default_model', 'timeout_ms', 'embeddings_model'].includes(k))
       || typeof p.endpoint_url !== 'string' || String(p.endpoint_url).length > 200
       || (String(p.endpoint_url) !== '' && !/^https?:\/\/\S+$/.test(String(p.endpoint_url)))
@@ -2697,6 +3018,7 @@ export const settingsHandlers = [
       || typeof b.keep_text !== 'boolean'
       || !Array.isArray(b.redact) || b.redact.length > 50 || b.redact.some((r) => typeof r !== 'string' || (r as string).length < 1 || (r as string).length > 100)
       || typeof b.retention_days !== 'number' || b.retention_days < 7 || b.retention_days > 3650) errs.push({ path: '/config', code: 'invalid' });
+    if (b.features?.doc_pdf === true && b.features?.doc_reading !== true) errs.push({ path: '/features/doc_pdf', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
@@ -2918,12 +3240,14 @@ export const settingsHandlers = [
     if (c.access === 'off' || !c.features.doc_reading) return problem(403, 'forbidden', 'The document reading feature is off.');
     const b = await body<{ filename?: unknown; mime?: unknown; content_base64?: unknown }>(request);
     const filename = typeof b.filename === 'string' && b.filename.trim() ? b.filename.trim() : '';
-    if (!filename || !['image/jpeg', 'image/png', 'image/webp'].includes(String(b.mime)) || typeof b.content_base64 !== 'string' || b.content_base64.length < 8) return problem(422, 'validation_failed', 'A JPEG, PNG or WebP image is needed.');
-    const text = `number: DN-77\ndate: 2026-11-30\npallets: 4`;
+    const isPdf = b.mime === 'application/pdf';
+    if (isPdf && !c.features.doc_pdf) return problem(403, 'forbidden', 'This AI feature is switched off.');
+    if (!filename || !['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(String(b.mime)) || typeof b.content_base64 !== 'string' || b.content_base64.length < 8 || b.content_base64.length > 14_000_000) return problem(422, 'validation_failed', 'A JPEG, PNG or WebP image, or a PDF of up to 10 MB, is needed.');
+    const text = isPdf ? `number: DN-77 [${filename}, p.1]\npallets: 4 [${filename}, p.2]` : `number: DN-77\ndate: 2026-11-30\npallets: 4`;
     const now = new Date().toISOString();
-    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'doc_reading', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: b.content_base64.length, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: isPdf ? 'doc_pdf' : 'doc_reading', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: b.content_base64.length, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
     aiCalls().push(rec);
-    return HttpResponse.json({ id: rec.id, text, sources: [{ entity: 'upload', id: filename, display: filename }] });
+    return HttpResponse.json({ id: rec.id, text, sources: isPdf ? [1, 2].map((n) => ({ entity: 'upload', id: `${filename}#${n}`, display: `${filename}, p.${n}` })) : [{ entity: 'upload', id: filename, display: filename }] });
   }),
 
   // ------------------------------------------------------------------ POST /ai/data-quality (the mock reports one canned duplicate pair of the visible sites)
@@ -3601,7 +3925,7 @@ export const settingsHandlers = [
     if (ids.join(',') === secPages.allowed.slice().sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(',')) return problem(409, 'invalid_transition', 'These are already the security page roles in force.');
     secPages.allowed = ids; secPages.version += 1; secPages.updated_at = new Date().toISOString();
     const v = viewer()!;
-    secPagesBy = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
+    setSecPagesBy({ id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id });
     return HttpResponse.json(secPagesView(), tag(secPages.version));
   }),
   // ------------------------------------------------------------------ 0.15.3822: the warehouse lots option, off by default
@@ -4054,25 +4378,25 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
   // ------------------------------------------------------------------ files and exports limits (contract 0.15.2771)
-  http.get(`${B}/settings/file-limits`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version)); }),
+  http.get(`${B}/settings/file-limits`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...settingsState.flState, ranges: FL_RANGES, environment: flEnv }, tag(settingsState.flState.version)); }),
   http.put(`${B}/settings/file-limits`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, flState.version); if (p) return p;
+    const p = ver(request, settingsState.flState.version); if (p) return p;
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     for (const [k, r] of Object.entries(FL_RANGES)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
     if (errs.length) return fields(...errs);
-    flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
-    return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
+    setFlState({ ...settingsState.flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: settingsState.flState.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json({ ...settingsState.flState, ranges: FL_RANGES, environment: flEnv }, tag(settingsState.flState.version));
   }),
   // ------------------------------------------------------------------ unified engines settings (contract 0.15.10900)
-  http.get(`${B}/engines/settings`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(enginesState, tag(enginesState.version)); }),
+  http.get(`${B}/engines/settings`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.enginesState, tag(settingsState.enginesState.version)); }),
   http.put(`${B}/engines/settings`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, enginesState.version); if (p) return p;
+    const p = ver(request, settingsState.enginesState.version); if (p) return p;
     const b = (await request.json()) as { import?: Record<string, unknown>; export?: Record<string, unknown>; templates?: Record<string, unknown>; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -4082,15 +4406,15 @@ export const settingsHandlers = [
     bool('/export/enabled', b.export?.enabled); bool('/export/notify_on_done', b.export?.notify_on_done); int('/export/retention_days', b.export?.retention_days, 1, 90);
     bool('/templates/enabled', b.templates?.enabled); bool('/templates/render_preview', b.templates?.render_preview); bool('/templates/sanitize_html', b.templates?.sanitize_html);
     if (errs.length) return fields(...errs);
-    enginesState = { import: b.import as typeof enginesState.import, export: b.export as typeof enginesState.export, templates: b.templates as typeof enginesState.templates, version: enginesState.version + 1, can_edit: true };
-    return HttpResponse.json(enginesState, tag(enginesState.version));
+    setEnginesState({ import: b.import as typeof settingsState.enginesState.import, export: b.export as typeof settingsState.enginesState.export, templates: b.templates as typeof settingsState.enginesState.templates, version: settingsState.enginesState.version + 1, can_edit: true });
+    return HttpResponse.json(settingsState.enginesState, tag(settingsState.enginesState.version));
   }),
   // ------------------------------------------------------------------ settings lists and inheritance (contract 0.15.9152, P-18)
   http.get(`${B}/settings/scoped`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const u = new URL(request.url); const scope = u.searchParams.get('scope') ?? '';
     if (!SC_SCOPES.includes(scope)) return fields({ path: '/scope', code: 'invalid' });
-    if (scope === 'global') return HttpResponse.json({ scope, items: [{ key: 'files.limits', value: { company_file_max_mb: flState.company_file_max_mb }, updated_at: null }] });
+    if (scope === 'global') return HttpResponse.json({ scope, items: [{ key: 'files.limits', value: { company_file_max_mb: settingsState.flState.company_file_max_mb }, updated_at: null }] });
     const own = scOwner(scope, u.searchParams.get('project'), u.searchParams.get('user'), u.searchParams.get('device'));
     if (scope !== 'system' && !own) return fields({ path: `/${scope}`, code: 'required' });
     return HttpResponse.json({ scope, items: scRows.filter((r) => r.scope === scope && r.owner === own).map(({ key, value, owner, updated_at }) => ({ key, value, scope_project: scope === 'project' ? owner : null, scope_user: scope === 'user' ? owner : null, scope_device: scope === 'device' ? owner : null, updated_at })) });
@@ -4163,24 +4487,24 @@ export const settingsHandlers = [
   }),
   http.put(`${B}/settings/pmo-type`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { reason?: string; type?: string; governance_limits?: Partial<typeof pmoLimitsState> };
+    const b = (await request.json()) as { reason?: string; type?: string; governance_limits?: Partial<typeof settingsState.pmoLimitsState> };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (!PMO_TYPE_VALUES.includes(b.type ?? '')) errs.push({ path: '/type', code: 'invalid' });
     if (errs.length) return fields(...errs);
-    const prev = pmoTypeState.type;
-    pmoTypeState = { type: b.type as PmoType, version: pmoTypeState.version + 1, source: 'global' };
-    if (b.governance_limits) pmoLimitsState = { ...pmoLimitsState, ...b.governance_limits, version: pmoLimitsState.version + 1 };
-    return HttpResponse.json({ type: pmoTypeState.type, governance: PMO_TYPE_GOV[pmoTypeState.type], previous_type: prev, source: 'global', governance_limits: pmoLimitsState });
+    const prev = settingsState.pmoTypeState.type;
+    setPmoTypeState({ type: b.type as PmoType, version: settingsState.pmoTypeState.version + 1, source: 'global' });
+    if (b.governance_limits) setPmoLimitsState({ ...settingsState.pmoLimitsState, ...b.governance_limits, version: settingsState.pmoLimitsState.version + 1 });
+    return HttpResponse.json({ type: settingsState.pmoTypeState.type, governance: PMO_TYPE_GOV[settingsState.pmoTypeState.type], previous_type: prev, source: 'global', governance_limits: settingsState.pmoLimitsState });
   }),
   // ------------------------------------------------------------------ carry open meeting actions (contract 0.15.6021)
   // ------------------------------------------------------------------ Connect Mobile full settings contract (contract 0.15.9732)
-  http.get(`${B}/settings/connect-mobile-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...cmState, can_edit: isAdmin() }, tag(cmState.version)); }),
-  http.get(`${B}/connect-mobile/app-releases`, () => { const g = guard(); if (g) return g; const open = cmState.enabled === true && cmState.kill_switch !== true; const direct = (cmState.settings as { distribution?: { directDownloadEnabled?: boolean } }).distribution?.directDownloadEnabled === true; const items = mpaRels.filter((r) => r.enabled && r.scan_status === 'scan_pass' && ['mobile:connect-mobile-android', 'mobile:connect-mobile-ios'].includes(r.card_key) && (isAdmin() || (open && (r.card_key !== 'mobile:connect-mobile-android' || direct)))).map((r) => ({ card_key: r.card_key, version: r.version, fingerprint: r.fingerprint, changelog_en: r.changelog_en, changelog_ar: r.changelog_ar, scan_status: r.scan_status, enabled: r.enabled })); return HttpResponse.json({ items }); }),
+  http.get(`${B}/settings/connect-mobile-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...settingsState.cmState, can_edit: isAdmin() }, tag(settingsState.cmState.version)); }),
+  http.get(`${B}/connect-mobile/app-releases`, () => { const g = guard(); if (g) return g; const open = settingsState.cmState.enabled === true && settingsState.cmState.kill_switch !== true; const direct = (settingsState.cmState.settings as { distribution?: { directDownloadEnabled?: boolean } }).distribution?.directDownloadEnabled === true; const items = settingsState.mpaRels.filter((r) => r.enabled && r.scan_status === 'scan_pass' && ['mobile:connect-mobile-android', 'mobile:connect-mobile-ios'].includes(r.card_key) && (isAdmin() || (open && (r.card_key !== 'mobile:connect-mobile-android' || direct)))).map((r) => ({ card_key: r.card_key, version: r.version, fingerprint: r.fingerprint, changelog_en: r.changelog_en, changelog_ar: r.changelog_ar, scan_status: r.scan_status, enabled: r.enabled })); return HttpResponse.json({ items }); }),
   http.put(`${B}/settings/connect-mobile-features`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, cmState.version); if (p) return p;
+    const p = ver(request, settingsState.cmState.version); if (p) return p;
     const b = (await request.json()) as { value?: Record<string, unknown>; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -4193,48 +4517,48 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     const v = viewer()!;
     const inc = (value.settings ?? {}) as Record<string, unknown>;
-    const deep: Record<string, unknown> = { ...cmState.settings, ...inc };
+    const deep: Record<string, unknown> = { ...settingsState.cmState.settings, ...inc };
     for (const sec of ['distribution', 'auth', 'offline', 'connect', 'employee', 'notifications', 'capture', 'location', 'accessibility', 'lifecycle', 'bearer']) {
-      deep[sec] = { ...(cmState.settings as unknown as Record<string, object>)[sec], ...((inc[sec] as object) ?? {}) };
+      deep[sec] = { ...(settingsState.cmState.settings as unknown as Record<string, object>)[sec], ...((inc[sec] as object) ?? {}) };
     }
     const merged = resolveConnectMobileSettings(deep);
-    cmState = { ...cmState, ...connectMobileValue(merged),
+    setCmState({ ...settingsState.cmState, ...connectMobileValue(merged),
       kill_switch: merged.killSwitch, offline_enabled: merged.offline.enabled, offline_conflict_rule: merged.offline.conflictRule, bearer_write_enabled: merged.bearer.writeScopeEnabled,
       max_devices_per_user: merged.auth.maxDevicesPerUser, push_enabled: merged.notifications.pushEnabled, push_bundle_id: merged.distribution.bundleId,
-      push_apns_enabled: (value.push_apns_enabled as boolean) ?? cmState.push_apns_enabled,
-      push_fcm_enabled: (value.push_fcm_enabled as boolean) ?? cmState.push_fcm_enabled,
-      push_apns_sandbox: (value.push_apns_sandbox as boolean) ?? cmState.push_apns_sandbox,
-      push_apns_team_id: (value.push_apns_team_id as string) ?? cmState.push_apns_team_id,
-      push_apns_key_id: (value.push_apns_key_id as string) ?? cmState.push_apns_key_id,
-      push_fcm_project_id: (value.push_fcm_project_id as string) ?? cmState.push_fcm_project_id,
-      version: cmState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } };
-    return HttpResponse.json(cmState, tag(cmState.version));
+      push_apns_enabled: (value.push_apns_enabled as boolean) ?? settingsState.cmState.push_apns_enabled,
+      push_fcm_enabled: (value.push_fcm_enabled as boolean) ?? settingsState.cmState.push_fcm_enabled,
+      push_apns_sandbox: (value.push_apns_sandbox as boolean) ?? settingsState.cmState.push_apns_sandbox,
+      push_apns_team_id: (value.push_apns_team_id as string) ?? settingsState.cmState.push_apns_team_id,
+      push_apns_key_id: (value.push_apns_key_id as string) ?? settingsState.cmState.push_apns_key_id,
+      push_fcm_project_id: (value.push_fcm_project_id as string) ?? settingsState.cmState.push_fcm_project_id,
+      version: settingsState.cmState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    return HttpResponse.json(settingsState.cmState, tag(settingsState.cmState.version));
   }),
-  http.get(`${B}/settings/connect-mobile-push-keys`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(cmPushKeys); }),
+  http.get(`${B}/settings/connect-mobile-push-keys`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.cmPushKeys); }),
   http.put(`${B}/settings/connect-mobile-push-keys`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { provider?: string; key?: string | null; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (b.provider !== 'apns' && b.provider !== 'fcm') return fields({ path: '/provider', code: 'invalid' });
-    cmPushKeys = { ...cmPushKeys, [`${b.provider}_configured`]: b.key !== null, updated_at: new Date().toISOString() };
-    return HttpResponse.json(cmPushKeys);
+    setCmPushKeys({ ...settingsState.cmPushKeys, [`${b.provider}_configured`]: b.key !== null, updated_at: new Date().toISOString() });
+    return HttpResponse.json(settingsState.cmPushKeys);
   }),
-  http.get(`${B}/settings/meeting-carry-over`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mcState, tag(mcState.version)); }),
+  http.get(`${B}/settings/meeting-carry-over`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.mcState, tag(settingsState.mcState.version)); }),
   http.put(`${B}/settings/meeting-carry-over`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, mcState.version); if (p) return p;
+    const p = ver(request, settingsState.mcState.version); if (p) return p;
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if (errs.length) return fields(...errs);
     const v = viewer()!;
-    mcState = { enabled: b.enabled as boolean, version: mcState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } };
-    return HttpResponse.json(mcState, tag(mcState.version));
+    setMcState({ enabled: b.enabled as boolean, version: settingsState.mcState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    return HttpResponse.json(settingsState.mcState, tag(settingsState.mcState.version));
   }),
-  http.get(`${B}/registers/meetings/records/:id/carry-state`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: mcState.enabled, can_carry: false, previous: null, open_count: 0, carried_count: 0, carried_to: [] }); }),
-  http.post(`${B}/registers/meetings/records/:id/carry-actions`, () => { const g = guard(); if (g) return g; if (!mcState.enabled) return problem(409, 'invalid_transition', 'Carrying open actions is switched off.'); return HttpResponse.json({ carried: 0, skipped: 0, previous_entity_id: null }); }),
+  http.get(`${B}/registers/meetings/records/:id/carry-state`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: settingsState.mcState.enabled, can_carry: false, previous: null, open_count: 0, carried_count: 0, carried_to: [] }); }),
+  http.post(`${B}/registers/meetings/records/:id/carry-actions`, () => { const g = guard(); if (g) return g; if (!settingsState.mcState.enabled) return problem(409, 'invalid_transition', 'Carrying open actions is switched off.'); return HttpResponse.json({ carried: 0, skipped: 0, previous_entity_id: null }); }),
   // ------------------------------------------------------------------ system values (contract 0.15.2785)
   http.get(`${B}/settings/system-values/:group`, ({ params }) => { const g = needAdmin(); if (g) return g; const j = svOut(String(params.group)); return j ? HttpResponse.json(j, tag(svState.version)) : problem(404, 'not_found', 'Unknown group'); }),
   http.put(`${B}/settings/system-values/:group`, async ({ request, params }) => {
@@ -4259,18 +4583,18 @@ export const settingsHandlers = [
     return HttpResponse.json(svOut(grp), tag(svState.version));
   }),
   // ------------------------------------------------------------------ schedules (contract 0.15.2772)
-  http.get(`${B}/settings/schedules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(scOut(), tag(scState.version)); }),
+  http.get(`${B}/settings/schedules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(scOut(), tag(settingsState.scState.version)); }),
   http.put(`${B}/settings/schedules`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, scState.version); if (p) return p;
+    const p = ver(request, settingsState.scState.version); if (p) return p;
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     for (const k of Object.keys(SC_DEFAULTS)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < 0 || (v as number) > 23) errs.push({ path: `/${k}`, code: 'invalid' }); }
     if (errs.length) return fields(...errs);
-    scState = { ...scState, daily: b.daily as number, storage_purge: b.storage_purge as number, malware_rescan: b.malware_rescan as number, integrity: b.integrity as number, version: scState.version + 1, updated_at: new Date().toISOString() };
-    return HttpResponse.json(scOut(), tag(scState.version));
+    setScState({ ...settingsState.scState, daily: b.daily as number, storage_purge: b.storage_purge as number, malware_rescan: b.malware_rescan as number, integrity: b.integrity as number, version: settingsState.scState.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(scOut(), tag(settingsState.scState.version));
   }),
   http.post(`${B}/settings/schedules/run-now`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -4636,10 +4960,10 @@ export const settingsHandlers = [
     return HttpResponse.json(TD(), tag(TD().version));
   }),
   // 0.15.5073 (FT-32 PART 2, migrations 9401 and 9402): the approval workflow and the release records of the App Marketplace.
-  http.get(`${B}/settings/marketplace/approvals`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mpaSettings, tag(mpaSettings.version)); }),
+  http.get(`${B}/settings/marketplace/approvals`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.mpaSettings, tag(settingsState.mpaSettings.version)); }),
   http.put(`${B}/settings/marketplace/approvals`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const p = ver(request, mpaSettings.version); if (p) return p;
+    const p = ver(request, settingsState.mpaSettings.version); if (p) return p;
     const b = await body<{ request_ttl_days?: number; alerts?: boolean; retention_days?: number; reason?: string }>(request);
     const errs: { path: string; code: string }[] = [];
     if (!int(b.request_ttl_days, 1, 365)) errs.push({ path: '/request_ttl_days', code: 'out_of_range' });
@@ -4647,10 +4971,10 @@ export const settingsHandlers = [
     if (!int(b.retention_days, 30, 3650)) errs.push({ path: '/retention_days', code: 'out_of_range' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    mpaSettings = { request_ttl_days: b.request_ttl_days!, alerts: b.alerts!, retention_days: b.retention_days!, version: mpaSettings.version + 1 };
-    return HttpResponse.json(mpaSettings, tag(mpaSettings.version));
+    setMpaSettings({ request_ttl_days: b.request_ttl_days!, alerts: b.alerts!, retention_days: b.retention_days!, version: settingsState.mpaSettings.version + 1 });
+    return HttpResponse.json(settingsState.mpaSettings, tag(settingsState.mpaSettings.version));
   }),
-  http.get(`${B}/settings/marketplace/requests`, () => { const g = needAdmin(); if (g) return g; mpaExpire(); return HttpResponse.json([...mpaReqs].reverse()); }),
+  http.get(`${B}/settings/marketplace/requests`, () => { const g = needAdmin(); if (g) return g; mpaExpire(); return HttpResponse.json([...settingsState.mpaReqs].reverse()); }),
   http.post(`${B}/settings/marketplace/requests`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = await body<{ card_key?: string; action?: string; note?: string | null; release_id?: string | null }>(request);
@@ -4659,16 +4983,16 @@ export const settingsHandlers = [
     if (!['install', 'remove', 'suspend', 'resume', 'rollback'].includes(b.action ?? '')) errs.push({ path: '/action', code: 'invalid' });
     if (b.action === 'rollback' && !b.release_id) errs.push({ path: '/release_id', code: 'required' });
     if (errs.length) return fields(...errs);
-    const open = mpaReqs.find((r) => r.status === 'open' && r.requested_by === mpaMe() && r.card_key === b.card_key && r.action === b.action);
+    const open = settingsState.mpaReqs.find((r) => r.status === 'open' && r.requested_by === mpaMe() && r.card_key === b.card_key && r.action === b.action);
     if (open) return HttpResponse.json({ id: open.id });
     const now = Date.now();
-    const rec: MpaReq = { id: crypto.randomUUID(), card_key: b.card_key!, action: b.action!, release_id: b.release_id ?? null, requested_by: mpaMe(), requester_name: viewer()!.name, note: b.note ?? null, status: 'open', created_at: new Date(now).toISOString(), expires_at: new Date(now + mpaSettings.request_ttl_days * 86400000).toISOString(), decided_by: null, decider_name: null, decided_at: null, decision_reason: null, applied_by: null, applier_name: null, applied_at: null, row_version: 1 };
-    mpaReqs.push(rec);
+    const rec: MpaReq = { id: crypto.randomUUID(), card_key: b.card_key!, action: b.action!, release_id: b.release_id ?? null, requested_by: mpaMe(), requester_name: viewer()!.name, note: b.note ?? null, status: 'open', created_at: new Date(now).toISOString(), expires_at: new Date(now + settingsState.mpaSettings.request_ttl_days * 86400000).toISOString(), decided_by: null, decider_name: null, decided_at: null, decision_reason: null, applied_by: null, applier_name: null, applied_at: null, row_version: 1 };
+    settingsState.mpaReqs.push(rec);
     return HttpResponse.json({ id: rec.id });
   }),
   http.post(`${B}/settings/marketplace/requests/:id/withdraw`, ({ params }) => {
     const g = guard(); if (g) return g;
-    const r = mpaReqs.find((x) => x.id === params.id);
+    const r = settingsState.mpaReqs.find((x) => x.id === params.id);
     if (!r) return problem(404, 'not_found', 'The request does not exist.');
     if (r.requested_by !== mpaMe()) return problem(403, 'action_forbidden', 'Only the requester withdraws.');
     if (r.status !== 'open') return problem(409, 'invalid_transition', 'Only an open request can be withdrawn.');
@@ -4677,7 +5001,7 @@ export const settingsHandlers = [
   }),
   http.put(`${B}/settings/marketplace/requests/:id/decision`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
-    const r = mpaReqs.find((x) => x.id === params.id);
+    const r = settingsState.mpaReqs.find((x) => x.id === params.id);
     if (!r) return problem(404, 'not_found', 'The request does not exist.');
     const p = ver(request, r.row_version); if (p) return p;
     const b = await body<{ approve?: boolean; reason?: string }>(request);
@@ -4689,14 +5013,14 @@ export const settingsHandlers = [
   }),
   http.post(`${B}/settings/marketplace/requests/:id/apply`, ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
-    const r = mpaReqs.find((x) => x.id === params.id);
+    const r = settingsState.mpaReqs.find((x) => x.id === params.id);
     if (!r) return problem(404, 'not_found', 'The request does not exist.');
     const p = ver(request, r.row_version); if (p) return p;
     if (r.status !== 'approved') return problem(409, 'invalid_transition', 'Only an approved request can be applied.');
     if (r.requested_by === mpaMe()) return problem(409, 'invalid_transition', 'The requester may not apply an own request.');
     if (r.decided_by === mpaMe()) return problem(409, 'invalid_transition', 'The approver may not apply an own decision.');
     if (r.action === 'rollback') {
-      const rel = mpaRels.find((x) => x.id === r.release_id);
+      const rel = settingsState.mpaRels.find((x) => x.id === r.release_id);
       if (!rel) return problem(404, 'not_found', 'The rollback target release does not exist.');
       if (rel.card_key !== r.card_key) return fields({ path: '/release_id', code: 'invalid' });
       const why = mpaCompat(rel);
@@ -4705,7 +5029,7 @@ export const settingsHandlers = [
     Object.assign(r, { status: 'applied', applied_by: mpaMe(), applier_name: viewer()!.name, applied_at: new Date().toISOString(), row_version: r.row_version + 1 });
     return HttpResponse.json({ id: r.id, status: 'applied', row_version: r.row_version }, tag(r.row_version));
   }),
-  http.get(`${B}/settings/marketplace/releases`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mpaRels.map(mpaRelView)); }),
+  http.get(`${B}/settings/marketplace/releases`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.mpaRels.map(mpaRelView)); }),
   http.post(`${B}/settings/marketplace/releases`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<Partial<MpaRel> & { reason?: string }>(request);
@@ -4716,14 +5040,14 @@ export const settingsHandlers = [
     if (b.scan_status === 'scan_pass' && (!(b.fingerprint ?? '').trim() || !(b.scan_result ?? '').trim() || !b.scanned_at || Date.parse(b.scanned_at) > Date.now())) errs.push({ path: '/scan_status', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    if (mpaRels.some((x) => x.card_key === b.card_key && x.version === b.version)) return problem(409, 'duplicate', 'That version is already recorded.');
+    if (settingsState.mpaRels.some((x) => x.card_key === b.card_key && x.version === b.version)) return problem(409, 'duplicate', 'That version is already recorded.');
     const rec: MpaRel = { id: crypto.randomUUID(), card_key: b.card_key!, version: b.version!, fingerprint: b.fingerprint ?? null, compat_min: b.compat_min ?? null, compat_max: b.compat_max ?? null, changelog_en: b.changelog_en ?? null, changelog_ar: b.changelog_ar ?? null, scan_status: b.scan_status!, scan_result: b.scan_result ?? null, scanned_at: b.scanned_at ?? null, depends_on: b.depends_on ?? [], conflicts: b.conflicts ?? [], enabled: false, released_by_name: viewer()!.name, released_at: new Date().toISOString(), row_version: 1 };
-    mpaRels.push(rec);
+    settingsState.mpaRels.push(rec);
     return HttpResponse.json({ id: rec.id });
   }),
   http.put(`${B}/settings/marketplace/releases/:id/enabled`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
-    const r = mpaRels.find((x) => x.id === params.id);
+    const r = settingsState.mpaRels.find((x) => x.id === params.id);
     if (!r) return problem(404, 'not_found', 'The release does not exist.');
     const p = ver(request, r.row_version); if (p) return p;
     const b = await body<{ enabled?: boolean; reason?: string }>(request);
@@ -4968,6 +5292,39 @@ export const settingsHandlers = [
           if (typeof o.recent_max !== 'number' || !Number.isInteger(o.recent_max)) errs.push({ path: `${path}/recent_max`, code: 'invalid' });
           else if ((o.recent_max as number) < 1 || (o.recent_max as number) > 50) errs.push({ path: `${path}/recent_max`, code: 'out_of_range' });
         }
+      } else if (name === 'site_hub') {
+        for (const k of Object.keys(o)) if (!['pinned', 'scopes', 'default_scopes', 'hidden_cols', 'names'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.pinned !== undefined) {
+          if (typeof o.pinned !== 'number' || !Number.isInteger(o.pinned) || o.pinned < 0) errs.push({ path: `${path}/pinned`, code: 'invalid' });
+          else if (o.pinned > 6) errs.push({ path: `${path}/pinned`, code: 'out_of_range' });
+        }
+        for (const lk of ['scopes', 'default_scopes'] as const) {
+          const v = o[lk];
+          if (v === undefined) continue;
+          if (!Array.isArray(v)) errs.push({ path: `${path}/${lk}`, code: 'invalid' });
+          else if (v.length > 20) errs.push({ path: `${path}/${lk}`, code: 'out_of_range' });
+          else if (v.some((x) => typeof x !== 'string' || !/^[a-z][a-z0-9_]{0,40}$/.test(x)) || new Set(v).size !== v.length) errs.push({ path: `${path}/${lk}`, code: 'invalid' });
+        }
+        if (o.hidden_cols !== undefined) {
+          const v = o.hidden_cols;
+          if (!Array.isArray(v)) errs.push({ path: `${path}/hidden_cols`, code: 'invalid' });
+          else if (v.length > 400) errs.push({ path: `${path}/hidden_cols`, code: 'out_of_range' });
+          else if (v.some((x) => typeof x !== 'number' || !Number.isInteger(x) || x < 0 || x > 9999)) errs.push({ path: `${path}/hidden_cols`, code: 'invalid' });
+        }
+        if (o.names !== undefined) {
+          const v = o.names as { key?: unknown; en?: unknown; ar?: unknown }[];
+          const norm = (x: unknown) => String(x ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+          const badName = (x: { key?: unknown; en?: unknown; ar?: unknown }) => !x || typeof x !== 'object' || Array.isArray(x)
+            || Object.keys(x).some((k) => !['key', 'en', 'ar'].includes(k)) || typeof x.key !== 'string' || !/^[a-z][a-z0-9_]{0,40}$/.test(x.key)
+            || typeof x.en !== 'string' || x.en.trim().length < 1 || x.en.trim().length > 60
+            || typeof x.ar !== 'string' || x.ar.trim().length < 1 || x.ar.trim().length > 60;
+          if (!Array.isArray(v)) errs.push({ path: `${path}/names`, code: 'invalid' });
+          else if (v.length > 20) errs.push({ path: `${path}/names`, code: 'out_of_range' });
+          else if (v.some(badName) || v.filter((x) => x.key === 'hub').length !== 1
+            || new Set(v.map((x) => x.key)).size !== v.length
+            || new Set(v.map((x) => norm(x.en))).size !== v.length
+            || new Set(v.map((x) => norm(x.ar))).size !== v.length) errs.push({ path: `${path}/names`, code: 'invalid' });
+        }
       } else if (name === 'charts') {
         for (const k of Object.keys(o)) if (k !== 'tones') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         const tn = o.tones;
@@ -5014,8 +5371,8 @@ export const settingsHandlers = [
     const g = guard(); if (g) return g;
     const m = (UF().sections as unknown as Record<string, Record<string, unknown>>).map ?? {};
     const enabled = m.google_enabled === true;
-    const available = enabled && mapGoogleKey;
-    return HttpResponse.json({ available, enabled, key_configured: mapGoogleKey, tile_source: m.tile_source ?? 'self_hosted', google_layer: m.google_layer ?? 'roadmap', geocoding: available && m.geocoding_provider === 'google', region: m.google_region ?? '' });
+    const available = enabled && settingsState.mapGoogleKey;
+    return HttpResponse.json({ available, enabled, key_configured: settingsState.mapGoogleKey, tile_source: m.tile_source ?? 'self_hosted', google_layer: m.google_layer ?? 'roadmap', geocoding: available && m.geocoding_provider === 'google', region: m.google_region ?? '' });
   }),
   http.get(`${B}/maps/google/geocode`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -5023,21 +5380,21 @@ export const settingsHandlers = [
     if (q.trim() === '') return problem(422, 'validation_failed', 'An address.');
     return HttpResponse.json({ results: [{ lat: 32.9, lon: 13.2, label: 'Tripoli, Libya', place_id: 'mock-tripoli' }] });
   }),
-  http.get(`${B}/settings/map-google-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ key_configured: mapGoogleKey, version: mapGoogleKeyVersion }, tag(mapGoogleKeyVersion)); }),
+  http.get(`${B}/settings/map-google-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ key_configured: settingsState.mapGoogleKey, version: settingsState.mapGoogleKeyVersion }, tag(settingsState.mapGoogleKeyVersion)); }),
   http.put(`${B}/settings/map-google-key`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
-    const p = ver(request, mapGoogleKeyVersion); if (p) return p;
+    const p = ver(request, settingsState.mapGoogleKeyVersion); if (p) return p;
     const b = await body<{ reason?: string; key?: string; clear?: boolean }>(request);
     const errs: { path: string; code: string }[] = [];
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) errs.push({ path: '/reason', code: 'invalid' });
     if (b.clear === true) { if (b.key) errs.push({ path: '/key', code: 'invalid' }); }
     else if (typeof b.key !== 'string' || !/^[A-Za-z0-9_-]{20,100}$/.test(b.key)) errs.push({ path: '/key', code: 'invalid' });
     if (errs.length) return fields(...errs);
-    mapGoogleKey = b.clear === true ? false : true;
-    mapGoogleKeyVersion += 1;
+    setMapGoogleKey(b.clear === true ? false : true);
+    setMapGoogleKeyVersion(settingsState.mapGoogleKeyVersion + 1);
     save();
-    return HttpResponse.json({ key_configured: mapGoogleKey, version: mapGoogleKeyVersion }, tag(mapGoogleKeyVersion));
+    return HttpResponse.json({ key_configured: settingsState.mapGoogleKey, version: settingsState.mapGoogleKeyVersion }, tag(settingsState.mapGoogleKeyVersion));
   }),
   // 9886: the due-date overdue escalation policy
   http.get(`${B}/settings/due-date-escalation`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(DDE(), tag(DDE().version)); }),
@@ -5197,107 +5554,107 @@ export const settingsHandlers = [
     return HttpResponse.json({ task_code: row.task_code, is_none: !!b.no_sla });
   }),
   http.get(`${B}/reports/gecol-hlc-counts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(GECOL_HLC_COUNTS); }),
-  http.get(`${B}/reports/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-26T12:00:00.000Z', thresholds: perf.thresholds, items: PERF_ROWS }); }),
-  http.get(`${B}/settings/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ thresholds: perf.thresholds, version: perf.version, can_edit: true, updated_at: null, updated_by: null }, tag(perf.version)); }),
+  http.get(`${B}/reports/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-26T12:00:00.000Z', thresholds: settingsState.perf.thresholds, items: PERF_ROWS }); }),
+  http.get(`${B}/settings/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ thresholds: settingsState.perf.thresholds, version: settingsState.perf.version, can_edit: true, updated_at: null, updated_by: null }, tag(settingsState.perf.version)); }),
   http.put(`${B}/settings/contractor-performance`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
-    const p = ver(request, perf.version); if (p) return p;
+    const p = ver(request, settingsState.perf.version); if (p) return p;
     const b = await body<{ reason?: string; thresholds: typeof PERF_DEFAULT }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    perf = { thresholds: b.thresholds, version: perf.version + 1 };
-    return HttpResponse.json({ thresholds: perf.thresholds, version: perf.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(perf.version));
+    setPerf({ thresholds: b.thresholds, version: settingsState.perf.version + 1 });
+    return HttpResponse.json({ thresholds: settingsState.perf.thresholds, version: settingsState.perf.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(settingsState.perf.version));
   }),
   // ------------------------------------------------------------------ company score (K5, migration 0878)
-  http.get(`${B}/reports/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-28T12:00:00.000Z', weights: scoreCfg.weights, adjust_bound: scoreCfg.adjust_bound, grace_days: scoreCfg.grace_days, items: [scoreOf()] }); }),
-  http.get(`${B}/companies/:id/score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...scoreOf(), adjust_bound: scoreCfg.adjust_bound }); }),
-  http.get(`${B}/settings/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...scoreCfg, can_edit: true }, tag(scoreCfg.version)); }),
+  http.get(`${B}/reports/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-28T12:00:00.000Z', weights: settingsState.scoreCfg.weights, adjust_bound: settingsState.scoreCfg.adjust_bound, grace_days: settingsState.scoreCfg.grace_days, items: [scoreOf()] }); }),
+  http.get(`${B}/companies/:id/score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...scoreOf(), adjust_bound: settingsState.scoreCfg.adjust_bound }); }),
+  http.get(`${B}/settings/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...settingsState.scoreCfg, can_edit: true }, tag(settingsState.scoreCfg.version)); }),
   http.put(`${B}/settings/company-score`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
-    const p = ver(request, scoreCfg.version); if (p) return p;
+    const p = ver(request, settingsState.scoreCfg.version); if (p) return p;
     const b = await body<{ reason?: string; weights: Record<string, number>; adjust_bound: number; delay_ceiling: number; grace_days: number; cost_ceiling_pct: number }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if (Object.values(b.weights).reduce((a, x) => a + x, 0) !== 100) return fields({ path: '/weights', code: 'sum_not_100' });
-    scoreCfg = { weights: b.weights, adjust_bound: b.adjust_bound, delay_ceiling: b.delay_ceiling, grace_days: b.grace_days, cost_ceiling_pct: b.cost_ceiling_pct, version: scoreCfg.version + 1 };
-    return HttpResponse.json({ ...scoreCfg, can_edit: true }, tag(scoreCfg.version));
+    setScoreCfg({ weights: b.weights, adjust_bound: b.adjust_bound, delay_ceiling: b.delay_ceiling, grace_days: b.grace_days, cost_ceiling_pct: b.cost_ceiling_pct, version: settingsState.scoreCfg.version + 1 });
+    return HttpResponse.json({ ...settingsState.scoreCfg, can_edit: true }, tag(settingsState.scoreCfg.version));
   }),
-  http.get(`${B}/settings/company-score/custom-factors`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...customF, measures: MEASURES, can_edit: true }, tag(customF.version)); }),
+  http.get(`${B}/settings/company-score/custom-factors`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...settingsState.customF, measures: MEASURES, can_edit: true }, tag(settingsState.customF.version)); }),
   http.put(`${B}/settings/company-score/custom-factors`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
-    const p = ver(request, customF.version); if (p) return p;
+    const p = ver(request, settingsState.customF.version); if (p) return p;
     const b = await body<{ reason?: string; factors: CF[] }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if (b.factors.filter((f) => f.enabled).reduce((a, f) => a + f.weight, 0) > 50) return fields({ path: '/factors', code: 'weights_over_50' });
-    customF = { factors: b.factors, version: customF.version + 1 };
-    return HttpResponse.json({ ...customF, measures: MEASURES, can_edit: true }, tag(customF.version));
+    setCustomF({ factors: b.factors, version: settingsState.customF.version + 1 });
+    return HttpResponse.json({ ...settingsState.customF, measures: MEASURES, can_edit: true }, tag(settingsState.customF.version));
   }),
-  http.get(`${B}/companies/:id/score/history`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [...frozen].sort((a, b) => (a.period < b.period ? 1 : -1)).map((f) => ({ party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', ...f, change: null, direction: 'none', previous_period: null })) }); }),
+  http.get(`${B}/companies/:id/score/history`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [...settingsState.frozen].sort((a, b) => (a.period < b.period ? 1 : -1)).map((f) => ({ party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', ...f, change: null, direction: 'none', previous_period: null })) }); }),
   http.get(`${B}/reports/company-score/history`, ({ request }) => {
     const g = guard(); if (g) return g;
     const period = new URL(request.url).searchParams.get('period') ?? '';
-    return HttpResponse.json({ period, items: frozen.filter((f) => f.period === period).map((f) => ({ party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', ...f })) });
+    return HttpResponse.json({ period, items: settingsState.frozen.filter((f) => f.period === period).map((f) => ({ party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', ...f })) });
   }),
   http.post(`${B}/reports/company-score/freeze`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ period: string; reason?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    if (!frozen.some((f) => f.period === b.period)) { frozen = [...frozen, { period: b.period, total: scoreOf().total, rank: 1, rank_of: 1 }]; return HttpResponse.json({ period: b.period, written: 1, skipped: 0 }); }
+    if (!settingsState.frozen.some((f) => f.period === b.period)) { setFrozen([...settingsState.frozen, { period: b.period, total: scoreOf().total, rank: 1, rank_of: 1 }]); return HttpResponse.json({ period: b.period, written: 1, skipped: 0 }); }
     return HttpResponse.json({ period: b.period, written: 0, skipped: 1 });
   }),
   http.post(`${B}/companies/:id/score/adjustment`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ points: number; reason?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    if (Math.abs(b.points) > scoreCfg.adjust_bound) return fields({ path: '/points', code: 'out_of_range' });
-    scoreAdj = b.points === 0 ? null : { points: b.points, reason: (b.reason ?? '').trim() };
+    if (Math.abs(b.points) > settingsState.scoreCfg.adjust_bound) return fields({ path: '/points', code: 'out_of_range' });
+    setScoreAdj(b.points === 0 ? null : { points: b.points, reason: (b.reason ?? '').trim() });
     return HttpResponse.json({ ok: true });
   }),
 
-  http.get(`${B}/settings/finance-budgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ budgets: fbud.budgets, version: fbud.version, can_edit: true, updated_at: null, updated_by: null }, tag(fbud.version)); }),
+  http.get(`${B}/settings/finance-budgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ budgets: settingsState.fbud.budgets, version: settingsState.fbud.version, can_edit: true, updated_at: null, updated_by: null }, tag(settingsState.fbud.version)); }),
   http.put(`${B}/settings/finance-budgets`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
-    const p = ver(request, fbud.version); if (p) return p;
-    const b = await body<{ reason?: string; budgets: typeof fbud.budgets }>(request);
+    const p = ver(request, settingsState.fbud.version); if (p) return p;
+    const b = await body<{ reason?: string; budgets: typeof settingsState.fbud.budgets }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     const seen = new Set<string>();
     for (const [i, l] of b.budgets.lines.entries()) {
       if (seen.has(`${l.scope}:${l.ref}`)) return problem(422, 'validation_failed', 'One line per site or contractor.', { errors: [{ path: `/budgets/lines/${i + 1}/ref`, code: 'duplicate' }] });
       seen.add(`${l.scope}:${l.ref}`);
     }
-    fbud = { budgets: b.budgets, version: fbud.version + 1 };
-    return HttpResponse.json({ budgets: fbud.budgets, version: fbud.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(fbud.version));
+    setFbud({ budgets: b.budgets, version: settingsState.fbud.version + 1 });
+    return HttpResponse.json({ budgets: settingsState.fbud.budgets, version: settingsState.fbud.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(settingsState.fbud.version));
   }),
   // ------------------------------------------------------------------ PMO finance (0.15.9613, migration 9613)
-  http.get(`${B}/settings/pmo-finance`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmfSettingsView(), tag(pmfSettings.version)); }),
+  http.get(`${B}/settings/pmo-finance`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmfSettingsView(), tag(settingsState.pmfSettings.version)); }),
   http.put(`${B}/settings/pmo-finance`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
-    const p = ver(request, pmfSettings.version); if (p) return p;
+    const p = ver(request, settingsState.pmfSettings.version); if (p) return p;
     const b = await body<{ reason?: string; base_currency?: string; match_tolerance_pct?: number; require_invoice_match?: boolean }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if (!/^[A-Z]{3}$/.test(b.base_currency ?? '') || typeof b.match_tolerance_pct !== 'number' || b.match_tolerance_pct < 0 || b.match_tolerance_pct > 100 || typeof b.require_invoice_match !== 'boolean') return fields({ path: '/base_currency', code: 'invalid' });
-    pmfSettings = { base_currency: b.base_currency!, match_tolerance_pct: b.match_tolerance_pct, require_invoice_match: b.require_invoice_match, version: pmfSettings.version + 1 };
-    return HttpResponse.json(pmfSettingsView(), tag(pmfSettings.version));
+    setPmfSettings({ base_currency: b.base_currency!, match_tolerance_pct: b.match_tolerance_pct, require_invoice_match: b.require_invoice_match, version: settingsState.pmfSettings.version + 1 });
+    return HttpResponse.json(pmfSettingsView(), tag(settingsState.pmfSettings.version));
   }),
-  http.get(`${B}/pmo-finance/funding`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ base_currency: pmfSettings.base_currency, can_edit: isAdmin(), sources: pmfSources }); }),
+  http.get(`${B}/pmo-finance/funding`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ base_currency: settingsState.pmfSettings.base_currency, can_edit: isAdmin(), sources: settingsState.pmfSources }); }),
   http.post(`${B}/pmo-finance/funding`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string; name?: string; funder_party_id?: string; site_id?: string; contract_ref?: string; currency?: string; committed_amount?: number; notes?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if (!b.name?.trim() || !/^[A-Z]{3}$/.test(b.currency ?? '') || typeof b.committed_amount !== 'number' || b.committed_amount < 0) return fields({ path: '/name', code: 'invalid' });
     const now = new Date().toISOString();
-    const src: PmfSource = { id: crypto.randomUUID(), name: b.name.trim(), funder_party_id: b.funder_party_id ?? null, funder_name: null, site_id: b.site_id ?? null, site_code: null, site_name: null, contract_ref: b.contract_ref ?? null, currency: b.currency!, committed_amount: b.committed_amount, committed_base: b.currency === pmfSettings.base_currency ? b.committed_amount : null, disbursed: 0, disbursed_base: b.currency === pmfSettings.base_currency ? 0 : null, remaining: b.committed_amount, remaining_base: b.currency === pmfSettings.base_currency ? b.committed_amount : null, rates_missing: b.currency !== pmfSettings.base_currency, disbursements: 0, status: 'active', notes: b.notes ?? null, created_at: now, updated_at: now };
-    pmfSources = [src, ...pmfSources];
+    const src: PmfSource = { id: crypto.randomUUID(), name: b.name.trim(), funder_party_id: b.funder_party_id ?? null, funder_name: null, site_id: b.site_id ?? null, site_code: null, site_name: null, contract_ref: b.contract_ref ?? null, currency: b.currency!, committed_amount: b.committed_amount, committed_base: b.currency === settingsState.pmfSettings.base_currency ? b.committed_amount : null, disbursed: 0, disbursed_base: b.currency === settingsState.pmfSettings.base_currency ? 0 : null, remaining: b.committed_amount, remaining_base: b.currency === settingsState.pmfSettings.base_currency ? b.committed_amount : null, rates_missing: b.currency !== settingsState.pmfSettings.base_currency, disbursements: 0, status: 'active', notes: b.notes ?? null, created_at: now, updated_at: now };
+    setPmfSources([src, ...settingsState.pmfSources]);
     return HttpResponse.json(src);
   }),
   http.put(`${B}/pmo-finance/funding/:id`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string; status?: string; notes?: string | null }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    const src = pmfSources.find((x) => x.id === params.id);
+    const src = settingsState.pmfSources.find((x) => x.id === params.id);
     if (!src) return problem(404, 'not_found', 'This funding source does not exist.');
     if (b.status !== 'active' && b.status !== 'closed') return fields({ path: '/status', code: 'invalid' });
     src.status = b.status; if (b.notes !== undefined) src.notes = b.notes; src.updated_at = new Date().toISOString();
@@ -5307,7 +5664,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string; amount?: number; currency?: string; received_date?: string; note?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    const src = pmfSources.find((x) => x.id === params.id);
+    const src = settingsState.pmfSources.find((x) => x.id === params.id);
     if (!src) return problem(404, 'not_found', 'This funding source does not exist.');
     if (src.status !== 'active') return fields({ path: '/source_id', code: 'closed' });
     if (typeof b.amount !== 'number' || b.amount <= 0 || !/^[A-Z]{3}$/.test(b.currency ?? '')) return fields({ path: '/amount', code: 'invalid' });
@@ -5315,12 +5672,12 @@ export const settingsHandlers = [
     if (b.currency === src.currency) {
       src.disbursed = (src.disbursed ?? 0) + b.amount;
       src.remaining = src.committed_amount - src.disbursed;
-      if (src.currency === pmfSettings.base_currency) { src.disbursed_base = src.disbursed; src.remaining_base = src.remaining; }
+      if (src.currency === settingsState.pmfSettings.base_currency) { src.disbursed_base = src.disbursed; src.remaining_base = src.remaining; }
     } else { src.rates_missing = true; }
     src.updated_at = new Date().toISOString();
     return HttpResponse.json(src);
   }),
-  http.get(`${B}/pmo-finance/fx-rates`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ rates: pmfRates, can_edit: isAdmin() }); }),
+  http.get(`${B}/pmo-finance/fx-rates`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ rates: settingsState.pmfRates, can_edit: isAdmin() }); }),
   http.post(`${B}/pmo-finance/fx-rates`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string; from_currency?: string; to_currency?: string; rate?: number; effective_date?: string; source?: string }>(request);
@@ -5328,42 +5685,42 @@ export const settingsHandlers = [
     if (!/^[A-Z]{3}$/.test(b.from_currency ?? '') || !/^[A-Z]{3}$/.test(b.to_currency ?? '') || b.from_currency === b.to_currency || typeof b.rate !== 'number' || b.rate <= 0) return fields({ path: '/rate', code: 'invalid' });
     const now = new Date().toISOString();
     const row = { id: crypto.randomUUID(), from_currency: b.from_currency!, to_currency: b.to_currency!, rate: b.rate, effective_date: b.effective_date ?? '', source: b.source ?? null, created_at: now };
-    const i = pmfRates.findIndex((x) => x.from_currency === row.from_currency && x.to_currency === row.to_currency && x.effective_date === row.effective_date);
-    if (i >= 0) pmfRates[i] = { ...row, id: pmfRates[i]!.id }; else pmfRates = [row, ...pmfRates];
-    return HttpResponse.json(pmfRates.find((x) => x.from_currency === row.from_currency && x.to_currency === row.to_currency && x.effective_date === row.effective_date)!);
+    const i = settingsState.pmfRates.findIndex((x) => x.from_currency === row.from_currency && x.to_currency === row.to_currency && x.effective_date === row.effective_date);
+    if (i >= 0) settingsState.pmfRates[i] = { ...row, id: settingsState.pmfRates[i]!.id }; else setPmfRates([row, ...settingsState.pmfRates]);
+    return HttpResponse.json(settingsState.pmfRates.find((x) => x.from_currency === row.from_currency && x.to_currency === row.to_currency && x.effective_date === row.effective_date)!);
   }),
-  http.get(`${B}/pmo-finance/cost-classes`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ classes: pmfClasses, can_edit: isAdmin() }); }),
+  http.get(`${B}/pmo-finance/cost-classes`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ classes: settingsState.pmfClasses, can_edit: isAdmin() }); }),
   http.post(`${B}/pmo-finance/cost-classes`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string; scope?: string; ref?: string; cost_class?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if ((b.scope !== 'site' && b.scope !== 'party') || !b.ref || (b.cost_class !== 'capex' && b.cost_class !== 'opex')) return fields({ path: '/cost_class', code: 'invalid' });
     const row = { scope: b.scope as 'site' | 'party', ref: b.ref, cost_class: b.cost_class as 'capex' | 'opex', updated_at: new Date().toISOString(), updated_by: null };
-    const i = pmfClasses.findIndex((x) => x.scope === row.scope && x.ref === row.ref);
-    if (i >= 0) pmfClasses[i] = row; else pmfClasses = [...pmfClasses, row];
+    const i = settingsState.pmfClasses.findIndex((x) => x.scope === row.scope && x.ref === row.ref);
+    if (i >= 0) settingsState.pmfClasses[i] = row; else setPmfClasses([...settingsState.pmfClasses, row]);
     return HttpResponse.json(row);
   }),
   http.get(`${B}/pmo-finance/ledger`, ({ request }) => {
     const g = guard(); if (g) return g;
     const status = new URL(request.url).searchParams.get('status');
-    const entries = status ? pmfEntries.filter((e) => e.status === status) : pmfEntries;
-    return HttpResponse.json({ available: true, base_currency: pmfSettings.base_currency, match_tolerance_pct: pmfSettings.match_tolerance_pct, require_invoice_match: pmfSettings.require_invoice_match, can_edit: isAdmin(), count: entries.length, entries });
+    const entries = status ? settingsState.pmfEntries.filter((e) => e.status === status) : settingsState.pmfEntries;
+    return HttpResponse.json({ available: true, base_currency: settingsState.pmfSettings.base_currency, match_tolerance_pct: settingsState.pmfSettings.match_tolerance_pct, require_invoice_match: settingsState.pmfSettings.require_invoice_match, can_edit: isAdmin(), count: entries.length, entries });
   }),
   http.post(`${B}/pmo-finance/ledger/entries`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string; source?: string; entry_ref?: string; entry_date?: string; amount?: number; currency?: string; description?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if ((b.source !== 'invoice' && b.source !== 'advance' && b.source !== 'manual') || !b.entry_ref?.trim() || typeof b.amount !== 'number' || b.amount === 0 || !/^[A-Z]{3}$/.test(b.currency ?? '')) return fields({ path: '/amount', code: 'invalid' });
-    if (pmfEntries.some((e) => e.source === b.source && e.entry_ref === b.entry_ref)) return fields({ path: '/entry_ref', code: 'duplicate' });
+    if (settingsState.pmfEntries.some((e) => e.source === b.source && e.entry_ref === b.entry_ref)) return fields({ path: '/entry_ref', code: 'duplicate' });
     const e: PmfEntry = { id: crypto.randomUUID(), source: b.source, entry_ref: b.entry_ref.trim(), entry_date: b.entry_date ?? '', amount: b.amount, currency: b.currency!, description: b.description ?? null, matched_total: 0, matched_count: 0, status: 'unmatched', matches: [], created_at: new Date().toISOString() };
-    pmfEntries = [e, ...pmfEntries];
+    setPmfEntries([e, ...settingsState.pmfEntries]);
     return HttpResponse.json(e);
   }),
   http.post(`${B}/pmo-finance/ledger/entries/:entryId/matches`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string; invoice_entity_id?: string; amount?: number; note?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    const e = pmfEntries.find((x) => x.id === params.entryId);
+    const e = settingsState.pmfEntries.find((x) => x.id === params.entryId);
     if (!e) return problem(404, 'not_found', 'This ledger entry does not exist.');
     if (typeof b.amount !== 'number' || b.amount === 0 || (b.amount > 0) !== (e.amount > 0)) return fields({ path: '/amount', code: 'invalid' });
     if (Math.abs(e.matched_total + b.amount) > Math.abs(e.amount)) return fields({ path: '/amount', code: 'exceeds_entry' });
@@ -5376,7 +5733,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    const e = pmfEntries.find((x) => x.matches.some((m) => m.id === params.matchId));
+    const e = settingsState.pmfEntries.find((x) => x.matches.some((m) => m.id === params.matchId));
     if (!e) return problem(404, 'not_found', 'This match does not exist.');
     const m = e.matches.find((x) => x.id === params.matchId)!;
     e.matches = e.matches.filter((x) => x.id !== params.matchId);
@@ -5547,8 +5904,8 @@ export const settingsHandlers = [
       alert_rules: ALERT_RULES.filter((r) => ['weekly_status_missing', 'record_idle'].includes(r.kind)),
       link_triggers: { links: [], triggers: [{ id: '00000000-0000-4000-8000-000000000006', register_key: 'issues', field_code: 'risk_entity_id', source_field: 'risk_entity_id', target_field: 'risk_entity_id', enabled: true, open_proposals: 0 }] },
       catalogue: AUTOMATION_CATALOGUE,
-      orchestration: ORCHESTRATION,
-      governance: GOVERNANCE,
+      orchestration: settingsState.ORCHESTRATION,
+      governance: settingsState.GOVERNANCE,
     });
   }),
   http.post(`${B}/settings/automation-flows`, async ({ request }) => {
@@ -5573,20 +5930,20 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
     const cfg = { ...b }; delete cfg.reason;
-    ORCHESTRATION = { ...ORCHESTRATION, ...(cfg as typeof ORCHESTRATION), version: ORCHESTRATION.version + 1 };
-    return HttpResponse.json(ORCHESTRATION);
+    setORCHESTRATION({ ...settingsState.ORCHESTRATION, ...(cfg as typeof settingsState.ORCHESTRATION), version: settingsState.ORCHESTRATION.version + 1 });
+    return HttpResponse.json(settingsState.ORCHESTRATION);
   }),
   http.put(`${B}/settings/automation-flows/governance-settings`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
     const cfg = { ...b }; delete cfg.reason;
-    GOVERNANCE = { ...GOVERNANCE, ...(cfg as typeof GOVERNANCE), version: GOVERNANCE.version + 1 };
-    return HttpResponse.json(GOVERNANCE);
+    setGOVERNANCE({ ...settingsState.GOVERNANCE, ...(cfg as typeof settingsState.GOVERNANCE), version: settingsState.GOVERNANCE.version + 1 });
+    return HttpResponse.json(settingsState.GOVERNANCE);
   }),
   http.get(`${B}/settings/automation-flows/governance-preview`, () => {
     const g = needAdmin(); if (g) return g;
-    return HttpResponse.json({ dry_run: true, enabled: GOVERNANCE.enabled, approval: 0, duplicate: 0, data_quality: 0, quarantine: 0, permission: 0, doors: GOVERNANCE.doors });
+    return HttpResponse.json({ dry_run: true, enabled: settingsState.GOVERNANCE.enabled, approval: 0, duplicate: 0, data_quality: 0, quarantine: 0, permission: 0, doors: settingsState.GOVERNANCE.doors });
   }),
   http.put(`${B}/settings/automation-flows/:id`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
@@ -5630,16 +5987,16 @@ export const settingsHandlers = [
   }),
 
   // Migration 0543: partial credit for in-progress tasks, off by default (M9: the GET handler was missing).
-  http.get(`${B}/settings/partial-credit`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(PC, tag(PC.version)); }),
+  http.get(`${B}/settings/partial-credit`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.PC, tag(settingsState.PC.version)); }),
   http.put(`${B}/settings/partial-credit`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const p = ver(request, PC.version); if (p) return p;
+    const p = ver(request, settingsState.PC.version); if (p) return p;
     const b = await body<{ enabled?: unknown; reason?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'required' });
-    PC = { enabled: b.enabled, version: PC.version + 1, updated_at: new Date().toISOString(), updated_by: me() };
+    setPC({ enabled: b.enabled, version: settingsState.PC.version + 1, updated_at: new Date().toISOString(), updated_by: me() });
     save();
-    return HttpResponse.json(PC, tag(PC.version));
+    return HttpResponse.json(settingsState.PC, tag(settingsState.PC.version));
   }),
 
   // ENG-24 (0.15.3030): the unified notifications switch, off by default (in memory, reset with the module).
@@ -5882,8 +6239,29 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
   }),
   http.get(`${B}/pmo/risks/appetite/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false, currency: 'USD', appetite_statement: '', max_exposure_amount: 0, max_single_risk_amount: 0, max_critical_risks: 0, reserve_method: 'expected_monetary_value', contingency_pct: 10, management_reserve_pct: 5, review_cadence_days: 30 }, version: 1, updated_at: null }); }),
   http.put(`${B}/pmo/risks/appetite/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await body<{ settings?: object; reason?: string; version?: number }>(request); if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required'); return HttpResponse.json({ settings: b.settings, version: (b.version ?? 1) + 1, updated_at: new Date().toISOString() }); }),
-  http.get(`${B}/settings/pmo-exports`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ default_format: 'pdf', pdf_orientation: 'portrait', site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, updated_at: null, updated_by: null, version: 1, can_edit: true }); }),
-  http.put(`${B}/settings/pmo-exports`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await body<Record<string, unknown>>(request); return HttpResponse.json({ ...b, updated_at: new Date().toISOString(), updated_by: null, version: 2, can_edit: true }); }),
+  http.get(`${B}/settings/pmo-exports`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoExportView()); }),
+  http.put(`${B}/settings/pmo-exports`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const values = { ...b }; delete values.reason;
+    pmoExportState = { ...pmoExportState, ...values, pdf_chromium_path: values.pdf_chromium_path === undefined ? pmoExportState.pdf_chromium_path : (typeof values.pdf_chromium_path === 'string' && values.pdf_chromium_path.trim() ? values.pdf_chromium_path.trim() : null), updated_at: new Date().toISOString(), updated_by: null, version: pmoExportState.version + 1, can_edit: true } as typeof pmoExportState;
+    return HttpResponse.json(pmoExportView());
+  }),
+  http.post(`${B}/settings/pmo-exports/pdf-test`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ pdf_engine_enabled?: boolean; pdf_chromium_path?: string | null; pdf_no_sandbox?: boolean }>(request);
+    const enabled = b.pdf_engine_enabled ?? pmoExportState.pdf_engine_enabled;
+    const path = b.pdf_chromium_path === undefined ? pmoExportState.pdf_chromium_path : (b.pdf_chromium_path || null);
+    if (enabled === false) return HttpResponse.json({ ok: false, detail: 'The PDF engine is switched off. Activate it in Settings > PMO export, then test again.' });
+    if (path !== null && (!/^\/[A-Za-z0-9._/-]+$/.test(path) || path.includes('..'))) return HttpResponse.json({ ok: false, detail: 'The PDF engine (Chromium on the server) was not found at the entered path or the usual paths.' });
+    return HttpResponse.json({ ok: true, bytes: 2048 });
+  }),
+  http.delete(`${B}/settings/pmo-exports/pdf-engine`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const r = reasonErr((await body<{ reason?: string }>(request)).reason); if (r) return r;
+    pmoExportState = { ...pmoExportState, pdf_engine_enabled: false, pdf_chromium_path: null, pdf_no_sandbox: false, updated_at: new Date().toISOString(), updated_by: null, version: pmoExportState.version + 1, can_edit: true };
+    return HttpResponse.json(pmoExportView());
+  }),
   http.post(`${B}/pmo/exports/site-package`, async ({ request }) => { const g = guard(); if (g) return g; const b = await body<{ site_id: string; format?: string }>(request); return HttpResponse.json({ id: '00000000-0000-4000-8000-0000000000b1', kind: 'pmo_export', export_kind: 'site_package', format: b.format ?? 'pdf', parts: ['tasks'], site_id: b.site_id, site_code: 'S-001', status: 'queued', progress: 0, row_count: null, created_at: new Date().toISOString(), finished_at: null, expires_at: null }, { status: 202 }); }),
   http.post(`${B}/pmo/exports/bulk`, async ({ request }) => { const g = guard(); if (g) return g; const b = await body<{ site_ids: string[]; format?: string }>(request); return HttpResponse.json({ id: '00000000-0000-4000-8000-0000000000b2', kind: 'pmo_export', export_kind: 'bulk', format: b.format ?? 'pdf', parts: ['tasks'], site_ids: b.site_ids, skipped: [], status: 'queued', progress: 0, row_count: null, created_at: new Date().toISOString(), finished_at: null, expires_at: null }, { status: 202 }); }),
   http.get(`${B}/pmo/exports`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [], page: { limit: 50, next_cursor: null } }); }),
@@ -6093,11 +6471,11 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
   http.get(`${B}/ask/features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(askPublic()); }),
   http.post(`${B}/ask`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    if (!askState.enabled) return problem(403, 'action_forbidden', 'Ask is off');
+    if (!settingsState.askState.enabled) return problem(403, 'action_forbidden', 'Ask is off');
     const b = (await request.json()) as { question?: string; confirmed?: { screen: string; filter: unknown; note?: string } };
     const q = (b.question ?? '').trim();
     if (q.length < 2) return fields({ path: '/question', code: 'too_short' });
-    if (q.length > askState.max_question_chars) return fields({ path: '/question', code: 'too_long' });
+    if (q.length > settingsState.askState.max_question_chars) return fields({ path: '/question', code: 'too_long' });
     const bundle = (engine: string, narrative: string | null) => ({
       narrative,
       table: engine === 'search' ? { columns: ['group', 'title', 'href'], rows: [['site', 'GM117', '/sites/00000000-0000-4000-8000-000000000117']] } : null,
@@ -6114,7 +6492,7 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     });
     if (/^(how many|count|كم|عدد)\??$/i.test(q))
       return HttpResponse.json({
-        engine: 'clarification', resolved: { engine: 'clarification' }, confirm_query: askState.confirm_query,
+        engine: 'clarification', resolved: { engine: 'clarification' }, confirm_query: settingsState.askState.confirm_query,
         clarification: { needed: true, reason: 'count_without_object', options: [
           { key: 'sites', label_en: 'Sites', label_ar: 'المواقع', question: 'how many sites' },
           { key: 'kpi', label_en: 'Indicators', label_ar: 'المؤشرات', question: 'progress this week' },
@@ -6124,15 +6502,15 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     // 3230: the anomaly digest (the caller's own alert-rule notifications, grouped; flags from the strip)
     if (/digest|summary|what happened|ملخص|موجز/i.test(q))
       return HttpResponse.json({
-        engine: 'digest', resolved: { engine: 'digest', days: 7 }, confirm_query: askState.confirm_query,
+        engine: 'digest', resolved: { engine: 'digest', days: 7 }, confirm_query: settingsState.askState.confirm_query,
         digest: { days: 7, total: 2, items: [{ title: 'Weekly status missing', fires: 2, last_fired_at: new Date().toISOString(), link: '/dashboard' }] },
         checks: [], hints: ['checks_clear'], text: 'Alerts in the last 7 days: 2.', ...bundle('digest', 'Alerts in the last 7 days: 2.'),
       });
     // 3220: the local-model tier - a generated query waits for the caller to echo it back as `confirmed`
-    if (askState.tier === 'local_model') {
+    if (settingsState.askState.tier === 'local_model') {
       if (b.confirmed)
         return HttpResponse.json({
-          engine: 'model', resolved: { engine: 'model', screen: b.confirmed.screen, note: b.confirmed.note ?? null }, confirm_query: askState.confirm_query,
+          engine: 'model', resolved: { engine: 'model', screen: b.confirmed.screen, note: b.confirmed.note ?? null }, confirm_query: settingsState.askState.confirm_query,
           count: { screen: 'sites', total: 3, sample: [{ title: 'GM117 - GM117 Tripoli', href: '/sites/00000000-0000-4000-8000-000000000117' }] },
           links: [{ key: 'sites', href: '/sites' }], text: 'Matching sites: 3.', ...bundle('model', 'Matching sites: 3.'),
         });
@@ -6142,17 +6520,17 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
       });
     }
     return HttpResponse.json({
-      engine: 'search', resolved: { term: q }, confirm_query: askState.confirm_query,
+      engine: 'search', resolved: { term: q }, confirm_query: settingsState.askState.confirm_query,
       groups: [{ type: 'site', total: 1, items: [{ title: 'GM117', subtitle: 'Tripoli', href: '/sites/00000000-0000-4000-8000-000000000117' }] }],
       links: [{ key: 'dashboard', href: '/dashboard' }], text: 'GM117', ...bundle('search', 'GM117'),
     });
   }),
   http.post(`${B}/ask/extensions`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    if (!askState.enabled) return problem(403, 'action_forbidden', 'Ask is off');
+    if (!settingsState.askState.enabled) return problem(403, 'action_forbidden', 'Ask is off');
     const b = (await request.json()) as { action?: string; mode?: string; text?: string; rating?: string; target?: string };
     if (b.action === 'feedback') return HttpResponse.json({ action: 'feedback', recorded: true });
-    const ext = askState.extensions as unknown as Record<string, { enabled?: boolean }>;
+    const ext = settingsState.askState.extensions as unknown as Record<string, { enabled?: boolean }>;
     if (!ext[b.action ?? '']?.enabled) return problem(403, 'action_forbidden', 'Extension is off');
     if (b.action === 'writing') return HttpResponse.json({ action: 'writing', mode: b.mode ?? 'draft', status: 'draft', draft: b.text ?? '', is_draft: true });
     if (b.action === 'report_from_chat') return HttpResponse.json({ action: 'report_from_chat', format: 'markdown', report: '# Ask report' });
@@ -6164,32 +6542,32 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     const g = guard(); if (g) return g;
     return problem(404, 'not_found', 'This shared Ask chat does not exist, has expired, or is not shared with you.');
   }),
-  http.get(`${B}/settings/ask-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(askView(), tag(askState.version)); }),
+  http.get(`${B}/settings/ask-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(askView(), tag(settingsState.askState.version)); }),
   http.put(`${B}/settings/ask-features`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, askState.version); if (p) return p;
-    const b = (await request.json()) as { enabled?: boolean; tier?: string; audit_all?: boolean; confirm_query?: boolean; max_question_chars?: number; daily_questions_per_user?: number; require_citations?: boolean; answer_language?: 'auto' | 'ar' | 'en'; extensions?: typeof askState.extensions; experience?: typeof askState.experience; reason?: string };
+    const p = ver(request, settingsState.askState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; tier?: string; audit_all?: boolean; confirm_query?: boolean; max_question_chars?: number; daily_questions_per_user?: number; require_citations?: boolean; answer_language?: 'auto' | 'ar' | 'en'; extensions?: typeof settingsState.askState.extensions; experience?: typeof settingsState.askState.experience; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (b.tier !== undefined && b.tier !== 'deterministic' && b.tier !== 'local_model') errs.push({ path: '/tier', code: 'invalid' });
     // 3240: local_model runs through AI only; no Ask-side endpoint is required or stored.
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    askState = {
-      version: askState.version + 1,
-      enabled: b.enabled ?? askState.enabled,
-      tier: (b.tier ?? askState.tier) as 'deterministic' | 'local_model',
-      audit_all: b.audit_all ?? askState.audit_all,
-      confirm_query: b.confirm_query ?? askState.confirm_query,
-      extensions: b.extensions ?? askState.extensions,
-      experience: b.experience ?? askState.experience,
-      max_question_chars: b.max_question_chars ?? askState.max_question_chars,
-      daily_questions_per_user: b.daily_questions_per_user ?? askState.daily_questions_per_user,
-      require_citations: b.require_citations ?? askState.require_citations,
-      answer_language: b.answer_language ?? askState.answer_language,
+    setAskState({
+      version: settingsState.askState.version + 1,
+      enabled: b.enabled ?? settingsState.askState.enabled,
+      tier: (b.tier ?? settingsState.askState.tier) as 'deterministic' | 'local_model',
+      audit_all: b.audit_all ?? settingsState.askState.audit_all,
+      confirm_query: b.confirm_query ?? settingsState.askState.confirm_query,
+      extensions: b.extensions ?? settingsState.askState.extensions,
+      experience: b.experience ?? settingsState.askState.experience,
+      max_question_chars: b.max_question_chars ?? settingsState.askState.max_question_chars,
+      daily_questions_per_user: b.daily_questions_per_user ?? settingsState.askState.daily_questions_per_user,
+      require_citations: b.require_citations ?? settingsState.askState.require_citations,
+      answer_language: b.answer_language ?? settingsState.askState.answer_language,
       updated_at: new Date().toISOString(),
-    };
-    return HttpResponse.json(askView(), tag(askState.version));
+    });
+    return HttpResponse.json(askView(), tag(settingsState.askState.version));
   }),
   // ------------------------------------------------------------------ sales readiness (PMO bundle J-5, contracts 0.15.9960-0.15.9965)
   http.get(`${B}/sales-readiness/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json(srStatus()); }),

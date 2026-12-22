@@ -8,22 +8,10 @@
 name: Dependency graph
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'pmis/apps/api/src/**'
-      - 'pmis/apps/web/src/**'
-      - 'pmis/tools/depgraph/**'
-      - 'pmis/contracts/openapi.yaml'
-      - '.github/workflows/dependency-graph.yml'
   push:
     branches: [main]
-    paths:
-      - 'pmis/apps/api/src/**'
-      - 'pmis/apps/web/src/**'
-      - 'pmis/tools/depgraph/**'
-      - 'pmis/contracts/openapi.yaml'
-      - '.github/workflows/dependency-graph.yml'
+  schedule:
+    - cron: '57 2 * * *'
   workflow_dispatch:
 
 permissions:

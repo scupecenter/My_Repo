@@ -8,7 +8,7 @@ export function TaskRow({ stages, onOpen, selected, onVisible }: { stages: SiteT
   const { t, i18n } = useTranslation();
   const tasks = stages.flatMap((s) => s.tasks);
   const ids = tasks.map((x) => x.id).join(',');
-  useEffect(() => { onVisible?.(ids ? ids.split(',') : []); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onVisible?.(ids ? ids.split(',') : []); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps -- report visible ids when the id list changes; onVisible identity must not retrigger it
   const name = (x: (typeof tasks)[number]) => (i18n.language === 'ar' && x.name_ar) || x.name_en || x.task_code;
   // the look of the Site Master and register tables (shared .gx classes): tinted sticky header band, opaque frozen first column, zebra rows, hover, framed card
   const head = 'sticky start-0 z-20 gx-frozen-end px-3 py-2 text-start text-xs font-semibold text-mute bg-inherit';
@@ -23,6 +23,7 @@ export function TaskRow({ stages, onOpen, selected, onVisible }: { stages: SiteT
   return (
     <div className="card gx relative max-h-[70vh] overflow-auto" data-testid="task-row">
       <table className="w-max min-w-full border-separate border-spacing-0 text-sm">
+        <caption className="sr-only">{t('grid.title')}</caption>
         <thead className="sticky top-0 z-30">
           <tr className="gx-head">
             <th className={`${head} bg-[var(--gx-head)]`} />

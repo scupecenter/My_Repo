@@ -79,6 +79,8 @@ pmo_plc_governance_settings() # read-only predicate/lookup used by doors and pol
 pmo_plc_governance_settings_state() # settings state door: body refuses callers without a signed-in actor before returning settings/version
 pmo_plc_tolerance_settings() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 pmo_plc_tolerance_settings_state() # settings state door: body refuses callers without a signed-in actor before returning settings/version
+pmo_risks_change_linkage_fill() # trigger function (12610): fills the mandatory PMO linkage on system site-change proposals and historical direct-approved rows from the record's own site/creator/batch; no direct table write beyond the row being written
+pmo_risks_change_linkage_visible(p_register_key text, p_project_ref text, p_created_by uuid, p_site_id uuid) # RLS policy resolver (12610): called by the restrictive risks/change_control isolation policy for every session; reads only the caller's project grants and the record site's project, no direct table write
 project_directory_json() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 region_references(p_region integer) # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 register_is_locked(p_key text) # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
@@ -86,8 +88,6 @@ register_of_entity(p_entity uuid) # read-only predicate/lookup used by doors and
 reminder_recipients_checked(p_register text, p_region integer, p_creator uuid, p_rule text) # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 role_in_use(p_role uuid) # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 set_default_project(p_code text) # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
-st_backfill_audit(p_before timestamp with time zone) # state-time lock helper (this carrier): trigger/backfill internal, no user data returned
-st_backfill_steps(p_before timestamp with time zone) # state-time lock helper (this carrier): trigger/backfill internal, no user data returned
 st_record_step_record() # state-time lock helper (this carrier): trigger/backfill internal, no user data returned
 st_task_step_record() # state-time lock helper (this carrier): trigger/backfill internal, no user data returned
 stage_in_use(p_stage uuid) # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config

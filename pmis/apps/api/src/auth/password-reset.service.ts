@@ -80,7 +80,10 @@ export class PasswordResetService {
       return;
     }
     // L-3: the lookup and the mail queue run after the answer has gone, so the time of the answer is the same whether or not the account exists.
-    const job: Promise<void> = this.deliver(identifier, token, ctx, masked, ip, requestId).catch(() => undefined).finally(() => this.pending.delete(job));
+    const job: Promise<void> = this.deliver(identifier, token, ctx, masked, ip, requestId)
+      // TEST2-20261218-08: the answer stays uniform, but a delivery failure is no longer silent.
+      .catch(async (err: unknown) => { await this.syslog.write('error', 'password_reset_delivery_failed', { identifier_hmac: masked, ip, error: err instanceof Error ? err.name : 'unknown' }, undefined, requestId).catch(() => undefined); })
+      .finally(() => this.pending.delete(job));
     this.pending.add(job);
     await this.enforceMinTiming(started);
   }

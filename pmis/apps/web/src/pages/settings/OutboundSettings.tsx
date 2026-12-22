@@ -36,7 +36,7 @@ type Dlg =
  * Settings, Alerts, Outbound (contract 0.15.475, D8): sends chosen in-app notification kinds to an https webhook (HMAC-signed) or an email address. OFF by default and
  * blocked by the disable_export lock. The payload carries the kind, the title, the ids and the link only. A webhook secret is write-only. Every change has a reason and an audit row.
  */
-const CHAT_EVENTS = ["approval_due", "sla_escalation"];
+const CHAT_EVENTS = ["approval_due", "sla_escalation", "steering_decision"];
 
 export function OutboundSettings() {
   const { t } = useTranslation();
@@ -144,6 +144,7 @@ export function OutboundSettings() {
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.log")}</legend>
         <table className="w-full text-xs" data-testid="outbound-log">
+          <caption className="sr-only">{t('outbound.title')}</caption>
           <thead>
             <tr className="text-start">
               <th className="text-start">{t("outbound.log_when")}</th>

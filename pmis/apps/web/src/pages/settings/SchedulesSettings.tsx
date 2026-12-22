@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { fieldAria } from '@/lib/fields';
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useJobRegistry } from "@/api/jobRegistry";
@@ -41,7 +42,7 @@ export function SchedulesSettings() {
           {HOURS.map((k) => (
             <label key={k} className="block text-sm">
               <span className="font-semibold">{t(`schedules.job_${k}`)}</span>
-              <select dir="ltr" className="input mt-1 w-28" data-testid={`schedules-${k}`} value={v[k]} onChange={(e) => setDraft({ ...v, [k]: Number(e.target.value) })}>
+              <select dir="ltr" className="input mt-1 w-28" data-testid={`schedules-${k}`} value={v[k]} onChange={(e) => setDraft({ ...v, [k]: Number(e.target.value) })} {...fieldAria(errs, `/${k}`)}>
                 {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hh(h)}</option>)}
               </select>
               <span className="block text-xs text-mute">{t(`schedules.job_${k}_hint`, { def: hh(s.defaults[k]) })}</span>
@@ -70,6 +71,7 @@ export function SchedulesSettings() {
       <section className="card space-y-2 p-4" data-testid="schedules-registry">
         <div><h3 className="font-semibold">{t("schedules.reg_title")}</h3><p className="text-sm text-mute">{t("schedules.reg_note")}</p></div>
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('schedules.reg_title')}</caption>
           <tbody>
             {(reg.data?.items ?? []).map((r) => (
               <tr key={r.code} className="border-b border-line" data-testid={`schedules-reg-${r.code}`}>

@@ -1,6 +1,6 @@
 # Technical decisions on the open questions of the owner-answer packages (2026-11-04)
 
-**Status: decided.** On 2026-11-04 the product owner asked the technical lead to answer the open questions of work packages P1 to P12 "as you see fit" ("جاوب على الأسئلة لما تراه مناسب لأنك أنت الخبير"). This file records those decisions. They are binding, as the owner's own answers are, until the owner changes one; a change is a new row in this file and, where it touches built behaviour, a migration.
+**Status: decided.** On 2026-11-04 the product owner asked the technical lead to answer the open questions of work packages P1 to P12 "as you see fit" ("answer the questions as you see fit, because you are the expert"). This file records those decisions. They are binding, as the owner's own answers are, until the owner changes one; a change is a new row in this file and, where it touches built behaviour, a migration.
 
 Rules followed:
 - Where the build already does the safe and sensible thing, it is **confirmed as built** (no change).
@@ -75,7 +75,7 @@ The questions are in [`open-questions.md`](open-questions.md). This file gives o
 | Q255 | Confirmed: 10 free failures in 15 minutes, a doubling wait, capped at 60 seconds. |
 | Q256 | The refusal with the row count is enough. No automatic split. |
 | Q257 | **Change:** the nightly file backup copies `LOG_ANCHOR_DIR` off the server, and every finished check mails the head hash to the System Admins. The anchor then exists in two places the database cannot rewrite. |
-| Q258 | Confirmed: System Admin only. The GECOL and Fiber leads get `team_lead` when their roles exist. |
+| Q258 | Confirmed: System Admin only. The Grid Power and Fiber leads get `team_lead` when their roles exist. |
 | Q259 | Confirmed as built. Rejections are normal workflow, not exceptions. |
 
 ## P6: documents, QC snags, storage (Q260 to Q268)
@@ -98,7 +98,7 @@ The questions are in [`open-questions.md`](open-questions.md). This file gives o
 |---|---|
 | Q290 | The minutes file stays optional (Q12: only the date and title are mandatory). When it is given, it must be an uploaded file of the record. |
 | Q291 | **Change:** add an optional free-text field "external attendees" beside `attendee_users` for vendors, GECOL, HLC and landlords. No links to Contractors. |
-| Q292 | Groups: Tower RT, Tower GF and Adaption = CW; TE = TE; Dismantle = CW and TE; GECOL, Fiber and Survey = no group. Old teams with the text `CW` are not converted (see Q320). **Change:** P4b's `team_specializations` table is the single source; P5's `TeamSpecialization` list mirrors it and is never edited on its own. |
+| Q292 | Groups: Tower RT, Tower GF and Adaption = CW; TE = TE; Dismantle = CW and TE; Grid Power, Fiber and Survey = no group. Old teams with the text `CW` are not converted (see Q320). **Change:** P4b's `team_specializations` table is the single source; P5's `TeamSpecialization` list mirrors it and is never edited on its own. |
 | Q293 | **Owner data:** the values of the pending lists. The seeded values are used and stay `pending` (draft badge) until confirmed in Settings, Lists. |
 | Q294 | The critical set is confirmed. **Change:** CoStatus Suspended and Blacklisted also deactivate the external party, like Terminated. A blacklisted company must not receive orders. |
 | Q295 | Confirmed: Open and In Progress are open; Done and Cancelled are closed. |
@@ -184,7 +184,7 @@ The questions are in [`open-questions.md`](open-questions.md). This file gives o
 | Q390 | Confirmed. The RF & Design cluster ID does not move the site to another cluster; a cluster change is an admin act. |
 | Q391 | Confirmed: a risk without probability and impact is shown as "not assessed" and has no score. |
 
-## P4c: procurement, HLC, GECOL, Dismantle (Q360 to Q368)
+## P4c: procurement, Optical Fiber, Grid Power, Dismantle (Q360 to Q368)
 
 | # | Decision |
 |---|---|
@@ -192,10 +192,10 @@ The questions are in [`open-questions.md`](open-questions.md). This file gives o
 | Q361 | Confirmed as built. **Owner data:** the ProcStatus list and its cancelled value(s). |
 | Q362 | Confirmed: C3 closes on the data, audited. |
 | Q363 | Confirmed: installation, TX link test and in-service dates. |
-| Q364 | Confirmed: `administer` on HLC in the region, or a System Admin, with the normal L2 approval and step-up. |
+| Q364 | Confirmed: `administer` on Optical Fiber in the region, or a System Admin, with the normal L2 approval and step-up. |
 | Q365 | Allowed with a warning at first. **Change (once the Master is retired):** the mode becomes required at submit. |
 | Q366 | Confirmed as built. |
-| Q367 | The warnings stay off. **Owner data:** the GECOL chain and the billing event, from the GECOL team. |
+| Q367 | The warnings stay off. **Owner data:** the Grid Power chain and the billing event, from the Grid Power team. |
 | Q368 | Confirmed. The migration is run once, before go-live. |
 
 ## P10: saved views and drafts (Q420 to Q427)
@@ -207,7 +207,7 @@ The questions are in [`open-questions.md`](open-questions.md). This file gives o
 
 ## Site creation (Q470 to Q475), decided 2026-11-05
 
-The owner again asked the technical lead to decide these ("قرر في الأسئلة Q470–Q475 بنفسك").
+The owner again asked the technical lead to decide these ("decide questions Q470-Q475 yourself").
 
 | # | Decision |
 |---|---|
@@ -334,7 +334,7 @@ The owner asked (in Arabic, 2026-11-09) to "change the order of the side menu an
 | Fixed entries | The current sidebar keeps no screen fixed: Favourites and Recent sit above the headings and are personal, so they stay where they are and are not part of the layout. My Work, Inbox, Approvals, Dashboard and the other "Work" entries are ordinary entries of the "Work" heading and can be moved like any other. The search box keeps searching every screen the user may use. |
 | Shape | `{"headings": [{id, name_en, name_ar, icon, children}]}`. A main heading holds screen keys and sub-headings; a sub-heading holds screen keys only (no deeper level). Limits: 1 to 30 main headings, at most 100 headings in all, at most 200 entries per heading, 64 KiB. Heading id `^[a-z][a-z0-9_-]{0,39}$`, unique among all headings; names EN and AR both required, 1 to 60 characters after trimming; the icon is optional, one of the concepts of `lib/icons.ts` (the database checks the format, the web ignores an icon it does not know). The six default headings keep the ids `work`, `site_register`, `registers`, `data`, `admin`, `logs`, so a user's collapsed headings keep working. |
 | Screens only | Entries are the existing screens only: no link or URL can be added, so routes and rights stay in the code. The database validates the keys against `nav_item_catalogue` (42 keys: the sidebar entries of `navItems.ts`; the tabs of Users & Roles are one entry, `admin.users`). A key appears once only. Labels, icons, routes and permissions stay in the web code; the catalogue is for validation only and is extended by the migration of the release that adds a screen (a web test checks that the catalogue of 0081 equals the screens of the menu). |
-| Merging | The web merges the saved layout with the screens it knows: an unknown or repeated key is ignored; a screen of the code missing from the layout (a screen added by a later release) is appended at the end of its default heading, or of a heading "Other" (أخرى) when that heading was deleted. So every screen appears exactly once and a saved layout never hides a new screen. With no saved layout (or when it cannot be read) the default of the code applies, unchanged. |
+| Merging | The web merges the saved layout with the screens it knows: an unknown or repeated key is ignored; a screen of the code missing from the layout (a screen added by a later release) is appended at the end of its default heading, or of a heading "Other" when that heading was deleted. So every screen appears exactly once and a saved layout never hides a new screen. With no saved layout (or when it cannot be read) the default of the code applies, unchanged. |
 | Site Register | The Site Register entry keeps its sub-menus (the four streams and O&M) wherever it is placed. Dismantle is shown among those sub-menus while it sits in the same heading as the Site Register, and as an ordinary entry elsewhere. The breadcrumb keeps the default group of the page. |
 | Edit mode | An "Edit menu" button (pencil) at the bottom of the sidebar, shown only when `can_edit` (not in icon-only mode). In edit mode every screen of the catalogue is listed (also those the editor may not open). Drag and drop with the mouse or a finger (`@dnd-kit/core` 6.3.1, `@dnd-kit/sortable` 10.0.0, `@dnd-kit/utilities` 3.2.2, pinned; TableKit uses native HTML5 drag, which has no touch support, so it was not reused): reorder, move a screen into another heading or sub-heading, move a sub-heading under another main heading. Keyboard on the handle of each entry: Space or Enter picks, Up and Down move one step in reading order (a screen steps into and out of sub-headings and across main headings), Space or Enter drops, Escape cancels, Tab drops; every step is announced in a live region (EN/AR). "Add main heading", "Add sub-heading" (inside a main heading), rename, delete. Deleting a sub-heading moves its screens to its main heading at its place; deleting a main heading moves its entries to "Other"; "Other" can be deleted only when empty; a screen is never deleted. |
 | Save | "Save" and "Reset to default" ask for a reason (3+ characters) and send If-Match (`settings_etag` of 0072); a stale version is 412, the same layout again (or a reset while the default applies) 409 `invalid_transition`, a bad tree 422 with field errors under `/layout`. "Cancel" discards the draft. Audited through `log_audit_write` as `nav_layout_update` / `nav_layout_reset` with the layout, who and when before and after. |
@@ -424,5 +424,5 @@ These are facts, not decisions. The default stays in force until each is given:
 - The CW and TE snag type catalogue (Q261).
 - The values of the pending lists, the Procurement Order Status list and its cancelled values, and the Company Type values of the Master (Q293, Q331, Q332, Q361).
 - The role mapping of the Master (Q356).
-- The GECOL chain and billing event (Q367).
+- The Grid Power chain and billing event (Q367).
 - From the earlier C list: the official holiday calendar, and the SLA rules of C-3 and C-4.

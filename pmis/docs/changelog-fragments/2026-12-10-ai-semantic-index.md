@@ -8,14 +8,5 @@ An embeddings index over documents, with the doors ready for Connect messages, M
 - The index is derived data: door tables with forced row security, no app grant, wiped on any data reset and rebuilt by the ticks.
 - Deploy prerequisite: the pgvector extension on the database (PostgreSQL 16).
 
-## الفهرس الدلالي للسؤال (البند ITEM-ASK-SEMANTIC-INDEX، الترحيل 9735، العقد 0.15.9735)
-
-فهرس تضمين دلالي للمستندات، مع أبواب جاهزة لرسائل المحادثة والبريد والتقويم ولوحات المعلومات عند وصول وحداتها. القاعدة الواحدة: **الفهرس لا يجيب، بل يرتّب فقط** - كل نتيجة تُعاد قراءتها عبر قارئ السجلات بصلاحيات المستخدم نفسه (أمان الصفوف، حذف الحقول المقنّعة، والسجلات المخفية تُسقط بلا أثر) قبل أن تصل إلى أي موجه، فأي تغيير في الصلاحيات أو قناع جديد يسري فورًا دون إعادة فهرسة.
-
-- في الإعدادات > الذكاء الاصطناعي: مفتاح قدرة `semantic_index` (مغلق افتراضيًا؛ يتطلب السؤال الحر أو البحث الدلالي)، ونموذج تضمين لكل مزود، وكتلة الفهرس الدلالي الجديدة: خمسة أبواب مصادر (كل باب مغلق وحده)، وحجم المتجه وحجم المقطع والتداخل وأقصى عدد مرشحين، مع حالة الفهرسة لكل مصدر. تُحفظ بسبب وتحقق مُصعّد، ومُدقَّقة.
-- السؤال الحر يكسب تمرير «بحث دلالي» اختياريًا: يُضمَّن السؤال (نداء مُدقَّق واحد)، يرتّب الفهرس المرشحين، وتنضم النتائج الباقية إلى الموجه والاستشهادات تمامًا كسجلات القارئ.
-- الفهرسة تعمل كل ساعة لكل مصدر (المستندات فعّالة الآن؛ والأنواع الأخرى خاملة حتى وصول وحداتها)؛ وكنس يومي ينسى المصادر المحذوفة. تُحذف الحقول المقنّعة وتُطبَّق قائمة التنقيح قبل أي تضمين. كل نداء تضمين سجل في ai_calls بقدرة semantic_index.
-- الفهرس بيانات مشتقة: جداول أبواب بأمان صفوف قسري، بلا منح لدور التطبيق، تُمسح عند أي إعادة ضبط ويُعاد بناؤها بالمهام.
-- شرط النشر: امتداد pgvector على قاعدة البيانات (PostgreSQL 16).
 
 Semantic settings gain `min_score` (0..1, hits below it never join an ask) and an `emergency_stop` that refuses search and ingestion at once; chunk text is redact[]-cleaned before embedding and storage, a hit the caller may not read is skipped silently, and the embeddings call door accepts the `semantic_index` feature for a region-scoped `ai` view right. The memory settings block survives the semantic config rebuild.
