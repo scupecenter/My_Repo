@@ -9,6 +9,7 @@ import { fmtDateTime } from '@/lib/time';
 import { SETTINGS_GOALS } from './settingsGroups';
 import { SETTINGS_TABS } from './settingsTabs';
 import { SettingsSearch } from './SettingsSearch';
+import { buildSettingDeepLink, deepLinkForSectionId } from './settingsDeepLink';
 
 const WEEK_MS = 7 * 86_400_000;
 
@@ -17,10 +18,10 @@ export function sectionInfo(id: string, isAdmin: boolean): { tab: string; sectio
   const [tab, section] = id.split('/');
   const def = SETTINGS_TABS.find((x) => x.key === tab);
   if (!def) return null;
-  if (!section) return def.sections.length ? null : { tab, section: null, to: `/admin/settings/${tab}` };
+  if (!section) return def.sections.length ? null : { tab, section: null, to: buildSettingDeepLink(tab, null) };
   const s = def.sections.find((x) => x.key === section);
   if (!s || (s.adminOnly && !isAdmin)) return null;
-  return { tab, section, to: `/admin/settings/${tab}/${section}` };
+  return { tab, section, to: buildSettingDeepLink(tab, section) };
 }
 
 /**
@@ -83,7 +84,7 @@ export function SettingsHome() {
           <section aria-labelledby="sh-rec" data-testid="settings-recent">
             <h2 id="sh-rec" className="mb-2 font-bold">{t('settings.recent_title')}</h2>
             {recent.length === 0 ? <p className="text-sm text-mute" data-testid="settings-recent-empty">{t('settings.recent_none')}</p> : <ChangeList rows={recent} lang={lang} />}
-            <p className="mt-2 text-xs"><Link className="text-accentText underline" to="/admin/settings/data/changes">{t('settings.recent_all')}</Link></p>
+            <p className="mt-2 text-xs"><Link className="text-accentText underline" to={deepLinkForSectionId('data/changes')}>{t('settings.recent_all')}</Link></p>
           </section>
         </div>
       )}
