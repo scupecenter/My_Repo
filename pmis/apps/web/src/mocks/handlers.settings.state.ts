@@ -544,6 +544,17 @@ export const locks: { block_public_sharing: boolean; disable_export: boolean; ve
 /** 0.15.312: the operational limits (catalogue and defaults as ops_limits_catalogue() in migration 0402); a limit that was never saved reads as its default. */
 export const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number; min: number; max: number }[] = [
   { key: 'users.return_claims_on_deactivation', group: 'sessions', unit: 'switch', default: 1, min: 0, max: 1 },
+  { key: 'session.max_concurrent', group: 'security', unit: 'sessions', default: 0, min: 0, max: 50 },
+  { key: 'session.trusted_device_days', group: 'security', unit: 'days', default: 0, min: 0, max: 365 },
+  { key: 'password.min_length', group: 'security', unit: 'characters', default: 12, min: 8, max: 64 },
+  { key: 'password.max_length', group: 'security', unit: 'characters', default: 128, min: 32, max: 128 },
+  { key: 'password.require_upper', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'password.require_lower', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'password.require_digit', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'password.require_symbol', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'login.lock_attempts', group: 'security', unit: 'attempts', default: 5, min: 0, max: 20 },
+  { key: 'login.lock_minutes', group: 'security', unit: 'minutes', default: 15, min: 1, max: 1440 },
+  { key: 'invitations.enabled', group: 'security', unit: 'switch', default: 1, min: 0, max: 1 },
   { key: 'session.idle_hours', group: 'sessions', unit: 'hours', default: 8, min: 1, max: 24 },
   { key: 'session.absolute_hours', group: 'sessions', unit: 'hours', default: 12, min: 1, max: 72 },
   { key: 'stepup.seconds', group: 'sessions', unit: 'seconds', default: 300, min: 30, max: 3600 },
