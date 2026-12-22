@@ -20,8 +20,22 @@ DROPIN_DIR=/etc/systemd/system/$SYSTEM_API_UNIT.service.d
 
 echo "==> Installing ClamAV (clamav-daemon, clamav-freshclam)"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq clamav-daemon clamav-freshclam >/dev/null
+# ARCH46-42: with OFFLINE_BUNDLE set (exported by install-ubuntu.sh) packages come from the
+# verified bundle only (--no-download, named package proven present); no network fallback.
+apt_install_offline() {
+  if [[ -n ${OFFLINE_BUNDLE:-} ]]; then
+    apt-get install -y -qq --no-download "$OFFLINE_BUNDLE"/apt/*.deb >/dev/null || { echo "Installing the bundled packages failed (a dependency is missing from $OFFLINE_BUNDLE/apt). Nothing was downloaded." >&2; exit 1; }
+    local pkg
+    for pkg in "$@"; do
+      dpkg -s "$pkg" >/dev/null 2>&1 || { echo "The offline bundle does not provide the package $pkg. Rebuild the bundle including it, or run the online install." >&2; exit 1; }
+    done
+  else
+    apt-get update -qq
+    apt-get install -y -qq "$@" >/dev/null
+  fi
+}
+apt_install_offline clamav-daemon clamav-freshclam
+[[ -z ${OFFLINE_BUNDLE:-} ]] || echo "Offline bundle: ClamAV signatures are NOT updated from the network; clamd uses the signatures already on this server."
 
 echo "==> Starting freshclam (signature update) and clamd"
 systemctl enable -q clamav-freshclam
