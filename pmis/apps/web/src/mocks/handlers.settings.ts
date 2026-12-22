@@ -601,12 +601,12 @@ export const settingsHandlers = [
     const cur = settingsState.linkTypes.find((k) => k.code === params.code);
     if (!cur) return problem(404, 'not_found', 'Unknown link type');
     const p = ver(request, cur.version); if (p) return p;
-    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
+    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number; block_self?: boolean; block_duplicate?: boolean; block_loop?: boolean };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
     if (errs.length) return fields(...errs);
-    const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
+    const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, block_self: b.block_self ?? cur.block_self, block_duplicate: b.block_duplicate ?? cur.block_duplicate, block_loop: b.block_loop ?? cur.block_loop, version: cur.version + 1 };
     setLinkTypes(settingsState.linkTypes.map((k) => (k.code === cur.code ? next : k)));
     return HttpResponse.json(next, tag(next.version));
   }),
@@ -619,7 +619,7 @@ export const settingsHandlers = [
     const cur = settingsState.fileSources.find((k) => k.source === params.source);
     if (!cur) return problem(404, 'not_found', 'Unknown file source');
     const p = ver(request, cur.version); if (p) return p;
-    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
+    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number; block_self?: boolean; block_duplicate?: boolean; block_loop?: boolean };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
