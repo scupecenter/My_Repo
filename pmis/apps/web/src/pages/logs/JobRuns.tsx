@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useJobRegistry, useSaveJobRegistry } from '@/api/jobRegistry';
+import { useJobRegistry, useLoopActivation, useSaveJobRegistry, useSetLoopActivation, useTestLoopActivation } from '@/api/jobRegistry';
 import { useDeployments, useJobRuns } from '@/api/logs';
 import { stamp } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
@@ -32,7 +32,9 @@ function JobRegistryPanel() {
               <td className="p-1">{i18n.language.startsWith('ar') ? r.label_ar : r.label_en}</td>
               <td className="mono p-1 text-xs text-mute" dir="ltr">{r.cadence}</td>
               <td className="p-1">
-                {q.data.can_edit ? (
+                {['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation'].includes(r.code) ? (
+                  <span className="text-xs text-mute" data-testid={`job-registry-guarded-${r.code}`}>{t(on ? 'logs.job_registry_on' : 'logs.job_registry_off')} · {t('logs.loop_guarded')}</span>
+                ) : q.data.can_edit ? (
                   <button className="btn" data-testid={`job-registry-toggle-${r.code}`} onClick={() => setOff((m) => ({ ...m, [r.code]: !on }))}>
                     {t(on ? 'logs.job_registry_on' : 'logs.job_registry_off')}
                   </button>
@@ -55,6 +57,67 @@ function JobRegistryPanel() {
   );
 }
 
+/** 99995: safe activation for the four fail-closed loops — prerequisites, a recorded test, then guarded activation. */
+function LoopActivationPanel() {
+  const { t, i18n } = useTranslation();
+  const q = useLoopActivation();
+  const test = useTestLoopActivation();
+  const set = useSetLoopActivation();
+  const [reason, setReason] = useState('');
+  if (q.isLoading || q.isError || !q.data) return null;
+  const reasonOk = reason.trim().length >= 3;
+  return (
+    <div className="card space-y-3 p-3" data-testid="loop-activation">
+      <h2 className="font-semibold">{t('logs.loop_activation_title')}</h2>
+      <p className="text-xs text-mute">{t('logs.loop_activation_sub')}</p>
+      {q.data.items.map((r) => (
+        <div key={r.code} className="space-y-1 border-b border-line pb-2" data-testid={`loop-activation-${r.code}`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{i18n.language.startsWith('ar') ? r.label_ar : r.label_en}</span>
+            <span className="chip" data-testid={`loop-activation-state-${r.code}`}>{t(r.is_active ? 'logs.job_registry_on' : 'logs.job_registry_off')}</span>
+            <span className="mono text-xs text-mute" dir="ltr">{r.code} · {r.cadence}</span>
+          </div>
+          <ul className="text-xs">
+            {r.checks.map((c) => (
+              <li key={c.key} data-testid={`loop-check-${r.code}-${c.key}`}>
+                {c.ok ? '✓' : '✗'} {t(`logs.loop_check_${c.key}`, { defaultValue: c.key })}
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-mute" data-testid={`loop-last-test-${r.code}`}>
+            {r.last_test
+              ? `${t('logs.loop_last_test')}: ${t(r.last_test.ok ? 'logs.loop_test_ok' : 'logs.loop_test_failed')} · ${stamp(r.last_test.tested_at)}${r.last_test.tested_by_name ? ` · ${r.last_test.tested_by_name}` : ''}`
+              : t('logs.loop_no_test')}
+          </p>
+          {q.data.can_edit && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button className="btn" data-testid={`loop-test-${r.code}`} disabled={!reasonOk || test.isPending}
+                onClick={() => void test.mutateAsync({ code: r.code, reason: reason.trim() })}>
+                {t('logs.loop_test')}
+              </button>
+              {r.is_active ? (
+                <button className="btn" data-testid={`loop-deactivate-${r.code}`} disabled={!reasonOk || set.isPending}
+                  onClick={() => void set.mutateAsync({ code: r.code, version: q.data.version, is_active: false, reason: reason.trim() }).then(() => setReason(''))}>
+                  {t('logs.loop_deactivate')}
+                </button>
+              ) : (
+                <button className="btn" data-testid={`loop-activate-${r.code}`} disabled={!reasonOk || !r.can_activate || set.isPending}
+                  onClick={() => void set.mutateAsync({ code: r.code, version: q.data.version, is_active: true, reason: reason.trim() }).then(() => setReason(''))}>
+                  {t('logs.loop_activate')}
+                </button>
+              )}
+              {!r.is_active && !r.can_activate && <span className="text-xs text-mute">{t('logs.loop_cannot_activate')}</span>}
+            </div>
+          )}
+        </div>
+      ))}
+      {q.data.can_edit && (
+        <input className="input w-full" data-testid="loop-activation-reason" placeholder={t('logs.job_registry_reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
+      )}
+    </div>
+  );
+}
+
 export function JobRuns() {
   const { t } = useTranslation();
   const q = useJobRuns();
@@ -63,6 +126,7 @@ export function JobRuns() {
     <div data-testid="page-job-runs" className="space-y-3">
       <PageHeader title={t('nav.logs.job_runs')} subtitle={t('logs.jobs_subtitle')} settings="job_runs" />
       <JobRegistryPanel />
+      <LoopActivationPanel />
       {q.isLoading ? <LoadingSkeleton /> : (
         <div className="card overflow-x-auto"><table className="w-full text-sm">
         <caption className="sr-only">{t('logs.jobs_subtitle')}</caption>

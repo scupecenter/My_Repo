@@ -15,3 +15,35 @@ export function useSaveJobRegistry() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['job-registry'] }); },
   });
 }
+
+/** 99995: the four fail-closed loops — prerequisites, activation test, guarded activation. */
+type LoopActivationCheck = { key: string; ok: boolean };
+type LoopActivationItem = {
+  code: string; label_en: string; label_ar: string; cadence: string; is_active: boolean;
+  checks: LoopActivationCheck[]; missing: string[];
+  last_test: { ok: boolean; tested_at: string; tested_by_name: string | null } | null;
+  can_activate: boolean;
+};
+type LoopActivationDoor = { version: number; can_edit: boolean; items: LoopActivationItem[]; tested?: { code: string; ok: boolean } };
+
+export const useLoopActivation = () =>
+  useQuery({ queryKey: ['loop-activation'], queryFn: () => api.get<LoopActivationDoor>('/settings/loop-activation') });
+
+export function useTestLoopActivation() {
+  const qc = useQueryClient();
+  return useMutation<LoopActivationDoor, ApiError, { code: string; reason: string }>({
+    mutationFn: ({ code, reason }) => api.post<LoopActivationDoor>(`/settings/loop-activation/${code}/tests`, { body: { reason } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['loop-activation'] }); },
+  });
+}
+
+export function useSetLoopActivation() {
+  const qc = useQueryClient();
+  return useMutation<LoopActivationDoor, ApiError, { code: string; version: number; is_active: boolean; reason: string }>({
+    mutationFn: ({ code, version, is_active, reason }) => api.put<LoopActivationDoor>(`/settings/loop-activation/${code}`, { version, body: { is_active, reason } }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['loop-activation'] });
+      void qc.invalidateQueries({ queryKey: ['job-registry'] });
+    },
+  });
+}

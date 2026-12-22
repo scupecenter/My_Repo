@@ -263,6 +263,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // OFF, so this costs one gate read until an admin activates it.
     const sales = await this.salesReadinessTick();
     if (sales > 0) result.salesReadiness = sales;
+    // 99995: approval escalation on the hourly step, independent of the
+    // notification_policy switch; its own registry row (approval_escalation)
+    // is seeded OFF and activates only through its test and prerequisites.
+    const approvalEscalation = await this.approvalEscalationTick();
+    if (approvalEscalation > 0) result.approvalEscalation = approvalEscalation;
     // 12340: steering committee automation (voting/ack deadlines, reminders,
     // undecided re-present/escalation, safe effect retry) on the hourly step,
     // independent of the notification_policy switch; its own registry row
@@ -352,6 +357,27 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('sales readiness tick failed');
       await this.syslog.write('error', 'sales readiness tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 99995: one pass of the approval-escalation tick (9920) through the
+   * central hourly step; the approval_escalation registry switch is seeded
+   * OFF (fail-closed) and the single-operation lock keeps replicated
+   * workers to one pass. Never throws. */
+  private async approvalEscalationTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'approval_escalation', async () => {
+      n = await this.runs.run('approval_escalation', async (tx) => {
+        const r = await tx.$queryRaw<{ n: number }[]>`SELECT approval_escalation_tick() AS n`;
+        return Number(r[0]?.n ?? 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) {
+      this.log.warn('approval escalation tick failed');
+      await this.syslog.write('error', 'approval escalation tick failed', {});
       return 0;
     }
     return n;
