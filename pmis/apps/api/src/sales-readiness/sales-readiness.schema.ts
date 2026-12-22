@@ -102,7 +102,6 @@ export const salesReadinessStatusSchema = z
   })
   .strict();
 
-export type SalesReadinessStatus = z.infer<typeof salesReadinessStatusSchema>;
 
 export const recordRunSchema = z
   .object({
@@ -389,7 +388,6 @@ export const salesUpdateTrustSettingsSchema = z
     key_rotation_note: z.string().trim().max(500),
   })
   .strict();
-export type SalesUpdateTrustSettings = z.infer<typeof salesUpdateTrustSettingsSchema>;
 
 export const saveSalesUpdateTrustSettingsSchema = z
   .object({
@@ -428,7 +426,6 @@ export const salesProtectionSettingsSchema = z
     integrity_checked_at: z.string().nullable(),
   })
   .strict();
-export type SalesProtectionSettings = z.infer<typeof salesProtectionSettingsSchema>;
 
 export const saveSalesProtectionSettingsSchema = z
   .object({
@@ -454,7 +451,7 @@ export const importSignedLicenseSchema = z
   })
   .strict();
 
-/** Verify-before-activate (license completion, migration 9981): a text key, a signed
+/** Verify-before-activate (license completion, migration 99810): a text key, a signed
  * document, or both, checked without any write. The key is hashed in the service and
  * only its fingerprint prefix is returned; a text key alone never proves the vendor. */
 export const verifyLicenseSchema = z

@@ -226,7 +226,7 @@ describe('X7 nothing is removed', () => {
   it('has no delete in the interface, and the table refuses a delete or a truncate even from the owner', async () => {
     const l = await lead();
     const c = await l.api.call('post', '/status-updates', input());
-    expect((await l.api.call('delete' as 'get', `/status-updates/${c.body.id}`)).status).toBe(404);
+    expect((await l.api.call('delete' as 'get', `/status-updates/${c.body.id}`)).status).toBe(405); // known path, no delete method
     await expect(db.query('DELETE FROM status_updates WHERE id = $1', [c.body.id])).rejects.toThrow(/never removed/);
     await expect(db.query('TRUNCATE status_updates')).rejects.toThrow(/never removed|cannot truncate a table referenced/);
     expect((await db.query('SELECT count(*)::int AS n FROM status_updates WHERE id = $1', [c.body.id])).rows[0].n).toBe(1);

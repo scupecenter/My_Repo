@@ -1,24 +1,24 @@
-# 2026-12-11 — حزمة إدارة المشاريع ج-4: المزايا الناقصة H-01..H-16
+# 2026-12-11 — PMO bundle J-4: the missing features H-01..H-16
 
-## ما الجديد
+## What is new
 
-- **إدارة البرامج**: برنامج يجمع أي عدد من المشاريع تحت محفظة واحدة، مع حالة البرنامج ومراحل دورة حياته ومديره، وتجميع على مستوى البرنامج للمشاريع والمنافع.
-- **التبعيات بين المشاريع**: روابط بين المشاريع بأنواعها الأربعة مع تأخير بالأيام، ولوحة تبعيات، وانتشار الأثر عبر الرسم البياني مع قطع الدورات.
-- **ضبط التغييرات ومجلس ضبط التغييرات**: مجالس بأعضاء مسمّين، وطلبات تغيير بترقيم تلقائي، وقرارات قبول أو رفض أو إيقاف أو إلغاء، وتنفيذ حقيقي للإيقاف والإلغاء، وإعادة تجميد خط الأساس، وسجل تغييرات على مستوى المحفظة.
-- **محاكاة مونت كارلو على مستوى المحفظة**: محاكاة مترابطة ببذرة ثابتة ونتائج حتمية، مع توزيع تاريخ الانتهاء والتكلفة، وتغذية من مدخلات يدوية أو من بيانات فعلية.
-- **موازنة المحفظة والتحسين**: سيناريوهات محفظة مع مشاريع ممولة وقيم، وتشغيل تحسين بسقف ميزانية لا يتجاوزه الاختيار أبداً.
-- **خرائط السعة والتنبؤ بالموارد**: تخصيصات أسبوعية للساعة، وخرائط حرارية لأربعة أسابيع، وتنبؤ بالموارد المستقبلية من متوسط الساعات الأخيرة.
-- **التخطيط بمساعدة الذكاء الاصطناعي**: تنبؤ بالتأخير من التقدم المحرز، وإجراءات تالية مقترحة، ومساعد إدارة مشاريع يلخّص الحالة من البيانات الحية؛ تنبؤ التكلفة غير متاح بعد ويسجَّل كذلك دون رقم مختلق.
-- **أصحاب المصلحة والاتصالات**: سجل أصحاب مصلحة بمقياس التأثير والاهتمام، وخريطة تأثير واهتمام، وخطط اتصال بعناصر وقنوات وتكرار.
-- **حزم تقارير التدقيق والامتثال**: حزم أدلة للبوابات والموافقات وسجل التدقيق والاحتفاظ، مع ختم بتجزئة آمنة.
-- **خارطة طريق تفاعلية**: عناصر خارطة طريق بتواريخ قابلة للسحب ضمن سيناريوهات، مع تطبيق السيناريو على التواريخ.
-- **الدروس المستفادة**: تسجيل الدروس عند البوابة أو الإغلاق، وفحص إلزامية التسجيل، واقتراحات تلقائية من الدروس المسجلة.
-- **تجميع تحقيق المنافع**: تجميع المنافع المحققة مقابل الهدف على مستوى المحفظة مع الفروقات.
-- **التعليقات والإشارات**: ربط التعليقات والإشارات بسجلات إدارة المشاريع.
-- **المستندات المضبوطة وأدلة البوابات**: أدلة بوابات مرتبطة بملفات، ومستندات مضبوطة بمسار مسودة ثم مضبوط ثم مستبدل.
-- **بوابة تنفيذية للقراءة فقط**: منح للتنفيذيين والممولين لعرض أعداد البرامج والمشاريع والمعالم القادمة وأحدث تجميع للمنافع.
+- **Programme management**: a programme groups any number of projects under one portfolio, with the programme status, its lifecycle phases and its manager, and programme-level rollup of projects and benefits.
+- **Cross-project dependencies**: links between projects in their four types with lag in days, a dependency board, and impact propagation across the graph with cycle cutting.
+- **Change control and change control board**: boards with named members, auto-numbered change requests, accept, reject, hold or cancel decisions, real execution of hold and cancel, baseline re-freezing, and a portfolio-level change log.
+- **Portfolio-level Monte Carlo simulation**: correlated simulation with a fixed seed and deterministic results, with finish-date and cost distributions, fed from manual inputs or from actual data.
+- **Portfolio balancing and optimisation**: portfolio scenarios with funded projects and values, and an optimisation run with a budget ceiling the selection never exceeds.
+- **Capacity maps and resource forecasting**: weekly hour allocations, four-week heat maps, and future resource forecasting from the average of recent hours.
+- **AI-assisted planning**: delay forecasting from progress achieved, suggested next actions, and a project-management assistant that summarises the status from live data; cost forecasting is not available yet and is recorded as such, with no fabricated number.
+- **Stakeholders and communications**: a stakeholder register with an influence/interest scale, an influence/interest map, and communication plans with items, channels and frequency.
+- **Audit and compliance report packs**: evidence packs for gates, approvals, the audit log and retention, sealed with a secure hash.
+- **Interactive roadmap**: roadmap items with draggable dates inside scenarios, with applying the scenario to the dates.
+- **Lessons learned**: recording lessons at the gate or at closure, a check that recording is mandatory, and automatic suggestions from recorded lessons.
+- **Benefits realisation rollup**: rollup of realised benefits against target at portfolio level, with variances.
+- **Comments and mentions**: linking comments and mentions to PMO records.
+- **Controlled documents and gate evidence**: gate evidence linked to files, and controlled documents on a draft, then controlled, then superseded path.
+- **Read-only executive portal**: grants for executives and funders to view programme and project counts, upcoming milestones and the latest benefits rollup.
 
-## الإعدادات
+## Settings
 
-- صفحة «إعدادات > البيانات > مزايا إدارة المشاريع» تحمل كل مفاتيح السلوك والأرقام في مستند واحد مُصدَّر، مع سجل تبعيات حي يبين أي الأنظمة التي تعتمد عليها المزايا موجودة وأيها ما زال غائباً. كل المفاتيح مغلقة افتراضياً إلا اشتراط قرار المجلس والاقتراح التلقائي للدروس.
+- The "Settings > Data > PMO features" page holds all behaviour switches and numbers in one versioned document, with a live dependency register showing which of the systems the features depend on exist and which are still absent. All switches are off by default except requiring a board decision and the automatic lesson suggestion.
 - Architecture P5: explicit programme entity (sponsor, benefits owner, description ar/en, planned dates, budget) with portfolio-membership consistency and OFF-by-default programme settings.

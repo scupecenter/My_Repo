@@ -1,5 +1,5 @@
-## 2026-12-03 (إضافة): قواعد القراءة التلقائية الافتراضية في محرك اشتقاق الروابط (FINAL-R2)
-**إضافة**
-- تحميل مجموعة قواعد قراءة تلقائية افتراضية في محرك اشتقاق الروابط. الهجرة 1760 ومرآتها في db/sql مطابقة بايتاً.
-**مفتوح**
-- يعتمد على الطلب الأساسي (L1) الذي يحمل المحرك.
+## 2026-12-03 (Added): Default auto-read rules in the link-derivation engine (FINAL-R2)
+**Added**
+- Loading a default set of auto-read rules into the link-derivation engine. Migration 1760 and its mirror in db/sql are byte-identical.
+**Open**
+- Depends on the base pull request (L1) that carries the engine.

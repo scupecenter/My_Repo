@@ -12,7 +12,7 @@ import {
   publicKeyFingerprint,
   SignedLicenseError,
   verifySignedLicense,
-} from "./signed-license";
+} from "../common/signed-license";
 import { parse } from "../common/zod";
 import { inGrace, seatState } from "./license-entitlements.rules";
 import { DbDoorService } from "../platform/db-door";
@@ -215,7 +215,7 @@ export class SalesReadinessService {
    * signed license is required (the seeded default) it does not activate anything and opens
    * no seat/module gate — the vendor-signed document is the activation. Turning
    * require_signed_license off in the protection settings is the audited admin decision
-   * that lets the text key activate again (migration 9981 enforces the same in the database). */
+   * that lets the text key activate again (migration 99810 enforces the same in the database). */
   async activateLicense(raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(activateLicenseSchema, raw ?? {});

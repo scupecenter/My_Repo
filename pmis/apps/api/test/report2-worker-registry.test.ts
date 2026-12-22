@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config/config';
 import type { DbService } from '../src/db/db.service';
-import { gated, JOB_REGISTRY_CODES, jobEnabled } from '../src/jobs/job-gate';
+import { gated, JOB_REGISTRY_CODES, jobEnabled, singleOperationKey } from '../src/jobs/job-gate';
 
 /** Report2 A1/A2 (migration 8040): process role defaults, the complete registry list and the shared gate. Pure checks, no database. */
 const root = join(__dirname, '..', '..', '..');
@@ -19,8 +19,12 @@ const seed9673 = readFileSync(join(root, 'db', 'sql', '9673_pmo_scheduled_ticks.
 const seed9734 = readFileSync(join(root, 'db', 'sql', '9734_ai_ask_memory.sql'), 'utf8');
 const seed9968 = readFileSync(join(root, 'db', 'sql', '9968_signed_license_protection.sql'), 'utf8');
 const seed9976 = readFileSync(join(root, 'db', 'sql', '9976_client_setup_excel_registry_guard.sql'), 'utf8');
+const seed99988 = readFileSync(join(root, 'db', 'sql', '99988_external_integrations_zoom.sql'), 'utf8');
 const seed12234 = readFileSync(join(root, 'db', 'sql', '12234_ai_visual_inspection.sql'), 'utf8');
 const seed9735 = readFileSync(join(root, 'db', 'sql', '9735_ai_semantic_index.sql'), 'utf8');
+const seed99901 = readFileSync(join(root, 'db', 'sql', '99901_test2_transport_activation_pmo14.sql'), 'utf8');
+const seed99991 = readFileSync(join(root, 'db', 'sql', '99991_steering_connect_bridge_guard.sql'), 'utf8');
+const seed4298 = readFileSync(join(root, 'db', 'sql', '4298_automation_event_bus_order.sql'), 'utf8');
 
 const seeded = (sql: string): string[] => {
   const block = /INSERT INTO (?:public\.)?job_registry \(code, label_en, label_ar, cadence(?:, is_active)?\) VALUES([\s\S]*?)ON CONFLICT/.exec(sql)?.[1] ?? '';
@@ -70,13 +74,14 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
   it('the migration and its db/sql mirror are byte-identical', () => {
     expect(mirror).toBe(migration);
   });
-  it('1097 seeds plus 8040 seeds plus the 9920 engine-F seeds plus the 1662 ai_retention seed plus the 4297 automation_flows seed plus the 9673 pmo_ticks seed plus the 9649 pmo_report_schedules seed plus the 9734 ai_ask_memory seed plus the 9735 ai_semantic seeds plus the 12234 ai_visual_retention seed plus the 9968 sales_readiness seed plus the 9976 client_setup_overdue seed are exactly the canonical code list (9968 and the 9920 PMO/approval loops seeded OFF by design: wiring complete, activation is the admin decision)', () => {
-    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed9920), ...seeded(seed1662), ...seeded(seed4297), ...seeded(seed9673), ...seeded(migration9649), ...seeded(seed9734), ...seeded(seed9735), ...seeded(seed12234), ...seeded(seed9968), ...seeded(seed9976)];
+  it('1097 seeds plus 8040 seeds plus the 9920 engine-F seeds plus the 1662 ai_retention seed plus the 4297 automation_flows seed plus the 9673 pmo_ticks seed plus the 9649 pmo_report_schedules seed plus the 9734 ai_ask_memory seed plus the 9735 ai_semantic seeds plus the 12234 ai_visual_retention seed plus the 9968 sales_readiness seed plus the 9976 client_setup_overdue seed plus the 99901 ai48_triggers seed plus the 99988 zoom_sync seed plus the 99991 steering_committee seed plus the 4298 automation_event_bus seed (seeded OFF) are exactly the canonical code list (9968 and the 9920 PMO/approval loops seeded OFF by design: wiring complete, activation is the admin decision)', () => {
+    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed9920), ...seeded(seed1662), ...seeded(seed4297), ...seeded(seed9673), ...seeded(migration9649), ...seeded(seed9734), ...seeded(seed9735), ...seeded(seed12234), ...seeded(seed9968), ...seeded(seed9976), ...seeded(seed99988), ...seeded(seed99901), ...seeded(seed99991), ...seeded(seed4298)];
     // pmo_ticks is seeded by both 9673 and 9920 and client_setup_overdue by both 9920 and 9976 (ON CONFLICT DO NOTHING keeps the first row): the two expected duplicates.
     expect(all.filter((c, i) => all.indexOf(c) !== i)).toEqual(['pmo_ticks', 'client_setup_overdue']);
     expect(new Set(JOB_REGISTRY_CODES).size).toBe(JOB_REGISTRY_CODES.length);
     expect([...new Set(all)].sort()).toEqual([...JOB_REGISTRY_CODES].sort());
     expect(seeded(seed9968)).toEqual(['sales_readiness']);
+    expect(seeded(seed99988)).toEqual(['zoom_sync']);
     expect(seed9968).toMatch(/'hourly', false\)/);
     expect(migration).toContain("'minutes'");
   });
@@ -92,12 +97,14 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
 });
 
 describe('job gate', () => {
-  const dbWith = (on: boolean | Error): DbService => ({
+  const dbWith = (on: boolean | Error, lockOk = true): DbService => ({
     client: {
       $queryRaw: async () => {
         if (on instanceof Error) throw on;
         return [{ on }];
       },
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({ $queryRaw: async () => [{ ok: lockOk }] }),
     },
   }) as unknown as DbService;
 
@@ -109,7 +116,18 @@ describe('job gate', () => {
     await gated(dbWith(true), 'mail_send', async () => { ran += 1; });
     expect(ran).toBe(1);
   });
+  it('single operation (item 18): the worker that loses the advisory lock skips the pass', async () => {
+    let ran = 0;
+    expect(await gated(dbWith(true, false), 'mail_send', async () => { ran += 1; })).toBe(false);
+    expect(ran).toBe(0);
+    expect(await gated(dbWith(true, true), 'mail_send', async () => { ran += 1; })).toBe(true);
+    expect(ran).toBe(1);
+    expect(singleOperationKey('mail_send')).toBe(singleOperationKey('mail_send'));
+    expect(singleOperationKey('mail_send')).not.toBe(singleOperationKey('backup_check'));
+  });
   it('fails open: a registry read error never stops a loop', async () => {
     expect(await jobEnabled(dbWith(new Error('db down')), 'security_alerts')).toBe(true);
   });
 });
+
+

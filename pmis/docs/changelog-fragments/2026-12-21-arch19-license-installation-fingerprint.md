@@ -1,6 +1,6 @@
 # Architecture item 19: license bound to installation fingerprint
 
-- The installation gains a fingerprint generated once (migration 9981 section 4, inside the
+- The installation gains a fingerprint generated once (migration 99810 section 4, inside the
   still-unmerged license-completion migration on #4067 because 9981 sorts after 9968 in
   lexicographic order); the protection screen and `installer_status` show it.
 - A vendor-signed license payload may carry `installation_fingerprint`; the signed guard

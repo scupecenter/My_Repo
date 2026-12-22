@@ -28,7 +28,6 @@ export class LinkDeriveService {
   }
 
   /** GET /settings/register-link-derive */
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async get(_auth: AuthContext) {
     const r = await this.db.tx.$queryRaw<{ j: DeriveJson }[]>`SELECT link_derive_json() AS j`;
     return this.dto(r[0]!.j);

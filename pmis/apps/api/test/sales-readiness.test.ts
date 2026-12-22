@@ -439,8 +439,8 @@ describe("sales readiness (PMO bundle J-5)", () => {
   });
 
   it("license completion (9981): signed is the activation, verify first, expiry switch, setup step", () => {
-    const sql = mig("9981_license_completion");
-    expect(sql).toBe(mirror("9981_license_completion"));
+    const sql = mig("99810_license_completion");
+    expect(sql).toBe(mirror("99810_license_completion"));
     expect(sql).toContain("signed_license_required");
     expect(sql).toContain("license_expiry_job_set(boolean,text)");
     expect(sql).toContain("license_expiry_job_update");

@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { ActivationService, amountMinor, cardDataField, languageCompleteness, paymentEnvironmentProblem, paymentHostProblem, paymentLimitsProblem, paymentSlotKey, paypalAmount, settlementStateOf, storedSecretReusable, stripeThreeDSecure, verifyPaymentWebhook } from '../src/settings/activation.service';
 import { LANGUAGE_REFERENCE_KEYS, LANGUAGE_REFERENCE_PLACEHOLDERS, LANGUAGE_REFERENCE_TOTAL } from '../src/settings/language-reference';
 import { encryptSecret, parseEncKey } from '../src/common/totp';
-import { canonicalJson } from '../src/sales-readiness/signed-license';
-import * as signedLicense from '../src/sales-readiness/signed-license';
+import { canonicalJson } from '../src/common/signed-license';
+import * as signedLicense from '../src/common/signed-license';
 
 /** Activation (12424): license-key test and language-pack test, without a database. */
 function svc() {

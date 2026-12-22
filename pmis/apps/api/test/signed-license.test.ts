@@ -6,7 +6,7 @@ import {
   publicKeyFingerprint,
   SignedLicenseError,
   verifySignedLicense,
-} from "../src/sales-readiness/signed-license";
+} from "../src/common/signed-license";
 
 /** Signed-license protection (9968): real Ed25519 verification, offline, no database. */
 const vendor = generateKeyPairSync("ed25519");

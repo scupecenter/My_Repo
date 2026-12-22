@@ -604,9 +604,19 @@ export class MasterExportService extends ExportJobService {
       : new Set<number>();
     const keys = [...new Set(vals.map((v) => v.register_key).filter((k): k is string => k !== null))];
     const regs = new Map<string, number[] | null | false>();
+    const projsOf = new Map<string, string[] | null>();
+    const siteProject = new Map<string, string | null>();
     if (keys.length) {
       const modules = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE register_key = ANY(${keys}::text[])`);
-      for (const m of modules) regs.set(m.register_key, await this.access.regions(m.module_key, 'view'));
+      for (const m of modules) {
+        regs.set(m.register_key, await this.access.regions(m.module_key, 'view'));
+        // Register-owned values also pass the register's project door (12312): a value
+        // from an excluded project's record stays empty in the export, region or not.
+        projsOf.set(m.register_key, await this.access.projects(m.module_key, 'view'));
+      }
+      for (const s of await this.db.tx.$queryRaw<{ id: string; project_id: string | null }[]>(Prisma.sql`SELECT id::text AS id, project_id::text AS project_id FROM sites WHERE id = ANY(${ids}::uuid[])`)) {
+        siteProject.set(s.id, s.project_id);
+      }
     }
     const out = new Map<string, Map<number, string | null>>();
     for (const v of vals) {
@@ -614,6 +624,9 @@ export class MasterExportService extends ExportJobService {
       if (v.register_key !== null) {
         const r = regs.get(v.register_key);
         if (r === undefined || r === false || (r !== null && !r.includes(siteRegion.get(v.site_id) ?? -1))) continue;
+        const projs = projsOf.get(v.register_key);
+        const projectId = siteProject.get(v.site_id) ?? null;
+        if (projs === undefined || (projs !== null && projectId !== null && !projs.includes(projectId))) continue;
       }
       const m = out.get(v.site_id) ?? new Map<number, string | null>();
       if (m.get(v.ord) == null) m.set(v.ord, v.value);
