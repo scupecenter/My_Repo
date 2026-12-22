@@ -2,17 +2,19 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleD
 import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import { Client as PgClient } from 'pg';
+import { z } from 'zod';
 import { Prisma } from '../generated/prisma/client';
 import { APP_CONFIG, type AppConfig } from '../config/config';
-import { DbService, type Tx } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
+import type { Tx } from '../db/tx';
 import { applyContext, jobContext } from '../common/context';
-import { jobEnabled } from './job-gate';
+import { parse } from '../common/zod';
 
 /**
- * The one durable job engine (migration 99995): a PostgreSQL queue claimed
- * with FOR UPDATE SKIP LOCKED, no Redis and no new dependency. Work that
- * must survive a restart and must not run twice is enqueued here instead of
- * a new per-feature queue:
+ * The one durable job engine (migrations 99995/99996): a PostgreSQL queue
+ * claimed with FOR UPDATE SKIP LOCKED, no Redis and no new dependency. Work
+ * that must survive a restart and must not run twice is enqueued here
+ * instead of a new per-feature queue:
  *
  *   await durable.enqueue({ kind: 'report.render', payload: { id },
  *                           idempotencyKey: `report:${id}` }, tx);
@@ -24,9 +26,25 @@ import { jobEnabled } from './job-gate';
  * the handler runs, and completes or fails through the fencing token, so a
  * worker that dies or stalls past its lease loses the job to another worker
  * and can never overwrite the outcome. Failures retry with the backoff the
- * database computes; exhausted jobs land in the dead letter, audited and
- * alerted, for an admin to requeue. The loop is the job_registry code
- * durable_jobs: switching it off pauses claiming, never enqueue.
+ * database computes from the settings; exhausted jobs land in the dead
+ * letter, audited and alerted, for an admin to requeue.
+ *
+ * Circuit breaker (99996): per (queue, kind), shared in the database.
+ * failure_threshold consecutive failures open the circuit and the claim
+ * skips that kind without burning an attempt for open_seconds; half-open
+ * admits at most half_open_probes concurrent probes, success_threshold
+ * probe successes close it, one probe failure re-opens it. Transitions are
+ * audited and an open circuit alerts System Admins.
+ *
+ * Full settings (99996) live in the settings store under jobs.durable and
+ * are edited from Logs > Job runs with the monitor, the dead letter and
+ * the circuits: automation master switch, concurrency, poll interval,
+ * lease, retention, default attempts, retry backoff and the circuit
+ * settings. The job_registry loop switch durable_jobs (seeded ON) and the
+ * settings master switch both pause claiming, never enqueue. The worker
+ * re-reads the settings every tick, so a save takes effect without a
+ * restart; a failed settings read falls back to the shipped defaults and
+ * never stops the engine.
  */
 
 export interface DurableJobInput {
@@ -64,10 +82,72 @@ export type DurableJobHandler = (job: ClaimedJob) => Promise<unknown>;
 /** Throw from a handler to dead-letter at once instead of retrying. */
 export class NonRetryableJobError extends Error {}
 
+export interface DurableCircuitSettings {
+  enabled: boolean;
+  failure_threshold: number;
+  open_seconds: number;
+  half_open_probes: number;
+  success_threshold: number;
+  alert: boolean;
+}
+
+export interface DurableJobSettings {
+  enabled: boolean;
+  concurrency: number;
+  poll_ms: number;
+  lease_seconds: number;
+  retention_days: number;
+  default_max_attempts: number;
+  backoff_base_seconds: number;
+  backoff_cap_seconds: number;
+  circuit: DurableCircuitSettings;
+  version: number;
+  loop_on: boolean;
+}
+
+/** The shipped defaults: exactly the 99995 compiled-in values. */
+export const DURABLE_JOB_DEFAULTS: DurableJobSettings = {
+  enabled: true, concurrency: 4, poll_ms: 1000, lease_seconds: 60,
+  retention_days: 30, default_max_attempts: 5, backoff_base_seconds: 5,
+  backoff_cap_seconds: 3600,
+  circuit: {
+    enabled: true, failure_threshold: 5, open_seconds: 60,
+    half_open_probes: 1, success_threshold: 1, alert: true,
+  },
+  version: 0, loop_on: true,
+};
+
+const settingsBody = z.object({
+  settings: z.object({
+    enabled: z.boolean(),
+    concurrency: z.number().int().min(1).max(100),
+    poll_ms: z.number().int().min(100).max(60000),
+    lease_seconds: z.number().int().min(5).max(3600),
+    retention_days: z.number().int().min(1).max(3650),
+    default_max_attempts: z.number().int().min(1).max(100),
+    backoff_base_seconds: z.number().int().min(1).max(3600),
+    backoff_cap_seconds: z.number().int().min(1).max(86400),
+    circuit: z.object({
+      enabled: z.boolean(),
+      failure_threshold: z.number().int().min(1).max(100),
+      open_seconds: z.number().int().min(5).max(86400),
+      half_open_probes: z.number().int().min(1).max(10),
+      success_threshold: z.number().int().min(1).max(10),
+      alert: z.boolean(),
+    }).strict(),
+  }).strict(),
+  reason: z.string().trim().min(3).max(500),
+  version: z.number().int().min(0).optional(),
+}).strict();
+
+const reasonBody = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
+const resetBody = z.object({
+  queue: z.string().regex(/^[a-z][a-z0-9_.-]{0,79}$/),
+  kind: z.string().regex(/^[a-z][a-z0-9_.-]{0,119}$/),
+  reason: z.string().trim().min(3).max(500),
+}).strict();
+
 const DEFAULT_QUEUE = 'default';
-const POLL_MS = 1_000;
-const LEASE_SECONDS = 60;
-const CONCURRENCY = 4;
 
 type ClaimRow = {
   id: string; queue: string; kind: string; payload: Record<string, unknown>;
@@ -85,9 +165,10 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
   private running = false;
   private inFlight: Promise<unknown> | null = null;
   private lastPurgeAt = 0;
+  private settings: DurableJobSettings = DURABLE_JOB_DEFAULTS;
 
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbCallService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {
     // The built-in acceptance kind: proves enqueue -> claim -> complete end
@@ -105,49 +186,69 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
     return [...this.handlers.keys()];
   }
 
+  /** The settings in force as last read by this process (shipped defaults until the first read). */
+  currentSettings(): DurableJobSettings {
+    return this.settings;
+  }
+
+  /**
+   * Re-reads the settings door as the signed durable_jobs job. A failed read
+   * keeps the last known settings (the shipped defaults at boot): a settings
+   * problem must never silently stop the engine.
+   */
+  async refreshSettings(): Promise<DurableJobSettings> {
+    try {
+      const raw = await this.workerDoor<Partial<DurableJobSettings>>(
+        Prisma.sql`SELECT durable_job_settings() AS j`);
+      this.settings = {
+        ...DURABLE_JOB_DEFAULTS, ...raw,
+        circuit: { ...DURABLE_JOB_DEFAULTS.circuit, ...(raw.circuit ?? {}) },
+      };
+    } catch {
+      // Keep the last known settings; the next tick retries the read.
+    }
+    return this.settings;
+  }
+
   /**
    * Enqueues one job. With `tx`, the insert joins the caller's transaction
    * (and its signed context), so the job commits exactly when the business
    * write does; without it, the enqueue runs in its own signed job
-   * transaction. The same idempotency key returns the first row.
+   * transaction. The same idempotency key returns the first row. A missing
+   * maxAttempts takes the settings default in the database door.
    */
   async enqueue(input: DurableJobInput, tx?: Tx): Promise<EnqueuedJob> {
     const sql = Prisma.sql`SELECT durable_job_enqueue(
       ${input.queue ?? DEFAULT_QUEUE}::text, ${input.kind}::text,
       ${JSON.stringify(input.payload ?? {})}::jsonb,
       ${input.idempotencyKey ?? null}::text, ${input.runAt ?? null}::timestamptz,
-      ${input.priority ?? 0}::integer, ${input.maxAttempts ?? 5}::integer) AS j`;
-    const run = async (t: Tx): Promise<EnqueuedJob> => {
-      const rows = await t.$queryRaw<{ j: EnqueuedJob }[]>(sql);
-      return rows[0]!.j;
-    };
-    if (tx) return run(tx);
-    return this.db.client.$transaction(async (t) => {
-      await applyContext(t, jobContext('durable_jobs'));
-      return run(t as Tx);
-    });
+      ${input.priority ?? 0}::integer, ${input.maxAttempts ?? null}::integer) AS j`;
+    if (tx) return this.door.jsonOnTx<EnqueuedJob>(tx, sql);
+    return this.workerDoor<EnqueuedJob>(sql);
   }
 
   /** One worker-door call in its own signed durable_jobs transaction. */
-  private async door<T>(sql: Prisma.Sql): Promise<T> {
-    const rows = await this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, jobContext('durable_jobs'));
-      return tx.$queryRaw<{ j: T }[]>(sql);
-    });
-    return rows[0]!.j;
+  private workerDoor<T>(sql: Prisma.Sql): Promise<T> {
+    return this.door.jsonInOwnTransaction<T>(
+      (tx) => applyContext(tx, jobContext('durable_jobs')), sql);
+  }
+
+  /** One admin-door call in the request transaction (the database checks admin.settings edit). */
+  private adminDoor<T>(sql: Prisma.Sql): Promise<T> {
+    return this.door.json<T>(sql);
   }
 
   /** Claims up to `limit` due jobs of the registered kinds, disjoint from every other worker. */
-  async claim(queue = DEFAULT_QUEUE, limit = CONCURRENCY, leaseSeconds = LEASE_SECONDS): Promise<ClaimedJob[]> {
+  async claim(queue = DEFAULT_QUEUE, limit?: number, leaseSeconds?: number): Promise<ClaimedJob[]> {
     const kinds = this.registeredKinds();
     if (kinds.length === 0) return [];
-    const rows = await this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, jobContext('durable_jobs'));
-      return tx.$queryRaw<ClaimRow[]>(Prisma.sql`SELECT id::text AS id, queue, kind, payload,
+    const rows = await this.door.rowsInOwnTransaction<ClaimRow>(
+      (tx) => applyContext(tx, jobContext('durable_jobs')),
+      Prisma.sql`SELECT id::text AS id, queue, kind, payload,
         idempotency_key, attempts, max_attempts, claim_token::text AS claim_token, lease_expires_at
         FROM durable_job_claim(${queue}::text, ${this.workerId}::text,
-          ${limit}::integer, ${leaseSeconds}::integer, ${kinds}::text[])`);
-    });
+          ${limit ?? this.settings.concurrency}::integer,
+          ${leaseSeconds ?? this.settings.lease_seconds}::integer, ${kinds}::text[])`);
     return rows.map((r) => ({
       id: r.id, queue: r.queue, kind: r.kind, payload: r.payload ?? {},
       idempotencyKey: r.idempotency_key, attempts: r.attempts, maxAttempts: r.max_attempts,
@@ -155,50 +256,71 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
     }));
   }
 
-  heartbeat(job: ClaimedJob, leaseSeconds = LEASE_SECONDS): Promise<boolean> {
-    return this.door<boolean>(Prisma.sql`SELECT durable_job_heartbeat(
-      ${job.id}::uuid, ${job.claimToken}::uuid, ${leaseSeconds}::integer) AS j`);
+  heartbeat(job: ClaimedJob, leaseSeconds?: number): Promise<boolean> {
+    return this.workerDoor<boolean>(Prisma.sql`SELECT durable_job_heartbeat(
+      ${job.id}::uuid, ${job.claimToken}::uuid,
+      ${leaseSeconds ?? this.settings.lease_seconds}::integer) AS j`);
   }
 
   complete(job: ClaimedJob, result?: unknown): Promise<boolean> {
-    return this.door<boolean>(Prisma.sql`SELECT durable_job_complete(
+    return this.workerDoor<boolean>(Prisma.sql`SELECT durable_job_complete(
       ${job.id}::uuid, ${job.claimToken}::uuid,
       ${result === undefined ? null : JSON.stringify(result)}::jsonb) AS j`);
   }
 
   fail(job: ClaimedJob, error: unknown): Promise<{ applied: boolean; status?: string; run_at?: string }> {
     const message = error instanceof Error ? error.message : String(error);
-    return this.door(Prisma.sql`SELECT durable_job_fail(
+    return this.workerDoor(Prisma.sql`SELECT durable_job_fail(
       ${job.id}::uuid, ${job.claimToken}::uuid, ${message.slice(0, 2000)}::text,
       ${!(error instanceof NonRetryableJobError)}::boolean) AS j`);
   }
 
   /** Restart sweep: expired leases back to pending, exhausted ones to the dead letter. */
   recover(): Promise<{ requeued: number; dead: number }> {
-    return this.door(Prisma.sql`SELECT durable_job_recover() AS j`);
+    return this.workerDoor(Prisma.sql`SELECT durable_job_recover() AS j`);
   }
 
   stats(): Promise<Array<{ queue: string; status: string; count: number }>> {
-    return this.door(Prisma.sql`SELECT durable_job_stats() AS j`);
+    return this.workerDoor(Prisma.sql`SELECT durable_job_stats() AS j`);
   }
 
   /** Admin dead-letter read/requeue, in the admin's own signed context. */
   async deadList(userId: string, limit = 50): Promise<unknown[]> {
-    return this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, { ip: null, userAgent: null, requestId: null, via: 'manual', userId });
-      const rows = await tx.$queryRaw<{ j: unknown[] }[]>(
-        Prisma.sql`SELECT durable_job_dead_list(${limit}::integer) AS j`);
-      return rows[0]!.j;
-    });
+    return this.door.jsonInOwnTransaction<unknown[]>(
+      (tx) => applyContext(tx, { ip: null, userAgent: null, requestId: null, via: 'manual', userId }),
+      Prisma.sql`SELECT durable_job_dead_list(${limit}::integer) AS j`);
   }
 
   async requeueDead(userId: string, id: string, reason: string): Promise<{ applied: boolean }> {
-    return this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, { ip: null, userAgent: null, requestId: null, via: 'manual', userId });
-      const rows = await tx.$queryRaw<{ j: { applied: boolean } }[]>(
-        Prisma.sql`SELECT durable_job_requeue_dead(${id}::uuid, ${reason}::text) AS j`);
-      return rows[0]!.j;
-    });
+    return this.door.jsonInOwnTransaction<{ applied: boolean }>(
+      (tx) => applyContext(tx, { ip: null, userAgent: null, requestId: null, via: 'manual', userId }),
+      Prisma.sql`SELECT durable_job_requeue_dead(${id}::uuid, ${reason}::text) AS j`);
+  }
+
+  /** GET /settings/durable-jobs: settings, loop state, counts, circuits and the dead letter. */
+  monitor(): Promise<Record<string, unknown>> {
+    return this.adminDoor(Prisma.sql`SELECT durable_job_monitor() AS j`);
+  }
+
+  /** PUT /settings/durable-jobs/settings: the full settings save (reason, If-Match version, audited). */
+  saveSettings(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(settingsBody, raw);
+    return this.adminDoor(Prisma.sql`SELECT admin_set_durable_job_settings(
+      ${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::integer) AS j`);
+  }
+
+  /** POST /settings/durable-jobs/dead/{id}/requeue: audited dead-letter requeue from the screen. */
+  requeueDeadFromScreen(id: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(reasonBody, raw);
+    return this.adminDoor(Prisma.sql`SELECT durable_job_requeue_dead(
+      ${id}::uuid, ${b.reason}::text) AS j`);
+  }
+
+  /** POST /settings/durable-jobs/circuits/reset: close and zero one circuit, audited. */
+  resetCircuit(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(resetBody, raw);
+    return this.adminDoor(Prisma.sql`SELECT durable_job_circuit_reset(
+      ${b.queue}::text, ${b.kind}::text, ${b.reason}::text) AS j`);
   }
 
   /**
@@ -206,7 +328,7 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
    * concurrently while heartbeating each lease, then complete or fail each
    * job through its fencing token. Returns the pass counts; never throws.
    */
-  async processOnce(queue = DEFAULT_QUEUE, concurrency = CONCURRENCY): Promise<{
+  async processOnce(queue = DEFAULT_QUEUE, concurrency?: number): Promise<{
     claimed: number; succeeded: number; failed: number; dead: number; lost: number;
   }> {
     const out = { claimed: 0, succeeded: 0, failed: 0, dead: 0, lost: 0 };
@@ -214,16 +336,17 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
       await this.recover();
       if (Date.now() - this.lastPurgeAt > 24 * 3600_000) {
         this.lastPurgeAt = Date.now();
-        await this.door(Prisma.sql`SELECT durable_job_purge(30::integer) AS j`).catch(() => undefined);
+        await this.workerDoor(Prisma.sql`SELECT durable_job_purge(
+          ${this.settings.retention_days}::integer) AS j`).catch(() => undefined);
       }
-      const jobs = await this.claim(queue, concurrency);
+      const jobs = await this.claim(queue, concurrency ?? this.settings.concurrency);
       out.claimed = jobs.length;
       await Promise.all(jobs.map(async (job) => {
         const handler = this.handlers.get(job.kind);
         if (!handler) { out.lost += 1; return; }
         const beat = setInterval(() => {
           void this.heartbeat(job).catch(() => undefined);
-        }, (LEASE_SECONDS * 1000) / 3);
+        }, (this.settings.lease_seconds * 1000) / 3);
         beat.unref();
         try {
           const result = await handler(job);
@@ -249,17 +372,28 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
     const tick = (): void => {
       if (!this.running || this.inFlight) return;
       this.inFlight = (async () => {
-        if (await jobEnabled(this.db, 'durable_jobs')) {
+        const cfg = await this.refreshSettings();
+        if (cfg.enabled && cfg.loop_on) {
           // Drain until the queue is empty, then wait for the poll/notify.
           let pass = await this.processOnce();
           while (this.running && pass.claimed > 0) pass = await this.processOnce();
         }
-      })().catch(() => undefined).finally(() => { this.inFlight = null; });
+      })().catch(() => undefined).finally(() => {
+        this.inFlight = null;
+        this.schedule(tick);
+      });
     };
-    this.timer = setInterval(tick, POLL_MS);
-    this.timer.unref();
+    this.schedule(tick);
     tick();
     void this.listen(tick);
+  }
+
+  /** The poll timer follows the settings poll_ms in force. */
+  private schedule(tick: () => void): void {
+    if (!this.running) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(tick, this.settings.poll_ms);
+    this.timer.unref();
   }
 
   /** LISTEN/NOTIFY wake-up; polling stays the fallback if this connection drops. */
@@ -278,7 +412,7 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
 
   async onModuleDestroy(): Promise<void> {
     this.running = false;
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
     if (this.listener) await this.listener.end().catch(() => undefined);
     this.listener = undefined;

@@ -29,6 +29,32 @@ const jobRegistry = (): JobRegistryRow[] => {
   if (!d.jobRegistry) d.jobRegistry = JOB_CODES.map((code) => ({ code, label_en: code.replaceAll('_', ' '), label_ar: code.replaceAll('_', ' '), cadence: 'daily', is_active: true, updated_at: null, updated_by_name: null }));
   return d.jobRegistry;
 };
+
+// Durable job engine (99995/99996) mock state: settings, circuits and the dead letter.
+type DurableSettings = {
+  enabled: boolean; concurrency: number; poll_ms: number; lease_seconds: number;
+  retention_days: number; default_max_attempts: number;
+  backoff_base_seconds: number; backoff_cap_seconds: number;
+  circuit: { enabled: boolean; failure_threshold: number; open_seconds: number; half_open_probes: number; success_threshold: number; alert: boolean };
+  version: number;
+};
+const durableDefaults = (): DurableSettings => ({
+  enabled: true, concurrency: 4, poll_ms: 1000, lease_seconds: 60, retention_days: 30,
+  default_max_attempts: 5, backoff_base_seconds: 5, backoff_cap_seconds: 3600,
+  circuit: { enabled: true, failure_threshold: 5, open_seconds: 60, half_open_probes: 1, success_threshold: 1, alert: true },
+  version: 0,
+});
+type DurableState = {
+  settings: DurableSettings;
+  circuits: { queue: string; kind: string; state: string; consecutive_failures: number; half_open_successes: number; opened_at: string | null; last_error: string | null; updated_at: string }[];
+  dead: { id: string; queue: string; kind: string; attempts: number; max_attempts: number; last_error: string | null; created_at: string; dead_at: string }[];
+};
+const durable = (): DurableState => {
+  const d = db() as Db & { durableJobs?: DurableState };
+  if (!d.durableJobs) d.durableJobs = { settings: durableDefaults(), circuits: [], dead: [] };
+  return d.durableJobs;
+};
+
 const PAGE = 25;
 
 /** Offset cursor over an already filtered, newest-first list. */
@@ -120,6 +146,44 @@ export const logsWebHandlers = [
     const map = new Map(jobRegistry().map((r) => [r.code, r]));
     for (const j of b.jobs) { const r = map.get(j.code); if (!r) return fields('/jobs', 'unknown'); r.is_active = j.is_active; r.updated_at = '2026-11-30T08:00:00Z'; r.updated_by_name = 'Demo Admin'; }
     return HttpResponse.json({ version: s.registryVersion, can_edit: true, items: jobRegistry().map((r) => ({ ...r })) });
+  }),
+  // Durable job engine monitor, settings, dead letter and circuits (99996).
+  http.get(`${B}/settings/durable-jobs`, () => {
+    const g = needAdmin(); if (g) return g;
+    const d = durable();
+    return HttpResponse.json({
+      settings: d.settings, version: d.settings.version, loop_on: true, can_edit: true,
+      stats: [{ queue: 'default', status: 'pending', count: 0, oldest_due_at: null }],
+      circuits: d.circuits, dead: d.dead, generated_at: new Date().toISOString(),
+    });
+  }),
+  http.put(`${B}/settings/durable-jobs/settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { settings?: Omit<DurableSettings, 'version'>; reason?: string; version?: number };
+    if (!b.settings || typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
+    const d = durable();
+    if (typeof b.version === 'number' && b.version !== d.settings.version) return problem(412, 'precondition_failed', 'Settings changed');
+    d.settings = { ...b.settings, version: d.settings.version + 1 };
+    return HttpResponse.json({ ...d.settings, loop_on: true });
+  }),
+  http.post(`${B}/settings/durable-jobs/dead/:id/requeue`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
+    const d = durable();
+    const i = d.dead.findIndex((x) => x.id === params.id);
+    if (i < 0) return HttpResponse.json({ applied: false });
+    d.dead.splice(i, 1);
+    return HttpResponse.json({ applied: true, id: params.id, status: 'pending' });
+  }),
+  http.post(`${B}/settings/durable-jobs/circuits/reset`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as { queue?: string; kind?: string; reason?: string };
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
+    const c = durable().circuits.find((x) => x.queue === b.queue && x.kind === b.kind);
+    if (!c) return HttpResponse.json({ applied: false });
+    Object.assign(c, { state: 'closed', consecutive_failures: 0, half_open_successes: 0, opened_at: null, last_error: null });
+    return HttpResponse.json({ applied: true, queue: b.queue, kind: b.kind, state: 'closed' });
   }),
   // GET /settings/registry is owned by handlers.settings (the central registry superset of the old catalogue).
   http.get(`${B}/admin/deployments`, ({ request }) => { const g = needAdmin(); if (g) return g; return paged(S().deps, new URL(request.url).searchParams); }),

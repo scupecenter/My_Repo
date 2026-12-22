@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useJobRegistry, useSaveJobRegistry } from '@/api/jobRegistry';
+import {
+  useDurableJobs, useJobRegistry, useRequeueDurableDead, useResetDurableCircuit,
+  useSaveDurableJobSettings, useSaveJobRegistry, type DurableJobSettings,
+} from '@/api/jobRegistry';
 import { useDeployments, useJobRuns } from '@/api/logs';
 import { stamp } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
@@ -57,6 +60,144 @@ function JobRegistryPanel() {
   );
 }
 
+
+const DURABLE_NUMBERS = [
+  'concurrency', 'poll_ms', 'lease_seconds', 'retention_days',
+  'default_max_attempts', 'backoff_base_seconds', 'backoff_cap_seconds',
+] as const;
+const CIRCUIT_NUMBERS = ['failure_threshold', 'open_seconds', 'half_open_probes', 'success_threshold'] as const;
+
+/** Durable job engine (99995/99996): live counts, circuits, dead letter and the full settings, from Logs > Job runs. Admin only in the database door; everyone else sees no panel. */
+function DurableJobsPanel() {
+  const { t } = useTranslation();
+  const q = useDurableJobs();
+  const save = useSaveDurableJobSettings();
+  const requeue = useRequeueDurableDead();
+  const reset = useResetDurableCircuit();
+  const [draft, setDraft] = useState<Omit<DurableJobSettings, 'version'> | null>(null);
+  const [reason, setReason] = useState('');
+  if (q.isLoading || q.isError || !q.data) return null;
+  const m = q.data;
+  const cfg = draft ?? {
+    enabled: m.settings.enabled, concurrency: m.settings.concurrency, poll_ms: m.settings.poll_ms,
+    lease_seconds: m.settings.lease_seconds, retention_days: m.settings.retention_days,
+    default_max_attempts: m.settings.default_max_attempts,
+    backoff_base_seconds: m.settings.backoff_base_seconds,
+    backoff_cap_seconds: m.settings.backoff_cap_seconds, circuit: { ...m.settings.circuit },
+  };
+  const setNum = (k: (typeof DURABLE_NUMBERS)[number], v: string) =>
+    setDraft({ ...cfg, [k]: Number(v) || 0 });
+  const setCircuitNum = (k: (typeof CIRCUIT_NUMBERS)[number], v: string) =>
+    setDraft({ ...cfg, circuit: { ...cfg.circuit, [k]: Number(v) || 0 } });
+  const reasonOk = reason.trim().length >= 3;
+  return (
+    <div className="card space-y-3 p-3" data-testid="durable-jobs">
+      <div>
+        <h2 className="font-semibold">{t('logs.durable_title')}</h2>
+        <p className="text-xs text-mute">{t('logs.durable_sub')}</p>
+        <p className="text-xs" data-testid="durable-loop-state">
+          {t(m.loop_on && m.settings.enabled ? 'logs.durable_loop_on' : 'logs.durable_loop_off')}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2" data-testid="durable-stats">
+        {m.stats.map((s) => (
+          <span key={`${s.queue}-${s.status}`} className="chip bg-openBg text-openInk" dir="ltr">
+            {s.queue} · {t(`logs.durable_stat_${s.status}`)} · {s.count}
+          </span>
+        ))}
+      </div>
+      <div>
+        <h3 className="text-sm font-semibold">{t('logs.durable_circuits')}</h3>
+        {m.circuits.length === 0 ? <p className="text-xs text-mute">{t('logs.durable_empty_circuits')}</p> : (
+          <table className="w-full text-sm"><tbody>
+            {m.circuits.map((c) => (
+              <tr key={`${c.queue}/${c.kind}`} className="border-b border-line" data-testid={`durable-circuit-${c.queue}-${c.kind}`}>
+                <td className="mono p-1 text-xs" dir="ltr">{c.queue} / {c.kind}</td>
+                <td className="p-1">{t(`logs.durable_circuit_state_${c.state}`)}</td>
+                <td className="p-1 text-xs text-mute">{t('logs.durable_failures')}: {c.consecutive_failures}</td>
+                <td className="p-1 text-xs text-lateInk" dir="auto">{c.last_error ?? ''}</td>
+                <td className="p-1">
+                  <button className="btn" disabled={!reasonOk || reset.isPending}
+                    data-testid={`durable-circuit-reset-${c.queue}-${c.kind}`}
+                    onClick={() => void reset.mutateAsync({ queue: c.queue, kind: c.kind, reason: reason.trim() })}>
+                    {t('logs.durable_reset')}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody></table>
+        )}
+      </div>
+      <div>
+        <h3 className="text-sm font-semibold">{t('logs.durable_dead')}</h3>
+        {m.dead.length === 0 ? <p className="text-xs text-mute">{t('logs.durable_empty_dead')}</p> : (
+          <table className="w-full text-sm"><tbody>
+            {m.dead.map((d) => (
+              <tr key={d.id} className="border-b border-line" data-testid={`durable-dead-${d.id}`}>
+                <td className="mono p-1 text-xs" dir="ltr">{d.queue} / {d.kind}</td>
+                <td className="p-1 text-xs text-mute">{t('logs.durable_attempts')}: {d.attempts}/{d.max_attempts}</td>
+                <td className="p-1 text-xs text-lateInk" dir="auto">{d.last_error ?? ''}</td>
+                <td className="p-1">
+                  <button className="btn" disabled={!reasonOk || requeue.isPending}
+                    data-testid={`durable-dead-requeue-${d.id}`}
+                    onClick={() => void requeue.mutateAsync({ id: d.id, reason: reason.trim() })}>
+                    {t('logs.durable_requeue')}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody></table>
+        )}
+      </div>
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold">{t('logs.durable_settings')}</h3>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex items-center gap-1">
+            <input type="checkbox" data-testid="durable-enabled" checked={cfg.enabled}
+              onChange={(e) => setDraft({ ...cfg, enabled: e.target.checked })} />
+            {t('logs.durable_enabled')}
+          </label>
+          <label className="flex items-center gap-1">
+            <input type="checkbox" data-testid="durable-circuit-enabled" checked={cfg.circuit.enabled}
+              onChange={(e) => setDraft({ ...cfg, circuit: { ...cfg.circuit, enabled: e.target.checked } })} />
+            {t('logs.durable_circuit_enabled')}
+          </label>
+          <label className="flex items-center gap-1">
+            <input type="checkbox" data-testid="durable-circuit-alert" checked={cfg.circuit.alert}
+              onChange={(e) => setDraft({ ...cfg, circuit: { ...cfg.circuit, alert: e.target.checked } })} />
+            {t('logs.durable_circuit_alert')}
+          </label>
+        </div>
+        <div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
+          {DURABLE_NUMBERS.map((k) => (
+            <label key={k} className="space-y-1">
+              <span className="text-xs text-mute">{t(`logs.durable_${k}`)}</span>
+              <input className="input w-full" type="number" dir="ltr" data-testid={`durable-${k}`}
+                value={cfg[k]} onChange={(e) => setNum(k, e.target.value)} />
+            </label>
+          ))}
+          {CIRCUIT_NUMBERS.map((k) => (
+            <label key={k} className="space-y-1">
+              <span className="text-xs text-mute">{t(`logs.durable_${k}`)}</span>
+              <input className="input w-full" type="number" dir="ltr" data-testid={`durable-circuit-${k}`}
+                value={cfg.circuit[k]} onChange={(e) => setCircuitNum(k, e.target.value)} />
+            </label>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <input className="input flex-1" data-testid="durable-reason" placeholder={t('logs.job_registry_reason')}
+            value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button className="btn" data-testid="durable-settings-save" disabled={!draft || !reasonOk || save.isPending}
+            onClick={() => void save.mutateAsync({ settings: cfg, reason: reason.trim(), version: m.version })
+              .then(() => { setDraft(null); setReason(''); })}>
+            {t('logs.durable_save')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function JobRuns() {
   const { t } = useTranslation();
   const q = useJobRuns();
@@ -73,6 +214,7 @@ export function JobRuns() {
     <div data-testid="page-job-runs" className="space-y-3">
       <PageHeader title={t('nav.logs.job_runs')} subtitle={t('logs.jobs_subtitle')} settings="job_runs" />
       <JobRegistryPanel />
+      <DurableJobsPanel />
       <StandardTable screen="log-job-runs" testid="jobs" cols={cols} rows={q.items} rowId={(j) => String(j.id)} rowTestId={(j) => `job-${j.id}`} loading={q.isLoading}
         empty={t('logs.empty')} noun="items" exportName="job-runs" hasMore={!!q.hasNextPage} onMore={() => void q.fetchNextPage()} />
     </div>

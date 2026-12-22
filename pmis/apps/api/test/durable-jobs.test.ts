@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DbService } from '../src/db/db.service';
+import { DbCallService } from '../src/db/db-call.service';
 import { DurableJobsService, NonRetryableJobError } from '../src/jobs/durable-jobs.service';
 import { JOB_REGISTRY_CODES } from '../src/jobs/job-gate';
 import { superDb, testConfig } from './helpers';
@@ -16,6 +17,8 @@ import { superDb, testConfig } from './helpers';
 const root = join(__dirname, '..', '..', '..');
 const migration = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '99995_durable_job_queue', 'migration.sql'), 'utf8');
 const mirror = readFileSync(join(root, 'db', 'sql', '99995_durable_job_queue.sql'), 'utf8');
+const migration96 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '99996_durable_job_circuit_settings', 'migration.sql'), 'utf8');
+const mirror96 = readFileSync(join(root, 'db', 'sql', '99996_durable_job_circuit_settings.sql'), 'utf8');
 
 // One queue per run: suites share the database and run in parallel.
 const queue = `test_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
@@ -44,18 +47,33 @@ describe('durable job engine (99995)', () => {
 
   beforeAll(() => {
     db = new DbService(testConfig());
-    workerA = new DurableJobsService(db, testConfig());
-    workerB = new DurableJobsService(db, testConfig());
+    workerA = new DurableJobsService(new DbCallService(db), testConfig());
+    workerB = new DurableJobsService(new DbCallService(db), testConfig());
   });
   afterAll(async () => {
     await force('DELETE FROM durable_jobs WHERE queue = $1', [queue]);
+    await force('DELETE FROM durable_job_circuits WHERE queue = $1', [queue]);
     await db.onModuleDestroy();
   });
 
-  it('migration and mirror are byte-identical and the loop is registered', () => {
+  it('migrations and mirrors are byte-identical and the loop is registered', () => {
     expect(mirror).toBe(migration);
+    expect(mirror96).toBe(migration96);
     expect(migration).toContain('FOR UPDATE SKIP LOCKED');
+    expect(migration96).toContain('durable_job_circuits');
+    expect(migration96).toContain('jobs.durable');
     expect(JOB_REGISTRY_CODES).toContain('durable_jobs');
+  });
+
+  it('settings read answers the full knob set with the loop state', async () => {
+    const cfg = await workerA.refreshSettings();
+    expect(cfg.concurrency).toBeGreaterThanOrEqual(1);
+    expect(cfg.poll_ms).toBeGreaterThanOrEqual(100);
+    expect(cfg.lease_seconds).toBeGreaterThanOrEqual(5);
+    expect(cfg.retention_days).toBeGreaterThanOrEqual(1);
+    expect(cfg.circuit.failure_threshold).toBeGreaterThanOrEqual(1);
+    expect(typeof cfg.loop_on).toBe('boolean');
+    expect(typeof cfg.enabled).toBe('boolean');
   });
 
   it('idempotent enqueue: the same key creates one row and returns it twice', async () => {
@@ -158,6 +176,54 @@ describe('durable job engine (99995)', () => {
     const row = (await rows()).find((r) => r.id === job.id);
     expect(row?.status).toBe('dead');
     expect(row?.attempts).toBe(1);
+  });
+
+  it('circuit breaker opens after the threshold, skips without burning attempts, probes and closes', async () => {
+    let failing = true;
+    const handler = async (): Promise<{ ok: boolean }> => {
+      if (failing) throw new NonRetryableJobError('downstream down');
+      return { ok: true };
+    };
+    workerA.register('test.circuit', handler);
+    const threshold = (await workerA.refreshSettings()).circuit.failure_threshold;
+    for (let i = 0; i < threshold; i++) {
+      await workerA.enqueue({ queue, kind: 'test.circuit', idempotencyKey: `circuit-${i}`, maxAttempts: 1 });
+    }
+    for (let round = 0; round < 10; round++) {
+      const pass = await workerA.processOnce(queue, 4);
+      if (pass.claimed === 0) break;
+    }
+    const c = await superDb();
+    try {
+      const circuit = (await c.query(
+        'SELECT state, consecutive_failures FROM durable_job_circuits WHERE queue = $1 AND kind = $2',
+        [queue, 'test.circuit'])).rows[0];
+      expect(circuit.state).toBe('open');
+      expect(circuit.consecutive_failures).toBeGreaterThanOrEqual(threshold);
+    } finally { await c.end(); }
+    // Open circuit: the next job is not claimed and burns no attempt.
+    const held = await workerA.enqueue({ queue, kind: 'test.circuit', idempotencyKey: 'circuit-held', maxAttempts: 3 });
+    const skipped = await workerA.processOnce(queue, 4);
+    expect(skipped.claimed).toBe(0);
+    let row = (await rows()).find((r) => r.id === held.id);
+    expect(row?.status).toBe('pending');
+    expect(row?.attempts).toBe(0);
+    // Cooldown elapsed: one half-open probe runs, succeeds and closes it.
+    await force(`UPDATE durable_job_circuits SET opened_at = now() - interval '1 day'
+                  WHERE queue = $1 AND kind = 'test.circuit'`, [queue]);
+    failing = false;
+    const probe = await workerA.processOnce(queue, 4);
+    expect(probe.succeeded).toBe(1);
+    row = (await rows()).find((r) => r.id === held.id);
+    expect(row?.status).toBe('succeeded');
+    const c2 = await superDb();
+    try {
+      const circuit = (await c2.query(
+        'SELECT state, consecutive_failures FROM durable_job_circuits WHERE queue = $1 AND kind = $2',
+        [queue, 'test.circuit'])).rows[0];
+      expect(circuit.state).toBe('closed');
+      expect(circuit.consecutive_failures).toBe(0);
+    } finally { await c2.end(); }
   });
 
   it('stats count the queue by status', async () => {
