@@ -15548,6 +15548,10 @@
     "save_failed": "The save was refused by the source; nothing was written."
   },
   "ui": {
+    "recent": "Recent",
+    "create_new": "Create \"{{name}}\"",
+    "fewer": "Show fewer",
+    "saved": "Saved",
     "draft_found": "A draft of what you typed here was kept.",
     "draft_restore": "Restore",
     "draft_discard": "Discard",
