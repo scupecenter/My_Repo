@@ -41,7 +41,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `generate` | 3 | `POST /library/forms/:id/generate` |
 | `scan` | 1 | `POST /media/geo/scan` |
 | `schedule` | 1 | `PUT /reports/custom/:id/schedule` |
-| `dispatch` | 2 | `POST /notifications/pmi-communications/dispatch` |
+| `dispatch` | 3 | `POST /notifications/pmi-communications/dispatch`, `POST /settings/connect-mobile-build/dispatch` (mobile build job) |
 | `retry` | 1 | `POST /admin/mail/outbox/:id/retry` |
 | `refresh` | 2 | `POST /reports/source-index/:sourceKey/refresh` |
 | `purge` | 2 | `POST /admin/voice-notes/purge` |
@@ -57,7 +57,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `export` | 31 | `GET /ai/design48/ask29/settings/export` |
 | `import` | 11 | `GET /engines/import/profiles` |
-| `download` | 14 | `GET /audit-log/archive/exports/:id/download` |
+| `download` | 15 | `GET /audit-log/archive/exports/:id/download`, `GET /connect-mobile/app-releases/:platform/download` (mobile app file) |
 | `upload` | 1 | `POST /structure-proposals/upload` |
 
 ## Auth, session and switches
@@ -109,7 +109,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `commit` | 1 | `POST /pmo/allocations/:id/commit` |
 | `compare` | 3 | `POST /document-review/compare` |
 | `deindex` | 1 | `GET /knowledge-base/governance/deindex` |
-| `delete` | 7 | `POST /document-library/:doc_type_id/delete` |
+| `delete` | 8 | `POST /document-library/:doc_type_id/delete`, `POST /settings/connect-mobile-signing-key/delete` (sealed signing key removal with reason) |
 | `discard` | 1 | `POST /workflow/versions/:version/discard` |
 | `dismiss` | 1 | `POST /link-proposals/:id/dismiss` |
 | `dissolve` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/dissolve` |
