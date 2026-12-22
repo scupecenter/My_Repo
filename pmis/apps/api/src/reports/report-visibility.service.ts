@@ -3,7 +3,8 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { AccessService } from '../access/access.service';
-import { problems } from '../common/problem';
+import { ProblemException, problems } from '../common/problem';
+import { mapDbError } from '../common/db-errors';
 import { StepUpService } from '../auth/step-up.service';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
@@ -61,8 +62,15 @@ export class ReportVisibilityService {
     private readonly stepUp: StepUpService,
   ) {}
 
-  private door(sql: Prisma.Sql): Promise<Json> {
-    return this.doorSvc.rawDoorR<Json>(sql);
+  private async door(sql: Prisma.Sql): Promise<Json> {
+    try {
+      return (await this.doorSvc.rawDoorR<Json>(sql)) ?? {};
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
   }
 
   /** The caller's visibility: memberships with per-portfolio depth, the live type profile, the role depths. */
@@ -82,7 +90,7 @@ export class ReportVisibilityService {
   /** The reconciliation registry: every Center report and its one dictionary metric, with its status. */
   async registry(): Promise<Json> {
     await this.access.requireRegions('reports', 'view');
-    const items = await this.doorSvc.rawDoorR<Json[]>(Prisma.sql`SELECT report_engine_registry_json() AS r`);
+    const items = (await this.door(Prisma.sql`SELECT report_engine_registry_json() AS r`)) as unknown as Json[];
     return { items: items ?? [] };
   }
 
