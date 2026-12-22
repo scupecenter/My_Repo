@@ -149,7 +149,7 @@ export function ConnectE2eSettings() {
           {identity?.has_identity && (
             <button className="btn" data-testid="eset-register-device" disabled={busy || supported === false} onClick={() => void registerThisDevice()}>{t('eset.register_device')}</button>
           )}
-          {devices.length === 0 && <p className="text-sm text-mute">{t('eset.no_devices')}</p>}
+          {devices.length === 0 && <p className="text-sm text-mute" data-testid="eset-no-devices">{t('eset.no_devices')}</p>}
           <ul className="space-y-2">
             {devices.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`eset-device-${d.id}`}>

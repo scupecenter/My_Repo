@@ -4785,6 +4785,7 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     const r = reasonErr(b.reason); if (r) return r;
     const v = ver(request, e2eSettings.version); if (v) return v;
     const value = b.value ?? {};
+    for (const k of Object.keys(value)) if (!['enabled', 'default_for_new_threads', 'allow_plain_threads'].includes(k)) return fields({ path: `/value/${k}`, code: 'invalid' });
     for (const k of ['enabled', 'default_for_new_threads', 'allow_plain_threads'] as const) if (value[k] !== undefined && typeof value[k] !== 'boolean') return fields({ path: `/value/${k}`, code: 'invalid' });
     const me = viewer()!;
     Object.assign(e2eSettings, { ...value, version: e2eSettings.version + 1, updated_at: new Date().toISOString(),

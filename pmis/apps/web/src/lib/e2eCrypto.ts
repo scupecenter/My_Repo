@@ -227,4 +227,8 @@ export const getIdentityKey = () => idbGet<CryptoKey>('identity');
 export const storeDeviceKey = (deviceId: string, key: CryptoKey) => idbPut(`device:${deviceId}`, key);
 export const getDeviceKey = (deviceId: string) => idbGet<CryptoKey>(`device:${deviceId}`);
 export const storeChannelKey = (threadId: string, version: number, raw: Uint8Array) => idbPut(`channel:${threadId}:${version}`, raw);
-export const getChannelKey = (threadId: string, version: number) => idbGet<Uint8Array>(`channel:${threadId}:${version}`);
+export const getChannelKey = async (threadId: string, version: number): Promise<Uint8Array | undefined> => {
+  const v = await idbGet<Uint8Array | ArrayBuffer>(`channel:${threadId}:${version}`);
+  // IndexedDB structured clone may hand back a view from another realm; normalize to this realm's Uint8Array.
+  return v === undefined ? undefined : new Uint8Array(v instanceof ArrayBuffer ? v : v.buffer, v instanceof ArrayBuffer ? 0 : v.byteOffset, v instanceof ArrayBuffer ? v.byteLength : v.byteLength);
+};
