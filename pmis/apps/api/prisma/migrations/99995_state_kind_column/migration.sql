@@ -36,7 +36,7 @@ UPDATE public.list_values SET kind = CASE
   WHEN lower(code) ~ '(in.?progress|started)' OR lower(label_en) ~ '(in.?progress|started)' THEN 'progress'
   WHEN lower(code) ~ '(^open|submit|active|generat|in.?approval)' OR lower(label_en) ~ '(^open|submit|active|generat|in.?approval)' THEN 'open'
   ELSE 'neutral' END
-WHERE kind = 'neutral';
+WHERE kind = 'neutral' AND catalogue_code <> 'TeamSpecialization'; -- 0066 guard: that mirrored list is never edited on its own; specializations are not states and stay neutral
 
 -- The audit JSON of a list value gains the kind.
 CREATE OR REPLACE FUNCTION list_value_json(v public.list_values) RETURNS jsonb
