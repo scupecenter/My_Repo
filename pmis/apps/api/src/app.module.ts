@@ -441,6 +441,8 @@ import { AuditLogController, LogsAdminController, SecurityLogController } from '
 import { LogsService } from './logs/logs.service';
 import { SecurityLogService } from './auth/security-log.service';
 import { HealthChecks } from './health/health-checks';
+import { ExternalMonitorController } from './integrations/external-monitor.controller';
+import { ExternalMonitorService } from './integrations/external-monitor.service';
 import { JobRunsService } from './jobs/job-runs.service';
 import { ScenarioSettingsController, SiteApplicabilityController } from './scenario/scenario.controller';
 import { ScenarioService } from './scenario/scenario.service';
@@ -616,6 +618,7 @@ GuestAccessController,
       PmoDashboardsController, // C1-8 (10285-10286) + hub tabs (12413)
       CspReportController, // SEC-3
       ClientErrorsController, // 9113 Report2 opportunity 5
+      ExternalMonitorController, // ARCH46-21 external independent monitoring (12621)
       ApiPerfController, // 9612 server-side API performance measurement
       Perf57MeasureController, // PERF-05/PERF-07 measurement at scale + N+1 limits
       SettingsCoverageController, // Report2 F5/F6/F7 coverage UI (SQL doors #3420)
@@ -692,7 +695,7 @@ StartChecklistService,
       JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, LinkDeriveService,
       WeeklyDraftService, 
 LinkTriggersService, 
-GuestAccessService, PmoAllocationService, HealthChecks,
+GuestAccessService, PmoAllocationService, HealthChecks, ExternalMonitorService,
       LegalHoldService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
