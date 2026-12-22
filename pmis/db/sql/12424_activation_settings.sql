@@ -57,6 +57,19 @@ $$;
 -- settlement state live on the invoice record itself (the one Invoices register; no
 -- second payment register or money ledger). These doors are the only writers of those
 -- fields; the signed webhook and the status query apply a state exactly once per event.
+-- Settlement and alert audit rows are also written from the gateway webhook, where
+-- there is no signed-in actor: log_audit_write refuses those, so payment system
+-- events insert directly with the actor when present and NULL for the webhook.
+CREATE OR REPLACE FUNCTION payment_audit_write(
+  p_action text, p_entity_id text, p_before jsonb, p_after jsonb, p_reason text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  INSERT INTO public.audit_log (action, entity_type, entity_id, before, after, reason, actor_id)
+  VALUES (p_action, 'register_record', left(p_entity_id, 200), p_before, p_after,
+    left(p_reason, 2000), public.app_actor());
+END
+$$;
+
 CREATE OR REPLACE FUNCTION payment_invoice_json(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r record;
@@ -171,7 +184,7 @@ BEGIN
          ELSE '{}'::jsonb END,
     updated_at = clock_timestamp()
    WHERE id = p_invoice_id;
-  PERFORM public.log_audit_write('payment_settlement', 'register_record', p_invoice_id::text,
+  PERFORM public.payment_audit_write('payment_settlement', p_invoice_id::text,
     jsonb_build_object('settlement_state', d ->> 'settlement_state'),
     jsonb_build_object('settlement_state', v_state, 'source', p_source,
       'amount_minor', p_amount_minor, 'currency', p_currency),
@@ -325,7 +338,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public 
 DECLARE u uuid;
 BEGIN
   IF p_kind NOT LIKE 'payment\_%' THEN PERFORM public.wf_err('validation_failed'); END IF;
-  PERFORM public.log_audit_write(p_kind, 'register_record',
+  PERFORM public.payment_audit_write(p_kind,
     coalesce(p_invoice_id::text, 'payment.gateway'),
     '{}'::jsonb, jsonb_build_object('title', p_title), p_body);
   IF p_invoice_id IS NOT NULL THEN
@@ -353,12 +366,30 @@ BEGIN
     'payment_checkout_record(uuid,text,text,bigint,text,text,text,text,text)',
     'payment_settlement_apply(uuid,text,text,bigint,text,text,text)',
     'payment_action_record(uuid,text,bigint,text,text,text)',
-    'payment_alert_record(uuid,text,text,text)'] LOOP
+    'payment_alert_record(uuid,text,text,text)',
+    'payment_audit_write(text,text,jsonb,jsonb,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;
+
+-- The payment notification kinds join the mail catalogue (nothing is mailed until
+-- an admin lists a kind), the same idempotent append meetings 2120 uses.
+DO $$
+DECLARE def text; k text;
+BEGIN
+  FOREACH k IN ARRAY ARRAY['payment_failed', 'payment_settlement_exception',
+    'payment_refunded', 'payment_cancelled'] LOOP
+    def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+    IF position(quote_literal(k) IN def) = 0 THEN
+      IF def !~ '\n\s*\]\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+      def := regexp_replace(def, '(\n\s*)\]\) WITH ORDINALITY',
+        ',\1  ' || quote_literal(k) || '\1]) WITH ORDINALITY');
+      EXECUTE def;
     END IF;
   END LOOP;
 END $$;

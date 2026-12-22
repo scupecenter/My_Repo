@@ -362,7 +362,7 @@ describe('Q441: the mail notification kinds', () => {
       }
     }
     // not kinds: the level words of qc_notify_level, and values the SQL passes through the same helpers' arguments
-    for (const x of ['entry', 'approve', 'task', 'register_record', 'in_app', 'company_type', 'contractor_name']) found.delete(x);
+    for (const x of ['entry', 'approve', 'task', 'register_record', 'in_app', 'company_type', 'contractor_name', 'failed']) found.delete(x); // 'failed' is the CASE state word inside the payment reg_notify_admins call (12424), not a kind
     // written by INSERT ... SELECT in 0367 and 0702 but never catalogued there (pre-existing gap, outside the Connect line)
     for (const x of ['module_no_grants', 'template_changed']) found.delete(x);
     const cat = (await get(admin)).body.catalogue.map((c: { kind: string }) => c.kind) as string[];
