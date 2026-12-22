@@ -3,12 +3,12 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { E2eEncryptionService, E2eSettingsState } from './e2e-encryption.service';
+import { E2eSettingsService, E2eSettingsState } from './e2e-settings.service';
 
 /** The Connect E2E door (contract tag `settings`, 0.15.9905, migration 9631). OFF by default. */
 @Controller('settings')
 export class E2eSettingsController {
-  constructor(private readonly svc: E2eEncryptionService) {}
+  constructor(private readonly svc: E2eSettingsService) {}
 
   @Get('connect-e2e')
   async get(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {

@@ -52,8 +52,7 @@
     "pmis/apps/api/src/registers/rows-settings.service.ts",
     "pmis/apps/api/src/reports/report-settings-insights.controller.ts",
     "pmis/apps/api/src/reports/report-settings-insights.service.ts",
-    "pmis/apps/api/src/reports/report-settings.catalogue.ts",
-    "pmis/apps/api/src/messages/e2e-settings.controller.ts"
+    "pmis/apps/api/src/reports/report-settings.catalogue.ts"
   ],
   "fetchInPagesFiles": [
     "pmis/apps/web/src/pages/MockM365.tsx"

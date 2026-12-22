@@ -19,17 +19,17 @@ const ENVELOPE_INFO = 'sham-e2e-envelope-v1';
 const DB_NAME = 'sham-e2e-keys';
 const STORE = 'keys';
 
-export interface DeviceKeyMaterial {
+interface DeviceKeyMaterial {
   devicePublicKey: string; // base64url SPKI
   deviceSigningPublicKey: string; // base64url SPKI
   certificate: string; // base64url Ed25519 signature over (device X25519 SPKI || device Ed25519 SPKI)
 }
-export interface Envelope { epk: string; nonce: string; wrapped: string }
+interface Envelope { epk: string; nonce: string; wrapped: string }
 
 type Subtle = SubtleCrypto;
 const subtle = (): Subtle => globalThis.crypto.subtle;
 
-export function b64url(bytes: ArrayBuffer | Uint8Array): string {
+function b64url(bytes: ArrayBuffer | Uint8Array): string {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   let s = '';
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));

@@ -1,6 +1,6 @@
 import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, ListPlus, Paperclip, Pencil, Pin, PinOff, Lock, RotateCw, Send, SmilePlus, Square, ShieldCheck, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -19,7 +19,7 @@ import { extractPreviewUrls, normalizePreviewUrl, previewDomain, previewUrlHash 
 import { useSites } from '@/api/sites';
 import { useRegisterDefs } from '@/api/registers';
 import { usePicker } from '@/api/admin';
-import type { MessageItem, MessageLink, MessageLinkInput, MessageSearchHit, MessageThread, MessageThreadSummary, MessagingFeaturesState, UserPickerItem } from '@/api/types';
+import type { MessageItem, MessageLink, MessageLinkInput, MessageSearchHit, MessageThread, MessagingFeaturesState, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
@@ -319,7 +319,7 @@ function ThreadRow({ th, active, pinsOn }: { th: E2eMessageThreadSummary; active
           <span className={`min-w-0 flex-1 truncate ${th.unread ? 'font-bold' : 'font-semibold'}`} dir="auto" data-testid={`thread-subject-${th.id}`}>{th.subject}</span>
           {th.is_external && <Globe size={12} className="shrink-0 text-accent" aria-hidden data-testid={`thread-external-${th.id}`} />}
           {th.pinned && <Pin size={12} className="shrink-0 text-accent" aria-hidden data-testid={`thread-pinned-${th.id}`} />}
-          {th.e2e && <Lock size={12} aria-hidden data-testid={`thread-e2e-${th.id}`} title={t('e2e.badge')} className="shrink-0" />}
+          {th.e2e && <span title={t('e2e.badge')} className="shrink-0"><Lock size={12} aria-hidden data-testid={`thread-e2e-${th.id}`} /></span>}
           <span className="shrink-0 text-xs text-mute">{fmtDateTime(th.last_message_at, i18n.language)}</span>
         </div>
         <div className="mt-0.5 flex items-center gap-1 text-sm text-mute">
@@ -346,7 +346,7 @@ function ThreadRow({ th, active, pinsOn }: { th: E2eMessageThreadSummary; active
 
 /** M1: forward a message to another person (the direct thread is found or started by the server). */
 function ForwardDialog({ messageId, onClose, onDone }: { messageId: string; onClose: () => void; onDone: (id: string) => void }) {
-  const { t, t } = useTranslation();
+  const { t } = useTranslation();
   const fwd = useForwardMessage();
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
   return (
@@ -360,7 +360,7 @@ function ForwardDialog({ messageId, onClose, onDone }: { messageId: string; onCl
 }
 
 function Bubble({ m, testid, label, decrypted, meId, threadId, features, targets, onForwarded, seenAt, cthFlow, onThreadOpen }: {
-  m: MessageItem & { e2e: boolean; key_version: number | null }; testid: string; label?: string; decrypted?: string | null; meId: string; threadId: string; features?: MessagingFeaturesState; targets: MentionTarget[]; onForwarded: (id: string) => void; seenAt?: string;
+  m: MessageItem; testid: string; label?: string; decrypted?: string | null; meId: string; threadId: string; features?: MessagingFeaturesState; targets: MentionTarget[]; onForwarded: (id: string) => void; seenAt?: string;
   cthFlow?: boolean; onThreadOpen?: (rootId: string, threadId: string | null) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -926,7 +926,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const dir = useE2eDirectory(th ? th.participants.map((p) => p.id) : [], !!settings.data?.enabled && !!th);
   const myDeviceId = () => localStorage.getItem('sham-e2e-device-id');
   // The channel key of a version: this device's copy, or my envelope of the version from the server.
-  const channelKeyFor = async (version: number): Promise<Uint8Array | null> => {
+  const channelKeyFor = useCallback(async (version: number): Promise<Uint8Array | null> => {
     const stored = await getChannelKey(id, version);
     if (stored) return stored;
     const entry = keys.data?.versions.find((k) => k.version === version);
@@ -939,7 +939,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
     const raw = await unwrapChannelKey(env, priv);
     await storeChannelKey(id, version, raw);
     return raw;
-  };
+  }, [id, keys.data]);
   // Decrypt every encrypted message once its version arrives; the clear text never leaves this device.
   useEffect(() => {
     if (!th?.e2e || !keys.data) return;
@@ -956,8 +956,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       if (live) setDecrypted((cur) => ({ ...cur, ...next }));
     })();
     return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [th?.e2e, keys.data]);
+  }, [th, keys.data, channelKeyFor, id]);
   // TOFU pinning + certificate check: a fingerprint that changed since I last saw it is a warning, not a silent accept.
   useEffect(() => {
     if (!dir.data) return;
@@ -979,7 +978,6 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
     })();
   }, [dir.data]);
   if (q.isError) return <p role="alert" data-testid="thread-missing" className="p-6 text-mute">{t('messages.missing')}</p>;
-  const th: MessageThread | undefined = q.data;
   if (!th) return <LoadingSkeleton rows={mobileSkeleton('list', 3).rows} height={mobileSkeleton('list', 3).heightPx} />;
   const replies = [...th.replies].sort((a, b) => b.created_at.localeCompare(a.created_at)); // newest first, whatever the order of arrival
   const author = { id: me.data?.user.id ?? '', display_name: me.data?.user.display_name ?? '', employee_id: me.data?.user.employee_id ?? null };

@@ -2,12 +2,12 @@ import {
   assetLifecycle, contractExtraction, coverageLayer, decisionRegister, dependencyImpact,
   documentClassification, fieldPhotoAnalysis, gateFeasibilityReview, gridPowerNaming,
   plcChangeImpact, predictiveHealth, readinessGate, recordTimeline, siteEsg,
-} from './pmo14.rules';
+} from './pmo14-readiness.rules';
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from '../ai-design48/persisted';
 
 const f = (name: string, label_en: string, label_ar: string, type: Ai48Field['type'] = 'text', options?: string[]): Ai48Field =>
   ({ name, label_en, label_ar, type, options });
-export const PMO14_OPS: Ai48Op[] = [
+export const PMO14_READINESS_OPS: Ai48Op[] = [
   { op: 'dependency-impact', item: 'APPROVED-04', write: true, fields: [f('changed', 'Changed node', 'العقدة المتغيرة'), f('edges', 'Edges (from|to|project|lagDays per line)', 'العلاقات', 'textarea')] },
   { op: 'grid-power-naming', item: 'APPROVED-08', write: true, fields: [f('text', 'Test/source text to check', 'النص للفحص', 'textarea')] },
   { op: 'predictive-health', item: 'APPROVED-16', write: true, fields: [f('signals', 'Signals (name|value|weight|higher-better-or-lower-better|warnAt per line)', 'الإشارات', 'textarea')] },
@@ -34,9 +34,9 @@ const settingNum = (s: Record<string, unknown>, k: string, d: number): number =>
   const v = Number(s[k]); return Number.isFinite(v) ? v : d;
 };
 
-export async function runPmo14(store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body,
+export async function runPmo14Readiness(store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body,
   settings: Record<string, unknown>): Promise<unknown> {
-  const spec = PMO14_OPS.find((o) => o.op === op);
+  const spec = PMO14_READINESS_OPS.find((o) => o.op === op);
   if (!spec) throw new Error(`unknown operation ${op}`);
   if (settings.enabled === false || settings.killSwitch === true) throw new Error('pmo14 surface is disabled by stored settings');
   store.require(ctx, spec.item, 'edit');

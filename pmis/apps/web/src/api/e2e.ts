@@ -7,7 +7,7 @@ import { api, ApiError } from './client';
 import type { MessageItem, MessageThread, MessageThreadSummary } from './types';
 
 /** The thread/message DTOs with the E2E fields the generated schema.d.ts does not carry yet (0.15.9905 regen owed). */
-export interface E2eMessageItem extends MessageItem { e2e: boolean; key_version: number | null }
+interface E2eMessageItem extends MessageItem { e2e: boolean; key_version: number | null }
 export interface E2eMessageThread extends Omit<MessageThread, 'original' | 'replies'> { e2e: boolean; original: E2eMessageItem; replies: E2eMessageItem[] }
 export interface E2eMessageThreadSummary extends MessageThreadSummary { e2e: boolean }
 
@@ -18,14 +18,14 @@ export interface E2eSettingsState extends E2eSettings {
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
   can_edit: boolean;
 }
-export interface E2eIdentity {
+interface E2eIdentity {
   has_identity: boolean;
   identity_public_key: string | null;
   identity_fingerprint: string | null;
   has_recovery_backup: boolean;
   created_at: string | null;
 }
-export interface E2eDevice {
+interface E2eDevice {
   id: string;
   fingerprint: string;
   state: 'pending' | 'active' | 'revoked';
@@ -33,7 +33,7 @@ export interface E2eDevice {
   approved_at: string | null;
   revoked_at: string | null;
 }
-export interface E2eDirectoryDevice {
+interface E2eDirectoryDevice {
   id: string;
   device_public_key: string;
   device_signing_public_key: string;
@@ -41,14 +41,14 @@ export interface E2eDirectoryDevice {
   state: string;
   created_at: string;
 }
-export interface E2eDirectoryUser {
+interface E2eDirectoryUser {
   user_id: string;
   identity_public_key: string;
   identity_fingerprint: string;
   devices: E2eDirectoryDevice[];
 }
 export interface E2eEnvelope { epk: string; nonce: string; wrapped: string }
-export interface E2eChannelKeyVersion { version: number; envelopes: Record<string, E2eEnvelope>; created_at: string }
+interface E2eChannelKeyVersion { version: number; envelopes: Record<string, E2eEnvelope>; created_at: string }
 
 export const useE2eSettings = (enabled = true) => useQuery({ queryKey: ['e2e-settings'], enabled, queryFn: () => api.get<E2eSettingsState>('/settings/connect-e2e'), staleTime: 30_000 });
 

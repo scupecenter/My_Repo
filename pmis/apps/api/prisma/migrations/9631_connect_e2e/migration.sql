@@ -498,20 +498,23 @@ END $$;
 
 -- 6. The plain reply refuses an encrypted thread (patched in place from pg_get_functiondef, never rebuilt from an old copy).
 DO $$
-DECLARE d text; anchor text := $q$  IF a IS NULL OR NOT public.msg_is_participant(p_thread) THEN
+DECLARE d text; sig text; anchor text := $q$  IF a IS NULL OR NOT public.msg_is_participant(p_thread) THEN
     RAISE EXCEPTION 'not a participant of this thread' USING ERRCODE = 'insufficient_privilege';
   END IF;$q$; n int;
 BEGIN
-  d := pg_get_functiondef('public.msg_reply(uuid,text)'::regprocedure);
-  IF position('e2e' IN d) = 0 THEN
-    n := (length(d) - length(replace(d, anchor, ''))) / length(anchor);
-    IF n <> 1 THEN RAISE EXCEPTION 'msg_reply: guard anchor found % times, expected exactly 1', n; END IF;
-    d := replace(d, anchor, anchor || $q$
+  -- Both live overloads (4256 kept the 4-argument door beside the 5-argument one) refuse an encrypted thread.
+  FOREACH sig IN ARRAY ARRAY['public.msg_reply(uuid,text,uuid[],jsonb)','public.msg_reply(uuid,text,uuid[],uuid[],jsonb)'] LOOP
+    d := pg_get_functiondef(sig::regprocedure);
+    IF position('this thread is encrypted' IN d) = 0 THEN
+      n := (length(d) - length(replace(d, anchor, ''))) / length(anchor);
+      IF n <> 1 THEN RAISE EXCEPTION 'msg_reply %: guard anchor found % times, expected exactly 1', sig, n; END IF;
+      d := replace(d, anchor, anchor || $q$
   IF EXISTS (SELECT 1 FROM public.message_threads WHERE id = p_thread AND e2e) THEN
     RAISE EXCEPTION 'this thread is encrypted: send through the encrypted reply' USING ERRCODE = 'insufficient_privilege';
   END IF;$q$);
-    EXECUTE d;
-  END IF;
+      EXECUTE d;
+    END IF;
+  END LOOP;
 END $$;
 
 -- 7. Ownership and grants: the doors run as the definer (so the guarded-settings trigger sees the admin path); the app may only call
@@ -539,13 +542,13 @@ END $$;
 -- 8. Data reset plan (house pattern 0370): the directory tables are KEEP like their messages siblings (0011) and the identity tables
 -- (user_totp, user_recovery_codes). Without a row in data_reset_plan() the coverage guard of data_reset_core refuses any reset.
 DO $$
-DECLARE def text; anchor text := $q$'messages', 'message_threads', 'message_participants', 'announcements',$q$; n int;
+DECLARE def text; anchor text := $q$'messages', 'message_threads', 'message_participants',$q$; n int;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('e2e_identity_keys' IN def) = 0 THEN
     n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
     IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: messages anchor found % times, expected exactly 1', n; END IF;
-    def := replace(def, anchor, $q$'messages', 'message_threads', 'message_participants', 'e2e_identity_keys', 'e2e_devices', 'e2e_channel_keys', 'e2e_directory_log', 'announcements',$q$);
+    def := replace(def, anchor, $q$'messages', 'message_threads', 'message_participants', 'e2e_identity_keys', 'e2e_devices', 'e2e_channel_keys', 'e2e_directory_log',$q$);
     EXECUTE def;
   END IF;
 END $$;

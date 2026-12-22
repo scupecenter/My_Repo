@@ -184,7 +184,7 @@ const takeExtras = (b: { attachment_ids?: string[]; links?: MockMsg['links'] }) 
 // ---- 9631: Connect E2E encryption (0.15.9905). In-memory key directory; the mock never holds a private key.
 const e2eFp = (s: string) => { let a = 0, b = 0; for (const c of s) { a = (a * 31 + c.charCodeAt(0)) >>> 0; b = (b * 17 + c.charCodeAt(0)) >>> 0; } return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0'); };
 let e2eIdentity: { identity_public_key: string; identity_fingerprint: string; has_recovery_backup: boolean; created_at: string } | null = null;
-let e2eDevices: { id: string; fingerprint: string; state: 'pending' | 'active' | 'revoked'; created_at: string; approved_at: string | null; revoked_at: string | null }[] = [];
+const e2eDevices: { id: string; fingerprint: string; state: 'pending' | 'active' | 'revoked'; created_at: string; approved_at: string | null; revoked_at: string | null }[] = [];
 const e2eThreads = new Map<string, { version: number; envelopes: Record<string, unknown>; created_at: string }[]>();
 const e2eMsgs = new Map<string, { e2e: boolean; key_version: number | null }>();
 const e2eThreadBody = (t: MockThreadRow, me: string) => {
