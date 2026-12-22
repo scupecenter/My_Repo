@@ -20,7 +20,7 @@ import {
   observeElementRect,
   type VirtualizerOptions,
 } from '@tanstack/react-virtual';
-import { useLayoutEffect, useMemo, useReducer, useState, type RefObject } from 'react';
+import { useLayoutEffect, useMemo, useReducer, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { computeTotal, type TotalFn } from '@/lib/columnTotals';
 import type { Density } from '@/lib/tablePrefs';
@@ -285,6 +285,7 @@ export function useEngineVirtualizer(opts: {
   // (the same boundary useVirtualizer provides); its onChange re-renders so
   // the window below is always read fresh.
   const [, rerender] = useReducer((x: number) => x + 1, 0);
+  const lastWindow = useRef('');
   const virtualizerOptions: VirtualizerOptions<HTMLElement, Element> = {
     count: opts.count,
     getScrollElement: () => opts.scrollRef.current,
@@ -296,7 +297,12 @@ export function useEngineVirtualizer(opts: {
     observeElementRect,
     observeElementOffset,
     scrollToFn: elementScroll,
-    onChange: (_instance, sync) => {
+    onChange: (instance, sync) => {
+      // re-render only when the window (or the scroll offset behind the
+      // unmeasured fallback below) actually moved, never on every notify
+      const key = `${instance.range?.startIndex ?? -1}:${instance.range?.endIndex ?? -1}:${instance.scrollOffset ?? 0}:${instance.isScrolling}`;
+      if (key === lastWindow.current) return;
+      lastWindow.current = key;
       if (sync) flushSync(rerender);
       else rerender();
     },
@@ -306,8 +312,17 @@ export function useEngineVirtualizer(opts: {
   useLayoutEffect(() => virtualizer._didMount(), [virtualizer]);
   useLayoutEffect(() => virtualizer._willUpdate());
   const items = on ? virtualizer.getVirtualItems() : [];
-  const start = on && items.length ? items[0].index : 0;
-  const end = on && items.length ? items[items.length - 1].index + 1 : opts.count;
+  // When the scroller has no measured size (jsdom, or before first layout)
+  // the virtualizer reports no window; fall back to the same arithmetic the
+  // old hand-rolled windowing used, from the element's own scroll offset.
+  const el = opts.scrollRef.current;
+  const fallbackStart = on && !items.length ? Math.max(0, Math.floor((el?.scrollTop ?? 0) / rowH) - 8) : 0;
+  const fallbackEnd =
+    on && !items.length
+      ? Math.min(opts.count, Math.ceil(((el?.scrollTop ?? 0) + (el?.clientHeight || 720)) / rowH) + 8)
+      : opts.count;
+  const start = on && items.length ? items[0].index : fallbackStart;
+  const end = on && items.length ? items[items.length - 1].index + 1 : fallbackEnd;
   return {
     on,
     rowH,
