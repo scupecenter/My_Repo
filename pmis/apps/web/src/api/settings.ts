@@ -1088,6 +1088,8 @@ export const useJiraSyncNow = () => {
   return useMutation<{ id: string; status: string; counts: Record<string, number> }, ApiError, { reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/jira/sync', { body }),
     onSettled: () => { refresh(qc, 'jira-sync-runs'); refresh(qc, 'jira-links'); },
+  });
+};
 /** Zoom (migration 9987): test, OAuth connect, meetings, invites, recordings/transcripts, queue. */
 type ZoomMeeting = { id: string; connect_meeting_id: string | null; entity_type: string | null; local_id: string | null; zoom_meeting_id: string | null; topic: string; starts_at: string | null; join_url: string | null; status: string; note: string | null; invites: { id: string; email: string; name: string; role: string; status: string; join_url: string | null }[]; artifacts: { id: string; kind: string; file_type: string | null; status: string; has_transcript: boolean; transcript_text: string | null }[]; attendance: { id: string; email: string | null; name: string | null; join_time: string | null; leave_time: string | null; duration_seconds: number | null; source: string }[]; created_at: string };
 export const useZoomMeetings = () => useQuery({ queryKey: ['zoom-meetings'], queryFn: () => api.get<{ items: ZoomMeeting[]; queue: unknown[]; events: unknown[] }>('/settings/integrations/external/zoom/meetings') });

@@ -68511,14 +68511,14 @@ components:
         sync_interval_minutes: {type: integer, minimum: 5, maximum: 1440}
         max_items_per_run: {type: integer, minimum: 1, maximum: 200}
         connected: {type: boolean}
-        base_url: {type: string, nullable: true}
-        project_key: {type: string, nullable: true}
+        base_url: {type: [string, 'null']}
+        project_key: {type: [string, 'null']}
         mirror:
           type: object
           required: [count, last_synced_at]
           properties:
             count: {type: integer}
-            last_synced_at: {type: string, format: date-time, nullable: true}
+            last_synced_at: {type: [string, 'null'], format: date-time}
     JiraIssueRow:
       type: object
       required: [issue_key, project_key, summary, status, assignee, jira_updated_at, synced_at]
@@ -68527,7 +68527,7 @@ components:
         project_key: {type: string}
         summary: {type: string}
         status: {type: string}
-        assignee: {type: string, nullable: true}
+        assignee: {type: [string, 'null']}
         jira_updated_at: {type: string, format: date-time}
         synced_at: {type: string, format: date-time}
     JiraIssueList:
