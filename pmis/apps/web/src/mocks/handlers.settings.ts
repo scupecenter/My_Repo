@@ -1444,14 +1444,17 @@ export const settingsHandlers = [
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if (b.enabled === true && String(b.client_name ?? '').trim().length < 2) errs.push({ path: '/client_name', code: 'invalid' });
     for (const k of ['primary_color', 'accent_color']) if (b[k] && !/^#[0-9a-fA-F]{6}$/.test(String(b[k]))) errs.push({ path: `/${k}`, code: 'invalid' });
+    if (b.font_family !== undefined && !['default', 'arabic_first', 'system', 'serif'].includes(String(b.font_family))) errs.push({ path: '/font_family', code: 'invalid' });
+    if (b.default_theme !== undefined && !['user', 'light', 'dark', 'system'].includes(String(b.default_theme))) errs.push({ path: '/default_theme', code: 'invalid' });
     if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, clientBranding.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    const value = { ...b }; delete value.reason;
+    const value: Record<string, unknown> = { font_family: 'default', default_theme: 'user', ...b }; delete value.reason;
     const cur = { ...clientBranding } as Record<string, unknown>; delete cur.version; delete cur.updated_at; delete cur.updated_by;
-    if (JSON.stringify(cur) === JSON.stringify(value)) return problem(409, 'invalid_transition', 'These are already the client branding settings.');
+    const canon = (o: Record<string, unknown>) => JSON.stringify(Object.fromEntries(Object.entries(o).sort(([a], [b2]) => a.localeCompare(b2))));
+    if (canon(cur) === canon(value)) return problem(409, 'invalid_transition', 'These are already the client branding settings.');
     Object.assign(clientBranding, value, { version: clientBranding.version + 1, updated_at: new Date().toISOString() });
     const j = clientSetupView(); return HttpResponse.json(j, tag(j.branding.version));
   }),
