@@ -274,3 +274,14 @@ describe('erp sync circuit breaker and dead-letter', () => {
     expect(svc).toContain('next successful sync re-pushes the full mirror');
   });
 });
+
+describe('circuit doors forward fix (99995)', () => {
+  it('migration and mirror are byte-identical and admit the signed erp_sync/external_monitor jobs', () => {
+    const mig99995 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '99995_circuit_doors_erp_monitor', 'migration.sql'), 'utf8');
+    const mirror99995 = readFileSync(join(root, 'db', 'sql', '99995_circuit_doors_erp_monitor.sql'), 'utf8');
+    expect(mig99995).toBe(mirror99995);
+    expect(mig99995).toContain("'erp_sync', 'external_monitor'");
+    expect(mig99995).toContain('integration_circuit_allow(text,jsonb)');
+    expect(mig99995).toContain('integration_circuit_record(text,jsonb,boolean,text)');
+  });
+});
