@@ -30,7 +30,7 @@ export function SiteHealthWeights() {
     );
   const s = q.data;
   const cur: Record<K, string> = draft ?? { tasks: String(s.tasks), docs: String(s.docs), snags: String(s.snags), delay: String(s.delay) };
-  const nums = Object.fromEntries(KEYS.map((k) => [k, cur[k] === "" ? NaN : Number(cur[k])])) as Record<K, number>;
+  const nums = Object.fromEntries(KEYS.map((k) => [k, cur[k] === "" ? Number.NaN : Number(cur[k])])) as Record<K, number>;
   const invalid = weightsInvalid(nums);
   const changed = KEYS.some((k) => nums[k] !== s[k]);
   const save = (reason: string, done: (ok: boolean) => void) =>
