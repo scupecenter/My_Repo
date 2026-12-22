@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
+import { ExternalCall } from '../common/decorators';
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -58,12 +59,14 @@ export class AiController {
 
   /** 12411: POST /settings/ai/embeddings/test (one fixed embeddings ping, admin + step-up,
    * external lock applies; reports the key source actually used). */
+  @ExternalCall()
   @Post("settings/ai/embeddings/test")
   @HttpCode(200)
   async testEmbeddings(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.testEmbeddings(auth, body);
   }
 
+  @ExternalCall()
   @Post("settings/ai/test")
   async test(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.testConnection(auth, body);
@@ -71,6 +74,7 @@ export class AiController {
 
   /** 12411: POST /settings/ai/discover-models (the saved provider's own model list, admin + step-up,
    * external lock applies; names only, saving stays the guarded config door). */
+  @ExternalCall()
   @Post("settings/ai/discover-models")
   @HttpCode(200)
   async discoverModels(@Auth() auth: AuthContext, @Body() body: unknown) {
@@ -82,6 +86,7 @@ export class AiController {
     return this.svc.analytics(day);
   }
 
+  @ExternalCall()
   @Post("settings/ai/eval")
   @HttpCode(200)
   async evalRun(@Auth() auth: AuthContext, @Body() body: unknown) {

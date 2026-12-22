@@ -6,7 +6,8 @@
 -- overwrite the adapter patch: on a fresh install the provider settings then refuse the
 -- adapter fields (style, region, access_key_id, vertex_project, vertex_location,
 -- embeddings_endpoint_url, embeddings_key_fallback) the API saves, and every AI config
--- save answers 422 on /providers/<kind>. 99988 sorts after 9999_site_health_card and
+-- save answers 422 on /providers/<kind>. 99988 sorts after 99986_teams_graph_complete and before 99989_google_meet
+-- (the later ai_cfg/data_reset_plan definers patch in place, verified on main b059b063) and
 -- re-applies exactly that patch, idempotently: on an existing install where 12411
 -- applied last, each step finds its work already in place and changes nothing. The
 -- embeddings key table and doors of 12411 are created by 12411 itself and are not

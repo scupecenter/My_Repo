@@ -52,7 +52,7 @@ export const HEADER_H = 37;
 export function useTablePrefs(screen: string, defs: ColDef[]) {
   const user = useSession().data?.user?.id ?? "anon";
   const sig = `${screen}|${user}|${defs.map((d) => d.id + (d.forbidden ? "!" : "")).join(",")}`;
-  const base = useMemo(() => loadPrefs(screen, user, defs), [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const base = useMemo(() => loadPrefs(screen, user, defs), [sig]); // eslint-disable-line react-hooks/exhaustive-deps -- saved prefs loaded per sig, the identity of screen/user/defs
   const [own, setOwn] = useState<{ sig: string; p: Prefs } | null>(null);
   const prefs = own?.sig === sig ? own.p : base;
   // Display > "Freeze the first columns" off: the identity columns lose their pin for this person, on this screen
@@ -174,7 +174,7 @@ export function useAutoFit<R>(
       if (samples.length) out[c.id] = fitWidth(c, label(c.id), samples, measure);
     }
     setAuto(out);
-  }, [rows.length, ids, lang, fontTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rows.length, ids, lang, fontTick]); // eslint-disable-line react-hooks/exhaustive-deps -- measure keyed by rows.length/ids/lang/fontTick; the measurer identity must not retrigger it
 }
 
 export const tracks = (cols: { px: number }[], sel: boolean) =>
@@ -334,8 +334,11 @@ export function HeaderRow({
   colMenu,
   hint,
   colTestId,
+  sort,
 }: {
   api: TableApi;
+  /** The column the rows are currently sorted by, where the screen sorts: announced with aria-sort on that column header only. */
+  sort?: { id: string; dir: "asc" | "desc" } | null;
   /** a test id for the header cell of a column (a screen that keeps its own header ids) */
   colTestId?: (id: string) => string | undefined;
   label: (id: string) => string;
@@ -389,6 +392,7 @@ export function HeaderRow({
           <div
             key={c.id}
             role="columnheader"
+            aria-sort={sort?.id === c.id ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
             tabIndex={-1}
             data-col={c.id}
             data-testid={colTestId?.(c.id)}
@@ -505,7 +509,7 @@ export function ColumnMenu({
             <button type="button" className="btn" data-testid="cols-none" onClick={api.hideAll}>{t("table.cols_none")}</button>
           </div>
           <p className="mb-1 text-xs text-mute" data-testid="cols-count">{t("table.cols_count", { shown: shownCount, total: api.menuCols.length })}</p>
-          <ul className="max-h-72 space-y-1 overflow-y-auto">
+          <ul className="max-h-72 space-y-1 overflow-y-auto overscroll-contain">
             {api.menuCols.map((d, i) => {
               if (q && !label(d.id).toLowerCase().includes(q)) return null;
               const shown = d.pinned || !api.prefs.hidden.includes(d.id),

@@ -21,11 +21,11 @@ graph LR
       subgraph 22 ["API"]
         style 22 fill:#ffffff,stroke:#444444,color:#444444
 
-        23["<div style='font-weight: bold'>Identity & Access</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>auth, users, roles,<br />permissions, matrix,<br />security, delegations (auth<br />27, security 22 files)</div>"]
+        23["<div style='font-weight: bold'>Identity & Access</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>auth, users, roles,<br />permissions, matrix,<br />security, delegations,<br />approvals (auth 27, security<br />22 files)</div>"]
         style 23 fill:#ffffff,stroke:#444444,color:#444444
-        24["<div style='font-weight: bold'>PMO Layer</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>pmo, pmo-foundation,<br />pmo-baseline, pmo-allocation,<br />pmo-benefits, pmo-demand,<br />pmo-wbs, pmo-wbs21, pmo14,<br />pmo-reports, pmo-exports,<br />pmo-features, pmo-governance,<br />pmo-integration, pmo-path,<br />pmo-risk, pmo-predictive,<br />rollout-plan,<br />sales-readiness, portfolios,<br />portfolio-insight, board-pack</div>"]
+        24["<div style='font-weight: bold'>PMO Layer</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>pmo, pmo-foundation,<br />pmo-baseline, pmo-allocation,<br />pmo-benefits, pmo-demand,<br />pmo-wbs, pmo-wbs21, pmo14,<br />pmo-reports, pmo-exports,<br />pmo-features, pmo-governance,<br />pmo-integration, pmo-path,<br />pmo-risk, pmo-predictive,<br />rollout-plan,<br />sales-readiness,<br />steering-committee (3),<br />portfolios,<br />portfolio-insight, board-pack</div>"]
         style 24 fill:#ffffff,stroke:#444444,color:#444444
-        25["<div style='font-weight: bold'>PMIS Execution</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>sites, site-master, workflow<br />(17), registers (32),<br />contractors, warehouse, gis,<br />maps, qc, sla, schedules,<br />templates, master-import (15)</div>"]
+        25["<div style='font-weight: bold'>PMIS Execution</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>sites, site-master, workflow<br />(17), registers (34),<br />contractors, warehouse, gis,<br />maps, qc, sla, schedules,<br />templates, master-import (15)</div>"]
         style 25 fill:#ffffff,stroke:#444444,color:#444444
         26["<div style='font-weight: bold'>Engines</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>engines (10) + engines-hub<br />(4) + excel (3: one internal<br />Excel<br />engine/gateway/surfaces) +<br />imports (7) + template-engine<br />+ approvals-engine (4) +<br />automation-ops (1); intended:<br />1 unified engine per concern</div>"]
         style 26 fill:#ffffff,stroke:#444444,color:#444444
@@ -33,13 +33,13 @@ graph LR
         style 27 fill:#ffffff,stroke:#444444,color:#444444
         28["<div style='font-weight: bold'>Central Notifications</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>notifications (15):<br />notification-center.service<br />is the 1 writer;<br />channel-registry; escalation;<br />dedupe</div>"]
         style 28 fill:#ffffff,stroke:#444444,color:#444444
-        29["<div style='font-weight: bold'>Report Center</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>reports (24) + pmo-reports<br />(6) + bi (12) + dashboard<br />(84) + exports (12) +<br />insights</div>"]
+        29["<div style='font-weight: bold'>Report Center</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>reports (24) + pmo-reports<br />(6) + bi (12) + dashboard<br />(84) + exports (16) +<br />insights</div>"]
         style 29 fill:#ffffff,stroke:#444444,color:#444444
-        30["<div style='font-weight: bold'>AI / Ask</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>ai (30) + ask (9) +<br />connect-ask (3) + ai-design48<br />(45) + ai-governance52 +<br />ai-qal22</div>"]
+        30["<div style='font-weight: bold'>AI / Ask</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>ai (31) + ask (9) +<br />connect-ask (3) + ai-design48<br />(45) + ai-governance52 +<br />ai-qal22</div>"]
         style 30 fill:#ffffff,stroke:#444444,color:#444444
         31["<div style='font-weight: bold'>Documents & Media</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>documents (27), library,<br />media, file-limits</div>"]
         style 31 fill:#ffffff,stroke:#444444,color:#444444
-        32["<div style='font-weight: bold'>Integrations</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>integrations (15): ERP,<br />GitHub, inbound/outbound,<br />channels</div>"]
+        32["<div style='font-weight: bold'>Integrations</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>integrations (20): ERP,<br />GitHub, inbound/outbound,<br />channels</div>"]
         style 32 fill:#ffffff,stroke:#444444,color:#444444
         33["<div style='font-weight: bold'>Jobs & Automation</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>jobs (10): in-process timers,<br />hourly policy tick; no<br />Redis/BullMQ on main</div>"]
         style 33 fill:#ffffff,stroke:#444444,color:#444444

@@ -1,4 +1,4 @@
-## 2026-12-12: تشخيص الموافقة الجماعية يطبع الصفوف غير المعتمدة (M5-9، اختبار فقط)
-**اختبار فقط — لا كود إنتاج ولا هجرة ولا إعداد**
-- في `site-batch-async.test.ts`، بعد اكتمال الموافقة الجماعية (L2، النطاق الكل): إن لم تنتهِ الدفعة `approved` أو كان العدد المعتمد ≠ عدد الصفوف، يطبع الاختبار الصفوف المتبقية غير المعتمدة من `import_batch_rows` (حد 8: `site_code` و`errors` و`diff` فقط، بلا قيم حقول)، وقائمة تشغيلات `import_batch_jobs` الفاشلة، وسجل النظام للدفعة من `system_log` (حد 6)، ويرمي خطأ يجمعها كلها بدل عدم تطابق عدد عارٍ.
-- التشخيص قراءة فقط ولا يسرّب شيئًا إلى كود الإنتاج (لا نقطة نهاية تشخيص).
+## 2026-12-12: Approve-all diagnostics print the unapproved rows (M5-9, test only)
+**Test only — no production code, migration or setting**
+- In `site-batch-async.test.ts`, after approve-all completes (L2, scope all): if the batch does not end `approved` or the approved count is not equal to the row count, the test prints the remaining unapproved rows from `import_batch_rows` (limit 8: `site_code`, `errors` and `diff` only, with no field values), the list of failed `import_batch_jobs` runs, and the batch system log from `system_log` (limit 6), and throws an error gathering them all instead of a bare count mismatch.
+- The diagnostics are read-only and leak nothing into production code (no diagnostics endpoint).

@@ -82,7 +82,7 @@ Live objects still reading the 11 PR-1 tables (scan over latest definitions), be
 **Permit helper chain (design settled):** permit_na_ok / permit_valid_on / permit_start take `public.permit_records` composite params, which vanish with the table. Plan: DROP FUNCTION the three old signatures, recreate with scalar params (na_ok: status,na_reason,na_approved_by; valid_on: status,valid_from,valid_to,has_expiry,p_on; start: status,valid_from,permit_type,stop_work,stop_lifted_date), re-grant EXECUTE to pmis_definer + pmis_app (guarded by pg_roles). Rewrite the 2 live callers: gate_eval (latest 127, 3 permit subqueries incl. stop_work_blocks) and register_save_warnings (1626, GROUP BY with bool_or(permit_valid_on)). permit_default_expiry (016 trigger fn, orphaned by the drop): DROP FUNCTION.
 
 **Other querying functions to repoint (register subqueries, full column sets as in reg_apply 018/041/061/071):**
-- reg_hlc_pr (041:221): procurement where scope='HLC', order by hlc_approval_date.
+- reg_hlc_pr (041:221): procurement where scope='Optical Fiber', order by hlc_approval_date.
 - baseline_proposal (051:1078): hlc read.
 - p4b_order_problems (060:800,824): procurement + permit reads.
 - sla_task_close (073:309-311): gecol + hlc reads.

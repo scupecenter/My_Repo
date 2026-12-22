@@ -1,2 +1,2 @@
-## 2026-12-14 (PMO): تسجيل إعدادات التحكم في القيمة في السجل المركزي
-**إصلاح.** مفتاح `pmo.value_control` المزروع بالترحيل 11615 يُعلن الآن في السجل المركزي بالترحيل الحارس 9958، لأن 11615 يفرز قبل 9639 المنشئ لجدول السجل في ترتيب الترحيلات، فكان التطبيق على قاعدة فارغة يفشل. لا تغيير في القيمة الافتراضية ولا في أي قيمة ضبطها المسؤول؛ كل الأسطح مطفأة افتراضياً.
+## 2026-12-14 (PMO): Registering the value-control settings in the central registry
+**Fixed.** The `pmo.value_control` key seeded by migration 11615 is now declared in the central registry by the guard migration 9958, because 11615 sorts before 9639, which creates the registry table, in migration order, so applying on an empty database failed. No change to the default value or to any value the admin set; all surfaces are off by default.

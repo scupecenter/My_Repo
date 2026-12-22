@@ -3,8 +3,8 @@ import { login, withStepUp } from './helpers';
 
 // Registers: manual entry create -> submit (L1) -> approve (L2), and a Responsibility Matrix edit. EN/light and AR/dark (RTL, dark tokens).
 const CASES = [
-  { locale: 'en', theme: 'light', group: 'Registers', proc: 'Procurement', approved: 'Approved', matrix: 'Responsibility Matrix' },
-  { locale: 'ar', theme: 'dark', group: 'السجلات', proc: 'المشتريات', approved: 'معتمد', matrix: 'مصفوفة المسؤوليات' },
+  { locale: 'en', theme: 'light', group: 'PMO', proc: 'Procurement', approved: 'Approved', matrix: 'Responsibility Matrix' },
+  { locale: 'ar', theme: 'dark', group: 'مكتب إدارة المشاريع (PMO)', proc: 'المشتريات', approved: 'معتمد', matrix: 'مصفوفة المسؤوليات' },
 ] as const;
 
 for (const c of CASES) {
@@ -42,9 +42,9 @@ for (const c of CASES) {
     });
 
     test('dismantle: a closed part without its RN reference shows the server rule', async ({ page }) => {
-      await page.getByTestId('nav-dismantle').click();
+      // Dismantle has no independent register entry (it is a Site Hub sub-menu); its creation form is reached as ?record=new, as from the site tab
+      await page.goto('/registers/dismantle?record=new');
       await expect(page.getByTestId('page-register-dismantle')).toBeVisible();
-      await page.getByTestId('register-new').click();
       await page.getByTestId('reg-site-search').fill('WM103');
       await page.getByTestId('reg-site-opt-WM103').click();
       await page.getByTestId('reg-record-type').selectOption('te');

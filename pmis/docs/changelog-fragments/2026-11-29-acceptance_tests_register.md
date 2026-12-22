@@ -1,6 +1,6 @@
 ## G-2: Acceptance Tests & Commissioning (migration 1131)
 
-### إضافة
+### Added
 - the Acceptance Test and Commissioning Results register: one row per test of a site, sector or equipment with the measured value against the limits, pass or fail, retest, and the evidence reference.
 
 ### Rollout

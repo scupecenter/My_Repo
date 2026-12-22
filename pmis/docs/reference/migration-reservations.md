@@ -7,10 +7,20 @@ registry/tree mismatches all fail).
 
 ## How to reserve
 
-1. Before writing a migration, pick a number that is not in the table below,
-   not contested, and not present on `main`.
+1. Before writing a migration, allocate its number automatically:
+   `node pmis/tools/checks/merge-gates.mjs allocate-migration --live`
+   (add `--guard` for a late-bound guard migration in the 99900 range). The
+   allocator returns one above the highest number used, reserved or
+   contested on `main` and in this tree - never a low gap, because
+   migrations apply in lexicographic name order and a gap number would
+   replay before the objects it builds on.
 2. Add your row to this table **in the same pull request** as the migration.
-   The row is the reservation; the first merged row wins the number.
+   The row is the reservation; the first merged row wins the number. The
+   merge-gate workflow checks every carrier's claims against live `main`
+   and this registry (`merge-gates.mjs collisions-live`) and blocks a
+   carrier whose number is already held for a different migration, and
+   strict branch protection means the losing claimant must update with
+   `main` - and renumber - before it can merge.
 3. If your number is contested (table at the end), renumber before merge:
    the pull request that keeps the number is the one named as keeper, every
    other claimant moves to a free number and updates its mirror, spec,
@@ -199,6 +209,7 @@ migrations are documented exceptions below, not renames.
 | 10521 | data_quality_trends | main |
 | 10522 | data_quality_anomaly | main |
 | 10570 | milestone_weight_suggestion | #4018 (after #3931, migration 10030) |
+| 10602 | committee_policy_project_links | #3980 (over #4050 steering committee 12340; decision_ref reader, sorts before 12340) |
 | 10800 | password_reset_min_timing | main |
 | 10860 | client_setup | #4024 (before #4025) |
 | 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |
@@ -363,7 +374,14 @@ historical exceptions so the gate can run on any tree.
 | 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
+| 99992 | fk_leading_indexes | #4060 (SKILLS-FIX-20261218-07/08: 42 FK leading indexes + 3 schema-declared columns no migration created; renumbered from 9981 on 2026-12-20, keeper is ai_key_clear_test_audit in #4057, and 9993 is contested by the calendar carriers #3884/#3847; 99991 sorts after 99989/99990 and before the 9999 catalogue-only migration, so every referenced table and column already exists) |
+| 99901 | test2_transport_activation_pmo14 | #4060 (TEST2-20261218-28/29/31; renumbered from 9982 on union with main, 9982 is ui_brand_carbon keeper; renumbered from 9990 on restack onto main c0e8d6f56c8b, 9990 is site_health_weights_registry_guard in merged #2476; 99901 sorts before the 9997 policy sweep and 9998 definer patch, so both stay final) |
+| 9991 | integration_framework | #4054 (renumbered from 9981; keeper is ai_key_clear_test_audit in #4057) |
+| 9996 | inbound_webhook_api_keys | #4054 (DIRECT-ACT-43: inbound source linked to framework connection, allowed events, body/replay limits, scoped keys) |
+| 99989 | google_meet | #4054 (PLAN14-11: Google Meet real conference creation on the Connect framework, admin activation only) |
+| 99986 | teams_graph_complete | #4055 (renumbered from 9985 on 2026-12-19: 9985 keeper is connect_mobile_activation in #4066; 99986 verified free on main and reserved here before the renumber; sorts after 9619 teams kind) |
 | 10600 | role_responsibilities_one_click_grant | #3926 |
+| 10101 | report_drill_layouts | #3990 (restack onto main 32c390aa7ed8 after #3669; number free on main, row added in carrier so migration 10101 is reserved in the one ledger) |
 | 12310 | permission_comment_recommend_actions | #3926 (positions catalogue, decision 362) |
 | 12311 | positions_catalogue | #3926 (positions catalogue, decision 362) |
 | 9974 | one_click_grant_registry_guard | #3926 (lexical order after the settings registry 9639: declares access_request.one_click_grant on a fresh install) |
@@ -371,9 +389,44 @@ historical exceptions so the gate can run on any tree.
 | 9983 | pmo_pack_versions_registry_guard | #3939 (registry declarations for the five 10300 pack settings keys and data-reset classification of pmo_pack_versions; 10300 replays before 9639 in lexical order) |
 | 9988 | report_designer_registry_guard | #3940 (registry declaration for reports.designer seeded by 10280; 10280 replays before 9639 in lexical order) |
 | 9989 | report_settings_registry_guard | #3941 (registry declarations for the thirteen reports.* keys seeded by 10301; 10301 replays before 9639 in lexical order) |
+| 9987 | pmo_cycle_registry_guard | #1399 (registry declarations for pmo.requests/pmo_cycle.settings seeded by 12526/12527; no second money ledger, custody money stays in the Financial Hub ledger #987 and vehicles in Car Dispatcher #3039; 1xxxx replays before 9639 in lexical order) |
+| 12526 | pmo_requests | #1399 (unified PMO requests register) |
+| 12527 | pmo_plan_cycle | #1399 (plan approval generates unified requests; specialist act closes, plan reflects, assignment letter in-system) |
+| 9733 | ai_doc_pdf_feature | #3804 (doc_pdf switch; late binding 9984 re-applies the union after 9735/9937/9970) |
+| 9984 | ai_doc_pdf_late_binding | #3804 (lexicographic order: 9733 replays before the later ai_cfg/admin_set_ai_config/ai_call_begin definers, so the doc_pdf union is final here) |
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
+| 9491 | pmo_unification_field_registers | #1577 (PMO register unification, Master decision 397, field registers and forms register; renumbered from 12620 on 2026-12-19 because lexicographic order replayed 12620 before 1496_field_forms and the guard silently skipped the linkage columns on a fresh database; 9491 sorts after 1496/9432/9487/9490, before 9496/9506; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 | 12411 | ai_provider_adapters | #4056 |
+| 99988 | ai_provider_adapters_late_binding | #4056 (late binding for 12411: lexicographic order replays 12411 before 1661/9735, whose later ai_cfg/admin_set_ai_config definers overwrite the adapter patch; 99988 sorts after 99986_teams_graph_complete and before 99989_google_meet (later definers patch ai_cfg/data_reset_plan in place, verified on main b059b063) and re-applies it idempotently) |
+| 12312 | assignment_project_scope | #1257 |
+| 9981 | assignment_project_scope_late_binding | #1257 (renumbered from 9997 on 2026-12-20 because main #4065 claimed 9997 for rls_policy_roles and the duplicate-number gate refuses two 9997s; 9981 was free and sorts after 2640/7226 and before 9982; lexicographic order: 12312 replays before 2640 creates projects/sites.project_id, so its project FKs, grants and notification backfill bind here on a fresh install) |
+| 9910 | site_hub_registry_guard | #1156 (registry declaration for the site_hub section of ui.features seeded by 0997, which replays before 9639 in lexical order; description and consumers only, value untouched; number verified free in main, this carrier and this registry 2026-12-19) |
+| 9911 | site_hub_excel_seed_retirement | #1156 (Master decision 450, item 9663, Site Hub slice 4: later migration preserving values, identifiers, attachments and history; non-matching columns queued in site_hub_structure_review without deletion or regeneration; Excel seed ownership and orphan Excel assignments retired, Excel range fallback deleted from site-master-sections.ts; number verified free in main 318edd32, this carrier and this registry 2026-12-20) |
+| 9995 | deviation_alerts | #3990 (DIRECT-ACT-49: explicit project scope, exception-report link, central notification-matrix type, test record and audited delete on alert_rules; no parallel engine) |
+| 10102 | report_external_sources | #3990 (DIRECT-ACT-47: external https data sources for Report Center dashboards; screen settings, sealed secret, connection test, activate/deactivate/delete, scope-checked live read; no parallel engine) |
+| 99975 | report_export_pdf_activation | #3990 (DIRECT-ACT-48: PDF engine activation in the pmo_exports setting — enabled, admin-entered Chromium path, sandbox switch, test and clear from Settings > PMO export; pdf_engine_cfg() is the no-session central reader for the PMO export, the weekly pack and the health check; no server environment; sorts after 9630/9959 and before 9998) |
+| 12340 | steering_committee | #4050 |
+| 99991 | steering_connect_bridge_guard | #4050 (Connect-bridge FK/triggers for 12340; 12340 replays before 2120_meetings in lexicographic order so connect_meetings does not exist yet; guard also declares steering.committee in the settings registry, registers the steering_committee job and grants the reset role on the steering tables; it defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
+| 99993 | committee_policy_links_guard | #3980 (late binding for 10602: project_register_links projects FK and settings-registry declarations for committee.policy_links and projects.register_links; 10602 replays before 9643 projects and 9639 settings registry in lexicographic order; defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
+| 99994 | integration_circuit_deadletter | #4068 (architecture audit item 45: circuit breaker per integration with threshold/open/half-open settings, automated dead-letter requeue with audit + alert on the event bus, ERP and outbound queues, visible OAuth refresh-token expiry; sorts after 9991/9576/4298 so every table it touches exists) |
+
+| 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
+| 10285 | pmo_dashboard_templates | #3977 (PMO dashboard templates) |
+| 10286 | pmo_cross_filter_defaults | #3977 (cross-filter and defaults per role) |
+| 12413 | pmo_hub_dashboard | #3977 (one PMO dashboard, one tab per hub, live readings) |
+| 9992 | pmo_dashboards_registry_guard | #3977 (registry declarations for the four pmo dashboard settings keys seeded by 10285/10286/12413 and data-reset KEEP classification of pmo_dashboards/pmo_user_prefs, moved out of 12413; 1xxxx replays before 9639 in lexical order; 9984 taken by #4053, 9985 by #4066; renumbered from 9986, ai_cost_ledger in #4059 is the keeper) |
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
-| 99988 | ai_provider_adapters_late_binding | #4056 (late binding for 12411: lexicographic order replays 12411 before 1661/9735, whose later ai_cfg/admin_set_ai_config definers overwrite the adapter patch; 99988 sorts after 9999 and re-applies it idempotently) |
+| 12414 | site_hub_list_identifiers | #1156 (Site Hub slice 1, decision 450: standard/additional lists defined in Settings > Registers alone, bound by register/field/stage/package identifiers in the site_hub section of ui.features; validator patched in place, no table) |
+| 12415 | site_hub_automation_generation | #1156 (Site Hub slice 3, Master decision 450, item 9662: automation generation guard over existing engines only; no generation before activation + site/wave joined to plan + gate, no closed/cancelled package, no moved site without approval, list open/rename/reorder emits no event; renumbered from 12414, kept by slice 1 site_hub_list_identifiers; 12415 verified free in carrier head e9b10e8f registry and main 16a3ed7f code search 2026-12-20, 12424 reserved for #4067 untouched) |
+| 0884 | site_health_score | #2476 (site health score detail and weights, the second reading beside the 9999 list colour; mirrors 0884 and 884 byte-identical; catalogue block removed, 9999 owns the card) |
+| 9990 | site_health_weights_registry_guard | #2476 (registry declaration for dashboard.site_health_weights seeded by 0884; 0884 replays before the settings registry 9639 in lexical order; renumbered 2026-12-20 from 9997, rls_policy_roles in #4065 merged on main 16a3ed7f is the keeper; 9991/9996 taken by #4054, 9993 by calendar #3847/#3884, 9994 planned for maps #3453, 9995 by #3990; 9990 sorts after 9639 and defines no function, policy or table, so the 9997 policy sweep and 9998 definer patch stay final) |
+| 12611 | pmo_unification_issues | #3031 (PMO register unification, Master decision 397, issues register) |
+| 9490 | pmo_unification_attendance | #2499 (PMO register unification, decision 397 item 23; renumbered from 12638 so it sorts lexicographically after its dependencies 1452/9416/9432 on a fresh database, and from 12632 before that, keeper contractor-evaluation #2191) |
+| 12610 | pmo_unification_risks_change | #3032 (PMO register unification decision 397, items 13+15 risks and change control) |
+| 12313 | daily_plan_photo_read_doors | #4065 (Strix: Daily Plan photo read doors doc_dp_photo_owner/doc_dp_photo_row_ids owned by sham_definer; renumbered from 12311 on the TEST2 item 10 restack because 12311 is positions_catalogue on main) |
+| 12315 | identity_rls | #4065 (TEST2-20261218-55: the ten identity/assignment tables enable and force RLS with named-role policies; renumbered 2026-12-19 from 12312, trust_core keeper in #1536, after 12313 daily_plan_photo_read_doors here and 12314 esign_envelope_lifecycle in #3901; still sorts before the 8853 role rename whose OID-preserving rename carries the policies to the sham_* spellings) |
+| 12416 | site_hub_project_pin | #1156 (Site Hub storage door: the Site Hub definition pinned into a PLC project copy at approval is stored server-side from the live ui.features site_hub names with its version and fingerprint in plc_project_site_hub_pins; rows fill site_hub_pin in the project perspective, publishing a newer definition never rewrites a pinned project; 12414 is slice 1, 12415 is slice 3, 12424 is #4067) |
+| 9994 | site_hub_automation_late_binding | #1156 (Site Hub slice 3, decision 450, item 9662: late binding for 12415, renumbered from 9995 on the union with main 2d88e29cdd28 because 9995 is deviation_alerts in #3990 on main; which replays in lexicographic order before 9643 projects, 9799 rollout_plans and register_records exist and before 4297 defines automation_settings_changed_trg; installs the guarded generation/line/identity/source-event triggers, the definer grant and the narrowed settings trigger function once the tables exist; guarded and idempotent, no new table, role or default) |
+| 4298 | automation_event_bus_order | #4068 (architecture audit item 17: ordered event bus over the 4297 outbox — seq + subject_key head-of-line drain, dead-letter visibility/replay, seeded-OFF hourly automation_event_bus tick; sorts after 4297, number free on main and in this registry 2026-12-21) |
