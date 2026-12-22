@@ -1,6 +1,6 @@
-## سد تجاوز وراثة الصلاحيات بين الدورين (P-M1)
+## Closing the permission-inheritance bypass between the two roles (P-M1)
 
-### إصلاح
-- كل أسطر التضييق في `app_grants.sql` صارت تسمّي الدورين معاً `sham_app` و`pmis_app`: الحق الممنوح لاحقاً للاسم البديل `pmis_app` (بلا دخول) كان يورَّث إلى `sham_app` عبر عضوية 8853 دون أن تضيّقه أسطر REVOKE التي كانت تسمّي `sham_app` فقط.
-- استدعاء `idm_revoke_app_writes` يعمل الآن على الدورين معاً.
-- فحصا أمان جديدان (RL-INV-10 وRL-INV-11) يفشلان البناء إذا حمل `pmis_app` حق كتابة مباشراً خارج القائمة المراجعة أو أي TRUNCATE/REFERENCES/TRIGGER.
+### Fixed
+- Every narrowing line in `app_grants.sql` now names both roles together, `sham_app` and `pmis_app`: a right granted later to the alias name `pmis_app` (no login) was inherited by `sham_app` through the 8853 membership without the REVOKE lines that named only `sham_app` narrowing it.
+- The `idm_revoke_app_writes` call now works on both roles together.
+- Two new security checks (RL-INV-10 and RL-INV-11) fail the build if `pmis_app` carries a direct write right outside the reviewed list or any TRUNCATE/REFERENCES/TRIGGER.

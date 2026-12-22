@@ -1,0 +1,3 @@
+## 2026-12-05: rule for updating the repository copy on cloud storage (AH-68)
+**Addition**
+- Operations guide `docs/ops/repo-backup-copy.md`: after work is complete and pushed, or when work stops with nothing new, the repository copy on a private unshared folder is updated to match the latest pushed state. The copy is a full git bundle with all branches and history, one copy in each place, replaced at each update, and updated every 12 hours. It is uploaded only with the owner's permission and after error-free verification, and contains no secrets. Documentation only: no code, setting, permission or migration.

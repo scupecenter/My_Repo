@@ -1,6 +1,6 @@
 # Dashboard phone test: name what overflows
 
-Status (checked against main 2026-12-04): built, code found: the failure message in `apps/web/e2e/dashboard.spec.ts` ("main dashboard on a phone") lists elements past the screen edge.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Test only. When `e2e/dashboard.spec.ts` "main dashboard on a phone" finds the page wider than the 390 px screen, its failure message now lists up to eight elements that reach past the screen edge and are not inside a scroll area (tag, test id, right edge, first 30 characters of text). The pass condition is unchanged (overflow of at most 1 px).
 

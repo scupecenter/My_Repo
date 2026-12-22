@@ -1,3 +1,5 @@
+import { InfoBanner } from '@/components/InfoBanner';
+import { DataHubTabs } from '@/components/DataHubTabs';
 import { FormDialog } from '@/components/FormDialog';
 import { FileDown, FileSpreadsheet, FileUp, Play, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
@@ -55,6 +57,7 @@ export function ReconciliationPage() {
   return (
     <div data-testid="page-reconciliation">
       <PageHeader title={t('mi.title')} subtitle={t('mi.subtitle')} settings="master_import" />
+      <DataHubTabs />
       {forbidden ? <EmptyState testid="mi-forbidden" title={t('mi.forbidden')} /> : (
         <>
           <section className="card mb-4 space-y-2 p-4" aria-labelledby="mi-up">
@@ -85,6 +88,7 @@ export function ReconciliationPage() {
             <h2 id="mi-runs" className="mb-2 text-lg font-bold">{t('mi.runs')}</h2>
             <div className="card overflow-x-auto">
               <table className="w-full min-w-[720px] text-sm" data-testid="mi-runs-table">
+                <caption className="sr-only">{t('mi.runs')}</caption>
                 <thead className="bg-card2 text-mute"><tr>{['file', 'hash', 'status', 'rows', 'diffs', 'exceptions', 'uploaded'].map((c) => <th key={c} className="p-2 text-start">{t(`mi.col_${c}`)}</th>)}</tr></thead>
                 <tbody>
                   {(runs.data?.items ?? []).map((r) => (
@@ -260,6 +264,7 @@ function RunDetail({ id }: { id: string }) {
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[960px] text-sm" data-testid="mi-diffs-table">
+                <caption className="sr-only">{t('mi.title')}</caption>
           <thead className="bg-card2 text-mute"><tr>{['site', 'source', 'column', 'field', 'master', 'pmis', 'kind', 'reason', 'resolution', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`mi.col_${c}`) : ''}</th>)}</tr></thead>
           <tbody>
             {(diffs.data?.items ?? []).map((d) => (
@@ -313,6 +318,7 @@ function RunOutcome({ o }: { o: MasterImportOutcome }) {
         </div>
       )}
       <table className="w-full text-sm">
+                <caption className="sr-only">{t('mi.outcome_title')}</caption>
         <thead className="text-mute"><tr>{['part', 'rows', 'approved', 'errors', 'skipped'].map((c) => <th key={c} className="p-1 text-start">{t(`mi.outcome_${c}`)}</th>)}</tr></thead>
         <tbody>
           {batches.map((b) => (
@@ -355,7 +361,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   // 0.15.11 (owner decision 2026-11-12, "Everything from the one file"): also load the register sheets of the same file; only with the historical option
   const [registersChoice, setRegisters] = useState(reapply);
   const registers = !!offer && hist.on && registersChoice;
-  // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in Sham PMIS first; offered by the server to a System Admin or the holder
+  // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in Sham EPM first; offered by the server to a System Admin or the holder
   // of both L1 and L2 of the Matrix row site_creation (the database checks it again), disabled with the reason otherwise
   const csOffer = run.create_sites_offer;
   const missingSites = num(run.summary, 'missing_in_pmis');
@@ -398,7 +404,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
                 <input type="checkbox" data-testid="mi-approve-directly" checked={directChoice || reapplyMode} disabled={reapplyMode} onChange={(e) => setDirect(e.target.checked)} />
                 <span className="font-semibold text-waitInk">{t('mi.approve_directly')}</span>
               </label>
-              {(directChoice || reapplyMode) && <p role="note" className="text-xs text-lateInk" data-testid="mi-approve-directly-warn">{t('mi.approve_directly_warn')}</p>}
+              {(directChoice || reapplyMode) && <InfoBanner tone="notice" inline testid="mi-approve-directly-warn">{t('mi.approve_directly_warn')}</InfoBanner>}
               <label className="flex items-start gap-2 pt-1">
                 <input type="checkbox" data-testid="mi-load-registers" checked={registersChoice} onChange={(e) => setRegisters(e.target.checked)} />
                 <span>{t('mi.load_registers')}</span>

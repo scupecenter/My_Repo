@@ -30,16 +30,30 @@ const newUserBody = (over: Record<string, unknown> = {}) => {
 describe('POST /users (createLocalUser)', () => {
   it('creates a pending local account and returns the generated temporary password once', async () => {
     const { admin, api } = await adminWithStepUp();
-    const body = newUserBody({ employee_id: '7123', phone: '+218913334455' });
-    const emp = await db.query("SELECT 1 FROM users WHERE employee_id = '7123' OR phone = '+218913334455'");
-    if (emp.rowCount) await db.query("UPDATE users SET employee_id = NULL, phone = NULL WHERE employee_id = '7123' OR phone = '+218913334455'");
-    const res = await api.call('post', '/users', body);
+    // Unique per run: fixed employee_id/phone literals collide with parallel
+    // test files sharing one database (409 duplicate) despite a pre-clear.
+    // employee_id is exactly 4 digits (users.service employeeId schema), so
+    // draw a random 4-digit id and retry on a 409 collision instead of
+    // widening it (a 9-digit id is a deterministic 422).
+    let employeeId = '';
+    let phone = '';
+    let body: ReturnType<typeof newUserBody> = newUserBody();
+    let res: Awaited<ReturnType<Api['call']>> | undefined;
+    for (let attempt = 0; attempt < 25; attempt += 1) {
+      const uniq = Math.floor(10000000 + Math.random() * 90000000).toString();
+      employeeId = `${1000 + Math.floor(Math.random() * 9000)}`;
+      phone = `+2189${uniq}`;
+      body = newUserBody({ employee_id: employeeId, phone });
+      res = await api.call('post', '/users', body);
+      if (res.status !== 409) break;
+    }
+    if (!res) throw new Error('POST /users was not attempted');
     expect(res.status).toBe(201);
     expect(res.headers['content-type']).toMatch(/application\/json/);
     const tmp: string = res.body.temporary_password;
     expect(tmp).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789]{16}$/);
     expect(res.body.user).toMatchObject({
-      display_name: body.display_name, email: (body.email as string).toLowerCase(), employee_id: '7123', phone: '+218913334455',
+      display_name: body.display_name, email: (body.email as string).toLowerCase(), employee_id: employeeId, phone,
       status: 'pending_assignment', local_sign_in: true, must_change_password: true,
     });
 
@@ -60,7 +74,7 @@ describe('POST /users (createLocalUser)', () => {
 
     // the new person signs in with it (by employee ID) and must change it; their account is pending
     const person = new Api(app);
-    const login = await person.login('7123', tmp);
+    const login = await person.login(employeeId, tmp);
     expect(login.status).toBe(200);
     expect(login.body).toMatchObject({ must_change_password: true, status: 'pending_assignment' });
     expect((await person.call('get', '/groups')).body.code).toBe('password_change_required');
@@ -257,8 +271,19 @@ describe('GET /users and GET /users/{id}', () => {
     expect(all.body.items[0]).toMatchObject({ local_sign_in: true, must_change_password: false });
     expect(all.body.items[0]).not.toHaveProperty('password_hash');
 
-    const byEmp = await api.call('get', `/users?q=${made[1]!.employeeId}`);
-    expect(byEmp.body.items.map((u: { id: string }) => u.id)).toContain(made[1]!.id);
+    // Search by employee ID is a substring search across name/e-mail/employee ID/phone, and test
+    // employee IDs are short random numbers: other users can match the same digits and push the
+    // made user past the first page (default limit 50, ordered by name). Page through every
+    // result instead of assuming the first page holds it.
+    const byEmpIds: string[] = [];
+    let empCursor: string | null = null;
+    do {
+      const byEmp = await api.call('get', `/users?q=${made[1]!.employeeId}&limit=200${empCursor ? `&cursor=${encodeURIComponent(empCursor)}` : ''}`);
+      expect(byEmp.status).toBe(200);
+      byEmpIds.push(...byEmp.body.items.map((u: { id: string }) => u.id));
+      empCursor = byEmp.body.page.next_cursor;
+    } while (empCursor);
+    expect(byEmpIds).toContain(made[1]!.id);
     const pending = await api.call('get', `/users?q=${tag}&status=pending_assignment`);
     expect(pending.body.page.total).toBe(2);
     expect((await api.call('get', '/users?status=bogus')).status).toBe(422);
@@ -266,6 +291,11 @@ describe('GET /users and GET /users/{id}', () => {
     expect((await api.call('get', '/users?limit=201')).status).toBe(422);
     expect((await api.call('get', '/users?cursor=@@@')).status).toBe(400);
     expect((await api.call('get', `/users?q=${encodeURIComponent('%')}`)).body.page.total).toBe(0); // % is literal, not a wildcard
+    // `search` is an accepted alias of `q`: the same filter, never ignored;
+    // both together with different values is refused, not silently merged.
+    const bySearch = await api.call('get', `/users?search=${tag}&limit=200`);
+    expect(bySearch.body.page.total).toBe(all.body.page.total);
+    expect((await api.call('get', `/users?q=${tag}&search=other-${tag}`)).status).toBe(422);
   });
 
   it('is module_forbidden without view on admin.users and works with the grant', async () => {
@@ -363,7 +393,7 @@ describe('PATCH /users/{id} (status)', () => {
     const other = await makeUser(db, { assigned: true });
     const otherDetail = (await api.call('get', `/users/${other.id}`)).body as { employee_id: string | null };
     // 9000-9999 is never given by makeUser (1000-8999), so a parallel test file cannot hold the same number; the loop also checks the table.
-    let free = '';
+    let free: string;
     do free = String(9000 + Math.floor(Math.random() * 1000));
     while ((await db.query('SELECT 1 FROM users WHERE employee_id = $1', [free])).rowCount);
     const emp = await api.call('patch', `/users/${target.id}`, { employee_id: free, display_name: 'Renamed Person', reason: 'fix typo' }, { 'If-Match': etag });

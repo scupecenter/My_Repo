@@ -1,0 +1,2 @@
+## 2026-11-28 (PhaseScope): "Phase scope" card: sites per project phase (contract 0.15.367, migration 0524)
+**Added.** Part 1 of 3 of the "Phase scope" card (`ops_phase`, managed from Settings > Dashboard for show/hide and order): registered non-cancelled sites per project phase (`sites.project_phase`; and with no phase, one final row): sites, on air (an approved On-Air MS6 task, the same monthly counting rule), progress (on air / sites), and the derived target. Read-only; no permission change.

@@ -1,33 +1,39 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
-import { createHash } from 'node:crypto';
+import { authorizeExcelSurface, createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCell, type ExcelRow, type ExcelWorkbook } from '../excel/excel-gateway';
 import { z } from 'zod';
 import { headersMatchWithAliases } from './header-aliases';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { SyslogService } from '../auth/syslog.service';
-import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
-import { mapDbError } from '../common/db-errors';
-import { parseIfMatch } from '../common/etag';
-import { ProblemException, problems } from '../common/problem';
-import { oneParam } from '../common/query';
-import { parse, uuidSchema } from '../common/zod';
+import { sha256Hex } from '../common/sha256';
+import { ProblemException } from '../common/problem';
+import { DoorService } from '../platform/db-door';
 import { DbService } from '../db/db.service';
-import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
+import { TaskViewService, UserRefDto } from '../documents/task-view.service';
 import { DocumentsService } from '../documents/documents.service';
 import { ImportJobsService } from './import-jobs.service';
-import { DATA_SHEET, LISTS_SHEET, MASTER_INFO_PREFILLED, STREAM_INFO_PREFILLED, TPL_SHEET, TemplatesService, TplColumn, TplCompat, TplPart } from './templates.service';
-import { UploadedFile, importMaxRows } from './upload.interceptor';
-import { explainUnreadable, guardXlsx, normalizeSpreadsheetPrefixes } from './xlsx-guard';
+import { LISTS_SHEET, MASTER_INFO_PREFILLED, STREAM_INFO_PREFILLED, TemplatesService, TplColumn, TplCompat, TplPart } from './templates.service';
+import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
+import { UploadedFile, importMaxRows } from '../imports/upload.interceptor';
+import { openWorkbook } from '../imports/import-runner';
+import { excelAuditContext } from '../imports/excel-security';
+import { verifyTemplateIdentity } from '../imports/excel-identity';
 
 export type RejectReason =
   | 'size_or_rows_exceeded' | 'tpl_missing' | 'template_unknown_or_inactive' | 'outdated_version' | 'wrong_template' | 'checksum_mismatch' | 'import_not_allowed'
-  | 'not_xlsx' | 'macros_not_allowed' | 'tpl_invalid';
+  | 'not_xlsx' | 'macros_not_allowed' | 'tpl_invalid' | 'identity_signature_invalid';
 
 /** 0083: an upload is staged in the background above this many times imports.async_rows data rows (default 4 x 50 = 200). */
-export const UPLOAD_ASYNC_FACTOR = 4;
+const UPLOAD_ASYNC_FACTOR = 4;
+
+/** 0083: the data rows above which an upload is staged in the background (UPLOAD_ASYNC_FACTOR x imports.async_rows, default 200). */
+export async function uploadAsyncRows(db: DbService): Promise<number> {
+  const r = await db.tx.$queryRaw<{ r: { async_rows?: number } | null }[]>(Prisma.sql`SELECT imports_async_json() AS r`);
+  const n = Number(r[0]?.r?.async_rows);
+  return UPLOAD_ASYNC_FACTOR * (Number.isFinite(n) && n > 0 ? n : 50);
+}
 
 const BATCH_STATUSES = ['parsing', 'validated', 'in_review', 'in_approval', 'partially_approved', 'approved', 'rejected', 'applied', 'undone', 'failed', 'discarded', 'processing'];
 
@@ -122,7 +128,7 @@ interface ParsedStreamRow {
   pre_errors: { column: string; field: string; code: string; message: string }[];
 }
 
-/** A note about a whole upload (never blocking): a column or sheet Sham PMIS does not read, a part that was skipped. */
+/** A note about a whole upload (never blocking): a column or sheet Sham EPM does not read, a part that was skipped. */
 export interface UploadWarning {
   code: 'column_not_owned' | 'extra_column' | 'unknown_sheet' | 'part_skipped';
   sheet?: string;
@@ -132,11 +138,10 @@ export interface UploadWarning {
 }
 
 const OWNER_TEXT: Record<string, string> = {
-  calc: 'calculated by Sham PMIS', identity: 'owned by the RF & Design register', scope: 'owned by the site scope (Change Control)', baseline: 'owned by the Baseline',
+  calc: 'calculated by Sham EPM', identity: 'owned by the RF & Design register', scope: 'owned by the site scope (Change Control)', baseline: 'owned by the Baseline',
   dismantle: 'owned by the Dismantle register (TPL-DISMANTLE)', issues: 'owned by the Issue Log (TPL-ISSUES)', row: 'a row number',
 };
 
-const sha256 = (b: Buffer | string): string => createHash('sha256').update(b).digest('hex');
 const unitSeparator = String.fromCharCode(0x1f);
 
 const TRUE_WORDS = new Set(['yes', 'y', 'true', '1']);
@@ -148,7 +153,7 @@ interface ErrorReportRow {
 }
 
 @Injectable()
-export class ImportService {
+export class ImportService extends DoorService {
   /** 0640: the alternative names of the columns of a register, by column code (empty when none has any). */
   private async aliasesOf(registerKey: string): Promise<Map<string, string[]>> {
     const rows = await this.db.tx.$queryRaw<{ code: string; import_aliases: string[] }[]>`SELECT code, import_aliases FROM register_fields WHERE register_key = ${registerKey} AND cardinality(import_aliases) > 0`;
@@ -156,7 +161,7 @@ export class ImportService {
   }
 
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly syslog: SyslogService,
@@ -164,59 +169,46 @@ export class ImportService {
     private readonly view: TaskViewService,
     private readonly documents: DocumentsService,
     private readonly jobs: ImportJobsService,
-  ) {}
+  ) {
+    super(db);
+  }
 
   // ------------------------------------------------------------------ upload
   private async reject(auth: AuthContext, requestId: string | undefined, reason: RejectReason, detail: string, ctx: Record<string, unknown>): Promise<never> {
-    await this.syslog.write('warn', `template upload rejected: ${reason}`, { reason, detail, ...ctx }, auth.user.id, requestId, 'template-check');
+    const audit = excelAuditContext('rejected', { reason, detail, ...ctx });
+    if (audit) await this.syslog.write('warn', `template upload rejected: ${reason}`, audit, auth.user.id, requestId, 'template-check');
     throw new ProblemException(422, 'template_rejected', { detail, extra: { reason }, commit: true });
   }
 
   async upload(auth: AuthContext, file: UploadedFile | undefined, rawBody: unknown, requestId: string | undefined): Promise<Record<string, unknown>> {
     // the right to import comes first: who may not import learns nothing about templates
-    if (!(await this.access.hasGrant(auth, 'templates', 'import'))) {
-      throw problems.forbidden('action_forbidden', 'You need to import on templates.');
-    }
-    const body = parse(uploadBody, rawBody ?? {});
+    await authorizeExcelSurface(this.access, auth, 'templates-import');
+    const body = this.parseBody(uploadBody, rawBody ?? {});
     if (body.historical_load_reason !== undefined) await this.requireHistoricalAdmin(auth);
-    if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the filled template as the form field "file".' }]);
-    const ctx: Record<string, unknown> = { file_name: file.originalname.slice(0, 200), size: file.size, sha256: sha256(file.buffer) };
+    if (!file || file.size === 0) throw this.problems.validation([{ path: '/file', code: 'required', message: 'Send the filled template as the form field "file".' }]);
+    const ctx: Record<string, unknown> = { file_name: file.originalname.slice(0, 200), size: file.size, sha256: sha256Hex(file.buffer) };
 
-    const guard = guardXlsx(file.originalname, file.buffer);
-    if (!guard.ok) return this.reject(auth, requestId, guard.reason as RejectReason, guard.detail ?? 'The file is not accepted.', ctx);
-
-    let wb = new ExcelJS.Workbook();
-    try {
-      await wb.xlsx.load(file.buffer as unknown as ExcelJS.Buffer);
-    } catch (first) {
-      // a file written by another program with prefixed SpreadsheetML (x:workbook) reads once it is put in the plain form Excel writes
-      const repacked = normalizeSpreadsheetPrefixes(file.buffer);
-      // the repacked package goes through the same guard before the parser sees it
-      const plain = repacked && guardXlsx(file.originalname, repacked).ok ? repacked : null;
-      let e: unknown = first;
-      if (plain) {
-        try {
-          wb = new ExcelJS.Workbook();
-          await wb.xlsx.load(plain as unknown as ExcelJS.Buffer);
-          e = null;
-        } catch (second) {
-          e = second;
-        }
-      }
-      if (e !== null) {
-        const why = explainUnreadable(file.buffer, e);
-        return this.reject(auth, requestId, 'not_xlsx', why.detail, { ...ctx, load_error: why.logged });
-      }
-    }
+    // One import runner (10900): the shared workbook opening — gate, then guard/rewrite/extraction
+    // inside the isolated reader (item 6) — with this importer's own refusal door and log line.
+    const wb = await openWorkbook(file, (code, detail, extra) =>
+      this.reject(auth, requestId, code as RejectReason, detail, { ...ctx, ...(extra ?? {}) }), {
+      guardFallback: 'The file is not accepted.',
+      gate: { userId: auth.user.id, source: 'template-import' },
+      onGateVerdict: (v) => { ctx.scan_status = v.scan_status; },
+      unreadableWith: (error) => ({ detail: error.detail ?? 'The file could not be read as a spreadsheet workbook.', ctx: { load_error: error.logged ?? error.message } }),
+    });
 
     // 1. the hidden sheet
     const tplSheet = wb.worksheets.find((w) => w.name === TPL_SHEET);
-    if (!tplSheet) return this.reject(auth, requestId, 'tpl_missing', 'This file is not an approved Workspace template: the hidden _tpl sheet is missing. Download the template from Sham PMIS.', ctx);
+    if (!tplSheet) return this.reject(auth, requestId, 'tpl_missing', 'This file is not an approved Workspace template: the hidden _tpl sheet is missing. Download the template from Sham EPM.', ctx);
     const kv = new Map<string, string>();
     tplSheet.eachRow((row) => {
       const k = this.text(row.getCell(1));
       if (k) kv.set(k, this.text(row.getCell(2)) ?? '');
     });
+    // Item 4: the signed identity is verified below, after the specific refusals (old or renamed
+    // template, wrong template, changed header) so each file keeps its exact reason, and always
+    // before a single row is staged.
     const templateId = kv.get('template_id') ?? '';
     const versionText = kv.get('version') ?? '';
     if (!/^TPL-[A-Z0-9_-]{2,40}$/.test(templateId) || !/^[0-9]{1,6}$/.test(versionText)) {
@@ -258,7 +250,7 @@ export class ImportService {
     if (current.kind === 'master') {
       if (body.task_id) return this.reject(auth, requestId, 'wrong_template', 'TPL-MASTER has no per-task upload: upload the stream template of the task.', ctx);
       if (body.historical_load_reason !== undefined) {
-        throw problems.validation([{ path: '/historical_load_reason', code: 'invalid', message: 'Accepting without documents is for the Site Register stream templates and the Master import of the System Admin, not for a TPL-MASTER file.' }]);
+        throw this.problems.validation([{ path: '/historical_load_reason', code: 'invalid', message: 'Accepting without documents is for the Site Register stream templates and the Master import of the System Admin, not for a TPL-MASTER file.' }]);
       }
       return this.uploadMaster(auth, requestId, ctx, wb, kv, issued as unknown as { columns: unknown; header_checksum: string }, templateId, version, file.originalname, body.mode ?? 'submit');
     }
@@ -270,7 +262,7 @@ export class ImportService {
     for (let i = 1; i <= cols.length; i++) headers.push((this.text(ws.getRow(1).getCell(i)) ?? '').trim());
     let extra = false;
     for (let i = cols.length + 1; i <= Math.max(ws.getRow(1).cellCount, cols.length + 1); i++) if (this.text(ws.getRow(1).getCell(i))) extra = true;
-    const sum = sha256(headers.join(unitSeparator));
+    const sum = sha256Hex(headers.join(unitSeparator));
     const claimed = kv.get('header_checksum');
     // 0640: a header that is an alternative name of its column is that column (the labels were not changed, only the way a person wrote them)
     const viaAlias = !extra && sum !== issued.header_checksum && (claimed === undefined || claimed === issued.header_checksum) && current.kind === 'register' && !!current.register_key
@@ -278,6 +270,8 @@ export class ImportService {
     if (!viaAlias && (extra || sum !== issued.header_checksum || (claimed !== undefined && claimed !== issued.header_checksum))) {
       return this.reject(auth, requestId, 'checksum_mismatch', 'The header row of the file was changed. Use the template as it was issued, without adding, moving or renaming columns.', ctx);
     }
+
+    await this.verifyIdentity(auth, requestId, ctx, kv, wb);
 
     // 5. the rows (values only; a formula is refused)
     const max = importMaxRows();
@@ -291,7 +285,7 @@ export class ImportService {
       rows.push(parsed);
     });
     if (tooMany) return this.reject(auth, requestId, 'size_or_rows_exceeded', `The file has more than ${max} rows. Split it.`, { ...ctx, max_rows: max });
-    if (rows.length === 0) throw problems.validation([{ path: '/file', code: 'empty', message: 'The file has no data rows.' }]);
+    if (rows.length === 0) throw this.problems.validation([{ path: '/file', code: 'empty', message: 'The file has no data rows.' }]);
     // a column removed since the file was made is ignored (the summary of the batch says so); a new column stays empty
     for (const r of older?.removed_columns ?? []) for (const x of rows) { delete (x as ParsedRow).data?.[r.key]; delete (x as ParsedRow).custom?.[r.key]; }
     if (current.kind !== 'stream') await this.resolveMembers(rows as ParsedRow[], cols);
@@ -310,10 +304,19 @@ export class ImportService {
     return this.getBatch(auth, id);
   }
 
+  /** Item 4: verify the signed identity (template/project scope/source/version/sheet set). */
+  private async verifyIdentity(auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, kv: Map<string, string>, wb: ExcelWorkbook): Promise<void> {
+    const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+    if (identity.status === 'invalid' || identity.status === 'missing') {
+      await this.reject(auth, requestId, 'identity_signature_invalid', identity.detail, { ...ctx, identity_status: identity.status, identity_key_id: identity.key_id ?? null });
+    }
+    Object.assign(ctx, { identity_status: identity.status });
+  }
+
   /** Q462: marking a batch is for a System Admin (never a delegate) with a fresh step-up; the database checks both again at the write. */
   private async requireHistoricalAdmin(auth: AuthContext): Promise<void> {
     const a = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT coalesce(app_actor_is_system_admin(), false) AS ok`;
-    if (!a[0]?.ok) throw problems.forbidden('action_forbidden', 'Only a System Admin can accept a batch without documents (historical load).');
+    if (!a[0]?.ok) throw this.problems.forbidden('action_forbidden', 'Only a System Admin can accept a batch without documents (historical load).');
     await this.stepUp.require(auth);
   }
 
@@ -326,7 +329,7 @@ export class ImportService {
       return r;
     } catch (e) {
       if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
+      const p = this.mapError(e);
       if (!p) throw e;
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT imp_stage`;
       if (p.code === 'template_rejected') {
@@ -346,18 +349,12 @@ export class ImportService {
       if (!r[0]) throw new ProblemException(500, 'internal_error', {});
       return r[0].id;
     });
-    if (!id) throw problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns Sham PMIS does not read.' }]);
+    if (!id) throw this.problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns Sham EPM does not read.' }]);
     return id;
   }
 
-  /**
-   * 0083: the data rows above which an upload is staged in the background: UPLOAD_ASYNC_FACTOR times the setting imports.async_rows of 0074 / 0075 (default
-   * 4 x 50 = 200). Staging a row costs less than sending it: 200 rows of a full Master sheet take about 5 s, so smaller files keep their immediate answer.
-   */
-  private async asyncRows(): Promise<number> {
-    const r = await this.db.tx.$queryRaw<{ r: { async_rows?: number } | null }[]>(Prisma.sql`SELECT imports_async_json() AS r`);
-    const n = Number(r[0]?.r?.async_rows);
-    return UPLOAD_ASYNC_FACTOR * (Number.isFinite(n) && n > 0 ? n : 50);
+  private asyncRows(): Promise<number> {
+    return uploadAsyncRows(this.db);
   }
 
   /**
@@ -383,7 +380,7 @@ export class ImportService {
 
   /** 0083: the upload of the caller (null when it is not one, or not the caller's). */
   private async uploadOf(id: string): Promise<UploadJson | null> {
-    if (!uuidSchema.safeParse(id).success) return null;
+    if (!this.isUuid(id)) return null;
     const r = await this.db.tx.$queryRaw<{ r: UploadJson | null }[]>(Prisma.sql`SELECT imp_upload_json(${id}::uuid) AS r`);
     return r[0]?.r ?? null;
   }
@@ -438,12 +435,12 @@ export class ImportService {
 
   /**
    * TPL-MASTER: every sheet of the file is a part (the Master sheet, or the sheet of a register). The columns are found by their header, so a column added to the
-   * file does not break the upload: it is ignored with a warning, as is a sheet Sham PMIS does not know and every value in a column Sham PMIS does not own. A sheet that
+   * file does not break the upload: it is ignored with a warning, as is a sheet Sham EPM does not know and every value in a column Sham EPM does not own. A sheet that
    * lacks an issued header is refused. The database then splits the Master sheet into one batch per stream, stages each register sheet as the register's own
    * template, and answers one batch per part (they share `group_id`).
    */
   private async uploadMaster(
-    auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, wb: ExcelJS.Workbook, kv: Map<string, string>,
+    auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, wb: ExcelWorkbook, kv: Map<string, string>,
     issued: { columns: unknown; header_checksum: string }, templateId: string, version: number, fileName: string, mode: string,
   ): Promise<Record<string, unknown>> {
     const parts = issued.columns as TplPart[];
@@ -475,7 +472,7 @@ export class ImportService {
       }
       const known = new Set(part.columns.map((c) => c.header));
       for (const h of byName.keys()) {
-        if (!known.has(h)) warnings.push({ code: 'extra_column', sheet: ws.name, column: h, message: `The column "${h}" is not owned by Sham PMIS: it is ignored.` });
+        if (!known.has(h)) warnings.push({ code: 'extra_column', sheet: ws.name, column: h, message: `The column "${h}" is not owned by Sham EPM: it is ignored.` });
       }
       const colAt = (i: number): number | undefined => byName.get((part.columns[i] as TplColumn).header);
       const ignored = new Map<string, number>();
@@ -493,11 +490,12 @@ export class ImportService {
       if (tooMany) return this.reject(auth, requestId, 'size_or_rows_exceeded', `The sheet "${ws.name}" has more than ${max} rows. Split it.`, { ...ctx, max_rows: max, sheet: ws.name });
       for (const [h, count] of ignored) {
         const col = part.columns.find((c) => c.header === h);
-        warnings.push({ code: 'column_not_owned', sheet: ws.name, column: h, count, message: `The column "${h}" is ${OWNER_TEXT[col?.owner ?? 'calc'] ?? 'not owned by Sham PMIS'}: ${count} value(s) ignored.` });
+        warnings.push({ code: 'column_not_owned', sheet: ws.name, column: h, count, message: `The column "${h}" is ${OWNER_TEXT[col?.owner ?? 'calc'] ?? 'not owned by Sham EPM'}: ${count} value(s) ignored.` });
       }
-      if (rows.length > 0) staged.push({ sheet: ws.name, header_checksum: sha256(part.columns.map((c) => c.header).join(unitSeparator)), rows });
+      if (rows.length > 0) staged.push({ sheet: ws.name, header_checksum: sha256Hex(part.columns.map((c) => c.header).join(unitSeparator)), rows });
     }
-    if (staged.length === 0) throw problems.validation([{ path: '/file', code: 'empty', message: 'The file has no data rows.' }]);
+    await this.verifyIdentity(auth, requestId, ctx, kv, wb);
+    if (staged.length === 0) throw this.problems.validation([{ path: '/file', code: 'empty', message: 'The file has no data rows.' }]);
 
     // 0083: a Master file with more data rows (all its sheets) than imports.async_rows is staged in the background, one part per transaction
     const fileRows = staged.reduce((n, p) => n + p.rows.length, 0);
@@ -519,14 +517,14 @@ export class ImportService {
       warnings.push({ code: 'part_skipped', sheet: sk.sheet, message: `${sk.sheet}${sk.kind === 'stream' ? ` (${sk.ref})` : ''} was not staged: ${sk.detail ?? sk.reason ?? 'refused'}` });
     }
     if (result.batches.length === 0) {
-      throw problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns Sham PMIS does not read.' }]);
+      throw this.problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns Sham EPM does not read.' }]);
     }
     const dtos: Record<string, unknown>[] = [];
     for (const b of result.batches) dtos.push(await this.getBatch(auth, b.id));
     return { ...(dtos[0] as Record<string, unknown>), group_id: result.group_id, parts: dtos, warnings };
   }
 
-  private readCell(cell: ExcelJS.Cell): { kind: 'empty' } | { kind: 'formula' } | { kind: 'error' } | { kind: 'value'; val: unknown } {
+  private readCell(cell: ExcelCell): { kind: 'empty' } | { kind: 'formula' } | { kind: 'error' } | { kind: 'value'; val: unknown } {
     const v = cell.value;
     if (v === null || v === undefined) return { kind: 'empty' };
     let val: unknown = v;
@@ -540,7 +538,7 @@ export class ImportService {
     }
     if (typeof val === 'string') {
       // control characters (other than tab, line feed and carriage return) are never part of a value
-      // eslint-disable-next-line no-control-regex
+      // eslint-disable-next-line no-control-regex -- control characters are the point of this check
       val = val.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
       if (val === '') return { kind: 'empty' };
       if ((val as string).startsWith('=')) return { kind: 'formula' };
@@ -550,10 +548,10 @@ export class ImportService {
 
   /**
    * One row of a stream template or of the Master sheet: the Site ID and the cells of the task columns, keyed by column code. A grey task column is sent too (the
-   * database compares it with what Sham PMIS holds and reports a difference, never reads it); a grey info column is only counted for the warning of the upload.
+   * database compares it with what Sham EPM holds and reports a difference, never reads it); a grey info column is only counted for the warning of the upload.
    */
   private parseStreamRow(
-    row: ExcelJS.Row, n: number, cols: TplColumn[], sheet: string, colAt: (i: number) => number | undefined,
+    row: ExcelRow, n: number, cols: TplColumn[], sheet: string, colAt: (i: number) => number | undefined,
     notes?: { ignored: Map<string, number>; prefilled: Set<string>; countDerived?: boolean },
   ): ParsedStreamRow | null {
     const out: ParsedStreamRow = { row_no: n, sheet, cells: {}, pre_errors: [] };
@@ -575,7 +573,7 @@ export class ImportService {
       if (c.derived) {
         if (r.kind === 'value') {
           out.cells[c.code] = this.typed(c, r.val);
-          // a file that was not pre-filled has nothing typed in a grey column that Sham PMIS put there: the value is the user's, and it is ignored
+          // a file that was not pre-filled has nothing typed in a grey column that Sham EPM put there: the value is the user's, and it is ignored
           if (notes?.countDerived) notes.ignored.set(c.header, (notes.ignored.get(c.header) ?? 0) + 1);
         }
         return;
@@ -588,7 +586,7 @@ export class ImportService {
     return any ? out : null;
   }
 
-  private text(cell: ExcelJS.Cell): string | null {
+  private text(cell: ExcelCell): string | null {
     const v = cell.value;
     if (v === null || v === undefined) return null;
     if (typeof v === 'string') return v;
@@ -604,7 +602,7 @@ export class ImportService {
   }
 
   /** One data row. Blank cells are left out; a formula, an error value or text that starts with "=" is a cell error. A row with no values is skipped. */
-  private parseRow(row: ExcelJS.Row, n: number, cols: TplColumn[], colAt: (i: number) => number | undefined = (i) => i + 1, sheet = DATA_SHEET): ParsedRow | null {
+  private parseRow(row: ExcelRow, n: number, cols: TplColumn[], colAt: (i: number) => number | undefined = (i) => i + 1, sheet = DATA_SHEET): ParsedRow | null {
     const out: ParsedRow = { row_no: n, sheet, data: {}, custom: {}, pre_errors: [] };
     let any = false;
     const fail = (c: TplColumn, code: string, message: string) => out.pre_errors.push({ column: c.header, field: c.code, code, message });
@@ -615,7 +613,7 @@ export class ImportService {
       const v = cell.value;
       if (v === null || v === undefined) return;
       if (c.derived) return; // grey columns are never read
-      let val: unknown = null;
+      let val: unknown;
       if (typeof v === 'object' && !(v instanceof Date)) {
         const o = v as { formula?: unknown; sharedFormula?: unknown; error?: unknown; text?: unknown; richText?: { text: string }[]; hyperlink?: unknown };
         if (o.formula !== undefined || o.sharedFormula !== undefined) { fail(c, 'formula_not_allowed', 'Cells must hold values, not formulas.'); any = true; return; }
@@ -626,7 +624,7 @@ export class ImportService {
       } else val = v;
       if (typeof val === 'string') {
         // control characters (other than tab, line feed and carriage return) are never part of a value
-        // eslint-disable-next-line no-control-regex
+        // eslint-disable-next-line no-control-regex -- control characters are the point of this check
         val = val.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
         if (val === '') return;
         if ((val as string).startsWith('=')) { fail(c, 'formula_not_allowed', 'Text that starts with "=" is not accepted.'); any = true; return; }
@@ -790,33 +788,32 @@ export class ImportService {
   }
 
   async getBatch(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    if (!this.isUuid(id)) throw this.problems.notFound();
     await this.access.requireModuleView(auth, 'templates');
     const rows = await this.db.tx.$queryRaw<BatchRow[]>(this.batchSelect(Prisma.sql`b.id = ${id}::uuid AND ${await this.visible(auth)}`));
     const row = rows[0];
-    if (!row) throw problems.notFound('The batch does not exist or is not visible to you.');
+    if (!row) throw this.problems.notFound('The batch does not exist or is not visible to you.');
     const [dto] = await this.dtos([row]);
-    if (!dto) throw problems.notFound();
+    if (!dto) throw this.problems.notFound();
     return dto;
   }
 
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
     await this.access.requireModuleView(auth, 'templates');
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
-    const status = oneParam(q, 'status');
-    if (status !== undefined && !BATCH_STATUSES.includes(status)) throw problems.validation([{ path: '/status', code: 'invalid', message: `status is one of ${BATCH_STATUSES.join(', ')}.` }]);
-    const template = oneParam(q, 'template_id');
+    const { limit, cursor } = this.pageOf(q, 2);
+    const status = this.param(q, 'status');
+    if (status !== undefined && !BATCH_STATUSES.includes(status)) throw this.problems.validation([{ path: '/status', code: 'invalid', message: `status is one of ${BATCH_STATUSES.join(', ')}.` }]);
+    const template = this.param(q, 'template_id');
     const conds: Prisma.Sql[] = [await this.visible(auth)];
     if (status !== undefined) conds.push(Prisma.sql`imp_status_of(b.id) = ${status}`);
     if (template !== undefined) conds.push(Prisma.sql`d.template_id = ${template}`);
-    const reg = oneParam(q, 'register_key');
+    const reg = this.param(q, 'register_key');
     if (reg !== undefined) conds.push(Prisma.sql`b.register_key = ${reg}`);
-    const stream = oneParam(q, 'stream');
+    const stream = this.param(q, 'stream');
     if (stream !== undefined) conds.push(Prisma.sql`b.stream_code = ${stream}`);
-    const group = oneParam(q, 'group_id');
+    const group = this.param(q, 'group_id');
     if (group !== undefined) {
-      if (!uuidSchema.safeParse(group).success) throw problems.validation([{ path: '/group_id', code: 'invalid', message: 'group_id is a uuid.' }]);
+      if (!this.isUuid(group)) throw this.problems.validation([{ path: '/group_id', code: 'invalid', message: 'group_id is a uuid.' }]);
       conds.push(Prisma.sql`b.group_id = ${group}::uuid`);
     }
     if (cursor) conds.push(Prisma.sql`(b.created_at, b.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
@@ -829,22 +826,20 @@ export class ImportService {
     if (status === 'parsing') return { items: parsing, page: { limit, next_cursor: null } };
     const rows = await this.db.tx.$queryRaw<BatchRow[]>(this.batchSelect(Prisma.join(conds, ' AND '), Prisma.sql`ORDER BY b.created_at DESC, b.id DESC LIMIT ${limit + 1}`));
     const page = rows.slice(0, limit);
-    const last = page[page.length - 1];
-    return { items: [...parsing, ...(await this.dtos(page))], page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null } };
+    return { items: [...parsing, ...(await this.dtos(page))], page: { limit, next_cursor: this.nextCursorOf(rows, limit, (last) => [last.ts, last.id]) } };
   }
 
   async listRows(auth: AuthContext, id: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
     await this.getBatch(auth, id);
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 3);
-    if (cursor && !(/^[0-9]{1,9}$/.test(cursor[0] as string) && /^[0-9]{1,9}$/.test(cursor[1] as string) && uuidSchema.safeParse(cursor[2]).success)) {
-      throw problems.badRequest('The cursor is not valid.');
+    const { limit, cursor } = this.pageOf(q, 3);
+    if (cursor && !(/^[0-9]{1,9}$/.test(cursor[0] as string) && /^[0-9]{1,9}$/.test(cursor[1] as string) && this.isUuid(cursor[2]))) {
+      throw this.problems.badRequest('The cursor is not valid.');
     }
-    const action = oneParam(q, 'action');
-    if (action !== undefined && !['create', 'update', 'unchanged', 'error'].includes(action)) throw problems.validation([{ path: '/action', code: 'invalid', message: 'action is create, update, unchanged or error.' }]);
-    const decision = oneParam(q, 'decision');
+    const action = this.param(q, 'action');
+    if (action !== undefined && !['create', 'update', 'unchanged', 'error'].includes(action)) throw this.problems.validation([{ path: '/action', code: 'invalid', message: 'action is create, update, unchanged or error.' }]);
+    const decision = this.param(q, 'decision');
     if (decision !== undefined && !['pending', 'approved', 'rejected', 'pending_previous_approval', 'saved'].includes(decision)) {
-      throw problems.validation([{ path: '/decision', code: 'invalid', message: 'decision is pending, approved, rejected, pending_previous_approval or saved.' }]);
+      throw this.problems.validation([{ path: '/decision', code: 'invalid', message: 'decision is pending, approved, rejected, pending_previous_approval or saved.' }]);
     }
     const rows = await this.db.tx.$queryRaw<{
       id: string; sheet: string; row_no: number; row_key: string | null; action: string; diff: Record<string, unknown> | null; errors: unknown[] | null; eff_decision: string;
@@ -862,7 +857,6 @@ export class ImportService {
       ORDER BY r.ord, r.row_no, r.id LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
     const refs = await this.view.userRefs([...new Set(page.map((r) => r.decided_by).filter((x): x is string => !!x))]);
-    const last = page[page.length - 1];
     return {
       items: page.map((r) => {
         const item: Record<string, unknown> = {
@@ -888,7 +882,7 @@ export class ImportService {
         if (r.decided_by && refs.get(r.decided_by)) item.decided_by = refs.get(r.decided_by);
         return item;
       }),
-      page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([String(last.ord), String(last.row_no), last.id]) : null },
+      page: { limit, next_cursor: this.nextCursorOf(rows, limit, (last) => [String(last.ord), String(last.row_no), last.id]) },
     };
   }
 
@@ -904,7 +898,7 @@ export class ImportService {
     const rows = await this.db.tx.$queryRaw<ErrorReportRow[]>(Prisma.sql`
       SELECT r.sheet, r.row_no, r.row_key, r.site_code, r.record_type, r.payload, r.errors, r.task_code
       FROM v_import_rows r WHERE r.batch_id = ${id}::uuid AND r.action = 'error' ORDER BY r.ord, r.row_no, r.id LIMIT 5000`);
-    const errorsSheet = (wb: ExcelJS.Workbook) => {
+    const errorsSheet = (wb: ExcelWorkbook) => {
       const ws = wb.addWorksheet('Errors', { properties: { tabColor: { argb: 'FFB3261E' } } });
       ws.addRow(['Row in the file', 'Sheet', 'Key', 'Site ID', 'Task', 'Column', 'Reason code', 'Reason']);
       ws.getRow(1).font = { bold: true };
@@ -930,10 +924,10 @@ export class ImportService {
       const me = await this.db.tx.$queryRaw<{ employee_id: string | null }[]>(Prisma.sql`SELECT employee_id FROM users WHERE id = ${auth.user.id}::uuid`);
       buffer = await this.templates.build(t, t.columns, layout, { prefill: false, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt: new Date(), extra: errorsSheet });
     } else {
-      const wb = new ExcelJS.Workbook();
-      wb.creator = 'Sham PMIS';
+      const wb = createExcelWorkbook('templates-import');
+      wb.creator = 'Sham EPM';
       errorsSheet(wb);
-      buffer = Buffer.from(await wb.xlsx.writeBuffer() as ArrayBuffer);
+      buffer = await writeExcelWorkbookBuffer('templates-import', wb);
     }
     await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('import_batch.error_report', 'import_batch', ${id}::text, NULL, ${JSON.stringify({ template_id: b.template_id, rows: rows.length })}::jsonb, NULL)`);
     return { buffer, fileName: `${b.template_id}_errors_${new Date().toISOString().slice(0, 10)}.xlsx` };
@@ -950,7 +944,7 @@ export class ImportService {
       return r;
     } catch (e) {
       if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
+      const p = this.mapError(e);
       if (!p) throw e;
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT imp_call`;
       if (p.code === 'step_up_required') {
@@ -970,7 +964,7 @@ export class ImportService {
   }
 
   async submit(auth: AuthContext, id: string, ifMatch: string | undefined): Promise<Record<string, unknown>> {
-    const version = parseIfMatch(ifMatch);
+    const version = this.versionOf(ifMatch);
     const batch = await this.getBatch(auth, id).catch((e: unknown) => this.refuseParsing(id, e));
     const until = await this.stepUp.validUntil(auth);
     // 0074 / 0075: a big batch (New sites, register, stream) is sent in the background; a stream send then synchronises the documents of each chunk's tasks in that chunk
@@ -1002,17 +996,17 @@ export class ImportService {
 
   /** FR-9 (migration 1098): revert an applied register batch. The holder rule (uploader or System Admin) and every per-row right are checked by the database. */
   async revert(auth: AuthContext, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
-    const version = parseIfMatch(ifMatch);
-    const body = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), rawBody);
+    const version = this.versionOf(ifMatch);
+    const body = this.parseBody(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), rawBody);
     await this.getBatch(auth, id).catch((e: unknown) => this.refuseParsing(id, e));
     const outcome = await this.call<Record<string, unknown>>(auth, Prisma.sql`SELECT imp_undo_batch(${id}::uuid, ${version}::int, ${body.reason}::text) AS r`);
     return { ...(await this.getBatch(auth, id)), outcome };
   }
 
   async decide(auth: AuthContext, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
-    const version = parseIfMatch(ifMatch);
-    const body = parse(decisionBody, rawBody);
-    if (body.scope === 'rows' && !body.rows?.length) throw problems.validation([{ path: '/rows', code: 'required', message: 'Name the rows to decide.' }]);
+    const version = this.versionOf(ifMatch);
+    const body = this.parseBody(decisionBody, rawBody);
+    if (body.scope === 'rows' && !body.rows?.length) throw this.problems.validation([{ path: '/rows', code: 'required', message: 'Name the rows to decide.' }]);
     if (body.action === 'admin_approve' && (body.scope !== 'all' || (body.note?.trim().length ?? 0) < 3)) {
       throw new ProblemException(422, 'validation_failed', { detail: 'Approve as is covers the whole batch and needs a reason.', errors: [{ path: body.scope !== 'all' ? '/scope' : '/note', code: 'required', message: body.scope !== 'all' ? 'The scope is all.' : 'A reason of at least 3 characters is required.' }] });
     }
@@ -1035,7 +1029,7 @@ export class ImportService {
     const module = (batch.stream || batch.entity) ? 'sites' : mod[0]?.module_key;
     if (module && (body.action === 'approve' || body.action === 'review')) {
       const regs = await this.access.regions(module, body.action === 'approve' ? 'approve' : 'view');
-      if (regs !== null && regs.length === 0) throw problems.forbidden('action_forbidden', `You need ${body.action === 'approve' ? 'approve' : 'view'} on ${module}.`);
+      if (regs !== null && regs.length === 0) throw this.problems.forbidden('action_forbidden', `You need ${body.action === 'approve' ? 'approve' : 'view'} on ${module}.`);
     }
     const until = await this.stepUp.validUntil(auth);
     // 0074: a New sites approval; 0075: an approval, a review or a return of a register or a stream batch (a discard is one statement and stays in the request)

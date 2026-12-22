@@ -1,7 +1,7 @@
 # Stories: authentication, users, groups and administration
 
 Every story in this file comes from owner-answers-2026-11-04.md, under "Decisions agreed" and "Roles, groups and administration", unless another source is cited.
-Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Every story in this file comes from owner-answers-2026-11-04.md, under "Decisions agreed" and "Roles, groups and administration", unless another source is cited.
 
@@ -93,7 +93,7 @@ Source: owner-answers-2026-11-04.md, "Role assignment is many-to-many".
   **When** the seed runs
   **Then** it creates the 6 main roles and 9 sub-roles with the agreed mapping:
   - RF Engineer, MW Engineer and Acquisition Team under RF & Design / Acquisition TL.
-  - Power Engineer, GECOL Power Team, HLC Fiber Team and Site Engineers (CW) under CW TL.
+  - Power Engineer, Grid Power Team, Optical Fiber Team and Site Engineers (CW) under CW TL.
   - Site Engineers (TE) and HOTO Engineer under TE TL.
   - Project Procurement Team under Project Support.
 - **Given** that mapping
@@ -147,4 +147,4 @@ Source: owner-answers-2026-11-04.md, "Role assignment is many-to-many".
   **When** that user next makes a request
   **Then** access is refused.
   **And** the user's open claimed tasks return to their group or Matrix cell, with an audit entry.
-  - ASSUMPTION: claimed tasks are released this way.
+  - DONE (migration 5087): a trigger on users releases the open claimed tasks (states open, entry, in_review, in_approval) when the status becomes disabled, by any path, one audit row per task (task_claim_returned) and one summary row (user_claims_returned). A suspended account keeps its claims. Setting: users.return_claims_on_deactivation (1 on, default; 0 off) in Settings > Security > Limits.

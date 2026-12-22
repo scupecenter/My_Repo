@@ -23,7 +23,8 @@ function JobRegistryPanel() {
     <div className="card space-y-2 p-3" data-testid="job-registry">
       <h2 className="font-semibold">{t('logs.job_registry_title')}</h2>
       <p className="text-xs text-mute">{t('logs.job_registry_sub')}</p>
-      <table className="w-full text-sm"><tbody>
+      <table className="w-full text-sm">
+        <caption className="sr-only">{t('logs.job_registry_title')}</caption><tbody>
         {q.data.items.map((r) => {
           const on = off[r.code] ?? r.is_active;
           return (
@@ -60,10 +61,11 @@ export function JobRuns() {
   if (q.isError) return <ErrorState onRetry={() => void q.refetch()} />;
   return (
     <div data-testid="page-job-runs" className="space-y-3">
-      <PageHeader title={t('nav.logs.job_runs')} subtitle={t('logs.jobs_subtitle')} />
+      <PageHeader title={t('nav.logs.job_runs')} subtitle={t('logs.jobs_subtitle')} settings="job_runs" />
       <JobRegistryPanel />
       {q.isLoading ? <LoadingSkeleton /> : (
         <div className="card overflow-x-auto"><table className="w-full text-sm">
+        <caption className="sr-only">{t('logs.jobs_subtitle')}</caption>
           <thead className="border-b border-line bg-card2 text-mute"><tr>{['name', 'started', 'duration', 'outcome', 'rows', 'error'].map((k) => <th key={k} className="p-2 text-start">{t(`logs.j_${k}`)}</th>)}</tr></thead>
           <tbody data-testid="jobs-list">
             {q.items.map((j) => (
@@ -86,9 +88,10 @@ export function Deployments() {
   if (q.isError) return <ErrorState onRetry={() => void q.refetch()} />;
   return (
     <div data-testid="page-deployments" className="space-y-3">
-      <PageHeader title={t('nav.logs.deployments')} subtitle={t('logs.deps_subtitle')} />
+      <PageHeader title={t('nav.logs.deployments')} subtitle={t('logs.deps_subtitle')} settings="job_runs" />
       {q.isLoading ? <LoadingSkeleton /> : (
         <div className="card overflow-x-auto"><table className="w-full text-sm">
+        <caption className="sr-only">{t('logs.deps_subtitle')}</caption>
           <thead className="border-b border-line bg-card2 text-mute"><tr>{['at', 'version', 'sha', 'migrations', 'by'].map((k) => <th key={k} className="p-2 text-start">{t(`logs.dp_${k}`)}</th>)}</tr></thead>
           <tbody data-testid="deployments-list">
             {q.items.map((d) => (

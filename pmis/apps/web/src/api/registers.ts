@@ -49,21 +49,38 @@ export function useCreateRecord(key: string) {
   });
 }
 
-export function useUpdateRecord(key: string) {
+/** The shared optimistic record patch: detail cache set, lists patched, both rolled back on refusal. */
+async function optimisticRecord(
+  qc: QueryClient, key: string, record: RegisterRecord, next: RegisterRecord,
+): Promise<{ rollback: () => void; before?: RegisterRecord }> {
+  await qc.cancelQueries({ queryKey: ['register-record', key, record.id] });
+  const before = qc.getQueryData<RegisterRecord>(['register-record', key, record.id]);
+  qc.setQueryData(['register-record', key, record.id], next);
+  return { before, rollback: patchLists(qc, key, (items) => items.map((x) => (x.id === record.id ? next : x))) };
+}
+
+/** The one optimistic record mutation: patch at once, server answer into the detail cache, rollback and settle. */
+function useRecordMutation<V extends { record: RegisterRecord }>(
+  key: string,
+  mutationFn: (v: V) => Promise<RegisterRecord>,
+  nextOf: (v: V) => RegisterRecord,
+) {
   const qc = useQueryClient();
-  return useMutation<RegisterRecord, ApiError, { record: RegisterRecord; patch: RegisterRecordPatch }, { rollback: () => void; before?: RegisterRecord }>({
-    mutationFn: ({ record, patch }) => api.patch(`/registers/${key}/records/${record.id}`, { version: record.version, body: patch }),
-    onMutate: async ({ record, patch }) => {
-      await qc.cancelQueries({ queryKey: ['register-record', key, record.id] });
-      const before = qc.getQueryData<RegisterRecord>(['register-record', key, record.id]);
-      const next = { ...record, data: { ...record.data, ...(patch.data ?? {}) } };
-      qc.setQueryData(['register-record', key, record.id], next);
-      return { before, rollback: patchLists(qc, key, (items) => items.map((x) => (x.id === record.id ? next : x))) };
-    },
+  return useMutation<RegisterRecord, ApiError, V, { rollback: () => void; before?: RegisterRecord }>({
+    mutationFn,
+    onMutate: async (v) => optimisticRecord(qc, key, v.record, nextOf(v)),
     onSuccess: (r) => qc.setQueryData(['register-record', key, r.id], r),
     onError: (_e, v, ctx) => { ctx?.rollback(); qc.setQueryData(['register-record', key, v.record.id], ctx?.before); },
     onSettled: (_d, _e, v) => settle(qc, key, v.record.id),
   });
+}
+
+export function useUpdateRecord(key: string) {
+  return useRecordMutation<{ record: RegisterRecord; patch: RegisterRecordPatch }>(
+    key,
+    ({ record, patch }) => api.patch(`/registers/${key}/records/${record.id}`, { version: record.version, body: patch }),
+    ({ record, patch }) => ({ ...record, data: { ...record.data, ...(patch.data ?? {}) } }),
+  );
 }
 
 /** The state the record is expected to reach, so the chip and buttons change before the server answers. */
@@ -78,21 +95,12 @@ function expected(r: RegisterRecord, op: RecordOp): RegisterRecordState {
 
 /** Submit, review, approve, reject (note) and void (reason): optimistic, If-Match = record version, rolled back on failure. */
 export function useRecordOp(key: string) {
-  const qc = useQueryClient();
-  return useMutation<RegisterRecord, ApiError, { record: RegisterRecord; op: RecordOp; note?: string }, { rollback: () => void; before?: RegisterRecord }>({
-    mutationFn: ({ record, op, note }) =>
+  return useRecordMutation<{ record: RegisterRecord; op: RecordOp; note?: string }>(
+    key,
+    ({ record, op, note }) =>
       api.post(`/registers/${key}/records/${record.id}/${op}`, { version: record.version, ...(op === 'reject' ? { body: { note } } : op === 'void' ? { body: { reason: note } } : {}) }),
-    onMutate: async ({ record, op }) => {
-      await qc.cancelQueries({ queryKey: ['register-record', key, record.id] });
-      const before = qc.getQueryData<RegisterRecord>(['register-record', key, record.id]);
-      const next = { ...record, state: expected(record, op), allowed_actions: [] };
-      qc.setQueryData(['register-record', key, record.id], next);
-      return { before, rollback: patchLists(qc, key, (items) => items.map((x) => (x.id === record.id ? next : x))) };
-    },
-    onSuccess: (r) => qc.setQueryData(['register-record', key, r.id], r),
-    onError: (_e, v, ctx) => { ctx?.rollback(); qc.setQueryData(['register-record', key, v.record.id], ctx?.before); },
-    onSettled: (_d, _e, v) => settle(qc, key, v.record.id),
-  });
+    ({ record, op }) => ({ ...record, state: expected(record, op), allowed_actions: [] }),
+  );
 }
 
 /** 0.15.240: one intake-triage decision (accept / reject / merge as a duplicate / defer) on a record of a triage-enabled register. If-Match = record version; reject and merge need a note (and a step-up), merge also the surviving record. */
@@ -116,6 +124,34 @@ export function useCancelSnagRecord() {
       settle(qc, 'quality', v.record.id);
       void qc.invalidateQueries({ queryKey: ['site-snags'] });   // the QC snag of the record is cancelled with it
     },
+  });
+}
+
+/** B14 (F12): a new Quality inspection for a failed QC or ITP one, linked to it (the normal create rules and L1/L2 route apply). */
+export function useReinspect() {
+  const qc = useQueryClient();
+  return useMutation<RegisterRecord, ApiError, RegisterRecord>({
+    mutationFn: (record) => api.post(`/registers/quality/records/${record.id}/reinspect`, { body: {} }),
+    onSuccess: (r) => qc.setQueryData(['register-record', 'quality', r.id], r),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'quality'] }),
+  });
+}
+
+/** 11990: the one non-conformance of a failed inspection (idempotent), and CAPA closure of an NCR. */
+export function useRaiseNcr() {
+  const qc = useQueryClient();
+  return useMutation<RegisterRecord, ApiError, RegisterRecord>({
+    mutationFn: (record) => api.post(`/registers/quality/records/${record.id}/ncr`, { body: {} }),
+    onSuccess: (r) => qc.setQueryData(['register-record', 'quality', r.id], r),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'quality'] }),
+  });
+}
+export function useCloseCapa() {
+  const qc = useQueryClient();
+  return useMutation<RegisterRecord, ApiError, RegisterRecord>({
+    mutationFn: (record) => api.post(`/registers/quality/records/${record.id}/capa-close`, { body: {} }),
+    onSuccess: (r) => qc.setQueryData(['register-record', 'quality', r.id], r),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'quality'] }),
   });
 }
 
@@ -148,10 +184,6 @@ export function useRecordTransfer(key: string) {
 /** `GET .../history` (contract 0.4.5): the steps of this version, oldest first, auto-skips included. */
 export const useRecordHistory = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-history', key, id], enabled: !!id, retry: false, queryFn: () => api.get<Page<RegisterRecordStep>>(`/registers/${key}/records/${id}/history`) });
-
-/** `GET .../versions`: every version of the logical record, newest first. */
-export const useRecordVersions = (key: string, id: string | null) =>
-  useQuery({ queryKey: ['register-versions', key, id], enabled: !!id, queryFn: () => api.get<{ items: RegisterRecord[] }>(`/registers/${key}/records/${id}/versions`).then((r) => r.items) });
 
 /** `POST .../versions`: a new version (state `entry`) of an approved record; the approved one stays in force until the new one is approved. */
 export function useNewVersion(key: string) {
@@ -186,7 +218,7 @@ export const downloadErrorReport = (batchId: string): Promise<string> => downloa
 export const BATCH_POLL = { parsing: 2000, job: 1500, pending: 4000, processing: 3000 };
 /** Rows are waiting for L2 (or for a predecessor): the page keeps the batch fresh so the bar moves as L2 decides. */
 const SENT_STATUSES = ['in_approval', 'partially_approved', 'in_review'];
-export const batchPending = (b: Pick<ImportBatch, 'status' | 'counts'> | undefined): boolean =>
+const batchPending = (b: Pick<ImportBatch, 'status' | 'counts'> | undefined): boolean =>
   !!b && (b.status === 'parsing' || b.status === 'processing' || (SENT_STATUSES.includes(b.status) && (b.counts.pending ?? 0) > 0));
 
 /**
@@ -218,7 +250,7 @@ export function useParseJob(batch: ImportBatch | undefined) {
     refetchInterval: (x) => { const j = x.state.data; return j && (j.status === 'done' || j.status === 'failed') ? false : BATCH_POLL.job; },
   });
   const ended = q.data?.status === 'done' || q.data?.status === 'failed';
-  useEffect(() => { if (ended && batch) void qc.invalidateQueries({ queryKey: ['import-batch', batch.id] }); }, [ended, batch?.id, qc]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ended && batch) void qc.invalidateQueries({ queryKey: ['import-batch', batch.id] }); }, [ended, batch?.id, qc]); // eslint-disable-line react-hooks/exhaustive-deps -- invalidate once when the import ends; batch identity beyond its id must not retrigger it
   return q.data;
 }
 

@@ -1,4 +1,5 @@
-import { ImagePlus, RotateCcw } from 'lucide-react';
+import { SwitchRow } from '@/components/SwitchRow';
+import { ImagePlus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { usePutLoginBackground, useSetLoginBackgroundEnabled } from '@/api/settings';
@@ -112,7 +113,7 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
       <fieldset className="space-y-2" data-testid="lp-frozen">
         <legend className="mb-1 text-sm font-semibold">{t('loginPage.frozen')}</legend>
         <p className="text-xs text-mute">{t('loginPage.frozen_note')}</p>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="lp-frozen-on" disabled={ro} checked={v.frozen} onChange={(e) => patch({ frozen: e.target.checked })} />{t('loginPage.frozen_on')}</label>
+        <SwitchRow label={t('loginPage.frozen_on')} checked={v.frozen} disabled={ro} testid="lp-frozen-on" onChange={(on) => patch({ frozen: on })} />
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-semibold">{t('loginPage.frozen_until')}
             <input type="datetime-local" className="input mt-1 w-full" data-testid="lp-frozen-until" disabled={ro} value={toLocal(v.frozen_until)} onChange={(e) => patch({ frozen_until: e.target.value ? new Date(e.target.value).toISOString() : null })} /></label>
@@ -145,7 +146,7 @@ function BackgroundSlots({ cur, ro }: { cur: LoginPage; ro: boolean }) {
             <div key={n} className="rounded-md border border-line p-2 text-sm" data-testid={`lp-slot-${n}`}>
               <p className="font-semibold">{t('loginPage.slot', { n })}</p>
               {s && <p className="text-xs text-mute" data-testid={`lp-slot-${n}-state`}>{s.enabled ? t('loginPage.slot_shown') : t('loginPage.slot_hidden')}</p>}
-              {s && <img alt="" className="my-1 h-16 w-full rounded object-cover" src={`/api/v1/settings/login-page/background/${n}?v=${s.version}`} />}
+              {s && <img alt="" width={1600} height={256} className="my-1 h-16 w-full rounded object-cover" src={`/api/v1/settings/login-page/background/${n}?v=${s.version}`} />}
               <input ref={(el) => { inputs.current[n] = el; }} type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="sr-only" data-testid={`lp-slot-${n}-file`} disabled={ro}
                 aria-label={t('loginPage.slot_upload', { n })} onChange={(e) => { const f = e.target.files?.[0]; if (f) setPending({ slot: n, file: f }); e.target.value = ''; }} />
               <div className="flex flex-wrap gap-1">
@@ -209,4 +210,3 @@ export function LoginPreviewDialog({ draft, cur, onClose }: { draft: LoginPagePu
   );
 }
 
-export { RotateCcw };

@@ -28,7 +28,9 @@ Updating a server and recovering from a failed migration are in [`pmis/docs/ops/
 
 ## CI
 
-Nine checks run on every pull request and must pass before a merge: Installer scripts, OpenAPI lint, RLS coverage, API tests, SAST, Dependencies, Web, IaC and Secrets. How to run each one locally is in [`pmis/infra/README.md`](pmis/infra/README.md).
+GitHub branch protection on `main` requires nine status checks: OpenAPI contract lint, Installer scripts, API, Web, SAST, Dependencies, IaC (report only), Secrets, and RLS coverage.
+
+The [CI workflow](.github/workflows/ci.yml) also runs a Changed areas job. Changed areas decides whether the API and Web jobs are needed for a pull request; GitHub counts a skipped job as passing for its required check. RLS coverage is one of the nine required status checks in branch protection. See [`pmis/infra/README.md`](pmis/infra/README.md) for local commands.
 
 ## Reporting a problem
 

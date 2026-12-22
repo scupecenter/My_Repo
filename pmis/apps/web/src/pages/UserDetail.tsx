@@ -21,6 +21,7 @@ import { isAdmin } from '@/lib/perm';
 import { fmtDateTime } from '@/lib/time';
 import { MfaBadge, STATUS_TONE } from './Users';
 import { DateInput } from '@/components/DateInput';
+import { LoadingSkeleton } from '@/components/States';
 
 function EditDialog({ userId, rows, onClose }: { userId: string; rows: Assignment[]; onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -148,7 +149,7 @@ export function UserDetailPage() {
   const ar = i18n.language === 'ar';
   if (q.isError) return <p role="alert" data-testid="user-missing">{t('errors.generic')}</p>;
   const u = q.data;
-  if (!u) return <p>{t('common.loading')}</p>;
+  if (!u) return <LoadingSkeleton rows={3} />;
   const isSysAdmin = (u.groups ?? []).some((g) => g.is_system_admins);
   const adminGroupId = groups.data?.find((g) => g.is_system_admins)?.id;
   const canEditOrg = isAdmin(me.data) || !!me.data?.effective.grants.some((g) => (g.action as string) === 'edit' && ['users', 'admin.users'].includes(g.module_key as string));
@@ -195,6 +196,7 @@ export function UserDetailPage() {
         </div>
         {u.status === 'pending_assignment' && <p className="mb-2 rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="user-pending-note">{t('users.pending_note')}</p>}
         <div className="overflow-x-auto"><table className="w-full text-sm">
+  <caption className="sr-only">{t('users.assignments')}</caption>
           <thead className="text-mute"><tr><th className="w-8" /><th className="p-2 text-start">{t('users.role')}</th><th className="p-2 text-start">{t('assign.level')}</th><th className="p-2 text-start">{t('assign.team')}</th><th className="p-2 text-start">{t('assign.regions')}</th><th className="p-2 text-start">{t('assign.modules')}</th><th className="p-2 text-start">{t('assign.validity')}</th><th className="p-2 text-start">{t('assign.profile')}</th></tr></thead>
           <tbody data-testid="assignment-list">
             {rows.map((a) => (

@@ -1,13 +1,18 @@
 import { AlertTriangle, Info, LifeBuoy, LogIn } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLoginPagePublic, useSigninBlockPublic } from '@/api/settings';
+import { useLoginPagePublic, useSigninBlockPublic } from '@/api/publicSettings';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { isPending, useLocalLogin } from '@/api/auth';
 import { API_BASE, ApiError } from '@/api/client';
 import { AuthShell, PasswordField } from '@/components/AuthShell';
-import { PostLogin } from '@/components/PostLogin';
-import { CodeStep, DeviceCodeStep, EnrolFlow } from '@/components/TwoFactor';
+import { ScreenSkeleton } from '@/components/States';
+// SKILLS-FIX-20261218-18 (LCP): the post-password steps and the post-login transition load only
+// when sign-in reaches them; a /login visitor who never submits does not download them.
+const PostLogin = lazy(() => import('@/components/PostLogin').then((m) => ({ default: m.PostLogin })));
+const CodeStep = lazy(() => import('@/components/TwoFactor').then((m) => ({ default: m.CodeStep })));
+const DeviceCodeStep = lazy(() => import('@/components/TwoFactor').then((m) => ({ default: m.DeviceCodeStep })));
+const EnrolFlow = lazy(() => import('@/components/TwoFactor').then((m) => ({ default: m.EnrolFlow })));
 import { clearRememberedId, readRememberedId, writeRememberedId } from '@/lib/rememberId';
 
 import { safeNext } from '@/lib/nextPath';
@@ -15,10 +20,10 @@ import { useProductNameText } from '@/lib/useProductName';
 
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
 /** Microsoft 365 sign-in stays in the code but is hidden until IT registers the app (ADR 0012). */
-export const M365_ENABLED = import.meta.env.VITE_M365_ENABLED === 'true';
+const M365_ENABLED = import.meta.env.VITE_M365_ENABLED === 'true';
 
 /** One box. The browser is sent to the API, which resolves the identifier server-side and redirects to Microsoft 365. */
-export function loginUrl(identifier: string, returnTo = '/my-work') {
+function loginUrl(identifier: string, returnTo = '/my-work') {
   const q = new URLSearchParams({ return_to: returnTo });
   if (identifier.trim()) q.set('identifier', identifier.trim());
   return USE_MOCKS ? `/mock-m365?${q}` : `${API_BASE}/auth/login?${q}`;
@@ -26,7 +31,7 @@ export function loginUrl(identifier: string, returnTo = '/my-work') {
 
 export function Login() {
   const { t, i18n } = useTranslation();
-  const product = useProductNameText();
+  const product = useProductNameText('login');
   // 0658: render-only card settings (Settings > Screens > Login page); until they load, and when they cannot be read, everything shows.
   const card = useLoginPagePublic().data;
   // 0904: the sign-in block (N-108, block part). While it is on, the sign-in page says so; a System Admin still signs in.
@@ -67,10 +72,10 @@ export function Login() {
   };
   const restart = (why: '' | 'expired') => { setStep('password'); setPw(''); setErr(why); };
   const finish = () => setEntering(true);
-  if (entering) return <PostLogin onDone={() => nav(safeNext(params.get('next')) ?? '/', { replace: true })} />;
-  if (step === 'code') return <AuthShell><CodeStep onDone={finish} onBack={() => restart('')} onExpired={() => restart('expired')} /></AuthShell>;
-  if (step === 'device') return <AuthShell><DeviceCodeStep onDone={finish} onBack={() => restart('')} onExpired={() => restart('expired')} /></AuthShell>;
-  if (step === 'enrol') return <AuthShell><EnrolFlow onDone={finish} onExpired={() => restart('expired')} /></AuthShell>;
+  if (entering) return <Suspense fallback={<AuthShell><ScreenSkeleton /></AuthShell>}><PostLogin onDone={() => nav(safeNext(params.get('next')) ?? '/', { replace: true })} /></Suspense>;
+  if (step === 'code') return <AuthShell><Suspense fallback={<ScreenSkeleton />}><CodeStep onDone={finish} onBack={() => restart('')} onExpired={() => restart('expired')} /></Suspense></AuthShell>;
+  if (step === 'device') return <AuthShell><Suspense fallback={<ScreenSkeleton />}><DeviceCodeStep onDone={finish} onBack={() => restart('')} onExpired={() => restart('expired')} /></Suspense></AuthShell>;
+  if (step === 'enrol') return <AuthShell><Suspense fallback={<ScreenSkeleton />}><EnrolFlow onDone={finish} onExpired={() => restart('expired')} /></Suspense></AuthShell>;
   const blockText = block?.enabled ? ((arLang ? block.text_ar : block.text_en)?.trim() || (arLang ? block.text_en : block.text_ar)?.trim() || t('login.paused')) : '';
   const msg = err === 'paused' ? blockText || t('login.paused') : err === 'expired' ? t('twoFactor.expired') : err === 'invalid' ? t('login.invalid') : err === 'rate' ? t('login.rate') : err === 'other' ? t('login.error') : params.get('error') ? t('login.error') : '';
   const notice = !msg && params.get('reason') === 'expired' ? t('login.session_ended') : '';
@@ -85,9 +90,9 @@ export function Login() {
         {notice && <p role="status" className="flex items-start gap-2 rounded-md bg-accentSoft p-3 text-sm text-accentText" data-testid="login-notice"><Info size={16} className="mt-0.5 shrink-0" aria-hidden />{notice}</p>}
         <div>
           <label className="block text-sm font-semibold" htmlFor="identifier">{t('login.label')}</label>
-          <input id="identifier" data-testid="login-identifier" className="input mt-1 w-full" dir="ltr" autoComplete="username" autoFocus placeholder={t('login.placeholder')} value={id} onChange={(e) => setId(e.target.value)} />
+          <input id="identifier" data-testid="login-identifier" className="input mt-1 w-full" dir="ltr" autoComplete="username" required aria-invalid={msg ? true : undefined} aria-describedby={msg ? 'login-error' : undefined} placeholder={t('login.placeholder')} value={id} onChange={(e) => setId(e.target.value)} />
         </div>
-        <PasswordField id="password" label={t('login.password')} testid="login-password" autoComplete="current-password" value={pw} onChange={setPw} />
+        <PasswordField id="password" label={t('login.password')} testid="login-password" autoComplete="current-password" required invalid={!!msg} describedBy={msg ? 'login-error' : undefined} value={pw} onChange={setPw} />
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           {showRemember ? <label className="flex cursor-pointer items-center gap-2" title={t('login.remember_hint')}>
             <input type="checkbox" data-testid="login-remember" checked={remember} onChange={(e) => { setRemember(e.target.checked); if (!e.target.checked) clearRememberedId(); }} />
@@ -95,8 +100,8 @@ export function Login() {
           </label> : <span />}
           <Link to="/forgot-password" className="font-semibold text-link hover:underline" data-testid="login-forgot">{t('login.forgot')}</Link>
         </div>
-        {msg && <p role="alert" data-testid="login-error" className="flex items-start gap-2 text-lateInk"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />{msg}</p>}
-        <button className="btn btn-accent w-full gap-2" data-testid="login-submit" type="submit" disabled={login.isPending || !id.trim() || !pw}>
+        {msg && <p role="alert" id="login-error" data-testid="login-error" className="flex items-start gap-2 text-lateInk"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />{msg}</p>}
+        <button className="btn btn-accent w-full gap-2" data-testid="login-submit" type="submit" disabled={login.isPending}>
           <LogIn size={16} aria-hidden />{login.isPending ? t('login.busy') : t('login.button')}
         </button>
         {M365_ENABLED && (

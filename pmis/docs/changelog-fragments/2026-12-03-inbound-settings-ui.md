@@ -1,0 +1,1 @@
+- The inbound integrations screen in Settings (Alerts, Inbound) for admins: adding and editing a source, activation and dry run, creating a key whose secret appears once, revoking the key, a request log with retry, and a connection-test button. Every change has a recorded reason.

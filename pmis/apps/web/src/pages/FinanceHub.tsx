@@ -30,6 +30,7 @@ function BudgetCard() {
       <h2 id="fh-c-budget" className="text-base font-bold" title={t('fhub.budget_hint')}>{t('fhub.budget_title')}</h2>
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="fh-budget-table">
+          <caption className="sr-only">{t('fhub.budget_title')}</caption>
           <thead><tr className="text-start text-xs text-mute">
             <th className="p-1 text-start">{t('fhub.budget_for')}</th><th className="p-1 text-end">{t('fhub.budget_planned')}</th><th className="p-1 text-end">{t('fhub.budget_actual')}</th>
             <th className="p-1 text-end">{t('fhub.budget_paid')}</th><th className="p-1 text-end">{t('fhub.budget_variance')}</th><th className="p-1 text-end">{t('fhub.budget_used')}</th>
@@ -179,7 +180,7 @@ export function FinanceHubPage() {
             </HubWidget>
     ) },
     { id: 'templates', enabled: Boolean(w.templates && (s?.advances != null || s?.invoices != null)), render: () => (
-            <HubWidget ids={FINANCE_HUB_IDS} id="templates" icon="template" title={t('fhub.templates_title')} link={{ to: '/templates', label: t('fhub.open_templates') }}>
+            <HubWidget ids={FINANCE_HUB_IDS} id="templates" icon="template" title={t('fhub.templates_title')} link={{ to: '/data-hub/templates', label: t('fhub.open_templates') }}>
               <p className="text-sm text-mute">{t('fhub.templates_note')}</p>
               <ul className="list-disc ps-5 text-sm">
                 {s?.advances != null && <li data-testid="fh-tpl-adv">{t('fhub.tpl_adv')}</li>}

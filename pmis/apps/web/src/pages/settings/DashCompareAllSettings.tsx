@@ -6,8 +6,9 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { LoadingSkeleton } from '@/components/States';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P10, migration 1074): one Compare with period for all dashboard cards. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_compare_all). Display only.
@@ -22,7 +23,7 @@ export function DashCompareAllSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dca-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const saved = q.data.sections as unknown as { dash_compare_all?: Partial<UiDashCompareAll> };
   const v: UiDashCompareAll = f ?? { ...DASH_COMPARE_ALL_SEED, ...saved.dash_compare_all };
   return (
@@ -33,7 +34,7 @@ export function DashCompareAllSettings() {
         {t('dca.all_cards')}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dca-remember" checked={v.remember} onChange={(e) => setF({ ...v, remember: e.target.checked })} />
+        <input type="checkbox" disabled={!can} data-testid="dca-remember" checked={v.remember} onChange={(e) => setF({ ...v, remember: e.target.checked })}  {...fieldAria(errs, '/sections/dash_compare_all/all_cards')}/>
         {t('dca.remember')}
       </label>
       <FieldErr errs={errs} path="/sections/dash_compare_all/all_cards" />

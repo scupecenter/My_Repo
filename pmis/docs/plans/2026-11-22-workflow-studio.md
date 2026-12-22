@@ -1,11 +1,11 @@
 # Workflow Studio: plan and progress (owner request 2026-11-22)
 
-Status (checked against main 2026-12-04): built, code found: `/workflow/versions/{v}` and `/workflow/site-migrations` routes, `apps/web/src/pages/settings/studio/`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Owner request: one screen in Settings to see the whole workflow and edit it directly, simply and professionally: every milestone, gate, task, Site Master column and dropdown, plus adding new ones with their place, values, inputs and relations. Approved design: 4 artboards: task selected, gate selected, review and publish, add new).
 
 ## Owner decisions (2026-11-22)
-- Approved the design ("مناسب جدا"); the design must look professional.
+- Approved the design ("very suitable"); the design must look professional.
 - One "+ Add new" button opens a menu: Task, Milestone, Gate, Site Master column. Each opens the add screen with its place and all its properties. A shortcut "+ Add task in <milestone>" in the tree opens it with the place filled.
 - Editing applies to what exists now and to anything added later, with the same tools.
 - Site Master sidebar: one "Site Master" entry (all sites) with 7 sub-menus (done in #170).

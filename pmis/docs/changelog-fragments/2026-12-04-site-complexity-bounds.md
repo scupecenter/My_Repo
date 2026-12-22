@@ -1,0 +1,3 @@
+## 2026-12-04 (DAY1-16b): The two site-complexity factor bounds in Settings
+**Added**
+- Settings > Dashboard: beside the site-complexity weighting switch, two fields for the lowest factor (from 0.05 to 1) and the highest factor (from 1 to 20). The two bounds, 0.25 and 4, were written inside the calculation; they are now a setting (`dashboard.site_complexity_clamp`) with the same two values by default, so nothing changes before saving. Every save has a reason and audit log, and takes effect from the next dashboard read without rewriting saved snapshots. The factor derivation method itself did not change.

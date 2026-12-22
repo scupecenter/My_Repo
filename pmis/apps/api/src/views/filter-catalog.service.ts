@@ -4,8 +4,8 @@ import { AccessService } from '../access/access.service';
 import { ProblemException, problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
-import { COLUMNS_SQL } from '../site-master/site-master-columns-sql';
-import { buildMenu, SITE_MASTER_MENUS, type SiteMasterColumnRow, type SiteMasterMenu } from '../site-master/site-master-sections';
+import { COLUMNS_SQL } from './site-master-columns-sql';
+import { buildMenu, SITE_MASTER_MENUS, type SiteMasterColumnRow, type SiteMasterMenu } from './site-master-sections';
 import {
   compileFilter,
   FilterCatalog,
@@ -120,7 +120,7 @@ const groupOf = (name: string | null | undefined, fallback: FilterGroupInfo): Fi
           n
             .toLowerCase()
             .replace(/[^a-z0-9\u0600-\u06ff]+/g, '_')
-            .replace(/^_+|_+$/g, '')
+            .replace(/^_+/, '').replace(/([^_])_+$/, '$1')
             .slice(0, 60) || 'x'
         }`,
         label_en: n,
@@ -380,7 +380,12 @@ export class FilterCatalogService {
     const cols = buildMenu(menu, rows).columns.filter((c) => c.ord > 1 && !MASTER_ORD_IS_SITE_FIELD.has(c.ord) && c.source_kind !== 'not_tracked' && Number.isInteger(c.ord));
     if (!cols.length) return built;
     const vis = await this.siteMasterVisibility();
-    const visibleKeys = [...vis.visible];
+    // B3 tuple scope in the filter join itself: a register value matches only for a site in a region where the caller
+    // holds that register's view, so the filtered count is no oracle for a value hidden in that region (Site Hub slice 2)
+    const regConds = [...vis.visible].flatMap(([k, r]) => {
+      if (r === null) return [Prisma.sql`(v.register_key = ${k})`];
+      return r.length ? [Prisma.sql`(v.register_key = ${k} AND s.region_id = ANY(${r}::int[]))`] : [];
+    });
     const listOrds = cols.filter((c) => c.value_type === 'list').map((c) => c.ord);
     const fixed = new Map<number, string[]>();
     if (listOrds.length) {
@@ -392,13 +397,14 @@ export class FilterCatalogService {
     for (const c of cols) {
       if (vis.hiddenOrds.has(c.ord)) continue; // a site custom field the caller may not see (field rules)
       const reg = vis.registerOf.get(c.ord);
-      if (reg && !vis.visible.has(reg)) continue; // a value of a register the caller may not view (B3)
+      if (reg && !vis.visible.has(reg)) continue; // a value of a register the caller may not view in any region (B3)
       let type = masterType(c);
       if (type === 'list' && !c.list_catalogue && !fixed.get(c.ord)) type = 'text'; // a list column with no list defined yet has no values to offer
       const alias = Prisma.raw(`fmv${c.ord}`);
       const key = `m:${c.ord}`;
-      const join = Prisma.sql`LEFT JOIN (SELECT v.site_id, min(v.value) AS value FROM site_master_values v
-        WHERE v.ord = ${c.ord}::int AND (v.register_key IS NULL OR v.register_key = ANY(${visibleKeys}::text[])) GROUP BY v.site_id) ${alias} ON ${alias}.site_id = s.id`;
+      const join = Prisma.sql`LEFT JOIN LATERAL (SELECT min(v.value) AS value FROM site_master_values v
+        WHERE v.site_id = s.id AND v.ord = ${c.ord}::int
+          AND (v.register_key IS NULL ${regConds.length ? Prisma.sql`OR ${Prisma.join(regConds, ' OR ')}` : Prisma.empty})) ${alias} ON true`;
       const raw = Prisma.sql`${alias}.value`;
       const group = groupOf(c.group_top, G.fields);
       if (type === 'list') {
@@ -424,14 +430,19 @@ export class FilterCatalogService {
     return built;
   }
 
-  /** The registers the caller may view, the Master columns filled by a site custom field the caller may not see, and the register of each register-owned column. */
+  /**
+   * The regions in which the caller may view each register (null = every region; a register viewable nowhere is absent),
+   * the Master columns filled by a site custom field the caller may not see, and the register of each register-owned column.
+   */
   private async siteMasterVisibility(): Promise<{
-    visible: Set<string>;
+    visible: Map<string, number[] | null>;
     hiddenOrds: Set<number>;
     registerOf: Map<number, string>;
   }> {
-    const keys = await this.db.tx.$queryRaw<{ register_key: string }[]>(Prisma.sql`
-      SELECT d.register_key FROM register_definitions d WHERE app_has_permission(app_actor(), d.module_key, 'view'::"PermissionAction")`);
+    const defs = await this.db.tx.$queryRaw<{ register_key: string; regions: number[] | null }[]>(Prisma.sql`
+      SELECT d.register_key, wf_actor_regions(d.module_key, 'view'::"PermissionAction") AS regions FROM register_definitions d`);
+    const visible = new Map<string, number[] | null>();
+    for (const d of defs) if (d.regions === null || d.regions.length) visible.set(d.register_key, d.regions);
     const hidden = await this.db.tx.$queryRaw<{ ord: number }[]>(Prisma.sql`
       SELECT mc.ord FROM field_definitions fd JOIN master_columns mc ON mc.letter = fd.master_export_column OR mc.source_field_id = fd.id
       WHERE fd.entity_type::text = 'site' AND fd.is_active AND coalesce(app_resolve_field_access(app_actor(), fd.id)::text, 'edit') = 'hidden'`);
@@ -440,7 +451,7 @@ export class FilterCatalogService {
     const registerOf = new Map<number, string>(Object.entries(VIEW_REGISTER_ORDS).map(([o, k]) => [Number(o), k]));
     for (const r of regs) registerOf.set(r.ord, r.register_key);
     return {
-      visible: new Set(keys.map((k) => k.register_key)),
+      visible,
       hiddenOrds: new Set(hidden.map((h) => h.ord)),
       registerOf,
     };
@@ -613,10 +624,11 @@ export class FilterCatalogService {
     };
   }
 
-  private async register(key: string): Promise<Built> {
+  private async register(key: string, system = false): Promise<Built> {
     const def = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>`SELECT register_key, module_key FROM register_definitions WHERE register_key = ${key} AND is_active`;
     if (!def.length) throw problems.validation([{ path: '/screen_key', code: 'invalid', message: 'Unknown register.' }]);
-    const regs = await this.access.regions(def[0]!.module_key, 'view');
+    // I-1 (4297): the daily job has no actor, so no region scope: the whole register (the rule was validated at save by its admin author).
+    const regs = system ? null : await this.access.regions(def[0]!.module_key, 'view');
     const regions = await this.regionOptions();
     const wants = new Map<string, OptionWant>();
     const data = Prisma.sql`reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data)`;
@@ -822,7 +834,7 @@ export class FilterCatalogService {
   }
 
   /** The visible fields of a screen (hidden ones left out) and where the value list of each enum field comes from. */
-  private async build(screen: string, withOptions: boolean): Promise<Built> {
+  private async build(screen: string, withOptions: boolean, system = false): Promise<Built> {
     if (!FilterCatalogService.supports(screen)) {
       throw problems.validation([
         {
@@ -851,12 +863,15 @@ export class FilterCatalogService {
                     ? await this.securityLog()
                     : screen === 'warehouse-movements'
                       ? await this.warehouseMovements()
-                      : await this.register(screen.slice('register-'.length));
+                      : await this.register(screen.slice('register-'.length), system);
     const hidden = new Set(
-      await this.hidden(
-        screen,
-        built.fields.map((f) => f.key),
-      ),
+      // I-1 (4297): the daily job has no actor and no hidden fields (the rule was validated at save by its admin author).
+      system
+        ? []
+        : await this.hidden(
+            screen,
+            built.fields.map((f) => f.key),
+          ),
     );
     const fields = built.fields.filter((f) => !hidden.has(f.key));
     if (withOptions) await this.resolveOptions(fields, built.wants);
@@ -864,9 +879,23 @@ export class FilterCatalogService {
   }
 
   /** The whitelist of a screen for the signed-in caller (hidden fields left out); `withOptions` loads the value lists of the enum fields (the builder only). */
-  async catalog(screen: string, withOptions = false): Promise<FilterCatalog> {
-    const { fields } = await this.build(screen, withOptions);
+  async catalog(screen: string, withOptions = false, system = false): Promise<FilterCatalog> {
+    const { fields } = await this.build(screen, withOptions, system);
     return new Map(fields.map((f) => [f.key, f]));
+  }
+
+  /**
+   * I-1 (4297): the compiled WHERE of a stored filter tree for the daily job (or the preview, which evaluates exactly as the run does). Register
+   * screens only: the system whitelist (no actor, all regions, no hidden fields — the rule was validated at save by its admin author, and the job
+   * reads system-wide like alert_rules_run). The result is a boolean SQL expression over the aliases `r` (register_records) and `s` (sites).
+   */
+  async compileSystem(screen: string, raw: unknown): Promise<Prisma.Sql | null> {
+    if (!/^register-[a-z0-9_]{2,60}$/.test(screen)) {
+      throw problems.validation([{ path: '/conditions', code: 'invalid', message: 'Automation conditions filter a register.' }]);
+    }
+    const tree = parseFilterTree(raw, '/conditions');
+    if (tree.items.length === 0) return null;
+    return compileFilter(tree, await this.catalog(screen, false, true), []);
   }
 
   /**

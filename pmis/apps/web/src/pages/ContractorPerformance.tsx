@@ -6,7 +6,7 @@ import { useContractorPerformance } from '@/api/settings';
 import type { ContractorPerformanceRow } from '@/api/types';
 
 type Level = ContractorPerformanceRow['level'];
-const TONE: Record<Level, string> = { ok: 'bg-card2', amber: 'bg-lateBg text-lateInk', red: 'bg-lateBg text-lateInk font-bold', insufficient: 'bg-card2 text-mute' };
+const TONE: Record<Level, string> = { green: 'bg-card2', amber: 'bg-lateBg text-lateInk', red: 'bg-lateBg text-lateInk font-bold', none: 'bg-card2 text-mute' };
 
 export function Chip({ level, label, testid }: { level: Level; label: string; testid?: string }) {
   const { t } = useTranslation();
@@ -32,6 +32,7 @@ export function ContractorPerformance() {
       {!!q.data?.items.length && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
+            <caption className="sr-only">{t('contractorPerf.title')}</caption>
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('contractorPerf.contractor')}</th><th className="p-2 text-start">{t('contractorPerf.overall')}</th>
               <th className="p-2 text-start">{t('contractorPerf.delay_days')}</th><th className="p-2 text-start">{t('contractorPerf.overdue')}</th>
