@@ -107,7 +107,7 @@ describe('PMO unification committees and decisions (12623)', () => {
 
     const register = (await one(
       `INSERT INTO pmo_decision_register (kind, subject_key, decided_by, outcome, rationale, conditions)
-       VALUES ('investment', $1, $2, 'approved_with_conditions', 'Investment approved with permit condition', 'Permit condition stated')
+       VALUES ('investment', $1, $2, 'approved_with_conditions', 'Investment approved with permit condition', 'Permit condition')
        RETURNING id`, [`invest-${TAG}`, chair])).id;
     const registerLink = await one(
       `SELECT steering_decision_id FROM pmo_decision_register WHERE id = $1`, [register]);
@@ -247,23 +247,20 @@ describe('PMO unification committees and decisions (12623)', () => {
     expect(proposal.stage).toBe('pmo_review');
     expect(proposal.plc_decision_id).toBeTruthy();
     const sid = proposal.submission_id as string;
-    await db.query('COMMIT');
 
     // No decision before the chain reaches the committee, even for the chair.
-    await db.query('BEGIN');
     await beginAs(db, chair);
+    await db.query('SAVEPOINT early_decision');
     await expect(db.query(
       `SELECT steering_route_decision($1::jsonb, 'wave 5a early decision')`,
       [JSON.stringify({ submission_id: sid, outcome: 'approved', rationale: 'Too early' })]))
       .rejects.toThrow(/decision only at committee/);
-    await db.query('ROLLBACK');
+    await db.query('ROLLBACK TO SAVEPOINT early_decision');
 
     // PMO review passes the complete file up to the committee.
-    await db.query('BEGIN');
     await beginAs(db, pmo);
     await one(`SELECT steering_review($1, $2::jsonb, 'wave 5a pmo pass') AS j`,
       [sid, JSON.stringify({ outcome: 'pass' })]);
-    await db.query('COMMIT');
     expect((await one(`SELECT stage FROM steering_submissions WHERE id = $1`, [sid])).stage)
       .toBe('committee');
 
@@ -277,7 +274,6 @@ describe('PMO unification committees and decisions (12623)', () => {
 
     // The chair records the decision; it descends to the presenter with an
     // acknowledgement deadline and closes the plc proposal with one trace.
-    await db.query('BEGIN');
     await beginAs(db, chair);
     const decision = (await one(
       `SELECT steering_route_decision($1::jsonb, 'wave 5a committee decision') AS j`,
