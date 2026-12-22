@@ -24,7 +24,8 @@ describe('AI governance (9937, on by default ARCH46-32)', () => {
   });
   it('routing: default-on keeps the configured-first fallback, strategy + chain + cap while on', () => {
     expect(routingOrder(normalizeGovernance(undefined), 'external', true)).toEqual(['external', 'local']);
-    expect(routingOrder(normalizeGovernance(undefined), 'local', false)).toEqual(['local']);
+    expect(routingOrder(normalizeGovernance(undefined), 'local', false)).toEqual(['local', 'external']); // default-on fallback chain
+    expect(routingOrder(normalizeGovernance({ routing: { enabled: false } }), 'local', false)).toEqual(['local']);
     const g = normalizeGovernance({ routing: { enabled: true, strategy: 'local_first', fallback_chain: ['external', 'local'], max_attempts: 2 } });
     expect(routingOrder(g, 'external', false)).toEqual(['local', 'external']);
     const one = normalizeGovernance({ routing: { enabled: true, strategy: 'external_first', fallback_chain: ['local'], max_attempts: 1 } });
@@ -46,7 +47,8 @@ describe('AI governance (9937, on by default ARCH46-32)', () => {
     expect(knowledgeRefusal(g, ['site'])).toBeNull();
     expect(knowledgeRefusal(g, ['company'])).toContain('allowlist');
     expect(evalGate(g, [{ pass: true }, { pass: false }])).toMatchObject({ total: 2, passed: 1, pass_rate: 0.5, gate: 'pass' });
-    expect(evalGate(normalizeGovernance(undefined), [])).toMatchObject({ gate: 'disabled' });
+    expect(evalGate(normalizeGovernance(undefined), [])).toMatchObject({ gate: 'fail' }); // evaluation on by default, no cases pass
+    expect(evalGate(normalizeGovernance({ evaluation: { enabled: false } }), [])).toMatchObject({ gate: 'disabled' });
     const a = usageAnalytics(normalizeGovernance({ analytics: { enabled: true, group_by: 'model' } }), [
       { model: 'm1', status: 'ok', request_bytes: 10, response_bytes: 5 },
       { model: 'm1', status: 'error', request_bytes: 3, response_bytes: 0 },
@@ -144,7 +146,7 @@ describe('AI capability + automation policy (AI-04..AI-13, on by default ARCH46-
     const off = normalizeGovernance({ capabilities: { enabled: false, enforced: false }, automation: { enabled: false } });
     expect(capabilityRefusal(off, 'draft_text')).toBeNull();
     expect(capabilityRefusal(normalizeGovernance(undefined), 'draft_text')).toBeNull(); // enforced, switch on, human approval
-    const caps = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } } });
+    const caps = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, qc: { enabled: false, approval: 'human', allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } } });
     expect(capabilityRefusal(caps, 'draft_text')).toBeNull();
     expect(capabilityRefusal(caps, 'data_quality')).toContain('capability qc is off');
     expect(automationDecision(off, 'delete').decision).toBe('deny');
