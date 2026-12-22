@@ -292,7 +292,6 @@ import {
   setEnginesState,
   setFlState,
   setCmPushKeys,
-  setCmBuild,
   setMcState,
   setScState,
   setPmoTypeState,
@@ -334,6 +333,11 @@ export { cleanNavLayout, customWidgetItems, flowConfig, getUiFeaturesSection, ou
 /** DIRECT-ACT-48: the PMO export settings with the PDF engine activation, kept like the API door. */
 let pmoExportState = { default_format: 'pdf', pdf_orientation: 'portrait', site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, pdf_engine_enabled: true, pdf_chromium_path: null as string | null, pdf_no_sandbox: false, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null, version: 1, can_edit: true };
 const pmoExportView = () => ({ ...pmoExportState });
+
+/** 9985 Connect Mobile activation mock state (google-services.json, iOS signing, release build), write-only like the API door. */
+let cmActivation = { google_services_configured: false, ios_certificate_configured: false, ios_profile_configured: false, build_token_configured: false };
+let cmBuild = { enabled: false, owner: '', repo: '', ref: 'main', server_url: '', android_workflow: 'mobile-android.yml', ios_workflow: 'mobile-ios.yml', token_configured: false, can_edit: true };
+const cmPushKeysView = () => ({ ...settingsState.cmPushKeys, ...cmActivation });
 
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
@@ -3064,31 +3068,32 @@ export const settingsHandlers = [
       version: settingsState.cmState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     return HttpResponse.json(settingsState.cmState, tag(settingsState.cmState.version));
   }),
-  http.get(`${B}/settings/connect-mobile-push-keys`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.cmPushKeys); }),
+  http.get(`${B}/settings/connect-mobile-push-keys`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(cmPushKeysView()); }),
   http.put(`${B}/settings/connect-mobile-push-keys`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { provider?: string; key?: string | null; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (b.provider !== 'apns' && b.provider !== 'fcm') return fields({ path: '/provider', code: 'invalid' });
     setCmPushKeys({ ...settingsState.cmPushKeys, [`${b.provider}_configured`]: b.key !== null, updated_at: new Date().toISOString() });
-    return HttpResponse.json(settingsState.cmPushKeys);
+    return HttpResponse.json(cmPushKeysView());
   }),
   http.put(`${B}/settings/connect-mobile-google-services`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { google_services_json?: string | null; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    setCmPushKeys({ ...settingsState.cmPushKeys, google_services_configured: b.google_services_json !== null, updated_at: new Date().toISOString() });
-    return HttpResponse.json(settingsState.cmPushKeys);
+    cmActivation = { ...cmActivation, google_services_configured: b.google_services_json !== null };
+    setCmPushKeys({ ...settingsState.cmPushKeys, updated_at: new Date().toISOString() });
+    return HttpResponse.json(cmPushKeysView());
   }),
   http.put(`${B}/settings/connect-mobile-ios-signing`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { certificate_base64?: string | null; provisioning_profile_base64?: string | null; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    setCmPushKeys({ ...settingsState.cmPushKeys,
-      ios_certificate_configured: b.certificate_base64 === undefined ? settingsState.cmPushKeys.ios_certificate_configured : b.certificate_base64 !== null,
-      ios_profile_configured: b.provisioning_profile_base64 === undefined ? settingsState.cmPushKeys.ios_profile_configured : b.provisioning_profile_base64 !== null,
-      updated_at: new Date().toISOString() });
-    return HttpResponse.json(settingsState.cmPushKeys);
+    cmActivation = { ...cmActivation,
+      ios_certificate_configured: b.certificate_base64 === undefined ? cmActivation.ios_certificate_configured : b.certificate_base64 !== null,
+      ios_profile_configured: b.provisioning_profile_base64 === undefined ? cmActivation.ios_profile_configured : b.provisioning_profile_base64 !== null };
+    setCmPushKeys({ ...settingsState.cmPushKeys, updated_at: new Date().toISOString() });
+    return HttpResponse.json(cmPushKeysView());
   }),
   http.post(`${B}/settings/connect-mobile-test`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -3100,25 +3105,25 @@ export const settingsHandlers = [
     const one = { devices: 1, sent: 1, failed: 0, detail: 'Test push sent to your device.' };
     return HttpResponse.json({ ok: true, apns: one, fcm: one, checked_at: new Date().toISOString() });
   }),
-  http.get(`${B}/settings/connect-mobile-build`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.cmBuild); }),
+  http.get(`${B}/settings/connect-mobile-build`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(cmBuild); }),
   http.put(`${B}/settings/connect-mobile-build`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as Record<string, unknown> & { token?: string | null; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    setCmBuild({ ...settingsState.cmBuild, enabled: b.enabled === true, owner: String(b.owner ?? ''), repo: String(b.repo ?? ''),
+    cmBuild = { ...cmBuild, enabled: b.enabled === true, owner: String(b.owner ?? ''), repo: String(b.repo ?? ''),
       ref: String(b.ref ?? 'main'), server_url: String(b.server_url ?? ''),
       android_workflow: String(b.android_workflow ?? 'mobile-android.yml'), ios_workflow: String(b.ios_workflow ?? 'mobile-ios.yml'),
-      token_configured: b.token === undefined ? settingsState.cmBuild.token_configured : b.token !== null });
-    setCmPushKeys({ ...settingsState.cmPushKeys, build_token_configured: settingsState.cmBuild.token_configured });
-    return HttpResponse.json(settingsState.cmBuild);
+      token_configured: b.token === undefined ? cmBuild.token_configured : b.token !== null };
+    cmActivation = { ...cmActivation, build_token_configured: cmBuild.token_configured };
+    return HttpResponse.json(cmBuild);
   }),
   http.post(`${B}/settings/connect-mobile-build/dispatch`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { platform?: string; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    if (!settingsState.cmBuild.enabled) return problem(409, 'invalid_transition', 'The release build is switched off.');
+    if (!cmBuild.enabled) return problem(409, 'invalid_transition', 'The release build is switched off.');
     return HttpResponse.json({ platform: b.platform ?? 'android', dispatched: true,
-      workflow: b.platform === 'ios' ? settingsState.cmBuild.ios_workflow : settingsState.cmBuild.android_workflow, ref: settingsState.cmBuild.ref });
+      workflow: b.platform === 'ios' ? cmBuild.ios_workflow : cmBuild.android_workflow, ref: cmBuild.ref });
   }),
   http.get(`${B}/settings/meeting-carry-over`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.mcState, tag(settingsState.mcState.version)); }),
   http.put(`${B}/settings/meeting-carry-over`, async ({ request }) => {
