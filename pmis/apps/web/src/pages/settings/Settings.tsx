@@ -51,10 +51,7 @@ import { OutboundSettings } from './OutboundSettings';
 import { InboundSettings } from './InboundSettings';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { useMe } from '@/api/hooks';
-import { useSecurityPagesAccess } from '@/api/settings';
-import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
 import { useChangedSections } from '@/api/settingsDefaults';
-import { useToast } from '@/components/Toast';
 import { NewBadge } from '@/components/NewBadge';
 import { ContractorRules } from './ContractorRules';
 import { CompanyDocumentTypes } from './CompanyDocumentTypes';
@@ -199,6 +196,8 @@ import { SettingsSidebar } from './SettingsSidebar';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
 import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
+import { SETTINGS_GROUPS } from './settingsGroups';
+import { settingsTabPages, useSecurityVisible, useSettingsMode, visibleSettingsTabs } from './settingsVisibility';
 
 export { SETTINGS_TABS } from './settingsTabs';
 import { SettingsSaveBar } from './SettingsSaveBar';
@@ -255,32 +254,12 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   'site360-columns': 'registers/columns?register=stream:design_acq',
 };
 
-/** N-050: may the signed-in user open the security settings pages? Undefined (still loading) reads as visible, so the nav does not jump for admins; the API blocks either way. */
-function useSecurityVisible(): boolean {
-  const acc = useSecurityPagesAccess();
-  return acc.data?.may_view !== false;
-}
-
 /** N-050: a security settings page for a role that may not see it. The API answers 403 the same way; this is the UI half of the same rule. */
 function RequireSecurity({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const visible = useSecurityVisible();
   if (!visible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
   return <>{children}</>;
-}
-
-/** Basic or Advanced Settings (N-051): a personal choice (ui_prefs.settings_mode). Basic hides the tabs marked `advanced`; the link shows them again. */
-function useSettingsMode() {
-  const q = useMyProfile();
-  const save = useUpdateMyProfile();
-  const toast = useToast();
-  const { t } = useTranslation();
-  const mode = (q.data?.appearance as { settings_mode?: string } | undefined)?.settings_mode === 'basic' ? 'basic' : 'advanced';
-  const set = (m: 'basic' | 'advanced') => {
-    if (!q.data) return;
-    save.mutate({ version: q.data.version, patch: { ui_prefs: { settings_mode: m } } }, { onError: () => toast(t('settings.mode_locked')) });
-  };
-  return { mode, set, busy: save.isPending };
 }
 
 function Layout() {
@@ -293,7 +272,7 @@ function Layout() {
   const me = useMe(true);
   const { pathname } = useLocation();
   const { tabs: changedTabs } = useChangedSections();
-  const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
+  const tabs = visibleSettingsTabs(mode, secVisible);
   const body = useRef<HTMLDivElement>(null);
   const rec = useRef<ReturnType<typeof createRecorder> | null>(null);
   const dirtyKey = useDirtyKey();
@@ -398,30 +377,47 @@ function LegacyRedirect({ to }: { to: string }) {
   return <Navigate to={{ pathname: `/admin/settings/${path}`, search: search || (query ? `?${query}` : ''), hash }} replace />;
 }
 
-/** The first page of Settings (review item 11): every tab with its sections, so nobody has to guess where a setting lives. System-admin-only sections are hidden from others. */
+/** All settings: every tab with its sections, grouped under its hub (Core, Experience, Administration, PMO) so the whole catalogue reads by function, not as one flat row. Every visible tab sits in exactly one hub; system-admin-only sections are hidden from others. */
 function SettingsIndex() {
   const { t } = useTranslation();
   const me = useMe(true);
   const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
   const { sections: changedSections } = useChangedSections();
+  const visible = visibleSettingsTabs(mode, secVisible);
+  const isAdmin = !!me.data?.is_system_admin;
   return (
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
-      {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible).map((tab) => {
-        const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
+    <div className="space-y-6" data-testid="settings-index">
+      {SETTINGS_GROUPS.map((g) => {
+        const tabs = g.tabs.map((k) => visible.find((x) => x.key === k)).filter((x): x is SettingsTab => !!x);
+        if (tabs.length === 0) return null;
+        const pages = tabs.reduce((n, tab) => n + settingsTabPages(tab, isAdmin), 0);
         return (
-          <div key={tab.key} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
-            <h2 className="font-bold"><NavLink to={buildSettingDeepLink(tab.key, null)} className="hover:underline">{t(`settings.tab_${tab.key}`)}</NavLink></h2>
-            <p className="text-xs text-mute">{t(`settings.index_${tab.key}`)}</p>
-            {sections.length > 0 && (
-              <ul className="flex flex-wrap gap-1">
-                {sections.map((s) => <li key={s.key}><NavLink to={buildSettingDeepLink(tab.key, s.key)} data-testid={`settings-index-${tab.key}-${s.key}`} className="btn px-2 py-1 text-xs">{t(`settings.section_${tab.key}_${s.key}`)}{changedSections.has(`${tab.key}/${s.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-index-changed-${tab.key}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}</NavLink></li>)}
-              </ul>
-            )}
-          </div>
+          <section key={g.key} className="space-y-3" aria-labelledby={`settings-index-hub-${g.key}`} data-testid={`settings-index-group-${g.key}`}>
+            <h2 id={`settings-index-hub-${g.key}`} className="text-lg font-bold">
+              <NavLink to={`/admin/settings/group/${g.key}`} className="hover:underline" data-testid={`settings-index-group-link-${g.key}`}>{t(`settings.group_${g.key}`)}</NavLink>
+              <span className="ms-2 text-xs font-normal text-mute" data-testid={`settings-index-group-count-${g.key}`}>{t('settings.hub_count', { tabs: tabs.length, pages })}</span>
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {tabs.map((tab) => {
+                const sections = tab.sections.filter((x) => !x.adminOnly || isAdmin);
+                return (
+                  <div key={tab.key} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
+                    <h3 className="font-bold"><NavLink to={buildSettingDeepLink(tab.key, null)} className="hover:underline">{t(`settings.tab_${tab.key}`)}</NavLink></h3>
+                    <p className="text-xs text-mute">{t(`settings.index_${tab.key}`)}</p>
+                    {sections.length > 0 && (
+                      <ul className="flex flex-wrap gap-1">
+                        {sections.map((x) => <li key={x.key}><NavLink to={buildSettingDeepLink(tab.key, x.key)} data-testid={`settings-index-${tab.key}-${x.key}`} className="btn px-2 py-1 text-xs">{t(`settings.section_${tab.key}_${x.key}`)}{changedSections.has(`${tab.key}/${x.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-index-changed-${tab.key}-${x.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}</NavLink></li>)}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         );
       })}
-    </section>
+    </div>
   );
 }
 

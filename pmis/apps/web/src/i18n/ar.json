@@ -3690,6 +3690,8 @@
     "group_administration": "الإدارة",
     "group_pmo": "مكتب إدارة المشاريع",
     "group_missing": "هذه المجموعة غير موجودة.",
+    "hubs_title": "الإعدادات حسب المحور",
+    "hub_count": "{{tabs}} تبويب · {{pages}} صفحة",
     "goals_title": "ما الذي تريد تغييره؟",
     "goals_note": "أو تصفّح كل شيء تحت «كل الإعدادات».",
     "goals_on_time": "إنهاء العمل في وقته",
