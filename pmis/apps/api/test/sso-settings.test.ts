@@ -16,6 +16,13 @@ beforeAll(async () => {
   db = await superDb();
 });
 afterAll(async () => {
+  // Shared database: leave SCIM off with no stored token and the M365 preset seeded off,
+  // exactly as the suites that run after this one expect to find them.
+  await db.query("UPDATE ext_integration_settings SET enabled = false, secret_enc = NULL WHERE kind = 'scim'").catch(() => undefined);
+  await db.query(`INSERT INTO settings (key, value, description, updated_at)
+    VALUES ('security.m365_sso', '{"enabled": false, "tenant_id": "", "issuer_template": "https://login.microsoftonline.com/{tenant}/v2.0", "oidc_enabled": false, "saml_enabled": false, "scim_enabled": false, "jit_provision": false, "allowed_domains": []}'::jsonb,
+      'Microsoft 365 / Entra ID preset for SSO (OIDC/SAML) and SCIM provisioning. Off by default.', now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`).catch(() => undefined);
   await app.close();
   await db.end();
 });
