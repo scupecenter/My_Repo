@@ -513,7 +513,6 @@ function JiraActivity({ ar }: { ar: boolean }) {
   );
 }
 
-function TeamsActivity({ ar }: { ar: boolean }) {
 type ChannelMessage = { id: string; direction: string; event_type: string; title: string; status: string; created_at: string };
 type ChannelTestResult = { ok: boolean; checks: { name: string; ok: boolean; detail: string }[] };
 type ChannelActivityProps = {
