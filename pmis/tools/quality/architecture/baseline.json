@@ -289,7 +289,7 @@
     "pmis/apps/api/src/pmo-baseline/pmo-baseline.service.ts",
     "pmis/apps/api/src/pmo-demand/pmo-demand.service.ts",
     "pmis/apps/api/src/pmo-features/pmo-features.service.ts",
-    "pmis/apps/api/src/pmo-features/pmo14.service.ts",
+    "pmis/apps/api/src/pmo14/pmo14-readiness.service.ts",
     "pmis/apps/api/src/pmo-foundation/pmo-foundation.service.ts",
     "pmis/apps/api/src/pmo-integration/pmo-integration.service.ts",
     "pmis/apps/api/src/pmo-path/plc-creation22/creation22.service.ts",
@@ -304,7 +304,7 @@
     "pmis/apps/api/src/pmo-wbs/pmo-wbs.service.ts",
     "pmis/apps/api/src/pmo-wbs21/wbs21.service.ts",
     "pmis/apps/api/src/pmo/pmo-stage-gates.service.ts",
-    "pmis/apps/api/src/pmo14/pmo14.service.ts"
+    "pmis/apps/api/src/pmo14/pmo14-benefits.service.ts"
   ],
   "moduleCycleCeilings": {
     "maxSccCount": 2,

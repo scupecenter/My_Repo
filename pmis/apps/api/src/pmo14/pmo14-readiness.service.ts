@@ -3,7 +3,7 @@ import { AccessService } from '../access/access.service';
 import { Design48SurfaceService } from '../ai-design48/surface.service';
 import { ProblemException } from '../common/problem';
 import { DbService } from '../db/db.service';
-import { PMO14_OPS, runPmo14 } from './pmo14.dispatch';
+import { PMO14_READINESS_OPS, runPmo14Readiness } from './pmo14-readiness.dispatch';
 
 const PMO14_ITEMS = ['APPROVED-04','APPROVED-08','APPROVED-16','APPROVED-18','APPROVED-25','APPROVED-33','APPROVED-34','APPROVED-35','AI-06.01','AI-06.04','AI-06.05','AI-08.01','PLC-072','PLC-073'] as const;
 const PMO14_SETTINGS_KEY = 'ai48.pmo14-readiness';
@@ -21,12 +21,12 @@ const PMO14_OUT_OF_SCOPE = ['no On-Air with missing readiness evidence','AI extr
  * or makes AI output official on its own.
  */
 @Injectable()
-export class Pmo14Service extends Design48SurfaceService {
+export class Pmo14ReadinessService extends Design48SurfaceService {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
       group: 'pmo14-readiness', route: 'ai/design48/pmo14', items: PMO14_ITEMS,
       settingsKey: PMO14_SETTINGS_KEY, defaults: PMO14_DEFAULTS,
-      operations: PMO14_OPS, outOfScope: PMO14_OUT_OF_SCOPE, run: runPmo14,
+      operations: PMO14_READINESS_OPS, outOfScope: PMO14_OUT_OF_SCOPE, run: runPmo14Readiness,
       settingsGuard: (ctx, action) => {
         if (!ctx.scope.is_admin && !ctx.grants.includes('admin.settings.administer')) {
           throw new ProblemException(403, 'action_forbidden', { detail: `You need administer on admin.settings to ${action} pmo14-readiness settings.` });
