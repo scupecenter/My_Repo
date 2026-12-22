@@ -1,8 +1,8 @@
 -- PMO unification wave 5a: committees and decisions have ONE actual reference,
--- the steering_* entity of 12340. The eight scattered tables
+-- the steering_* entity of 12340. The nine scattered tables
 -- (plc22_steering_committees/members/meetings/attendance/votes and
--- plc22_initiation_decisions from 12083, plc_decisions from 12078,
--- pmo_decision_register from 11620) stay in place with their data and doors
+-- plc22_initiation_decisions from 12083, plc_decisions/plc_decision_votes
+-- from 12078, pmo_decision_register from 11620) stay in place with their data and doors
 -- untouched -- nothing is dropped and no function is lost -- but every row in
 -- them is linked to, and mirrored into, steering_*; and every native
 -- steering_* proposal/decision/vote is routed back into the legacy registers,
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS public.steering_origin_links (
   source_table text NOT NULL CHECK (source_table IN (
     'plc22_steering_committees','plc22_steering_members','plc22_steering_meetings',
     'plc22_steering_attendance','plc22_steering_votes','plc22_initiation_decisions',
-    'plc_decisions','pmo_decision_register','steering_submissions','steering_decisions','steering_votes')),
+    'plc_decisions','plc_decision_votes','pmo_decision_register','steering_submissions','steering_decisions','steering_votes')),
   source_id text NOT NULL,
   target_kind text NOT NULL CHECK (target_kind IN ('committee','member','submission','vote','decision','acknowledgement')),
   target_id uuid NOT NULL,
@@ -35,6 +35,16 @@ CREATE TABLE IF NOT EXISTS public.steering_origin_links (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (source_table, source_id, target_kind)
 );
+DO $$ BEGIN
+  ALTER TABLE public.steering_origin_links
+    DROP CONSTRAINT IF EXISTS steering_origin_links_source_table_check;
+  ALTER TABLE public.steering_origin_links
+    ADD CONSTRAINT steering_origin_links_source_table_check CHECK (source_table IN (
+      'plc22_steering_committees','plc22_steering_members','plc22_steering_meetings',
+      'plc22_steering_attendance','plc22_steering_votes','plc22_initiation_decisions',
+      'plc_decisions','plc_decision_votes','pmo_decision_register','steering_submissions',
+      'steering_decisions','steering_votes'));
+END $$;
 CREATE INDEX IF NOT EXISTS steering_origin_links_target
   ON public.steering_origin_links (target_kind, target_id);
 
@@ -50,6 +60,8 @@ ALTER TABLE public.plc_decisions             ADD COLUMN IF NOT EXISTS steering_s
 ALTER TABLE public.plc_decisions             ADD COLUMN IF NOT EXISTS steering_decision_id uuid;
 ALTER TABLE public.pmo_decision_register     ADD COLUMN IF NOT EXISTS steering_decision_id uuid;
 ALTER TABLE public.pmo_decision_register     ADD COLUMN IF NOT EXISTS steering_submission_id uuid;
+ALTER TABLE public.plc_decision_votes        ADD COLUMN IF NOT EXISTS steering_vote_id uuid;
+ALTER TABLE public.plc_decision_votes        ADD COLUMN IF NOT EXISTS steering_submission_id uuid;
 
 ALTER TABLE public.steering_committees  ADD COLUMN IF NOT EXISTS origin_source text;
 ALTER TABLE public.steering_committees  ADD COLUMN IF NOT EXISTS origin_ref text;
@@ -87,8 +99,8 @@ END $$;
 -- ---------------------------------------------------------------------------
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('steering.unification',
-  '{"enabled":true,"mirror_legacy_to_steering":true,"mirror_steering_to_legacy":true,"default_committee_code":"unified-steering","default_committee_name_en":"Unified Steering Committee","default_committee_name_ar":"اللجنة التوجيهية الموحدة","route_proposals_to_plc_decisions":true,"route_decisions_to_pmo_register":true,"route_decisions_to_initiation":true,"route_votes_to_plc22":true,"version":0}'::jsonb,
-  'Committee/decision unification (migration 12612, wave 5a): steering_* is the one actual reference; the eight legacy committee/decision tables mirror into it and native steering proposals/decisions/votes route back, both directions, no data or function lost.',
+  '{"enabled":true,"mirror_legacy_to_steering":true,"mirror_steering_to_legacy":true,"default_committee_code":"unified-steering","default_committee_name_en":"Unified Steering Committee","default_committee_name_ar":"اللجنة التوجيهية الموحدة","route_proposals_to_plc_decisions":true,"route_decisions_to_pmo_register":true,"route_decisions_to_initiation":true,"route_votes_to_plc22":true,"route_votes_to_plc_decisions":true,"version":0}'::jsonb,
+  'Committee/decision unification (migration 12612, wave 5a): steering_* is the one actual reference; the nine legacy committee/decision tables mirror into it and native steering proposals/decisions/votes route back, both directions, no data or function lost.',
   now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -100,7 +112,8 @@ CREATE OR REPLACE FUNCTION public.steering_unification_cfg() RETURNS jsonb
       'default_committee_name_en', 'Unified Steering Committee',
       'default_committee_name_ar', 'اللجنة التوجيهية الموحدة',
       'route_proposals_to_plc_decisions', true, 'route_decisions_to_pmo_register', true,
-      'route_decisions_to_initiation', true, 'route_votes_to_plc22', true, 'version', 0)
+      'route_decisions_to_initiation', true, 'route_votes_to_plc22', true,
+      'route_votes_to_plc_decisions', true, 'version', 0)
     || coalesce((SELECT value FROM public.settings WHERE key = 'steering.unification'), '{}'::jsonb)
 $$;
 
@@ -396,6 +409,37 @@ BEGIN
   RETURN sid;
 END $$;
 
+-- Votes cast on a plc_decisions proposal are committee votes on the same
+-- steering submission; a voter that is not a registered user stays unlinked
+-- (visible in steering_unification_status), never invented.
+CREATE OR REPLACE FUNCTION public.steering_mirror_plc_decision_vote(p_id uuid) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+-- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+
+DECLARE r public.plc_decision_votes%ROWTYPE; sid uuid; vid uuid; voter uuid;
+BEGIN
+  SELECT * INTO r FROM public.plc_decision_votes WHERE id = p_id;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF r.steering_vote_id IS NOT NULL THEN RETURN r.steering_vote_id; END IF;
+  PERFORM public.steering_mirror_plc_decision(r.decision_id);
+  SELECT steering_submission_id INTO sid FROM public.plc_decisions WHERE id = r.decision_id;
+  IF sid IS NULL THEN RETURN NULL; END IF;
+  IF r.voter_id ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
+    SELECT id INTO voter FROM public.users WHERE id = r.voter_id::uuid;
+  END IF;
+  IF voter IS NULL THEN RETURN NULL; END IF;
+  INSERT INTO public.steering_votes (submission_id, seat_user_id, voter_id, via, choice, coi_declared)
+  VALUES (sid, voter, voter,
+          CASE WHEN r.delegated_from IS NOT NULL THEN 'delegate' ELSE 'self' END,
+          r.vote, r.conflict_declared)
+  ON CONFLICT (submission_id, seat_user_id) DO UPDATE SET choice = EXCLUDED.choice
+  RETURNING id INTO vid;
+  UPDATE public.plc_decision_votes SET steering_vote_id = vid, steering_submission_id = sid
+   WHERE id = r.id AND steering_vote_id IS NULL;
+  PERFORM public.steering_unification_link('plc_decision_votes', r.id::text, 'vote', vid, 'legacy_to_steering');
+  RETURN vid;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.steering_mirror_pmo_register(p_id uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
 -- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
@@ -517,13 +561,33 @@ CREATE OR REPLACE FUNCTION public.steering_route_vote_to_legacy(p_id uuid) RETUR
 -- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE v public.steering_votes%ROWTYPE; s public.steering_submissions%ROWTYPE;
-        cfg jsonb := public.steering_unification_cfg(); lid uuid;
+        cfg jsonb := public.steering_unification_cfg(); lid uuid; pdid uuid;
 BEGIN
   SELECT * INTO v FROM public.steering_votes WHERE id = p_id;
   IF NOT FOUND THEN RETURN NULL; END IF;
-  IF NOT (cfg ->> 'route_votes_to_plc22')::boolean THEN RETURN NULL; END IF;
   SELECT * INTO s FROM public.steering_submissions WHERE id = v.submission_id;
-  IF s.origin_source IS NOT NULL THEN RETURN NULL; END IF;
+  -- The plc_decisions proposal for this submission carries the same vote in
+  -- plc_decision_votes, whichever side the vote was cast on.
+  IF (cfg ->> 'route_votes_to_plc_decisions')::boolean THEN
+    SELECT id INTO pdid FROM public.plc_decisions WHERE steering_submission_id = s.id;
+    IF pdid IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM public.plc_decision_votes WHERE steering_vote_id = v.id) THEN
+      INSERT INTO public.plc_decision_votes
+        (decision_id, voter_id, role, vote, recorded_by, steering_vote_id, steering_submission_id)
+      VALUES (pdid, v.seat_user_id::text, 'member',
+              CASE v.choice WHEN 'recuse' THEN 'abstain' WHEN 'advice' THEN 'abstain' ELSE v.choice END,
+              v.voter_id, v.id, s.id)
+      ON CONFLICT (decision_id, voter_id) DO UPDATE SET
+        vote = EXCLUDED.vote, steering_vote_id = EXCLUDED.steering_vote_id,
+        steering_submission_id = EXCLUDED.steering_submission_id
+      RETURNING id INTO lid;
+      IF lid IS NOT NULL THEN
+        PERFORM public.steering_unification_link('steering_votes', v.id::text, 'vote', lid, 'steering_to_legacy');
+      END IF;
+    END IF;
+  END IF;
+  IF NOT (cfg ->> 'route_votes_to_plc22')::boolean THEN RETURN lid; END IF;
+  IF s.origin_source IS NOT NULL THEN RETURN lid; END IF;
   SELECT id INTO lid FROM public.plc22_steering_votes WHERE steering_vote_id = v.id;
   IF lid IS NULL THEN
     INSERT INTO public.plc22_steering_votes
@@ -567,6 +631,8 @@ BEGIN
       THEN PERFORM public.steering_mirror_plc_decision(NEW.id); END IF;
     WHEN 'pmo_decision_register' THEN
       IF NEW.steering_decision_id IS NULL THEN PERFORM public.steering_mirror_pmo_register(NEW.id); END IF;
+    WHEN 'plc_decision_votes' THEN
+      IF NEW.steering_vote_id IS NULL THEN PERFORM public.steering_mirror_plc_decision_vote(NEW.id); END IF;
   END CASE;
   RETURN NEW;
 END $$;
@@ -589,7 +655,7 @@ END $$;
 DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['plc22_steering_committees','plc22_steering_members','plc22_steering_meetings',
     'plc22_steering_attendance','plc22_steering_votes','plc22_initiation_decisions',
-    'plc_decisions','pmo_decision_register'] LOOP
+    'plc_decisions','pmo_decision_register','plc_decision_votes'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS steering_unification_mirror ON public.%I', t);
     EXECUTE format('CREATE TRIGGER steering_unification_mirror AFTER INSERT OR UPDATE ON public.%I '
                    'FOR EACH ROW EXECUTE FUNCTION public.steering_unification_legacy_trigger()', t);
@@ -633,7 +699,10 @@ CREATE OR REPLACE FUNCTION public.steering_unification_status() RETURNS jsonb
         'linked', (SELECT count(*) FROM public.plc_decisions WHERE steering_submission_id IS NOT NULL)),
       'pmo_decision_register', jsonb_build_object(
         'total', (SELECT count(*) FROM public.pmo_decision_register),
-        'linked', (SELECT count(*) FROM public.pmo_decision_register WHERE steering_decision_id IS NOT NULL))))
+        'linked', (SELECT count(*) FROM public.pmo_decision_register WHERE steering_decision_id IS NOT NULL)),
+      'plc_decision_votes', jsonb_build_object(
+        'total', (SELECT count(*) FROM public.plc_decision_votes),
+        'linked', (SELECT count(*) FROM public.plc_decision_votes WHERE steering_vote_id IS NOT NULL))))
 $$;
 
 CREATE OR REPLACE FUNCTION public.steering_unification_backfill(p_reason text) RETURNS jsonb
@@ -657,6 +726,8 @@ BEGIN
   FOR r IN SELECT id FROM public.plc_decisions LOOP PERFORM public.steering_mirror_plc_decision(r.id); END LOOP;
   FOR r IN SELECT id FROM public.pmo_decision_register WHERE steering_decision_id IS NULL LOOP
     PERFORM public.steering_mirror_pmo_register(r.id); END LOOP;
+  FOR r IN SELECT id FROM public.plc_decision_votes WHERE steering_vote_id IS NULL LOOP
+    PERFORM public.steering_mirror_plc_decision_vote(r.id); END LOOP;
   PERFORM public.log_audit_write('steering_unification_backfill','setting','steering.unification',
     '{}'::jsonb, public.steering_unification_status(), btrim(p_reason));
   RETURN public.steering_unification_status();
@@ -680,59 +751,149 @@ BEGIN
   RETURN public.steering_unification_status();
 END $$;
 
--- One door for a proposal: lands on steering_* (the reference) and routes to
--- plc_decisions by trigger; returns both ids so callers never guess.
+-- One door for a proposal: lands on steering_* (the reference) at the first
+-- step of the one state machine (project -> PMO review -> sponsor/committee
+-- -> decision descending back with an acknowledgement deadline), routes to
+-- plc_decisions by trigger, and writes the single steering_events/audit
+-- trace; returns both ids so callers never guess. It never jumps the chain.
 CREATE OR REPLACE FUNCTION public.steering_route_proposal(p_body jsonb, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
-DECLARE a uuid := public.app_actor(); cid uuid; sid uuid; lid uuid;
+DECLARE a uuid := public.app_actor(); cid uuid; sid uuid; lid uuid; e jsonb;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_reason(p_reason);
   cid := coalesce(nullif(p_body ->> 'committee_id', '')::uuid,
                   public.steering_unification_default_committee());
+  IF NOT EXISTS (SELECT 1 FROM public.steering_committees WHERE id = cid AND enabled) THEN
+    RAISE EXCEPTION 'no such enabled committee' USING ERRCODE = 'no_data_found';
+  END IF;
   INSERT INTO public.steering_submissions
     (committee_id, project_code, project_id, kind, title, summary, presenter_id, sponsor_id,
-     amount, currency, stage)
+     amount, currency, stage, raised_by_level, due_at,
+     deviation_summary, risks_summary, options_summary, recommendation)
   VALUES (cid, nullif(p_body ->> 'project_code', ''), nullif(p_body ->> 'project_id', '')::uuid,
           public.steering_unification_kind(p_body ->> 'kind'),
           left(coalesce(nullif(btrim(p_body ->> 'title'), ''), 'Proposal'), 300),
           left(coalesce(p_body ->> 'summary', ''), 8000), a,
           nullif(p_body ->> 'sponsor_id', '')::uuid,
-          nullif(p_body ->> 'amount', '')::numeric, nullif(p_body ->> 'currency', ''), 'committee')
+          nullif(p_body ->> 'amount', '')::numeric, nullif(p_body ->> 'currency', ''),
+          'pmo_review',
+          CASE WHEN EXISTS (SELECT 1 FROM public.steering_committee_members
+                             WHERE committee_id = cid AND user_id = a AND role = 'pmo_secretary'
+                               AND status = 'active') THEN 'pmo' ELSE 'presenter' END,
+          now() + make_interval(days => 14),
+          left(coalesce(p_body ->> 'deviation_summary', ''), 8000),
+          left(coalesce(p_body ->> 'risks_summary', ''), 8000),
+          left(coalesce(p_body ->> 'options_summary', ''), 8000),
+          left(coalesce(p_body ->> 'recommendation', ''), 8000))
   RETURNING id INTO sid;
+  FOR e IN SELECT * FROM jsonb_array_elements(coalesce(p_body -> 'evidence', '[]'::jsonb)) LOOP
+    INSERT INTO public.steering_evidence
+      (submission_id, kind, ref, ref_kind, version_label, sha256, sha_computed, title, added_by)
+    VALUES (sid,
+      CASE e ->> 'kind' WHEN 'gate_pmbok' THEN 'gate' WHEN 'gate_prince2' THEN 'gate'
+                        WHEN 'business_case' THEN 'business_case' WHEN 'charter' THEN 'charter'
+                        WHEN 'plan' THEN 'plan' WHEN 'report' THEN 'report' WHEN 'risk' THEN 'risk'
+                        WHEN 'change' THEN 'change' WHEN 'document' THEN 'document' ELSE 'other' END,
+      left(coalesce(nullif(btrim(e ->> 'ref'), ''), 'proposal'), 500),
+      coalesce(nullif(e ->> 'ref_kind', ''), 'legacy'),
+      left(coalesce(nullif(btrim(e ->> 'version_label'), ''), '1'), 80),
+      CASE WHEN nullif(e ->> 'content_text', '') IS NOT NULL
+           THEN public.steering_unification_sha(e ->> 'content_text')
+           ELSE lower(e ->> 'sha256') END,
+      nullif(e ->> 'content_text', '') IS NOT NULL,
+      left(coalesce(e ->> 'title', ''), 300), a);
+  END LOOP;
   SELECT id INTO lid FROM public.plc_decisions WHERE steering_submission_id = sid;
   PERFORM public.steering_event(sid, cid, a, 'proposal_routed',
-    jsonb_build_object('plc_decision_id', lid, 'kind', p_body ->> 'kind'));
-  RETURN jsonb_build_object('submission_id', sid, 'committee_id', cid, 'plc_decision_id', lid);
+    jsonb_build_object('plc_decision_id', lid, 'kind', p_body ->> 'kind',
+                       'stage', 'pmo_review', 'chain', 'project>pmo>committee'));
+  PERFORM public.log_audit_write('steering_route_proposal','steering_submission',sid::text,
+    '{}'::jsonb, jsonb_build_object('committee_id', cid, 'plc_decision_id', lid,
+      'stage', 'pmo_review', 'kind', p_body ->> 'kind'), btrim(p_reason));
+  RETURN jsonb_build_object('submission_id', sid, 'committee_id', cid, 'plc_decision_id', lid,
+    'stage', 'pmo_review', 'next_level', 'pmo');
 END $$;
 
--- One door for a decision on a routed/native proposal: lands on steering_*
--- and routes to pmo_decision_register, plc_decisions and the initiation
--- register by trigger; returns every id.
+-- One door for a decision on a routed/native proposal: only the active
+-- chair/vice-chair at committee stage (or the PMO secretary within PMO
+-- delegation, or settings admin) may record it -- never any viewer, never
+-- before the chain reaches the deciding level, never self-approved. The
+-- decision lands on steering_*, routes to pmo_decision_register,
+-- plc_decisions and the initiation register by trigger, then descends back
+-- to the presenter with an acknowledgement deadline on the same single
+-- steering_events/audit trace; returns every id.
 CREATE OR REPLACE FUNCTION public.steering_route_decision(p_body jsonb, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
 DECLARE a uuid := public.app_actor(); sid uuid := nullif(p_body ->> 'submission_id', '')::uuid;
         did uuid; v_outcome text := public.steering_unification_outcome(p_body ->> 'outcome');
+        s public.steering_submissions%ROWTYPE; v_role text; v_stage text; ack_dl timestamptz;
+        v_pmo uuid; v_plc uuid; v_init uuid;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_reason(p_reason);
-  IF sid IS NULL OR NOT EXISTS (SELECT 1 FROM public.steering_submissions WHERE id = sid) THEN
+  SELECT * INTO s FROM public.steering_submissions WHERE id = sid FOR UPDATE;
+  IF sid IS NULL OR NOT FOUND THEN
     RAISE EXCEPTION 'no such submission' USING ERRCODE = 'no_data_found';
   END IF;
+  IF s.stage NOT IN ('committee','within_delegation') THEN
+    RAISE EXCEPTION 'decision only at committee stage or within PMO delegation (stage %)', s.stage
+      USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  SELECT role INTO v_role FROM public.steering_committee_members
+   WHERE committee_id = s.committee_id AND user_id = a AND status = 'active'
+     AND term_start <= current_date AND (term_end IS NULL OR term_end >= current_date)
+     AND role IN ('chair','vice_chair','pmo_secretary')
+   ORDER BY CASE role WHEN 'chair' THEN 0 WHEN 'vice_chair' THEN 1 ELSE 2 END LIMIT 1;
+  IF NOT public.app_can('settings','edit')
+     AND NOT (s.stage = 'committee' AND v_role IN ('chair','vice_chair'))
+     AND NOT (s.stage = 'within_delegation' AND v_role = 'pmo_secretary') THEN
+    RAISE EXCEPTION 'only the active chair (or PMO within delegation) records the decision'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF a = s.presenter_id AND v_outcome IN ('approved','approved_with_conditions')
+     AND NOT public.app_can('settings','edit') THEN
+    RAISE EXCEPTION 'self_approval_forbidden' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  ack_dl := now() + make_interval(days => 3);
+  UPDATE public.steering_decisions SET status = 'superseded'
+   WHERE submission_id = sid AND status IN ('active','suspended');
   INSERT INTO public.steering_decisions
-    (submission_id, outcome, rationale, evidence_pack_sha256, decision_sha256, signed_by, signed_at)
+    (submission_id, outcome, rationale, evidence_pack_sha256, decision_sha256, signed_by, signed_at,
+     binding, returned_to_id, ack_deadline, decided_by_role, votes_snapshot)
   VALUES (sid, v_outcome,
           left(rpad(btrim(coalesce(p_body ->> 'rationale', '')), 3, '.'), 8000),
           public.steering_unification_sha(coalesce(p_body ->> 'evidence', sid::text)),
           public.steering_unification_sha(sid::text || '|' || v_outcome || '|' || coalesce(p_body ->> 'rationale', '')),
-          a, now())
+          a, now(), v_outcome IN ('approved','approved_with_conditions','rejected'),
+          s.presenter_id, ack_dl, coalesce(v_role, 'admin'),
+          coalesce((SELECT jsonb_agg(jsonb_build_object('seat', seat_user_id, 'voter', voter_id,
+                      'via', via, 'choice', choice) ORDER BY seat_user_id::text)
+                      FROM public.steering_votes WHERE submission_id = sid), '[]'::jsonb))
   RETURNING id INTO did;
-  UPDATE public.steering_submissions SET stage = 'decided', updated_at = now() WHERE id = sid;
+  v_stage := CASE v_outcome WHEN 'deferred' THEN 'committee'
+                            WHEN 'returned' THEN 'returned' ELSE 'decided' END;
+  UPDATE public.steering_submissions
+     SET stage = v_stage, ack_deadline = ack_dl, ack_escalated_at = NULL,
+         version = version + 1, updated_at = now() WHERE id = sid;
+  SELECT id INTO v_pmo FROM public.pmo_decision_register WHERE steering_decision_id = did;
+  SELECT id INTO v_plc FROM public.plc_decisions WHERE steering_decision_id = did;
+  SELECT id INTO v_init FROM public.plc22_initiation_decisions WHERE steering_decision_id = did;
+  PERFORM public.steering_event(sid, s.committee_id, a, 'decision_routed',
+    jsonb_build_object('decision_id', did, 'outcome', v_outcome, 'from_stage', s.stage,
+      'to_stage', v_stage, 'returned_to_id', s.presenter_id, 'ack_deadline', ack_dl,
+      'pmo_register_id', v_pmo, 'plc_decision_id', v_plc, 'initiation_decision_id', v_init,
+      'chain', 'committee>pmo>project'));
+  PERFORM public.log_audit_write('steering_route_decision','steering_decision',did::text,
+    jsonb_build_object('stage', s.stage),
+    jsonb_build_object('outcome', v_outcome, 'stage', v_stage, 'returned_to_id', s.presenter_id,
+      'ack_deadline', ack_dl, 'pmo_register_id', v_pmo, 'plc_decision_id', v_plc,
+      'initiation_decision_id', v_init), btrim(p_reason));
   RETURN jsonb_build_object('decision_id', did, 'decision_ref', 'SC-' || did::text,
-    'submission_id', sid,
-    'pmo_register_id', (SELECT id FROM public.pmo_decision_register WHERE steering_decision_id = did),
-    'plc_decision_id', (SELECT id FROM public.plc_decisions WHERE steering_decision_id = did),
-    'initiation_decision_id', (SELECT id FROM public.plc22_initiation_decisions WHERE steering_decision_id = did));
+    'submission_id', sid, 'stage', v_stage, 'returned_to_id', s.presenter_id,
+    'ack_deadline', ack_dl,
+    'pmo_register_id', v_pmo, 'plc_decision_id', v_plc,
+    'initiation_decision_id', v_init);
 END $$;
 
 -- Backfill existing rows now (empty on a fresh database; real data links in
@@ -751,6 +912,8 @@ DO $$ DECLARE r record; BEGIN
   FOR r IN SELECT id FROM public.plc_decisions LOOP PERFORM public.steering_mirror_plc_decision(r.id); END LOOP;
   FOR r IN SELECT id FROM public.pmo_decision_register WHERE steering_decision_id IS NULL LOOP
     PERFORM public.steering_mirror_pmo_register(r.id); END LOOP;
+  FOR r IN SELECT id FROM public.plc_decision_votes WHERE steering_vote_id IS NULL LOOP
+    PERFORM public.steering_mirror_plc_decision_vote(r.id); END LOOP;
 END $$;
 
 DO $$ DECLARE f text; BEGIN
@@ -762,6 +925,7 @@ DO $$ DECLARE f text; BEGIN
     'steering_mirror_plc22_attendance(uuid,uuid)','steering_unification_subject_submission(uuid,text,text,uuid)',
     'steering_mirror_plc22_vote(uuid)','steering_mirror_initiation_decision(uuid)',
     'steering_mirror_plc_decision(uuid)','steering_mirror_pmo_register(uuid)',
+    'steering_mirror_plc_decision_vote(uuid)',
     'steering_route_submission_to_legacy(uuid)','steering_route_decision_to_legacy(uuid)',
     'steering_route_vote_to_legacy(uuid)','steering_unification_legacy_trigger()',
     'steering_unification_steering_trigger()','steering_unification_status()',
@@ -792,7 +956,7 @@ DO $$ BEGIN
   IF to_regclass('public.audit_log') IS NOT NULL THEN
     INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
     VALUES ('steering_unification_applied', 'setting', 'steering.unification',
-            jsonb_build_object('migration', 12612, 'sources', 8),
-            'Migration 12612 (wave 5a): committees and decisions unified behind steering_* as the one actual reference; eight legacy tables linked and mirrored both directions, no data or function lost.');
+            jsonb_build_object('migration', 12612, 'sources', 9),
+            'Migration 12612 (wave 5a): committees and decisions unified behind steering_* as the one actual reference; nine legacy tables linked and mirrored both directions, no data or function lost.');
   END IF;
 END $$;

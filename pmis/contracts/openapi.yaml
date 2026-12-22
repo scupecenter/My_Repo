@@ -65936,7 +65936,7 @@ paths:
       tags: [pmo]
       operationId: getSteeringCommitteeUnification
       summary: Committee and decision unification status
-      description: '0.15.12612 (wave 5a). steering_* is the one actual reference; the answer carries the steering.unification settings, the link-ledger count and linked/total rows for each of the eight legacy committee/decision tables.'
+      description: '0.15.12612 (wave 5a). steering_* is the one actual reference; the answer carries the steering.unification settings, the link-ledger count and linked/total rows for each of the nine legacy committee/decision tables.'
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}

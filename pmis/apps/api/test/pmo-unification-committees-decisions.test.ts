@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { beginAs, makeAdmin, makeUser, startApp, superDb } from './helpers';
 
 /** Migration 12612 (wave 5a): committees and decisions unified behind steering_*
- * as the one actual reference. The eight scattered tables keep their rows and
+ * as the one actual reference. The nine scattered tables keep their rows and
  * doors, link to steering_*, and mirror both directions with no data lost. */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -21,7 +21,7 @@ afterAll(async () => {
 const one = async (sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows[0];
 
 describe('PMO unification committees and decisions (12612)', () => {
-  it('mirrors all eight legacy tables into steering_* and links every row', async () => {
+  it('mirrors all nine legacy tables into steering_* and links every row', async () => {
     const TAG = randomBytes(3).toString('hex').toUpperCase();
     const chair = (await makeUser(db)).id;
     const member = (await makeUser(db)).id;
@@ -115,10 +115,23 @@ describe('PMO unification committees and decisions (12612)', () => {
     expect((await one(`SELECT outcome FROM steering_decisions WHERE id = $1`,
       [registerLink.steering_decision_id])).outcome).toBe('approved_with_conditions');
 
+    // Votes on the plc_decisions proposal meet on the same steering submission.
+    const plcVote = (await one(
+      `INSERT INTO plc_decision_votes (decision_id, voter_id, role, vote, recorded_by)
+       VALUES ($1, $2, 'member', 'approve', $3) RETURNING id, steering_vote_id`,
+      [plc, member, chair]));
+    const plcVoteLink = await one(
+      `SELECT steering_vote_id, steering_submission_id FROM plc_decision_votes WHERE id = $1`,
+      [plcVote.id]);
+    expect(plcVoteLink.steering_vote_id).toBeTruthy();
+    expect(plcVoteLink.steering_submission_id).toBe(plcLink.steering_submission_id);
+    expect((await one(`SELECT choice FROM steering_votes WHERE id = $1`,
+      [plcVoteLink.steering_vote_id])).choice).toBe('approve');
+
     const status = (await one(`SELECT steering_unification_status() AS s`)).s;
     for (const table of ['plc22_steering_committees', 'plc22_steering_members', 'plc22_steering_meetings',
       'plc22_steering_attendance', 'plc22_steering_votes', 'plc22_initiation_decisions',
-      'plc_decisions', 'pmo_decision_register']) {
+      'plc_decisions', 'pmo_decision_register', 'plc_decision_votes']) {
       expect(status.sources[table].linked).toBeGreaterThan(0);
     }
     expect(status.settings.enabled).toBe(true);
@@ -205,4 +218,76 @@ describe('PMO unification committees and decisions (12612)', () => {
         [JSON.stringify(prev)]);
     }
   });
+  it('unified doors walk project -> PMO -> committee and descend the decision on one trace', async () => {
+    const TAG = randomBytes(3).toString('hex').toLowerCase();
+    const presenter = (await makeUser(db)).id;
+    const chair = (await makeUser(db)).id;
+    const pmo = (await makeUser(db)).id;
+    const committee = (await one(
+      `INSERT INTO steering_committees (code, name_en) VALUES ($1, $2) RETURNING id`,
+      [`w5a-${TAG}`, `Wave5a chain ${TAG}`])).id;
+    await db.query(
+      `INSERT INTO steering_committee_members (committee_id, user_id, role) VALUES
+       ($1, $2, 'chair'), ($1, $3, 'pmo_secretary')`, [committee, chair, pmo]);
+
+    await beginAs(db, presenter);
+    const proposal = (await one(
+      `SELECT steering_route_proposal($1::jsonb, 'wave 5a chain proposal') AS j`,
+      [JSON.stringify({
+        committee_id: committee, kind: 'plan', title: `Chain plan ${TAG}`,
+        deviation_summary: 'Deviation stated', risks_summary: 'Risks stated',
+        options_summary: 'Options stated', recommendation: 'Approve the plan',
+        evidence: [{ kind: 'plan', ref: `plan-${TAG}`, content_text: `evidence ${TAG}` }],
+      })])).j;
+    // The door enters at PMO review; it never jumps straight to committee.
+    expect(proposal.stage).toBe('pmo_review');
+    expect(proposal.plc_decision_id).toBeTruthy();
+    const sid = proposal.submission_id as string;
+
+    // No decision before the chain reaches the committee, even for the chair.
+    await beginAs(db, chair);
+    await expect(db.query(
+      `SELECT steering_route_decision($1::jsonb, 'wave 5a early decision')`,
+      [JSON.stringify({ submission_id: sid, outcome: 'approved', rationale: 'Too early' })]))
+      .rejects.toThrow(/decision only at committee/);
+
+    // PMO review passes the complete file up to the committee.
+    await beginAs(db, pmo);
+    await one(`SELECT steering_review($1, $2::jsonb, 'wave 5a pmo pass') AS j`,
+      [sid, JSON.stringify({ outcome: 'pass' })]);
+    expect((await one(`SELECT stage FROM steering_submissions WHERE id = $1`, [sid])).stage)
+      .toBe('committee');
+
+    // A vote cast on steering_* is the same vote in plc_decision_votes.
+    const vote = (await one(
+      `INSERT INTO steering_votes (submission_id, seat_user_id, voter_id, choice)
+       VALUES ($1, $2, $2, 'approve') RETURNING id`, [sid, chair])).id;
+    expect((await one(
+      `SELECT vote FROM plc_decision_votes WHERE steering_vote_id = $1`, [vote])).vote)
+      .toBe('approve');
+
+    // The chair records the decision; it descends to the presenter with an
+    // acknowledgement deadline and closes the plc proposal with one trace.
+    await beginAs(db, chair);
+    const decision = (await one(
+      `SELECT steering_route_decision($1::jsonb, 'wave 5a committee decision') AS j`,
+      [JSON.stringify({ submission_id: sid, outcome: 'approved', rationale: 'Approved by the committee' })])).j;
+    expect(decision.stage).toBe('decided');
+    expect(decision.returned_to_id).toBe(presenter);
+    expect(decision.ack_deadline).toBeTruthy();
+    expect(decision.pmo_register_id).toBeTruthy();
+    expect((await one(
+      `SELECT status FROM plc_decisions WHERE id = $1`, [proposal.plc_decision_id])).status)
+      .toBe('approved');
+    const events = (await db.query(
+      `SELECT event FROM steering_events WHERE submission_id = $1 ORDER BY seq`, [sid])).rows
+      .map((r: { event: string }) => r.event);
+    expect(events).toContain('proposal_routed');
+    expect(events).toContain('decision_routed');
+    expect((await one(
+      `SELECT count(*)::int AS n FROM audit_log
+        WHERE entity_id IN ($1, $2) AND action IN ('steering_route_proposal','steering_route_decision')`,
+      [sid, decision.decision_id])).n).toBe(2);
+  });
+
 });

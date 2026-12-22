@@ -385,7 +385,7 @@ export class SteeringCommitteeService {
     const pid = parse(uuid, id);
     return this.door(Prisma.sql`SELECT steering_verify(${pid}::uuid) AS j`);
   }
-  /** Wave 5a unification: steering_* is the one reference; the eight legacy
+  /** Wave 5a unification: steering_* is the one reference; the nine legacy
    * committee/decision tables mirror into it and native proposals/decisions
    * route back. Status shows linked/total per source table. */
   async unificationStatus(auth: AuthContext) {
@@ -403,6 +403,7 @@ export class SteeringCommitteeService {
       route_decisions_to_pmo_register: z.boolean().optional(),
       route_decisions_to_initiation: z.boolean().optional(),
       route_votes_to_plc22: z.boolean().optional(),
+      route_votes_to_plc_decisions: z.boolean().optional(),
     }).strict(), raw);
     return this.door(Prisma.sql`SELECT steering_unification_settings_save(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
@@ -420,6 +421,18 @@ export class SteeringCommitteeService {
       title: z.string().trim().min(1).max(300), summary: z.string().trim().max(8000).default(""),
       sponsor_id: uuid.optional(), amount: z.number().nonnegative().optional(),
       currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+      deviation_summary: z.string().trim().max(8000).optional(),
+      risks_summary: z.string().trim().max(8000).optional(),
+      options_summary: z.string().trim().max(8000).optional(),
+      recommendation: z.string().trim().max(8000).optional(),
+      evidence: z.array(z.object({
+        kind: z.enum(EVIDENCE_KINDS), ref: z.string().trim().min(1).max(500),
+        ref_kind: z.string().trim().max(40).optional(),
+        version_label: z.string().trim().min(1).max(80).optional(),
+        sha256: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
+        content_text: z.string().max(20000).optional(),
+        title: z.string().trim().max(300).optional(),
+      }).strict()).max(20).optional(),
     }).strict(), raw);
     return this.door(Prisma.sql`SELECT steering_route_proposal(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
