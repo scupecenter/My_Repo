@@ -7,6 +7,11 @@
 -- them is linked to, and mirrored into, steering_*; and every native
 -- steering_* proposal/decision/vote is routed back into the legacy registers,
 -- so both directions always read the same committee, proposal and decision.
+-- Updates propagate both directions too (re-votes, status/outcome/title
+-- changes, superseding decisions): every sync write is value-distinct
+-- guarded, so the opposite trigger sees no difference and the chain stops;
+-- vote sync compares through the vocabulary mapping, so a routed
+-- recuse/advice is never overwritten by its coarser legacy abstain.
 -- steering_origin_links is the one link ledger; origin_source/origin_ref on
 -- steering_* plus the steering_*_id link columns on the legacy tables make
 -- every mirror idempotent and stop trigger loops (a mirrored row carries its
@@ -185,7 +190,12 @@ DECLARE r public.plc22_steering_committees%ROWTYPE; cid uuid;
 BEGIN
   SELECT * INTO r FROM public.plc22_steering_committees WHERE id = p_id;
   IF NOT FOUND THEN RETURN NULL; END IF;
-  IF r.steering_committee_id IS NOT NULL THEN RETURN r.steering_committee_id; END IF;
+  IF r.steering_committee_id IS NOT NULL THEN
+    cid := r.steering_committee_id;
+    UPDATE public.steering_committees
+       SET enabled = (r.status IN ('formed', 'active')), updated_at = now()
+     WHERE id = cid AND enabled IS DISTINCT FROM (r.status IN ('formed', 'active'));
+  ELSE
   INSERT INTO public.steering_committees (code, name_en, scope_kind, enabled, origin_source, origin_ref)
   VALUES ('plc22_' || replace(r.id::text, '-', ''),
           'Initiation steering committee ' || left(r.id::text, 8), 'project',
@@ -194,6 +204,7 @@ BEGIN
   RETURNING id INTO cid;
   UPDATE public.plc22_steering_committees SET steering_committee_id = cid WHERE id = r.id AND steering_committee_id IS NULL;
   PERFORM public.steering_unification_link('plc22_steering_committees', r.id::text, 'committee', cid, 'legacy_to_steering');
+  END IF;
   -- Chair and secretary named on the legacy committee become real members.
   IF r.chair_user_id IS NOT NULL THEN
     INSERT INTO public.steering_committee_members (committee_id, user_id, role, status)
@@ -203,8 +214,17 @@ BEGIN
   IF r.secretary_user_id IS NOT NULL THEN
     INSERT INTO public.steering_committee_members (committee_id, user_id, role, status)
     VALUES (cid, r.secretary_user_id, 'pmo_secretary', 'active')
-    ON CONFLICT (committee_id, user_id) DO NOTHING;
+    ON CONFLICT (committee_id, user_id) DO UPDATE SET role = 'pmo_secretary'
+      WHERE steering_committee_members.role NOT IN ('chair', 'vice_chair', 'pmo_secretary');
   END IF;
+  -- A chair/secretary replaced on the legacy committee stops holding the
+  -- steering seat role; the member row itself is never deleted.
+  UPDATE public.steering_committee_members SET role = 'member'
+   WHERE committee_id = cid AND role = 'chair'
+     AND (r.chair_user_id IS NULL OR user_id <> r.chair_user_id);
+  UPDATE public.steering_committee_members SET role = 'member'
+   WHERE committee_id = cid AND role = 'pmo_secretary'
+     AND (r.secretary_user_id IS NULL OR user_id <> r.secretary_user_id);
   RETURN cid;
 END $$;
 
@@ -229,8 +249,13 @@ BEGIN
           CASE WHEN r.conflict_declared THEN now() END)
   ON CONFLICT (committee_id, user_id) DO UPDATE SET
     role = CASE WHEN steering_committee_members.role IN ('chair','vice_chair') THEN steering_committee_members.role
-                WHEN EXCLUDED.role = 'observer' THEN steering_committee_members.role ELSE EXCLUDED.role END,
-    status = EXCLUDED.status, alternate_user_id = coalesce(EXCLUDED.alternate_user_id, steering_committee_members.alternate_user_id)
+                WHEN EXCLUDED.role = 'observer' THEN steering_committee_members.role
+                WHEN EXCLUDED.role = 'member'
+                     AND steering_committee_members.role IN ('pmo_secretary','presenter')
+                  THEN steering_committee_members.role ELSE EXCLUDED.role END,
+    status = EXCLUDED.status, alternate_user_id = coalesce(EXCLUDED.alternate_user_id, steering_committee_members.alternate_user_id),
+    term_start = EXCLUDED.term_start, term_end = EXCLUDED.term_end,
+    coi_declared_at = coalesce(EXCLUDED.coi_declared_at, steering_committee_members.coi_declared_at)
   RETURNING id INTO mid;
   UPDATE public.plc22_steering_members SET steering_committee_id = cid
    WHERE committee_id = r.committee_id AND user_id = r.user_id AND interest = r.interest
@@ -248,7 +273,18 @@ DECLARE r public.plc22_steering_meetings%ROWTYPE; cid uuid; sid uuid;
 BEGIN
   SELECT * INTO r FROM public.plc22_steering_meetings WHERE id = p_id;
   IF NOT FOUND THEN RETURN NULL; END IF;
-  IF r.steering_submission_id IS NOT NULL THEN RETURN r.steering_submission_id; END IF;
+  IF r.steering_submission_id IS NOT NULL THEN
+    UPDATE public.steering_submissions
+       SET title = left(r.title, 300), summary = coalesce(r.minutes, ''), due_at = r.scheduled_at,
+           stage = CASE WHEN stage = 'decided' THEN stage
+                        WHEN r.status = 'cancelled' THEN 'withdrawn' ELSE 'committee' END,
+           updated_at = now()
+     WHERE id = r.steering_submission_id
+       AND (title, summary, due_at) IS DISTINCT FROM (left(r.title, 300), coalesce(r.minutes, ''), r.scheduled_at)
+        OR (id = r.steering_submission_id AND stage <> 'decided'
+            AND stage IS DISTINCT FROM CASE WHEN r.status = 'cancelled' THEN 'withdrawn' ELSE 'committee' END);
+    RETURN r.steering_submission_id;
+  END IF;
   cid := public.steering_mirror_plc22_committee(r.committee_id);
   INSERT INTO public.steering_submissions
     (committee_id, kind, title, summary, presenter_id, stage, meeting_mode, due_at, origin_source, origin_ref)
@@ -280,6 +316,16 @@ BEGIN
     END IF;
     PERFORM public.steering_unification_link('plc22_steering_attendance',
       r.meeting_id::text || ':' || r.seat_user_id::text, 'acknowledgement', aid, 'legacy_to_steering');
+  ELSE
+    DELETE FROM public.steering_acknowledgements a
+     USING public.steering_origin_links l
+     WHERE l.source_table = 'plc22_steering_attendance'
+       AND l.source_id = r.meeting_id::text || ':' || r.seat_user_id::text
+       AND l.target_kind = 'acknowledgement' AND a.id = l.target_id;
+    DELETE FROM public.steering_origin_links
+     WHERE source_table = 'plc22_steering_attendance'
+       AND source_id = r.meeting_id::text || ':' || r.seat_user_id::text
+       AND target_kind = 'acknowledgement';
   END IF;
   UPDATE public.plc22_steering_attendance SET steering_submission_id = sid
    WHERE meeting_id = r.meeting_id AND seat_user_id = r.seat_user_id AND steering_submission_id IS NULL;
@@ -317,7 +363,18 @@ DECLARE r public.plc22_steering_votes%ROWTYPE; cid uuid; sid uuid; vid uuid;
 BEGIN
   SELECT * INTO r FROM public.plc22_steering_votes WHERE id = p_id;
   IF NOT FOUND THEN RETURN NULL; END IF;
-  IF r.steering_vote_id IS NOT NULL THEN RETURN r.steering_vote_id; END IF;
+  IF r.steering_vote_id IS NOT NULL THEN
+    UPDATE public.steering_votes
+       SET choice = CASE r.vote WHEN 'recused' THEN 'recuse' ELSE r.vote END,
+           voter_id = r.voter_id,
+           via = CASE WHEN r.voter_id = r.on_behalf_of THEN 'self' ELSE 'delegate' END,
+           note = left(coalesce(r.reason, ''), 2000), updated_at = now()
+     WHERE id = r.steering_vote_id
+       AND (CASE choice WHEN 'recuse' THEN 'recused' WHEN 'advice' THEN 'abstain' ELSE choice END,
+            voter_id, note) IS DISTINCT FROM
+           (r.vote, r.voter_id, left(coalesce(r.reason, ''), 2000));
+    RETURN r.steering_vote_id;
+  END IF;
   cid := public.steering_mirror_plc22_committee(r.committee_id);
   sid := CASE WHEN r.meeting_id IS NOT NULL THEN public.steering_mirror_plc22_meeting(r.meeting_id)
               ELSE public.steering_unification_subject_submission(cid, r.kind, r.subject_ref, r.voter_id) END;
@@ -340,7 +397,16 @@ DECLARE r public.plc22_initiation_decisions%ROWTYPE; cid uuid; sid uuid; did uui
 BEGIN
   SELECT * INTO r FROM public.plc22_initiation_decisions WHERE id = p_id;
   IF NOT FOUND THEN RETURN NULL; END IF;
-  IF r.steering_decision_id IS NOT NULL THEN RETURN r.steering_decision_id; END IF;
+  IF r.steering_decision_id IS NOT NULL THEN
+    UPDATE public.steering_decisions
+       SET outcome = public.steering_unification_outcome(r.decision),
+           rationale = left(rpad(btrim(r.reason), 3, '.'), 8000), votes_snapshot = r.votes
+     WHERE id = r.steering_decision_id
+       AND (outcome, rationale, votes_snapshot) IS DISTINCT FROM
+           (public.steering_unification_outcome(r.decision),
+            left(rpad(btrim(r.reason), 3, '.'), 8000), r.votes);
+    RETURN r.steering_decision_id;
+  END IF;
   cid := CASE WHEN r.committee_id IS NOT NULL THEN public.steering_mirror_plc22_committee(r.committee_id)
               ELSE public.steering_unification_default_committee() END;
   sid := CASE WHEN r.meeting_id IS NOT NULL THEN public.steering_mirror_plc22_meeting(r.meeting_id)
@@ -391,6 +457,31 @@ BEGIN
     PERFORM public.steering_unification_link('plc_decisions', r.id::text, 'submission', sid, 'legacy_to_steering');
   ELSE
     sid := r.steering_submission_id;
+    UPDATE public.steering_submissions
+       SET title = left(coalesce(nullif(btrim(r.title), ''), r.decision_type), 300),
+           amount = r.amount,
+           stage = CASE WHEN r.status IN ('approved', 'rejected') THEN 'decided'
+                        WHEN r.steering_decision_id IS NOT NULL THEN stage
+                        WHEN r.status = 'blocked' AND stage <> 'withdrawn' THEN 'returned'
+                        WHEN stage IN ('returned', 'withdrawn') THEN 'pmo_review'
+                        ELSE stage END,
+           updated_at = now()
+     WHERE id = sid
+       AND ((title, amount) IS DISTINCT FROM
+              (left(coalesce(nullif(btrim(r.title), ''), r.decision_type), 300), r.amount)
+            OR stage IS DISTINCT FROM CASE WHEN r.status IN ('approved', 'rejected') THEN 'decided'
+                        WHEN r.steering_decision_id IS NOT NULL THEN stage
+                        WHEN r.status = 'blocked' AND stage <> 'withdrawn' THEN 'returned'
+                        WHEN stage IN ('returned', 'withdrawn') THEN 'pmo_review'
+                        ELSE stage END);
+  END IF;
+  IF r.status IN ('approved', 'rejected') AND r.steering_decision_id IS NOT NULL THEN
+    UPDATE public.steering_decisions
+       SET outcome = r.status,
+           rationale = left(rpad(coalesce(nullif(btrim(r.verdict ->> 'reason'), ''), r.title, r.decision_type), 3, '.'), 8000)
+     WHERE id = r.steering_decision_id AND origin_source = 'plc_decisions'
+       AND (outcome, rationale) IS DISTINCT FROM
+           (r.status, left(rpad(coalesce(nullif(btrim(r.verdict ->> 'reason'), ''), r.title, r.decision_type), 3, '.'), 8000));
   END IF;
   IF r.status IN ('approved', 'rejected') AND r.steering_decision_id IS NULL THEN
     INSERT INTO public.steering_decisions
@@ -420,7 +511,16 @@ DECLARE r public.plc_decision_votes%ROWTYPE; sid uuid; vid uuid; voter uuid;
 BEGIN
   SELECT * INTO r FROM public.plc_decision_votes WHERE id = p_id;
   IF NOT FOUND THEN RETURN NULL; END IF;
-  IF r.steering_vote_id IS NOT NULL THEN RETURN r.steering_vote_id; END IF;
+  IF r.steering_vote_id IS NOT NULL THEN
+    UPDATE public.steering_votes
+       SET choice = r.vote, coi_declared = r.conflict_declared,
+           via = CASE WHEN r.delegated_from IS NOT NULL THEN 'delegate' ELSE 'self' END,
+           updated_at = now()
+     WHERE id = r.steering_vote_id
+       AND (CASE choice WHEN 'recuse' THEN 'abstain' WHEN 'advice' THEN 'abstain' ELSE choice END,
+            coi_declared) IS DISTINCT FROM (r.vote, r.conflict_declared);
+    RETURN r.steering_vote_id;
+  END IF;
   PERFORM public.steering_mirror_plc_decision(r.decision_id);
   SELECT steering_submission_id INTO sid FROM public.plc_decisions WHERE id = r.decision_id;
   IF sid IS NULL THEN RETURN NULL; END IF;
@@ -448,7 +548,20 @@ DECLARE r public.pmo_decision_register%ROWTYPE; cid uuid; sid uuid; did uuid;
 BEGIN
   SELECT * INTO r FROM public.pmo_decision_register WHERE id = p_id;
   IF NOT FOUND THEN RETURN NULL; END IF;
-  IF r.steering_decision_id IS NOT NULL THEN RETURN r.steering_decision_id; END IF;
+  IF r.steering_decision_id IS NOT NULL THEN
+    UPDATE public.steering_decisions
+       SET outcome = r.outcome, rationale = left(r.rationale, 8000),
+           minutes_text = coalesce(r.conditions, '')
+     WHERE id = r.steering_decision_id AND origin_source = 'pmo_decision_register'
+       AND (outcome, rationale, minutes_text) IS DISTINCT FROM
+           (r.outcome, left(r.rationale, 8000), coalesce(r.conditions, ''));
+    IF r.steering_submission_id IS NOT NULL THEN
+      UPDATE public.steering_submissions SET title = left(r.subject_key, 300), updated_at = now()
+       WHERE id = r.steering_submission_id AND origin_source = 'pmo_decision_register'
+         AND title IS DISTINCT FROM left(r.subject_key, 300);
+    END IF;
+    RETURN r.steering_decision_id;
+  END IF;
   cid := public.steering_unification_default_committee();
   INSERT INTO public.steering_submissions
     (committee_id, project_id, kind, title, presenter_id, stage, origin_source, origin_ref)
@@ -478,11 +591,26 @@ CREATE OR REPLACE FUNCTION public.steering_route_submission_to_legacy(p_id uuid)
 -- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE s public.steering_submissions%ROWTYPE; cfg jsonb := public.steering_unification_cfg(); lid uuid;
+        v_status text;
 BEGIN
   SELECT * INTO s FROM public.steering_submissions WHERE id = p_id;
-  IF NOT FOUND OR s.origin_source IS NOT NULL THEN RETURN NULL; END IF;
+  IF NOT FOUND THEN RETURN NULL; END IF;
   IF NOT (cfg ->> 'route_proposals_to_plc_decisions')::boolean THEN RETURN NULL; END IF;
   SELECT id INTO lid FROM public.plc_decisions WHERE steering_submission_id = s.id;
+  IF lid IS NOT NULL THEN
+    -- Title/amount/stage edits on the one reference read the same in the
+    -- plc register; a decided proposal's verdict is the decision route's.
+    v_status := CASE WHEN s.stage IN ('returned', 'withdrawn') THEN 'blocked' ELSE 'open' END;
+    UPDATE public.plc_decisions
+       SET title = s.title, amount = s.amount,
+           status = CASE WHEN steering_decision_id IS NULL THEN v_status ELSE status END,
+           version = version + 1, updated_at = now()
+     WHERE id = lid
+       AND ((title, amount) IS DISTINCT FROM (s.title, s.amount)
+            OR (steering_decision_id IS NULL AND status IS DISTINCT FROM v_status));
+    RETURN lid;
+  END IF;
+  IF s.origin_source IS NOT NULL THEN RETURN NULL; END IF;
   IF lid IS NULL THEN
     INSERT INTO public.plc_decisions
       (scope_type, scope_ref, decision_type, title, amount, creator_id, executor_id, accountable_id,
@@ -504,7 +632,7 @@ DECLARE d public.steering_decisions%ROWTYPE; s public.steering_submissions%ROWTY
         cfg jsonb := public.steering_unification_cfg(); lid uuid; decider uuid; v_kind text; v_outcome text;
 BEGIN
   SELECT * INTO d FROM public.steering_decisions WHERE id = p_id;
-  IF NOT FOUND OR d.origin_source IS NOT NULL THEN RETURN NULL; END IF;
+  IF NOT FOUND THEN RETURN NULL; END IF;
   SELECT * INTO s FROM public.steering_submissions WHERE id = d.submission_id;
   decider := coalesce(d.signed_by, s.presenter_id);
   v_kind := CASE s.kind WHEN 'gate_pmbok' THEN 'gate' WHEN 'gate_prince2' THEN 'gate'
@@ -514,7 +642,17 @@ BEGIN
                     THEN d.outcome ELSE 'deferred' END;
   IF (cfg ->> 'route_decisions_to_pmo_register')::boolean THEN
     SELECT id INTO lid FROM public.pmo_decision_register WHERE steering_decision_id = d.id;
-    IF lid IS NULL THEN
+    IF lid IS NOT NULL THEN
+      UPDATE public.pmo_decision_register
+         SET outcome = v_outcome, rationale = left(rpad(btrim(d.rationale), 10, '.'), 8000),
+             conditions = CASE WHEN v_outcome = 'approved_with_conditions'
+                               THEN coalesce(nullif(btrim(d.minutes_text), ''),
+                                             'Conditions on the steering decision file.')
+                               ELSE conditions END
+       WHERE id = lid AND d.origin_source IS DISTINCT FROM 'pmo_decision_register'
+         AND (outcome, rationale) IS DISTINCT FROM
+             (v_outcome, left(rpad(btrim(d.rationale), 10, '.'), 8000));
+    ELSIF d.origin_source IS DISTINCT FROM 'pmo_decision_register' THEN
       INSERT INTO public.pmo_decision_register
         (kind, subject_key, project_id, decided_by, decided_at, outcome, rationale,
          evidence_links, conditions, steering_decision_id, steering_submission_id)
@@ -530,18 +668,37 @@ BEGIN
       PERFORM public.steering_unification_link('steering_decisions', d.id::text, 'decision', lid, 'steering_to_legacy');
     END IF;
   END IF;
-  -- The plc_decisions proposal routed earlier closes with the same verdict.
-  UPDATE public.plc_decisions
-     SET status = CASE d.outcome WHEN 'approved' THEN 'approved'
-                                 WHEN 'approved_with_conditions' THEN 'approved'
-                                 WHEN 'rejected' THEN 'rejected' ELSE status END,
-         verdict = jsonb_build_object('steering_decision_id', d.id, 'outcome', d.outcome,
-                                      'decision_ref', 'SC-' || d.id::text),
-         decided_at = coalesce(d.signed_at, now()), steering_decision_id = d.id,
-         version = version + 1, updated_at = now()
-   WHERE steering_submission_id = s.id AND steering_decision_id IS NULL;
+  -- The plc_decisions proposal routed earlier closes with the same verdict;
+  -- a superseding active decision replaces the verdict, a suspended one
+  -- blocks the proposal until it is active again.
+  IF d.status = 'active' THEN
+    UPDATE public.plc_decisions
+       SET status = CASE d.outcome WHEN 'approved' THEN 'approved'
+                                   WHEN 'approved_with_conditions' THEN 'approved'
+                                   WHEN 'rejected' THEN 'rejected'
+                                   WHEN 'returned' THEN 'blocked' ELSE 'open' END,
+           verdict = jsonb_build_object('steering_decision_id', d.id, 'outcome', d.outcome,
+                                        'decision_ref', 'SC-' || d.id::text),
+           decided_at = coalesce(d.signed_at, now()), steering_decision_id = d.id,
+           version = version + 1, updated_at = now()
+     WHERE steering_submission_id = s.id
+       AND (steering_decision_id IS DISTINCT FROM d.id
+            OR status IS DISTINCT FROM CASE d.outcome WHEN 'approved' THEN 'approved'
+                                   WHEN 'approved_with_conditions' THEN 'approved'
+                                   WHEN 'rejected' THEN 'rejected'
+                                   WHEN 'returned' THEN 'blocked' ELSE 'open' END
+            OR verdict ->> 'outcome' IS DISTINCT FROM d.outcome);
+  ELSIF d.status = 'suspended' THEN
+    UPDATE public.plc_decisions SET status = 'blocked', version = version + 1, updated_at = now()
+     WHERE steering_submission_id = s.id AND steering_decision_id = d.id AND status <> 'blocked';
+  END IF;
   -- Initiation register, when the committee is an initiation committee.
   IF (cfg ->> 'route_decisions_to_initiation')::boolean THEN
+    UPDATE public.plc22_initiation_decisions
+       SET decision = d.outcome, reason = d.rationale, votes = d.votes_snapshot
+     WHERE steering_decision_id = d.id
+       AND d.origin_source IS DISTINCT FROM 'plc22_initiation_decisions'
+       AND (decision, reason, votes) IS DISTINCT FROM (d.outcome, d.rationale, d.votes_snapshot);
     INSERT INTO public.plc22_initiation_decisions
       (package_id, committee_id, kind, subject_ref, pack, decision, reason, votes, quorum,
        decided_by, decided_at, steering_decision_id, steering_submission_id)
@@ -551,6 +708,7 @@ BEGIN
            decider, coalesce(d.signed_at, d.created_at), d.id, s.id
       FROM public.plc22_steering_committees c
      WHERE c.steering_committee_id = s.committee_id
+       AND d.origin_source IS DISTINCT FROM 'plc22_initiation_decisions'
        AND NOT EXISTS (SELECT 1 FROM public.plc22_initiation_decisions x WHERE x.steering_decision_id = d.id);
   END IF;
   RETURN lid;
@@ -570,8 +728,19 @@ BEGIN
   -- plc_decision_votes, whichever side the vote was cast on.
   IF (cfg ->> 'route_votes_to_plc_decisions')::boolean THEN
     SELECT id INTO pdid FROM public.plc_decisions WHERE steering_submission_id = s.id;
+    IF pdid IS NOT NULL THEN
+      UPDATE public.plc_decision_votes pv
+         SET vote = CASE v.choice WHEN 'recuse' THEN 'abstain' WHEN 'advice' THEN 'abstain' ELSE v.choice END,
+             conflict_declared = v.coi_declared
+       WHERE pv.steering_vote_id = v.id
+         AND (vote, conflict_declared) IS DISTINCT FROM
+             (CASE v.choice WHEN 'recuse' THEN 'abstain' WHEN 'advice' THEN 'abstain' ELSE v.choice END,
+              v.coi_declared);
+    END IF;
     IF pdid IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM public.plc_decision_votes WHERE steering_vote_id = v.id) THEN
+        SELECT 1 FROM public.plc_decision_votes
+         WHERE steering_vote_id = v.id
+            OR (decision_id = pdid AND voter_id = v.seat_user_id::text)) THEN
       INSERT INTO public.plc_decision_votes
         (decision_id, voter_id, role, vote, recorded_by, steering_vote_id, steering_submission_id)
       VALUES (pdid, v.seat_user_id::text, 'member',
@@ -587,6 +756,13 @@ BEGIN
     END IF;
   END IF;
   IF NOT (cfg ->> 'route_votes_to_plc22')::boolean THEN RETURN lid; END IF;
+  UPDATE public.plc22_steering_votes pv22
+     SET vote = CASE v.choice WHEN 'recuse' THEN 'recused' WHEN 'advice' THEN 'abstain' ELSE v.choice END,
+         voter_id = v.voter_id, reason = nullif(v.note, '')
+   WHERE pv22.steering_vote_id = v.id
+     AND (vote, voter_id, reason) IS DISTINCT FROM
+         (CASE v.choice WHEN 'recuse' THEN 'recused' WHEN 'advice' THEN 'abstain' ELSE v.choice END,
+          v.voter_id, nullif(v.note, ''));
   IF s.origin_source IS NOT NULL THEN RETURN lid; END IF;
   SELECT id INTO lid FROM public.plc22_steering_votes WHERE steering_vote_id = v.id;
   IF lid IS NULL THEN
@@ -607,6 +783,72 @@ BEGIN
   RETURN lid;
 END $$;
 
+-- Native steering committee/member edits read the same on the linked
+-- plc22 committee. A native committee with no plc22 link stays steering-only:
+-- plc22 committees belong to an initiation package, never invented here.
+CREATE OR REPLACE FUNCTION public.steering_route_committee_to_legacy(p_id uuid) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+-- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+
+DECLARE c public.steering_committees%ROWTYPE; lid uuid;
+BEGIN
+  SELECT * INTO c FROM public.steering_committees WHERE id = p_id;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  UPDATE public.plc22_steering_committees
+     SET status = CASE WHEN c.enabled THEN 'active' ELSE 'dissolved' END, updated_at = now()
+   WHERE steering_committee_id = c.id
+     AND (c.enabled IS DISTINCT FROM (status IN ('formed', 'active')))
+  RETURNING id INTO lid;
+  RETURN lid;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.steering_route_member_to_legacy(p_committee uuid, p_user uuid)
+RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+-- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+
+DECLARE m public.steering_committee_members%ROWTYPE; lid uuid; v_interest text;
+BEGIN
+  SELECT * INTO m FROM public.steering_committee_members
+   WHERE committee_id = p_committee AND user_id = p_user;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  SELECT id INTO lid FROM public.plc22_steering_committees WHERE steering_committee_id = p_committee;
+  IF lid IS NULL THEN RETURN NULL; END IF;
+  v_interest := CASE m.role WHEN 'sponsor' THEN 'executive' ELSE 'member' END;
+  -- Existing legacy seats keep their richer interest; only a user with no
+  -- plc22 seat at all gains one, so mirroring never duplicates a seat.
+  UPDATE public.plc22_steering_members
+     SET deputy_user_id = m.alternate_user_id,
+         voting = CASE WHEN interest = v_interest THEN m.role <> 'observer' ELSE voting END,
+         conflict_declared = m.coi_declared_at IS NOT NULL, status = m.status,
+         steering_committee_id = p_committee, updated_at = now()
+   WHERE committee_id = lid AND user_id = m.user_id
+     AND (deputy_user_id, conflict_declared, status, steering_committee_id) IS DISTINCT FROM
+         (m.alternate_user_id, m.coi_declared_at IS NOT NULL, m.status, p_committee);
+  IF NOT EXISTS (SELECT 1 FROM public.plc22_steering_members
+                  WHERE committee_id = lid AND user_id = m.user_id) THEN
+    INSERT INTO public.plc22_steering_members
+      (committee_id, user_id, interest, deputy_user_id, voting, conflict_declared,
+       valid_from, valid_to, status, steering_committee_id)
+    VALUES (lid, m.user_id, v_interest, m.alternate_user_id, m.role <> 'observer',
+            m.coi_declared_at IS NOT NULL, m.term_start::timestamptz, m.term_end::timestamptz,
+            m.status, p_committee);
+  END IF;
+  IF m.role = 'chair' THEN
+    UPDATE public.plc22_steering_committees SET chair_user_id = m.user_id, updated_at = now()
+     WHERE id = lid AND chair_user_id IS DISTINCT FROM m.user_id;
+  ELSIF m.role = 'pmo_secretary' THEN
+    UPDATE public.plc22_steering_committees SET secretary_user_id = m.user_id, updated_at = now()
+     WHERE id = lid AND secretary_user_id IS DISTINCT FROM m.user_id;
+  ELSE
+    UPDATE public.plc22_steering_committees
+       SET chair_user_id = CASE WHEN chair_user_id = m.user_id THEN NULL ELSE chair_user_id END,
+           secretary_user_id = CASE WHEN secretary_user_id = m.user_id THEN NULL ELSE secretary_user_id END,
+           updated_at = now()
+     WHERE id = lid AND (chair_user_id = m.user_id OR secretary_user_id = m.user_id);
+  END IF;
+  RETURN lid;
+END $$;
+
 -- ---------------------------------------------------------------------------
 -- Triggers: both directions, settings-gated, loop-proof by link columns
 -- ---------------------------------------------------------------------------
@@ -622,17 +864,11 @@ BEGIN
     WHEN 'plc22_steering_members' THEN PERFORM public.steering_mirror_plc22_member(NEW.committee_id, NEW.user_id, NEW.interest);
     WHEN 'plc22_steering_meetings' THEN PERFORM public.steering_mirror_plc22_meeting(NEW.id);
     WHEN 'plc22_steering_attendance' THEN PERFORM public.steering_mirror_plc22_attendance(NEW.meeting_id, NEW.seat_user_id);
-    WHEN 'plc22_steering_votes' THEN
-      IF NEW.steering_vote_id IS NULL THEN PERFORM public.steering_mirror_plc22_vote(NEW.id); END IF;
-    WHEN 'plc22_initiation_decisions' THEN
-      IF NEW.steering_decision_id IS NULL THEN PERFORM public.steering_mirror_initiation_decision(NEW.id); END IF;
-    WHEN 'plc_decisions' THEN
-      IF NEW.steering_submission_id IS NULL OR (NEW.status IN ('approved','rejected') AND NEW.steering_decision_id IS NULL)
-      THEN PERFORM public.steering_mirror_plc_decision(NEW.id); END IF;
-    WHEN 'pmo_decision_register' THEN
-      IF NEW.steering_decision_id IS NULL THEN PERFORM public.steering_mirror_pmo_register(NEW.id); END IF;
-    WHEN 'plc_decision_votes' THEN
-      IF NEW.steering_vote_id IS NULL THEN PERFORM public.steering_mirror_plc_decision_vote(NEW.id); END IF;
+    WHEN 'plc22_steering_votes' THEN PERFORM public.steering_mirror_plc22_vote(NEW.id);
+    WHEN 'plc22_initiation_decisions' THEN PERFORM public.steering_mirror_initiation_decision(NEW.id);
+    WHEN 'plc_decisions' THEN PERFORM public.steering_mirror_plc_decision(NEW.id);
+    WHEN 'pmo_decision_register' THEN PERFORM public.steering_mirror_pmo_register(NEW.id);
+    WHEN 'plc_decision_votes' THEN PERFORM public.steering_mirror_plc_decision_vote(NEW.id);
   END CASE;
   RETURN NEW;
 END $$;
@@ -645,6 +881,9 @@ BEGIN
     RETURN NEW;
   END IF;
   CASE TG_TABLE_NAME
+    WHEN 'steering_committees' THEN PERFORM public.steering_route_committee_to_legacy(NEW.id);
+    WHEN 'steering_committee_members' THEN
+      PERFORM public.steering_route_member_to_legacy(NEW.committee_id, NEW.user_id);
     WHEN 'steering_submissions' THEN PERFORM public.steering_route_submission_to_legacy(NEW.id);
     WHEN 'steering_decisions' THEN PERFORM public.steering_route_decision_to_legacy(NEW.id);
     WHEN 'steering_votes' THEN PERFORM public.steering_route_vote_to_legacy(NEW.id);
@@ -660,9 +899,9 @@ DO $$ DECLARE t text; BEGIN
     EXECUTE format('CREATE TRIGGER steering_unification_mirror AFTER INSERT OR UPDATE ON public.%I '
                    'FOR EACH ROW EXECUTE FUNCTION public.steering_unification_legacy_trigger()', t);
   END LOOP;
-  FOREACH t IN ARRAY ARRAY['steering_submissions','steering_decisions','steering_votes'] LOOP
+  FOREACH t IN ARRAY ARRAY['steering_committees','steering_committee_members','steering_submissions','steering_decisions','steering_votes'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS steering_unification_route ON public.%I', t);
-    EXECUTE format('CREATE TRIGGER steering_unification_route AFTER INSERT ON public.%I '
+    EXECUTE format('CREATE TRIGGER steering_unification_route AFTER INSERT OR UPDATE ON public.%I '
                    'FOR EACH ROW EXECUTE FUNCTION public.steering_unification_steering_trigger()', t);
   END LOOP;
 END $$;
@@ -719,14 +958,14 @@ BEGIN
   FOR r IN SELECT id FROM public.plc22_steering_meetings LOOP PERFORM public.steering_mirror_plc22_meeting(r.id); END LOOP;
   FOR r IN SELECT meeting_id, seat_user_id FROM public.plc22_steering_attendance LOOP
     PERFORM public.steering_mirror_plc22_attendance(r.meeting_id, r.seat_user_id); END LOOP;
-  FOR r IN SELECT id FROM public.plc22_steering_votes WHERE steering_vote_id IS NULL LOOP
+  FOR r IN SELECT id FROM public.plc22_steering_votes LOOP
     PERFORM public.steering_mirror_plc22_vote(r.id); END LOOP;
-  FOR r IN SELECT id FROM public.plc22_initiation_decisions WHERE steering_decision_id IS NULL LOOP
+  FOR r IN SELECT id FROM public.plc22_initiation_decisions LOOP
     PERFORM public.steering_mirror_initiation_decision(r.id); END LOOP;
   FOR r IN SELECT id FROM public.plc_decisions LOOP PERFORM public.steering_mirror_plc_decision(r.id); END LOOP;
-  FOR r IN SELECT id FROM public.pmo_decision_register WHERE steering_decision_id IS NULL LOOP
+  FOR r IN SELECT id FROM public.pmo_decision_register LOOP
     PERFORM public.steering_mirror_pmo_register(r.id); END LOOP;
-  FOR r IN SELECT id FROM public.plc_decision_votes WHERE steering_vote_id IS NULL LOOP
+  FOR r IN SELECT id FROM public.plc_decision_votes LOOP
     PERFORM public.steering_mirror_plc_decision_vote(r.id); END LOOP;
   PERFORM public.log_audit_write('steering_unification_backfill','setting','steering.unification',
     '{}'::jsonb, public.steering_unification_status(), btrim(p_reason));
@@ -905,14 +1144,14 @@ DO $$ DECLARE r record; BEGIN
   FOR r IN SELECT id FROM public.plc22_steering_meetings LOOP PERFORM public.steering_mirror_plc22_meeting(r.id); END LOOP;
   FOR r IN SELECT meeting_id, seat_user_id FROM public.plc22_steering_attendance LOOP
     PERFORM public.steering_mirror_plc22_attendance(r.meeting_id, r.seat_user_id); END LOOP;
-  FOR r IN SELECT id FROM public.plc22_steering_votes WHERE steering_vote_id IS NULL LOOP
+  FOR r IN SELECT id FROM public.plc22_steering_votes LOOP
     PERFORM public.steering_mirror_plc22_vote(r.id); END LOOP;
-  FOR r IN SELECT id FROM public.plc22_initiation_decisions WHERE steering_decision_id IS NULL LOOP
+  FOR r IN SELECT id FROM public.plc22_initiation_decisions LOOP
     PERFORM public.steering_mirror_initiation_decision(r.id); END LOOP;
   FOR r IN SELECT id FROM public.plc_decisions LOOP PERFORM public.steering_mirror_plc_decision(r.id); END LOOP;
-  FOR r IN SELECT id FROM public.pmo_decision_register WHERE steering_decision_id IS NULL LOOP
+  FOR r IN SELECT id FROM public.pmo_decision_register LOOP
     PERFORM public.steering_mirror_pmo_register(r.id); END LOOP;
-  FOR r IN SELECT id FROM public.plc_decision_votes WHERE steering_vote_id IS NULL LOOP
+  FOR r IN SELECT id FROM public.plc_decision_votes LOOP
     PERFORM public.steering_mirror_plc_decision_vote(r.id); END LOOP;
 END $$;
 
@@ -927,7 +1166,8 @@ DO $$ DECLARE f text; BEGIN
     'steering_mirror_plc_decision(uuid)','steering_mirror_pmo_register(uuid)',
     'steering_mirror_plc_decision_vote(uuid)',
     'steering_route_submission_to_legacy(uuid)','steering_route_decision_to_legacy(uuid)',
-    'steering_route_vote_to_legacy(uuid)','steering_unification_legacy_trigger()',
+    'steering_route_vote_to_legacy(uuid)','steering_route_committee_to_legacy(uuid)',
+    'steering_route_member_to_legacy(uuid,uuid)','steering_unification_legacy_trigger()',
     'steering_unification_steering_trigger()','steering_unification_status()',
     'steering_unification_backfill(text)','steering_unification_settings_save(jsonb,text)',
     'steering_route_proposal(jsonb,text)','steering_route_decision(jsonb,text)'] LOOP

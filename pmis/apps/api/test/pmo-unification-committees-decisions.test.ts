@@ -290,4 +290,78 @@ describe('PMO unification committees and decisions (12612)', () => {
       [sid, decision.decision_id])).n).toBe(2);
   });
 
+  it('propagates updates both directions and cross-fills the PMO register', async () => {
+    const TAG = randomBytes(3).toString('hex').toLowerCase();
+    const chair = (await makeUser(db)).id;
+    const member = (await makeUser(db)).id;
+    const committee = (await one(
+      `INSERT INTO steering_committees (code, name_en) VALUES ($1, $2) RETURNING id`,
+      [`w5u-${TAG}`, `Wave5a updates ${TAG}`])).id;
+    const submission = (await one(
+      `INSERT INTO steering_submissions (committee_id, kind, title, presenter_id, stage)
+       VALUES ($1, 'plan', $2, $3, 'committee') RETURNING id`,
+      [committee, `Update plan ${TAG}`, chair])).id;
+    const plc = (await one(
+      `SELECT id FROM plc_decisions WHERE steering_submission_id = $1`, [submission])).id;
+
+    // Title edits read the same on both sides of the one reference.
+    await db.query(`UPDATE steering_submissions SET title = $1 WHERE id = $2`,
+      [`Update plan renamed ${TAG}`, submission]);
+    expect((await one(`SELECT title FROM plc_decisions WHERE id = $1`, [plc])).title)
+      .toBe(`Update plan renamed ${TAG}`);
+    await db.query(`UPDATE plc_decisions SET title = $1 WHERE id = $2`,
+      [`Update plan legacy ${TAG}`, plc]);
+    expect((await one(`SELECT title FROM steering_submissions WHERE id = $1`, [submission])).title)
+      .toBe(`Update plan legacy ${TAG}`);
+    // The plc register being open never pulls the chain stage around.
+    expect((await one(`SELECT stage FROM steering_submissions WHERE id = $1`, [submission])).stage)
+      .toBe('committee');
+
+    // Re-votes propagate steering -> plc and plc -> steering.
+    const vote = (await one(
+      `INSERT INTO steering_votes (submission_id, seat_user_id, voter_id, choice)
+       VALUES ($1, $2, $2, 'approve') RETURNING id`, [submission, member])).id;
+    await db.query(`UPDATE steering_votes SET choice = 'reject' WHERE id = $1`, [vote]);
+    expect((await one(
+      `SELECT vote FROM plc_decision_votes WHERE steering_vote_id = $1`, [vote])).vote)
+      .toBe('reject');
+    await db.query(
+      `UPDATE plc_decision_votes SET vote = 'approve' WHERE steering_vote_id = $1`, [vote]);
+    expect((await one(`SELECT choice FROM steering_votes WHERE id = $1`, [vote])).choice)
+      .toBe('approve');
+
+    // A legacy plc verdict cross-fills the PMO register through steering_*.
+    await db.query(
+      `UPDATE plc_decisions SET status = 'approved', decided_at = now() WHERE id = $1`, [plc]);
+    const steeringDecision = (await one(
+      `SELECT steering_decision_id FROM plc_decisions WHERE id = $1`, [plc])).steering_decision_id;
+    expect(steeringDecision).toBeTruthy();
+    expect((await one(
+      `SELECT outcome FROM pmo_decision_register WHERE steering_decision_id = $1`,
+      [steeringDecision])).outcome).toBe('approved');
+    expect((await one(`SELECT stage FROM steering_submissions WHERE id = $1`, [submission])).stage)
+      .toBe('decided');
+
+    // A superseding native decision replaces the verdict in every register.
+    await db.query(
+      `UPDATE steering_decisions SET status = 'superseded' WHERE id = $1`, [steeringDecision]);
+    const second = (await one(
+      `INSERT INTO steering_decisions
+         (submission_id, outcome, rationale, evidence_pack_sha256, decision_sha256, signed_by, signed_at)
+       VALUES ($1, 'rejected', 'Rejected on the second unified reading', $2, $3, $4, now())
+       RETURNING id`, [submission, 'c'.repeat(64), 'd'.repeat(64), chair])).id;
+    expect(await one(
+      `SELECT status, steering_decision_id FROM plc_decisions WHERE id = $1`, [plc]))
+      .toMatchObject({ status: 'rejected', steering_decision_id: second });
+    expect((await one(
+      `SELECT outcome FROM pmo_decision_register WHERE steering_decision_id = $1`, [second])).outcome)
+      .toBe('rejected');
+    // Still one proposal, no loop-spawned duplicates.
+    expect((await one(
+      `SELECT count(*)::int AS n FROM plc_decisions WHERE steering_submission_id = $1`,
+      [submission])).n).toBe(1);
+    expect((await one(
+      `SELECT count(*)::int AS n FROM plc_decision_votes WHERE decision_id = $1`, [plc])).n).toBe(1);
+  });
+
 });
