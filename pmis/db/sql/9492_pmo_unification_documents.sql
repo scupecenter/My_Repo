@@ -155,12 +155,23 @@ END $$;
 -- Restrictive only: narrows the existing session/region policies when isolation is on,
 -- true for everyone while it is off (the default), exactly like the 9432 policies.
 DO $$
-DECLARE t text; expr text :=
+DECLARE t text; roles text; expr text :=
   'NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_pmo_project_ref_visible(project_ref)';
 BEGIN
+  -- Named roles only, never PUBLIC (9997): the list is built from pg_roles because at this
+  -- point of lexicographic migration order the sham_* spellings may not exist yet on a fresh
+  -- database (the 8853 rename keeps the OID, so a policy naming pmis_* follows it).
+  SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
+    FROM unnest(ARRAY['sham_app', 'pmis_app', 'sham_migrator', 'pmis_migrator',
+                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'pmis_definer',
+                      'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+   WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
+  IF roles IS NULL THEN
+    RAISE EXCEPTION 'no application/owner role exists; refusing to create the PMO isolation policy';
+  END IF;
   FOREACH t IN ARRAY ARRAY['library_form_templates', 'library_generated_docs'] LOOP
     EXECUTE format('DROP POLICY IF EXISTS pmo_project_isolation ON public.%I', t);
-    EXECUTE format('CREATE POLICY pmo_project_isolation ON public.%I AS RESTRICTIVE FOR ALL USING (%s) WITH CHECK (%s)', t, expr, expr);
+    EXECUTE format('CREATE POLICY pmo_project_isolation ON public.%I AS RESTRICTIVE FOR ALL TO %s USING (%s) WITH CHECK (%s)', t, roles, expr, expr);
   END LOOP;
 END $$;
 
