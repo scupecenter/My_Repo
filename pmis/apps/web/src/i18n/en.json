@@ -5196,7 +5196,7 @@
   },
   "e2e": {
     "badge": "End-to-end encrypted",
-    "locked": "Encrypted message \u2014 open it on a device that holds the key",
+    "locked": "Encrypted message — open it on a device that holds the key",
     "upgrade": "Encrypt this conversation",
     "upgrade_note": "Encryption is per conversation. Upgrading is one-way: the old plain messages stay readable, new ones are encrypted.",
     "upgrade_not_ready": "Everyone needs an identity key and an active device first",
@@ -5234,7 +5234,7 @@
     "backup_saved": "A recovery backup is saved.",
     "backup_missing": "No recovery backup is saved. Save one, or a lost device means lost messages.",
     "rotation_note": "Keys are rotated per conversation, from the conversation view. A member who leaves, or a revoked device, gets a fresh key.",
-    "recovery_title": "Your recovery code \u2014 shown once",
+    "recovery_title": "Your recovery code — shown once",
     "recovery_note": "Write it down and keep it somewhere safe. Anyone with this code can restore your identity key. A backup was saved with it.",
     "recovery_done": "I wrote it down",
     "my_devices": "My devices",
@@ -5247,7 +5247,15 @@
     "state_revoked": "Revoked",
     "setup_failed": "The setup did not go through. Try again.",
     "no_identity": "Create your identity key first.",
-    "device_registered": "This device is registered."
+    "device_registered": "This device is registered.",
+    "scope_direct": "Direct threads",
+    "scope_direct_note": "Encrypted direct (1:1) threads may be started and upgraded.",
+    "scope_channels": "Channel and group threads",
+    "scope_channels_note": "Encrypted channel/group threads may be upgraded.",
+    "recovery_policy": "Key-recovery policy",
+    "recovery_required": "Recovery backup required",
+    "recovery_optional": "Recovery backup optional",
+    "recovery_off": "Recovery backups off"
   },
   "annPopup": {
     "kind": "Announcement. Please answer to continue.",

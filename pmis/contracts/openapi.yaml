@@ -66191,6 +66191,9 @@ paths:
                   enabled: { type: boolean }
                   default_for_new_threads: { type: boolean }
                   allow_plain_threads: { type: boolean }
+                  scope_direct: { type: boolean, description: 'E2E may be used in direct threads.' }
+                  scope_channels: { type: boolean, description: 'E2E may be used in channel/group threads.' }
+                  recovery_policy: { type: string, enum: [required, optional, off], description: 'Key-recovery backup policy.' }
                   version: { type: integer }
                   updated_at: { type: [string, 'null'], format: date-time }
                   updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
@@ -66217,6 +66220,9 @@ paths:
                     enabled: { type: boolean }
                     default_for_new_threads: { type: boolean }
                     allow_plain_threads: { type: boolean }
+                    scope_direct: { type: boolean, description: 'E2E may be used in direct threads.' }
+                    scope_channels: { type: boolean, description: 'E2E may be used in channel/group threads.' }
+                    recovery_policy: { type: string, enum: [required, optional, off], description: 'Key-recovery backup policy.' }
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '200': { description: The new door state, content: { application/json: { schema: { $ref: '#/components/schemas/E2eSettingsState' } } } }
@@ -66868,6 +66874,9 @@ components:
         enabled: { type: boolean }
         default_for_new_threads: { type: boolean }
         allow_plain_threads: { type: boolean }
+        scope_direct: { type: boolean, description: 'E2E may be used in direct threads.' }
+        scope_channels: { type: boolean, description: 'E2E may be used in channel/group threads.' }
+        recovery_policy: { type: string, enum: [required, optional, off], description: 'Key-recovery backup policy.' }
         version: { type: integer }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }

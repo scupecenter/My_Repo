@@ -335,7 +335,7 @@ let pmoExportState = { default_format: 'pdf', pdf_orientation: 'portrait', site_
 const pmoExportView = () => ({ ...pmoExportState });
 
 // ---- 9631: Connect E2E encryption (0.15.9905). The settings door; the identity and devices live in handlers.org.ts.
-const e2eSettings = { enabled: false, default_for_new_threads: false, allow_plain_threads: true, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
+const e2eSettings = { enabled: false, default_for_new_threads: false, allow_plain_threads: true, scope_direct: true, scope_channels: true, recovery_policy: 'optional' as string, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
@@ -4781,12 +4781,12 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
   http.put(`${B}/settings/connect-e2e`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const b = await body<{ reason?: string; value?: { enabled?: boolean; default_for_new_threads?: boolean; allow_plain_threads?: boolean } }>(request);
+    const b = await body<{ reason?: string; value?: { enabled?: boolean; default_for_new_threads?: boolean; allow_plain_threads?: boolean; scope_direct?: boolean; scope_channels?: boolean; recovery_policy?: string } }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     const v = ver(request, e2eSettings.version); if (v) return v;
     const value = b.value ?? {};
-    for (const k of Object.keys(value)) if (!['enabled', 'default_for_new_threads', 'allow_plain_threads'].includes(k)) return fields({ path: `/value/${k}`, code: 'invalid' });
-    for (const k of ['enabled', 'default_for_new_threads', 'allow_plain_threads'] as const) if (value[k] !== undefined && typeof value[k] !== 'boolean') return fields({ path: `/value/${k}`, code: 'invalid' });
+    for (const k of Object.keys(value)) if (!['enabled', 'default_for_new_threads', 'allow_plain_threads', 'scope_direct', 'scope_channels', 'recovery_policy'].includes(k)) return fields({ path: `/value/${k}`, code: 'invalid' });
+    for (const k of ['enabled', 'default_for_new_threads', 'allow_plain_threads', 'scope_direct', 'scope_channels'] as const) if (value[k] !== undefined && typeof value[k] !== 'boolean') return fields({ path: `/value/${k}`, code: 'invalid' });
     const me = viewer()!;
     Object.assign(e2eSettings, { ...value, version: e2eSettings.version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(me.employee_id ?? '9999'), display_name: me.name, employee_id: me.employee_id } });

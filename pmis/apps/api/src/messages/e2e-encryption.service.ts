@@ -67,19 +67,9 @@ export class E2eEncryptionService {
 
   /** GET /messages/e2e/identity — my identity key (public), its fingerprint, and whether a recovery backup exists. */
   async identityGet(auth: AuthContext): Promise<E2eIdentity> {
-    const rows = await this.db.rows<{ identity_public_key: string; fingerprint: string; has_recovery_backup: boolean; created_at: Date }>(Prisma.sql`
-      SELECT identity_public_key, left(md5(identity_public_key), 16) AS fingerprint,
-             (recovery_backup IS NOT NULL) AS has_recovery_backup, created_at
-      FROM e2e_identity_keys WHERE user_id = ${auth.user.id}::uuid`);
-    const row = rows[0];
-    if (!row) return { has_identity: false, identity_public_key: null, identity_fingerprint: null, has_recovery_backup: false, created_at: null };
-    return {
-      has_identity: true,
-      identity_public_key: row.identity_public_key,
-      identity_fingerprint: row.fingerprint,
-      has_recovery_backup: row.has_recovery_backup,
-      created_at: row.created_at.toISOString(),
-    };
+    void auth;
+    const rows = await this.db.rows<{ j: E2eIdentity }>(Prisma.sql`SELECT e2e_identity_json() AS j`);
+    return rows[0]!.j;
   }
 
   /** POST /messages/e2e/identity */
@@ -98,17 +88,9 @@ export class E2eEncryptionService {
 
   /** GET /messages/e2e/devices — my devices (fingerprints only; the keys themselves live in the directory read). */
   async devicesList(auth: AuthContext): Promise<E2eDeviceDto[]> {
-    const rows = await this.db.rows<{ id: string; fingerprint: string; state: string; created_at: Date; approved_at: Date | null; revoked_at: Date | null }>(Prisma.sql`
-      SELECT id::text AS id, left(md5(device_public_key), 16) AS fingerprint, state, created_at, approved_at, revoked_at
-      FROM e2e_devices WHERE user_id = ${auth.user.id}::uuid ORDER BY created_at`);
-    return rows.map((r) => ({
-      id: r.id,
-      fingerprint: r.fingerprint,
-      state: r.state as E2eDeviceDto['state'],
-      created_at: r.created_at.toISOString(),
-      approved_at: r.approved_at?.toISOString() ?? null,
-      revoked_at: r.revoked_at?.toISOString() ?? null,
-    }));
+    void auth;
+    const rows = await this.db.rows<{ j: E2eDeviceDto[] }>(Prisma.sql`SELECT e2e_devices_json() AS j`);
+    return rows[0]!.j;
   }
 
   /** POST /messages/e2e/devices */
@@ -161,13 +143,15 @@ export class E2eEncryptionService {
   /** GET /messages/threads/:id/e2e/keys — the channel key versions of a thread (envelopes only; the keys stay on the devices). */
   async threadKeys(auth: AuthContext, id: string): Promise<{ versions: E2eChannelKeyDto[] }> {
     if (!(await this.messages.thread(auth, id))) throw problems.notFound();
-    const rows = await this.db.rows<{ version: number; envelopes: Record<string, unknown>; created_at: Date }>(Prisma.sql`
-      SELECT version, envelopes, created_at FROM e2e_channel_keys WHERE thread_id = ${id}::uuid ORDER BY version DESC`);
-    return { versions: rows.map((r) => ({ version: r.version, envelopes: r.envelopes, created_at: r.created_at.toISOString() })) };
+    const rows = await this.db.rows<{ j: E2eChannelKeyDto[] }>(Prisma.sql`SELECT e2e_thread_keys_json(${id}::uuid) AS j`);
+    return { versions: rows[0]!.j };
   }
 
   /** POST /messages/threads/e2e — start an encrypted thread. */
   async startE2e(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
+    // The off door refuses before body shape: an empty envelope set while off is 403, not 422.
+    const open = await this.db.rows<{ open: boolean }>(Prisma.sql`SELECT e2e_settings_open() AS open`);
+    if (!open[0]?.open) throw problems.forbidden('action_forbidden', 'End-to-end encryption is off.');
     const b = parse(startE2eSchema, raw);
     const rows = await this.db.rows<{ id: string }>(Prisma.sql`
       SELECT e2e_msg_start(${b.thread_id}::uuid, ${b.to_user_id}::uuid, ${b.subject}::text, ${b.ciphertext}::text, ${b.key_version}::int,

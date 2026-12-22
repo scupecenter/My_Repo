@@ -12,6 +12,9 @@ const settingsValueSchema = z.object({
   enabled: z.boolean().optional(),
   default_for_new_threads: z.boolean().optional(),
   allow_plain_threads: z.boolean().optional(),
+  scope_direct: z.boolean().optional(),
+  scope_channels: z.boolean().optional(),
+  recovery_policy: z.enum(['required', 'optional', 'off']).optional(),
 }).strict();
 const settingsPutSchema = z.object({ reason: z.string().trim().min(3).max(1000), value: settingsValueSchema }).strict();
 
@@ -19,6 +22,9 @@ export interface E2eSettingsState {
   enabled: boolean;
   default_for_new_threads: boolean;
   allow_plain_threads: boolean;
+  scope_direct: boolean;
+  scope_channels: boolean;
+  recovery_policy: 'required' | 'optional' | 'off';
   version: number;
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;

@@ -11,7 +11,7 @@ interface E2eMessageItem extends MessageItem { e2e: boolean; key_version: number
 export interface E2eMessageThread extends Omit<MessageThread, 'original' | 'replies'> { e2e: boolean; original: E2eMessageItem; replies: E2eMessageItem[] }
 export interface E2eMessageThreadSummary extends MessageThreadSummary { e2e: boolean }
 
-export interface E2eSettings { enabled: boolean; default_for_new_threads: boolean; allow_plain_threads: boolean }
+export interface E2eSettings { enabled: boolean; default_for_new_threads: boolean; allow_plain_threads: boolean; scope_direct: boolean; scope_channels: boolean; recovery_policy: 'required' | 'optional' | 'off' }
 export interface E2eSettingsState extends E2eSettings {
   version: number;
   updated_at: string | null;

@@ -34,12 +34,12 @@ export function ConnectE2eSettings() {
   const registerDevice = useRegisterDevice(), approveDevice = useApproveDevice(), revokeDevice = useRevokeDevice();
   if (!q.data) return <QueryFallback queries={[q]} testid="eset-loading" />;
   const cur = q.data;
-  const base: E2eSettings = { enabled: cur.enabled, default_for_new_threads: cur.default_for_new_threads, allow_plain_threads: cur.allow_plain_threads };
+  const base: E2eSettings = { enabled: cur.enabled, default_for_new_threads: cur.default_for_new_threads, allow_plain_threads: cur.allow_plain_threads, scope_direct: cur.scope_direct, scope_channels: cur.scope_channels, recovery_policy: cur.recovery_policy };
   const v = draft ?? base;
   const dirty = JSON.stringify(v) !== JSON.stringify(base);
   const ro = !cur.can_edit;
   const patch = (p: Partial<E2eSettings>) => setDraft({ ...v, ...p });
-  const toggle = (key: keyof E2eSettings, testid: string, label: string, note?: string, disabled = false) => (
+  const toggle = (key: 'enabled' | 'default_for_new_threads' | 'allow_plain_threads' | 'scope_direct' | 'scope_channels', testid: string, label: string, note?: string, disabled = false) => (
     <label className="flex items-start gap-2 text-sm">
       <input type="checkbox" className="mt-1" data-testid={testid} disabled={ro || disabled} checked={!!v[key]} onChange={(e) => patch({ [key]: e.target.checked })} />
       <span><span className="font-semibold">{t(label)}</span>{note && <span className="block text-xs text-mute">{t(note)}</span>}</span>
@@ -99,6 +99,15 @@ export function ConnectE2eSettings() {
         <legend className="px-1 text-xs font-semibold text-mute">{t('eset.options')}</legend>
         {toggle('default_for_new_threads', 'eset-default-new', 'eset.default_for_new_threads', 'eset.default_for_new_threads_note', !v.enabled)}
         {toggle('allow_plain_threads', 'eset-allow-plain', 'eset.allow_plain_threads', 'eset.allow_plain_threads_note', !v.enabled)}
+        {toggle('scope_direct', 'eset-scope-direct', 'eset.scope_direct', 'eset.scope_direct_note', !v.enabled)}
+        {toggle('scope_channels', 'eset-scope-channels', 'eset.scope_channels', 'eset.scope_channels_note', !v.enabled)}
+        <label className="block text-sm font-semibold">{t('eset.recovery_policy')}
+          <select className="input mt-1 font-normal" data-testid="eset-recovery-policy" disabled={ro || !v.enabled} value={v.recovery_policy}
+            onChange={(e) => patch({ recovery_policy: e.target.value as E2eSettings['recovery_policy'] })}>
+            <option value="required">{t('eset.recovery_required')}</option>
+            <option value="optional">{t('eset.recovery_optional')}</option>
+            <option value="off">{t('eset.recovery_off')}</option>
+          </select></label>
       </fieldset>
       <p className="text-xs text-mute" data-testid="eset-updated">
         {cur.updated_by && cur.updated_at ? t('threads.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, i18n.language === 'ar' ? 'ar' : 'en') }) : t('threads.never')}
