@@ -18,13 +18,21 @@ import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, google
 import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
-const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet'] as const;
+export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   slack: ['webhook_url', 'bot_token', 'signing_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
 };
 export type ExtKind = (typeof EXT_KINDS)[number];
+/** Connector registrations of this carrier in the one registry (#3862): Jira is the
+ *  implementation; teams registers kind+config only, the owner engine delivers.
+ *  Slack (9615), Calendar (9621) and schedule sync (9622) are not registered here: their
+ *  full implementations live in carrier #3886, so this carrier carries no duplicate. */
+export const CONNECTOR_REGISTRATIONS = [
+  { kind: 'jira', category: 'tracker', owner_engine: 'integration' },
+  { kind: 'teams', category: 'messaging', owner_engine: 'notifications' },
+] as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
@@ -32,6 +40,14 @@ const configSchema = z.object({
   base_url: httpsUrl.optional(),
   workspace_name: z.string().trim().min(1).max(200).optional(),
   test_path: z.string().trim().regex(/^\/[A-Za-z0-9/_?=&.-]{0,300}$/).optional(),
+  // Jira (FT-42, migration 9625): local entity_type -> Jira issue type, and local status -> Jira status.
+  // Empty maps mean the provider default; unmapped values pass through unchanged. The other sync
+  // fields (provider, project_key, direction, conflict_policy, sync_interval_minutes, push_path)
+  // come from adoptedConfigShape below, the one shared shape.
+  issue_type_map: z.record(z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']),
+    z.string().trim().min(1).max(100)).refine((m) => Object.keys(m).length <= 6).optional(),
+  status_map: z.record(z.string().trim().min(1).max(100),
+    z.string().trim().min(1).max(100)).refine((m) => Object.keys(m).length <= 50).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   // Google Meet (99989): ids are data, client_secret/refresh_token live in the sealed envelope.
   client_id: z.string().trim().min(1).max(300).optional(),
@@ -108,7 +124,7 @@ const envelopeBody = z.object({
   }).strict()).min(1).max(20),
   reason,
 }).strict();
-const linkBody = z.object({
+const linkFields = {
   entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']),
   local_id: z.string().trim().min(1).max(200),
   external_id: z.string().trim().min(1).max(512),
@@ -117,9 +133,29 @@ const linkBody = z.object({
   local_version: z.string().max(200).optional(),
   external_version: z.string().max(200).optional(),
   payload: z.record(z.string(), z.unknown()).default({}),
+};
+const linkBody = z.object({ ...linkFields, reason }).strict();
+const pushBody = z.object({ payload: z.record(z.string(), z.unknown()).default({}), reason }).strict();
+/** Jira direct activation: test the draft (or stored) connection before enabling, and the
+ *  system-generated import template whose identity the import verifies. */
+const jiraTestBody = z.object({
+  config: configSchema.optional(),
+  secret: z.string().min(16).max(2000).optional(),
   reason,
 }).strict();
-const pushBody = z.object({ payload: z.record(z.string(), z.unknown()).default({}), reason }).strict();
+const jiraImportRow = z.object(linkFields).strict();
+const jiraImportBody = z.object({
+  template: z.literal('jira-import'),
+  version: z.literal(1),
+  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/),
+  // preview classifies every row (new / duplicate / conflict / rejected) and writes nothing;
+  // apply writes each new row once and never overwrites a conflicting link.
+  mode: z.enum(['preview', 'apply']).default('apply'),
+  // One explicit confirmation for the writing door: apply without it writes nothing.
+  confirm: z.boolean().default(false),
+  rows: z.array(z.unknown()).min(1).max(500),
+  reason,
+}).strict();
 const releaseBody = z.object({
   name: z.string().trim().min(1).max(200),
   version_label: z.string().trim().min(1).max(80),
@@ -212,6 +248,71 @@ const zoomMeetingBody = z.object({
 
 const PUBLIC_LIMIT = 120;
 
+/** Jira activation proof: a successful connection test leaves this server-only entry in the
+ *  stored Jira config. It is an HMAC (keyed with the secret-sealing key) over the exact base
+ *  URL, project key and secret that were tested, with a short expiry, so saveSetting can refuse
+ *  activation that was never tested, was tested with different connection values, or was tested
+ *  too long ago. The client can neither supply it (configSchema is strict) nor read it (every
+ *  settings response strips it); changing the base URL, project key or secret invalidates it
+ *  because the HMAC no longer matches, and a save that changes any of them drops it. */
+export const JIRA_ACTIVATION_PROOF_KEY = '_jira_activation_proof';
+export const JIRA_ACTIVATION_PROOF_TTL_MS = 10 * 60 * 1000;
+
+const jiraBaseUrl = (v: unknown): string => {
+  if (typeof v !== 'string') return '';
+  let out = v.trim();
+  while (out.endsWith('/')) out = out.slice(0, -1);
+  return out;
+};
+const jiraProjectKey = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+function jiraProofMac(key: Buffer, baseUrl: string, projectKey: string, secret: string, exp: number): string {
+  return createHmac('sha256', key)
+    .update(['jira-activation-proof-v1', jiraBaseUrl(baseUrl), jiraProjectKey(projectKey), secret, String(exp)].join('\n'))
+    .digest('hex');
+}
+
+export function jiraActivationProof(key: Buffer, baseUrl: string, projectKey: string, secret: string, exp: number): Json {
+  return { v: 1, exp, mac: jiraProofMac(key, baseUrl, projectKey, secret, exp) };
+}
+
+function jiraActivationProofValid(key: Buffer, proof: unknown, baseUrl: string, projectKey: string,
+  secret: string, now: number = Date.now()): boolean {
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return false;
+  const { v, exp, mac } = proof as { v?: unknown; exp?: unknown; mac?: unknown };
+  if (v !== 1 || typeof exp !== 'number' || !Number.isFinite(exp) || typeof mac !== 'string') return false;
+  if (exp <= now || exp - now > JIRA_ACTIVATION_PROOF_TTL_MS + 5 * 60 * 1000) return false;
+  const expected = Buffer.from(jiraProofMac(key, baseUrl, projectKey, secret, exp), 'hex');
+  const given = Buffer.from(mac, 'hex');
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+function withoutJiraActivationProof(config: Json): Json {
+  if (!(JIRA_ACTIVATION_PROOF_KEY in config)) return config;
+  const { [JIRA_ACTIVATION_PROOF_KEY]: _proof, ...rest } = config;
+  return rest;
+}
+
+/** One outbound provider POST for both sync paths (manual push and the scheduled tick):
+ *  resolves and pins the admin-configured https URL, sends the sealed secret only as the
+ *  Authorization header, and returns the failure text or null when the provider accepted. */
+async function postProviderSync(config: Json, secret: string | null, body: Json): Promise<string | null> {
+  const url = `${(config.base_url as string).replace(/\/$/, '')}${(config.push_path as string) ?? '/sync'}`;
+  const resolved = await resolveWebhookUrl(url);
+  if ('error' in resolved) return `provider URL refused: ${resolved.error}`;
+  try {
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
+      body: JSON.stringify(body),
+      timeoutMs: 10_000, maxResponseBytes: 1_000_000,
+    });
+    return res.status < 200 || res.status >= 300 ? `provider answered ${res.status}` : null;
+  } catch {
+    return 'provider request failed';
+  }
+}
+
 /**
  * TEST2-09 (B09) key order for integration secrets: [active, ...read-only fallbacks]. The active
  * key is the dedicated INTEGRATION_ENC_KEY when set, else an HKDF domain-separated derivation
@@ -237,6 +338,15 @@ export function integrationEncKeys(totpEncKey: string, integrationEncKey?: strin
  * Team chat (migration 9619): channel messages (MessageCard) and inbound channel events. The
  * stored secret is a JSON envelope {"webhook_url", "security_token?", "bot_token?", "signing_secret?"}; the webhook URL is the
  * credential, so it never sits in config.
+ * Teams (9619) is a connector registration only here: kind, config and secret in the
+ * shared settings, registered in the one connector registry (#3862); it owns no message
+ * store in this carrier, delivery/inbound belong to the notifications engine. Slack,
+ * Calendar and schedule sync are not registered here (full implementations in #3886).
+ * Jira sync (migration 9625): issue_type_map / status_map in the Jira config, and the scheduled
+ * sync tick that consumes direction, conflict_policy and sync_interval_minutes (every 5 minutes
+ * in JobsService, registry code jira_sync; manual run-now POST
+ * /settings/integrations/external/jira/sync). The stored secret is the Jira API token, used as
+ * the Bearer token for the Jira REST calls, never hardcoded.
  * Channel chat (migration 9986): channel messages (Block Kit) and inbound channel events, via
  * the incoming webhook or the bot API. The stored secret is a JSON envelope {"webhook_url",
  * "bot_token?", "signing_secret?"}; the webhook URL is the credential, so it never sits in config.
@@ -428,7 +538,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   // ---- Settings (System Admin) ----
   async listSettings(): Promise<Json> {
-    return this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
+    const r = await this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
+    const items = Array.isArray(r.items) ? (r.items as Json[]).map((i) => (i.kind === 'jira'
+      ? { ...i, config: withoutJiraActivationProof((i.config as Json) ?? {}) } : i)) : r.items;
+    return { ...r, items };
   }
 
   /**
@@ -572,9 +685,36 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
       }
     }
+    let configToSave: Json = { ...b.config };
+    if (kind === 'jira') {
+      // Activation gate (fail closed): enabling Jira, or changing its base URL, project key or
+      // secret while it is on, needs a sealed secret and a recent successful connection test of
+      // exactly those values. Saving other fields of an already-enabled, unchanged connection
+      // needs no new test. A proof that no longer matches is dropped, never carried over.
+      const stored = await this.setting('jira');
+      const effectiveSecret = b.clear_secret ? null : (b.secret ?? stored.secret);
+      const baseUrl = jiraBaseUrl(b.config.base_url);
+      const projectKey = jiraProjectKey(b.config.project_key);
+      if (b.enabled && !effectiveSecret) {
+        throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A secret is required to enable this integration.' }]);
+      }
+      const proof = stored.config[JIRA_ACTIVATION_PROOF_KEY];
+      const proofValid = effectiveSecret !== null && baseUrl !== '' && projectKey !== ''
+        && jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey, effectiveSecret);
+      if (b.enabled && effectiveSecret !== null) {
+        const connectionChanged = baseUrl !== jiraBaseUrl(stored.config.base_url)
+          || projectKey !== jiraProjectKey(stored.config.project_key)
+          || effectiveSecret !== stored.secret;
+        if ((!stored.enabled || connectionChanged) && !proofValid) {
+          throw problems.validation([{ path: '/enabled', code: 'invalid',
+            message: 'Test the Jira connection successfully before enabling it. The test must match the base URL, project key and secret being saved and be less than 10 minutes old.' }]);
+        }
+      }
+      if (proofValid) configToSave = { ...configToSave, [JIRA_ACTIVATION_PROOF_KEY]: proof };
+    }
     const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
-      ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+      ${JSON.stringify(configToSave)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
     if (kind === 'zoom') {
       // Any Zoom save invalidates the cached access token, so a rotated or deleted credential
       // never keeps working from memory; a full delete also wipes the stored OAuth token and
@@ -584,7 +724,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         await this.door(Prisma.sql`SELECT zoom_oauth_clear(${b.reason}::text) AS r`);
       }
     }
-    return saved;
+    return kind === 'jira' ? { ...saved, config: withoutJiraActivationProof((saved.config as Json) ?? {}) } : saved;
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
@@ -749,6 +889,35 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return raw;
   }
 
+  // ---- Jira mapping (migration 9625): the stored issue_type_map / status_map. An empty map
+  // means the provider default; an unmapped value passes through unchanged. ----
+  private jiraIssueType(entityType: string, config: Json): string | undefined {
+    const map = config.issue_type_map as Record<string, string> | undefined;
+    return map && typeof map === 'object' ? map[entityType] : undefined;
+  }
+
+  private jiraStatus(localStatus: string, config: Json): string {
+    const map = config.status_map as Record<string, string> | undefined;
+    return map && typeof map === 'object' && typeof map[localStatus] === 'string'
+      ? (map[localStatus] as string) : localStatus;
+  }
+
+  private jiraLocalStatus(jiraStatus: string, config: Json): string {
+    const map = config.status_map as Record<string, string> | undefined;
+    if (map && typeof map === 'object') {
+      for (const [local, remote] of Object.entries(map)) if (remote === jiraStatus) return local;
+    }
+    return jiraStatus;
+  }
+
+  private jiraEntityType(issueType: string, config: Json): string | undefined {
+    const map = config.issue_type_map as Record<string, string> | undefined;
+    if (map && typeof map === 'object') {
+      for (const [entity, remote] of Object.entries(map)) if (remote === issueType) return entity;
+    }
+    return undefined;
+  }
+
   async saveLink(rawKind: string, raw: unknown): Promise<Json> {
     const system = this.syncKind(rawKind);
     const b = parse(linkBody, raw);
@@ -761,38 +930,50 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT sync_links_json(${system}::text) AS r`);
   }
 
-  /** Pushes one link to the provider and records the result; the event log is the audit trail. */
+  /** Pushes one link to the provider and records the result; the event log is the audit trail.
+   * For Jira the mapped issue type and status ride in the stored event payload as well as in the
+   * provider body, so the audit trail shows what was actually sent. */
   async pushLink(rawKind: string, linkId: string, raw: unknown): Promise<Json> {
     const system = this.syncKind(rawKind);
     parse(z.string().uuid(), linkId);
     const b = parse(pushBody, raw);
-    const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
-      ${JSON.stringify(b.payload)}::jsonb, ${b.reason}::text) AS r`);
     const s = await this.setting(system);
+    // Disabled means no outbound send, even though the sealed secret is kept for re-enabling:
+    // refuse before any outbound event is created, so nothing is recorded or sent and the
+    // secret never leaves the server. Shared by Jira and ERP (syncKind admits only those two).
+    if (!s.enabled) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is off. A System Admin enables it in Settings first.' });
+    }
+    // Jira (migration 9625): map the entity to its Jira issue type and the payload status to its
+    // Jira status before anything is stored or sent; unmapped values pass through unchanged.
+    const storedPayload: Json = { ...b.payload };
+    if (system === 'jira') {
+      const links = await this.door(Prisma.sql`SELECT sync_links_json(${system}::text) AS r`);
+      const link = ((links.items as Json[]) ?? []).find((l) => l.id === linkId);
+      if (link) {
+        const issueType = this.jiraIssueType(link.entity_type as string, s.config);
+        if (issueType) storedPayload.issue_type = issueType;
+        const localStatus = storedPayload.status;
+        if (typeof localStatus === 'string' && localStatus) {
+          storedPayload.status = this.jiraStatus(localStatus, s.config);
+        }
+      }
+    }
+    const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
+      ${JSON.stringify(storedPayload)}::jsonb, ${b.reason}::text) AS r`);
     let error: string | null = null;
     if (!s.secret || typeof s.config.base_url !== 'string') {
       error = 'integration is not fully configured';
     } else {
-      const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
-      const resolved = await resolveWebhookUrl(url);
-      if ('error' in resolved) error = `provider URL refused: ${resolved.error}`;
-      else {
-        try {
-          const res = await requestPinnedHttpsBody(resolved.target, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
-            body: JSON.stringify({
-              system, entity_type: ev.entity_type, local_id: ev.local_id,
-              external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
-              ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
-            }),
-            timeoutMs: 10_000, maxResponseBytes: 1_000_000,
-          });
-          if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
-        } catch {
-          error = 'provider request failed';
-        }
-      }
+      error = await postProviderSync(s.config, s.secret, {
+        system, entity_type: ev.entity_type, local_id: ev.local_id,
+        external_id: ev.external_id, external_key: ev.external_key, payload: storedPayload,
+        ...(system === 'jira'
+          ? { project_key: s.config.project_key,
+              ...(typeof storedPayload.issue_type === 'string' ? { issue_type: storedPayload.issue_type } : {}),
+              ...(typeof storedPayload.status === 'string' ? { status: storedPayload.status } : {}) }
+          : { company_code: s.config.company_code }),
+      });
     }
     const marked = await this.door(Prisma.sql`SELECT sync_event_mark(${ev.event_id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`);
@@ -814,6 +995,37 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     delivery: string | undefined, body: Json, ip: string | null): Promise<Json> {
     const system = this.syncKind(rawKind);
     await this.requireWebhook(system, rawBody, signature, ip);
+    // Jira (migration 9625): translate the Jira status and issue type back through the stored
+    // maps, and let the stored conflict_policy decide a conflict. ERP keeps the original door.
+    if (system === 'jira') {
+      const s = await this.setting('jira', true);
+      const policy = (s.config.conflict_policy as string) ?? 'manual';
+      const incoming = (body.payload as Json) ?? {};
+      const fields = (incoming.fields as Json) ?? {};
+      const remoteIssueType = typeof body.issue_type === 'string' ? body.issue_type
+        : typeof (fields.issuetype as Json)?.name === 'string' ? ((fields.issuetype as Json).name as string) : undefined;
+      const remoteStatus = typeof body.status === 'string' ? body.status
+        : typeof (fields.status as Json)?.name === 'string' ? ((fields.status as Json).name as string)
+        : typeof incoming.status === 'string' ? (incoming.status as string) : undefined;
+      const mapped: Json = { ...incoming };
+      if (typeof remoteStatus === 'string' && remoteStatus) {
+        mapped.local_status = this.jiraLocalStatus(remoteStatus, s.config);
+      }
+      if (typeof remoteIssueType === 'string' && remoteIssueType) mapped.issue_type = remoteIssueType;
+      const payload = {
+        system,
+        event_type: typeof body.event_type === 'string' ? body.event_type : 'update',
+        external_id: body.external_id, external_key: body.external_key,
+        entity_type: typeof body.entity_type === 'string' ? body.entity_type
+          : (typeof remoteIssueType === 'string' ? this.jiraEntityType(remoteIssueType, s.config) : undefined),
+        local_id: body.local_id,
+        external_version: body.external_version, base_version: body.base_version,
+        // Replay closure: the dedup key is bound to the signed bytes, never to the unsigned delivery header.
+        dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+        payload: mapped,
+      };
+      return this.doorJob(Prisma.sql`SELECT jira_sync_inbound(${JSON.stringify(payload)}::jsonb, ${policy}::text) AS r`, 'sync_inbound');
+    }
     const payload = {
       system,
       event_type: typeof body.event_type === 'string' ? body.event_type : 'update',
@@ -2196,6 +2408,387 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async googleMeetMeetingGet(meetingId: string): Promise<Json> {
     parse(z.string().uuid(), meetingId);
     return this.door(Prisma.sql`SELECT google_meet_meeting_get(${meetingId}::uuid) AS r`);
+  }
+
+  // ---- Jira scheduled sync (FT-42, migration 9625): the consumer of direction,
+  // conflict_policy and sync_interval_minutes. The tick runs every 5 minutes (JobsService,
+  // registry code jira_sync) and starts a pass only when jira_sync_tick_due(); the manual
+  // run-now door bypasses the interval, never the enabled/config checks. One pass already
+  // running blocks a second one. A provider failure on one link never aborts the pass. ----
+  /** Tests the Jira connection for real before activation: the draft config/secret from the
+   *  settings screen when given, else the stored ones, against the Jira project endpoint over
+   *  the same pinned-https, public-address-checked path the sync uses. The secret is never
+   *  returned; a provider failure answers ok:false with the reason, never a silent pass. */
+  async jiraTestConnection(raw: unknown): Promise<Json> {
+    const b = parse(jiraTestBody, raw);
+    const s = await this.setting('jira');
+    const config: Json = { ...s.config, ...(b.config ?? {}) };
+    const secret = b.secret ?? s.secret;
+    const baseUrl = typeof config.base_url === 'string' ? config.base_url : '';
+    const projectKey = typeof config.project_key === 'string' ? config.project_key : '';
+    if (!baseUrl) {
+      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to test this integration.' }]);
+    }
+    if (!projectKey) {
+      throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to test this integration.' }]);
+    }
+    if (!secret) {
+      throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A secret is required to test this integration.' }]);
+    }
+    const testedAt = new Date().toISOString();
+    const url = `${baseUrl.replace(/\/$/, '')}/rest/api/3/project/${encodeURIComponent(projectKey)}`;
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) {
+      await this.jiraClearActivationProof(baseUrl, projectKey, secret, b.reason);
+      return { ok: false, project_key: projectKey, error: `provider URL refused: ${resolved.error}`, tested_at: testedAt };
+    }
+    try {
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' },
+        timeoutMs: 10_000, maxResponseBytes: 1_000_000,
+      });
+      if (res.status < 200 || res.status >= 300) {
+        await this.jiraClearActivationProof(baseUrl, projectKey, secret, b.reason);
+        return { ok: false, project_key: projectKey, status: res.status, error: `provider answered ${res.status}`, tested_at: testedAt };
+      }
+      let name: string | undefined;
+      try {
+        const data = JSON.parse(res.body.toString('utf8')) as Json;
+        if (typeof data.name === 'string') name = data.name;
+      } catch { /* a 2xx with a non-JSON body still proves the connection */ }
+      const proofExpiresAt = Date.now() + JIRA_ACTIVATION_PROOF_TTL_MS;
+      try {
+        // Persist the proof against the freshest stored row, preserving its enabled state,
+        // config and sealed secret; only the server-only proof entry changes.
+        const fresh = await this.setting('jira');
+        const freshConfig = { ...withoutJiraActivationProof(fresh.config),
+          [JIRA_ACTIVATION_PROOF_KEY]: jiraActivationProof(this.encKey(), baseUrl, projectKey, secret, proofExpiresAt) };
+        await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, ${fresh.enabled}::boolean,
+          ${JSON.stringify(freshConfig)}::jsonb, ${null}::text, false::boolean, ${b.reason}::text) AS r`);
+      } catch {
+        return { ok: false, project_key: projectKey, tested_at: testedAt,
+          error: 'the connection test succeeded but its activation proof could not be stored; test again' };
+      }
+      return { ok: true, project_key: projectKey, ...(name ? { project_name: name } : {}), status: res.status,
+        tested_at: testedAt, activation_proof_expires_at: new Date(proofExpiresAt).toISOString() };
+    } catch {
+      await this.jiraClearActivationProof(baseUrl, projectKey, secret, b.reason);
+      return { ok: false, project_key: projectKey, error: 'provider request failed', tested_at: testedAt };
+    }
+  }
+
+  /** A failed test of the exact connection an earlier proof covers revokes that proof, so a
+   *  stale success can never activate a connection that has just failed. Best effort: the
+   *  failure result is returned either way and activation still fails closed without a proof. */
+  private async jiraClearActivationProof(baseUrl: string, projectKey: string, secret: string, reason: string): Promise<void> {
+    try {
+      const fresh = await this.setting('jira');
+      const proof = fresh.config[JIRA_ACTIVATION_PROOF_KEY];
+      if (!jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey, secret)) return;
+      await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, ${fresh.enabled}::boolean,
+        ${JSON.stringify(withoutJiraActivationProof(fresh.config))}::jsonb, ${null}::text, false::boolean, ${reason}::text) AS r`);
+    } catch { /* the failed test result stands; no proof is created here */ }
+  }
+
+  /** Deletes the Jira connection: disabled, config emptied and the sealed secret wiped in one
+   *  audited save through the same settings door. Sync links and run history stay as records;
+   *  nothing can sync, push or answer a webhook until an admin enters new settings. */
+  async jiraDeleteConnection(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    const saved = await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, false::boolean,
+      '{}'::jsonb, ${null}::text, true::boolean, ${b.reason}::text) AS r`);
+    return { ...saved, kind: 'jira', enabled: false, config: {}, has_secret: false, deleted: true };
+  }
+
+  /** The system-generated Jira import template: identity, version and the exact row structure
+   *  the import accepts, with required and optional fields named. */
+  async jiraImportTemplate(): Promise<Json> {
+    await this.listSettings();
+    const s = await this.setting('jira');
+    return {
+      template: 'jira-import',
+      version: 1,
+      system: 'jira',
+      project_key: typeof s.config.project_key === 'string' ? s.config.project_key : null,
+      fields: [
+        { name: 'entity_type', required: true, type: 'enum', values: ['task', 'record', 'site', 'contractor', 'invoice', 'document'] },
+        { name: 'local_id', required: true, type: 'string', max_length: 200 },
+        { name: 'external_id', required: true, type: 'string', max_length: 512 },
+        { name: 'external_key', required: false, type: 'string', max_length: 200 },
+        { name: 'direction', required: false, type: 'enum', values: ['two_way', 'inbound', 'outbound'], default: 'two_way' },
+        { name: 'local_version', required: false, type: 'string', max_length: 200 },
+        { name: 'external_version', required: false, type: 'string', max_length: 200 },
+        { name: 'payload', required: false, type: 'object', default: {} },
+      ],
+      example_row: { entity_type: 'task', local_id: 'task-id', external_id: '10001', external_key: 'OPS-1', direction: 'two_way' },
+      maps: {
+        issue_type_map: (s.config.issue_type_map as Json | undefined) ?? {},
+        status_map: (s.config.status_map as Json | undefined) ?? {},
+      },
+      modes: ['preview', 'apply'],
+      requires_confirmation_for_apply: true,
+      rows: [],
+    };
+  }
+
+  /** Separate door from Jira sync: wrong template/version/project refused whole; a row keyed to
+   *  another project is out of scope. Preview classifies new/duplicate/conflict/rejected writing
+   *  nothing; apply is atomic — any conflict/rejected refuses whole, clean file writes once. */
+  async jiraImport(raw: unknown): Promise<Json> {
+    const b = parse(jiraImportBody, raw);
+    const s = await this.setting('jira');
+    const configured = typeof s.config.project_key === 'string' ? s.config.project_key : '';
+    if (!configured || b.project_key !== configured) {
+      throw problems.validation([{ path: '/project_key', code: 'invalid', message: 'The file belongs to another Jira project; nothing was applied.' }]);
+    }
+    const existing = await this.door(Prisma.sql`SELECT sync_links_json('jira'::text) AS r`);
+    const stored = ((existing.items as Json[]) ?? []).map((l) => ({
+      entity_type: String(l.entity_type ?? ''), local_id: String(l.local_id ?? ''), external_id: String(l.external_id ?? ''),
+    }));
+    const seen = new Set<string>(); const items: Json[] = []; const errors: Json[] = [];
+    const toWrite: { row: number; data: z.infer<typeof jiraImportRow> }[] = [];
+    let duplicates = 0; let conflicts = 0;
+    for (let i = 0; i < b.rows.length; i += 1) {
+      const parsed = jiraImportRow.safeParse(b.rows[i]);
+      if (!parsed.success) { errors.push({ row: i + 1, status: 'rejected', error: parsed.error.issues.map((x) => `${x.path.join('.') || 'row'}: ${x.message}`).join('; ') }); continue; }
+      const d = parsed.data;
+      if (d.external_key && !d.external_key.startsWith(`${configured}-`)) {
+        errors.push({ row: i + 1, status: 'rejected', error: 'The row belongs to another Jira project (external_key scope); nothing was applied.' }); continue;
+      }
+      const key = `${d.entity_type}\u0000${d.local_id}\u0000${d.external_id}`;
+      const sameLocal = stored.find((l) => l.entity_type === d.entity_type && l.local_id === d.local_id);
+      const sameExternal = stored.find((l) => l.entity_type === d.entity_type && l.external_id === d.external_id);
+      if (seen.has(key) || (sameLocal && sameLocal.external_id === d.external_id)) {
+        duplicates += 1; items.push({ row: i + 1, status: 'duplicate', external_id: d.external_id }); continue;
+      }
+      if ((sameLocal && sameLocal.external_id !== d.external_id) || (sameExternal && sameExternal.local_id !== d.local_id)
+        || [...seen].some((k) => { const [et, local, external] = k.split('\u0000'); return et === d.entity_type && (local === d.local_id || external === d.external_id); })) {
+        conflicts += 1; errors.push({ row: i + 1, status: 'conflict', error: 'The row conflicts with a stored or earlier link; nothing was overwritten.' }); continue;
+      }
+      seen.add(key); toWrite.push({ row: i + 1, data: d }); items.push({ row: i + 1, status: 'new', external_id: d.external_id });
+    }
+    const rejected = errors.length - conflicts;
+    const base = { template: b.template, version: b.version, project_key: configured, mode: b.mode,
+      maps: {
+        issue_type_map: (s.config.issue_type_map as Json | undefined) ?? {},
+        status_map: (s.config.status_map as Json | undefined) ?? {},
+      },
+      requires_confirmation: b.mode !== 'apply' || !b.confirm,
+      previewed: toWrite.length, duplicates, conflicts, rejected, items, errors };
+    if (b.mode === 'preview') return { ...base, status: 'preview', imported: 0 };
+    if (!b.confirm) return { ...base, status: 'confirmation_required', imported: 0 };
+    if (conflicts > 0 || rejected > 0) return { ...base, status: 'refused', imported: 0 };
+    // One statement for the whole batch: every sync_link_save runs inside it, so a database
+    // failure on any row rolls the entire apply back — no partial import can survive, whatever
+    // transaction the caller runs in. (Sequential per-row doors only looked atomic.)
+    let imported = 0;
+    if (toWrite.length > 0) {
+      const batch = JSON.stringify(toWrite.map((w) => ({ row: w.row, data: { ...w.data, system: 'jira' } })));
+      const saved = await this.door(Prisma.sql`SELECT COALESCE(jsonb_agg(
+          jsonb_build_object('row', (e->>'row')::int, 'saved', sync_link_save(e->'data', ${b.reason}::text))
+          ORDER BY ord), '[]'::jsonb) AS r
+        FROM jsonb_array_elements(${batch}::jsonb) WITH ORDINALITY AS t(e, ord)`) as unknown as Json[];
+      for (const entry of saved) {
+        imported += 1; const item = items.find((x) => x.row === entry.row);
+        if (item) { item.status = 'imported'; item.id = (entry.saved as Json)?.id ?? null; }
+      }
+    }
+    return { ...base, status: 'applied', imported };
+  }
+
+  async jiraSyncRuns(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT jira_sync_runs_json() AS r`);
+  }
+
+  /** Runs one Jira sync pass now (System Admin, reason, audited). */
+  async jiraSyncNow(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    return this.runJiraSync('manual', b.reason);
+  }
+
+  /** The scheduled tick (JobsService): runs only when the stored interval has elapsed. */
+  async jiraSyncTick(): Promise<Json> {
+    return this.runJiraSync('tick', 'Jira sync tick.');
+  }
+
+  private async jiraSyncDoor(sql: Prisma.Sql, tick: boolean): Promise<Json> {
+    return tick
+      ? this.doorJob(sql, 'jira_sync')
+      : this.door(sql);
+  }
+
+  private async runJiraSync(trigger: 'tick' | 'manual', reason: string): Promise<Json> {
+    const tick = trigger === 'tick';
+    const s = await this.setting('jira', tick);
+    if (!s.enabled || !s.secret || typeof s.config.base_url !== 'string') {
+      if (!tick) {
+        throw new ProblemException(403, 'action_forbidden', { detail: 'Jira sync is off. A System Admin enables it in Settings first.' });
+      }
+      return { due: false, reason: 'jira off or not configured' };
+    }
+    const direction = (s.config.direction as string) ?? 'two_way';
+    const policy = (s.config.conflict_policy as string) ?? 'manual';
+    const start = await this.jiraSyncDoor(
+      Prisma.sql`SELECT jira_sync_run_start(${trigger}::text, ${direction}::text, ${reason}::text) AS r`, tick);
+    if (start.due !== true) return start;
+    const runId = start.id as string;
+    const counts: Record<string, number> = {
+      pushed: 0, push_failed: 0, push_skipped: 0,
+      pulled: 0, applied: 0, duplicates: 0, conflicts: 0, local_wins: 0, unlinked: 0, unchanged: 0, pull_error: 0,
+    };
+    let error: string | null = null;
+    try {
+      if (direction !== 'inbound') await this.jiraSyncPush(s, runId, counts, tick);
+      if (direction !== 'outbound') await this.jiraSyncPull(s, runId, policy, counts, tick);
+    } catch (e) {
+      error = e instanceof Error ? (e.message.split('\n')[0] ?? 'sync failed') : 'sync failed';
+    }
+    const note = error ?? ((counts.conflicts ?? 0) > 0
+      ? `${counts.conflicts} conflict(s) need a manual decision (conflict_policy ${policy})`
+      : 'Sync pass finished.');
+    const marked = await this.jiraSyncDoor(
+      Prisma.sql`SELECT jira_sync_run_mark(${runId}::uuid, ${error ? 'failed' : 'ok'}::text,
+        ${JSON.stringify(counts)}::jsonb, ${note}::text) AS r`, tick);
+    return { ...start, ...marked, counts };
+  }
+
+  /**
+   * Pushes the links that need pushing: new (linked), failed (error), or locally changed since
+   * their last sync. Already-synced unchanged links are left alone; inbound-only, conflicted
+   * and paused links are never pushed. The mapped issue type and status ride in the stored event
+   * payload and in the provider body.
+   */
+  private async jiraSyncPush(
+    s: { config: Json; secret: string | null }, runId: string,
+    counts: Record<string, number>, tick: boolean,
+  ): Promise<void> {
+    const links = await this.jiraSyncDoor(Prisma.sql`SELECT jira_sync_links_json() AS r`, tick);
+    const items = ((links.items as Json[]) ?? []) as Record<string, unknown>[];
+    for (const link of items) {
+      const linkDir = link.direction as string;
+      const linkStatus = link.status as string;
+      const changed = typeof link.local_version === 'string' && link.local_version !== ''
+        && typeof link.last_synced_at === 'string' && typeof link.updated_at === 'string'
+        && (link.updated_at as string) > (link.last_synced_at as string);
+      if (linkDir === 'inbound' || linkStatus === 'paused' || linkStatus === 'conflict'
+        || (linkStatus !== 'linked' && linkStatus !== 'error' && !(linkStatus === 'synced' && changed))) {
+        counts.push_skipped = (counts.push_skipped ?? 0) + 1;
+        continue;
+      }
+      try {
+        const payloadBase = (link.payload as Json) ?? {};
+        const mapped: Json = { ...payloadBase };
+        const issueType = this.jiraIssueType(link.entity_type as string, s.config);
+        if (issueType) mapped.issue_type = issueType;
+        if (typeof mapped.status === 'string' && mapped.status) {
+          mapped.status = this.jiraStatus(mapped.status as string, s.config);
+        }
+        const ev = await this.jiraSyncDoor(
+          Prisma.sql`SELECT jira_sync_event_outbound(${link.id as string}::uuid,
+            ${`jira-sync:${runId}:${link.id as string}`}::text, ${JSON.stringify(mapped)}::jsonb) AS r`, tick);
+        const error = await postProviderSync(s.config, s.secret, {
+          system: 'jira', entity_type: ev.entity_type, local_id: ev.local_id,
+          external_id: ev.external_id, external_key: ev.external_key, payload: mapped,
+          project_key: s.config.project_key,
+          ...(typeof mapped.issue_type === 'string' ? { issue_type: mapped.issue_type } : {}),
+          ...(typeof mapped.status === 'string' ? { status: mapped.status } : {}),
+        });
+        await this.jiraSyncDoor(
+          Prisma.sql`SELECT jira_sync_event_mark(${ev.event_id as string}::uuid,
+            ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`, tick);
+        if (error) counts.push_failed = (counts.push_failed ?? 0) + 1;
+        else counts.pushed = (counts.pushed ?? 0) + 1;
+      } catch {
+        counts.push_failed = (counts.push_failed ?? 0) + 1;
+      }
+    }
+  }
+
+  /**
+   * Pulls the Jira issues updated inside the last sync interval and applies each through the
+   * policy-aware inbound door. An issue already at the stored external version is unchanged
+   * and skipped; a provider failure is counted and never aborts the pass.
+   */
+  private async jiraSyncPull(
+    s: { config: Json; secret: string | null }, runId: string, policy: string,
+    counts: Record<string, number>, tick: boolean,
+  ): Promise<void> {
+    const baseUrl = (s.config.base_url as string).replace(/\/$/, '');
+    const projectKey = s.config.project_key as string;
+    const interval = typeof s.config.sync_interval_minutes === 'number' ? s.config.sync_interval_minutes : 60;
+    const jql = `project = ${projectKey} AND updated >= -${interval}m ORDER BY updated ASC`;
+    const url = `${baseUrl}/rest/api/3/search?jql=${encodeURIComponent(jql)}&maxResults=100&fields=key,issuetype,status,updated`;
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) {
+      counts.pull_error = (counts.pull_error ?? 0) + 1;
+      return;
+    }
+    let data: Json;
+    try {
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${s.secret}`, Accept: 'application/json' },
+        timeoutMs: 15_000, maxResponseBytes: 1_000_000,
+      });
+      if (res.status < 200 || res.status >= 300) {
+        counts.pull_error = (counts.pull_error ?? 0) + 1;
+        return;
+      }
+      try { data = JSON.parse(res.body.toString('utf8')) as Json; } catch { data = {}; }
+    } catch {
+      counts.pull_error = (counts.pull_error ?? 0) + 1;
+      return;
+    }
+    const links = await this.jiraSyncDoor(Prisma.sql`SELECT jira_sync_links_json() AS r`, tick);
+    const byExternal = new Map<string, Record<string, unknown>>();
+    for (const l of (((links.items as Json[]) ?? []) as Record<string, unknown>[])) {
+      byExternal.set(l.external_id as string, l);
+    }
+    const issues = ((data.issues as Json[]) ?? []) as Record<string, unknown>[];
+    counts.pulled = (counts.pulled ?? 0) + issues.length;
+    for (const issue of issues) {
+      const fields = (issue.fields as Json) ?? {};
+      const issueId = typeof issue.id === 'string' ? issue.id : typeof issue.key === 'string' ? issue.key : '';
+      if (!issueId) continue;
+      const stored = byExternal.get(issueId);
+      const updated = typeof fields.updated === 'string' ? fields.updated : undefined;
+      if (stored && updated && stored.external_version === updated) {
+        counts.unchanged = (counts.unchanged ?? 0) + 1;
+        continue;
+      }
+      const issuetype = (fields.issuetype as Json)?.name;
+      const remoteStatus = (fields.status as Json)?.name;
+      const payload: Json = {
+        status: remoteStatus, issue_type: issuetype, key: issue.key,
+      };
+      if (typeof remoteStatus === 'string' && remoteStatus) {
+        payload.local_status = this.jiraLocalStatus(remoteStatus, s.config);
+      }
+      const body = {
+        system: 'jira',
+        event_type: 'issue_updated',
+        external_id: issueId,
+        external_key: typeof issue.key === 'string' ? issue.key : undefined,
+        entity_type: typeof issuetype === 'string' ? this.jiraEntityType(issuetype, s.config) : undefined,
+        local_id: stored ? (stored.local_id as string) : undefined,
+        external_version: updated,
+        base_version: stored ? (stored.external_version as string | undefined) : undefined,
+        dedup_key: `jira-pull:${runId}:${issueId}`,
+        payload,
+      };
+      try {
+        const r = await this.jiraSyncDoor(
+          Prisma.sql`SELECT jira_sync_inbound(${JSON.stringify(body)}::jsonb, ${policy}::text) AS r`, tick);
+        if (r.duplicate === true) counts.duplicates = (counts.duplicates ?? 0) + 1;
+        else if (r.status === 'conflict') counts.conflicts = (counts.conflicts ?? 0) + 1;
+        else if (typeof r.note === 'string' && (r.note as string).startsWith('unlinked')) counts.unlinked = (counts.unlinked ?? 0) + 1;
+        else if (typeof r.note === 'string' && (r.note as string).includes('local version kept')) counts.local_wins = (counts.local_wins ?? 0) + 1;
+        else counts.applied = (counts.applied ?? 0) + 1;
+      } catch {
+        counts.pull_error = (counts.pull_error ?? 0) + 1;
+      }
+    }
   }
 
   // ---- Release management (FT-43) ----

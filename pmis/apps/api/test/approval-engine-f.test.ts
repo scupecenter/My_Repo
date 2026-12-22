@@ -73,9 +73,11 @@ describe('approval engine (9920)', () => {
     )).rows.map((r: { code: string }) => r.code);
     expect(codes).toEqual(['approval_escalation', 'client_setup_overdue', 'ext_sync', 'jira_sync', 'pmo_report_schedules', 'pmo_ticks', 'task_due']);
     // P0-5: the one registry registers the new PMO/approval loops OFF by default.
+    // jira_sync is the exception (9625): ON at minutes cadence, because the loop does
+    // nothing while the Jira integration itself is off (one activation decision).
     const off = (await db.query(
       "SELECT code FROM job_registry WHERE code IN ('pmo_ticks','approval_escalation','pmo_report_schedules','ext_sync','jira_sync') AND is_active = false ORDER BY code")).rows.map((r: { code: string }) => r.code);
-    expect(off).toEqual(['approval_escalation', 'ext_sync', 'jira_sync', 'pmo_report_schedules', 'pmo_ticks']);
+    expect(off).toEqual(['approval_escalation', 'ext_sync', 'pmo_report_schedules', 'pmo_ticks']);
     // The one inbox names every approval area, PMO areas included.
     const inbox2 = await admin.api.call('get', '/approval-engine/inbox');
     const areaKeys = (inbox2.body.areas as { key: string }[]).map((a) => a.key);
