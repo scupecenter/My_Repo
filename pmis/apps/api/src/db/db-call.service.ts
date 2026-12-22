@@ -93,17 +93,14 @@ export async function readSessionlessDoorJson<T>(db: RawDoorDb, sql: Prisma.Sql)
  * transaction, so actor and row security apply beneath.
  */
 /** Membership probe: the project exists and the caller is a System Admin or a project member. */
-export function askProjectMemberQuery(projectId: string): { text: string; values: unknown[] } {
-  return {
-    text: `SELECT EXISTS (
+export function askProjectMemberQuery(projectId: string): Prisma.Sql {
+  return Prisma.sql`SELECT EXISTS (
              SELECT 1 FROM projects p
-             WHERE p.id = $1::uuid
+             WHERE p.id = ${projectId}::uuid
                AND (public.app_actor_is_system_admin()
                     OR EXISTS (SELECT 1 FROM project_members pm
                                WHERE pm.project_id = p.id AND pm.user_id = public.app_actor()))
-           ) AS ok`,
-    values: [projectId],
-  };
+           ) AS ok`;
 }
 
 /**
@@ -116,44 +113,43 @@ export function askProjectMemberQuery(projectId: string): { text: string; values
 export function askProjectScopeQuery(
   projectId: string,
   ids: readonly string[],
-): { text: string; values: unknown[] } {
-  return {
-    text: `SELECT 'site:' || s.id::text AS k FROM sites s
-             WHERE s.project_id = $1::uuid AND s.id::text = ANY($2::text[])
+): Prisma.Sql {
+  const idList = [...ids];
+  return Prisma.sql`SELECT 'site:' || s.id::text AS k FROM sites s
+             WHERE s.project_id = ${projectId}::uuid AND s.id::text = ANY(${idList}::text[])
            UNION
            SELECT 'register:' || r.id::text FROM register_records r
              JOIN sites s ON s.id = r.site_id
-             WHERE s.project_id = $1::uuid AND r.id::text = ANY($2::text[])
+             WHERE s.project_id = ${projectId}::uuid AND r.id::text = ANY(${idList}::text[])
+             AND app_region_read(r.is_global, r.region_id)
            UNION
            SELECT 'register:' || r.entity_id::text FROM register_records r
              JOIN sites s ON s.id = r.site_id
-             WHERE s.project_id = $1::uuid AND r.entity_id::text = ANY($2::text[])
+             WHERE s.project_id = ${projectId}::uuid AND r.entity_id::text = ANY(${idList}::text[])
+             AND app_region_read(r.is_global, r.region_id)
            UNION
            SELECT 'document:' || f.id::text FROM document_files f
              JOIN document_slots sl ON sl.id = f.slot_id
              JOIN sites s ON s.id = sl.site_id
-             WHERE s.project_id = $1::uuid AND f.id::text = ANY($2::text[])
+             WHERE s.project_id = ${projectId}::uuid AND f.id::text = ANY(${idList}::text[])
            UNION
            SELECT 'task:' || t.id::text FROM task_instances t
              JOIN sites s ON s.id = t.site_id
-             WHERE s.project_id = $1::uuid AND t.id::text = ANY($2::text[])
+             WHERE s.project_id = ${projectId}::uuid AND t.id::text = ANY(${idList}::text[])
            UNION
            SELECT 'snag:' || sg.id::text FROM snags sg
              JOIN sites s ON s.id = sg.site_id
-             WHERE s.project_id = $1::uuid AND sg.id::text = ANY($2::text[])`,
-    values: [projectId, [...ids]],
-  };
+             WHERE s.project_id = ${projectId}::uuid AND sg.id::text = ANY(${idList}::text[])`;
 }
 
 /** Structural slice of the request transaction the project-scope probes run on (actor + row security beneath). */
 export interface AskProjectQueryTx {
-  $queryRawUnsafe<T>(query: string, ...values: unknown[]): Promise<T>;
+  $queryRaw<T>(sql: Prisma.Sql): Promise<T>;
 }
 
 /** PMO39: the named project exists and the caller is a member (or System Admin), else the one 403 — identical on every door. */
 export async function assertAskProjectScope(tx: AskProjectQueryTx, projectId: string): Promise<void> {
-  const q = askProjectMemberQuery(projectId);
-  const rows = await tx.$queryRawUnsafe<{ ok: boolean }[]>(q.text, ...q.values);
+  const rows = await tx.$queryRaw<{ ok: boolean }[]>(askProjectMemberQuery(projectId));
   if (rows[0]?.ok !== true) {
     throw new ProblemException(403, 'action_forbidden', {
       detail: 'Ask project scope needs membership in that project.',
@@ -168,7 +164,8 @@ export async function askProjectRecordKeys(
   records: readonly { kind: string; id: string }[],
 ): Promise<Set<string>> {
   if (!records.length) return new Set();
-  const q = askProjectScopeQuery(projectId, records.map((r) => r.id));
-  const rows = await tx.$queryRawUnsafe<{ k: string }[]>(q.text, ...q.values);
+  const rows = await tx.$queryRaw<{ k: string }[]>(
+    askProjectScopeQuery(projectId, records.map((r) => r.id)),
+  );
   return new Set(rows.map((r) => r.k));
 }
