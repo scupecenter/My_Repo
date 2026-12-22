@@ -6929,7 +6929,7 @@ paths:
       tags: [notifications]
       operationId: generateWebPushVapid
       summary: Generate VAPID keys and switch Web Push on (System Admin)
-      description: '0.15.99996 (migration 99996, item 23). The server generates the pair, seals the private key in the transport store and enables the channel; the public key is returned. Reason required, audited.'
+      description: '0.15.99984 (migration 99984, item 23). The server generates the pair, seals the private key in the transport store and enables the channel; the public key is returned. Reason required, audited.'
       requestBody:
         required: true
         content:
@@ -6955,7 +6955,7 @@ paths:
       tags: [notifications]
       operationId: testWebPush
       summary: Send a test push to the admin's own browsers (System Admin)
-      description: '0.15.99996 (item 23). 409 while Web Push is not configured; 422 when the admin has no subscribed browser.'
+      description: '0.15.99984 (item 23). 409 while Web Push is not configured; 422 when the admin has no subscribed browser.'
       responses:
         '200':
           description: Sent and failed counts.
@@ -6968,7 +6968,7 @@ paths:
       tags: [notifications]
       operationId: listWebPushSubscriptions
       summary: Every push subscription (System Admin)
-      description: '0.15.99996 (item 23). Masked endpoint host, owner and health; keys never returned.'
+      description: '0.15.99984 (item 23). Masked endpoint host, owner and health; keys never returned.'
       parameters:
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500 } }
       responses:
@@ -6982,7 +6982,7 @@ paths:
       tags: [notifications]
       operationId: deleteWebPushSubscription
       summary: Remove one push subscription (System Admin)
-      description: '0.15.99996 (item 23). Reason required, audited.'
+      description: '0.15.99984 (item 23). Reason required, audited.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:

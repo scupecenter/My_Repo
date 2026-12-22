@@ -4975,7 +4975,7 @@ export interface paths {
         put?: never;
         /**
          * Generate VAPID keys and switch Web Push on (System Admin)
-         * @description 0.15.99996 (migration 99996, item 23). The server generates the pair, seals the private key in the transport store and enables the channel; the public key is returned. Reason required, audited.
+         * @description 0.15.99984 (migration 99984, item 23). The server generates the pair, seals the private key in the transport store and enables the channel; the public key is returned. Reason required, audited.
          */
         post: operations["generateWebPushVapid"];
         delete?: never;
@@ -4995,7 +4995,7 @@ export interface paths {
         put?: never;
         /**
          * Send a test push to the admin's own browsers (System Admin)
-         * @description 0.15.99996 (item 23). 409 while Web Push is not configured; 422 when the admin has no subscribed browser.
+         * @description 0.15.99984 (item 23). 409 while Web Push is not configured; 422 when the admin has no subscribed browser.
          */
         post: operations["testWebPush"];
         delete?: never;
@@ -5013,7 +5013,7 @@ export interface paths {
         };
         /**
          * Every push subscription (System Admin)
-         * @description 0.15.99996 (item 23). Masked endpoint host, owner and health; keys never returned.
+         * @description 0.15.99984 (item 23). Masked endpoint host, owner and health; keys never returned.
          */
         get: operations["listWebPushSubscriptions"];
         put?: never;
@@ -5036,7 +5036,7 @@ export interface paths {
         post?: never;
         /**
          * Remove one push subscription (System Admin)
-         * @description 0.15.99996 (item 23). Reason required, audited.
+         * @description 0.15.99984 (item 23). Reason required, audited.
          */
         delete: operations["deleteWebPushSubscription"];
         options?: never;
