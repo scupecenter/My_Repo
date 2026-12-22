@@ -9,6 +9,7 @@ import {
   type WidgetTab,
 } from "@/api/dashboardWidgets";
 import {
+import { Switch } from '@/components/ui/Switch';
   effectiveLayout,
   moveRow,
   tabRows,
@@ -78,15 +79,11 @@ export function DashboardWidgets({
             <ol className="grid gap-1">
               {rows.map((r, i) => (
                 <li key={r.code} className="flex items-center gap-2 rounded border border-line px-2 py-1" data-testid={`dw-row-${r.code}`}>
-                  <label className="flex flex-1 items-center gap-2" title={t("dashWidgets.show_hint")}>
-                    <input
-                      type="checkbox"
+                  <div className="flex flex-1 items-center gap-2" title={t("dashWidgets.show_hint")}><Switch
+                     
                       data-testid={`dw-shown-${r.code}`}
                       checked={r.shown}
-                      onChange={(e) => set(rows.map((x) => (x.code === r.code ? { ...x, shown: e.target.checked } : x)))}
-                    />
-                    <span className={r.shown ? "" : "text-mute line-through"}>{labelOf[r.code] ?? r.code}</span>
-                  </label>
+                      onChange={(e) => set(rows.map((x) => (x.code === r.code ? { ...x, shown: e.target.checked } : x)))} label={<><span className={r.shown ? "" : "text-mute line-through"}>{labelOf[r.code] ?? r.code}</span></>} /></div>
                   <button type="button" className="btn btn-ghost p-1" disabled={i === 0} title={t("dashWidgets.up_hint")} aria-label={t("dashWidgets.up", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-up-${r.code}`} onClick={() => set(moveRow(rows, i, -1))}>
                     <ArrowUp size={14} />
                   </button>

@@ -7,6 +7,7 @@ import { useCreateRma, useRmaSuppliers, fetchRmaPrefill, useReorderLimits, useRm
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
+import { Switch } from '@/components/ui/Switch';
 
 /** Warehouse > Reorder limits (contract 0.15.342): the level under which an item is flagged, and the quantity to reorder. Admins edit; everyone with the Warehouse view reads. */
 export function ReorderLimits() {
@@ -40,7 +41,7 @@ export function ReorderLimits() {
     <div data-testid="wh-reorder">
       <p className="mb-2 text-sm text-mute">{t('wh.rl_note')}</p>
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-rl-below" checked={below} onChange={(e) => setBelow(e.target.checked)} />{t('wh.rl_only_below')}</label>
+        <div className="flex items-center gap-2 text-sm"><Switch data-testid="wh-rl-below" checked={below} onChange={(e) => setBelow(e.target.checked)} label={t('wh.rl_only_below')} /></div>
         {admin && (
           <select className="input ms-auto w-auto" aria-label={t('wh.rl_add')} data-testid="wh-rl-add" value="" onChange={(e) => { const i = free.find((x) => x.id === e.target.value); if (i) open(i.id, `${i.code}`); }}>
             <option value="">{t('wh.rl_add')}</option>
