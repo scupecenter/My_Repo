@@ -19,6 +19,7 @@ const ASK29_OUT_OF_SCOPE = ["Ask does not compute numbers or enforce permissions
 export class Design48Ask29Service extends Design48SurfaceService {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
+      governanceLayer: true,
       group: 'ask29', route: 'ai/design48/ask29', items: ASK29_ITEMS,
       settingsKey: ASK29_SETTINGS_KEY, defaults: ASK29_DEFAULTS,
       operations: ASK29_OPS, outOfScope: ASK29_OUT_OF_SCOPE, run: runAsk29,
