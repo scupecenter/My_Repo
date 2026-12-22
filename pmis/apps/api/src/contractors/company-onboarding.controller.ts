@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Req, Res, UploadedFile as Upload, UseInterceptors } from '@nestjs/common';
-import type { Request, Response } from 'express';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Req, UploadedFile as Upload, UseInterceptors } from '@nestjs/common';
+import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { IdempotencyService } from '../db/idempotency.service';
@@ -12,18 +12,6 @@ import { CompanyOnboardingService } from './company-onboarding.service';
 export class CompanyOnboardingController extends IdempotentController {
   constructor(private readonly svc: CompanyOnboardingService, idem: IdempotencyService) {
     super(idem);
-  }
-
-  @Get('settings/company-onboarding-items')
-  async items(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.items(auth);
-    return this.withEtag(res, Number(r.version), r);
-  }
-
-  @Put('settings/company-onboarding-items')
-  async saveItems(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.saveItems(ifMatch, body);
-    return this.withEtag(res, Number(r.version), r);
   }
 
   // the fixed paths first, so they are not read as a company id
