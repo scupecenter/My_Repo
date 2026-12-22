@@ -65776,6 +65776,7 @@ export interface components {
             /** Format: uuid */
             previous_entity_id: string | null;
         };
+        /** @description ARCH46-24 (0.15.12624): upload_max_mb, upload_concurrent_max, upload_inflight_max_mb and ai_concurrent_max accept 0, which removes that limit without switching its feature off (uploads stream to disk either way). A PUT may omit the ARCH46-24 keys; their saved values are kept. */
         FileLimitsInput: {
             company_file_max_mb: number;
             media_export_max_items: number;

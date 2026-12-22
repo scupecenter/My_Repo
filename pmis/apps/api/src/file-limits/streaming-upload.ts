@@ -66,11 +66,15 @@ export const uploadedSize = (f: UploadedStreamFile): number => f.size ?? f.buffe
 function uploadedTempPath(f: UploadedStreamFile): string {
   const p = resolve(f.path ?? '');
   const dir = dirname(p);
-  if (!dir.startsWith(resolve(tmpdir()) + sep) || !basename(dir).startsWith('sham-upload-') ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(basename(p))) {
+  const dirName = basename(dir);
+  const fileName = basename(p);
+  if (!dir.startsWith(resolve(tmpdir()) + sep) || !/^sham-upload-[A-Za-z0-9]+$/.test(dirName) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(fileName)) {
     throw new ProblemException(422, 'file_rejected', { detail: 'The upload is not available.', extra: { reason: 'invalid_upload_path' } });
   }
-  return p;
+  // Rebuild from the temp root and the two validated names only: the returned path
+  // can never carry a caller-supplied directory segment (CodeQL path-injection door).
+  return join(resolve(tmpdir()), dirName, fileName);
 }
 
 /** A read stream over the validated temp file (whole-file scans that must not load it into memory). */
