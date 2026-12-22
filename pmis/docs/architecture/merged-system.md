@@ -102,7 +102,7 @@ flowchart TB
 | API | Documents & Media | documents (27), library, media, file-limits |
 | API | Integrations | integrations (20): ERP, GitHub, inbound/outbound, channels |
 | API | Jobs & Automation | jobs (10): in-process timers, hourly policy tick; no Redis/BullMQ on main |
-| API | DB Access | db (9): DbService ratchet baseline 331 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup and the trial gate go through the platform DbDoorService), $queryRaw ratchet baseline 271 files, DbCallService gateway in 5 files |
+| API | DB Access | db (9): DbService ratchet baseline 325 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup and the trial gate go through the platform DbDoorService), $queryRaw ratchet baseline 271 files, DbCallService gateway in 5 files |
 | API | Connect Mobile API | connect-mobile (6), push, connect-advanced, connect-ask |
 | Worker | - | Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts) |
 | Database | - | PostgreSQL 16, RLS, definer functions, audit; 238 Prisma models, 35 enums; 1034 migrations + 1034 numbered db/sql mirrors |
