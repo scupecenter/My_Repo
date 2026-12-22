@@ -106,6 +106,13 @@ VALUES ('steering.unification',
   now())
 ON CONFLICT (key) DO NOTHING;
 
+-- Guarded: migration folders run in name order, so 12623 replays before the
+-- settings registry (9639) on a fresh install; 99997 declares the key there,
+-- and on an existing install this insert runs.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    EXECUTE $reg$
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('steering.unification', 'steering', 'object', '{"enabled":true,"mirror_legacy_to_steering":true,"mirror_steering_to_legacy":true,"default_committee_code":"unified-steering","default_committee_name_en":"Unified Steering Committee","default_committee_name_ar":"اللجنة التوجيهية الموحدة","route_proposals_to_plc_decisions":true,"route_decisions_to_pmo_register":true,"route_decisions_to_initiation":true,"route_votes_to_plc22":true,"route_votes_to_plc_decisions":true,"version":0}'::jsonb,
@@ -116,7 +123,10 @@ INSERT INTO public.settings_registry
    '{"control":"json","section":"data/registry","label_en":"Committee and decision unification","label_ar":"توحيد اللجان والقرارات","order":140}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/steering-committee","en":"Steering committee screen","ar":"شاشة اللجنة التوجيهية"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
+ON CONFLICT (key) DO NOTHING
+$reg$;
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.steering_unification_cfg() RETURNS jsonb
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
