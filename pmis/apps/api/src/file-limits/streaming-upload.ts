@@ -192,7 +192,7 @@ export class StreamingUploadInterceptor implements NestInterceptor {
         // Register the one file the parser wrote into the private dir, discovered
         // from the directory itself (server-side), never from request data.
         const entries = await fs.readdir(dir);
-        const name = entries.length === 1 ? entries[0] : '';
+        const name = entries.length === 1 ? (entries[0] ?? '') : '';
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(name)) {
           throw new ProblemException(422, 'file_rejected', { detail: 'The upload is not available.', extra: { reason: 'invalid_upload_path' } });
         }
