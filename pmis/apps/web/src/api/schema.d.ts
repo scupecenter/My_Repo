@@ -87040,6 +87040,11 @@ export interface operations {
                         };
                         period?: string | null;
                         locale?: string;
+                        /**
+                         * Format: uuid
+                         * @description PMO39 project scope: the caller must be a member of this project (or a System Admin) and only that project records are read or cited; global records are excluded and the deterministic portfolio engines never run under a scope. 403 for a non-member.
+                         */
+                        project_id?: string;
                     };
                     /** @description 0.15.9939: prior turns of this conversation for follow-ups. */
                     history?: {
@@ -90283,6 +90288,11 @@ export interface operations {
                     /** Format: uuid */
                     thread_id?: string | null;
                     question: string;
+                    /**
+                     * Format: uuid
+                     * @description PMO39 project scope, as on POST /ask: membership checked before queueing (403 for a non-member) and the answer reads only that project records.
+                     */
+                    project_id?: string;
                 };
             };
         };
@@ -111595,7 +111605,7 @@ export interface operations {
                      * @description 0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.
                      */
                     session_id?: string;
-                    /** @description AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language}; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state. */
+                    /** @description AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language, project_id}; PMO39: project_id scopes the question to one project the caller is a member of (403 otherwise) and only that project records are read or cited, global kinds excluded; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state. */
                     context?: {
                         [key: string]: unknown;
                     };
