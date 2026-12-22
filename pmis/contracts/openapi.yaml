@@ -4,6 +4,11 @@ info:
   version: 0.15.12417
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9993 (2026-12-07): the administrator side of the calendar sync and the read only events overlay (FT-17, migration 9993, mirror `db/sql/9993_calendar_sync_admin.sql`). Additive. `GET/PUT /settings/calendar-sync` (If-Match, reason, audited) and `PUT /settings/calendar-sync/apps/{provider}` (Settings, SLA and time, Calendar; the client secret is encrypted, write only, never returned); `GET /me/calendar-sync` also answers `enabled` and `providers`; `GET /me/calendar-sync/events`. The sync is OFF until an administrator turns it on; the client set in Settings wins over the environment client. New table `calendar_sync_apps` (definer only, RLS forced, no access for the app role; KEEP in the data reset).
+    - 0.15.9156 (2026-12-08): calendar sync hardening (migration 9993). `GET /me/calendar-sync/callback` takes a random, single-use OAuth state that expires after 10 minutes and must come back with the HttpOnly cookie `sham_calstate` set by `POST /me/calendar-sync/auth/{provider}` (same 401 `unauthorized` for unknown, used, expired or wrong-browser states), and answers 429 when one address calls it too often. The Outlook delta and next links are followed only on `graph.microsoft.com` over https. The calendar sync database functions work only for the signed-in owner. Additive. New table `calendar_oauth_states`. No grant, role or permission change.
+    - 0.15.4252 (2026-12-05): the caller's own two-way calendar sync with Google and Outlook (FT-17, migration 4252, mirror `db/sql/4252_calendar_sync.sql`). Additive. `GET /me/calendar-sync`, `POST /me/calendar-sync/auth/{provider}`, `GET /me/calendar-sync/callback` (no session; the signed state names the person; rate limited per address, 429), `POST /me/calendar-sync/{id}/sync`, `DELETE /me/calendar-sync/{id}`. Problem codes `unauthorized` and `calendar_not_configured`. Tables `calendar_connections` and `calendar_task_links`. Off until the provider client is set in the server environment. No grant, role or permission change.
+    - 0.15.99994 (2026-12-18, migration 99994, mirror `db/sql/99994_external_integrations_zoom.sql`; renumbered from 12310 so it sorts after the external-integrations, Connect, job-registry and data-reset objects it binds in lexicographic migration order): the Zoom connector on the external-integrations framework. Additive, off by default, admin-activated. `POST /settings/integrations/external/zoom/test|oauth/start|queue/process`, `GET`/`POST .../zoom/meetings`, `POST .../zoom/meetings/{id}/invites|cancel|sync-artifacts` (System Admin, reason, audited), public `POST /integrations/zoom/webhook` (HMAC-signed) and `GET /integrations/zoom/oauth/callback` (single-use state). Meetings link to Connect and the entity; recordings and transcripts sync as artifacts; the automatic zoom_sync worker processes the queue.
+    - 0.15.9986 (2026-12-11): Channel chat as an external integration kind (migration 9986, mirror db/sql/9986_external_integrations_slack.sql). Additive, off by default. Settings > Security > Integrations: kind slack joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, workspace_name, notify_on, message_format, optional base_url; secret JSON envelope {webhook_url, bot_token?, signing_secret?} stored encrypted, never returned). POST /settings/integrations/external/slack/notify posts Block Kit (or chat.postMessage with a bot token); GET /settings/integrations/external/slack/messages lists the log; public POST /integrations/slack/events (v0 signature, url_verification challenge, signed job slack_inbound). Table slack_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (5066) is unchanged.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
     - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
@@ -1027,6 +1032,229 @@ tags:
   - name: gis
     description: "ISDP-08 GIS network layer (migration 12308) and Google Maps settings option (migration 9635): project, then network, then site; OpenStreetMap base, Google only with the admin write-only key."
 paths:
+  /me/calendar-sync:
+    get:
+      tags: [notifications]
+      operationId: listMyCalendarSync
+      summary: The caller's own calendar connections (Google, Outlook)
+      description: 0.15.4252 (FT-17). Only the caller's own connections. Tokens are never returned.
+      responses:
+        '200':
+          description: The connections.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, enabled, providers]
+                properties:
+                  enabled: { type: boolean, description: 'False until an administrator turns the sync on (0.15.9993).' }
+                  providers:
+                    type: array
+                    items:
+                      type: object
+                      required: [provider, configured]
+                      properties:
+                        provider: { type: string, enum: [google, outlook] }
+                        configured: { type: boolean }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/CalendarConnection' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/calendar-sync/auth/{provider}:
+    post:
+      tags: [notifications]
+      operationId: startMyCalendarSync
+      summary: Start connecting the caller's calendar
+      description: 0.15.4252 (FT-17). Answers the provider's own consent page address; the browser is sent there and the provider returns to the callback. 409 `calendar_not_configured` while the server has no client for the provider.
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [google, outlook] } }
+      responses:
+        '200':
+          description: The consent address.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, provider]
+                properties:
+                  url: { type: string }
+                  provider: { type: string, enum: [google, outlook] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/calendar-sync/callback:
+    get:
+      tags: [notifications]
+      operationId: callbackMyCalendarSync
+      summary: The provider returns here after consent (no session; the single-use state names the person)
+      description: 0.15.4252 (FT-17). Exchanges the code for tokens and stores the connection. The state is random, single use and good for 10 minutes, and must arrive with the cookie `sham_calstate` set when the flow started (0.15.9156). A state that is not valid answers 401 `unauthorized`; more than 20 calls a minute from one address answer 429.
+      security: []
+      parameters:
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: state, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: Connected.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, calendar_id, enabled]
+                properties:
+                  provider: { type: string, enum: [google, outlook] }
+                  calendar_id: { type: string }
+                  enabled: { type: boolean }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/calendar-sync/events:
+    get:
+      tags: [notifications]
+      operationId: listMyCalendarSyncEvents
+      summary: The caller's own provider events (read only overlay)
+      description: 0.15.9993 (FT-17). Only the caller's own upcoming events (the next `pull_days` days), read live from the connected calendars and never stored; events of our own copies are left out. Empty while the sync or the pull switch is off.
+      responses:
+        '200':
+          description: The events.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ExternalEvent' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/calendar-sync/{id}:
+    delete:
+      tags: [notifications]
+      operationId: disconnectMyCalendarSync
+      summary: Disconnect one of the caller's calendars
+      description: 0.15.4252 (FT-17). The task links go with the connection; copies already made stay in the provider calendar.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The remaining connections.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/CalendarConnection' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /me/calendar-sync/{id}/sync:
+    post:
+      tags: [notifications]
+      operationId: syncMyCalendarNow
+      summary: Sync one of the caller's connections now
+      description: 0.15.4252 (FT-17). 409 `invalid_transition` while the connection is disabled. The workspace wins a conflict; the SLA due date is never written.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The result of this run.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pushed, pulled, conflicts, error]
+                properties:
+                  pushed: { type: integer }
+                  pulled: { type: integer }
+                  conflicts: { type: integer }
+                  error: { type: [string, 'null'] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /settings/calendar-sync:
+    get:
+      tags: [settings]
+      operationId: getCalendarSync
+      summary: Calendar sync with Google and Outlook, the switch and the settings (0.15.9993)
+      description: 0.15.9993 (FT-17). `admin.settings` view. Settings, SLA and time, Calendar. Off by default. The client secrets are never returned (`configured` and `client_id` only). `redirect_uri` is the address to register with each provider (null while APP_BASE_URL is not set).
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarSyncState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setCalendarSync
+      summary: Change the calendar sync settings (reason, If-Match, audited)
+      description: 0.15.9993 (FT-17). `admin.settings` edit. Audited as `calendar_sync_update`. `poll_minutes` 5 to 1440, `pull_days` 1 to 365. Nothing is synced while the `disable_export` lock is on.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [enabled, poll_minutes, push, pull, pull_days]
+                additionalProperties: false
+                properties:
+                  enabled: {type: boolean}
+                  poll_minutes: {type: integer, minimum: 5, maximum: 1440}
+                  push: {type: boolean}
+                  pull: {type: boolean}
+                  pull_days: {type: integer, minimum: 1, maximum: 365}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarSyncState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/calendar-sync/apps/{provider}:
+    put:
+      tags: [settings]
+      operationId: setCalendarSyncApp
+      summary: Save the OAuth client of a provider (reason, audited)
+      description: 0.15.9993 (FT-17). `admin.settings` edit. The client secret is encrypted before it is stored and is never returned or written to the audit row. Audited as `calendar_sync_app_save`.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, outlook]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [client_id, client_secret]
+                additionalProperties: false
+                properties:
+                  client_id: {type: string, minLength: 3, maxLength: 300}
+                  client_secret: {type: string, minLength: 3, maxLength: 500, writeOnly: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarSyncState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-integration/connectors:
     get:
       tags: [dashboard]
@@ -3512,12 +3740,16 @@ paths:
       operationId: saveExternalIntegration
       summary: Enable and configure one external integration (reason, audited)
       description: |
-        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams` or `google_meet` (404 `not_found`
-        otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
-        stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
+        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `google_meet`, `slack`, `zoom` or `calendar` (404 `not_found`
+        otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 4000 characters; leaving it out keeps the
+        stored one, `clear_secret` true drops it; Calendar takes its credential parts envelope
+        `google_service_account_key`/`outlook_client_secret`, merged over the stored envelope so a partial
+        rotation never drops the other credential, and Outlook app-only also needs `client_id`, `tenant_id`
+        and `outlook_user_id` in config) and `reason` (3 to 1000 characters). Deleting a kind's settings is
+        one save with `enabled` false, an empty `config` and `clear_secret` true.
       x-db-path: ext_integration_save
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, google_meet]}}
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, google_meet, slack, zoom, calendar]}}
       requestBody:
         required: true
         content:
@@ -3528,7 +3760,7 @@ paths:
               properties:
                 enabled: {type: boolean}
                 config: {type: object, additionalProperties: true}
-                secret: {type: string, minLength: 16, maxLength: 500}
+                secret: {type: string, minLength: 16, maxLength: 4000}
                 clear_secret: {type: boolean}
                 reason: {type: string, minLength: 3, maxLength: 1000}
               additionalProperties: false
@@ -3859,6 +4091,691 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/test:
+    post:
+      tags: [settings]
+      operationId: testZoomConnection
+      summary: Test the Zoom connection now (reason, audited)
+      description: |
+        0.15.99994. System Admin. Zoom must be enabled and configured in Settings first; `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The Zoom user and account.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/oauth/start:
+    post:
+      tags: [settings]
+      operationId: startZoomOauth
+      summary: Start Zoom user OAuth (reason, audited)
+      description: |
+        0.15.99994. System Admin. Answers the Zoom authorize URL; the state is hashed, single-use and expiring. `redirect_uri` is an https URL; `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - redirect_uri
+              - reason
+              properties:
+                redirect_uri:
+                  type: string
+                  maxLength: 500
+                  pattern: ^https://[^/\s]+
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The authorize URL.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/meetings:
+    get:
+      tags: [settings]
+      operationId: listZoomMeetings
+      summary: The Zoom meetings, queue and events
+      description: |
+        0.15.99994. System Admin. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The meetings, queue and events.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createZoomMeeting
+      summary: Create a Zoom meeting and register its invites (reason, audited)
+      description: |
+        0.15.99994. System Admin. `topic`, `starts_at`, optional agenda, duration, Connect meeting or entity link and invites; `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - topic
+              - starts_at
+              - reason
+              properties:
+                connect_meeting_id:
+                  type: string
+                  format: uuid
+                entity_type:
+                  type: string
+                  enum:
+                  - task
+                  - record
+                  - site
+                  - contractor
+                  - invoice
+                  - document
+                  - decision
+                  - meeting
+                local_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                topic:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                agenda:
+                  type: string
+                  maxLength: 2000
+                starts_at:
+                  type: string
+                  format: date-time
+                duration_minutes:
+                  type: integer
+                  minimum: 1
+                  maximum: 1440
+                  default: 60
+                timezone:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                host_email:
+                  type: string
+                  maxLength: 320
+                dedup_key:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                invites:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - email
+                    properties:
+                      email:
+                        type: string
+                        format: email
+                        maxLength: 320
+                      name:
+                        type: string
+                        maxLength: 200
+                      role:
+                        type: string
+                        enum:
+                        - organizer
+                        - required
+                        - optional
+                        default: required
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The meeting.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/meetings/{id}/invites:
+    post:
+      tags: [settings]
+      operationId: addZoomMeetingInvites
+      summary: Add invites to a Zoom meeting (reason, audited)
+      description: |
+        0.15.99994. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - invites
+              - reason
+              properties:
+                invites:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - email
+                    properties:
+                      email:
+                        type: string
+                        format: email
+                        maxLength: 320
+                      name:
+                        type: string
+                        maxLength: 200
+                      role:
+                        type: string
+                        enum:
+                        - organizer
+                        - required
+                        - optional
+                        default: required
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The meeting.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/meetings/{id}/cancel:
+    post:
+      tags: [settings]
+      operationId: cancelZoomMeeting
+      summary: Cancel a Zoom meeting (reason, audited)
+      description: |
+        0.15.99994. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Cancelled or recorded failed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/meetings/{id}/sync-artifacts:
+    post:
+      tags: [settings]
+      operationId: syncZoomMeetingArtifacts
+      summary: Sync recordings and transcript of a Zoom meeting (reason, audited)
+      description: |
+        0.15.99994. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The synced count.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/queue/process:
+    post:
+      tags: [settings]
+      operationId: processZoomQueue
+      summary: Process the Zoom trigger queue now (reason, audited)
+      description: |
+        0.15.99994. System Admin. The automatic zoom_sync worker is the normal path; this is the manual override. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Processed, failed and total counts.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/zoom/webhook:
+    post:
+      tags: [integrations]
+      operationId: zoomWebhook
+      summary: Inbound Zoom webhook (public, HMAC-signed)
+      description: |
+        0.15.99994. Public. `x-zm-signature` is the HMAC of the raw body with the configured webhook secret token and `x-zm-request-timestamp` must be fresh (401 otherwise, or while Zoom is off); the endpoint URL validation event answers the plain and encrypted tokens.
+      security: []
+      parameters:
+      - {name: x-zm-signature, in: header, required: false, schema: {type: string}}
+      - {name: x-zm-request-timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Processed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/zoom/oauth/callback:
+    get:
+      tags: [integrations]
+      operationId: zoomOauthCallback
+      summary: Zoom OAuth callback (public, single-use state)
+      description: |
+        0.15.99994. Public. `code`, `state` and `redirect_uri` are required; the state is consumed once, the code exchanged and the token stored encrypted, never returned.
+      security: []
+      parameters:
+      - {name: code, in: query, required: true, schema: {type: string}}
+      - {name: state, in: query, required: true, schema: {type: string}}
+      - {name: redirect_uri, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Connected.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/teams/webhook:
+    post:
+      tags: [integrations]
+      operationId: teamsWebhook
+      summary: Inbound team channel webhook (public, HMAC-signed)
+      description: |
+        0.15.9619. Public. The channel signs the raw body with the configured security token (`Authorization: HMAC <base64>`; 401 on a bad signature or when inbound is not configured).
+      security: []
+      parameters:
+      - {name: Authorization, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/integrations/external/calendar/links:
+    post:
+      tags: [settings]
+      operationId: saveCalendarLink
+      summary: Link a local row to a calendar event (reason, audited)
+      description: |
+        0.15.9993. System Admin (403 `action_forbidden` otherwise). The local row must exist (task -> task_instances, record -> register_records, site -> sites); 404 `not_found` otherwise. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_type, local_id, reason]
+              properties:
+                entity_type: {type: string, enum: [task, record, site]}
+                local_id: {type: string, minLength: 1, maxLength: 200}
+                external_event_id: {type: string, maxLength: 512}
+                title: {type: string, maxLength: 300}
+                start: {type: string, format: date-time}
+                end: {type: string, format: date-time}
+                direction: {type: string, enum: [two_way, inbound, outbound]}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: listCalendarLinks
+      summary: The calendar links and sync log
+      description: |
+        0.15.9993. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The calendar links and sync events.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/calendar/links/{id}/push:
+    post:
+      tags: [settings]
+      operationId: pushCalendarLink
+      summary: Push a linked row to the calendar now (reason, audited)
+      description: |
+        0.15.9993. System Admin (403 `action_forbidden` otherwise). `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Pushed (or recorded failed).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '502': {$ref: '#/components/responses/BadGateway'}
+  /settings/integrations/external/calendar/pull:
+    post:
+      tags: [settings]
+      operationId: pullCalendar
+      summary: Pull calendar changes (reason, audited)
+      description: |
+        0.15.9993. System Admin (403 `action_forbidden` otherwise). Date divergence is a conflict, never silently applied. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                time_min: {type: string, format: date-time}
+                time_max: {type: string, format: date-time}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Pulled.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '502': {$ref: '#/components/responses/BadGateway'}
+  /settings/integrations/external/calendar/freebusy:
+    get:
+      tags: [settings]
+      operationId: calendarFreeBusy
+      summary: Busy times for a period
+      description: |
+        0.15.9993. System Admin (403 `action_forbidden` otherwise). Busy blocks only. `Cache-Control: no-store`.
+      parameters:
+      - {name: time_min, in: query, required: false, schema: {type: string, format: date-time}}
+      - {name: time_max, in: query, required: false, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: The busy blocks.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '502': {$ref: '#/components/responses/BadGateway'}
+  /settings/integrations/external/calendar/test-connection:
+    post:
+      tags: [settings]
+      operationId: calendarTestConnection
+      summary: Test the calendar connection now (reason, audited)
+      description: |
+        System Admin (403 `action_forbidden` otherwise). Runs before activation (configured but still off: no 403) and after it; a missing config field or credential part is 422 naming what to save first. The server acquires a fresh access token from the sealed credential part (pinned outbound, no redirects) and reads the configured calendar back; every attempt is recorded as a `connection_test` sync-log row. Push/pull/links/freebusy keep refusing while off. The secret and token are never returned. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test result (ok, enabled, provider, calendar_id, summary, checks).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '502': {$ref: '#/components/responses/BadGateway'}
+  /settings/integrations/external/slack/notify:
+    post:
+      tags: [settings]
+      operationId: slackNotify
+      summary: Post a notification to the channel now (reason, audited)
+      description: |
+        0.15.9986. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_type, title, reason]
+              properties:
+                event_type: {type: string, enum: [task_created, task_completed, task_overdue, record_submitted, record_approved, sla_breach, release_published]}
+                entity_type: {type: string, enum: [task, record, site, contractor, invoice, document]}
+                local_id: {type: string, minLength: 1, maxLength: 200}
+                title: {type: string, minLength: 1, maxLength: 300}
+                text: {type: string, maxLength: 2000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Posted (or recorded failed).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/test-connection:
+    post:
+      tags: [settings]
+      operationId: slackTestConnection
+      summary: Test the Slack connection now (reason, audited)
+      description: |
+        System Admin (403 `action_forbidden` otherwise). The integration must be enabled with a stored secret. With a bot token the server calls Slack `auth.test`; with only an incoming webhook it posts a real test message. The attempt is recorded in the channel-chat log (`connection_test`) and marked sent or failed; the secret is never returned. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test result (ok, mode, checks); a provider failure is ok=false, recorded failed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/messages:
+    get:
+      tags: [settings]
+      operationId: listSlackMessages
+      summary: The channel chat message log
+      description: |
+        0.15.9986. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The channel chat messages.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/slack/events:
+    post:
+      tags: [integrations]
+      operationId: slackEvents
+      summary: Inbound channel events (public, Slack-signed)
+      description: |
+        0.15.9986. Public. Slack signs the request (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`, timestamp at most 300 seconds old; 401 on a bad signature or when inbound is not configured). A `url_verification` challenge is answered with `{"challenge": ...}`.
+      security: []
+      parameters:
+      - {name: X-Slack-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Slack-Request-Timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /scim/v2/Users:
+    post:
+      tags: [integrations]
+      operationId: scimCreateUser
+      summary: SCIM 2.0 - create or upsert a user (bearer token, public)
+      description: |
+        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Creates or upserts by `externalId`.
+        Runs only as the signed job context of the door.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The user.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [integrations]
+      operationId: scimListUsers
+      summary: SCIM 2.0 - list users (bearer token, public)
+      description: |
+        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Optional `filter`.
+      security: []
+      parameters:
+      - {name: filter, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The users.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /settings/integrations/external/google-meet/test-connection:
     post:
       tags: [settings]
@@ -4475,66 +5392,6 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /integrations/teams/webhook:
-    post:
-      tags: [integrations]
-      operationId: teamsWebhook
-      summary: Inbound team channel webhook (public, HMAC-signed)
-      description: |
-        0.15.9619. Public. The channel signs the raw body with the configured security token (`Authorization: HMAC <base64>`; 401 on a bad signature or when inbound is not configured).
-      security: []
-      parameters:
-      - {name: Authorization, in: header, required: false, schema: {type: string}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200':
-          description: Processed.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-  /scim/v2/Users:
-    post:
-      tags: [integrations]
-      operationId: scimCreateUser
-      summary: SCIM 2.0 - create or upsert a user (bearer token, public)
-      description: |
-        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Creates or upserts by `externalId`.
-        Runs only as the signed job context of the door.
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200':
-          description: The user.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-    get:
-      tags: [integrations]
-      operationId: scimListUsers
-      summary: SCIM 2.0 - list users (bearer token, public)
-      description: |
-        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Optional `filter`.
-      security: []
-      parameters:
-      - {name: filter, in: query, required: false, schema: {type: string}}
-      responses:
-        '200':
-          description: The users.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
   /scim/v2/Groups:
     get:
       tags: [integrations]
@@ -65864,6 +66721,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    BadGateway:
+      description: The external provider could not be reached (`internal_error` or `service_unavailable`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     ServiceUnavailable:
       description: 0.15.62. A project data reset is running (`maintenance`); try again after `Retry-After` seconds.
       headers:
@@ -65973,6 +66835,50 @@ components:
             cars: { $ref: '#/components/schemas/PmoHubTabSettings' }
             requests: { $ref: '#/components/schemas/PmoHubTabSettings' }
         reason: { type: string, minLength: 3, maxLength: 1000 }
+    CalendarConnection:
+      type: object
+      required: [id, provider, calendar_id, display_name, enabled, last_sync_at, last_error, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        provider: { type: string, enum: [google, outlook] }
+        calendar_id: { type: string }
+        display_name: { type: string }
+        enabled: { type: boolean }
+        last_sync_at: { type: [string, 'null'], format: date-time }
+        last_error: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+    CalendarSyncState:
+      type: object
+      required: [enabled, locked, poll_minutes, push, pull, pull_days, version, apps, redirect_uri]
+      description: 'Calendar sync admin state (0.15.9993): the switch and settings, each provider app configured flag and client_id (secrets never returned), and the redirect_uri to register with each provider.'
+      properties:
+        enabled: { type: boolean }
+        locked: { type: boolean }
+        poll_minutes: { type: integer }
+        push: { type: boolean }
+        pull: { type: boolean }
+        pull_days: { type: integer }
+        version: { type: integer }
+        apps:
+          type: array
+          items:
+            type: object
+            required: [provider, configured, client_id]
+            properties:
+              provider: { type: string, enum: [google, outlook] }
+              configured: { type: boolean }
+              client_id: { type: [string, 'null'] }
+        redirect_uri: { type: [string, 'null'] }
+    ExternalEvent:
+      type: object
+      required: [id, title, starts_on, ends_on, provider]
+      description: 'One upcoming provider event in the read-only calendar overlay (0.15.9993); fetched live, never stored.'
+      properties:
+        id: { type: string }
+        title: { type: string }
+        starts_on: { type: string, format: date }
+        ends_on: { type: string, format: date }
+        provider: { type: string, enum: [google, outlook] }
     AiAskTurn:
       type: object
       required: [seq, question, answer, sources, created_at]

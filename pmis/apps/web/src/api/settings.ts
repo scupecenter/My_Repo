@@ -1031,6 +1031,90 @@ export const useTeamsNotify = () => {
   });
 };
 
+/** Zoom (migration 99994): test, OAuth connect, meetings, invites, recordings/transcripts, queue. */
+type ZoomMeeting = { id: string; connect_meeting_id: string | null; entity_type: string | null; local_id: string | null; zoom_meeting_id: string | null; topic: string; starts_at: string | null; join_url: string | null; status: string; note: string | null; invites: { id: string; email: string; name: string; role: string; status: string; join_url: string | null }[]; artifacts: { id: string; kind: string; file_type: string | null; status: string; has_transcript: boolean; transcript_text: string | null }[]; created_at: string };
+export const useZoomMeetings = () => useQuery({ queryKey: ['zoom-meetings'], queryFn: () => api.get<{ items: ZoomMeeting[]; queue: unknown[]; events: unknown[] }>('/settings/integrations/external/zoom/meetings') });
+export const useZoomTest = () => useMutation<{ ok: boolean; email: string | null; account_id: string | null }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/zoom/test', { body }),
+});
+export const useZoomOauthStart = () => useMutation<{ authorize_url: string }, ApiError, { redirect_uri: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/zoom/oauth/start', { body }),
+});
+export const useZoomCreateMeeting = () => {
+  const qc = useQueryClient();
+  return useMutation<ZoomMeeting, ApiError, { topic: string; agenda?: string; starts_at: string; duration_minutes: number; connect_meeting_id?: string; invites: { email: string; name: string; role: string }[]; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/zoom/meetings', { body }),
+    onSettled: () => refresh(qc, 'zoom-meetings'),
+  });
+};
+export const useZoomMeetingAction = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id: string; action: 'cancel' | 'sync-artifacts'; reason: string }>({
+    mutationFn: ({ id, action, reason }) => api.post(`/settings/integrations/external/zoom/meetings/${id}/${action}`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'zoom-meetings'),
+  });
+};
+export const useZoomProcessQueue = () => {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean; processed: number; failed: number; total: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/zoom/queue/process', { body }),
+    onSettled: () => refresh(qc, 'zoom-meetings'),
+  });
+};
+
+/** Channel chat (migration 9986): message log + post a notification now. */
+/** Calendar sync (migration 9993): links, push, pull, busy times. */
+type CalendarLink = { id: string; provider: string; calendar_id: string; entity_type: string; local_id: string; external_event_id: string | null; title: string; start_date: string | null; end_date: string | null; direction: string; status: string; last_error: string | null; last_synced_at: string | null };
+type CalendarEventRow = { id: string; provider: string; direction: string; event_type: string; external_event_id: string | null; status: string; note: string | null; received_at: string };
+export const useCalendarLinks = () => useQuery({ queryKey: ['calendar-links'], queryFn: () => api.get<{ items: CalendarLink[]; events: CalendarEventRow[] }>('/settings/integrations/external/calendar/links') });
+export const useSaveCalendarLink = () => {
+  const qc = useQueryClient();
+  return useMutation<CalendarLink, ApiError, { entity_type: string; local_id: string; external_event_id?: string; title?: string; start?: string; end?: string; direction?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/calendar/links', { body }),
+    onSettled: () => refresh(qc, 'calendar-links'),
+  });
+};
+export const usePushCalendarLink = () => {
+  const qc = useQueryClient();
+  return useMutation<{ event_id: string; status: string; note: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/settings/integrations/external/calendar/links/${id}/push`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'calendar-links'),
+  });
+};
+export const usePullCalendar = () => {
+  const qc = useQueryClient();
+  return useMutation<{ received: number; applied: number; duplicates: number; conflicts: number; unlinked: number }, ApiError, { time_min?: string; time_max?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/calendar/pull', { body }),
+    onSettled: () => refresh(qc, 'calendar-links'),
+  });
+};
+export const useCalendarFreeBusy = (timeMin: string, timeMax: string) => useQuery({
+  queryKey: ['calendar-freebusy', timeMin, timeMax],
+  queryFn: () => api.get<{ busy: unknown[] }>('/settings/integrations/external/calendar/freebusy', { query: { time_min: timeMin, time_max: timeMax } }),
+  enabled: timeMin !== '' && timeMax !== '',
+});
+interface CalendarConnectionTest { ok: boolean; enabled: boolean; provider: string; calendar_id: string; summary: string | null; checks: { name: string; ok: boolean; detail: string }[] }
+export const useCalendarTestConnection = () => useMutation<CalendarConnectionTest, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/calendar/test-connection', { body }),
+});
+
+export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
+interface SlackConnectionTest { ok: boolean; mode: string; message_id: string; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
+export const useSlackTestConnection = () => {
+  const qc = useQueryClient();
+  return useMutation<SlackConnectionTest, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/test-connection', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['slack-messages'] }); },
+  });
+};
+export const useSlackNotify = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/notify', { body }),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
 export const useSetEmailInSettings = () => {

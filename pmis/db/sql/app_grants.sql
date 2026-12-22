@@ -180,6 +180,8 @@ REVOKE ALL ON github_repos, github_links, github_events FROM sham_app, pmis_app;
 REVOKE INSERT, UPDATE, DELETE ON outbound_channels FROM sham_app, pmis_app;  -- 4038 (N-063): the messenger channels and their encrypted key are written only through admin_save_outbound_channel (and admin_set_outbound_to_recipient, 4039), owner sham_definer
 REVOKE SELECT ON outbound_channels FROM sham_app, pmis_app;
 GRANT SELECT (channel, enabled, provider, definition, sender, templates, max_attempts, backoff_minutes, version, updated_at, updated_by, to_recipient) ON outbound_channels TO sham_app;  -- 4038 (N-063): every column but secret_enc; the encrypted key is read only by outbound_claim_channels (owner sham_definer)
+REVOKE ALL ON calendar_connections, calendar_task_links FROM sham_app, pmis_app;  -- 4252: calendar OAuth tokens/links only through calendar_* definer functions
+REVOKE ALL ON calendar_oauth_states FROM sham_app, pmis_app;  -- 9993: calendar OAuth states (hashes) only through calendar_oauth_state_start / calendar_oauth_state_take (owner pmis_definer)
 REVOKE ALL ON ext_integration_settings, scim_identities, esign_envelopes, sync_links, sync_events, releases, release_items FROM sham_app, pmis_app;  -- 4296: external integrations/releases only through definer doors
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
 -- write grant was live) is the first 8 lines; class B (RLS already denies sham_app, so the grant was dead weight; defence in depth against a
@@ -480,3 +482,4 @@ BEGIN
   END LOOP;
   RAISE NOTICE '9998 readers re-tightened: % reader function overload(s) patched, % already carrying the door, % constant locked', patched, skipped, locked;
 END $reader_retighten$;
+REVOKE ALL ON calendar_sync_apps FROM sham_app, pmis_app;  -- 9993: calendar sync provider client (encrypted secret) only through calendar_sync_* definer functions

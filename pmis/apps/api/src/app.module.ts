@@ -156,9 +156,10 @@ import { ZipService } from './documents/zip.service';
 import { LibraryMenuController } from './library/library.controller';
 import { LibraryMenuService } from './library/library.service';
 import { DbService } from './db/db.service';
+import { DbDoorService } from './platform/db-door'; // calendar-sync door consumer (own line)
 import { DbCallService } from './db/db-call.service';
 import { APPROVAL_ENGINE_CONTROLLERS, APPROVAL_ENGINE_PROVIDERS, DESIGN48_AUTOMATION_CONTROLLERS, DESIGN48_AUTOMATION_PROVIDERS } from './approvals-engine/approval-engine.providers';
-import { EsignController, ExternalSettingsController, ReleasesController, ScimController, SyncWebhookController, TeamsSettingsController, TeamsWebhookController, GoogleMeetSettingsController } from './integrations/external-integrations.controller';
+import { EsignController, ExternalSettingsController, ReleasesController, ScimController, SyncWebhookController, TeamsSettingsController, TeamsWebhookController, GoogleMeetSettingsController, ZoomSettingsController, ZoomWebhookController } from './integrations/external-integrations.controller';
 import { ATTENDANCE_AREA_CONTROLLERS, ATTENDANCE_AREA_PROVIDERS } from './attendance/attendance-area.providers';
 import { SnagsController } from './qc/snags.controller';
 import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller';
@@ -200,12 +201,15 @@ import { RagThresholdsService } from './settings/rag-thresholds.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
+import { SlackSettingsController, SlackEventsController, CalendarSettingsController } from './integrations/external-integrations.controller';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
 import { IntegrationFrameworkController, IntegrationOAuthCallbackController } from './integrations/framework/integration-framework.controller'; // 9991 (own line)
 import { IntegrationFrameworkService } from './integrations/framework/integration-framework.service'; // 9991 (own line)
 import { GithubAdminController, GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
 import { GithubService } from './integrations/github.service'; // FT-14 (4263: GitHub inbound)
+import { CalendarSyncAdminController, CalendarSyncController } from './calendar/calendar-sync.controller';
+import { CalendarSyncService } from './calendar/calendar-sync.service';
 import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
 import { ErpAdminController, ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
@@ -584,16 +588,21 @@ GuestAccessController,
       OutboundController, // 0.15.475 (own line)
       GithubController, // FT-14 (4263: GitHub inbound, own line)
       GithubAdminController, // FT-14 (4263: GitHub inbound, own line)
+      CalendarSyncController, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       InboundAdminController, // 0.15.4084 (own line)
       ErpAdminController, // 0.15.9569 (own line)
       ErpOpsController, // 0.15.9569 (own line)
       ErpFeedController, // 0.15.9569 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
+      CalendarSyncAdminController, // 0.15.9993 (own line: FT-17 admin settings and events)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
+      SlackSettingsController, SlackEventsController, // slack (own line)
       TeamsSettingsController, TeamsWebhookController, // teams (own line)
       GoogleMeetSettingsController, // google_meet 99989 (own line)
       IntegrationFrameworkController, IntegrationOAuthCallbackController, // 9991 (own line)
+      ZoomSettingsController, ZoomWebhookController, // zoom (own line)
+      CalendarSettingsController, // calendar (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,
@@ -677,6 +686,7 @@ GuestAccessController,
       PublicIntakeService,
       { provide: APP_CONFIG, useValue: config },
       DbService,
+      DbDoorService, // calendar-sync door consumer (own line)
     DbCallService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
       InvitationsService, // 0091
       AccessService, AuthService, UsersRepo, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
@@ -718,6 +728,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       GithubService, // FT-14 (4263: GitHub inbound, own line)
+      CalendarSyncService, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       InboundService, // 0.15.4084 (own line)
       ErpIntegrationService, // 0.15.9569 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)

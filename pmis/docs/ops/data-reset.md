@@ -312,9 +312,20 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
 | release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
+| slack_messages | KEEP | Channel chat messages (migration 9986): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
+| calendar_events | KEEP | Calendar sync events (migration 9993): the deduplicated inbound/outbound event log. Integration audit history. |
+| calendar_links | KEEP | Calendar links (migration 9993): local rows linked to provider events, dates and sync state. Integration history. |
 | teams_messages | KEEP | Team chat messages (migration 9619): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
 | teams_meeting_links | KEEP | Teams Graph link per Connect meeting (migration 99986): status, Graph event/meeting ids, join link, recording/transcript/attendance, error. Organisation record, never deleted by a reset. |
 | teams_connection_tests | KEEP | Recorded Teams connection tests (migration 99986): ok flag and per-check detail. Evidence, never deleted by a reset. |
+| zoom_meetings | KEEP | Zoom meetings (migration 99994): provider meeting ids, join links, status and sync state. Organisation record, never deleted by a reset. |
+| zoom_invites | KEEP | Zoom meeting invites (migration 99994): invitee delivery state. Integration history. |
+| zoom_artifacts | KEEP | Zoom recordings/transcripts (migration 99994): artifact references and sync state. Evidence, never deleted by a reset. |
+| zoom_events | KEEP | Zoom webhook events (migration 99994): the deduplicated inbound event log. Integration audit history. |
+| zoom_sync_queue | KEEP | Queued Zoom work (migration 99994): pending meeting/decision sync rows. Integration history. |
+| zoom_decision_links | KEEP | Zoom decision links (migration 99994): decisions linked to Zoom meetings. Organisation record. |
+| zoom_oauth_tokens | KEEP | Zoom OAuth tokens (migration 99994): encrypted, never returned. Configuration, no site data. |
+| zoom_oauth_states | KEEP | Open Zoom OAuth flows (migration 99994): hashes only, single use; nothing in them outlives the flow. |
 | guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |
 | user_totp | KEEP | Two-factor secrets and the enforced flag. |
@@ -458,6 +469,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | automation_flow_fires | LOG | Automation-rule firing journal: one fire per rule, period key and target (4297), as alert_rule_fires. |
 | governance_automation_runs | LOG | Governance automation journal: one claim per kind, target and period (10930); settings stay in `settings`. |
 | work_calendars | KEEP | Calendar (weekend). |
+| calendar_connections | KEEP | A person's own Google or Outlook calendar connection (FT-17, migration 4252); tokens encrypted, never returned. The reset neither reads nor wipes them (migration 9347). |
+| calendar_oauth_states | KEEP | Open calendar connect flows (migration 9993): hashes only, good for 10 minutes, single use; nothing in them outlives the flow. |
+| calendar_sync_apps | KEEP | The OAuth client of each calendar provider, entered by an administrator (FT-17, migration 9993); the secret is encrypted and never returned. |
 | holidays | KEEP | Holidays. |
 | dlp_versions | KEEP | Versions of the Defects Liability Period months (migration 0145): configuration; a PAC keeps the version in force on its date. |
 | weight_sets | KEEP | Project Status weight sets. |
@@ -711,6 +725,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | attendance_entries, attendance_adjustments | Clock-in and clock-out punches with GPS and their audited adjustments (M4, migration 9416); they go with their site. |
 | attendance_field_links | The explicit task/site/Permit-to-Work/team link of a clock-in (ISDP-07, migration 9957); deleted with the sites part, before the entries it cascades from. |
 | voice_notes | Voice notes on a site, a task or a snag, with their stored audio objects (M-voice, migration 2520); they go with their site. |
+| calendar_task_links | Calendar sync links of a task (FT-17, migration 4252); they go with their task (migration 9347). |
 | time_entries | Timesheet minutes per person, task and day (migration 1452); they go with their task. |
 | timesheet_weeks | Submitted timesheet weeks (migration 1452); deleted with the sites part. |
 | task_delay_periods | Delay periods (TRUNCATE, see Guards). |

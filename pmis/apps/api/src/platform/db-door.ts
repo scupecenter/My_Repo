@@ -295,4 +295,21 @@ export class DbDoorService extends DoorService {
       return gate;
     });
   }
+
+  /**
+   * One own transaction with a prepare step (the verified job/owner context)
+   * and the caller's work running with that transaction as the ambient
+   * client, so door statements inside `run` join it. For background workers
+   * and public callbacks that must not use the request transaction.
+   */
+  async ownTransaction<T>(
+    prepare: (tx: Tx) => Promise<void>,
+    run: () => Promise<T>,
+    opts?: { maxWait?: number; timeout?: number },
+  ): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx);
+      return this.db.runIn(tx, run);
+    }, opts);
+  }
 }

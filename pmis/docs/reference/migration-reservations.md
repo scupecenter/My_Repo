@@ -183,6 +183,11 @@ migrations are documented exceptions below, not renames.
 | 9894 | schedule_sync_registry_guard | #3886 |
 | 9895 | calendar_sync_registry_guard | #3884 |
 | 9896 | channel_chat_registry_guard | #3883 |
+| 4252 | calendar_sync | #3884 (FT-17 two-way calendar sync, unioned from #3847) |
+| 9177 | rls_calendar_sync | #3884 |
+| 9347 | calendar_reset_coverage | #3884 |
+| 9599 | force_rls_calendar_sync | #3884 |
+| 9986 | external_integrations_slack | #3883 (keeper of 9986; ai_cost_ledger in #4059 renumbered to 99987 on 2026-12-19) |
 | 9897 | team_chat_registry_guard | #3882 |
 | 9898 | notification_matrix_registry_guard | #3889 |
 | 9899 | pmo_allocation_registry_guard | #3868 |
@@ -379,6 +384,8 @@ historical exceptions so the gate can run on any tree.
 | 9991 | integration_framework | #4054 (renumbered from 9981; keeper is ai_key_clear_test_audit in #4057) |
 | 9996 | inbound_webhook_api_keys | #4054 (DIRECT-ACT-43: inbound source linked to framework connection, allowed events, body/replay limits, scoped keys) |
 | 99989 | google_meet | #4054 (PLAN14-11: Google Meet real conference creation on the Connect framework, admin activation only) |
+| 9993 | external_integrations_calendar | #3884 owner (renumbered from 12404 on 2026-12-19); #3847 calendar sync admin (FT-17) unioned 2026-12-21 into the same 9993 with contents concatenated, nothing dropped |
+| 99994 | external_integrations_zoom | #3884 (renumbered from 9987 on 2026-12-21: 9987 keeper is pmo_cycle_registry_guard in main #1399; 99994 verified free on main, sorts after 9986 slack and 9991 framework, explicit RLS/grants in-migration) |
 | 99986 | teams_graph_complete | #4055 (renumbered from 9985 on 2026-12-19: 9985 keeper is connect_mobile_activation in #4066; 99986 verified free on main and reserved here before the renumber; sorts after 9619 teams kind) |
 | 10600 | role_responsibilities_one_click_grant | #3926 |
 | 10101 | report_drill_layouts | #3990 (restack onto main 32c390aa7ed8 after #3669; number free on main, row added in carrier so migration 10101 is reserved in the one ledger) |
