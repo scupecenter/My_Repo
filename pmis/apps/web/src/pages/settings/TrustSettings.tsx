@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ShieldCheck } from 'lucide-react';
-import type { ApiError } from '@/api/client';
+import { apiErrorText as errText, type ApiError } from '@/api/client';
 import {
   useTrustStatus, useSaveTrustSettings, useRegisterTrustKey, useRevokeTrustKey,
   useCreateOAuthClient, useIssueVc, useRevokeDevice, useRevokeOAuthClient, useTestKeyProvider, useTestOAuth, useTestVc, useWipeTrustSecret,
@@ -10,8 +10,6 @@ import { QueryFallback } from '@/components/States';
 import { SwitchRow } from '@/components/SwitchRow';
 import { useToast } from '@/components/Toast';
 
-const errText = (e: ApiError | null | undefined) =>
-  e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '';
 const PURPOSES = ['report_seal', 'qr_label', 'excel_template', 'vendor_update', 'vendor_license', 'mobile_signing', 'file_encryption', 'context'] as const;
 
 /**

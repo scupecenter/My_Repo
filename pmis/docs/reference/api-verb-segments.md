@@ -1,6 +1,6 @@
 # API verb segments — inventory and classification
 
-Measured 2026-12-18 (SKILLS-FIX-20261218-06), re-measured 2026-12-20 on the #4060 union tree after main's integration-framework, data-reset, PMO-pack and Microsoft Teams routes entered it: the grown segments (`archive`, `cancel`, `compare`, `delete`, `disable`, `dispatch`, `download`, `grant`, `preview`, `refresh`, `resend`, `start`, `sync`, `test`) keep the classification of their existing rows below — the same workflow-transition, job/operation, file-transfer and auth/switch actions on the new resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Scan: `@Controller` prefixes x literal `@Get/@Post/@Put/@Patch/@Delete` paths in `pmis/apps/api/src/**/*.controller.ts` — 1967 routes; inherited and template-literal routes are outside this scan. 121 distinct action segments, 468 route occurrences (66 segments / 264 occurrences in the first inventory, plus 55 segments / 185 occurrences found by the completion audit the same day, plus 19 occurrences on the union routes). Re-measured 2026-12-22 on the #4051 union tree: the conditional trust routes grow `revoke` (14 to 17: trust keys, OAuth clients, mobile devices), `test` (5 to 8: key-provider, OAuth and VC live tests) and `verify` (4 to 5: VC verification) under their existing classifications, and add `wipe` (1: sealed trust secret wipe, a destructive operation with no CRUD resource); the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
+Measured 2026-12-18 (SKILLS-FIX-20261218-06), re-measured 2026-12-21 on the #4052 union tree after the Zoom/Slack routes entered it: the grown segments (`cancel`, `notify`, `start`, `test`) keep the classification of their existing rows below — the same workflow-transition and job/operation actions on the Zoom meeting and Slack notify resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Previously re-measured 2026-12-20 on the #4060 union tree after main's integration-framework, data-reset, PMO-pack and Microsoft Teams routes entered it: the grown segments (`archive`, `cancel`, `compare`, `delete`, `disable`, `dispatch`, `download`, `grant`, `preview`, `refresh`, `resend`, `start`, `sync`, `test`) keep the classification of their existing rows below — the same workflow-transition, job/operation, file-transfer and auth/switch actions on the new resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Scan: `@Controller` prefixes x literal `@Get/@Post/@Put/@Patch/@Delete` paths in `pmis/apps/api/src/**/*.controller.ts` — 1967 routes; inherited and template-literal routes are outside this scan. 121 distinct action segments, 468 route occurrences (66 segments / 264 occurrences in the first inventory, plus 55 segments / 185 occurrences found by the completion audit the same day, plus 19 occurrences on the union routes). Re-measured 2026-12-22 on the #4051 union tree: the conditional trust routes grow `revoke` (14 to 17: trust keys, OAuth clients, mobile devices), `test` (5 to 8: key-provider, OAuth and VC live tests) and `verify` (4 to 5: VC verification) under their existing classifications, and add `wipe` (1: sealed trust secret wipe, a destructive operation with no CRUD resource); the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Re-measured 2026-12-22 on the #4051 union tree with main d10611b8 (#4052 Zoom connector and #4090 record links merged): `test` is 9 (5 base, +3 conditional trust live tests, +1 Zoom/Slack), `revoke` stays 17 and `cancel` stays 6 under their existing classifications; the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 
 Verdict: every segment below is a legitimate action endpoint — a workflow transition, a job, a file transfer or an auth step with no CRUD resource to rename it to. Renaming any of them would break existing clients for no functional gain, so none is renamed. Growth is frozen instead: `pmis/tools/checks/check-verb-segments.mjs` (CI, rls-coverage job) fails when a count rises or a segment from its CANDIDATE_VERBS list (common action verbs not yet in the API) appears, until this inventory classifies it and the baseline is raised in the same change. New endpoints should prefer a resource noun; an action segment needs a row here first. Ambiguous noun/verb segments (report, review, score, view, index, match, stage, register, release, health) and hyphenated compound actions (act-on-behalf, bulk-assign, assign-tags) are outside the frozen set: they read as resources or compound names, and freezing them is a separate classification decision.
 
@@ -14,7 +14,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `decide` | 13 | `POST /admin/attendance/entries/:id/decide` |
 | `apply` | 7 | `POST /contract-lifecycle/:id/amendments/:amendmentId/apply` |
 | `revoke` | 17 | `POST /dashboard/share-links/:id/revoke` |
-| `cancel` | 5 | `POST /meetings/:id/cancel` |
+| `cancel` | 6 | `POST /meetings/:id/cancel` |
 | `claim` | 5 | `DELETE /daily-plans/:date/regions/:regionId/claim` |
 | `confirm` | 5 | `POST /auth/local/2fa/enrol/confirm` |
 | `accept` | 1 | `POST /messages/external/accept` |
@@ -36,7 +36,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `run` | 26 | `POST /ai/design48/ask29/run` |
 | `sync` | 7 | `GET /settings/integrations/external/:kind/sync/links` |
-| `test` | 8 | `POST /admin/mail/test` |
+| `test` | 9 | `POST /admin/mail/test` |
 | `evaluate` | 3 | `POST /approval-quorum/evaluate` |
 | `generate` | 3 | `POST /library/forms/:id/generate` |
 | `scan` | 1 | `POST /media/geo/scan` |
@@ -49,7 +49,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `reset` | 2 | `POST /settings/client-setup/commercial-checklist/reset` |
 | `restore` | 5 | `POST /recycle-bin/:id/restore` |
 | `archive` | 15 | `GET /audit-log/archive` |
-| `start` | 6 | `POST /auth/local/2fa/enrol/start` |
+| `start` | 7 | `POST /auth/local/2fa/enrol/start` |
 | `stop` | 2 | `POST /presence/editing/stop` |
 
 ## File transfer
@@ -127,7 +127,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `invalidate` | 1 | `POST /reports/cache/invalidate` |
 | `learn` | 1 | `POST /engines/import/column-mapping/learn` |
 | `lift` | 1 | `POST /settings/structural-freeze/lift` |
-| `notify` | 1 | `POST /settings/integrations/external/teams/notify` |
+| `notify` | 2 | `POST /settings/integrations/external/teams/notify` |
 | `preview` | 10 | `POST /settings/weight-sets/:id/preview` |
 | `prune` | 1 | `POST /reports/data-quality/snapshots/prune` |
 | `publish` | 6 | `POST /settings/weight-sets/:id/publish` |
@@ -155,3 +155,4 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `undo` | 2 | `POST /settings/client-setup/migration-import/runs/:id/undo` |
 | `unmatch` | 1 | `POST /pmo-finance/ledger/matches/:matchId/unmatch` |
 | `unregister` | 1 | `POST /connect-mobile/push/unregister` |
+
