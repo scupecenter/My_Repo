@@ -45,7 +45,7 @@ describe('email api providers (24)', () => {
     expect(JSON.parse(s.body).from).toEqual({ email: 'noreply@example.test', name: 'Sham' });
     const m = buildEmailApiRequest({ provider: 'mailgun', apiKey: 'key-x', fromAddress: 'noreply@example.test', domain: 'mg.example.test', timeoutMs: 1000 }, msg);
     expect(m.url).toBe('https://api.mailgun.net/v3/mg.example.test/messages');
-    expect(m.headers.authorization.startsWith('Basic ')).toBe(true);
+    expect(m.headers.authorization?.startsWith('Basic ')).toBe(true);
     expect(m.body).toContain('to=a%40example.test');
   });
   it('classifies permanent and retryable provider answers without leaking the key', async () => {
