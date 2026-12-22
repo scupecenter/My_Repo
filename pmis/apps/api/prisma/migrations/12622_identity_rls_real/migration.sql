@@ -158,6 +158,44 @@ BEGIN
   END LOOP;
 END $$;
 
+-- Pre-authentication read doors (12622): the request guard resolves a cookie
+-- or API token before any actor context exists, so these three narrow
+-- SECURITY DEFINER doors replace the direct table reads in
+-- session.service.ts / user-state.service.ts. Each is keyed by a secret hash
+-- or the already-authenticated user id and returns only its own row/flag.
+CREATE OR REPLACE FUNCTION auth_session_load(p_token_hash text)
+RETURNS TABLE (id text, auth_method text, csrf_token text, created_at timestamptz,
+  last_activity_at timestamptz, expires_at timestamptz, stepup_at timestamptz,
+  two_factor boolean, db_now timestamptz, valid boolean, revoked boolean,
+  user_id text, user_status text, email text, display_name text,
+  employee_id text, phone text, locale text, theme text, ui_brand text, brand text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT s.id::text, s.auth_method::text, s.csrf_token, s.created_at, s.last_activity_at, s.expires_at,
+         s.stepup_at, s.two_factor, now(),
+         (s.revoked_at IS NULL AND s.expires_at > now() AND s.last_activity_at > now() - make_interval(hours => public.ops_limit('session.idle_hours'))),
+         (s.revoked_at IS NOT NULL),
+         u.id::text, u.status::text, u.email, u.display_name, u.employee_id, u.phone, u.locale, u.theme,
+         u.ui_brand, public.ui_effective_brand(u.ui_brand)
+  FROM public.user_sessions s JOIN public.users u ON u.id = s.user_id
+  WHERE s.token_hash = p_token_hash
+$$;
+
+CREATE OR REPLACE FUNCTION auth_user_load(p_user_id uuid)
+RETURNS TABLE (user_id text, user_status text, email text, display_name text,
+  employee_id text, phone text, locale text, theme text, ui_brand text, brand text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT u.id::text, u.status::text, u.email, u.display_name, u.employee_id, u.phone,
+         u.locale, u.theme, u.ui_brand, public.ui_effective_brand(u.ui_brand)
+  FROM public.users u WHERE u.id = p_user_id AND u.deleted_at IS NULL
+$$;
+
+CREATE OR REPLACE FUNCTION auth_user_has_assignment(p_user_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM public.user_role_assignments a
+                 WHERE a.user_id = p_user_id AND a.valid_from <= now()
+                   AND (a.valid_to IS NULL OR a.valid_to > now()))
+$$;
+
 DO $$
 DECLARE f text; owner_role text;
 BEGIN
@@ -166,7 +204,8 @@ BEGIN
    ORDER BY (rolname LIKE 'sham_identity%') DESC, (rolname LIKE '%identity%') DESC LIMIT 1;
   FOREACH f IN ARRAY ARRAY['identity_actor_admin()', 'identity_signed_job()',
     'identity_delegation_party(uuid)', 'identity_assignment_visible(uuid)',
-    'identity_group_member_visible(uuid,uuid,date)'] LOOP
+    'identity_group_member_visible(uuid,uuid,date)',
+    'auth_session_load(text)', 'auth_user_load(uuid)', 'auth_user_has_assignment(uuid)'] LOOP
     IF owner_role IS NOT NULL THEN EXECUTE format('ALTER FUNCTION %s OWNER TO %I', f, owner_role); END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN

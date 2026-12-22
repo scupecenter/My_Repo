@@ -85,15 +85,10 @@ export class SessionService {
   /** Finds the live session behind a cookie token, with its user. Null when unknown, revoked or past a limit. */
   async load(token: string, onExpired?: (sessionId: string) => void): Promise<{ session: SessionRow; user: UserRow } | null> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+    // 12622: identity tables are fail-closed before an actor exists; the
+    // session resolves through the narrow auth_session_load definer door.
     const rows = await this.db.client.$queryRaw<LoadedRow[]>(Prisma.sql`
-      SELECT s.id::text AS id, s.auth_method::text AS auth_method, s.csrf_token, s.created_at, s.last_activity_at, s.expires_at,
-             s.stepup_at, s.two_factor, now() AS db_now,
-             (s.revoked_at IS NULL AND s.expires_at > now() AND s.last_activity_at > now() - make_interval(hours => ops_limit('session.idle_hours'))) AS valid,
-             (s.revoked_at IS NOT NULL) AS revoked,
-             u.id::text AS user_id, u.status::text AS user_status, u.email, u.display_name, u.employee_id, u.phone, u.locale, u.theme,
-             u.ui_brand, ui_effective_brand(u.ui_brand) AS brand
-      FROM user_sessions s JOIN users u ON u.id = s.user_id
-      WHERE s.token_hash = ${sha256Hex(token)}`);
+      SELECT * FROM auth_session_load(${sha256Hex(token)})`);
     const r = rows[0];
     if (r && !r.valid && !r.revoked && onExpired) onExpired(r.id); // migration 0045: security log session_expired (once per session)
     if (!r || !r.valid) return null;
@@ -113,8 +108,7 @@ export class SessionService {
   async loadUser(userId: string): Promise<UserRow | null> {
     const rows = await this.db.client.$queryRaw<{ user_id: string; user_status: UserRow['status']; email: string; display_name: string; employee_id: string | null; phone: string | null;
       locale: string; theme: string; ui_brand: string | null; brand: string }[]>(Prisma.sql`
-      SELECT u.id::text AS user_id, u.status::text AS user_status, u.email, u.display_name, u.employee_id, u.phone, u.locale, u.theme, u.ui_brand, ui_effective_brand(u.ui_brand) AS brand
-      FROM users u WHERE u.id = ${userId}::uuid AND u.deleted_at IS NULL`);
+      SELECT * FROM auth_user_load(${userId}::uuid)`);
     const r = rows[0];
     if (!r) return null;
     return { id: r.user_id, email: r.email, displayName: r.display_name, employeeId: r.employee_id?.trim() || null, phone: r.phone, status: r.user_status, locale: r.locale, theme: r.theme, uiBrand: r.ui_brand, brand: r.brand };
