@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
@@ -36,7 +36,6 @@ const TICK_MS = 60_000;
  */
 @Injectable()
 export class ExternalMonitorService extends TickingJobService {
-  private readonly log = new Logger('external-monitor');
   private lastAttemptAtMs: number | null = null;
 
   constructor(db: DbService, @Inject(APP_CONFIG) config: AppConfig) {
