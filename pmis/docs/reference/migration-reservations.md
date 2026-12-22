@@ -433,3 +433,4 @@ historical exceptions so the gate can run on any tree.
 | 12622 | identity_rls_real | #4079 (ARCH46-22: fail-closed party-scoped read policies on the eleven identity/delegation tables, replacing the nominal USING (true) SELECT policy from 12315; group_members.ends_on ensured idempotently because 4731 sorts after 12622 in lexicographic order) |
 | 4298 | automation_event_bus_order | #4068 (architecture audit item 17: ordered event bus over the 4297 outbox — seq + subject_key head-of-line drain, dead-letter visibility/replay, seeded-OFF hourly automation_event_bus tick; sorts after 4297, number free on main and in this registry 2026-12-21) |
 | 12612 | client_branding_font_theme | white-label completion: client font_family + default_theme inside client.branding (extends 10860; replays after 10860_client_setup, before the 99xx sweeps) |
+| 10140 | report_visibility | #3957 (report visibility by role, Report Center panel and API) |
