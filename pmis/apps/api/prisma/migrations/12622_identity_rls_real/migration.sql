@@ -28,6 +28,10 @@
 -- Mirror: db/sql/12622_identity_rls_real.sql (byte-identical prisma migration).
 SELECT set_config('app.region_ids', '*', true);
 
+-- 4731 adds group_members.ends_on, which sorts after 12622 in lexicographic
+-- migration order (LC_ALL=C); ensure the column exists before the policy runs.
+ALTER TABLE public.group_members ADD COLUMN IF NOT EXISTS ends_on date;
+
 CREATE OR REPLACE FUNCTION identity_actor_admin() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT public.app_actor() IS NOT NULL AND (
