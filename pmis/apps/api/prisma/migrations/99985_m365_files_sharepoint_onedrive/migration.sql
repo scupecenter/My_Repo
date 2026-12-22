@@ -58,7 +58,7 @@ BEGIN
     (SELECT string_agg(quote_literal(k), ', ') FROM unnest(kinds) AS k));
 END $$;
 
--- ext_settings_json(): add ('sharepoint', 7) and ('onedrive', 8) after the last known entry.
+-- ext_settings_json(): add ('sharepoint', 22) and ('onedrive', 23) after slack (7), zoom (20) and google_meet (21).
 DO $$
 DECLARE d text;
 BEGIN
@@ -454,7 +454,7 @@ BEGIN
   IF position('m365_file_links' IN def) = 0 THEN
     IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
     EXECUTE replace(def, marker, marker
-      || '''m365_file_links'', ''m365_file_events'', ''m365_connection_tests'', ''m365_decision_queue'', ');
+      || '''m365_file_links'', ''m365_file_events'', ''m365_connection_tests'', ''m365_decision_queue'', ''m365_oauth_states'', ');
   END IF;
 END $$;
 
