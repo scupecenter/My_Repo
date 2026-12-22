@@ -21,7 +21,7 @@ export class ChangeLogService {
   async get(auth: AuthContext, q: Record<string, unknown>) {
     await this.access.requireModuleView(auth, "admin.settings");
     const { scope, limit = 50 } = parse(changeLogQuerySchema, q);
-    const r = await this.db.rows<{ j: unknown[] }[]>(Prisma.sql`SELECT settings_change_log(${scope}::text, ${limit}::int) AS j`);
+    const r = await this.db.rows<{ j: unknown[] }>(Prisma.sql`SELECT settings_change_log(${scope}::text, ${limit}::int) AS j`);
     return { scope, items: r[0]!.j };
   }
 }

@@ -82,10 +82,10 @@ export abstract class CatalogService<J extends CatalogJson> {
     const { rows, regionOf, isGlobal, stripKeys } = this.cfg.ofRecord!;
     if (!/^[a-z][a-z0-9_]{1,40}$/.test(kind)) throw problems.validation([{ path: "/kind", code: "invalid", message: "Not a kind of record." }]);
     if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: "/id", code: "invalid", message: "id is a uuid." }]);
-    const k = await this.db.rows<{ module_key: string }[]>(Prisma.sql`SELECT x ->> 'module_key' AS module_key FROM jsonb_array_elements(entity_kinds_json()) x WHERE x ->> 'kind' = ${kind} AND (x ->> 'is_active')::boolean`);
+    const k = await this.db.rows<{ module_key: string }>(Prisma.sql`SELECT x ->> 'module_key' AS module_key FROM jsonb_array_elements(entity_kinds_json()) x WHERE x ->> 'kind' = ${kind} AND (x ->> 'is_active')::boolean`);
     if (!k[0]) throw problems.validation([{ path: "/kind", code: "invalid", message: "Not a kind of record." }]);
     const own = await this.access.requireRegions(k[0].module_key, "view");
-    const e = await this.db.rows<{ region_id: number | null }[]>(Prisma.sql`SELECT region_id FROM entity_ref(${kind}::text, ${id}::uuid)`);
+    const e = await this.db.rows<{ region_id: number | null }>(Prisma.sql`SELECT region_id FROM entity_ref(${kind}::text, ${id}::uuid)`);
     if (!e[0] || !regionAllows(own, e[0].region_id, true)) throw problems.notFound();
     const have = new Map<string, Regions>();
     const items: Record<string, unknown>[] = [];

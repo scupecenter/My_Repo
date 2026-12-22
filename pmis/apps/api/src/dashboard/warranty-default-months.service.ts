@@ -39,7 +39,7 @@ export class WarrantyDefaultMonthsService extends VersionedSettingService<Months
   async lookup(auth: AuthContext, raw: unknown) {
     await this.access.requireModuleView(auth, "warranty_dlp");
     const q = parse(warrantyDefaultMonthsLookupSchema, raw);
-    const r = await this.db.rows<{ j: { months: number | null; source: string | null } }[]>(Prisma.sql`SELECT warranty_default_months_for(${q.site_id}::uuid, ${q.contractor ?? null}::text) AS j`);
+    const r = await this.db.rows<{ j: { months: number | null; source: string | null } }>(Prisma.sql`SELECT warranty_default_months_for(${q.site_id}::uuid, ${q.contractor ?? null}::text) AS j`);
     return r[0]!.j;
   }
 }

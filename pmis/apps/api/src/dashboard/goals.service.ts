@@ -35,7 +35,7 @@ export class GoalsService extends VersionedSettingService<GoalsJson, typeof goal
   /** GET /goals/progress */
   async progress(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
-    const r = await this.db.rows<{ j: unknown[] }[]>(Prisma.sql`SELECT goals_progress() AS j`);
+    const r = await this.db.rows<{ j: unknown[] }>(Prisma.sql`SELECT goals_progress() AS j`);
     return { goals: r[0]!.j };
   }
 }

@@ -40,7 +40,7 @@ export abstract class VersionedSettingService<J extends VersionedSettingJson, S 
 
   protected async resolveUpdatedBy(j: VersionedSettingJson) {
     if (!j.updated_by) return null;
-    const u = await this.db.rows<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`);
+    const u = await this.db.rows<{ display_name: string; employee_id: string | null }>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`);
     const base = { id: j.updated_by, display_name: u[0]?.display_name ?? "" };
     return this.cfg.includeEmployeeId === false
       ? base
