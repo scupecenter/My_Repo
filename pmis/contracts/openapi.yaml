@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
+    - 0.15.99985 + 0.15.4268 (2026-12-22, Slack unification on carrier #1812, migrations 99985/4268/9310): Slack as an external-integration kind (off by default; config channel/workspace/notify_on incl. decision_recorded/decision_approved/message_format/base_url/OAuth client data; sealed secret envelope {webhook_url?, bot_token?, signing_secret?, client_secret?} with part-by-part entry and partial rotation, never returned; delete returns the kind unconfigured) with OAuth connect (signed single-use state), recorded test and real-proof test-connection (auth.test or a real webhook post, before activation), channel list, notify with channel override and thread replies, a per-minute dispatch queue (3 attempts), signed inbound events with generic link unfurl and captured interactions, table slack_messages (guarded, forced RLS, data-reset KEEP); plus the native Slack app (workspace registry, user linking, linked-user task unfurl with Assign-to-me, create-from-message into a register with dedup, admin verify/rotate-before-persist/revoke/link-user/post; tables slack_workspaces/slack_user_links/slack_created_records, forced RLS, data-reset KEEP) behind the one public POST /integrations/slack/events and /interactions door (an enabled native workspace team goes to the native app, other teams to the kind). N-094 outbound chat destinations (format slack/teams from the URL host) are unchanged.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
     - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
@@ -29,6 +30,7 @@ info:
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
+    - 0.15.1822 (2026-12-02): Slack and Microsoft Teams chat webhooks on the outbound destinations (N-094; migration 1703, mirror `db/sql/1703_outbound_chat_format.sql`). Additive. `OutboundDestination` and `OutboundDestinationInput` get `format` (`signed` default, `slack`, `teams`; webhook only, fixed after create). A chat destination posts `{"text": "<product name>: <kind> - <title>"}` only (the product name is the `ui.product_name` setting, default `PMIS`; no body, amount, recipient or link), with no signature header. Its incoming-webhook URL is the credential: it is stored encrypted with the existing key, never returned (`target` shows the host), and must be https on the product's own hosts (`hooks.slack.com`; Teams `*.webhook.office.com`, `outlook.office.com`, `*.logic.azure.com`, `*.api.powerplatform.com`), without credentials or a port. Same off-by-default switch, same notification kinds, same audit, same lock, same address checks and 3 attempts. No new permission key. Superseded by 0.15.2785: the chat kind of that version is the one built; migration 1703 and the stored `format` column were not kept, and `format` is worked out from the URL host.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
     - 0.15.9731 (2026-12-16): the visible UI design list carries `sapphire` (migration 9731, mirror `db/sql/9731_ui_brand_sapphire.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `primer`; stored user and organization design values move with the list, and an upgraded client sending the earlier design value reads as `sapphire`. The design is a visual profile only, independent of the internal code identifier and of the display name; status colours never change.
@@ -129,6 +131,7 @@ info:
     - 0.15.10947 (2026-12-13, migration 10947, mirror `db/sql/10947_portfolio_insight_pack.sql`): the portfolio insight pack HTTP surface — `GET`/`PUT /settings/dashboard/portfolio-insight` (read `dashboard.view`, write `admin.settings` edit, reason, If-Match, audited), `GET /portfolio/insight` plus stakeholder-engagement, benchmark, capability-map, contractor-360, coverage-layer and lessons reads, and `POST /portfolio/insight/{kind}` (admin.settings edit, reason, audited, central notifications), over the existing database doors. The setting `portfolio.insight` stays off by default exactly as seeded; while off every data door answers 404 `not_found` and the web section does not mount or query. Additive; nothing changes until an admin enables it.
     - 0.15.9986 (2026-12-11): Channel chat as an external integration kind (migration 9986, mirror db/sql/9986_external_integrations_slack.sql). Additive, off by default. Settings > Security > Integrations: kind slack joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, workspace_name, notify_on, message_format, optional base_url; secret JSON envelope {webhook_url, bot_token?, signing_secret?} stored encrypted, never returned). POST /settings/integrations/external/slack/notify posts Block Kit (or chat.postMessage with a bot token); GET /settings/integrations/external/slack/messages lists the log; public POST /integrations/slack/events (v0 signature, url_verification challenge, signed job slack_inbound). Table slack_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (5066) is unchanged.
     - 0.15.9619 (2026-12-11): Team chat as an external integration kind (migration 9619, mirror db/sql/9619_external_integrations_teams.sql). Additive, off by default. Settings > Security > Integrations: kind teams joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, team_name, notify_on, message_format; secret JSON envelope {webhook_url, security_token?} stored encrypted, never returned). POST /settings/integrations/external/teams/notify posts a MessageCard to the incoming-webhook URL; GET /settings/integrations/external/teams/messages lists the log; public POST /integrations/teams/webhook (HMAC, signed job teams_inbound). Table teams_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (5066) is unchanged.
+    - 0.15.99985 (2026-12-17): Channel chat as an external integration kind (migration 99985, mirror db/sql/99985_external_integrations_slack.sql). Additive, off by default, activation only after the admin enters the data. Settings > Security > Integrations: kind slack joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, workspace_name, notify_on including decision_recorded/decision_approved, message_format, base_url, oauth_client_id, oauth_redirect_uri, oauth_scopes; secret JSON envelope {webhook_url?, bot_token?, signing_secret?, client_secret?} stored encrypted, never returned; enabling without a channel or a secret is 422 naming the field). POST /settings/integrations/external/slack/notify posts Block Kit or text (bot chat.postMessage with channel override and thread replies, else the incoming webhook; decision events dedup by decision identity), POST .../slack/test records a connection test (auth.test plus channel check, or a stated webhook-only check), GET .../slack/channels lists channels, POST .../slack/oauth/start returns the authorize URL with a signed expiring single-use state, POST .../slack/dispatch drains the queue (the scheduler does it every minute once enabled; failures requeue until 3 attempts), GET .../slack/messages lists the log. Public POST /integrations/slack/events (v0 signature, url_verification, link_shared unfurl, dedup on the signed bytes), POST /integrations/slack/interactions (signed, captured with an ephemeral acknowledgement) and GET /integrations/slack/oauth/callback (state verified, code exchanged, bot token stored encrypted through the signed slack_oauth job door). A recorded meeting decision queues one decision_recorded row; decision_approved goes through the same notify point. Table slack_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (N-094) is unchanged.
     - 0.15.10460 (2026-12-12, package I engine unification): `GET /engines/catalogue` (`getEngineCatalogue`) — the ONE relations catalogue (`register_links`) through a permission-filtered read door (a link is listed only when the caller holds `view` on both registers' modules) plus the shared graph/document-slot/e-sign vocabularies; `POST /engines/graph/validate` (`validateDependencyGraph`) — the one dependency graph engine (FS/SS/FF/SF + lag, cycle path, topological order, critical path, bounded impact; at most 500 nodes / 2000 edges, 422 on shape errors). No table, grant, role, setting or permission key change; nothing writes.
     - 0.15.9658 (2026-12-13): the automation settings keys registered in the central registry (migration 9658, mirror `db/sql/9658_settings_registry_automation_keys.sql`). Additive, no new path. `automation.orchestration` (4297) and `automation.governance` (10930) are declared once with their complete seed defaults (every switch OFF), validation, global scope, Arabic/English editor labels, owner doors, the Automation flows screen and where-used consumers, so the completeness check stays empty after the main-in union with the settings registry (9639-9657). No default changes and admin-set values are untouched; notifications stay central through `notify_emit`.
     - 0.15.9688 (2026-12-13): repeated same-state alerts grouped on the central notifications path (migration 9688, mirror `db/sql/9688_notification_alert_dedupe.sql`), off by default; urgent alerts and required escalation always bypass grouping. `GET`/`PUT /admin/notification-alert-dedupe` (System Admin, audited, reason, `If-Match`): `enabled`, `window_minutes`, `grouping_keys`, `urgent_bypass` (always true) and 24-hour `metrics`. Additive.
@@ -249,6 +252,7 @@ info:
     - 0.15.4216 (2026-12-05, G10): generic ready notices (migration 4216, mirror `db/sql/4216_ready_notify_generic.sql`). Additive. New `GET`/`PUT /settings/ready-notify` (the setting `registers.ready_notify`: source register, optional field condition, target register; If-Match, reason, audited). The hard-coded Procurement-HLC notice is the seeded first rule (on); proposals for warehouse, quality, dismantle and issues are seeded off. The notices go to the Matrix entry holders of the target register with the kind `register_assigned`; no new trigger, table, grant, role or permission. Five derive rules for invoices, meetings and contract_boq are proposed and seeded off.
     - 0.15.4253 (2026-12-05): FT-02, portfolios — a named grouping of sites with a roll-up grid and portfolio-level status updates (migration 4253, mirror `db/sql/4253_portfolio_rollup.sql`; plan `docs/plans/2026-12-05-ft02-portfolio-rollup.md`). Additive. `GET /portfolios` lists every portfolio with its site count and latest status update; `GET /portfolios/{id}` is the roll-up grid — one row per member site in the caller's dashboard regions, rolled up from the Project Status engine (group_by 'site': progress %, planned %, SPI) with the RAG colour from the saved progress-RAG thresholds, plus priority, owner, start/end dates from the site's tasks and the open-task workload. Priority and owner are judgements of the portfolio (a site can carry a different priority and owner in each portfolio); the row owner falls back to the portfolio owner. Writes (create / update with If-Match / delete / add, set or remove a site / post a status update) need a dashboard editor. New tables `portfolios`, `portfolio_sites`, `portfolio_status_updates` (dashboard-view RLS; writes through the portfolio_* doors; status updates are never removed).
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
+    - 0.15.4268 (2026-12-06, FT-18): the native Slack app (migration 4268, mirror `db/sql/4268_slack_app.sql`). Additive. `POST /integrations/slack/events` and `POST /integrations/slack/interactions` (public: the signing secret is the credential, HMAC-SHA256, 5-minute window) and the admin doors `GET/POST /settings/integrations/slack`, `PUT .../{id}`, `POST .../{id}/delete`, `POST .../{id}/link-user`, `POST .../{teamId}/post` and the token doors `POST .../{id}/verify`, `POST .../{id}/rotate` (a new bot token is verified at Slack before it is stored) and `POST .../{id}/revoke` (Slack `auth.revoke`, then the tokens are always cleared locally and the workspace disabled). The list never returns a secret, only `has_bot_token`, `has_signing_secret`, `token_verified_at` and `token_hint` (the last 4 of the bot token only). Tokens are stored encrypted (AES-256-GCM, workspace id as authenticated data). All admin doors need `admin.settings` edit and a reason, and are audited.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     - 0.15.1852 (2026-12-02, SUP-40): installer unlock of the password sign-in lock (migration 1852, mirror `db/sql/1852_installer_unlock.sql`). Additive, no route or key. New function `idm_installer_unlock(p_email)` (SECURITY DEFINER, only a member of `pmis_migrator` may call it, the application role cannot): clears `local_credentials.locked_until` of the user and writes the audit row `sign_in_unlocked` (before and after of the lock, reason `installer`); it does nothing when the user is not locked. `tools/install/reset-two-factor.sh` calls it in both modes. No table, grant, role or permission change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -3705,7 +3709,475 @@ paths:
             application/json:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/integrations/external/slack/notify:
+    post:
+      tags: [settings]
+      operationId: slackNotify
+      summary: Post a notification to the channel now (reason, audited)
+      description: |
+        0.15.99985. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue (including `decision_recorded` and `decision_approved`, deduped by decision identity). Optional `channel` override and `thread_ts` reply (bot token). `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_type, title, reason]
+              properties:
+                event_type: {type: string, enum: [task_created, task_completed, task_overdue, record_submitted, record_approved, sla_breach, release_published, decision_recorded, decision_approved]}
+                entity_type: {type: string, enum: [task, record, site, contractor, invoice, document, decision, meeting]}
+                local_id: {type: string, minLength: 1, maxLength: 200}
+                title: {type: string, minLength: 1, maxLength: 300}
+                text: {type: string, maxLength: 2000}
+                channel: {type: string, minLength: 1, maxLength: 200}
+                thread_ts: {type: string}
+                dedup_key: {type: string, minLength: 1, maxLength: 512}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Posted (or recorded failed, or the existing duplicate).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/test:
+    post:
+      tags: [settings]
+      operationId: slackTestConnection
+      summary: Test the channel chat connection (reason, recorded)
+      description: |
+        0.15.99985. System Admin (403 `action_forbidden` otherwise). Bot token: auth.test plus the configured channel check. Webhook only: the URL address check, stated as such. Every test is recorded; no secret is returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The structured test result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/test-connection:
+    post:
+      tags: [settings]
+      operationId: slackTestConnectionReal
+      summary: Connection test with a real provider proof (reason, audited)
+      description: |
+        0.15.99985. System Admin (403 `action_forbidden` otherwise). Runs before activation and after it; notify and inbound keep refusing while off. Bot token: `auth.test`. Webhook only: a real test post through the incoming webhook. Recorded in the message log; the result carries the checks list. 422 when no webhook URL or bot token is stored. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The recorded test result with its checks.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/channels:
+    get:
+      tags: [settings]
+      operationId: listSlackChannels
+      summary: The channel list (bot token)
+      description: |
+        0.15.99985. System Admin (403 `action_forbidden` otherwise, and when the provider refuses). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The channels.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/oauth/start:
+    post:
+      tags: [settings]
+      operationId: slackOauthStart
+      summary: Start the OAuth connect flow (reason, audited)
+      description: |
+        0.15.99985. System Admin (403 `action_forbidden` otherwise). Returns the authorize URL with a signed, expiring, single-use state. Needs the OAuth client data and client_secret in the secret envelope (422 naming the missing field).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The authorize URL and its expiry.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/dispatch:
+    post:
+      tags: [settings]
+      operationId: slackDispatch
+      summary: Send the queued channel messages now (reason)
+      description: |
+        0.15.99985. System Admin (403 `action_forbidden` otherwise). The scheduler drains the queue every minute once enabled; this is only a retry shortcut. Failures requeue until 3 attempts, then stay failed with the reason.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Sent and failed counts.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/messages:
+    get:
+      tags: [settings]
+      operationId: listSlackMessages
+      summary: The channel chat message log
+      description: |
+        0.15.99985. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The channel chat messages.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/slack/events:
+    post:
+      tags: [integrations]
+      operationId: slackEvents
+      summary: Inbound channel events (public, v0-signed)
+      description: |
+        0.15.99985. Public. X-Slack-Signature v0 HMAC over 'v0:<timestamp>:<raw body>' with the signing secret, at most 300 seconds old (401 on a bad, stale or missing signature, or when inbound is not configured). url_verification is answered; link_shared is unfurled (as the linked user with the native app 0.15.4268 when a workspace matches the team, else the generic channel-chat card); a redelivery is a duplicate.
+      security: []
+      parameters:
+      - {name: X-Slack-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Slack-Request-Timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed (or the url_verification challenge).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/slack/interactions:
+    post:
+      tags: [integrations]
+      operationId: slackInteractions
+      summary: Inbound channel interactions (public, v0-signed)
+      description: |
+        0.15.99985. Public. Form-encoded payload, v0-signed like the events endpoint (401 on a bad signature). Shortcuts and block actions are captured in the log and acknowledged ephemerally; with the native app (0.15.4268) the Assign-to-me button and the create-from-message shortcut act as the linked user.
+      security: []
+      parameters:
+      - {name: X-Slack-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Slack-Request-Timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Captured.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/slack/oauth/callback:
+    get:
+      tags: [integrations]
+      operationId: slackOauthCallback
+      summary: OAuth callback (public, signed state)
+      description: |
+        0.15.99985. Public. The signed, expiring, single-use state is verified (401 on a bad or expired state), the code is exchanged, and the bot token is stored encrypted through the signed slack_oauth job door. No token is returned.
+      security: []
+      parameters:
+      - {name: code, in: query, required: false, schema: {type: string}}
+      - {name: state, in: query, required: false, schema: {type: string}}
+      - {name: error, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: Connected (workspace identity only).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/slack/{id}/verify:
+    post:
+      tags: [settings]
+      operationId: verifySlackWorkspace
+      summary: Prove the stored bot token at Slack and stamp it (0.15.4268)
+      description: 0.15.4268. `admin.settings` edit. Calls Slack `auth.test` with the stored bot token; on success stamps `token_verified_at` and returns the workspace row (`has_bot_token`, `has_signing_secret`, `token_verified_at`, `token_hint` — the last 4 of the bot token only, never a secret). A failed `auth.test` answers 500 `internal_error` and leaves `token_verified_at` untouched.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, required: [id, team_id, verified], properties: {id: {type: string, format: uuid}, team_id: {type: string}, team_name: {type: string}, enabled: {type: boolean}, has_bot_token: {type: boolean}, has_signing_secret: {type: boolean}, token_verified_at: {type: [string, 'null'], format: date-time}, token_hint: {type: string}, verified: {type: boolean}, team: {type: [string, 'null']}, user: {type: [string, 'null']}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/slack/{id}/rotate:
+    post:
+      tags: [settings]
+      operationId: rotateSlackWorkspace
+      summary: Rotate the bot token or signing secret, verified before it is stored (0.15.4268)
+      description: 0.15.4268. `admin.settings` edit, reason, audited. A new bot token is verified at Slack (`auth.test`) BEFORE it is persisted, so a bad token never replaces the working one; a failed verification leaves the stored token untouched. Omitted secrets keep their stored values. Returns the saved workspace row plus `verified`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                additionalProperties: false
+                properties:
+                  bot_token: {type: string, minLength: 1, maxLength: 300}
+                  signing_secret: {type: string, minLength: 1, maxLength: 300}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, required: [id, team_id, verified], properties: {id: {type: string, format: uuid}, team_id: {type: string}, team_name: {type: string}, enabled: {type: boolean}, has_bot_token: {type: boolean}, has_signing_secret: {type: boolean}, token_verified_at: {type: [string, 'null'], format: date-time}, token_hint: {type: string}, verified: {type: boolean}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/slack/{id}/revoke:
+    post:
+      tags: [settings]
+      operationId: revokeSlackWorkspace
+      summary: Revoke the bot token at Slack and clear it locally (0.15.4268)
+      description: 0.15.4268. `admin.settings` edit, reason, audited. Calls Slack `auth.revoke`, then ALWAYS clears the tokens locally and disables the workspace — the local clear is the security action and is not skipped when Slack is unreachable (`revoked_at_slack` false with the Slack error in `detail`).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, required: [team_id, revoked_at_slack, revoked_locally, enabled], properties: {team_id: {type: string}, revoked_at_slack: {type: boolean}, revoked_locally: {type: boolean}, enabled: {type: boolean}, detail: {type: string}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/slack:
+    get:
+      tags: [settings]
+      operationId: listSlackWorkspaces
+      summary: The Slack workspaces (0.15.4268)
+      description: 0.15.4268 (FT-18). `admin.settings` view. A token or secret is never returned.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, additionalProperties: true, description: 'The workspace row. A token or secret is never returned (only has_bot_token, has_signing_secret, token_hint = last 4 of the bot token).'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createSlackWorkspace
+      summary: Add a Slack workspace (0.15.4268)
+      description: 0.15.4268 (FT-18). `admin.settings` edit, reason. The bot token and signing secret are pasted from the Slack app settings and stored encrypted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team_id, reason]
+              properties:
+                id: {type: string, format: uuid}
+                team_id: {type: string, minLength: 1, maxLength: 40}
+                team_name: {type: string, maxLength: 200}
+                bot_token: {type: string, minLength: 1, maxLength: 300}
+                signing_secret: {type: string, minLength: 1, maxLength: 300}
+                default_register_key: {type: string, minLength: 1, maxLength: 60}
+                title_column: {type: [string, 'null'], minLength: 1, maxLength: 80}
+                body_column: {type: [string, 'null'], minLength: 1, maxLength: 80}
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true, description: 'The workspace row. A token or secret is never returned (only has_bot_token, has_signing_secret, token_hint = last 4 of the bot token).'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/slack/{id}:
+    put:
+      tags: [settings]
+      operationId: updateSlackWorkspace
+      summary: Save one Slack workspace (0.15.4268)
+      description: 0.15.4268 (FT-18). `admin.settings` edit, reason. A body `id`, when present, must match the path (422 otherwise).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team_id, reason]
+              properties:
+                id: {type: string, format: uuid}
+                team_id: {type: string, minLength: 1, maxLength: 40}
+                team_name: {type: string, maxLength: 200}
+                bot_token: {type: string, minLength: 1, maxLength: 300}
+                signing_secret: {type: string, minLength: 1, maxLength: 300}
+                default_register_key: {type: string, minLength: 1, maxLength: 60}
+                title_column: {type: [string, 'null'], minLength: 1, maxLength: 80}
+                body_column: {type: [string, 'null'], minLength: 1, maxLength: 80}
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true, description: 'The workspace row. A token or secret is never returned (only has_bot_token, has_signing_secret, token_hint = last 4 of the bot token).'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/slack/{id}/delete:
+    post:
+      tags: [settings]
+      operationId: deleteSlackWorkspace
+      summary: Delete one Slack workspace (0.15.4268)
+      description: 0.15.4268 (FT-18). `admin.settings` edit, reason, audited. Answers the remaining workspaces.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, additionalProperties: true, description: 'The workspace row. A token or secret is never returned (only has_bot_token, has_signing_secret, token_hint = last 4 of the bot token).'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/slack/{id}/link-user:
+    post:
+      tags: [settings]
+      operationId: linkSlackUser
+      summary: Link a Slack user to a system user (0.15.4268)
+      description: 0.15.4268 (FT-18). `admin.settings` edit. 404 when the workspace does not exist.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [slack_user_id, user_id]
+              properties:
+                slack_user_id: {type: string, minLength: 1, maxLength: 40}
+                user_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/slack/{teamId}/post:
+    post:
+      tags: [settings]
+      operationId: postSlackMessage
+      summary: Post one message to a Slack channel with the bot token (0.15.4268)
+      description: 0.15.4268 (FT-18). `admin.settings` edit. `teamId` is the Slack team id (not the row id). 404 when the workspace does not exist or is disabled.
+      parameters:
+      - {name: teamId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [channel, text]
+              properties:
+                channel: {type: string, minLength: 1, maxLength: 40}
+                text: {type: string, minLength: 1, maxLength: 3000}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, required: [team_id, channel, posted], properties: {team_id: {type: string}, channel: {type: string}, posted: {type: boolean}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external/teams/dispatch:
     post:
@@ -4901,101 +5373,6 @@ paths:
       security: []
       parameters:
       - {name: Authorization, in: header, required: false, schema: {type: string}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200':
-          description: Processed.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-  /settings/integrations/external/slack/notify:
-    post:
-      tags: [settings]
-      operationId: slackNotify
-      summary: Post a notification to the channel now (reason, audited)
-      description: |
-        0.15.9986. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue. `reason` 3 to 1000 characters.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [event_type, title, reason]
-              properties:
-                event_type: {type: string, enum: [task_created, task_completed, task_overdue, record_submitted, record_approved, sla_breach, release_published]}
-                entity_type: {type: string, enum: [task, record, site, contractor, invoice, document]}
-                local_id: {type: string, minLength: 1, maxLength: 200}
-                title: {type: string, minLength: 1, maxLength: 300}
-                text: {type: string, maxLength: 2000}
-                reason: {type: string, minLength: 3, maxLength: 1000}
-              additionalProperties: false
-      responses:
-        '200':
-          description: Posted (or recorded failed).
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/external/slack/test-connection:
-    post:
-      tags: [settings]
-      operationId: slackTestConnection
-      summary: Test the Slack connection now (reason, audited)
-      description: |
-        System Admin (403 `action_forbidden` otherwise). The integration must be enabled with a stored secret. With a bot token the server calls Slack `auth.test`; with only an incoming webhook it posts a real test message. The attempt is recorded in the channel-chat log (`connection_test`) and marked sent or failed; the secret is never returned. `reason` 3 to 1000 characters.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reason]
-              properties:
-                reason: {type: string, minLength: 3, maxLength: 1000}
-              additionalProperties: false
-      responses:
-        '200':
-          description: The test result (ok, mode, checks); a provider failure is ok=false, recorded failed.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/external/slack/messages:
-    get:
-      tags: [settings]
-      operationId: listSlackMessages
-      summary: The channel chat message log
-      description: |
-        0.15.9986. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
-      responses:
-        '200':
-          description: The channel chat messages.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /integrations/slack/events:
-    post:
-      tags: [integrations]
-      operationId: slackEvents
-      summary: Inbound channel events (public, Slack-signed)
-      description: |
-        0.15.9986. Public. Slack signs the request (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`, timestamp at most 300 seconds old; 401 on a bad signature or when inbound is not configured). A `url_verification` challenge is answered with `{"challenge": ...}`.
-      security: []
-      parameters:
-      - {name: X-Slack-Signature, in: header, required: false, schema: {type: string}}
-      - {name: X-Slack-Request-Timestamp, in: header, required: false, schema: {type: string}}
       requestBody:
         required: true
         content:
@@ -85756,10 +86133,11 @@ components:
         destinations: {type: array, items: {$ref: '#/components/schemas/OutboundDestination'}}
     OutboundDestination:
       type: object
-      required: [id, kind, label, target, has_secret, events, registers, active, archived_at, updated_at, queued, dead]
+      required: [id, kind, format, label, target, has_secret, events, registers, active, archived_at, updated_at, queued, dead]
       properties:
         id: {type: string, format: uuid}
         kind: {type: string, enum: [webhook, email, chat, whatsapp, sms, telegram, mock]}
+        format: {type: string, enum: [signed, slack, teams], description: '0.15.2785. signed = a webhook or an email; slack or teams = a `chat` destination, worked out from the URL host (no column).'}
         label: {type: string}
         target: {type: string, description: 'The https URL or the email address. For a `chat` destination (0.15.2785) the host with a masked path; the URL itself is stored encrypted and cannot be read back. For a messenger channel the number in international form or the chat id.'}
         has_secret: {type: boolean}
@@ -85776,6 +86154,7 @@ components:
       additionalProperties: false
       properties:
         kind: {type: string, enum: [webhook, email, chat, whatsapp, sms, telegram, mock]}
+        format: {type: string, enum: [signed, slack, teams], description: "0.15.2785. Optional. slack or teams for a `chat` destination, checked against the URL host; signed for a webhook or an email. Cannot change after create."}
         label: {type: string, minLength: 1, maxLength: 120}
         target: {type: string, minLength: 5, maxLength: 500}
         secret: {type: string, minLength: 16, maxLength: 200, description: 'Webhook only. Write-only. Not used by `chat`: its `target` is the Slack or Teams incoming-webhook URL (host hooks.slack.com, *.webhook.office.com, *.logic.azure.com or *.environment.api.powerplatform.com); on an edit, the masked value returned by the list keeps the saved URL.'}

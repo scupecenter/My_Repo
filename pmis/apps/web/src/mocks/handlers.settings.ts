@@ -780,7 +780,7 @@ export const settingsHandlers = [
   }),
   http.post(`${B}/settings/integrations/outbound/destinations`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { kind?: string; label?: string; target?: string; secret?: string; events?: string[]; registers?: string[]; active?: boolean; reason?: string };
+    const b = (await request.json()) as { kind?: string; label?: string; target?: string; secret?: string; format?: string; events?: string[]; registers?: string[]; active?: boolean; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (b.kind === 'webhook' && !(b.target ?? '').startsWith('https://')) errs.push({ path: '/target', code: 'invalid' });
     if (b.kind === 'webhook' && (b.secret ?? '').length < 16) errs.push({ path: '/secret', code: 'required' });
@@ -788,8 +788,15 @@ export const settingsHandlers = [
     if (b.kind === 'chat' && (b.events ?? []).some((e) => e !== 'approval_due' && e !== 'sla_escalation')) errs.push({ path: '/events', code: 'invalid' });
     if (!(b.events ?? []).length) errs.push({ path: '/events', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.kind === 'chat') {
+      const host = (() => { try { const u = new URL(b.target ?? ''); return u.protocol === 'https:' && !u.username && !u.password && !u.port ? u.hostname : ''; } catch { return ''; } })();
+      const slack = host === 'hooks.slack.com';
+      const teams = /(\.webhook\.office\.com|\.logic\.azure\.com|\.environment\.api\.powerplatform\.com)$/.test(host);
+      if (!slack && !teams) errs.push({ path: '/target', code: 'invalid' });
+      else if (b.format && b.format !== (slack ? 'slack' : 'teams')) errs.push({ path: '/target', code: 'invalid' });
+    }
     if (errs.length) return fields(...errs);
-    setObState({ ...settingsState.obState, destinations: [...settingsState.obState.destinations, { id: `d0000000-0000-4000-8000-00000000000${settingsState.obState.destinations.length + 1}`, kind: b.kind as ObDest['kind'], label: b.label ?? '', target: b.kind === 'chat' ? `https://${new URL(b.target ?? 'https://x').hostname}/\u2026` : (b.target ?? ''), has_secret: b.kind === 'webhook' || b.kind === 'chat', events: b.events ?? [], registers: b.registers ?? [], active: b.active !== false, archived_at: null, updated_at: new Date().toISOString(), queued: 0, dead: 0 }] });
+    setObState({ ...settingsState.obState, destinations: [...settingsState.obState.destinations, { id: `d0000000-0000-4000-8000-00000000000${settingsState.obState.destinations.length + 1}`, kind: b.kind as ObDest['kind'], label: b.label ?? '', format: b.kind === 'chat' ? (new URL(b.target ?? 'https://x').hostname === 'hooks.slack.com' ? 'slack' : 'teams') : 'signed', target: b.kind === 'chat' ? `https://${new URL(b.target ?? 'https://x').hostname}/\u2026` : (b.target ?? ''), has_secret: b.kind === 'webhook' || b.kind === 'chat', events: b.events ?? [], registers: b.registers ?? [], active: b.active !== false, archived_at: null, updated_at: new Date().toISOString(), queued: 0, dead: 0 }] });
     return HttpResponse.json(obView());
   }),
   http.put(`${B}/settings/integrations/outbound/destinations/:id`, async ({ request, params }) => {

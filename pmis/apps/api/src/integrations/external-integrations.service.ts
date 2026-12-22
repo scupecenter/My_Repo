@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { createHash, createHmac, hkdfSync, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
@@ -21,7 +21,7 @@ type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
-  slack: ['webhook_url', 'bot_token', 'signing_secret'],
+  slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
 };
 export type ExtKind = (typeof EXT_KINDS)[number];
@@ -57,8 +57,8 @@ const configSchema = z.object({
   ...adoptedConfigShape,
   // Teams Graph (99986): tenant/organizer/team/channel ids are data, the client secret
   // lives in the sealed secret envelope. Sovereign clouds are an enum, never a free URL (SSRF).
-  // notify_on overrides the adopted shape with the Teams meeting events added.
-  notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'])).max(20).optional(),
+  // notify_on overrides the adopted shape with the Teams meeting and Slack decision events added.
+  notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'])).max(20).optional(),
   graph_enabled: z.boolean().optional(),
   tenant_id: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{2,99}$/).optional(),
   organizer_upn: z.string().trim().email().max(320).optional(),
@@ -74,6 +74,13 @@ const configSchema = z.object({
   record_automatically: z.boolean().optional(),
   allow_transcription: z.boolean().optional(),
   lobby_bypass: z.enum(['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited']).optional(),
+  // Channel chat / Slack (99985): workspace identity and OAuth client data; the
+  // webhook/bot/signing/client secrets live in the sealed secret envelope.
+  workspace_name: z.string().trim().min(1).max(200).optional(),
+  bot_user_id: z.string().trim().min(1).max(60).optional(),
+  oauth_client_id: z.string().trim().min(1).max(200).optional(),
+  oauth_redirect_uri: httpsUrl.optional(),
+  oauth_scopes: z.string().trim().regex(/^[a-z0-9_:,.-]{1,500}$/i).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -109,7 +116,7 @@ const envelopeBody = z.object({
   reason,
 }).strict();
 const linkBody = z.object({
-  entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']),
+  entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document', 'decision', 'meeting']),
   local_id: z.string().trim().min(1).max(200),
   external_id: z.string().trim().min(1).max(512),
   external_key: z.string().trim().max(200).optional(),
@@ -135,17 +142,18 @@ const releaseItemBody = z.object({
   status: z.enum(['included', 'done', 'deferred', 'removed']).default('included'),
   reason,
 }).strict();
-const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'] as const;
+const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'] as const;
 const notifyBody = z.object({
   event_type: z.enum(NOTIFY_EVENTS),
-  entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']).optional(),
+  entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document', 'decision', 'meeting']).optional(),
   local_id: z.string().trim().min(1).max(200).optional(),
   title: z.string().trim().min(1).max(300),
   text: z.string().trim().max(2000).default(''),
+  channel: z.string().trim().min(1).max(200).optional(),
+  thread_ts: z.string().trim().regex(/^[0-9]{1,20}(\.[0-9]{1,10})?$/).optional(),
+  dedup_key: z.string().trim().min(1).max(512).optional(),
   reason,
 }).strict();
-
-
 const reasonBody = z.object({ reason }).strict();
 const TEAMS_CLOUDS = {
   global: { authority: 'https://login.microsoftonline.com', graph: 'https://graph.microsoft.com/v1.0', scope: 'https://graph.microsoft.com/.default' },
@@ -237,9 +245,12 @@ export function integrationEncKeys(totpEncKey: string, integrationEncKey?: strin
  * Team chat (migration 9619): channel messages (MessageCard) and inbound channel events. The
  * stored secret is a JSON envelope {"webhook_url", "security_token?", "bot_token?", "signing_secret?"}; the webhook URL is the
  * credential, so it never sits in config.
- * Channel chat (migration 9986): channel messages (Block Kit) and inbound channel events, via
- * the incoming webhook or the bot API. The stored secret is a JSON envelope {"webhook_url",
- * "bot_token?", "signing_secret?"}; the webhook URL is the credential, so it never sits in config.
+ * Channel chat (migrations 9986 + 99985): the full Slack kind, activation only. Config carries channel,
+ * workspace, the notify_on catalogue (including decision_recorded / decision_approved through this
+ * one framework point), message format, API base URL and OAuth client data; the secret envelope is
+ * {"webhook_url?", "bot_token?", "signing_secret?", "client_secret?"}, encrypted, never returned.
+ * OAuth (signed single-use state), connection test, channel list, threaded replies, signed inbound
+ * events and interactions, and a scheduler that drains the queue every minute once enabled.
  * base URL after the same public-address check the outbound webhooks use.
  */
 @Injectable()
@@ -273,6 +284,23 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private zoomTimer: NodeJS.Timeout | undefined;
   private zoomBusy: Promise<unknown> | null = null;
 
+  private slackTimer: NodeJS.Timeout | undefined;
+  private slackDispatchInflight = false;
+
+  onApplicationBootstrap(): void {
+    if (!this.config.jobsEnabled) return;
+    this.teamsTimer = setInterval(() => void this.teamsDispatchSystem(), 60_000);
+    this.teamsTimer.unref();
+    this.slackTimer = setInterval(() => void this.slackDispatchSystem(), 60_000);
+    this.slackTimer.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.teamsTimer) clearInterval(this.teamsTimer);
+    this.teamsTimer = undefined;
+    if (this.slackTimer) clearInterval(this.slackTimer);
+    this.slackTimer = undefined;
+  }
   constructor(
     private readonly db: DbService,
     private readonly limiter: RateLimiter,
@@ -513,6 +541,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
+    if (kind === 'slack') {
+      if (b.enabled && !b.config.channel) {
+        throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
+      }
+      if (b.config.oauth_client_id && !b.config.oauth_redirect_uri) {
+        throw problems.validation([{ path: '/config/oauth_redirect_uri', code: 'invalid', message: 'An OAuth redirect URI is required with an OAuth client ID.' }]);
+      }
+    }
     // Teams {webhook_url, security_token, client_secret} and Google Meet
     // {client_secret, refresh_token} secrets are envelopes in the one sealed slot
     // (framework vault, 9991): a partial rotation from the screen (one password
@@ -521,6 +557,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let secretToStore = secretText;
     const envelopeFields = kind === 'teams'
       ? (['webhook_url', 'security_token', 'client_secret'] as const)
+      : kind === 'slack' ? (['webhook_url', 'bot_token', 'signing_secret', 'client_secret'] as const)
       : kind === 'google_meet' ? (['client_secret', 'refresh_token'] as const) : null;
     const activating = kind === 'teams' ? b.config.graph_enabled === true : b.enabled;
     if (envelopeFields && (b.secret || activating)) {
@@ -532,7 +569,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         try {
           incoming = this.secretEnvelope(b.secret);
         } catch {
-          throw problems.validation([{ path: '/secret', code: 'invalid', message: `The ${kind === 'teams' ? 'Teams' : 'Google Meet'} secret must be a JSON envelope.` }]);
+          throw problems.validation([{ path: '/secret', code: 'invalid', message: `The ${kind === 'teams' ? 'Teams' : kind === 'slack' ? 'Slack' : 'Google Meet'} secret must be a JSON envelope.` }]);
         }
         // Only the known envelope fields may be carried or written: an unknown or
         // prototype-polluting key in a submitted (or previously stored) envelope is
@@ -561,6 +598,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             code: 'invalid', message: `${m} is required to enable Teams Graph.`,
           })));
         }
+      }
+      if (kind === 'slack' && b.enabled
+        && !(typeof env.webhook_url === 'string' && env.webhook_url)
+        && !(typeof env.bot_token === 'string' && env.bot_token)) {
+        // A signing secret alone verifies inbound events but cannot send: activation is
+        // refused until a webhook URL or bot token is saved, never half-dead.
+        throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A webhook URL or bot token is required to enable Channel chat.' }]);
+      }
+      if (kind === 'slack' && b.secret && !envelopeFields.some((k) => typeof env[k] === 'string' && (env[k] as string).length > 0)) {
+        throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The secret envelope needs at least one of webhook_url, bot_token, signing_secret or client_secret.' }]);
       }
       if (kind === 'google_meet' && b.enabled) {
         const missing = googleMeetMissing(b.config as Json, env);
@@ -1245,6 +1292,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       meetings_failed: meetingsFailed, meetings_queued: meetingIds.length };
   }
 
+  /** 99986 scheduler pass: queued Teams events and automatic meetings drain every minute
+   *  once the admin has activated the kind (timer started in onApplicationBootstrap). */
   /** One scheduler pass as the signed teams_dispatch job; failures stay on their rows with retry. */
   async teamsDispatchSystem(): Promise<void> {
     if (this.teamsDispatchInflight) return;
@@ -1344,195 +1393,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
   }
 
-
-  // ---- Channel chat (migration 9986) ----
-  private slackBlocks(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Json {
-    const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : 'Sham';
-    if (config.message_format === 'text') return { text: `${b.title}\n${b.text}` };
-    return {
-      blocks: [
-        { type: 'header', text: { type: 'plain_text', text: b.title.slice(0, 150), emoji: true } },
-        { type: 'section', text: { type: 'mrkdwn', text: `${b.event_type} · ${where}\n${b.text}` } },
-      ],
-    };
-  }
-
-  /** Enabled Slack setting with its webhook/bot credentials; both Slack doors refuse identically when it is off or unconfigured. */
-  private async slackSetting(): Promise<{ s: { enabled: boolean; config: Json; secret: string | null }; webhookUrl: string; botToken: string }> {
-    const s = await this.setting('slack');
-    if (!s.enabled || !s.secret) {
-      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off. A System Admin enables it in Settings first.' });
-    }
-    const env = this.secretEnvelope(s.secret);
-    const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
-    const botToken = typeof env.bot_token === 'string' ? env.bot_token : '';
-    if (!/^https:\/\/[^/\s]+/.test(webhookUrl) && !botToken) {
-      throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required.' }]);
-    }
-    return { s, webhookUrl, botToken };
-  }
-
-  /** Posts to the Slack incoming webhook; returns the provider error, or null when Slack accepted the post. */
-  private async slackWebhookPost(webhookUrl: string, body: Json): Promise<string | null> {
-    const bad = await checkWebhookUrl(webhookUrl);
-    if (bad) return `provider URL refused: ${bad}`;
-    try {
-      const res = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10_000),
-        redirect: 'error',
-      });
-      return res.ok ? null : `provider answered ${res.status}`;
-    } catch {
-      return 'provider request failed';
-    }
-  }
-
-  /** Posts one notification to the configured channel (bot API when a bot token is set, else the incoming webhook). A provider failure keeps the message queued with the error. */
-  async slackNotify(raw: unknown): Promise<Json> {
-    const b = parse(notifyBody, raw);
-    const { s, webhookUrl, botToken } = await this.slackSetting();
-    const allowed = (s.config.notify_on as string[] | undefined) ?? [...NOTIFY_EVENTS];
-    if (!allowed.includes(b.event_type)) {
-      throw problems.validation([{ path: '/event_type', code: 'invalid', message: 'This event type is not enabled for Channel chat.' }]);
-    }
-    const created = await this.door(Prisma.sql`SELECT slack_message_create(${JSON.stringify({
-      channel: s.config.channel, workspace_name: s.config.workspace_name, entity_type: b.entity_type,
-      local_id: b.local_id, event_type: b.event_type, title: b.title, text: b.text,
-      dedup_key: randomUUID(), payload: {},
-    })}::jsonb, ${b.reason}::text) AS r`);
-    let error: string | null = null;
-    let externalId: string | null = null;
-    if (botToken) {
-      const apiBase = (typeof s.config.base_url === 'string' ? s.config.base_url : 'https://slack.com/api').replace(/\/$/, '');
-      const url = `${apiBase}/chat.postMessage`;
-      const bad = await checkWebhookUrl(url);
-      if (bad) error = `provider URL refused: ${bad}`;
-      else {
-        try {
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
-            body: JSON.stringify({ channel: s.config.channel, ...(this.slackBlocks(s.config, b) as Json) }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
-          });
-          const data = (await res.json().catch(() => ({}))) as Json;
-          if (!res.ok || data.ok !== true) error = `provider answered ${res.status}`;
-          else externalId = typeof data.ts === 'string' ? data.ts : null;
-        } catch {
-          error = 'provider request failed';
-        }
-      }
-    } else {
-      error = await this.slackWebhookPost(webhookUrl, this.slackBlocks(s.config, b));
-    }
-    return this.door(Prisma.sql`SELECT slack_message_mark(${created.id as string}::uuid,
-      ${error ? 'failed' : 'sent'}::text, ${error ?? 'posted'}::text, ${externalId}::text) AS r`);
-  }
-
-  /**
-   * Connection test (activation criterion): a System Admin presses Test in Settings and the
-   * server proves the stored data against Slack itself - auth.test with the bot token, or a
-   * real test post through the incoming webhook. The attempt is a slack_messages row
-   * (event_type connection_test) marked sent/failed, so the result is audited and visible in
-   * the activity log; the secret and token are never returned.
-   */
-  async slackTestConnection(raw: unknown): Promise<Json> {
-    const b = parse(reasonBody, raw);
-    const { s, webhookUrl, botToken } = await this.slackSetting();
-    const mode = botToken ? 'bot' : 'webhook';
-    const created = await this.door(Prisma.sql`SELECT slack_message_create(${JSON.stringify({
-      channel: s.config.channel, workspace_name: s.config.workspace_name,
-      event_type: 'connection_test', title: 'Connection test',
-      text: 'Connection test from Settings.', dedup_key: randomUUID(), payload: { mode },
-    })}::jsonb, ${b.reason}::text) AS r`);
-    let error: string | null = null;
-    let externalId: string | null = null;
-    let team: string | null = null;
-    if (botToken) {
-      const apiBase = (typeof s.config.base_url === 'string' ? s.config.base_url : 'https://slack.com/api').replace(/\/$/, '');
-      const url = `${apiBase}/auth.test`;
-      const bad = await checkWebhookUrl(url);
-      if (bad) error = `provider URL refused: ${bad}`;
-      else {
-        try {
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
-            body: '{}',
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
-          });
-          const data = (await res.json().catch(() => ({}))) as Json;
-          if (!res.ok || data.ok !== true) error = `provider answered ${res.status}`;
-          else {
-            externalId = typeof data.team_id === 'string' ? data.team_id : null;
-            team = typeof data.team === 'string' ? data.team : null;
-          }
-        } catch {
-          error = 'provider request failed';
-        }
-      }
-    } else {
-      error = await this.slackWebhookPost(webhookUrl, this.slackBlocks(s.config, {
-        event_type: 'connection_test', title: 'Connection test', text: 'Connection test from Settings.',
-      }));
-    }
-    await this.door(Prisma.sql`SELECT slack_message_mark(${created.id as string}::uuid,
-      ${error ? 'failed' : 'sent'}::text, ${error ?? 'connection test ok'}::text, ${externalId}::text) AS r`);
-    return {
-      ok: error === null, mode, message_id: created.id, team,
-      checks: [{ name: mode === 'bot' ? 'auth.test' : 'webhook_post', ok: error === null, detail: error ?? 'ok' }],
-    };
-  }
-
-  async slackMessages(): Promise<Json> {
-    return this.door(Prisma.sql`SELECT slack_messages_json() AS r`);
-  }
-
-  /** Verifies a Slack Events API call: v0 HMAC over 'v0:<timestamp>:<raw body>' with the signing secret. */
-  private async requireSlackEvents(signature: string | undefined, timestamp: string | undefined, rawBody: Buffer | undefined, ip: string | null): Promise<void> {
-    const wait = await this.limiter.hit(`ext-webhook:slack:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
-    if (wait) throw problems.rateLimited(wait);
-    const s = await this.setting('slack', true);
-    const env = s.secret ? this.secretEnvelope(s.secret) : {};
-    const signingSecret = typeof env.signing_secret === 'string' ? env.signing_secret : '';
-    if (!s.enabled || !signingSecret) throw problems.unauthenticated('This integration is off.');
-    const ts = Number(timestamp ?? '');
-    if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) {
-      throw problems.unauthenticated('The webhook signature does not match.');
-    }
-    const base = `v0:${ts}:${(rawBody ?? Buffer.alloc(0)).toString('utf8')}`;
-    const expected = `v0=${createHmac('sha256', signingSecret).update(base).digest('hex')}`;
-    const given = (signature ?? '').trim().toLowerCase();
-    const ok = given.length === expected.length
-      && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
-    if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
-  }
-
-  async slackEvents(rawBody: Buffer | undefined, signature: string | undefined, timestamp: string | undefined, body: Json, ip: string | null): Promise<Json> {
-    await this.requireSlackEvents(signature, timestamp, rawBody, ip);
-    if (body.type === 'url_verification' && typeof body.challenge === 'string') {
-      return { challenge: body.challenge };
-    }
-    const inner = (body.event as Json) ?? {};
-    const payload = {
-      channel: typeof inner.channel === 'string' ? inner.channel : null,
-      workspace_name: typeof body.team_domain === 'string' ? body.team_domain : null,
-      entity_type: typeof inner.entity_type === 'string' ? inner.entity_type : null,
-      local_id: typeof inner.local_id === 'string' ? inner.local_id : null,
-      event_type: typeof inner.type === 'string' ? inner.type : typeof body.type === 'string' ? body.type : 'event',
-      title: '',
-      text: typeof inner.text === 'string' ? inner.text : '',
-      // Replay closure: the dedup key is bound to the signed bytes, never to an unsigned header.
-      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
-      payload: body,
-    };
-    return this.doorJob(Prisma.sql`SELECT slack_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'slack_inbound');
-  }
 
   // ---- Zoom (migration 9987) ----
   // Off by default like every external kind: a System Admin enters auth_mode, account_id/client_id
@@ -2196,6 +2056,498 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async googleMeetMeetingGet(meetingId: string): Promise<Json> {
     parse(z.string().uuid(), meetingId);
     return this.door(Prisma.sql`SELECT google_meet_meeting_get(${meetingId}::uuid) AS r`);
+  }
+
+  // ---- Channel chat (migration 99985) ----
+  private slackApiBase(config: Json): string {
+    return (typeof config.base_url === 'string' && config.base_url ? config.base_url : 'https://slack.com/api').replace(/\/$/, '');
+  }
+
+  private slackBlocks(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Json {
+    const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : 'channel';
+    if (config.message_format === 'text') return { text: `${b.title}\n${b.text}` };
+    return {
+      text: b.title,
+      blocks: [
+        { type: 'header', text: { type: 'plain_text', text: b.title.slice(0, 150), emoji: true } },
+        { type: 'section', text: { type: 'mrkdwn', text: `${b.event_type} · ${where}\n${b.text}`.slice(0, 2900) } },
+      ],
+    };
+  }
+
+  /** One provider call with the stored credential; the result never carries a secret. */
+  private async slackCall(config: Json, env: Json, method: string, payload: Json): Promise<{ ok: boolean; status: number; data: Json; error: string | null }> {
+    const botToken = typeof env.bot_token === 'string' ? env.bot_token : '';
+    if (!botToken) return { ok: false, status: 0, data: {}, error: 'no bot token configured' };
+    const url = `${this.slackApiBase(config)}/${method}`;
+    const bad = await checkWebhookUrl(url);
+    if (bad) return { ok: false, status: 0, data: {}, error: `provider URL refused: ${bad}` };
+    try {
+      const res = await this.pinnedFetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
+      });
+      const data = (await res.json().catch(() => ({}))) as Json;
+      if (!res.ok || data.ok !== true) {
+        return { ok: false, status: res.status, data, error: typeof data.error === 'string' ? data.error : `provider answered ${res.status}` };
+      }
+      return { ok: true, status: res.status, data, error: null };
+    } catch {
+      return { ok: false, status: 0, data: {}, error: 'provider request failed' };
+    }
+  }
+
+  /** Post one message: bot API (channel + thread) when a bot token exists, else the incoming webhook. */
+  private async slackPost(config: Json, env: Json, m: { channel: string; event_type: string; entity_type?: string; local_id?: string; title: string; text: string; thread_ts?: string }): Promise<{ error: string | null; externalId: string | null }> {
+    const botToken = typeof env.bot_token === 'string' ? env.bot_token : '';
+    const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
+    if (botToken) {
+      const r = await this.slackCall(config, env, 'chat.postMessage', {
+        channel: m.channel, ...(m.thread_ts ? { thread_ts: m.thread_ts } : {}),
+        ...this.slackBlocks(config, m),
+      });
+      return { error: r.error, externalId: typeof r.data.ts === 'string' ? r.data.ts : null };
+    }
+    if (m.thread_ts || (typeof config.channel === 'string' && m.channel !== config.channel)) {
+      return { error: 'a bot token is required for a channel override or a thread reply', externalId: null };
+    }
+    if (!/^https:\/\/[^/\s]+/.test(webhookUrl)) return { error: 'no webhook URL or bot token configured', externalId: null };
+    const bad = await checkWebhookUrl(webhookUrl);
+    if (bad) return { error: `provider URL refused: ${bad}`, externalId: null };
+    try {
+      const res = await this.pinnedFetch(webhookUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(this.slackBlocks(config, m)),
+        signal: AbortSignal.timeout(10_000), redirect: 'error',
+      });
+      return { error: res.ok ? null : `provider answered ${res.status}`, externalId: null };
+    } catch {
+      return { error: 'provider request failed', externalId: null };
+    }
+  }
+
+  /**
+   * The one framework notify point for channel chat. Decision events carry the dedup identity
+   * decision_recorded:decision:<id> (or the caller's dedup_key), so the committee bridge and the
+   * decision trigger can never post the same decision twice.
+   */
+  async slackNotify(raw: unknown): Promise<Json> {
+    const b = parse(notifyBody, raw);
+    const s = await this.setting('slack');
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off. A System Admin enables it in Settings first.' });
+    }
+    const env = this.secretEnvelope(s.secret);
+    const allowed = (s.config.notify_on as string[] | undefined) ?? [...NOTIFY_EVENTS];
+    if (!allowed.includes(b.event_type)) {
+      throw problems.validation([{ path: '/event_type', code: 'invalid', message: 'This event type is not enabled for Channel chat.' }]);
+    }
+    const channel = b.channel ?? (typeof s.config.channel === 'string' ? s.config.channel : '');
+    if (!channel) {
+      throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required.' }]);
+    }
+    const dedup = b.dedup_key
+      ?? ((b.event_type === 'decision_recorded' || b.event_type === 'decision_approved') && b.local_id
+        ? `${b.event_type}:decision:${b.local_id}` : randomUUID());
+    const created = await this.door(Prisma.sql`SELECT slack_message_create(${JSON.stringify({
+      channel, workspace_name: s.config.workspace_name, entity_type: b.entity_type,
+      local_id: b.local_id, event_type: b.event_type, title: b.title, text: b.text,
+      dedup_key: dedup, payload: b.thread_ts ? { thread_ts: b.thread_ts } : {},
+    })}::jsonb, ${b.reason}::text) AS r`);
+    if (created.duplicate === true) return created;
+    const posted = await this.slackPost(s.config, env, {
+      channel, event_type: b.event_type, entity_type: b.entity_type, local_id: b.local_id,
+      title: b.title, text: b.text, thread_ts: b.thread_ts,
+    });
+    return this.door(Prisma.sql`SELECT slack_message_mark(${created.id as string}::uuid,
+      ${posted.error ? 'failed' : 'sent'}::text, ${posted.error ?? 'posted'}::text, ${posted.externalId}::text) AS r`);
+  }
+
+  async slackMessages(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT slack_messages_json() AS r`);
+  }
+
+  /** Admin channel list (bot token required); a provider refusal is named, never a silent empty list. */
+  async slackChannels(): Promise<Json> {
+    const s = await this.setting('slack');
+    if (!s.secret) {
+      throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A bot token is required to list channels.' }]);
+    }
+    const env = this.secretEnvelope(s.secret);
+    if (typeof env.bot_token !== 'string' || !env.bot_token) {
+      throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A bot token is required to list channels.' }]);
+    }
+    const r = await this.slackCall(s.config, env, 'conversations.list', { types: 'public_channel,private_channel', limit: 200 });
+    if (!r.ok) {
+      throw new ProblemException(403, 'action_forbidden', { detail: `The provider refused the channel list: ${r.error ?? 'unknown'}.` });
+    }
+    const channels = Array.isArray(r.data.channels) ? (r.data.channels as Json[]) : [];
+    return {
+      items: channels.map((c) => ({
+        id: c.id, name: c.name, is_private: c.is_private === true,
+        is_member: c.is_member === true, num_members: typeof c.num_members === 'number' ? c.num_members : null,
+      })),
+    };
+  }
+
+  /** Admin connection test, recorded pass or fail. Bot token: auth.test plus the configured channel
+   *  check. Webhook only: the URL address check, stated plainly as not a provider verification. */
+  async slackTest(raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    const s = await this.setting('slack');
+    const result: Json = { ok: false, mode: 'none', enabled: s.enabled, channel: s.config.channel ?? null };
+    if (!s.secret) {
+      result.detail = 'No secret is stored yet. Enter the secret envelope, save, then test.';
+    } else {
+      const env = this.secretEnvelope(s.secret);
+      if (typeof env.bot_token === 'string' && env.bot_token) {
+        result.mode = 'bot_token';
+        const auth = await this.slackCall(s.config, env, 'auth.test', {});
+        if (!auth.ok) {
+          result.detail = `auth.test failed: ${auth.error ?? 'unknown'}.`;
+        } else {
+          result.workspace_name = auth.data.team ?? null;
+          result.team_id = auth.data.team_id ?? null;
+          result.bot_user_id = auth.data.user_id ?? null;
+          const list = await this.slackCall(s.config, env, 'conversations.list', { types: 'public_channel,private_channel', limit: 200 });
+          if (!list.ok) {
+            result.detail = `auth.test passed; the channel list failed: ${list.error ?? 'unknown'}.`;
+          } else {
+            const channels = Array.isArray(list.data.channels) ? (list.data.channels as Json[]) : [];
+            const wanted = typeof s.config.channel === 'string' ? s.config.channel.replace(/^#/, '') : '';
+            result.channel_found = channels.some((c) => c.id === wanted || c.name === wanted);
+            result.ok = result.channel_found === true;
+            result.detail = result.ok
+              ? 'auth.test passed and the configured channel exists.'
+              : 'auth.test passed but the configured channel was not found in the channel list.';
+          }
+        }
+      } else if (typeof env.webhook_url === 'string' && env.webhook_url) {
+        result.mode = 'webhook';
+        const bad = await checkWebhookUrl(env.webhook_url);
+        result.ok = bad === null;
+        result.detail = bad === null
+          ? 'Only the webhook URL address was checked; add a bot token for a full provider verification.'
+          : `The webhook URL was refused: ${bad}.`;
+      } else {
+        result.detail = 'The stored secret has no bot token or webhook URL to test.';
+      }
+    }
+    await this.door(Prisma.sql`SELECT slack_connection_record(${JSON.stringify({
+      event_type: 'connection_test', title: 'Connection test',
+      status: result.ok ? 'sent' : 'failed', note: String(result.detail ?? ''),
+      detail: { mode: result.mode, ok: result.ok === true },
+    })}::jsonb, ${b.reason}::text) AS r`);
+    return result;
+  }
+
+  /** True when the channel-chat kind is enabled with a signing secret (unified public-door dispatch). */
+  async slackKindConfigured(): Promise<boolean> {
+    const s = await this.setting('slack', true);
+    if (!s.enabled || !s.secret) return false;
+    const env = this.secretEnvelope(s.secret);
+    return typeof env.signing_secret === 'string' && env.signing_secret.length > 0;
+  }
+
+  /**
+   * Connection test with a real provider proof (3883): bot token -> auth.test; webhook only ->
+   * a real test post through the incoming webhook. Runs before activation (configured but off:
+   * no 403) and after it; notify and inbound keep refusing while off. Recorded like slackTest;
+   * the result carries the checks list the settings screen renders.
+   */
+  async slackTestConnection(raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    const s = await this.setting('slack');
+    const env = s.secret ? this.secretEnvelope(s.secret) : {};
+    const botToken = typeof env.bot_token === 'string' ? env.bot_token : '';
+    const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
+    if (!botToken && !webhookUrl) {
+      throw problems.validation([{ path: '/secret', code: 'invalid', message: 'Enter the secret envelope (webhook_url or bot_token), save, then test.' }]);
+    }
+    const mode = botToken ? 'bot' : 'webhook';
+    let error: string | null = null;
+    let team: string | null = null;
+    if (botToken) {
+      const r = await this.slackCall(s.config, env, 'auth.test', {});
+      if (!r.ok) error = `auth.test failed: ${r.error ?? 'unknown'}.`;
+      else team = typeof r.data.team === 'string' ? r.data.team : null;
+    } else {
+      const bad = await checkWebhookUrl(webhookUrl);
+      if (bad) {
+        error = `provider URL refused: ${bad}`;
+      } else {
+        try {
+          const res = await this.pinnedFetch(webhookUrl, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(this.slackBlocks(s.config, {
+              event_type: 'connection_test', title: 'Connection test', text: 'Connection test from Settings.',
+            })),
+            signal: AbortSignal.timeout(10_000), redirect: 'error',
+          });
+          if (!res.ok) error = `provider answered ${res.status}`;
+        } catch {
+          error = 'provider request failed';
+        }
+      }
+    }
+    const recorded = await this.door(Prisma.sql`SELECT slack_connection_record(${JSON.stringify({
+      event_type: 'connection_test', title: 'Connection test',
+      status: error ? 'failed' : 'sent', note: error ?? 'connection test ok',
+      detail: { mode, ok: error === null },
+    })}::jsonb, ${b.reason}::text) AS r`);
+    return {
+      ok: error === null, mode, enabled: s.enabled, message_id: recorded.id ?? null, team,
+      checks: [{ name: mode === 'bot' ? 'auth.test' : 'webhook_post', ok: error === null, detail: error ?? 'ok' }],
+    };
+  }
+
+  /** Admin OAuth start: a signed, expiring, single-use state; the authorize URL goes to the browser. */
+  async slackOauthStart(raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    const s = await this.setting('slack');
+    if (!s.enabled) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off. Save the data, enable it, then connect OAuth.' });
+    }
+    const clientId = typeof s.config.oauth_client_id === 'string' ? s.config.oauth_client_id : '';
+    const redirectUri = typeof s.config.oauth_redirect_uri === 'string' ? s.config.oauth_redirect_uri : '';
+    if (!clientId) throw problems.validation([{ path: '/config/oauth_client_id', code: 'invalid', message: 'An OAuth client ID is required.' }]);
+    if (!redirectUri) throw problems.validation([{ path: '/config/oauth_redirect_uri', code: 'invalid', message: 'An OAuth redirect URI is required.' }]);
+    const env = s.secret ? this.secretEnvelope(s.secret) : {};
+    if (typeof env.client_secret !== 'string' || !env.client_secret) {
+      throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The secret envelope needs client_secret for OAuth.' }]);
+    }
+    const nonce = randomBytes(18).toString('base64url');
+    const exp = Math.floor(Date.now() / 1000) + 600;
+    const payload = Buffer.from(JSON.stringify({ nonce, exp }), 'utf8').toString('base64url');
+    const sig = createHmac('sha256', this.encKey()).update(payload).digest('base64url');
+    await this.door(Prisma.sql`SELECT slack_connection_record(${JSON.stringify({
+      event_type: 'oauth_start', title: 'OAuth connect started', status: 'queued',
+      dedup_key: `oauth_state:${nonce}`, note: 'Waiting for the OAuth callback.', detail: {},
+    })}::jsonb, ${b.reason}::text) AS r`);
+    const scopes = typeof s.config.oauth_scopes === 'string' && s.config.oauth_scopes
+      ? s.config.oauth_scopes : 'chat:write,channels:read,groups:read';
+    const authorize = new URL('https://slack.com/oauth/v2/authorize');
+    authorize.searchParams.set('client_id', clientId);
+    authorize.searchParams.set('scope', scopes);
+    authorize.searchParams.set('redirect_uri', redirectUri);
+    authorize.searchParams.set('state', `${payload}.${sig}`);
+    return { authorize_url: authorize.toString(), expires_at: new Date(exp * 1000).toISOString() };
+  }
+
+  /** Public OAuth callback: state verified, code exchanged, bot token stored encrypted via the job door. */
+  async slackOauthCallback(code: string | undefined, state: string | undefined, error: string | undefined): Promise<Json> {
+    if (error) throw problems.validation([{ path: '/error', code: 'invalid', message: `OAuth was refused: ${error}.` }]);
+    const [payload, sig] = (state ?? '').split('.');
+    if (!payload || !sig || !code) throw problems.unauthenticated('The OAuth state or code is missing.');
+    const expected = createHmac('sha256', this.encKey()).update(payload).digest('base64url');
+    if (sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+      throw problems.unauthenticated('The OAuth state does not match.');
+    }
+    let nonce: string;
+    try {
+      const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as Json;
+      nonce = typeof parsed.nonce === 'string' ? parsed.nonce : '';
+      if (!nonce || typeof parsed.exp !== 'number' || parsed.exp < Math.floor(Date.now() / 1000)) {
+        throw problems.unauthenticated('The OAuth state has expired.');
+      }
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      throw problems.unauthenticated('The OAuth state does not match.');
+    }
+    const s = await this.setting('slack', true);
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off.' });
+    }
+    const env = this.secretEnvelope(s.secret);
+    const clientId = typeof s.config.oauth_client_id === 'string' ? s.config.oauth_client_id : '';
+    const redirectUri = typeof s.config.oauth_redirect_uri === 'string' ? s.config.oauth_redirect_uri : '';
+    const clientSecret = typeof env.client_secret === 'string' ? env.client_secret : '';
+    if (!clientId || !redirectUri || !clientSecret) {
+      throw problems.validation([{ path: '/config/oauth_client_id', code: 'invalid', message: 'OAuth client data is incomplete.' }]);
+    }
+    const url = `${this.slackApiBase(s.config)}/oauth.v2.access`;
+    const bad = await checkWebhookUrl(url);
+    if (bad) throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: `The provider URL was refused: ${bad}.` }]);
+    let data: Json;
+    try {
+      const res = await this.pinnedFetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, code, redirect_uri: redirectUri }).toString(),
+        signal: AbortSignal.timeout(10_000), redirect: 'error',
+      });
+      data = (await res.json().catch(() => ({}))) as Json;
+      if (!res.ok || data.ok !== true || typeof data.access_token !== 'string') {
+        throw problems.validation([{ path: '/code', code: 'invalid', message: `The provider refused the OAuth code: ${typeof data.error === 'string' ? data.error : res.status}.` }]);
+      }
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      throw problems.validation([{ path: '/code', code: 'invalid', message: 'The provider request failed.' }]);
+    }
+    const team = (data.team as Json) ?? {};
+    const merged = { ...env, bot_token: data.access_token };
+    const enc = encryptSecret(this.encKey(), 'ext:slack', Buffer.from(JSON.stringify(merged), 'utf8'));
+    return this.doorJob(Prisma.sql`SELECT slack_oauth_store(${JSON.stringify({
+      secret_enc: enc, state_nonce: nonce,
+      workspace_name: typeof team.name === 'string' ? team.name : null,
+      team_id: typeof team.id === 'string' ? team.id : null,
+      bot_user_id: typeof data.bot_user_id === 'string' ? data.bot_user_id : null,
+    })}::jsonb) AS r`, 'slack_oauth');
+  }
+
+  /** Admin dispatch now (the scheduler does the same every minute; this is only a retry shortcut). */
+  async slackDispatch(raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    const s = await this.setting('slack');
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off. A System Admin enables it in Settings first.' });
+    }
+    const env = this.secretEnvelope(s.secret);
+    const queued = await this.door(Prisma.sql`SELECT slack_queued(50) AS r`);
+    const messages = (queued.messages as Json[]) ?? [];
+    let sent = 0;
+    let failed = 0;
+    for (const m of messages) {
+      const posted = await this.slackPostQueued(s.config, env, m);
+      if (posted.error) failed += 1; else sent += 1;
+      await this.door(Prisma.sql`SELECT slack_message_mark_job(${String(m.id)}::uuid,
+        ${posted.error ? 'failed' : 'sent'}::text, ${posted.error ?? `dispatched (${b.reason})`}::text,
+        ${posted.externalId}::text) AS r`).catch(() => undefined);
+    }
+    return { messages_sent: sent, messages_failed: failed, queued: messages.length };
+  }
+
+  /** Posts one queued channel-chat message (shared by the admin dispatch and the scheduler). */
+  private async slackPostQueued(config: Json, env: Json, m: Json): Promise<{ error: string | null; externalId: string | null }> {
+    const payload = (m.payload as Json) ?? {};
+    return this.slackPost(config, env, {
+      channel: String(m.channel ?? config.channel ?? ''), event_type: String(m.event_type ?? 'notify'),
+      entity_type: typeof m.entity_type === 'string' ? m.entity_type : undefined,
+      local_id: typeof m.local_id === 'string' ? m.local_id : undefined,
+      title: String(m.title ?? ''), text: String(m.text ?? ''),
+      thread_ts: typeof payload.thread_ts === 'string' ? payload.thread_ts : undefined,
+    });
+  }
+
+  /** Scheduler pass as the signed slack_dispatch job; failures requeue in the database until 3 attempts. */
+  async slackDispatchSystem(): Promise<void> {
+    if (this.slackDispatchInflight) return;
+    this.slackDispatchInflight = true;
+    try {
+      const s = await this.setting('slack', true);
+      if (!s.enabled || !s.secret) return;
+      const env = this.secretEnvelope(s.secret);
+      const queued = await this.doorJob(Prisma.sql`SELECT slack_queued(50) AS r`, 'slack_dispatch');
+      const messages = (queued.messages as Json[]) ?? [];
+      for (const m of messages) {
+        const posted = await this.slackPostQueued(s.config, env, m);
+        await this.doorJob(Prisma.sql`SELECT slack_message_mark_job(${String(m.id)}::uuid,
+          ${posted.error ? 'failed' : 'sent'}::text, ${posted.error ?? 'dispatched by scheduler'}::text,
+          ${posted.externalId}::text) AS r`, 'slack_dispatch').catch(() => undefined);
+      }
+    } catch (e) {
+      this.log.warn(`channel chat dispatch scheduler failed: ${e instanceof Error ? e.message : 'unknown'}`);
+    } finally {
+      this.slackDispatchInflight = false;
+    }
+  }
+
+  /** Verifies a Slack Events API / interaction call: v0 HMAC over 'v0:<timestamp>:<raw body>'. */
+  private async requireSlackSigned(signature: string | undefined, timestamp: string | undefined, rawBody: Buffer | undefined, ip: string | null): Promise<{ config: Json; env: Json }> {
+    const wait = await this.limiter.hit(`ext-webhook:slack:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const s = await this.setting('slack', true);
+    const env = s.secret ? this.secretEnvelope(s.secret) : {};
+    const signingSecret = typeof env.signing_secret === 'string' ? env.signing_secret : '';
+    if (!s.enabled || !signingSecret) throw problems.unauthenticated('This integration is off.');
+    const ts = Number(timestamp ?? '');
+    if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) {
+      throw problems.unauthenticated('The webhook signature does not match.');
+    }
+    const base = `v0:${ts}:${(rawBody ?? Buffer.alloc(0)).toString('utf8')}`;
+    const expected = `v0=${createHmac('sha256', signingSecret).update(base).digest('hex')}`;
+    const given = (signature ?? '').trim().toLowerCase();
+    const ok = given.length === expected.length
+      && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+    if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
+    return { config: s.config, env };
+  }
+
+  async slackEvents(rawBody: Buffer | undefined, signature: string | undefined, timestamp: string | undefined, body: Json, ip: string | null): Promise<Json> {
+    const { config, env } = await this.requireSlackSigned(signature, timestamp, rawBody, ip);
+    if (body.type === 'url_verification' && typeof body.challenge === 'string') {
+      return { challenge: body.challenge };
+    }
+    const inner = (body.event as Json) ?? {};
+    const payload = {
+      channel: typeof inner.channel === 'string' ? inner.channel : null,
+      workspace_name: typeof body.team_domain === 'string' ? body.team_domain : null,
+      entity_type: typeof inner.entity_type === 'string' ? inner.entity_type : null,
+      local_id: typeof inner.local_id === 'string' ? inner.local_id : null,
+      event_type: typeof inner.type === 'string' ? inner.type : typeof body.type === 'string' ? body.type : 'event',
+      title: '',
+      text: typeof inner.text === 'string' ? inner.text : '',
+      // Replay closure: the dedup key is bound to the signed bytes, never to an unsigned header.
+      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      payload: body,
+    };
+    const recorded = await this.doorJob(Prisma.sql`SELECT slack_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'slack_inbound');
+    // link_shared unfurl: a generic card naming the record only; no record content leaves the system.
+    if (inner.type === 'link_shared' && recorded.duplicate !== true
+      && typeof inner.channel === 'string' && typeof inner.message_ts === 'string' && Array.isArray(inner.links)) {
+      const unfurls: Json = {};
+      for (const link of inner.links as Json[]) {
+        const url = typeof link.url === 'string' ? link.url : '';
+        const m = /\/(tasks?|records?|decisions?|meetings?)\/([A-Za-z0-9-]{1,200})/.exec(url);
+        if (url && m) {
+          unfurls[url] = { blocks: [{ type: 'section', text: { type: 'mrkdwn', text: `${m[1]} ${m[2]}` } }] };
+        }
+      }
+      if (Object.keys(unfurls).length > 0) {
+        await this.slackCall(config, env, 'chat.unfurl', { channel: inner.channel, ts: inner.message_ts, unfurls })
+          .catch(() => undefined);
+      }
+    }
+    return recorded;
+  }
+
+  /** Signed interactions (shortcuts, block actions): captured in the log, acknowledged ephemerally. */
+  async slackInteractions(rawBody: Buffer | undefined, signature: string | undefined, timestamp: string | undefined, body: Json, ip: string | null): Promise<Json> {
+    await this.requireSlackSigned(signature, timestamp, rawBody, ip);
+    let payload: Json = {};
+    try {
+      const parsed: unknown = JSON.parse(typeof body.payload === 'string' ? body.payload : '{}');
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) payload = parsed as Json;
+    } catch {
+      throw problems.validation([{ path: '/payload', code: 'invalid', message: 'The interaction payload is not valid JSON.' }]);
+    }
+    const channel = ((payload.channel as Json) ?? {}).id;
+    const message = (payload.message as Json) ?? {};
+    const actions = Array.isArray(payload.actions) ? (payload.actions as Json[]) : [];
+    const kind = typeof payload.callback_id === 'string' ? payload.callback_id
+      : typeof actions[0]?.action_id === 'string' ? String(actions[0].action_id)
+      : typeof payload.type === 'string' ? payload.type : 'interaction';
+    const recorded = await this.doorJob(Prisma.sql`SELECT slack_event_inbound(${JSON.stringify({
+      channel: typeof channel === 'string' ? channel : null,
+      workspace_name: typeof ((payload.team as Json) ?? {}).domain === 'string' ? String(((payload.team as Json).domain)) : null,
+      entity_type: null, local_id: null,
+      event_type: `interaction:${kind}`.slice(0, 120), title: '',
+      text: typeof message.text === 'string' ? message.text : '',
+      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      payload,
+    })}::jsonb) AS r`, 'slack_inbound');
+    const responseUrl = typeof payload.response_url === 'string' ? payload.response_url : '';
+    if (responseUrl && recorded.duplicate !== true && (await checkWebhookUrl(responseUrl)) === null) {
+      await this.pinnedFetch(responseUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ response_type: 'ephemeral', text: 'Captured in the channel chat log.' }),
+        signal: AbortSignal.timeout(10_000), redirect: 'error',
+      }).catch(() => undefined);
+    }
+    return { ok: true, duplicate: recorded.duplicate === true };
   }
 
   // ---- Release management (FT-43) ----

@@ -3,7 +3,10 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import {
+  adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser,
+  releaseExternalIntegrationsLock, resetExternalIntegrations, startApp, superDb, Api,
+} from './helpers';
 import { buildTeamsGraphEvent, teamsGraphMissing } from '../src/integrations/external-integrations.service';
 
 // The service reaches Microsoft through the DNS-pinned outbound transport
@@ -32,15 +35,33 @@ vi.mock('../src/integrations/outbound.service', async (importOriginal) => {
 /** Team chat (migration 9619): off by default, admin-activated, HMAC inbound, dedup. */
 let app: NestExpressApplication;
 let db: Pg;
+let lock: Pg;
+let lockHeld = false;
+let appStarted = false;
+let dbStarted = false;
+// Serialise on the external-integrations advisory lock and reset every kind on entry
+// and exit: the suites share the global kind settings on one test database.
 beforeAll(async () => {
+  lock = await externalIntegrationsLock();
+  lockHeld = true;
   app = await startApp();
+  appStarted = true;
   db = await superDb();
-});
+  dbStarted = true;
+  const { api } = await adminApi(app, db);
+  await resetExternalIntegrations(api, reason);
+}, 600_000);
 afterAll(async () => {
-  // Leave the kind off: other suites assert off-by-default on the shared test database.
-  await db.query("UPDATE ext_integration_settings SET enabled = false WHERE kind = 'teams'").catch(() => undefined);
-  await app.close();
-  await db.end();
+  try {
+    if (appStarted && dbStarted) {
+      const { api } = await adminApi(app, db);
+      await resetExternalIntegrations(api, reason);
+    }
+  } finally {
+    if (appStarted) await app.close();
+    if (dbStarted) await db.end();
+    if (lockHeld) await releaseExternalIntegrationsLock(lock);
+  }
 });
 
 const INBOUND_TOKEN = 'test-teams-inbound-token-0123456789';
@@ -382,4 +403,3 @@ describe('team chat integration (9619)', () => {
     expect(teamsGraphMissing(full, {})).toEqual(['client_secret']);
   });
 });
-

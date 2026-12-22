@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Pu
 import type { Request } from 'express';
 import { Public, ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from './external-integrations.service';
+import { SlackService } from './slack.service'; // 4268 native app dispatch (own line)
 
 type RawRequest = Request & { rawBody?: Buffer };
 
@@ -219,23 +220,68 @@ export class TeamsSettingsController {
   }
 }
 
-/** Channel chat (migration 9986): channel messages out, channel events in (public, Slack-signed). */
+/**
+ * The one Slack public door (migrations 99985 + 4268): signed Events API, interactions and the
+ * OAuth callback. A team with an enabled native workspace (FT-18: unfurl as the linked user,
+ * create-from-message, assign-to-me) is handled by the native app; every other team goes to
+ * the channel-chat kind (notify log, generic unfurl, captured interactions). One endpoint,
+ * no feature lost from either carrier.
+ */
 @Controller('integrations/slack')
-export class SlackEventsController {
-  constructor(private readonly svc: ExternalIntegrationsService) {}
+export class SlackWebhookController {
+  constructor(
+    private readonly svc: ExternalIntegrationsService,
+    private readonly native: SlackService,
+  ) {}
 
   @Public()
   @Post('events')
   @HttpCode(200)
-  events(@Req() req: RawRequest,
-    @Headers('x-slack-signature') signature: string | undefined,
+  async events(@Req() req: RawRequest, @Headers('x-slack-signature') signature: string | undefined,
     @Headers('x-slack-request-timestamp') timestamp: string | undefined) {
-    return this.svc.slackEvents(req.rawBody, signature, timestamp,
-      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const teamId = typeof body.team_id === 'string' ? body.team_id : '';
+    if (teamId && await this.native.hasEnabledWorkspace(teamId)) {
+      return this.native.handleEvent(req.rawBody ?? Buffer.from(JSON.stringify(body)), signature, timestamp, body);
+    }
+    if (body.type === 'url_verification' && teamId && typeof body.challenge === 'string'
+      && !(await this.svc.slackKindConfigured())) {
+      // Setup challenge for a team that is not registered yet (native app semantics):
+      // echoing the challenge proves the endpoint only; nothing is read or written.
+      return { challenge: body.challenge };
+    }
+    return this.svc.slackEvents(req.rawBody, signature, timestamp, body, req.ip ?? null);
+  }
+
+  @Public()
+  @Post('interactions')
+  @HttpCode(200)
+  async interactions(@Req() req: RawRequest, @Headers('x-slack-signature') signature: string | undefined,
+    @Headers('x-slack-request-timestamp') timestamp: string | undefined) {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    let teamId = '';
+    if (typeof body.payload === 'string') {
+      try {
+        const payload = JSON.parse(body.payload) as { team?: { id?: unknown } };
+        teamId = typeof payload.team?.id === 'string' ? payload.team.id : '';
+      } catch { /* the kind door answers the malformed payload */ }
+    }
+    if (teamId && await this.native.hasEnabledWorkspace(teamId)) {
+      return this.native.handleInteraction(req.rawBody ?? Buffer.from(JSON.stringify(body)), signature, timestamp, body);
+    }
+    return this.svc.slackInteractions(req.rawBody, signature, timestamp, body, req.ip ?? null);
+  }
+
+  @Public()
+  @Get('oauth/callback')
+  @Header('Cache-Control', 'no-store')
+  oauthCallback(@Query('code') code: string | undefined, @Query('state') state: string | undefined,
+    @Query('error') error: string | undefined) {
+    return this.svc.slackOauthCallback(code, state, error);
   }
 }
 
-/** Channel chat settings (System Admin): post a notification now, read the message log. */
+/** Channel chat settings (System Admin): notify, test, channels, OAuth start, dispatch, message log. */
 @Controller('settings/integrations/external/slack')
 export class SlackSettingsController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
@@ -246,10 +292,10 @@ export class SlackSettingsController {
     return this.svc.slackNotify(body);
   }
 
-  @Get('messages')
-  @Header('Cache-Control', 'no-store')
-  messages() {
-    return this.svc.slackMessages();
+  @Post('test')
+  @HttpCode(200)
+  test(@Body() body: unknown) {
+    return this.svc.slackTest(body);
   }
 
   @Post('test-connection')
@@ -257,8 +303,31 @@ export class SlackSettingsController {
   testConnection(@Body() body: unknown) {
     return this.svc.slackTestConnection(body);
   }
-}
 
+  @Get('channels')
+  @Header('Cache-Control', 'no-store')
+  channels() {
+    return this.svc.slackChannels();
+  }
+
+  @Post('oauth/start')
+  @HttpCode(200)
+  oauthStart(@Body() body: unknown) {
+    return this.svc.slackOauthStart(body);
+  }
+
+  @Post('dispatch')
+  @HttpCode(200)
+  dispatch(@Body() body: unknown) {
+    return this.svc.slackDispatch(body);
+  }
+
+  @Get('messages')
+  @Header('Cache-Control', 'no-store')
+  messages() {
+    return this.svc.slackMessages();
+  }
+}
 
 /** Zoom (migration 9987): webhook + OAuth callback (public, signature/state verified). */
 @Controller('integrations/zoom')

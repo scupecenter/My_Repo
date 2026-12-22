@@ -1070,20 +1070,46 @@ export const useZoomProcessQueue = () => {
   });
 };
 
-/** Channel chat (migration 9986): message log + post a notification now. */
+/** Channel chat (migration 99985): message log, notify, connection test, channels, OAuth, dispatch. */
+type SlackTestResult = { ok: boolean; mode: string; enabled: boolean; channel: string | null; channel_found?: boolean; workspace_name?: string | null; detail?: string };
+type SlackChannel = { id: string; name: string; is_private: boolean; is_member: boolean; num_members: number | null };
 export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
-interface SlackConnectionTest { ok: boolean; mode: string; message_id: string; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
+export const useSlackNotify = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; channel?: string; thread_ts?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/notify', { body }),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+export const useSlackTest = () => {
+  const qc = useQueryClient();
+  return useMutation<SlackTestResult, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/test', { body }),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+interface SlackConnectionTest { ok: boolean; mode: string; enabled: boolean; message_id: string | null; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
 export const useSlackTestConnection = () => {
   const qc = useQueryClient();
   return useMutation<SlackConnectionTest, ApiError, { reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/slack/test-connection', { body }),
-    onSettled: () => { void qc.invalidateQueries({ queryKey: ['slack-messages'] }); },
+    onSettled: () => refresh(qc, 'slack-messages'),
   });
 };
-export const useSlackNotify = () => {
+export const useSlackChannels = () => {
   const qc = useQueryClient();
-  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }>({
-    mutationFn: (body) => api.post('/settings/integrations/external/slack/notify', { body }),
+  return useMutation<{ items: SlackChannel[] }, ApiError, void>({
+    mutationFn: () => api.get('/settings/integrations/external/slack/channels'),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+export const useSlackOauthStart = () => useMutation<{ authorize_url: string; expires_at: string }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/slack/oauth/start', { body }),
+});
+export const useSlackDispatch = () => {
+  const qc = useQueryClient();
+  return useMutation<{ messages_sent: number; messages_failed: number; queued: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/dispatch', { body }),
     onSettled: () => refresh(qc, 'slack-messages'),
   });
 };
