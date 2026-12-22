@@ -29,7 +29,7 @@ permissions:
 
 concurrency:
   group: quality-tools-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cancel main: a cancellation must not hide a failure
 
 jobs:
   tool-pins:
@@ -110,10 +110,13 @@ jobs:
       # imports, shared twins, ARCHITECTURE snapshot, app.module ceiling,
       # raw-SQL and PMO->Db shrink-only baselines, unresolved imports,
       # OpenAPI/schema path parity.
-      - name: High architecture gate (C4 high items, ARCH46-12/13 boundaries and engines)
-        run: |
-          node pmis/tools/quality/architecture/check-architecture.mjs
-          node --test pmis/tools/quality/architecture/module-boundaries.test.mjs pmis/tools/quality/architecture/architecture-conformance.test.mjs
+      - name: High architecture gate (C4 high items)
+        run: node pmis/tools/quality/architecture/check-architecture.mjs
+
+      # Architecture audit 12/13/15/16 unit tests: module boundaries, engine
+      # ownership, contract-operation and Prisma/SQL drift (item 15).
+      - name: Architecture boundary and drift tests
+        run: node --test pmis/tools/quality/architecture/module-boundaries.test.mjs pmis/tools/quality/architecture/architecture-conformance.test.mjs
 
       # Lockfile root-identity gate: every package-lock.json must name
       # the same package (and version) as the package.json beside it, so

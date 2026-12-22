@@ -6,26 +6,29 @@
 The whole system, top layer first. Every component is tagged **merged**
 (on `main`) or **open #PR** (its carrier is still unmerged), so unmerged
 work is never presented as running reality. For merged code only see
-[merged-system.md](merged-system.md). CI checks the tags against GitHub
-on every push to `main`: a carrier that merged while still tagged open
-(or the reverse) fails the `architecture-diagrams` workflow until the
-manifest is refreshed with `--update-tags`.
+[merged-system.md](merged-system.md). CI regenerates the tags
+automatically on every push to `main` (`--update-tags`) and uploads the
+regenerated files as the `architecture-regenerated` artifact; the
+committed manifest is refreshed from that regeneration. Pull requests
+touching architecture inputs fail on stale tags or diagram drift.
 
 ```mermaid
 flowchart TB
   subgraph L0["Steering and intelligence"]
     nsteering["Steering Committee<br/>merged"]
-    ncommittee_links["Committee decision links and report<br/>open #3980"]
+    ncommittee_links["Committee decision links and report<br/>merged"]
     npending_decisions["Pending decisions list<br/>merged"]
     ntask_approvals["Task and register approvals<br/>open #2119"]
     ndashboard["Dashboard and PMO templates<br/>merged"]
     nreport_center["Report Center drill-down and layouts<br/>merged"]
   end
   subgraph L1["PMO governance"]
-    nregisters["Central registers, two perspectives<br/>open #4068"]
+    nregisters["Central registers in PMO, two perspectives, one source<br/>merged"]
     nassignment["Assignment scope and seeded roles<br/>merged"]
     nbenefits["Benefits and PMO templates<br/>open #4011"]
     nautomation["Automation path and intake channels<br/>merged"]
+    nevent_bus["Single event bus, order, dedupe, retry, dead-letter<br/>merged"]
+    nmodule_boundaries["Declared module boundaries and dependency checks<br/>merged"]
   end
   L0 --> L1
   subgraph L2["Project execution (PMIS)"]
@@ -44,21 +47,38 @@ flowchart TB
     njira["Jira sync and template import<br/>open #3908"]
     nerp["ERP template packs<br/>open #3790"]
     nmsproject["MS Project and P6 sync<br/>open #3886"]
-    nidentity["Identity SSO and SCIM<br/>open #4058"]
+    nidentity["Single SSO stack: Entra, OIDC, SAML, SCIM<br/>open #4058"]
     nai_providers["AI provider adapters<br/>open #4056"]
     nask["AI/Ask governance and cost caps<br/>open #4059"]
-    nmobile["Mobile app activation<br/>open #4066"]
-    nnotifications["Notifications central unit<br/>merged"]
-    nsettings["Settings<br/>merged"]
+    nmobile["Mobile signed release via App Marketplace<br/>open #4066"]
+    nnotifications["Notifications central unit, retention and archive policy<br/>merged"]
+    nsettings["Settings gateway, one owner per setting<br/>merged"]
+    nsecure_payment["Secure payment, sealed keys, 3D Secure<br/>open #4067"]
+    nlicense_fingerprint["Licence bound to installation fingerprint, sealed vendor keys<br/>open #4067"]
+    nsecurity_headers["Security headers, empty-default CORS, production guard<br/>open #1355"]
+    nsecurity_log["Unified security and audit log, external anchor<br/>open #1355"]
+    npassword_policy["Password policy enforced server-side from settings<br/>open #3902"]
+    nsession_security["Session cookies, rotation, limits, device and IP binding<br/>open #3378"]
+    naccount_recovery["Account recovery, lock and administrative unlock<br/>open #3682"]
+    npermissions_precedence["Declared permission precedence, tested<br/>open #3455"]
+    ncircuit_breaker["Circuit breaker and automatic dead-letter handling<br/>open #3896"]
   end
   L2 --> L3
   subgraph L4["Platform and data"]
-    nweb_api_worker["Web, API, Worker, OpenAPI contract<br/>merged"]
-    nengines["Unified engines and Excel engine<br/>merged"]
-    ndatabase["PostgreSQL, RLS, migrations<br/>merged"]
+    nweb_api_worker["Web, API, published Worker and backup, OpenAPI<br/>merged"]
+    nengines["Unified engines, module boundaries, signed Excel engine<br/>merged"]
+    ndatabase["PostgreSQL, identity RLS, generated SQL/Prisma mirror<br/>merged"]
     nstorage["Object storage<br/>merged"]
-    nc4_inventory["C4 inventory refresh carrier<br/>open #4060"]
+    nc4_inventory["C4 inventory and architecture diagrams<br/>merged"]
     nsham_dir["Top-level sham/ directory move (merges last)<br/>open #3497"]
+    nperformance_budget["Performance budget, no fixed system limit, settings-raisable caps<br/>open #1488"]
+    nexternal_monitoring["External monitoring heartbeat from settings<br/>open #2734"]
+    nidentity_rls["Identity RLS without permissive read policies<br/>open #2948"]
+    noffline_install["Offline install package, explicit-failure rollback<br/>open #4030"]
+    nbackup_restore["Backup on by default, restore drill, time consistency<br/>open #841"]
+    nmerge_gates["Exact-head merge gates, generated hot files, migration reservation<br/>merged"]
+    ncode_quality_gates["Behaviour tests, coverage, dead-code and giant-file gates<br/>open #3744"]
+    ndependencies["Unified packages, lockfiles and Dependabot coverage<br/>open #849"]
   end
   L3 --> L4
 ```
@@ -66,15 +86,17 @@ flowchart TB
 | Layer | Component | State | Carrier |
 |---|---|---|---|
 | Steering and intelligence | Steering Committee | merged | #4050 |
-| Steering and intelligence | Committee decision links and report | open | #3980 |
+| Steering and intelligence | Committee decision links and report | merged | #3980 |
 | Steering and intelligence | Pending decisions list | merged | #2105 |
 | Steering and intelligence | Task and register approvals | open | #2119 |
 | Steering and intelligence | Dashboard and PMO templates | merged | #3977 |
 | Steering and intelligence | Report Center drill-down and layouts | merged | #3990 |
-| PMO governance | Central registers, two perspectives | open | #4068 |
+| PMO governance | Central registers in PMO, two perspectives, one source | merged | #4068 |
 | PMO governance | Assignment scope and seeded roles | merged | #1257 |
 | PMO governance | Benefits and PMO templates | open | #4011 |
 | PMO governance | Automation path and intake channels | merged | #3916 |
+| PMO governance | Single event bus, order, dedupe, retry, dead-letter | merged | #4068 |
+| PMO governance | Declared module boundaries and dependency checks | merged | #4068 |
 | Project execution (PMIS) | Plan cycle and specialist closure | merged | #1399 |
 | Project execution (PMIS) | Site Hub lists and dismantle | merged | #1156 |
 | Project execution (PMIS) | Projects, tasks and site workflow | merged | - |
@@ -87,17 +109,34 @@ flowchart TB
 | Connect, notifications, AI, settings | Jira sync and template import | open | #3908 |
 | Connect, notifications, AI, settings | ERP template packs | open | #3790 |
 | Connect, notifications, AI, settings | MS Project and P6 sync | open | #3886 |
-| Connect, notifications, AI, settings | Identity SSO and SCIM | open | #4058 |
+| Connect, notifications, AI, settings | Single SSO stack: Entra, OIDC, SAML, SCIM | open | #4058 |
 | Connect, notifications, AI, settings | AI provider adapters | open | #4056 |
 | Connect, notifications, AI, settings | AI/Ask governance and cost caps | open | #4059 |
-| Connect, notifications, AI, settings | Mobile app activation | open | #4066 |
-| Connect, notifications, AI, settings | Notifications central unit | merged | - |
-| Connect, notifications, AI, settings | Settings | merged | #3977 |
-| Platform and data | Web, API, Worker, OpenAPI contract | merged | - |
-| Platform and data | Unified engines and Excel engine | merged | - |
-| Platform and data | PostgreSQL, RLS, migrations | merged | - |
+| Connect, notifications, AI, settings | Mobile signed release via App Marketplace | open | #4066 |
+| Connect, notifications, AI, settings | Notifications central unit, retention and archive policy | merged | - |
+| Connect, notifications, AI, settings | Settings gateway, one owner per setting | merged | #3977 |
+| Connect, notifications, AI, settings | Secure payment, sealed keys, 3D Secure | open | #4067 |
+| Connect, notifications, AI, settings | Licence bound to installation fingerprint, sealed vendor keys | open | #4067 |
+| Connect, notifications, AI, settings | Security headers, empty-default CORS, production guard | open | #1355 |
+| Connect, notifications, AI, settings | Unified security and audit log, external anchor | open | #1355 |
+| Connect, notifications, AI, settings | Password policy enforced server-side from settings | open | #3902 |
+| Connect, notifications, AI, settings | Session cookies, rotation, limits, device and IP binding | open | #3378 |
+| Connect, notifications, AI, settings | Account recovery, lock and administrative unlock | open | #3682 |
+| Connect, notifications, AI, settings | Declared permission precedence, tested | open | #3455 |
+| Connect, notifications, AI, settings | Circuit breaker and automatic dead-letter handling | open | #3896 |
+| Platform and data | Web, API, published Worker and backup, OpenAPI | merged | - |
+| Platform and data | Unified engines, module boundaries, signed Excel engine | merged | - |
+| Platform and data | PostgreSQL, identity RLS, generated SQL/Prisma mirror | merged | - |
 | Platform and data | Object storage | merged | - |
-| Platform and data | C4 inventory refresh carrier | open | #4060 |
+| Platform and data | C4 inventory and architecture diagrams | merged | #4060 |
 | Platform and data | Top-level sham/ directory move (merges last) | open | #3497 |
+| Platform and data | Performance budget, no fixed system limit, settings-raisable caps | open | #1488 |
+| Platform and data | External monitoring heartbeat from settings | open | #2734 |
+| Platform and data | Identity RLS without permissive read policies | open | #2948 |
+| Platform and data | Offline install package, explicit-failure rollback | open | #4030 |
+| Platform and data | Backup on by default, restore drill, time consistency | open | #841 |
+| Platform and data | Exact-head merge gates, generated hot files, migration reservation | merged | #3980 |
+| Platform and data | Behaviour tests, coverage, dead-code and giant-file gates | open | #3744 |
+| Platform and data | Unified packages, lockfiles and Dependabot coverage | open | #849 |
 
-Components: 34 (17 merged, 17 open).
+Components: 53 (23 merged, 30 open).

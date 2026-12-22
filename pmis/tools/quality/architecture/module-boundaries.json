@@ -512,6 +512,11 @@
       "engine": "presence_realtime"
     },
     {
+      "unit": "projects",
+      "layer": "feature",
+      "engine": null
+    },
+    {
       "unit": "push",
       "layer": "feature",
       "engine": null

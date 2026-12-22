@@ -2482,7 +2482,7 @@ export interface paths {
         get?: never;
         /**
          * Enable and configure one external integration (reason, audited)
-         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams` or `google_meet` (404 `not_found`
+         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom` or `google_meet` (404 `not_found`
          *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
          *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
          */
@@ -3048,6 +3048,212 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/zoom/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the Zoom connection now (reason, audited)
+         * @description 0.15.99988. System Admin. Works configured-but-off before activation (no 403 while off; a missing credential is a 422 naming what to save first) and after activation; the result carries `enabled`. `reason` 3 to 1000 characters.
+         */
+        post: operations["testZoomConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/oauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Zoom user OAuth (reason, audited)
+         * @description 0.15.99988. System Admin. Works configured-but-off before activation. Answers the Zoom authorize URL; the state is hashed, single-use and expiring. `redirect_uri` is an https URL; `reason` 3 to 1000 characters.
+         */
+        post: operations["startZoomOauth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Zoom meetings, queue and events
+         * @description 0.15.99988. System Admin. `Cache-Control: no-store`.
+         */
+        get: operations["listZoomMeetings"];
+        put?: never;
+        /**
+         * Create a Zoom meeting and register its invites (reason, audited)
+         * @description 0.15.99988. System Admin. `topic`, `starts_at`, optional agenda, duration, Connect meeting or entity link and invites; `reason` 3 to 1000 characters.
+         */
+        post: operations["createZoomMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/meetings/{id}/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add invites to a Zoom meeting (reason, audited)
+         * @description 0.15.99988. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+         */
+        post: operations["addZoomMeetingInvites"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/meetings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a Zoom meeting (reason, audited)
+         * @description 0.15.99988. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+         */
+        post: operations["cancelZoomMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/meetings/{id}/sync-artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync recordings and transcript of a Zoom meeting (reason, audited)
+         * @description 0.15.99988. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+         */
+        post: operations["syncZoomMeetingArtifacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/meetings/{id}/sync-attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync actual attendance of a Zoom meeting (reason, audited)
+         * @description 0.15.99988. System Admin. Past-meeting participants from the Zoom API land in
+         *     zoom_attendance linked to the meeting; signed participant webhooks record attendance
+         *     too. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+         */
+        post: operations["syncZoomMeetingAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/zoom/queue/process": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Process the Zoom trigger queue now (reason, audited)
+         * @description 0.15.99988. System Admin. The automatic zoom_sync worker is the normal path; this is the manual override. `reason` 3 to 1000 characters.
+         */
+        post: operations["processZoomQueue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/zoom/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound Zoom webhook (public, HMAC-signed)
+         * @description 0.15.99988. Public. `x-zm-signature` is the HMAC of the raw body with the configured webhook secret token and `x-zm-request-timestamp` must be fresh (401 otherwise, or while Zoom is off); the endpoint URL validation event answers the plain and encrypted tokens.
+         */
+        post: operations["zoomWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/zoom/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zoom OAuth callback (public, single-use state)
+         * @description 0.15.99988. Public. `code`, `state` and `redirect_uri` are required; the state is consumed once, the code exchanged and the token stored encrypted, never returned.
+         */
+        get: operations["zoomOauthCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/integrations/teams/webhook": {
         parameters: {
             query?: never;
@@ -3062,6 +3268,86 @@ export interface paths {
          * @description 0.15.9619. Public. The channel signs the raw body with the configured security token (`Authorization: HMAC <base64>`; 401 on a bad signature or when inbound is not configured).
          */
         post: operations["teamsWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a notification to the channel now (reason, audited)
+         * @description 0.15.9986. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue. `reason` 3 to 1000 characters.
+         */
+        post: operations["slackNotify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the Slack connection now (reason, audited)
+         * @description System Admin (403 `action_forbidden` otherwise). The integration must be enabled with a stored secret. With a bot token the server calls Slack `auth.test`; with only an incoming webhook it posts a real test message. The attempt is recorded in the channel-chat log (`connection_test`) and marked sent or failed; the secret is never returned. `reason` 3 to 1000 characters.
+         */
+        post: operations["slackTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The channel chat message log
+         * @description 0.15.9986. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listSlackMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/slack/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound channel events (public, Slack-signed)
+         * @description 0.15.9986. Public. Slack signs the request (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`, timestamp at most 300 seconds old; 401 on a bad signature or when inbound is not configured). A `url_verification` challenge is answered with `{"challenge": ...}`.
+         */
+        post: operations["slackEvents"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15269,6 +15555,46 @@ export interface paths {
         get: operations["getGovernanceAutomationPreview"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/event-bus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Automation event bus health and dead letters (0.15.4298)
+         * @description 0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only). Writes nothing.
+         */
+        get: operations["getAutomationEventBus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/event-bus/{seq}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay one dead automation event (0.15.4298)
+         * @description 0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off.
+         */
+        post: operations["replayAutomationEvent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28219,6 +28545,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/perspectives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One register, two perspectives; every register classified once
+         * @description Procurement, warehouse, contracts, companies, contractors, tenders and tools, each with its one source register (companies and contractors share the contractors register) and both perspective routes. A domain appears only when the caller already holds view on its module. The response also classifies every active register exactly once from its single definition (pmo-central, project-site or global-master, with bilingual names) and names the shared dashboard/report scope; classification is descriptive only and creates no collective ownership, second register or second source, and a register is named only when its module may be viewed. The PMO perspective (?perspective=pmo on the existing doors) is read only on the server: every write sent with it on a classified register door or a dashboard/report door is refused 403, an unknown perspective value on those doors is refused 422, PMO reads offer no write action, and a perspective read returns site-scoped records only for projects the caller is a member of. Dashboard and Report summarise that same scope: PMO reads the authorized projects, PMIS the one project.
+         */
+        get: operations["listRegisterPerspectives"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/fields": {
         parameters: {
             query?: never;
@@ -38961,6 +39307,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integration/circuits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The circuit-breaker board (0.15.99994)
+         * @description 0.15.99994. `admin.integrations` view. One row per integration key with state, consecutive failures, opened/last failure/last success, last error and total openings.
+         */
+        get: operations["integrationCircuits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integration/circuits/{key}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset one circuit breaker (0.15.99994)
+         * @description 0.15.99994. `admin.integrations` edit, reason, audited `integration_circuit_reset`. Closes the breaker at once.
+         */
+        post: operations["integrationCircuitReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/integration/dead-letter": {
         parameters: {
             query?: never;
@@ -47618,6 +48004,158 @@ export interface paths {
          */
         get: operations["getSiteHealth"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/committee-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Committee policy link report (0.15.10602)
+         * @description The 11 policies of #3321 as data, each with its carrier, evidence, carrier state (on_main / open_pr / excluded) and owning records path, plus summary counts and the report settings. Downstream reader of the one steering decision reference: steering_decisions carries the latest 20 steering_decisions.decision_ref values (gated by show_steering_link) with a referral route into /steering-committee; no second committee, quorum or vote is created. Needs reports view.
+         */
+        get: operations["getCommitteePolicyReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/committee-policy/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move one policy through the review workflow (0.15.10602)
+         * @description Settings-edit right, reason, step-up and the report version (If-Match semantics in the body version); current / needs_review / superseded, audited as committee_policy_link_update, and a change notifies the System Admins when notify_on_change is on. The answer is the refreshed report.
+         */
+        patch: operations["patchCommitteePolicyLink"];
+        trace?: never;
+    };
+    "/projects/{projectId}/register-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Register records linked to one project (0.15.10602)
+         * @description Multi-project layer: links bind one current register record entity to the project identity (projects.id; the code is display only). Only registers the caller may view are listed, and only for a project member or System Admin, so a link never widens visibility.
+         */
+        get: operations["getProjectRegisterLinks"];
+        put?: never;
+        /**
+         * Link one current register record to the project (0.15.10602)
+         * @description Register-module edit plus project membership (or System Admin), reason, step-up, audited as project_register_link_add; a duplicate, a non-current or unknown record, an unknown project, and a record whose site belongs to another project are refused. Adding notifies the System Admins when notify_on_link is on. The answer is the refreshed link list.
+         */
+        post: operations["postProjectRegisterLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/register-links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unlink one record from the project (0.15.10602)
+         * @description Register-module edit plus project membership (or System Admin), reason, step-up, audited as project_register_link_remove. The link must belong to the project in the path; a link of another project answers 404. The answer is the refreshed link list.
+         */
+        delete: operations["deleteProjectRegisterLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{key}/records/{id}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Projects one register record is linked to (0.15.10602)
+         * @description Reverse view shown on the register record page. The door is the register module view right; only projects the caller is a member of (or System Admin) are listed.
+         */
+        get: operations["getRecordProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/committee-policy-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Committee policy link report settings (0.15.10602)
+         * @description Setting committee.policy_links (enabled, review_cadence_days default 30, notify_on_change, show_on_mobile, show_steering_link), with its version as ETag.
+         */
+        get: operations["getCommitteePolicyLinkSettings"];
+        /**
+         * Save committee policy link report settings (0.15.10602)
+         * @description System Admin only in the database door, If-Match version, reason, audited. review_cadence_days 1-365.
+         */
+        put: operations["putCommitteePolicyLinkSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/project-register-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Multi-project layer settings (0.15.10602)
+         * @description Setting projects.register_links (enabled, show_on_mobile, notify_on_link), with its version as ETag.
+         */
+        get: operations["getProjectRegisterLinkSettings"];
+        /**
+         * Save multi-project layer settings (0.15.10602)
+         * @description System Admin only in the database door, If-Match version, reason, audited. While enabled is false, link writes are refused.
+         */
+        put: operations["putProjectRegisterLinkSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -60160,6 +60698,41 @@ export interface components {
             id: string;
             version: number;
         };
+        AutomationEventBus: {
+            ordering: string;
+            enabled: boolean;
+            outbox: boolean;
+            counts: {
+                pending: number;
+                done: number;
+                dead: number;
+            };
+            blocked: number;
+            /** Format: date-time */
+            oldest_pending_at: string | null;
+            dead_letters: {
+                /** Format: int64 */
+                seq: number;
+                source: string;
+                event: string;
+                subject_key: string;
+                attempts: number;
+                last_error: string | null;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                processed_at: string | null;
+            }[];
+        };
+        AutomationEventReplay: {
+            /** @enum {string} */
+            status: "replayed" | "not_dead" | "not_found" | "off";
+            /** Format: int64 */
+            seq: number;
+            source?: string;
+            event?: string;
+            current_status?: string;
+        };
         AutomationFlowsResponse: {
             rules: components["schemas"]["AutomationFlow"][];
             /** @description The alert rules of the two kinds the triggers reuse, read through. */
@@ -60170,6 +60743,7 @@ export interface components {
             };
             orchestration: components["schemas"]["OrchestrationSettings"];
             governance: components["schemas"]["GovernanceAutomationSettings"];
+            event_bus: components["schemas"]["AutomationEventBus"];
             catalogue: {
                 triggers: {
                     kind: string;
@@ -60242,6 +60816,10 @@ export interface components {
             outbox_max_attempts: number;
             outbox_retry_minutes: number;
             outbox_batch: number;
+            /** @description Automated dead-letter replay (OFF by default). */
+            outbox_dead_letter_auto?: boolean;
+            outbox_dead_letter_delay_minutes?: number;
+            outbox_dead_letter_max_replays?: number;
             version: number;
         };
         GovernanceAutomationSettings: {
@@ -77955,6 +78533,10 @@ export interface components {
         DashboardFilterTree: string;
         /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
         DashboardProjectPhase: string;
+        /** @description PMO register unification (procurement group). pmo = read-only portfolio rollup over the projects the caller is a member of; the server refuses every write sent with perspective=pmo on those domains. pmis = the project/site door of the same register, scoped to the caller's authorized projects. Absent = the existing region door, unchanged. */
+        RegisterPerspective: "pmo" | "pmis";
+        /** @description The one project of the PMIS perspective: a site-scoped record is returned only when its site belongs to this project, in the list, the counts, the search and the direct link alike; global master records belong to no project and stay visible by module grant. Combined with a perspective, naming a project the caller is not a member of returns no site-scoped record. A non-uuid value is refused 422, never ignored. */
+        RegisterProject: string;
         Limit: number;
         /** @description Opaque cursor from `page.next_cursor`. */
         Cursor: string;
@@ -82193,7 +82775,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams" | "google_meet";
+                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams" | "slack" | "zoom" | "google_meet";
             };
             cookie?: never;
         };
@@ -83229,11 +83811,516 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    testZoomConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The Zoom user and account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    startZoomOauth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    redirect_uri: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The authorize URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listZoomMeetings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meetings, queue and events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createZoomMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    connect_meeting_id?: string;
+                    /** @enum {string} */
+                    entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document" | "decision" | "meeting";
+                    local_id?: string;
+                    topic: string;
+                    agenda?: string;
+                    /** Format: date-time */
+                    starts_at: string;
+                    /** @default 60 */
+                    duration_minutes?: number;
+                    timezone?: string;
+                    host_email?: string;
+                    dedup_key?: string;
+                    invites?: {
+                        /** Format: email */
+                        email: string;
+                        name?: string;
+                        /**
+                         * @default required
+                         * @enum {string}
+                         */
+                        role?: "organizer" | "required" | "optional";
+                    }[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The meeting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    addZoomMeetingInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    invites: {
+                        /** Format: email */
+                        email: string;
+                        name?: string;
+                        /**
+                         * @default required
+                         * @enum {string}
+                         */
+                        role?: "organizer" | "required" | "optional";
+                    }[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The meeting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    cancelZoomMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Cancelled or recorded failed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    syncZoomMeetingArtifacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The synced count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    syncZoomMeetingAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The synced count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    processZoomQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed, failed and total counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    zoomWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-zm-signature"?: string;
+                "x-zm-request-timestamp"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    zoomOauthCallback: {
+        parameters: {
+            query: {
+                code: string;
+                state: string;
+                redirect_uri: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connected. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     teamsWebhook: {
         parameters: {
             query?: never;
             header?: {
                 Authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    slackNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published";
+                    /** @enum {string} */
+                    entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document";
+                    local_id?: string;
+                    title: string;
+                    text?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Posted (or recorded failed). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    slackTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test result (ok, mode, checks); a provider failure is ok=false, recorded failed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSlackMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel chat messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    slackEvents: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Slack-Signature"?: string;
+                "X-Slack-Request-Timestamp"?: string;
             };
             path?: never;
             cookie?: never;
@@ -103678,6 +104765,57 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getAutomationEventBus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The event bus state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationEventBus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    replayAutomationEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description The replay outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationEventReplay"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getAutomationFlowPreview: {
@@ -126427,6 +127565,76 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    listRegisterPerspectives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The domains the caller may view, with both perspectives each, the classification of every viewable register, and the shared dashboard/report scope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            domain?: string;
+                            name_en?: string;
+                            name_ar?: string;
+                            register_key?: string | null;
+                            /** @enum {string} */
+                            source?: "register" | "bespoke";
+                            module_key?: string;
+                            record_types?: string[];
+                            perspectives?: {
+                                /** @enum {string} */
+                                perspective?: "pmo" | "pmis";
+                                /** @enum {string} */
+                                scope?: "portfolio" | "project-site";
+                                writes?: boolean;
+                                route?: string;
+                            }[];
+                        }[];
+                        classification: {
+                            register_key: string;
+                            module_key: string;
+                            name_en: string | null;
+                            name_ar: string | null;
+                            /** @enum {string} */
+                            class: "pmo-central" | "project-site" | "global-master";
+                            class_name_en: string;
+                            class_name_ar: string;
+                            perspectives: {
+                                /** @enum {string} */
+                                perspective: "pmo" | "pmis";
+                                /** @enum {string} */
+                                scope: "portfolio" | "project-site";
+                                writes: boolean;
+                                route: string;
+                            }[];
+                            project_filtered: boolean;
+                        }[];
+                        dashboard_report_scope: {
+                            surface: ("dashboard" | "reports")[];
+                            /** @enum {string} */
+                            perspective: "pmo" | "pmis";
+                            /** @enum {string} */
+                            scope: "authorized-projects" | "one-project";
+                            name_en: string;
+                            name_ar: string;
+                            writes: boolean;
+                            project_id: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     getRegisterColumns: {
         parameters: {
             query?: never;
@@ -127612,6 +128820,10 @@ export interface operations {
                 all_versions?: boolean;
                 /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
                 q?: components["parameters"]["SiteSearch"];
+                /** @description PMO register unification (procurement group). pmo = read-only portfolio rollup over the projects the caller is a member of; the server refuses every write sent with perspective=pmo on those domains. pmis = the project/site door of the same register, scoped to the caller's authorized projects. Absent = the existing region door, unchanged. */
+                perspective?: components["parameters"]["RegisterPerspective"];
+                /** @description The one project of the PMIS perspective: a site-scoped record is returned only when its site belongs to this project, in the list, the counts, the search and the direct link alike; global master records belong to no project and stay visible by module grant. Combined with a perspective, naming a project the caller is not a member of returns no site-scoped record. A non-uuid value is refused 422, never ignored. */
+                project_id?: components["parameters"]["RegisterProject"];
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];
@@ -144733,6 +145945,61 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    integrationCircuits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    integrationCircuitReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Unknown circuit key. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     integrationDeadLetter: {
         parameters: {
             query?: {
@@ -159494,6 +160761,326 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getCommitteePolicyReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    patchCommitteePolicyLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    review_status: "current" | "needs_review" | "superseded";
+                    note: string;
+                    version: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getProjectRegisterLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postProjectRegisterLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    register_key: string;
+                    /** Format: uuid */
+                    record_id: string;
+                    note?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteProjectRegisterLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRecordProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCommitteePolicyLinkSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putCommitteePolicyLinkSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    review_cadence_days: number;
+                    notify_on_change: boolean;
+                    show_on_mobile: boolean;
+                    show_steering_link?: boolean;
+                    reason: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getProjectRegisterLinkSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putProjectRegisterLinkSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    show_on_mobile: boolean;
+                    notify_on_link: boolean;
+                    reason: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

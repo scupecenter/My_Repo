@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12417
+  version: 0.15.99994
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
     - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
@@ -17,8 +18,12 @@ info:
     - 0.15.12413 (2026-12-19, PMO cycle dashboard): one PMO dashboard with a tab per hub on `GET /pmo/dashboards/hubs` (`PmoHubDashboard`, migration 12413): Financial Hub, Car Dispatcher Hub and requests/assignment letters, every card a live reading of the funding tables and the car_dispatcher/financial_advances registers, each card linking to its filtered list. No hand-written numbers; advance amounts follow the register visibility rule.
     - 0.15.0884 (2026-12-19): site health score detail and weights (migration 0884, mirrors `db/sql/0884_site_health_score.sql` and `db/sql/884_site_health_score.sql`). Additive. `GET /dashboard/site-health/{site_id}` (`getSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): the four factors behind one site's score (tasks on time, documents, open snags, delay periods), coloured by the existing `dashboard.health_bands`. `GET`/`PUT /settings/dashboard/site-health-weights` (`getSiteHealthWeights`, `setSiteHealthWeights`, `admin.settings` edit, reason, If-Match, audited `site_health_weights_update`): the setting `dashboard.site_health_weights` (default 40, 20, 25, 15). The dashboard list colour stays the thresholds store of 0.15.9999; this score is the named second reading. No new table.
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
+    - 0.15.10602 (2026-12-19, migration 10602, #3980 reconciled over #4050): committee policy link report `GET /reports/committee-policy` (the 11 policies of #3321 as data with carrier, evidence, carrier state and owning records path; downstream reader of the one steering decision reference `steering_decisions.decision_ref`, latest 20 gated by `show_steering_link`, referral only to `/steering-committee`, no second committee/quorum/vote) and `PATCH /reports/committee-policy/{key}` (settings-edit, reason, step-up, If-Match version, audited, change notifies System Admins); multi-project layer `GET`/`POST /projects/{projectId}/register-links`, `DELETE /projects/{projectId}/register-links/{linkId}` and reverse `GET /registers/{key}/records/{id}/projects` (project identity `projects.id`, code display only, register module right plus project membership, foreign-project record refused, duplicate refused); settings `GET`/`PUT /settings/committee-policy-links` and `GET`/`PUT /settings/project-register-links` (System Admin, If-Match, reason, audited; `show_on_mobile` default true on both).
+    - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.12527 (2026-12-19): PMO cycle over the Daily Plan (migration 12527, mirror `db/sql/12527_pmo_plan_cycle.sql`; carrier #1399). A plan row declares vehicle/custody/assignment needs; approving the plan generates the unified Request to the PMO, routed to the specialist inside the PMO (routing settings `pmo_cycle.settings`); only the specialist completes, the assignment draft is prepared inside the system and the PMO alone approves, issues, raises and closes; closing reflects on the plan row and the plan continues. New paths: `POST /daily-plans/{date}/regions/{region_id}/sites/{site_id}/needs`, `POST /daily-plans/{date}/regions/{region_id}/generate-requests`, `GET /pmo-requests`, `GET /pmo-requests/dashboard`, `GET /pmo-requests/{id}/letter`, `POST /pmo-requests/{id}/transition`, `GET`/`PUT /settings/pmo-cycle`.
+    - 0.15.99988 (2026-12-18, migration 99988, mirror `db/sql/99988_external_integrations_zoom.sql`; renumbered from 9987 on 2026-12-21 after #1399 took 9987, originally renumbered from 12310 so it sorts after the external-integrations, Connect, job-registry and data-reset objects it binds in lexicographic migration order): the Zoom connector on the external-integrations framework. Additive, off by default, admin-activated. `POST /settings/integrations/external/zoom/test|oauth/start|queue/process`, `GET`/`POST .../zoom/meetings`, `POST .../zoom/meetings/{id}/invites|cancel|sync-artifacts` (System Admin, reason, audited), public `POST /integrations/zoom/webhook` (HMAC-signed) and `GET /integrations/zoom/oauth/callback` (single-use state). Meetings link to Connect and the entity; recordings and transcripts sync as artifacts; the automatic zoom_sync worker processes the queue. Connection test and OAuth connect work configured-but-off before activation; separate client_secret/webhook_secret_token fields with partial rotation merging over the sealed envelope; full configuration delete from Settings with no resurrection; actual attendance syncs from past-meeting participants and signed participant webhooks; all outbound calls through pinnedFetch to Zoom hosts only. Migrations renumbered 99986/9986/99988 for lexicographic order after their dependencies.
+    - 0.15.99986 (2026-12-17): Microsoft Teams Graph completion (migration 99986, mirror db/sql/99986_teams_graph_complete.sql). Additive, off by default, admin-activated. Config gains graph_enabled, tenant_id, client_id, organizer_upn, team_id, channel_id, cloud (global/us_gov/china), timezone and the auto-create/sync/post/record/lobby switches; the secret envelope gains client_secret (encrypted, never returned). OAuth client-credentials; POST /settings/integrations/external/teams/test-connection (recorded), POST .../teams/dispatch, GET .../teams/meetings/{id}, POST .../teams/meetings/{id}/create|update|cancel|sync (idempotent link, invitees from participants, recording/transcript/attendance sync). Decision and meeting triggers queue Teams events and write the general integration outbox. Tables teams_meeting_links, teams_connection_tests; guarded, RLS definer-only, data-reset KEEP.
     - 0.15.1078 (2026-12-01): the Create-plan door gains its third source (migration 1078, mirror `db/sql/1078_plan_open_trip.sql`): a site with an open field trip is listed in `GET /daily-plans/needs-action` with why `open_trip`; the plan row also opens access-permit / exploratory-visit Site Requests drafts prefilled. Presentation only.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
@@ -122,6 +127,7 @@ info:
     - 0.15.9679 (2026-12-13, migration 9679, mirror `db/sql/9679_portfolio_registry_keys_primer_brand.sql`): `portfolio.insight` and `dashboard.portfolio_exceptions` declared in the central settings registry with their seed defaults (both off by default), and `primer` registered as the seventh `UiBrand` design (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`; visual only, status colours never change). Additive, no new path.
     - 0.15.9660 (2026-12-13, migration 9660, mirror `db/sql/9660_pmo_settings_registry_keys.sql`): the PMO settings keys `pmo.settings` and `pmo.telecom_metrics` declared in the central settings registry with their complete seed defaults (every behaviour switch off by default), and the programme-consistency check in `pmo_project_save` made dynamic so project creation works before the programme tables land. Additive, no new path.
     - 0.15.10947 (2026-12-13, migration 10947, mirror `db/sql/10947_portfolio_insight_pack.sql`): the portfolio insight pack HTTP surface — `GET`/`PUT /settings/dashboard/portfolio-insight` (read `dashboard.view`, write `admin.settings` edit, reason, If-Match, audited), `GET /portfolio/insight` plus stakeholder-engagement, benchmark, capability-map, contractor-360, coverage-layer and lessons reads, and `POST /portfolio/insight/{kind}` (admin.settings edit, reason, audited, central notifications), over the existing database doors. The setting `portfolio.insight` stays off by default exactly as seeded; while off every data door answers 404 `not_found` and the web section does not mount or query. Additive; nothing changes until an admin enables it.
+    - 0.15.9986 (2026-12-11): Channel chat as an external integration kind (migration 9986, mirror db/sql/9986_external_integrations_slack.sql). Additive, off by default. Settings > Security > Integrations: kind slack joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, workspace_name, notify_on, message_format, optional base_url; secret JSON envelope {webhook_url, bot_token?, signing_secret?} stored encrypted, never returned). POST /settings/integrations/external/slack/notify posts Block Kit (or chat.postMessage with a bot token); GET /settings/integrations/external/slack/messages lists the log; public POST /integrations/slack/events (v0 signature, url_verification challenge, signed job slack_inbound). Table slack_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (5066) is unchanged.
     - 0.15.9619 (2026-12-11): Team chat as an external integration kind (migration 9619, mirror db/sql/9619_external_integrations_teams.sql). Additive, off by default. Settings > Security > Integrations: kind teams joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, team_name, notify_on, message_format; secret JSON envelope {webhook_url, security_token?} stored encrypted, never returned). POST /settings/integrations/external/teams/notify posts a MessageCard to the incoming-webhook URL; GET /settings/integrations/external/teams/messages lists the log; public POST /integrations/teams/webhook (HMAC, signed job teams_inbound). Table teams_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (5066) is unchanged.
     - 0.15.10460 (2026-12-12, package I engine unification): `GET /engines/catalogue` (`getEngineCatalogue`) — the ONE relations catalogue (`register_links`) through a permission-filtered read door (a link is listed only when the caller holds `view` on both registers' modules) plus the shared graph/document-slot/e-sign vocabularies; `POST /engines/graph/validate` (`validateDependencyGraph`) — the one dependency graph engine (FS/SS/FF/SF + lag, cycle path, topological order, critical path, bounded impact; at most 500 nodes / 2000 edges, 422 on shape errors). No table, grant, role, setting or permission key change; nothing writes.
     - 0.15.9658 (2026-12-13): the automation settings keys registered in the central registry (migration 9658, mirror `db/sql/9658_settings_registry_automation_keys.sql`). Additive, no new path. `automation.orchestration` (4297) and `automation.governance` (10930) are declared once with their complete seed defaults (every switch OFF), validation, global scope, Arabic/English editor labels, owner doors, the Automation flows screen and where-used consumers, so the completeness check stays empty after the main-in union with the settings registry (9639-9657). No default changes and admin-set values are untouched; notifications stay central through `notify_emit`.
@@ -3510,12 +3516,12 @@ paths:
       operationId: saveExternalIntegration
       summary: Enable and configure one external integration (reason, audited)
       description: |
-        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams` or `google_meet` (404 `not_found`
+        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom` or `google_meet` (404 `not_found`
         otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
         stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
       x-db-path: ext_integration_save
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, google_meet]}}
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, slack, zoom, google_meet]}}
       requestBody:
         required: true
         content:
@@ -4473,6 +4479,418 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/test:
+    post:
+      tags: [settings]
+      operationId: testZoomConnection
+      summary: Test the Zoom connection now (reason, audited)
+      description: |
+        0.15.99988. System Admin. Works configured-but-off before activation (no 403 while off; a missing credential is a 422 naming what to save first) and after activation; the result carries `enabled`. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The Zoom user and account.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/oauth/start:
+    post:
+      tags: [settings]
+      operationId: startZoomOauth
+      summary: Start Zoom user OAuth (reason, audited)
+      description: |
+        0.15.99988. System Admin. Works configured-but-off before activation. Answers the Zoom authorize URL; the state is hashed, single-use and expiring. `redirect_uri` is an https URL; `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - redirect_uri
+              - reason
+              properties:
+                redirect_uri:
+                  type: string
+                  maxLength: 500
+                  pattern: ^https://[^/\s]+
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The authorize URL.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/meetings:
+    get:
+      tags: [settings]
+      operationId: listZoomMeetings
+      summary: The Zoom meetings, queue and events
+      description: |
+        0.15.99988. System Admin. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The meetings, queue and events.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createZoomMeeting
+      summary: Create a Zoom meeting and register its invites (reason, audited)
+      description: |
+        0.15.99988. System Admin. `topic`, `starts_at`, optional agenda, duration, Connect meeting or entity link and invites; `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - topic
+              - starts_at
+              - reason
+              properties:
+                connect_meeting_id:
+                  type: string
+                  format: uuid
+                entity_type:
+                  type: string
+                  enum:
+                  - task
+                  - record
+                  - site
+                  - contractor
+                  - invoice
+                  - document
+                  - decision
+                  - meeting
+                local_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                topic:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                agenda:
+                  type: string
+                  maxLength: 2000
+                starts_at:
+                  type: string
+                  format: date-time
+                duration_minutes:
+                  type: integer
+                  minimum: 1
+                  maximum: 1440
+                  default: 60
+                timezone:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                host_email:
+                  type: string
+                  maxLength: 320
+                dedup_key:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                invites:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - email
+                    properties:
+                      email:
+                        type: string
+                        format: email
+                        maxLength: 320
+                      name:
+                        type: string
+                        maxLength: 200
+                      role:
+                        type: string
+                        enum:
+                        - organizer
+                        - required
+                        - optional
+                        default: required
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The meeting.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/meetings/{id}/invites:
+    post:
+      tags: [settings]
+      operationId: addZoomMeetingInvites
+      summary: Add invites to a Zoom meeting (reason, audited)
+      description: |
+        0.15.99988. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - invites
+              - reason
+              properties:
+                invites:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - email
+                    properties:
+                      email:
+                        type: string
+                        format: email
+                        maxLength: 320
+                      name:
+                        type: string
+                        maxLength: 200
+                      role:
+                        type: string
+                        enum:
+                        - organizer
+                        - required
+                        - optional
+                        default: required
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The meeting.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/meetings/{id}/cancel:
+    post:
+      tags: [settings]
+      operationId: cancelZoomMeeting
+      summary: Cancel a Zoom meeting (reason, audited)
+      description: |
+        0.15.99988. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Cancelled or recorded failed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/meetings/{id}/sync-artifacts:
+    post:
+      tags: [settings]
+      operationId: syncZoomMeetingArtifacts
+      summary: Sync recordings and transcript of a Zoom meeting (reason, audited)
+      description: |
+        0.15.99988. System Admin. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The synced count.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/meetings/{id}/sync-attendance:
+    post:
+      tags: [settings]
+      operationId: syncZoomMeetingAttendance
+      summary: Sync actual attendance of a Zoom meeting (reason, audited)
+      description: |
+        0.15.99988. System Admin. Past-meeting participants from the Zoom API land in
+        zoom_attendance linked to the meeting; signed participant webhooks record attendance
+        too. 404 `not_found` for an unknown meeting; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The synced count.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/zoom/queue/process:
+    post:
+      tags: [settings]
+      operationId: processZoomQueue
+      summary: Process the Zoom trigger queue now (reason, audited)
+      description: |
+        0.15.99988. System Admin. The automatic zoom_sync worker is the normal path; this is the manual override. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Processed, failed and total counts.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/zoom/webhook:
+    post:
+      tags: [integrations]
+      operationId: zoomWebhook
+      summary: Inbound Zoom webhook (public, HMAC-signed)
+      description: |
+        0.15.99988. Public. `x-zm-signature` is the HMAC of the raw body with the configured webhook secret token and `x-zm-request-timestamp` must be fresh (401 otherwise, or while Zoom is off); the endpoint URL validation event answers the plain and encrypted tokens.
+      security: []
+      parameters:
+      - {name: x-zm-signature, in: header, required: false, schema: {type: string}}
+      - {name: x-zm-request-timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Processed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/zoom/oauth/callback:
+    get:
+      tags: [integrations]
+      operationId: zoomOauthCallback
+      summary: Zoom OAuth callback (public, single-use state)
+      description: |
+        0.15.99988. Public. `code`, `state` and `redirect_uri` are required; the state is consumed once, the code exchanged and the token stored encrypted, never returned.
+      security: []
+      parameters:
+      - {name: code, in: query, required: true, schema: {type: string}}
+      - {name: state, in: query, required: true, schema: {type: string}}
+      - {name: redirect_uri, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Connected.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /integrations/teams/webhook:
     post:
       tags: [integrations]
@@ -4483,6 +4901,101 @@ paths:
       security: []
       parameters:
       - {name: Authorization, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/integrations/external/slack/notify:
+    post:
+      tags: [settings]
+      operationId: slackNotify
+      summary: Post a notification to the channel now (reason, audited)
+      description: |
+        0.15.9986. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_type, title, reason]
+              properties:
+                event_type: {type: string, enum: [task_created, task_completed, task_overdue, record_submitted, record_approved, sla_breach, release_published]}
+                entity_type: {type: string, enum: [task, record, site, contractor, invoice, document]}
+                local_id: {type: string, minLength: 1, maxLength: 200}
+                title: {type: string, minLength: 1, maxLength: 300}
+                text: {type: string, maxLength: 2000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Posted (or recorded failed).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/test-connection:
+    post:
+      tags: [settings]
+      operationId: slackTestConnection
+      summary: Test the Slack connection now (reason, audited)
+      description: |
+        System Admin (403 `action_forbidden` otherwise). The integration must be enabled with a stored secret. With a bot token the server calls Slack `auth.test`; with only an incoming webhook it posts a real test message. The attempt is recorded in the channel-chat log (`connection_test`) and marked sent or failed; the secret is never returned. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test result (ok, mode, checks); a provider failure is ok=false, recorded failed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/messages:
+    get:
+      tags: [settings]
+      operationId: listSlackMessages
+      summary: The channel chat message log
+      description: |
+        0.15.9986. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The channel chat messages.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/slack/events:
+    post:
+      tags: [integrations]
+      operationId: slackEvents
+      summary: Inbound channel events (public, Slack-signed)
+      description: |
+        0.15.9986. Public. Slack signs the request (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`, timestamp at most 300 seconds old; 401 on a bad signature or when inbound is not configured). A `url_verification` challenge is answered with `{"challenge": ...}`.
+      security: []
+      parameters:
+      - {name: X-Slack-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Slack-Request-Timestamp, in: header, required: false, schema: {type: string}}
       requestBody:
         required: true
         content:
@@ -21165,6 +21678,39 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+
+  /settings/automation-flows/event-bus:
+    get:
+      tags: [settings]
+      operationId: getAutomationEventBus
+      summary: Automation event bus health and dead letters (0.15.4298)
+      description: |
+        0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only). Writes nothing.
+      x-db-path: automation_event_bus_json
+      responses:
+        '200': {description: The event bus state., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationEventBus'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-flows/event-bus/{seq}/replay:
+    post:
+      tags: [settings]
+      operationId: replayAutomationEvent
+      summary: Replay one dead automation event (0.15.4298)
+      description: |
+        0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off.
+      x-db-path: admin_automation_event_replay
+      parameters:
+        - { name: seq, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: The replay outcome., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationEventReplay'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 
   /settings/automation-flows/{id}/preview:
     get:
@@ -38059,6 +38605,80 @@ paths:
                     type: array
                     items: {$ref: '#/components/schemas/RegisterDefinition'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /registers/perspectives:
+    get:
+      tags: [registers]
+      operationId: listRegisterPerspectives
+      summary: One register, two perspectives; every register classified once
+      description: 'Procurement, warehouse, contracts, companies, contractors, tenders and tools, each with its one source register (companies and contractors share the contractors register) and both perspective routes. A domain appears only when the caller already holds view on its module. The response also classifies every active register exactly once from its single definition (pmo-central, project-site or global-master, with bilingual names) and names the shared dashboard/report scope; classification is descriptive only and creates no collective ownership, second register or second source, and a register is named only when its module may be viewed. The PMO perspective (?perspective=pmo on the existing doors) is read only on the server: every write sent with it on a classified register door or a dashboard/report door is refused 403, an unknown perspective value on those doors is refused 422, PMO reads offer no write action, and a perspective read returns site-scoped records only for projects the caller is a member of. Dashboard and Report summarise that same scope: PMO reads the authorized projects, PMIS the one project.'
+      responses:
+        '200':
+          description: The domains the caller may view, with both perspectives each, the classification of every viewable register, and the shared dashboard/report scope.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, classification, dashboard_report_scope]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        domain: {type: string}
+                        name_en: {type: string}
+                        name_ar: {type: string}
+                        register_key: {type: [string, 'null']}
+                        source: {type: string, enum: [register, bespoke]}
+                        module_key: {type: string}
+                        record_types: {type: array, items: {type: string}}
+                        perspectives:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              perspective: {type: string, enum: [pmo, pmis]}
+                              scope: {type: string, enum: [portfolio, project-site]}
+                              writes: {type: boolean}
+                              route: {type: string}
+                  classification:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, module_key, name_en, name_ar, class, class_name_en, class_name_ar, perspectives, project_filtered]
+                      properties:
+                        register_key: {type: string}
+                        module_key: {type: string}
+                        name_en: {type: [string, 'null']}
+                        name_ar: {type: [string, 'null']}
+                        class: {type: string, enum: [pmo-central, project-site, global-master]}
+                        class_name_en: {type: string}
+                        class_name_ar: {type: string}
+                        perspectives:
+                          type: array
+                          items:
+                            type: object
+                            required: [perspective, scope, writes, route]
+                            properties:
+                              perspective: {type: string, enum: [pmo, pmis]}
+                              scope: {type: string, enum: [portfolio, project-site]}
+                              writes: {type: boolean}
+                              route: {type: string}
+                        project_filtered: {type: boolean}
+                  dashboard_report_scope:
+                    type: array
+                    items:
+                      type: object
+                      required: [surface, perspective, scope, name_en, name_ar, writes, project_id]
+                      properties:
+                        surface: {type: array, items: {type: string, enum: [dashboard, reports]}}
+                        perspective: {type: string, enum: [pmo, pmis]}
+                        scope: {type: string, enum: [authorized-projects, one-project]}
+                        name_en: {type: string}
+                        name_ar: {type: string}
+                        writes: {type: boolean}
+                        project_id: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /registers/{register_key}/fields:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -39022,6 +39642,8 @@ paths:
         description: Default false = the latest version of each logical record.
         schema: {type: boolean}
       - $ref: '#/components/parameters/SiteSearch'
+      - $ref: '#/components/parameters/RegisterPerspective'
+      - $ref: '#/components/parameters/RegisterProject'
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
       responses:
@@ -52068,6 +52690,30 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/circuits:
+    get:
+      tags: [integration]
+      operationId: integrationCircuits
+      summary: The circuit-breaker board (0.15.99994)
+      description: 0.15.99994. `admin.integrations` view. One row per integration key with state, consecutive failures, opened/last failure/last success, last error and total openings.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/circuits/{key}/reset:
+    post:
+      tags: [integration]
+      operationId: integrationCircuitReset
+      summary: Reset one circuit breaker (0.15.99994)
+      description: 0.15.99994. `admin.integrations` edit, reason, audited `integration_circuit_reset`. Closes the breaker at once.
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Unknown circuit key.}
   /integration/dead-letter:
     get:
       tags: [integration]
@@ -65353,6 +65999,178 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /reports/committee-policy:
+    get:
+      tags: [reports]
+      operationId: getCommitteePolicyReport
+      summary: Committee policy link report (0.15.10602)
+      description: 'The 11 policies of #3321 as data, each with its carrier, evidence, carrier state (on_main / open_pr / excluded) and owning records path, plus summary counts and the report settings. Downstream reader of the one steering decision reference: steering_decisions carries the latest 20 steering_decisions.decision_ref values (gated by show_steering_link) with a referral route into /steering-committee; no second committee, quorum or vote is created. Needs reports view.'
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/committee-policy/{key}:
+    patch:
+      tags: [reports]
+      operationId: patchCommitteePolicyLink
+      summary: Move one policy through the review workflow (0.15.10602)
+      description: 'Settings-edit right, reason, step-up and the report version (If-Match semantics in the body version); current / needs_review / superseded, audited as committee_policy_link_update, and a change notifies the System Admins when notify_on_change is on. The answer is the refreshed report.'
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{0,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [review_status, note, version, reason]
+              properties: {review_status: {type: string, enum: [current, needs_review, superseded]}, note: {type: string, minLength: 1, maxLength: 500}, version: {type: integer, minimum: 0}, reason: {type: string, minLength: 1, maxLength: 500}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /projects/{projectId}/register-links:
+    get:
+      tags: [projects]
+      operationId: getProjectRegisterLinks
+      summary: Register records linked to one project (0.15.10602)
+      description: 'Multi-project layer: links bind one current register record entity to the project identity (projects.id; the code is display only). Only registers the caller may view are listed, and only for a project member or System Admin, so a link never widens visibility.'
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [projects]
+      operationId: postProjectRegisterLink
+      summary: Link one current register record to the project (0.15.10602)
+      description: 'Register-module edit plus project membership (or System Admin), reason, step-up, audited as project_register_link_add; a duplicate, a non-current or unknown record, an unknown project, and a record whose site belongs to another project are refused. Adding notifies the System Admins when notify_on_link is on. The answer is the refreshed link list.'
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [register_key, record_id, reason]
+              properties: {register_key: {type: string, pattern: '^[a-z][a-z0-9_]{0,63}$'}, record_id: {type: string, format: uuid}, note: {type: string, maxLength: 500}, reason: {type: string, minLength: 1, maxLength: 500}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /projects/{projectId}/register-links/{linkId}:
+    delete:
+      tags: [projects]
+      operationId: deleteProjectRegisterLink
+      summary: Unlink one record from the project (0.15.10602)
+      description: 'Register-module edit plus project membership (or System Admin), reason, step-up, audited as project_register_link_remove. The link must belong to the project in the path; a link of another project answers 404. The answer is the refreshed link list.'
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: linkId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties: {reason: {type: string, minLength: 1, maxLength: 500}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{key}/records/{id}/projects:
+    get:
+      tags: [registers]
+      operationId: getRecordProjects
+      summary: Projects one register record is linked to (0.15.10602)
+      description: 'Reverse view shown on the register record page. The door is the register module view right; only projects the caller is a member of (or System Admin) are listed.'
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{0,63}$'}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/committee-policy-links:
+    get:
+      tags: [settings]
+      operationId: getCommitteePolicyLinkSettings
+      summary: Committee policy link report settings (0.15.10602)
+      description: 'Setting committee.policy_links (enabled, review_cadence_days default 30, notify_on_change, show_on_mobile, show_steering_link), with its version as ETag.'
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putCommitteePolicyLinkSettings
+      summary: Save committee policy link report settings (0.15.10602)
+      description: 'System Admin only in the database door, If-Match version, reason, audited. review_cadence_days 1-365.'
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [enabled, review_cadence_days, notify_on_change, show_on_mobile, reason]
+              properties: {enabled: {type: boolean}, review_cadence_days: {type: integer, minimum: 1, maximum: 365}, notify_on_change: {type: boolean}, show_on_mobile: {type: boolean}, show_steering_link: {type: boolean}, reason: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/project-register-links:
+    get:
+      tags: [settings]
+      operationId: getProjectRegisterLinkSettings
+      summary: Multi-project layer settings (0.15.10602)
+      description: 'Setting projects.register_links (enabled, show_on_mobile, notify_on_link), with its version as ETag.'
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putProjectRegisterLinkSettings
+      summary: Save multi-project layer settings (0.15.10602)
+      description: 'System Admin only in the database door, If-Match version, reason, audited. While enabled is false, link writes are refused.'
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [enabled, show_on_mobile, notify_on_link, reason]
+              properties: {enabled: {type: boolean}, show_on_mobile: {type: boolean}, notify_on_link: {type: boolean}, reason: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -65413,6 +66231,18 @@ components:
       required: false
       description: '0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller''s regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given.'
       schema: {type: string, maxLength: 1500}
+    RegisterPerspective:
+      name: perspective
+      in: query
+      required: false
+      description: 'PMO register unification (procurement group). pmo = read-only portfolio rollup over the projects the caller is a member of; the server refuses every write sent with perspective=pmo on those domains. pmis = the project/site door of the same register, scoped to the caller''s authorized projects. Absent = the existing region door, unchanged.'
+      schema: { type: string, enum: [pmo, pmis] }
+    RegisterProject:
+      name: project_id
+      in: query
+      required: false
+      description: 'The one project of the PMIS perspective: a site-scoped record is returned only when its site belongs to this project, in the list, the counts, the search and the direct link alike; global master records belong to no project and stay visible by module grant. Combined with a perspective, naming a project the caller is not a member of returns no site-scoped record. A non-uuid value is refused 422, never ignored.'
+      schema: { type: string, format: uuid }
     Limit:
       name: limit
       in: query
@@ -77897,9 +78727,48 @@ components:
       properties:
         id: { type: string, format: uuid }
         version: { type: integer }
+    AutomationEventBus:
+      type: object
+      required: [ordering, enabled, outbox, counts, blocked, oldest_pending_at, dead_letters]
+      properties:
+        ordering: { type: string }
+        enabled: { type: boolean }
+        outbox: { type: boolean }
+        counts:
+          type: object
+          required: [pending, done, dead]
+          properties:
+            pending: { type: integer }
+            done: { type: integer }
+            dead: { type: integer }
+        blocked: { type: integer }
+        oldest_pending_at: { type: [string, 'null'], format: date-time }
+        dead_letters:
+          type: array
+          items:
+            type: object
+            required: [seq, source, event, subject_key, attempts, last_error, created_at, processed_at]
+            properties:
+              seq: { type: integer, format: int64 }
+              source: { type: string }
+              event: { type: string }
+              subject_key: { type: string }
+              attempts: { type: integer }
+              last_error: { type: [string, 'null'] }
+              created_at: { type: string, format: date-time }
+              processed_at: { type: [string, 'null'], format: date-time }
+    AutomationEventReplay:
+      type: object
+      required: [status, seq]
+      properties:
+        status: { type: string, enum: [replayed, not_dead, not_found, off] }
+        seq: { type: integer, format: int64 }
+        source: { type: string }
+        event: { type: string }
+        current_status: { type: string }
     AutomationFlowsResponse:
       type: object
-      required: [rules, alert_rules, link_triggers, catalogue, orchestration, governance]
+      required: [rules, alert_rules, link_triggers, catalogue, orchestration, governance, event_bus]
       properties:
         rules:
           type: array
@@ -77916,6 +78785,8 @@ components:
           $ref: '#/components/schemas/OrchestrationSettings'
         governance:
           $ref: '#/components/schemas/GovernanceAutomationSettings'
+        event_bus:
+          $ref: '#/components/schemas/AutomationEventBus'
         catalogue:
           type: object
           required: [triggers, pmo_events, record_events, engine_sources, states, record_states, audiences, action_types, registers, date_fields, fields, users, groups, roles, schedules, modules]
@@ -78019,6 +78890,9 @@ components:
         outbox_max_attempts: { type: integer, minimum: 1, maximum: 20 }
         outbox_retry_minutes: { type: integer, minimum: 1, maximum: 1440 }
         outbox_batch: { type: integer, minimum: 1, maximum: 500 }
+        outbox_dead_letter_auto: { type: boolean, description: 'Automated dead-letter replay (OFF by default).' }
+        outbox_dead_letter_delay_minutes: { type: integer, minimum: 1, maximum: 10080 }
+        outbox_dead_letter_max_replays: { type: integer, minimum: 0, maximum: 10 }
         version: { type: integer }
     GovernanceAutomationSettings:
       type: object

@@ -111,6 +111,9 @@ const EXACT: Record<string, string> = {
 };
 
 const PATTERNS: [RegExp, string][] = [
+  [/^Committee policy changed: (.+)$/, 't_committee_policy_changed'],
+  [/^Project register link added: (.+)$/, 't_project_register_link_added'],
+  [/^Project register link removed: (.+)$/, 't_project_register_link_removed'],
   [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
   [/^Marketplace: (.+)$/, 'p_marketplace'],

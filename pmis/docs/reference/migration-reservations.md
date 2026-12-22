@@ -7,10 +7,20 @@ registry/tree mismatches all fail).
 
 ## How to reserve
 
-1. Before writing a migration, pick a number that is not in the table below,
-   not contested, and not present on `main`.
+1. Before writing a migration, allocate its number automatically:
+   `node pmis/tools/checks/merge-gates.mjs allocate-migration --live`
+   (add `--guard` for a late-bound guard migration in the 99900 range). The
+   allocator returns one above the highest number used, reserved or
+   contested on `main` and in this tree - never a low gap, because
+   migrations apply in lexicographic name order and a gap number would
+   replay before the objects it builds on.
 2. Add your row to this table **in the same pull request** as the migration.
-   The row is the reservation; the first merged row wins the number.
+   The row is the reservation; the first merged row wins the number. The
+   merge-gate workflow checks every carrier's claims against live `main`
+   and this registry (`merge-gates.mjs collisions-live`) and blocks a
+   carrier whose number is already held for a different migration, and
+   strict branch protection means the losing claimant must update with
+   `main` - and renumber - before it can merge.
 3. If your number is contested (table at the end), renumber before merge:
    the pull request that keeps the number is the one named as keeper, every
    other claimant moves to a free number and updates its mirror, spec,
@@ -173,6 +183,7 @@ migrations are documented exceptions below, not renames.
 | 9894 | schedule_sync_registry_guard | #3886 |
 | 9895 | calendar_sync_registry_guard | #3884 |
 | 9896 | channel_chat_registry_guard | #3883 |
+| 9986 | external_integrations_slack | #3883 (keeper of 9986; ai_cost_ledger in #4059 renumbered to 99987 on 2026-12-19) |
 | 9897 | team_chat_registry_guard | #3882 |
 | 9898 | notification_matrix_registry_guard | #3889 |
 | 9899 | pmo_allocation_registry_guard | #3868 |
@@ -199,6 +210,7 @@ migrations are documented exceptions below, not renames.
 | 10521 | data_quality_trends | main |
 | 10522 | data_quality_anomaly | main |
 | 10570 | milestone_weight_suggestion | #4018 (after #3931, migration 10030) |
+| 10602 | committee_policy_project_links | #3980 (over #4050 steering committee 12340; decision_ref reader, sorts before 12340) |
 | 10800 | password_reset_min_timing | main |
 | 10860 | client_setup | #4024 (before #4025) |
 | 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |
@@ -363,6 +375,8 @@ historical exceptions so the gate can run on any tree.
 | 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
+| 99988 | external_integrations_zoom | #4052 (renumbered from 9987 on 2026-12-21: 9987 keeper is pmo_cycle_registry_guard in merged #1399; 99988 sorts after 9986 slack and 99986 teams, no dependency on teams tables, before the 9998 definer patch in lexicographic order) |
+| 99986 | teams_graph_complete | #4055 (renumbered from 9985 on 2026-12-19: 9985 keeper is connect_mobile_activation in #4066; 99986 verified free on main and reserved here before the renumber; sorts after 9619 teams kind) |
 | 99992 | fk_leading_indexes | #4060 (SKILLS-FIX-20261218-07/08: 42 FK leading indexes + 3 schema-declared columns no migration created; renumbered from 9981 on 2026-12-20, keeper is ai_key_clear_test_audit in #4057, and 9993 is contested by the calendar carriers #3884/#3847; 99991 sorts after 99989/99990 and before the 9999 catalogue-only migration, so every referenced table and column already exists) |
 | 99901 | test2_transport_activation_pmo14 | #4060 (TEST2-20261218-28/29/31; renumbered from 9982 on union with main, 9982 is ui_brand_carbon keeper; renumbered from 9990 on restack onto main c0e8d6f56c8b, 9990 is site_health_weights_registry_guard in merged #2476; 99901 sorts before the 9997 policy sweep and 9998 definer patch, so both stay final) |
 | 9991 | integration_framework | #4054 (renumbered from 9981; keeper is ai_key_clear_test_audit in #4057) |
@@ -396,6 +410,8 @@ historical exceptions so the gate can run on any tree.
 | 99975 | report_export_pdf_activation | #3990 (DIRECT-ACT-48: PDF engine activation in the pmo_exports setting — enabled, admin-entered Chromium path, sandbox switch, test and clear from Settings > PMO export; pdf_engine_cfg() is the no-session central reader for the PMO export, the weekly pack and the health check; no server environment; sorts after 9630/9959 and before 9998) |
 | 12340 | steering_committee | #4050 |
 | 99991 | steering_connect_bridge_guard | #4050 (Connect-bridge FK/triggers for 12340; 12340 replays before 2120_meetings in lexicographic order so connect_meetings does not exist yet; guard also declares steering.committee in the settings registry, registers the steering_committee job and grants the reset role on the steering tables; it defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
+| 99993 | committee_policy_links_guard | #3980 (late binding for 10602: project_register_links projects FK and settings-registry declarations for committee.policy_links and projects.register_links; 10602 replays before 9643 projects and 9639 settings registry in lexicographic order; defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
+| 99994 | integration_circuit_deadletter | #4068 (architecture audit item 45: circuit breaker per integration with threshold/open/half-open settings, automated dead-letter requeue with audit + alert on the event bus, ERP and outbound queues, visible OAuth refresh-token expiry; sorts after 9991/9576/4298 so every table it touches exists) |
 
 | 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
 | 10285 | pmo_dashboard_templates | #3977 (PMO dashboard templates) |
@@ -414,3 +430,4 @@ historical exceptions so the gate can run on any tree.
 | 12315 | identity_rls | #4065 (TEST2-20261218-55: the ten identity/assignment tables enable and force RLS with named-role policies; renumbered 2026-12-19 from 12312, trust_core keeper in #1536, after 12313 daily_plan_photo_read_doors here and 12314 esign_envelope_lifecycle in #3901; still sorts before the 8853 role rename whose OID-preserving rename carries the policies to the sham_* spellings) |
 | 12416 | site_hub_project_pin | #1156 (Site Hub storage door: the Site Hub definition pinned into a PLC project copy at approval is stored server-side from the live ui.features site_hub names with its version and fingerprint in plc_project_site_hub_pins; rows fill site_hub_pin in the project perspective, publishing a newer definition never rewrites a pinned project; 12414 is slice 1, 12415 is slice 3, 12424 is #4067) |
 | 9994 | site_hub_automation_late_binding | #1156 (Site Hub slice 3, decision 450, item 9662: late binding for 12415, renumbered from 9995 on the union with main 2d88e29cdd28 because 9995 is deviation_alerts in #3990 on main; which replays in lexicographic order before 9643 projects, 9799 rollout_plans and register_records exist and before 4297 defines automation_settings_changed_trg; installs the guarded generation/line/identity/source-event triggers, the definer grant and the narrowed settings trigger function once the tables exist; guarded and idempotent, no new table, role or default) |
+| 4298 | automation_event_bus_order | #4068 (architecture audit item 17: ordered event bus over the 4297 outbox — seq + subject_key head-of-line drain, dead-letter visibility/replay, seeded-OFF hourly automation_event_bus tick; sorts after 4297, number free on main and in this registry 2026-12-21) |

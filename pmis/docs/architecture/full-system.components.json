@@ -1,5 +1,5 @@
 {
-  "comment": "Full-system component manifest: merged = on main, open = carrier PR still unmerged. Edit this file, then run pmis/tools/quality/architecture/generate-diagrams.mjs. CI checks tags against GitHub on every push to main.",
+  "comment": "Full-system component manifest, refreshed 2026-12-21 from live GitHub state. merged = on main; open = executed/pushed in an unmerged carrier (checking, merging and operational acceptance are separate). The 54-item security and architecture-audit scope is 54 executed/pushed + 0 remaining; ARCH46-11 rename #3497 coding is pushed and merges absolutely last (rebuild over the final main if main moves first). Edit this file, then run pmis/tools/quality/architecture/generate-diagrams.mjs. CI regenerates tags automatically on every push to main and uploads the regenerated files as an artifact; the committed manifest is refreshed from that regeneration.",
   "layers": [
     {
       "name": "Steering and intelligence",
@@ -13,7 +13,7 @@
         {
           "id": "committee-links",
           "name": "Committee decision links and report",
-          "state": "open",
+          "state": "merged",
           "pr": 3980
         },
         {
@@ -47,8 +47,8 @@
       "components": [
         {
           "id": "registers",
-          "name": "Central registers, two perspectives",
-          "state": "open",
+          "name": "Central registers in PMO, two perspectives, one source",
+          "state": "merged",
           "pr": 4068
         },
         {
@@ -68,6 +68,18 @@
           "name": "Automation path and intake channels",
           "state": "merged",
           "pr": 3916
+        },
+        {
+          "id": "event-bus",
+          "name": "Single event bus, order, dedupe, retry, dead-letter",
+          "state": "merged",
+          "pr": 4068
+        },
+        {
+          "id": "module-boundaries",
+          "name": "Declared module boundaries and dependency checks",
+          "state": "merged",
+          "pr": 4068
         }
       ]
     },
@@ -152,7 +164,7 @@
         },
         {
           "id": "identity",
-          "name": "Identity SSO and SCIM",
+          "name": "Single SSO stack: Entra, OIDC, SAML, SCIM",
           "state": "open",
           "pr": 4058
         },
@@ -170,20 +182,74 @@
         },
         {
           "id": "mobile",
-          "name": "Mobile app activation",
+          "name": "Mobile signed release via App Marketplace",
           "state": "open",
           "pr": 4066
         },
         {
           "id": "notifications",
-          "name": "Notifications central unit",
+          "name": "Notifications central unit, retention and archive policy",
           "state": "merged"
         },
         {
           "id": "settings",
-          "name": "Settings",
+          "name": "Settings gateway, one owner per setting",
           "state": "merged",
           "pr": 3977
+        },
+        {
+          "id": "secure-payment",
+          "name": "Secure payment, sealed keys, 3D Secure",
+          "state": "open",
+          "pr": 4067
+        },
+        {
+          "id": "license-fingerprint",
+          "name": "Licence bound to installation fingerprint, sealed vendor keys",
+          "state": "open",
+          "pr": 4067
+        },
+        {
+          "id": "security-headers",
+          "name": "Security headers, empty-default CORS, production guard",
+          "state": "open",
+          "pr": 1355
+        },
+        {
+          "id": "security-log",
+          "name": "Unified security and audit log, external anchor",
+          "state": "open",
+          "pr": 1355
+        },
+        {
+          "id": "password-policy",
+          "name": "Password policy enforced server-side from settings",
+          "state": "open",
+          "pr": 3902
+        },
+        {
+          "id": "session-security",
+          "name": "Session cookies, rotation, limits, device and IP binding",
+          "state": "open",
+          "pr": 3378
+        },
+        {
+          "id": "account-recovery",
+          "name": "Account recovery, lock and administrative unlock",
+          "state": "open",
+          "pr": 3682
+        },
+        {
+          "id": "permissions-precedence",
+          "name": "Declared permission precedence, tested",
+          "state": "open",
+          "pr": 3455
+        },
+        {
+          "id": "circuit-breaker",
+          "name": "Circuit breaker and automatic dead-letter handling",
+          "state": "open",
+          "pr": 3896
         }
       ]
     },
@@ -192,17 +258,17 @@
       "components": [
         {
           "id": "web-api-worker",
-          "name": "Web, API, Worker, OpenAPI contract",
+          "name": "Web, API, published Worker and backup, OpenAPI",
           "state": "merged"
         },
         {
           "id": "engines",
-          "name": "Unified engines and Excel engine",
+          "name": "Unified engines, module boundaries, signed Excel engine",
           "state": "merged"
         },
         {
           "id": "database",
-          "name": "PostgreSQL, RLS, migrations",
+          "name": "PostgreSQL, identity RLS, generated SQL/Prisma mirror",
           "state": "merged"
         },
         {
@@ -212,8 +278,8 @@
         },
         {
           "id": "c4-inventory",
-          "name": "C4 inventory refresh carrier",
-          "state": "open",
+          "name": "C4 inventory and architecture diagrams",
+          "state": "merged",
           "pr": 4060
         },
         {
@@ -221,6 +287,54 @@
           "name": "Top-level sham/ directory move (merges last)",
           "state": "open",
           "pr": 3497
+        },
+        {
+          "id": "performance-budget",
+          "name": "Performance budget, no fixed system limit, settings-raisable caps",
+          "state": "open",
+          "pr": 1488
+        },
+        {
+          "id": "external-monitoring",
+          "name": "External monitoring heartbeat from settings",
+          "state": "open",
+          "pr": 2734
+        },
+        {
+          "id": "identity-rls",
+          "name": "Identity RLS without permissive read policies",
+          "state": "open",
+          "pr": 2948
+        },
+        {
+          "id": "offline-install",
+          "name": "Offline install package, explicit-failure rollback",
+          "state": "open",
+          "pr": 4030
+        },
+        {
+          "id": "backup-restore",
+          "name": "Backup on by default, restore drill, time consistency",
+          "state": "open",
+          "pr": 841
+        },
+        {
+          "id": "merge-gates",
+          "name": "Exact-head merge gates, generated hot files, migration reservation",
+          "state": "merged",
+          "pr": 3980
+        },
+        {
+          "id": "code-quality-gates",
+          "name": "Behaviour tests, coverage, dead-code and giant-file gates",
+          "state": "open",
+          "pr": 3744
+        },
+        {
+          "id": "dependencies",
+          "name": "Unified packages, lockfiles and Dependabot coverage",
+          "state": "open",
+          "pr": 849
         }
       ]
     }

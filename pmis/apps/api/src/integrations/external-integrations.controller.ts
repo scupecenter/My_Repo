@@ -219,6 +219,129 @@ export class TeamsSettingsController {
   }
 }
 
+/** Channel chat (migration 9986): channel messages out, channel events in (public, Slack-signed). */
+@Controller('integrations/slack')
+export class SlackEventsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post('events')
+  @HttpCode(200)
+  events(@Req() req: RawRequest,
+    @Headers('x-slack-signature') signature: string | undefined,
+    @Headers('x-slack-request-timestamp') timestamp: string | undefined) {
+    return this.svc.slackEvents(req.rawBody, signature, timestamp,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+}
+
+/** Channel chat settings (System Admin): post a notification now, read the message log. */
+@Controller('settings/integrations/external/slack')
+export class SlackSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('notify')
+  @HttpCode(200)
+  notify(@Body() body: unknown) {
+    return this.svc.slackNotify(body);
+  }
+
+  @Get('messages')
+  @Header('Cache-Control', 'no-store')
+  messages() {
+    return this.svc.slackMessages();
+  }
+
+  @Post('test-connection')
+  @HttpCode(200)
+  testConnection(@Body() body: unknown) {
+    return this.svc.slackTestConnection(body);
+  }
+}
+
+
+/** Zoom (migration 9987): webhook + OAuth callback (public, signature/state verified). */
+@Controller('integrations/zoom')
+export class ZoomWebhookController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post('webhook')
+  @HttpCode(200)
+  webhook(@Req() req: RawRequest, @Headers('x-zm-signature') signature: string | undefined,
+    @Headers('x-zm-request-timestamp') timestamp: string | undefined) {
+    return this.svc.zoomWebhook(signature, timestamp, req.rawBody,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+
+  @Public()
+  @Get('oauth/callback')
+  oauthCallback(@Req() req: Request, @Query('code') code: string | undefined,
+    @Query('state') state: string | undefined, @Query('redirect_uri') redirectUri: string | undefined) {
+    return this.svc.zoomOauthCallback({ code, state, redirect_uri: redirectUri }, req.ip ?? null);
+  }
+}
+
+/** Zoom settings (System Admin): test, OAuth connect, meetings, invites, recordings, queue. */
+@Controller('settings/integrations/external/zoom')
+export class ZoomSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('test')
+  @HttpCode(200)
+  test(@Body() body: unknown) {
+    return this.svc.zoomTestConnection(body);
+  }
+
+  @Post('oauth/start')
+  @HttpCode(200)
+  oauthStart(@Body() body: unknown) {
+    return this.svc.zoomOauthStart(body);
+  }
+
+  @Get('meetings')
+  @Header('Cache-Control', 'no-store')
+  meetings() {
+    return this.svc.zoomMeetings();
+  }
+
+  @Post('meetings')
+  @HttpCode(200)
+  createMeeting(@Body() body: unknown) {
+    return this.svc.zoomCreateMeeting(body);
+  }
+
+  @Post('meetings/:id/invites')
+  @HttpCode(200)
+  invites(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.zoomAddInvites(id, body);
+  }
+
+  @Post('meetings/:id/cancel')
+  @HttpCode(200)
+  cancel(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.zoomCancelMeeting(id, body);
+  }
+
+  @Post('meetings/:id/sync-artifacts')
+  @HttpCode(200)
+  syncArtifacts(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.zoomSyncArtifacts(id, body);
+  }
+
+  @Post('meetings/:id/sync-attendance')
+  @HttpCode(200)
+  syncAttendance(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.zoomSyncAttendance(id, body);
+  }
+
+  @Post('queue/process')
+  @HttpCode(200)
+  processQueue(@Body() body: unknown) {
+    return this.svc.zoomProcessQueue(body);
+  }
+}
+
 /** Release management and the release hub (FT-43). */
 @Controller('releases')
 export class ReleasesController {
