@@ -12,7 +12,7 @@ import { applyMobilePerfProfile } from './lib/mobilePerf';
 import './styles/index.css';
 import './styles/motion.css';
 
-applyLocale(currentLocale(), false); // core only: the full catalogue is scheduled after first paint
+void applyLocale(currentLocale(), false); // core only: the full catalogue is scheduled after first paint
 applyTheme(currentTheme());
 applyBrand(savedBrand());
 applyMotion(currentMotion());
