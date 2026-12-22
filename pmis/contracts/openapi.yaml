@@ -4,6 +4,7 @@ info:
   version: 0.15.99994
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
     - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
     - SSO identity completion (2026-12-21, migration 9633, mirror `db/sql/9633_sso_identity_completion.sql`, carrier #4058): SSO identity completion, the seven unique items of the competing carriers #853/#3600 transferred into the one SSO stack. Multiple SAML IdPs (`saml_idps`, `GET /settings/integrations/saml`, `PUT /settings/integrations/saml/sp`, `PUT`/`DELETE /settings/integrations/saml/idps/{id}`, public `GET /auth/saml/providers` and `GET /auth/saml/login/{id}`, ACS picks the IdP by issuer), Enforce SSO (global and per-IdP; local password sign-in answers the same 401), admin-consent identity linking (`PUT`/`GET /settings/sso/users/{user_id}/link`, one-time allowance, soft-deleted accounts never link), the Identity page aggregate (`GET /settings/sso/identity`: Microsoft 365 preset, OIDC, SAML SP + IdPs, SCIM status), the Microsoft 365 preset door (`GET`/`PUT /settings/m365-sso`, merged into the SSO settings, guarded key), the integration doors gate (esign/sync) and the email_in_drafts RLS policy. SSO settings gain `enforce_sso`, `link_consent_required` (default on) and `scim_enabled`; the public read gains `saml_providers` and `enforce_sso`; OIDC login accepts `login_hint`. Additive, every carrier still off by default.
     - SSO identity gaps (2026-12-21, migration 9634, mirror `db/sql/9634_sso_identity_gaps.sql`, carrier #4058): the ten gaps left by the deleted competing slices, over the 9633 schema. Full Identity editing (Microsoft 365 preset and every IdP field incl. Arabic label, sign-in order, first/last-name attributes, certificate fingerprint and expiry), a test connection per SAML IdP (`POST /settings/integrations/saml/idps/{id}/test-connection`, disabled providers included), single logout per IdP in both directions, the ACS bound to the IdP that started sign-in (unknown, disabled or mismatched issuers refused), no misleading default SAML button in a multi-IdP install, clear allowed-domain/JIT semantics, admin notifications and guards, the admin-consent screen, and consent refused for an already-linked account. Additive, every carrier still off by default.
@@ -82033,13 +82034,15 @@ components:
         aliases: { type: integer }
     ClientBranding:
       type: object
-      required: [enabled, client_name, short_name, primary_color, accent_color, show_on_login, show_in_app, show_in_reports, show_in_emails, footer_text, support_email, website, logo, updated_at, updated_by, version]
+      required: [enabled, client_name, short_name, primary_color, accent_color, font_family, default_theme, show_on_login, show_in_app, show_in_reports, show_in_emails, footer_text, support_email, website, logo, updated_at, updated_by, version]
       properties:
         enabled: {type: boolean}
         client_name: {type: string, maxLength: 60}
         short_name: {type: string, maxLength: 24}
         primary_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
         accent_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
+        font_family: {type: string, enum: [default, arabic_first, system, serif], description: '0.15.12612. The client font (curated stacks shipped with the product; no external font is fetched). Optional on input, defaulting to default.'}
+        default_theme: {type: string, enum: [user, light, dark, system], description: '0.15.12612. The client default theme for a person with no choice of their own; an explicit personal choice wins. Optional on input, defaulting to user.'}
         show_on_login: {type: boolean}
         show_in_app: {type: boolean}
         show_in_reports: {type: boolean}
@@ -82061,6 +82064,8 @@ components:
         short_name: {type: string, maxLength: 24}
         primary_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
         accent_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
+        font_family: {type: string, enum: [default, arabic_first, system, serif], description: '0.15.12612. The client font (curated stacks shipped with the product; no external font is fetched). Optional on input, defaulting to default.'}
+        default_theme: {type: string, enum: [user, light, dark, system], description: '0.15.12612. The client default theme for a person with no choice of their own; an explicit personal choice wins. Optional on input, defaulting to user.'}
         show_on_login: {type: boolean}
         show_in_app: {type: boolean}
         show_in_reports: {type: boolean}
@@ -82406,6 +82411,8 @@ components:
         short_name: {type: string}
         primary_color: {type: string}
         accent_color: {type: string}
+        font_family: {type: string, enum: [default, arabic_first, system, serif]}
+        default_theme: {type: string, enum: [user, light, dark, system]}
         show_on_login: {type: boolean}
         show_in_app: {type: boolean}
         show_in_reports: {type: boolean}
