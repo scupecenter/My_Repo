@@ -29535,7 +29535,7 @@ paths:
       summary: External independent monitoring settings (ARCH46-21, 12621; sealed URLs never returned)
       description: External independent monitoring settings (ARCH46-21, 12621; sealed URLs never returned)
       responses:
-        '200': {description: The settings with has_heartbeat_url/has_alert_url flags, state and recent deliveries., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: 'The settings with has_heartbeat_url/has_alert_url flags, state and recent deliveries.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
     put:
       tags: [settings]

@@ -115264,7 +115264,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The settings with has_heartbeat_url/has_alert_url flags */
+            /** @description The settings with has_heartbeat_url/has_alert_url flags, state and recent deliveries. */
             200: {
                 headers: {
                     [name: string]: unknown;
