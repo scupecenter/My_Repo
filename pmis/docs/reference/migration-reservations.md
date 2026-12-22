@@ -70,6 +70,7 @@ migrations are documented exceptions below, not renames.
 | 9612 | pmo_demand_intake_scoring | #3863 |
 | 9613 | pmo07_finance | #3872 |
 | 9614 | pmo_integration_wiring | #3875 |
+| 9616 | erp_template_packs | #3790 |
 | 9619 | external_integrations_teams | main |
 | 9620 | task_due_reminder | #3885 (keeper) |
 | 9623 | notification_matrix_all_channels | #3889 |
@@ -79,6 +80,7 @@ migrations are documented exceptions below, not renames.
 | 9628 | benefits_realization | #3864 (keeper) |
 | 9629 | pmo_type_settings | #3865 |
 | 9630 | pmo_export_settings | #3866 (keeper) |
+| 9631 | erp_scheduled_sync | #3896 (renumbered from 9626, outbound_test_whatsapp_template keeper) |
 | 9635 | google_maps_settings | #3900 |
 | 9636 | pmo_contract_lifecycle | #3867 |
 | 9639 | settings_registry | #3907 |
@@ -188,6 +190,7 @@ migrations are documented exceptions below, not renames.
 | 9898 | notification_matrix_registry_guard | #3889 |
 | 9899 | pmo_allocation_registry_guard | #3868 |
 | 9900 | pmo_stage_gates_registry_guard | #3871 |
+| 9901 | inbound_retry_policy | #3896 |
 | 9940 | data_quality_registry_guard | main |
 | 9941 | ai_config_union | main |
 | 9942 | data_quality_trends_registry | main |
@@ -431,3 +434,6 @@ historical exceptions so the gate can run on any tree.
 | 12416 | site_hub_project_pin | #1156 (Site Hub storage door: the Site Hub definition pinned into a PLC project copy at approval is stored server-side from the live ui.features site_hub names with its version and fingerprint in plc_project_site_hub_pins; rows fill site_hub_pin in the project perspective, publishing a newer definition never rewrites a pinned project; 12414 is slice 1, 12415 is slice 3, 12424 is #4067) |
 | 9994 | site_hub_automation_late_binding | #1156 (Site Hub slice 3, decision 450, item 9662: late binding for 12415, renumbered from 9995 on the union with main 2d88e29cdd28 because 9995 is deviation_alerts in #3990 on main; which replays in lexicographic order before 9643 projects, 9799 rollout_plans and register_records exist and before 4297 defines automation_settings_changed_trg; installs the guarded generation/line/identity/source-event triggers, the definer grant and the narrowed settings trigger function once the tables exist; guarded and idempotent, no new table, role or default) |
 | 4298 | automation_event_bus_order | #4068 (architecture audit item 17: ordered event bus over the 4297 outbox — seq + subject_key head-of-line drain, dead-letter visibility/replay, seeded-OFF hourly automation_event_bus tick; sorts after 4297, number free on main and in this registry 2026-12-21) |
+| 12316 | erp_item_mirror | #3336 (ERP item-master mirror, off by default; admin enters base URL and secret in Settings > External integrations and enables it; renumbered from 12312, which stays trust_core in #1536) |
+| 12318 | integration_value_maps_read | #3784 (ERP linkage Mapping reads; row added with 9902 in the same carrier) |
+| 9902 | integration_outbox_reliability | #3784 (plan 14 / decision 430: dedupe_key, attempts, last_error, dead-letter and audited requeue for the 9572 outbox; sorts after 9572-9581/9780 and before the 9998 definer-door patch; renumbered from 9995 (deviation_alerts in #3990 on main) via 9986 (external_integrations_slack keeper) to 9902 on the union with main d10611b8f3) |

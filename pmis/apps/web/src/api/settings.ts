@@ -1020,6 +1020,29 @@ export const useTeamsMeetingAction = (meetingId: string) => {
     onSettled: () => { void refresh(qc, 'teams-meeting-link'); void refresh(qc, 'meeting'); void refresh(qc, 'meetings'); },
   });
 };
+/** ERP item mirror (migration 12316): status with the applied direction/conflict/push, connection test, manual run. */
+type ErpFieldMapping = { items_path: string | null; item_code: string | null; name: string | null; unit: string | null; quantity_on_hand: string | null; erp_updated_at: string | null };
+type ErpSyncStatus = { provider: string; provider_pack: string; company_field: string; enabled: boolean; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; read_limit_param: string; auth_type: string; auth_header: string; field_mapping: ErpFieldMapping; connected: boolean; mirror: { count: number; last_synced_at: string | null } };
+type ErpSyncTest = { ok: boolean; provider: string; provider_pack: string; company_field: string; company_mismatch: boolean; preview: { previewed: number; duplicates: number; conflicts: number; items: { item_code: string; status: string }[] } | null; items: number; sample: { item_code: string; name: string; unit: string | null; quantity_on_hand: number | null; erp_updated_at: string } | null; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; auth_type: string; field_mapping: ErpFieldMapping | null };
+type ErpSyncRun = { provider: string; direction: string; fetched: number; stored: number; skipped: number; conflicts: number; pushed: number; push_status: string };
+export const useErpSyncStatus = () => useQuery({ queryKey: ['erp-sync-status'], retry: false, queryFn: () => api.get<ErpSyncStatus>('/integrations/erp/status') });
+export const useErpSyncTest = () => useMutation<ErpSyncTest, ApiError, void>({
+  mutationFn: () => api.post('/integrations/erp/test', { body: {} }),
+});
+export const useErpSyncRun = () => {
+  const qc = useQueryClient();
+  return useMutation<ErpSyncRun, ApiError, { reason: string; confirm: true }>({
+    mutationFn: (body) => api.post('/integrations/erp/run', { body }),
+    onSettled: () => refresh(qc, 'erp-sync-status'),
+  });
+};
+export const useDeleteErpConnection = () => {
+  const qc = useQueryClient();
+  return useMutation<{ kind: string; deleted: boolean }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.del('/integrations/erp/connection', { body }),
+    onSettled: () => { refresh(qc, 'erp-sync-status'); refresh(qc, 'external-integrations'); },
+  });
+};
 
 /** Team chat (migration 9619): message log + post a notification now. */
 export const useGoogleMeetTest = () => {
@@ -1116,6 +1139,15 @@ export const useSetBiFeedSetting = () => {
   const qc = useQueryClient();
   return useMutation<BiFeedSettingView, ApiError, { version: number; enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/bi-feed', { version, body }), onSettled: () => { void refresh(qc, 'bi-feed-setting'); void refresh(qc, 'bi-datasets'); },
+  });
+};
+/** ERP-SET-Odata-001 (migration 9789): the per-dataset OData allowlist of the feed (empty = every dataset off). System Admin only, a reason and a fresh step-up to change. */
+export interface BiOdataSettingView { datasets: string[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+export const useBiOdataSetting = () => useQuery({ queryKey: ['bi-odata-setting'], retry: false, queryFn: () => api.get<BiOdataSettingView>('/settings/bi-odata') });
+export const useSetBiOdataSetting = () => {
+  const qc = useQueryClient();
+  return useMutation<BiOdataSettingView, ApiError, { version: number; datasets: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/bi-odata', { version, body }), onSettled: () => { void refresh(qc, 'bi-odata-setting'); },
   });
 };
 /** The datasets the feed exposes. The database gate refuses anyone but a named owner while the feed is on, so the page treats an error as information. */

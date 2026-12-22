@@ -9,8 +9,9 @@ import { problems } from "../common/problem";
 import { parse, uuidSchema } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
+import { gated } from "../jobs/job-gate";
 import { applyContext, jobContext } from "../common/context";
-import { inboundArchiveSchema, inboundDecideSchema, inboundFileAttachSchema, inboundFileDiscardSchema, inboundKeySchema, inboundModeSchema, inboundPreviewSchema, inboundPullSchema, inboundRetrySchema, inboundRevokeSchema, inboundSourceSchema } from "./inbound.schema";
+import { inboundArchiveSchema, inboundDecideSchema, inboundFileAttachSchema, inboundFileDiscardSchema, inboundKeySchema, inboundModeSchema, inboundPreviewSchema, inboundPullSchema, inboundRetryPolicySchema, inboundRetrySchema, inboundRevokeSchema, inboundSourceSchema } from "./inbound.schema";
 import { sniff } from "../documents/sniff";
 import { DocumentsService } from "../documents/documents.service";
 import { bodySha256, nonceOk, signInbound, timestampFresh, verifyInbound } from "./inbound.signing";
@@ -88,7 +89,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.retryDue(), RETRY_EVERY_MS);
+    this.timer = setInterval(() => void gated(this.db, "inbound_retry", () => this.retryDue()), RETRY_EVERY_MS);
     this.timer.unref();
     this.pullTimer = setInterval(() => void this.pullDue(), PULL_EVERY_MS);
     this.pullTimer.unref();
@@ -174,6 +175,19 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     const rid = parse(uuidSchema, id);
     const b = parse(inboundRetrySchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT admin_inbound_retry(${rid}::uuid, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** PUT /settings/integrations/inbound/sources/:id/retry-policy (migration 9901, A9): the complete retry/backoff/jitter/dead-letter/alert policy, off by default. */
+  async saveRetryPolicy(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const sid = parse(uuidSchema, id);
+    const b = parse(inboundRetryPolicySchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`
+      SELECT admin_save_inbound_retry(${sid}::uuid, ${b.retry_policy_enabled}::boolean, ${b.retry_max_attempts}::int,
+        ${b.retry_backoff_base_seconds}::int, ${b.retry_backoff_multiplier}::numeric, ${b.retry_backoff_max_seconds}::int,
+        ${b.retry_jitter_percent}::int, ${b.retry_dead_letter_enabled}::boolean, ${b.retry_alert_enabled}::boolean,
+        ${b.retry_alert_on}::text, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
 

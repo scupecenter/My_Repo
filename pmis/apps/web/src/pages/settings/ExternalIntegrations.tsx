@@ -1,6 +1,8 @@
 import { PlugZap } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, type ExtIntegrationSetting } from '@/api/settings';
+import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
 import { useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -49,7 +51,21 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
     { key: 'company_code', label: 'extint.company_code', type: 'text' },
+    { key: 'erp_provider', label: 'extint.erp_provider', type: 'select', options: [{ value: 'sap', label: 'SAP' }, { value: 'oracle', label: 'Oracle' }, { value: 'dynamics', label: 'Dynamics' }, { value: 'odoo', label: 'Odoo' }, { value: 'generic', label: 'extint.provider_generic' }] },
     ...SYNC_FIELDS,
+    { key: 'max_items_per_run', label: 'extint.max_items_per_run', type: 'number' },
+    { key: 'read_path', label: 'extint.read_path', type: 'text' },
+    { key: 'read_method', label: 'extint.read_method', type: 'select', options: [{ value: 'GET', label: 'extint.method_get' }, { value: 'POST', label: 'extint.method_post' }] },
+    { key: 'read_limit_param', label: 'extint.read_limit_param', type: 'text' },
+    { key: 'auth_type', label: 'extint.auth_type', type: 'select', options: [{ value: 'bearer', label: 'extint.auth_bearer' }, { value: 'api_key', label: 'extint.auth_api_key' }, { value: 'basic', label: 'extint.auth_basic' }, { value: 'none', label: 'extint.auth_none' }] },
+    { key: 'auth_header', label: 'extint.auth_header', type: 'text' },
+    { key: 'auth_prefix', label: 'extint.auth_prefix', type: 'text' },
+    { key: 'items_path', label: 'extint.items_path', type: 'text' },
+    { key: 'field_item_code', label: 'extint.field_item_code', type: 'text' },
+    { key: 'field_name', label: 'extint.field_name', type: 'text' },
+    { key: 'field_unit', label: 'extint.field_unit', type: 'text' },
+    { key: 'field_quantity_on_hand', label: 'extint.field_quantity_on_hand', type: 'text' },
+    { key: 'field_erp_updated_at', label: 'extint.field_erp_updated_at', type: 'text' },
   ],
   jira: [
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
@@ -98,6 +114,7 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'allow_transcription', label: 'extint.allow_transcription', type: 'bool' },
     { key: 'lobby_bypass', label: 'extint.lobby_bypass', type: 'select', options: ['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited'].map((v) => ({ value: v, label: `extint.lobby_${v}` })) },
   ],
+  // __MORE_KIND_FIELDS__
   slack: [
     { key: 'channel', label: 'extint.channel', type: 'text' },
     { key: 'workspace_name', label: 'extint.workspace_name', type: 'text' },
@@ -178,6 +195,9 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             )}
             {f.type === 'number' && (
               <input className="input w-full" type="number" min={5} max={1440} data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'number' ? (config[f.key] as number) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? '' : Number(e.target.value))} />
+            )}
+            {f.type === 'number' && (
+              <input className="input w-full" type="number" value={typeof config[f.key] === 'number' ? (config[f.key] as number) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? undefined : Number(e.target.value))} />
             )}
             {f.type === 'select' && (
               <select className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)}>
@@ -505,11 +525,67 @@ function GoogleMeetActivity() {
   );
 }
 
+function ErpActivity() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const status = useErpSyncStatus();
+  const test = useErpSyncTest();
+  const run = useErpSyncRun();
+  const deleteConnection = useDeleteErpConnection();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const s = status.data;
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-erp">
+      <h3 className="font-semibold">{t('extint.kind_erp')}</h3>
+      {s && (
+        <p className="mt-1 text-sm text-mute">
+          {s.provider} · {s.provider_pack} · {s.company_field} · {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button className="btn" data-testid="erp-test" disabled={test.isPending} onClick={() => test.mutate(undefined, {
+          onSuccess: (r) => toast(r.ok ? t('extint.erp_test_ok', { count: r.items }) : t('extint.erp_test_fail')),
+          onError: () => toast(t('extint.erp_test_fail')),
+        })}>{t('extint.erp_test')}</button>
+        <button className="btn btn-primary" data-testid="erp-run" disabled={run.isPending || !status.data?.enabled} onClick={() => setReasonOpen(true)}>{t('extint.erp_run')}</button>
+        <button className="btn" data-testid="erp-delete-connection" disabled={deleteConnection.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.erp_delete_connection')}</button>
+      </div>
+      {test.data && (
+        <p className="mt-2 text-sm" role="status" data-testid="erp-preview-result">
+          {test.data.provider} · {test.data.provider_pack} · {test.data.company_field} · {test.data.company_mismatch ? t('extint.erp_test_fail') : t('ui.preview')}: {test.data.preview?.previewed ?? 0} · {t('registers.duplicate')}: {test.data.preview?.duplicates ?? 0} · {t('tmap.review_status_conflict')}: {test.data.preview?.conflicts ?? 0}
+        </p>
+      )}
+      {test.data?.sample && (
+        <p className="mt-2 text-sm" role="status" data-testid="erp-test-sample">
+          {t('extint.erp_test_sample', { code: test.data.sample.item_code, name: test.data.sample.name, quantity: test.data.sample.quantity_on_hand ?? '—', unit: test.data.sample.unit ?? '' })}
+        </p>
+      )}
+      {run.data && (
+        <p className="mt-2 text-sm" role="status">
+          {t('extint.erp_run_done', { fetched: run.data.fetched, stored: run.data.stored, skipped: run.data.skipped, conflicts: run.data.conflicts, pushed: run.data.pushed })}
+        </p>
+      )}
+      {(test.isError || run.isError) && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error ?? run.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.erp_run')} testid="extint-erp-run" onSubmit={async (reason) => {
+        await run.mutateAsync({ reason, confirm: true });
+        setReasonOpen(false);
+      }} />
+      <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.erp_delete_connection')} testid="extint-erp-delete" onSubmit={async (reason) => {
+        await deleteConnection.mutateAsync({ reason });
+        toast(t('extint.erp_connection_deleted'));
+        setDeleteOpen(false);
+      }} />
+    </div>
+  );
+}
+
 function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
   if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
   if (kind === 'google_meet') return <GoogleMeetActivity />;
+  if (kind === 'erp') return <ErpActivity />;
   // __MORE_ACTIVITIES__
   return null;
 }

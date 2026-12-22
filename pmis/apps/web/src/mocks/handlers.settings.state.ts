@@ -1109,6 +1109,9 @@ const MASK_SEED: MaskedField[] = [
 export const MASK = (): MaskCfg => { const c = C() as ReturnType<typeof C> & { maskedFields?: MaskCfg }; return (c.maskedFields ??= { fields: MASK_SEED.map((f) => ({ ...f })), version: 1, updated_at: null, updated_by: null }); };
 export const maskView = () => ({ ...MASK(), can_edit: isAdmin() });
 
+interface BiOdataCfg { datasets: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
+export const BIO = (): BiOdataCfg => { const c = C() as ReturnType<typeof C> & { biOdata?: BiOdataCfg }; return (c.biOdata ??= { datasets: [], version: 1, updated_at: null, updated_by: null }); };
+export const biOdataView = () => ({ ...BIO(), can_edit: isAdmin() });
 export const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = STAFF.find((x) => uid(x.employee_id) === id); return s ? staffRef(s) : { id, display_name: id, employee_id: null }; }), can_edit: isAdmin() });
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()

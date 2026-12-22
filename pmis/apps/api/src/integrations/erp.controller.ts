@@ -48,6 +48,9 @@ export class ErpAdminController {
   @Post("identities/:id/revoke")
   revokeIdentity(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.revokeIdentity(id, body); }
 
+  @Get("links/:id/value-maps")
+  valueMaps(@Auth() _auth: AuthContext, @Param("id") id: string) { void _auth; return this.svc.valueMapsGet(id); }
+
   @Put("links/:id/value-maps")
   saveValueMaps(@Auth() _auth: AuthContext, @Param("id") id: string, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown) {
     void _auth; return this.svc.saveValueMaps(id, ifMatch, body);
@@ -82,7 +85,9 @@ export class ErpAdminController {
   archiveTemplate(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.archiveEdiTemplate(id, body); }
 
   @Put("inbound-sources/:id/link")
-  saveInboundLink(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.saveInboundLink(id, body); }
+  saveInboundLink(@Auth() _auth: AuthContext, @Param("id") id: string, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown) {
+    void _auth; return this.svc.saveInboundLink(id, ifMatch, body);
+  }
 }
 
 /** Integration operations (contract tag `integration`): the main-menu screens - Runs, Journal, Dead letter, Conflicts,
@@ -119,6 +124,9 @@ export class ErpOpsController {
 
   @Post("deliveries/:id/discard")
   discard(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.discard(id, body); }
+
+  @Post("outbox/:id/requeue")
+  requeueOutbox(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.requeueOutbox(id, body); }
 
   @Post("links/:id/pause")
   pauseLink(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.pauseLink(id, body); }

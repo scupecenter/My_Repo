@@ -117,7 +117,7 @@
       },
       "tags" : "Element,Software System,External"
     }, {
-      "description" : "integrations/erp.* ",
+      "description" : "integrations/erp.* + erp-sync/* (item-master mirror, off by default)",
       "documentation" : { },
       "id" : "8",
       "name" : "ERP",

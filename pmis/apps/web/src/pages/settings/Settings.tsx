@@ -134,6 +134,12 @@ import { NewDeviceCode } from './NewDeviceCode';
 import { SigninBlockSettings } from './SigninBlock';
 import { ApiTokens } from './ApiTokens';
 import { ExternalIntegrations } from './ExternalIntegrations';
+import { IntegrationGlobalSettings } from './integration/GlobalSettings';
+import { IntegrationLinkPolicies } from './integration/LinkPolicies';
+import { IntegrationTemplates } from './integration/Templates';
+import { IntegrationIdentities } from './integration/Identities';
+import { IntegrationOwnership } from './integration/Ownership';
+import { IntegrationMapping } from './integration/Mapping';
 import { Passkeys } from './Passkeys';
 import { DisplaySettings } from './DisplaySettings';
 import { PmSchedulesSettings } from './PmSchedulesSettings';
@@ -445,6 +451,15 @@ export function SettingsRoutes() {
       <Route element={<Layout />}>
         <Route index element={<SettingsHome />} />
         <Route path="all" element={<SettingsIndex />} />
+        <Route path="integration" element={<TabFrame tab="integration" />}>
+          <Route index element={<Navigate to="global" replace />} />
+          <Route path="global" element={<IntegrationGlobalSettings />} />
+          <Route path="links" element={<IntegrationLinkPolicies />} />
+          <Route path="templates" element={<IntegrationTemplates />} />
+          <Route path="identities" element={<IntegrationIdentities />} />
+          <Route path="ownership" element={<IntegrationOwnership />} />
+          <Route path="mapping" element={<IntegrationMapping />} />
+        </Route>
         <Route path="group/:g" element={<SettingsGroupPage />} />
         <Route path="ai" element={<TabFrame tab="ai" />}>
           <Route index element={<Navigate to="config" replace />} />
