@@ -60,3 +60,26 @@ DO $$ BEGIN
       public.ai_call_cost_set(uuid, numeric) TO pmis_app;
   END IF;
 END $$;
+
+-- One daily allowance across the three Ask doors: a Connect question is counted
+-- at its own door, and the engine's answer row for that same question carries
+-- cap_counted=false, so the counter below spends the allowance once per
+-- question, never twice for one question answered through the bridge.
+CREATE OR REPLACE FUNCTION public.ask_questions_today() RETURNS integer
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- grant-gate: the signed-in actor reads only their own ask_query count of today.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT count(*)::integer FROM public.system_log
+          WHERE user_id = public.app_actor() AND message = 'ask_query'
+            AND coalesce(context ->> 'cap_counted', 'true') <> 'false'
+            AND at >= date_trunc('day', now()));
+END $$;
+ALTER FUNCTION public.ask_questions_today() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.ask_questions_today() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ask_questions_today() TO pmis_definer;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.ask_questions_today() TO pmis_app;
+  END IF;
+END $$;

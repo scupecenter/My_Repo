@@ -46,7 +46,7 @@ describe('AI governance (9937, on by default ARCH46-32)', () => {
     expect(knowledgeRefusal(g, ['site'])).toBeNull();
     expect(knowledgeRefusal(g, ['company'])).toContain('allowlist');
     expect(evalGate(g, [{ pass: true }, { pass: false }])).toMatchObject({ total: 2, passed: 1, pass_rate: 0.5, gate: 'pass' });
-    expect(evalGate(normalizeGovernance(undefined), [])).toMatchObject({ gate: 'disabled' });
+    expect(evalGate(normalizeGovernance(undefined), [])).toMatchObject({ gate: 'fail' }); // evaluation on by default: no cases, no pass
     const a = usageAnalytics(normalizeGovernance({ analytics: { enabled: true, group_by: 'model' } }), [
       { model: 'm1', status: 'ok', request_bytes: 10, response_bytes: 5 },
       { model: 'm1', status: 'error', request_bytes: 3, response_bytes: 0 },
@@ -144,7 +144,7 @@ describe('AI capability + automation policy (AI-04..AI-13, on by default ARCH46-
     const off = normalizeGovernance({ capabilities: { enabled: false, enforced: false }, automation: { enabled: false } });
     expect(capabilityRefusal(off, 'draft_text')).toBeNull();
     expect(capabilityRefusal(normalizeGovernance(undefined), 'draft_text')).toBeNull(); // enforced, switch on, human approval
-    const caps = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } } });
+    const caps = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, qc: { enabled: false, approval: 'human', allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } } });
     expect(capabilityRefusal(caps, 'draft_text')).toBeNull();
     expect(capabilityRefusal(caps, 'data_quality')).toContain('capability qc is off');
     expect(automationDecision(off, 'delete').decision).toBe('deny');

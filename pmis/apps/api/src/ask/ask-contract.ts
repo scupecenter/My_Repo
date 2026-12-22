@@ -83,7 +83,12 @@ export function askAuditContext(
   extra: Record<string, unknown> = {},
 ): Record<string, unknown> {
   if (caps.audit_all) return { door, engine, ...extra };
-  return extra.project_id ? { door, engine, project_id: extra.project_id } : { door, engine };
+  // cap_counted=false is counting metadata, not question content: it rides
+  // even with audit_all off, or the bridge answer row would double-count.
+  const kept: Record<string, unknown> = { door, engine };
+  if (extra.project_id) kept.project_id = extra.project_id;
+  if (extra.cap_counted === false) kept.cap_counted = false;
+  return kept;
 }
 
 /**
