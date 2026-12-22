@@ -13,12 +13,18 @@ describe('demo_seed', () => {
   it('builds the plan, links an issue to a risk, adds nothing on a second run, and rolls back clean', async () => {
     const before = (await db.query(`SELECT count(*)::int AS n FROM sites WHERE site_code LIKE 'DEMO-%'`)).rows[0].n;
     expect(before).toBe(0);
+    // demo_seed skips a user whose natural key already exists (shared test DB):
+    // only the missing demo users are newly added.
+    const existingUsers = (await db.query(
+      `SELECT count(*)::int AS n FROM users WHERE employee_id IN ('1001','1002','1003','1004','1005','1006','1007','1008','1009','1010','1011','1012','1013','1014','1015','1016','1017','1018','1019','1020')
+          OR email LIKE 'demo.user%@example.test'`,
+    )).rows[0].n as number;
     await db.query('BEGIN');
     try {
       await db.query(readFileSync(join(__dirname, '../../../tools/demo-seed/demo_seed.sql'), 'utf8'));
       const first = (await db.query(`SELECT demo_seed(40) AS r`)).rows[0].r;
       expect(first.sites).toBe(40);
-      expect(first.users).toBe(20);
+      expect(first.users).toBe(20 - existingUsers);
       expect(first.risks).toBeGreaterThanOrEqual(2);
       expect(first.issues).toBeGreaterThan(0);
       const mix = await db.query(`SELECT overall_status::text AS s, count(*)::int AS n FROM sites WHERE site_code LIKE 'DEMO-%' GROUP BY 1`);

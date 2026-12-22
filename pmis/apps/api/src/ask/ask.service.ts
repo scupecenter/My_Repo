@@ -733,6 +733,7 @@ export class AskService extends DoorService {
       history?: AskTurn[];
     },
     knownFeatures?: Json,
+    opts?: { counted?: boolean },
   ): Promise<{ id: string; text: string; sources: AskSource[]; citations: { href: string; label: string }[]; engine: string; caps: { max_question_chars: number; daily_questions_per_user: number }; bundle: Json }> {
     // PMO39 membership-first on this path too (Connect bridge and anchored
     // questions land here): proven before caps, record reads or the model.
@@ -741,7 +742,9 @@ export class AskService extends DoorService {
     const f = knownFeatures ?? (await this.open());
     const question = input.question.trim();
     this.checkQuestionCap(f, question);
-    if (!knownFeatures) await this.checkDailyCap(f);
+    // counted: the caller door already spent this question's one daily allowance
+    // and wrote its one ask_query row (Connect queue); never count it twice.
+    if (!knownFeatures && !opts?.counted) await this.checkDailyCap(f);
     const caps = {
       max_question_chars: Math.min(ASK_MAX_QUESTION_CHARS, Number(f.max_question_chars ?? ASK_MAX_QUESTION_CHARS)),
       daily_questions_per_user: Number(f.daily_questions_per_user ?? 100),
@@ -749,6 +752,7 @@ export class AskService extends DoorService {
     const lang = f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en';
     const projectId = scopedProjectId;
     const audit = async (engine: string, sources: number) => {
+      if (opts?.counted) return;
       await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', engine, { question, sources, ...(projectId ? { project_id: projectId } : {}) }), auth.user.id);
     };
     const intent = resolveAsk(question);
@@ -1132,7 +1136,7 @@ export class AskService extends DoorService {
       question,
       context: { surface: 'connect', screen: 'connect/ask', ...(scopedProjectId ? { project_id: scopedProjectId } : {}) },
       history,
-    });
+    }, undefined, { counted: true });
     const rows = await this.db.tx.$queryRaw<{ present: boolean }[]>(
       Prisma.sql`SELECT to_regprocedure('public.ask_answer_write(uuid,text,jsonb)') IS NOT NULL AS present`);
     if (!rows[0]?.present) return { written: false, reason: 'connect_ask_surface_not_merged' };

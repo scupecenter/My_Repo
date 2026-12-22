@@ -10,7 +10,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { FeatureSettingsService } from '../platform/feature-settings.service';
 import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect-ask-bridge';
-import { ASK_DOORS, ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, resolveAskCaps, type AskCaps } from '../ask/ask-contract';
+import { ASK_DOORS, ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertQuestionWithinCap, resolveAskCaps, type AskCaps } from '../ask/ask-contract';
 import { assertAskProjectScope } from '../db/db-call.service';
 
 /** 8080 (design docs/spec/connect-ask.md): the Connect Ask surface consumer. Read-only, per-person and private,
@@ -104,9 +104,11 @@ export class ConnectAskService extends FeatureSettingsService {
     return this.featureState();
   }
 
-  /** The one Ask contract on this door too (TEST2-36): the same switch, question cap and daily
-   * allowance as POST /ask and POST /ai/ask, checked before queueing. While the Ask module is
-   * absent the surface keeps its fallback behaviour and this check is skipped. */
+  /** The one Ask contract on this door too (TEST2-36): the same switch and question cap as
+   * POST /ask and POST /ai/ask, checked before queueing. The daily allowance is enforced by
+   * ask_ask itself (its 422 refusal) counting the shared ask_query rows, so this door never
+   * pre-checks it into a second, different refusal. While the Ask module is absent the
+   * surface keeps its fallback behaviour and this check is skipped. */
   private async assertContract(question: string): Promise<AskCaps | null> {
     const present = await this.db.tx.$queryRaw<{ present: boolean }[]>(
       Prisma.sql`SELECT to_regprocedure('public.ask_features()') IS NOT NULL AS present`);
@@ -115,10 +117,6 @@ export class ConnectAskService extends FeatureSettingsService {
     const caps = resolveAskCaps(rows[0]?.f);
     assertAskEnabled(caps);
     assertQuestionWithinCap(caps, question);
-    if (caps.daily_questions_per_user > 0) {
-      const used = await this.db.tx.$queryRaw<{ used: number }[]>(Prisma.sql`SELECT public.ask_questions_today() AS used`);
-      assertDailyCap(caps, Number(used[0]?.used ?? 0));
-    }
     return caps;
   }
 

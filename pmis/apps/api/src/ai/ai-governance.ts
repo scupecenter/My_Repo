@@ -99,7 +99,9 @@ export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
   // ARCH46-32 default-on, coherent as a set: evaluation runs with human review (blocking on
   // fail is an admin switch once golden sets exist, so first activation is never locked),
   // the registry is consulted (blocked models refused; require_approved stays an admin choice
-  // because it needs an approved list), knowledge answers need sources, sensitive work routes
+  // because it needs an approved list), knowledge governance is on (require_sources stays an
+  // admin switch, like require_approved, so an answer with no records says so instead of being
+  // refused), sensitive work routes
   // local-only, capabilities are enforced with human approval and never auto-publish/delete/
   // approve money, and automation simulates until an admin raises its mode.
   evaluation: { enabled: true, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: true, borderline_margin: 0.1, require_human_review: true, golden_sets: [] },
@@ -108,8 +110,8 @@ export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
   analytics: { enabled: true, group_by: "feature", alert_error_rate: 0, alert_daily_cost: 0, alert_latency_p95_ms: 0, alert_min_calls: 1 },
   feedback: { enabled: true, require_reason_for_negative: true, min_rating_count: 1, allow_correction: true, feed_eval: true, retention_days: 365 },
   observability: { enabled: true, sample_rate: 1, include_prompt_hash: false },
-  knowledge: { enabled: true, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: true, require_approved_source: false, block_stale: true, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
-  routing: { enabled: true, strategy: "configured", fallback_chain: ["local", "external"], max_attempts: 2, sensitive_local_only: true, rules: [] },
+  knowledge: { enabled: true, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: false, require_approved_source: false, block_stale: true, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
+  routing: { enabled: true, strategy: "configured", fallback_chain: [], max_attempts: 2, sensitive_local_only: true, rules: [] },
   capabilities: { enabled: true, enforced: true, switches: Object.fromEntries(AI_CAPABILITIES.map((c) => [c, capOff()])) as AiCapabilityMap },
   automation: { enabled: true, mode: "simulate", max_actions_per_hour: 20, require_approval_high_impact: true, idempotency_required: true },
 };
@@ -119,8 +121,12 @@ export function normalizeGovernance(raw: unknown): AiGovernance {
   const g = (raw && typeof raw === "object" ? raw : {}) as Record<string, Record<string, unknown> | undefined>;
   const pick = <T extends object>(key: keyof AiGovernance): T => ({ ...AI_GOVERNANCE_DEFAULTS[key], ...(g[key] ?? {}) }) as T;
   const caps = pick<AiGovernance["capabilities"]>("capabilities");
+  // A stored switches object is an explicit admin choice: a capability it does not name stays
+  // closed. Only with no stored switches at all do the default-on switches apply.
+  const storedSwitches = (g.capabilities as { switches?: Record<string, unknown> } | undefined)?.switches;
   const switches = Object.fromEntries(AI_CAPABILITIES.map((c) => [c,
-    { ...capOff(), ...((caps.switches as Record<string, unknown> | undefined)?.[c] as object | undefined ?? {}) }])) as AiCapabilityMap;
+    { ...(storedSwitches ? { ...capOff(), enabled: false } : capOff()),
+      ...((storedSwitches?.[c] as object | undefined) ?? {}) }])) as AiCapabilityMap;
   return {
     evaluation: pick("evaluation"), registry: pick("registry"), versioning: pick("versioning"),
     analytics: pick("analytics"), feedback: pick("feedback"), observability: pick("observability"),
@@ -231,8 +237,11 @@ export function routingOrder(
 ): AiProviderKindName[] {
   if (!gov.routing.enabled) return legacyFallback ? [configured, configured === "local" ? "external" : "local"] : [configured];
   const first = gov.routing.strategy === "local_first" ? "local" : gov.routing.strategy === "external_first" ? "external" : configured;
+  // No explicit chain: the legacy fallback switch alone decides whether the other provider follows.
+  const chain = gov.routing.fallback_chain.length ? gov.routing.fallback_chain
+    : legacyFallback ? [first === "local" ? "external" as const : "local" as const] : [];
   const order: AiProviderKindName[] = [];
-  for (const k of [first, ...gov.routing.fallback_chain]) if (!order.includes(k)) order.push(k);
+  for (const k of [first, ...chain]) if (!order.includes(k)) order.push(k);
   return order.slice(0, Math.max(1, Math.min(2, gov.routing.max_attempts)));
 }
 
@@ -274,7 +283,9 @@ export function routingDecision(
       first = first === "local" ? "external" : "local";
     }
   }
-  const chain = rule?.fallback_chain?.length ? rule.fallback_chain : gov.routing.fallback_chain;
+  const chain = rule?.fallback_chain?.length ? rule.fallback_chain
+    : gov.routing.fallback_chain.length ? gov.routing.fallback_chain
+    : input.legacyFallback ? [first === "local" ? "external" as const : "local" as const] : [];
   let order: AiProviderKindName[] = [];
   for (const k of [first, ...chain, ...(demoted ? [demoted] : [])]) if (!order.includes(k)) order.push(k);
   if (input.sensitivity === "restricted" || (input.sensitivity === "sensitive" && gov.routing.sensitive_local_only)) {
@@ -379,7 +390,8 @@ export interface AiEvalGate {
 export function evalGate(gov: AiGovernance, results: { pass: boolean }[]): AiEvalGate {
   const total = results.length; const passed = results.filter((r) => r.pass).length;
   const pass_rate = total ? passed / total : 0;
-  const gate = !gov.evaluation.enabled ? "disabled" : pass_rate >= gov.evaluation.min_pass_rate ? "pass" : "fail";
+  // No golden cases yet: the gate is disabled, never a failing lock on first activation.
+  const gate = !gov.evaluation.enabled || total === 0 ? "disabled" : pass_rate >= gov.evaluation.min_pass_rate ? "pass" : "fail";
   return {
     total, passed, pass_rate, min_pass_rate: gov.evaluation.min_pass_rate, gate,
     borderline: gate === "fail" && pass_rate >= gov.evaluation.min_pass_rate - gov.evaluation.borderline_margin,
@@ -481,7 +493,10 @@ export function feedbackEvalCandidates(rows: { call_id: string; feature?: string
 /** Which capability family each built-in feature belongs to (AI-04..AI-13 classification). */
 const FEATURE_CAPABILITY: Record<string, AiCapability> = {
   draft_text: "writing", summarize: "writing", nl_search: "monitoring",
-  data_quality: "qc", doc_reading: "contracts", ask: "writing",
+  data_quality: "qc", doc_reading: "contracts", doc_pdf: "contracts", ask: "writing",
+  ask_memory: "writing", semantic_index: "monitoring", visual_inspection: "images",
+  report_summary: "writing", report_anomaly: "monitoring", report_variance: "finance",
+  report_nl_query: "monitoring",
 };
 
 /** Capability gate: inert until enforcement is switched on; then the feature's capability must
