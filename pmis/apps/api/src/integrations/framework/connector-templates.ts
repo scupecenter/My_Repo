@@ -1,0 +1,242 @@
+/**
+ * Connector activation templates + Smoke Test Gate (points 11-16).
+ *
+ * One template per connector the admin can activate from Settings: the
+ * deployment choices (cloud / embedded / self-hosted), the config fields and
+ * sealed secret fields the screen must collect, the provider permissions
+ * (scopes) the smoke test proves one by one, the webhook events whose
+ * subscriptions are registered and renewed automatically, and the expiry
+ * fields watched for alerts. A template carries defaults only — never a
+ * secret — so applying one is data entry, and activation stays impossible
+ * until the smoke gate passes on the exact saved configuration.
+ */
+
+export type DeploymentMode = 'cloud' | 'embedded' | 'self_hosted';
+
+export interface ConnectorTemplate {
+  key: string;
+  provider: string;
+  display_name: string;
+  auth_type: 'api_key' | 'oauth2' | 'webhook' | 'none';
+  deployment_modes: DeploymentMode[];
+  /** Config defaults merged under whatever the admin enters (never secrets). */
+  config_defaults: Record<string, unknown>;
+  /** Config fields that must be present before the smoke test can pass. */
+  required_config: string[];
+  /** Sealed secret fields (write-only in Settings, vault-encrypted at rest). */
+  secret_fields: string[];
+  /** Provider permissions proved individually by the smoke test. */
+  scopes: { name: string; purpose: string }[];
+  /** Webhook events registered/renewed automatically when supported. */
+  webhook_events: string[];
+  /** Config keys holding an expiry date watched for advance alerts. */
+  expiry_fields: string[];
+  /** Smoke checks that must all pass before activation is allowed. */
+  smoke_checks: string[];
+}
+
+const T = (t: ConnectorTemplate): ConnectorTemplate => t;
+
+export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
+  T({
+    key: 'teams', provider: 'microsoft_teams', display_name: 'Microsoft Teams', auth_type: 'oauth2',
+    deployment_modes: ['cloud'],
+    config_defaults: { cloud: 'global', graph_enabled: true, message_format: 'card', auto_create_meetings: true, sync_recording: true, sync_transcript: true },
+    required_config: ['tenant_id', 'client_id', 'organizer_upn', 'team_id', 'channel_id', 'channel'],
+    secret_fields: ['client_secret', 'webhook_url', 'security_token'],
+    scopes: [
+      { name: 'Calendars.ReadWrite', purpose: 'Create and update the organizer calendar events behind Connect meetings.' },
+      { name: 'OnlineMeetings.ReadWrite.All', purpose: 'Create Teams online meetings and read recordings, transcripts and attendance.' },
+      { name: 'ChannelMessage.Send', purpose: 'Post meeting and decision notifications to the configured channel.' },
+    ],
+    webhook_events: ['channel_message_created', 'online_meeting_recording_ready', 'online_meeting_transcript_ready'],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'oauth_token', 'scope:Calendars.ReadWrite', 'scope:OnlineMeetings.ReadWrite.All', 'scope:ChannelMessage.Send'],
+  }),
+  T({
+    key: 'zoom', provider: 'zoom', display_name: 'Zoom', auth_type: 'oauth2',
+    deployment_modes: ['cloud'],
+    config_defaults: { auth_mode: 'server_to_server', api_base_url: 'https://api.zoom.us', oauth_base_url: 'https://zoom.us', auto_create_on_meeting: true, recording_enabled: true, transcript_enabled: true, waiting_room: true },
+    required_config: ['account_id', 'client_id'],
+    secret_fields: ['client_secret', 'webhook_secret_token'],
+    scopes: [
+      { name: 'meeting:write', purpose: 'Create, update and cancel Zoom meetings.' },
+      { name: 'meeting:read', purpose: 'Read meetings, recordings and attendance for sync.' },
+      { name: 'user:read', purpose: 'Prove the connected account in the connection test.' },
+    ],
+    webhook_events: ['meeting.started', 'meeting.ended', 'recording.completed', 'meeting.participant_joined', 'meeting.participant_left', 'app_deauthorized'],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'oauth_token', 'account', 'webhook_secret'],
+  }),
+  T({
+    key: 'google_meet', provider: 'google_meet', display_name: 'Google Meet', auth_type: 'oauth2',
+    deployment_modes: ['cloud'],
+    config_defaults: { calendar_id: 'primary', send_updates: 'all', sync_attendance: true, import_window_days: 30 },
+    required_config: ['client_id', 'calendar_id'],
+    secret_fields: ['client_secret', 'refresh_token'],
+    scopes: [
+      { name: 'https://www.googleapis.com/auth/calendar.events', purpose: 'Create Meet conferences and import/sync meeting links and attendance.' },
+    ],
+    webhook_events: [],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'oauth_token', 'calendar'],
+  }),
+  T({
+    key: 'connect', provider: 'connect', display_name: 'Connect', auth_type: 'none',
+    deployment_modes: ['embedded', 'self_hosted'],
+    config_defaults: { max_file_mb: 25, retention_days: 0, link_previews: true, push_notifications: true },
+    required_config: [],
+    secret_fields: [],
+    scopes: [],
+    webhook_events: [],
+    expiry_fields: [],
+    smoke_checks: ['policies_valid'],
+  }),
+  T({
+    key: 'slack', provider: 'slack', display_name: 'Slack', auth_type: 'oauth2',
+    deployment_modes: ['cloud'],
+    config_defaults: { base_url: 'https://slack.com/api', message_format: 'card' },
+    required_config: ['channel'],
+    secret_fields: ['webhook_url', 'bot_token', 'signing_secret'],
+    scopes: [
+      { name: 'chat:write', purpose: 'Post notifications to the configured channel.' },
+      { name: 'channels:read', purpose: 'Prove the workspace and channel in the connection test.' },
+    ],
+    webhook_events: ['message.channels', 'app_mention'],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'oauth_token'],
+  }),
+  T({
+    key: 'jira', provider: 'jira', display_name: 'Jira', auth_type: 'api_key',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15 },
+    required_config: ['base_url', 'project_key'],
+    secret_fields: ['secret'],
+    scopes: [{ name: 'read:jira-work', purpose: 'Read issues for two-way sync.' }, { name: 'write:jira-work', purpose: 'Create and update issues from the system.' }],
+    webhook_events: ['jira:issue_created', 'jira:issue_updated'],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
+    key: 'erp', provider: 'erp', display_name: 'ERP / OData', auth_type: 'api_key',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15 },
+    required_config: ['base_url', 'company_code'],
+    secret_fields: ['secret'],
+    scopes: [],
+    webhook_events: [],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
+    key: 'scim', provider: 'scim', display_name: 'SCIM provisioning', auth_type: 'api_key',
+    deployment_modes: ['embedded'],
+    config_defaults: {},
+    required_config: ['issuer'],
+    secret_fields: ['secret'],
+    scopes: [],
+    webhook_events: [],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete'],
+  }),
+  T({
+    key: 'esign', provider: 'esign', display_name: 'E-signature', auth_type: 'api_key',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { provider: 'generic' },
+    required_config: ['base_url'],
+    secret_fields: ['secret'],
+    scopes: [],
+    webhook_events: ['envelope_completed', 'envelope_declined'],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
+    key: 'release', provider: 'release', display_name: 'Release publishing', auth_type: 'webhook',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { push_path: '/releases', test_path: '/' },
+    required_config: ['base_url'],
+    secret_fields: ['secret'],
+    scopes: [],
+    webhook_events: ['release_published'],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+];
+
+export const connectorTemplate = (key: string): ConnectorTemplate | null =>
+  CONNECTOR_TEMPLATES.find((t) => t.key === key) ?? null;
+
+export interface SmokeCheck { name: string; ok: boolean; detail: string }
+export interface SmokeResult {
+  ok: boolean;
+  checks: SmokeCheck[];
+  missing_checks: string[];
+  failed_checks: string[];
+}
+
+/**
+ * The Smoke Test Gate: activation is allowed only when every check the
+ * template requires ran and passed. A check that never ran is a failure,
+ * never a silent pass, and the failing/missing names are reported so the
+ * admin fixes exactly what the provider refused (wrong secret, missing
+ * scope, unreachable endpoint).
+ */
+export function evaluateSmokeGate(template: ConnectorTemplate, checks: SmokeCheck[]): SmokeResult {
+  const byName = new Map(checks.map((c) => [c.name, c]));
+  const missing = template.smoke_checks.filter((n) => !byName.has(n));
+  const failed = checks.filter((c) => !c.ok).map((c) => c.name);
+  return {
+    ok: missing.length === 0 && failed.length === 0 && checks.length > 0,
+    checks,
+    missing_checks: missing,
+    failed_checks: failed,
+  };
+}
+
+/** Missing required config/secret field names for a template (names only). */
+export function templateMissing(
+  template: ConnectorTemplate,
+  config: Record<string, unknown>,
+  secretFieldNames: string[],
+): string[] {
+  const missing: string[] = [];
+  for (const f of template.required_config) {
+    const v = config[f];
+    if (v === undefined || v === null || v === '') missing.push(f);
+  }
+  // The first secret field is the credential activation cannot proceed
+  // without; the rest are feature credentials proved by their own checks.
+  const primary = template.secret_fields[0];
+  if (primary && !secretFieldNames.includes(primary)) missing.push(primary);
+  return missing;
+}
+
+export type ExpiryState = 'ok' | 'expiring_soon' | 'expired' | 'unknown';
+
+/** Classify a credential/subscription expiry for advance alerts (30/7 days). */
+export function expiryState(expiresAt: string | Date | null | undefined, now = new Date()): ExpiryState {
+  if (!expiresAt) return 'unknown';
+  const t = expiresAt instanceof Date ? expiresAt.getTime() : Date.parse(expiresAt);
+  if (!Number.isFinite(t)) return 'unknown';
+  const days = (t - now.getTime()) / 86_400_000;
+  if (days < 0) return 'expired';
+  if (days <= 30) return 'expiring_soon';
+  return 'ok';
+}
+
+/** Health roll-up shown on the connector health screen. */
+export function healthStatus(input: {
+  enabled: boolean;
+  lastTestStatus: string | null;
+  smokeStatus: string | null;
+  lastErrorAt: string | null;
+  lastSuccessAt: string | null;
+  expiry: ExpiryState;
+}): 'healthy' | 'degraded' | 'failed' | 'unknown' | 'disabled' {
+  if (!input.enabled) return 'disabled';
+  if (input.smokeStatus === 'failed' || input.lastTestStatus === 'auth_failed' || input.expiry === 'expired') return 'failed';
+  if (input.expiry === 'expiring_soon') return 'degraded';
+  if (input.lastErrorAt && (!input.lastSuccessAt || input.lastErrorAt > input.lastSuccessAt)) return 'degraded';
+  if (input.smokeStatus === 'passed' || input.lastTestStatus === 'ok' || input.lastSuccessAt) return 'healthy';
+  return 'unknown';
+}

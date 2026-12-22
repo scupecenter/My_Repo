@@ -21,6 +21,18 @@ interface Connection {
   oauth_refresh_failed_at?: string | null; oauth_refresh_error?: string | null;
   circuit?: { state: string; consecutive_failures: number; last_error: string | null } | null;
   last_test_status: string | null; last_test_at: string | null; last_test_detail: string | null;
+  deployment_mode?: string; template_key?: string | null; secret_expires_at?: string | null;
+  smoke_status?: string; smoke_at?: string | null; health_status?: string;
+  last_success_at?: string | null; last_error?: string | null; last_error_at?: string | null;
+}
+interface ConnectorTemplate {
+  key: string; provider: string; display_name: string; auth_type: string;
+  deployment_modes: string[]; required_config: string[]; secret_fields: string[];
+  scopes: { name: string; purpose: string }[]; webhook_events: string[]; smoke_checks: string[];
+}
+interface WebhookSubscription {
+  id: string; connection_key: string; provider: string; resource: string;
+  status: string; expires_at: string | null; last_renewed_at: string | null; last_error: string | null;
 }
 
 interface FieldMapEntry { source: string; target: string; required?: boolean }
@@ -163,8 +175,27 @@ export function IntegrationFramework() {
     } }),
     onSuccess: async () => { toast(t('settings.audited')); set('secret', ''); await invalidate(); },
   });
+  const templates = useQuery({
+    queryKey: ['connector-templates'], retry: false,
+    queryFn: () => api.get<{ items: ConnectorTemplate[] }>('/settings/integrations/connections/templates'),
+  });
+  const subscriptions = useQuery({
+    queryKey: ['connector-subscriptions'], retry: false,
+    queryFn: () => api.get<{ items: WebhookSubscription[] }>('/settings/integrations/connections/subscriptions'),
+  });
+  const applyTemplate = useMutation({
+    mutationFn: (tpl: ConnectorTemplate) => api.post(`/settings/integrations/connections/${tpl.key}/apply-template`, {
+      body: { template_key: tpl.key, deployment_mode: tpl.deployment_modes[0], config: {}, reason: form.reason || 'apply connector template' },
+    }),
+    onSuccess: async () => { toast(t('settings.audited')); await invalidate(); },
+  });
+  const expiryCheck = useMutation({
+    mutationFn: () => api.post<{ expiring: number }>('/settings/integrations/connections/expiry-check',
+      { body: { reason: form.reason || 'connector expiry check' } }),
+    onSuccess: (r) => toast(`${t('intfw.expiring')}: ${r.expiring}`),
+  });
   const act = useMutation({
-    mutationFn: async ({ key, action }: { key: string; action: 'test' | 'rotate-secret' | 'clear-secret' | 'disable' | 'delete' | 'oauth/start' | 'oauth/refresh' }) => {
+    mutationFn: async ({ key, action }: { key: string; action: 'test' | 'smoke' | 'rotate-secret' | 'clear-secret' | 'disable' | 'delete' | 'oauth/start' | 'oauth/refresh' }) => {
       const r = await api.post<Record<string, unknown>>(`/settings/integrations/connections/${key}/${action}`, { body: { reason: form.reason || 'settings action' } });
       if (action === 'oauth/start' && typeof r.authorize_url === 'string') window.location.assign(r.authorize_url);
       return r;
@@ -215,9 +246,16 @@ export function IntegrationFramework() {
               </span>
             )}
             {c.last_test_status && <span className="text-mute">{t('intfw.last_test')}: {c.last_test_status}</span>}
+            {c.health_status && <span className={c.health_status === 'healthy' ? 'text-mute' : 'text-danger'} data-testid={`intfw-health-${c.key}`}>{t('intfw.health')}: {c.health_status}</span>}
+            {c.smoke_status && <span className={c.smoke_status === 'passed' ? 'text-mute' : 'text-danger'} data-testid={`intfw-smoke-${c.key}`}>{c.smoke_status === 'passed' ? t('intfw.smoke_passed') : c.smoke_status === 'failed' ? t('intfw.smoke_failed') : t('intfw.smoke')}</span>}
+            {c.deployment_mode && <span className="text-mute">{t('intfw.deployment')}: {c.deployment_mode}</span>}
+            {c.secret_expires_at && <span className="text-mute">{t('intfw.secret_expires')}: {c.secret_expires_at}</span>}
+            {c.last_success_at && <span className="text-mute">{t('intfw.last_success')}: {c.last_success_at}</span>}
+            {c.last_error && <span className="text-danger">{t('intfw.last_error')}: {c.last_error}</span>}
             {fieldMapText(c) && <span className="text-mute" data-testid={`intfw-field-map-${c.key}`}>{t('intfw.field_map')}: {fieldMapText(c).split('\n').join(' · ')}</span>}
             <span className="ms-auto flex gap-2">
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'test' })}>{t('intfw.test')}</button>
+              <button className="btn" data-testid={`intfw-smoke-btn-${c.key}`} disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'smoke' })}>{t('intfw.smoke')}</button>
               <button className="btn" data-testid={`intfw-preview-${c.key}`} disabled={preview.isPending || !fieldMapText(c) || !form.preview_rows.trim()} onClick={() => preview.mutate(c.key)}>{t('intfw.preview')}</button>
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'rotate-secret' })}>{t('intfw.rotate')}</button>
               <button className="btn" data-testid={`intfw-clear-secret-${c.key}`} disabled={act.isPending || (!c.has_secret && !c.oauth_connected)} onClick={() => act.mutate({ key: c.key, action: 'clear-secret' })}>{t('intfw.clear_secret')}</button>
@@ -232,6 +270,33 @@ export function IntegrationFramework() {
             </span>
           </div>
         ))}
+      </div>
+      {(templates.data?.items.length ?? 0) > 0 && (
+        <div className="mt-3 rounded border border-border p-2 text-sm" data-testid="intfw-templates">
+          <h4 className="font-semibold">{t('intfw.templates')}</h4>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {templates.data!.items.map((tpl) => (
+              <button key={tpl.key} type="button" className="btn text-sm" data-testid={`intfw-template-${tpl.key}`}
+                disabled={applyTemplate.isPending}
+                title={`${tpl.deployment_modes.join('/')} · ${tpl.scopes.map((x) => x.name).join(', ')}`}
+                onClick={() => applyTemplate.mutate(tpl)}>
+                {t('intfw.apply_template')}: {tpl.display_name}
+              </button>
+            ))}
+            <button type="button" className="btn text-sm" data-testid="intfw-expiry-check"
+              disabled={expiryCheck.isPending} onClick={() => expiryCheck.mutate()}>{t('intfw.expiry_check')}</button>
+          </div>
+        </div>
+      )}
+      <div className="mt-3 rounded border border-border p-2 text-sm" data-testid="intfw-subscriptions">
+        <h4 className="font-semibold">{t('intfw.subscriptions')}</h4>
+        {(subscriptions.data?.items.length ?? 0) === 0
+          ? <p className="text-mute">{t('intfw.no_subscriptions')}</p>
+          : <ul className="mt-1 space-y-1">{subscriptions.data!.items.map((sub) => (
+              <li key={sub.id}>{sub.connection_key} · {sub.resource} · {sub.status}
+                {sub.expires_at ? ` · ${sub.expires_at}` : ''}
+                {sub.last_error ? <span className="text-danger"> · {sub.last_error}</span> : null}</li>
+            ))}</ul>}
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {field(t('intfw.key'), 'key')}{field(t('intfw.provider'), 'provider')}{field(t('intfw.name'), 'display_name')}

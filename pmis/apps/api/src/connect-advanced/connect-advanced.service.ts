@@ -99,6 +99,26 @@ export class ConnectAdvancedService {
     await this.stepUp.require(auth);
     return this.door(Prisma.sql`SELECT admin_set_connect_advanced(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
   }
+  /** Connect admin policies (99999): file size, retention, link previews, push. */
+  policiesState(): Promise<Record<string, unknown>> {
+    return this.door(Prisma.sql`SELECT connect_policies_state() AS r`);
+  }
+  async setPolicies(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      reason: z.string().trim().min(3).max(500),
+      value: z.object({
+        max_file_mb: z.number().int().min(1).max(100).optional(),
+        retention_days: z.number().int().min(0).max(3650).optional(),
+        link_previews: z.boolean().optional(),
+        push_notifications: z.boolean().optional(),
+        push_quiet_start: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/).nullable().optional(),
+        push_quiet_end: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/).nullable().optional(),
+      }).strict(),
+    }).strict(), raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.door(Prisma.sql`SELECT admin_set_connect_policies(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+  }
   report(messageId: string, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(reportBody, raw);
     return this.door(Prisma.sql`SELECT msg_report(${this.id(messageId)}::uuid, ${b.category}::text, ${b.details ?? ''}::text) AS r`);

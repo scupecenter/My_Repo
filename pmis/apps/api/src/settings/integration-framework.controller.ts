@@ -22,6 +22,42 @@ export class IntegrationFrameworkController {
     return this.svc.save(body);
   }
 
+  @Get('templates')
+  @Header('Cache-Control', 'no-store')
+  templates() {
+    return this.svc.templates();
+  }
+
+  @Get('subscriptions')
+  @Header('Cache-Control', 'no-store')
+  subscriptions() {
+    return this.svc.subscriptions();
+  }
+
+  @Post('expiry-check')
+  @HttpCode(200)
+  expiryCheck(@Body() body: unknown) {
+    return this.svc.expiryCheck(body);
+  }
+
+  @Post(':key/apply-template')
+  @HttpCode(200)
+  applyTemplate(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.applyTemplate(key, body);
+  }
+
+  @Get(':key/health')
+  @Header('Cache-Control', 'no-store')
+  health(@Param('key') key: string) {
+    return this.svc.health(key);
+  }
+
+  @Post(':key/smoke')
+  @HttpCode(200)
+  smoke(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.smoke(key, body);
+  }
+
   @Get(':key/events')
   @Header('Cache-Control', 'no-store')
   events(@Param('key') key: string) {

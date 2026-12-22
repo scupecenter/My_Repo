@@ -11,6 +11,8 @@ import { makeVault, Vault } from './secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired, OAuthProviderConfig } from './oauth';
 import { runConnectionTest } from './connection-test';
 import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
+import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
+import { createHash } from 'node:crypto';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -110,6 +112,35 @@ const configSchema = z.object({
   tenant: z.string().trim().min(1).max(200).optional(),
   circuit_breaker: circuitSettingsSchema.partial().strict().optional(),
   channel: z.string().trim().min(1).max(200).optional(),
+  deployment_mode: z.enum(['cloud', 'embedded', 'self_hosted']).optional(),
+  template_key: z.string().trim().regex(/^[a-z][a-z0-9_-]{1,60}$/).optional(),
+  secret_expires_at: z.string().trim().max(40).optional(),
+  webhook_notification_url: httpsUrl.optional(),
+  tenant_id: z.string().trim().max(200).optional(),
+  organizer_upn: z.string().trim().max(320).optional(),
+  team_id: z.string().trim().max(200).optional(),
+  channel_id: z.string().trim().max(500).optional(),
+  cloud: z.enum(['global', 'us_gov', 'china']).optional(),
+  graph_enabled: z.boolean().optional(),
+  calendar_id: z.string().trim().max(320).optional(),
+  organizer_email: z.string().trim().max(320).optional(),
+  send_updates: z.enum(['all', 'externalOnly', 'none']).optional(),
+  auth_mode: z.enum(['server_to_server', 'oauth']).optional(),
+  account_id: z.string().trim().max(200).optional(),
+  host_email: z.string().trim().max(320).optional(),
+  api_base_url: httpsUrl.optional(),
+  oauth_base_url: httpsUrl.optional(),
+  workspace_name: z.string().trim().max(200).optional(),
+  timezone: z.string().trim().max(100).optional(),
+  sync_attendance: z.boolean().optional(),
+  import_window_days: z.number().int().min(1).max(365).optional(),
+  auto_create_meetings: z.boolean().optional(),
+  auto_create_on_meeting: z.boolean().optional(),
+  sync_recording: z.boolean().optional(),
+  sync_transcript: z.boolean().optional(),
+  recording_enabled: z.boolean().optional(),
+  transcript_enabled: z.boolean().optional(),
+  waiting_room: z.boolean().optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
   ...adoptedConfigShape,
 }).strict();
@@ -187,6 +218,21 @@ export class IntegrationFrameworkService {
 
   async save(raw: unknown): Promise<Json> {
     const b = parse(saveBody, raw);
+    // Smoke Test Gate (99999): a templated connector may be enabled only after
+    // the gate passed on this exact configuration; changing the config after
+    // a pass re-arms the gate, so a broken edit never goes live silently.
+    if (b.enabled && typeof b.config.template_key === 'string') {
+      const existing = await this.door(Prisma.sql`SELECT intfw_connection_for(${b.key}::text) AS j`).catch(() => ({} as Json));
+      const hash = createHash('sha256').update(JSON.stringify(b.config)).digest('hex');
+      const health = existing.found === true
+        ? await this.door(Prisma.sql`SELECT intfw_health_json(${b.key}::text) AS j`).catch(() => ({} as Json)) : {};
+      const conn = (health.connection as Json | undefined) ?? {};
+      if (conn.smoke_status !== 'passed'
+        || (typeof conn.smoke_config_hash === 'string' && conn.smoke_config_hash !== hash)) {
+        throw problems.validation([{ path: '/enabled', code: 'invalid',
+          message: 'Run the smoke test and pass the gate on this exact configuration before enabling this connector.' }]);
+      }
+    }
     if (b.enabled && b.auth_type !== 'none' && !b.config.base_url) {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this connection.' }]);
     }
@@ -206,7 +252,7 @@ export class IntegrationFrameworkService {
   }
 
   /** Existing main connectors (4296/9619 kinds) run on this same framework: one vault, one test, no duplicate secret entry. */
-  private static readonly EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'];
+  private static readonly EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet'];
 
   private async extSetting(key: string): Promise<Json | null> {
     if (!IntegrationFrameworkService.EXT_KINDS.includes(key)) return null;
@@ -237,7 +283,11 @@ export class IntegrationFrameworkService {
   private static readonly EXT_CONFIG_KEYS = [
     'base_url', 'test_path', 'provider', 'project_key', 'system_name', 'company_code',
     'issuer', 'direction', 'conflict_policy', 'sync_interval_minutes', 'push_path',
-    'channel', 'team_name', 'notify_on', 'message_format',
+    'channel', 'team_name', 'notify_on', 'message_format', 'tenant_id', 'client_id',
+    'organizer_upn', 'team_id', 'channel_id', 'cloud', 'timezone', 'graph_enabled',
+    'calendar_id', 'organizer_email', 'send_updates', 'auth_mode', 'account_id',
+    'host_email', 'api_base_url', 'oauth_base_url', 'workspace_name',
+    'deployment_mode', 'secret_expires_at', 'webhook_notification_url',
   ];
 
   private extConfig(ext: Json): Json {
@@ -489,6 +539,101 @@ export class IntegrationFrameworkService {
       ${tokens.refreshToken ? vault.encrypt(key, tokens.refreshToken) : null}::text,
       ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${reason}::text,
       ${tokens.refreshExpiresAt}::timestamptz) AS j`);
+  }
+
+  /** Connector templates (99999): defaults, required fields, scopes, webhook events. */
+  templates(): Json {
+    return { items: CONNECTOR_TEMPLATES as unknown as Json[] } as unknown as Json;
+  }
+
+  /** Apply a template: create/update the connection with template defaults
+   *  merged under the admin's values, disabled until the smoke gate passes. */
+  async applyTemplate(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(z.object({
+      template_key: z.string().trim().min(1).max(60),
+      deployment_mode: z.enum(['cloud', 'embedded', 'self_hosted']).optional(),
+      config: configSchema.default({}),
+      secret: z.string().min(8).max(4000).optional(),
+      reason,
+    }).strict(), raw);
+    const template = connectorTemplate(b.template_key);
+    if (!template) throw problems.notFound();
+    const mode = b.deployment_mode ?? template.deployment_modes[0]!;
+    if (!template.deployment_modes.includes(mode)) {
+      throw problems.validation([{ path: '/deployment_mode', code: 'invalid',
+        message: `${template.display_name} does not support ${mode} deployment.` }]);
+    }
+    return this.save({
+      key, provider: template.provider, display_name: template.display_name,
+      enabled: false, auth_type: template.auth_type,
+      config: { ...template.config_defaults, ...b.config, template_key: template.key, deployment_mode: mode },
+      ...(b.secret ? { secret: b.secret } : {}),
+      reason: b.reason,
+    });
+  }
+
+  /** Connector health screen: state, last success, errors, subscriptions, events. */
+  async health(rawKey: string): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const ext = await this.extSetting(key);
+    if (ext && this.extConfigured(ext)) await this.adoptExt(key, 'connector health view');
+    return this.door(Prisma.sql`SELECT intfw_health_json(${key}::text) AS j`);
+  }
+
+  /** All webhook subscriptions with expiry (renewal watch). */
+  subscriptions(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT intfw_subscriptions_json() AS j`);
+  }
+
+  /** Expiry watch: alert admins about secrets/tokens/subscriptions expiring. */
+  async expiryCheck(raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    return this.door(Prisma.sql`SELECT intfw_expiry_check(${b.reason}::text) AS j`);
+  }
+
+  /**
+   * Smoke Test Gate (99999): template completeness + the real connection test
+   * + expiry state, evaluated against every check the template requires and
+   * recorded with the config hash it proved. Activation requires a pass.
+   */
+  async smoke(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(reasonBody, raw);
+    const ext = await this.extSetting(key);
+    if (ext && this.extConfigured(ext)) await this.adoptExt(key, b.reason);
+    const c = await this.connectionFor(key);
+    const cfg = (c.config as Json | null) ?? {};
+    const template = connectorTemplate(typeof cfg.template_key === 'string' ? cfg.template_key : key)
+      ?? connectorTemplate(key);
+    const checks: SmokeCheck[] = [];
+    if (template) {
+      const secretNames = typeof c.secret_enc === 'string' && c.secret_enc ? template.secret_fields : [];
+      const missing = templateMissing(template, cfg, secretNames);
+      checks.push({ name: 'settings_complete', ok: missing.length === 0,
+        detail: missing.join(', ') || 'complete' });
+    }
+    const test = await this.test(key, { reason: b.reason });
+    checks.push({ name: 'connection', ok: test.status === 'ok',
+      detail: String(test.detail ?? test.status ?? '') });
+    if (template?.smoke_checks.includes('oauth_token')) {
+      checks.push({ name: 'oauth_token', ok: test.status === 'ok',
+        detail: test.status === 'ok' ? 'provider accepted the credential' : String(test.detail ?? '') });
+    }
+    const expiry = expiryState(typeof cfg.secret_expires_at === 'string' ? cfg.secret_expires_at : null);
+    checks.push({ name: 'expiry', ok: expiry !== 'expired', detail: expiry });
+    const gate = template
+      ? evaluateSmokeGate(template, checks.filter((x) => x.name !== 'expiry'))
+      : { ok: checks.every((x) => x.ok), checks, missing_checks: [] as string[], failed_checks: checks.filter((x) => !x.ok).map((x) => x.name) };
+    const ok = gate.ok && expiry !== 'expired';
+    const hash = createHash('sha256').update(JSON.stringify(cfg)).digest('hex');
+    const recorded = await this.door(Prisma.sql`SELECT intfw_smoke_record(${key}::text,
+      ${ok}::boolean, ${JSON.stringify({ checks, missing_checks: gate.missing_checks,
+        failed_checks: gate.failed_checks, expiry,
+        summary: ok ? 'smoke gate passed' : `failed: ${[...gate.failed_checks, ...gate.missing_checks].join(', ')}` })}::jsonb,
+      ${hash}::text, ${b.reason}::text) AS j`);
+    return { ok, checks, missing_checks: gate.missing_checks,
+      failed_checks: gate.failed_checks, expiry, connection: recorded };
   }
 
   /** Generic connection test: probes the configured endpoint with the stored credential and records the outcome. */

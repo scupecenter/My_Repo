@@ -1,5 +1,7 @@
 import { ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/api/client';
 import { useTranslation } from 'react-i18next';
 import type { ConnectAdvanced } from '@/api/types';
 import { useConnectAdvancedSettings, useSetConnectAdvancedSettings } from '@/api/msg';
@@ -109,6 +111,7 @@ export function ConnectAdvancedSettings() {
         : <button className="btn btn-accent" data-testid="connect-advanced-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('connect_advanced.title')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, value: v, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
+      <ConnectPoliciesCard />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="connect-advanced-dialog" title={t('connect_advanced.title')}
           busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
@@ -117,5 +120,78 @@ export function ConnectAdvancedSettings() {
         </FormDialog>
       )}
     </section>
+  );
+}
+
+interface ConnectPolicies {
+  max_file_mb: number; retention_days: number; link_previews: boolean;
+  push_notifications: boolean; push_quiet_start: string | null; push_quiet_end: string | null;
+  version: number; can_edit: boolean;
+}
+
+/** Connect admin policies (99999): file size, retention, link previews, push. */
+function ConnectPoliciesCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['connect-policies'], retry: false,
+    queryFn: () => api.get<ConnectPolicies>('/settings/connect-policies') });
+  const [draft, setDraft] = useState<Partial<ConnectPolicies> | null>(null);
+  const [open, setOpen] = useState(false);
+  const save = useMutation({
+    mutationFn: (reason: string) => api.put<ConnectPolicies>('/settings/connect-policies', {
+      version: q.data?.version,
+      body: { reason, value: draft ?? {} },
+    }),
+    onSuccess: async () => { toast(t('settings.audited')); setDraft(null); setOpen(false);
+      await qc.invalidateQueries({ queryKey: ['connect-policies'] }); },
+  });
+  if (!q.data) return null;
+  const cur = q.data;
+  const v = { ...cur, ...(draft ?? {}) };
+  const patch = (p: Partial<ConnectPolicies>) => setDraft({ ...(draft ?? {}), ...p });
+  const dirty = draft !== null && Object.keys(draft).length > 0;
+  return (
+    <div className="rounded border border-border p-3" data-testid="connect-policies-card">
+      <h3 className="font-semibold">{t('extint.connect_policies')}</h3>
+      <p className="text-sm text-mute">{t('extint.connect_policies_note')}</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.max_file_mb')}</span>
+          <input className="input w-full" type="number" min={1} max={100} data-testid="connect-policies-max-file"
+            value={v.max_file_mb} disabled={!cur.can_edit}
+            onChange={(e) => patch({ max_file_mb: Number(e.target.value) })} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.retention_days')}</span>
+          <input className="input w-full" type="number" min={0} max={3650} data-testid="connect-policies-retention"
+            value={v.retention_days} disabled={!cur.can_edit}
+            onChange={(e) => patch({ retention_days: Number(e.target.value) })} /></label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="connect-policies-link-previews" checked={v.link_previews}
+            disabled={!cur.can_edit} onChange={(e) => patch({ link_previews: e.target.checked })} />
+          <span>{t('extint.link_previews')}</span></label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="connect-policies-push" checked={v.push_notifications}
+            disabled={!cur.can_edit} onChange={(e) => patch({ push_notifications: e.target.checked })} />
+          <span>{t('extint.push_notifications')}</span></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.push_quiet_start')}</span>
+          <input className="input w-full" type="time" data-testid="connect-policies-quiet-start"
+            value={v.push_quiet_start ?? ''} disabled={!cur.can_edit}
+            onChange={(e) => patch({ push_quiet_start: e.target.value || null })} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.push_quiet_end')}</span>
+          <input className="input w-full" type="time" data-testid="connect-policies-quiet-end"
+            value={v.push_quiet_end ?? ''} disabled={!cur.can_edit}
+            onChange={(e) => patch({ push_quiet_end: e.target.value || null })} /></label>
+      </div>
+      {cur.can_edit && (
+        <button className="btn btn-accent mt-3" data-testid="connect-policies-save" disabled={!dirty || save.isPending}
+          onClick={() => setOpen(true)}>{t('common.save')}</button>
+      )}
+      {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="connect-policies-dialog"
+          title={t('extint.connect_policies')} busy={save.isPending}
+          error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate(reason)} />
+      )}
+    </div>
   );
 }
