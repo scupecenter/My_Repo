@@ -23,6 +23,7 @@ let plain: Actor;
 const REASON = 'Client installation 2026-12-12';
 const BRANDING_OFF = {
   enabled: false, client_name: '', short_name: '', primary_color: '', accent_color: '',
+  font_family: 'default', default_theme: 'user',
   show_on_login: true, show_in_app: true, show_in_reports: true, show_in_emails: true,
   footer_text: '', support_email: '', website: '',
 };
@@ -111,6 +112,28 @@ describe('Client Setup (10860)', () => {
     const off = await putBranding(admin, { ...BRANDING_OFF, reason: REASON }, `"${res.body.branding.version}"`);
     expect(off.status).toBe(200);
     expect(off.body.branding.enabled).toBe(false);
+  });
+
+  it('saves the client font and default theme (12612), serves them publicly, refuses unknown values, and resets to the defaults', async () => {
+    const cur = (await read(admin)).body;
+    expect(cur.branding).toMatchObject({ font_family: 'default', default_theme: 'user' });
+    expect((await putBranding(admin, { ...BRANDING_OFF, enabled: true, client_name: 'Acme', font_family: 'comic', reason: REASON }, `"${cur.branding.version}"`)).status).toBe(422);
+    expect((await putBranding(admin, { ...BRANDING_OFF, enabled: true, client_name: 'Acme', default_theme: 'midnight', reason: REASON }, `"${cur.branding.version}"`)).status).toBe(422);
+    const body = { ...BRANDING_OFF, enabled: true, client_name: 'Acme Telecom', primary_color: '#123456', font_family: 'arabic_first', default_theme: 'dark', reason: REASON };
+    const res = await putBranding(admin, body, `"${cur.branding.version}"`);
+    expect(res.status).toBe(200);
+    expect(res.body.branding).toMatchObject({ font_family: 'arabic_first', default_theme: 'dark' });
+    const pub = await plain.api.call('get', '/ui/public/client-branding');
+    expect(pub.body).toMatchObject({ enabled: true, font_family: 'arabic_first', default_theme: 'dark' });
+    const audits = await q<{ after: any }>(db, `SELECT after FROM audit_log WHERE action = 'client_branding_update' AND entity_id = 'client.branding' ORDER BY id DESC LIMIT 1`);
+    expect(audits[0]?.after).toMatchObject({ font_family: 'arabic_first', default_theme: 'dark' });
+    // Reset to default is the same audited save with the built-in values.
+    const off = await putBranding(admin, { ...BRANDING_OFF, reason: REASON }, `"${res.body.branding.version}"`);
+    expect(off.status).toBe(200);
+    expect(off.body.branding).toMatchObject({ enabled: false, font_family: 'default', default_theme: 'user' });
+    const pubOff = await plain.api.call('get', '/ui/public/client-branding');
+    expect(pubOff.body.enabled).toBe(false);
+    expect(pubOff.body.font_family).toBeUndefined();
   });
 
   it('enabling the trial starts it now; status reads active; expiry behaviour and demo data are stored', async () => {

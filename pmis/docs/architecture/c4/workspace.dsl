@@ -38,11 +38,11 @@ workspace "Telecom PMO over PMIS" "Enterprise Project Management (EPM) platform 
                 documents = component "Documents & Media" "documents (27), library, media, file-limits" "NestJS"
                 integrations = component "Integrations" "integrations (20): ERP, GitHub, inbound/outbound, channels" "NestJS"
                 jobs = component "Jobs & Automation" "jobs (10): in-process timers, hourly policy tick; no Redis/BullMQ on main" "NestJS"
-                dbAccess = component "DB Access" "db (9): DbService ratchet baseline 331 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup and the trial gate go through the platform DbDoorService), $queryRaw ratchet baseline 271 files, DbCallService gateway in 5 files" "Prisma, pg"
+                dbAccess = component "DB Access" "db (9): DbService ratchet baseline 325 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup, the trial gate, pmo-features, pmo-foundation, pmo-path, contract-lifecycle and templates go through the platform DbDoorService), $queryRaw ratchet baseline 266 files, DbCallService gateway in 5 files" "Prisma, pg"
                 connectApi = component "Connect Mobile API" "connect-mobile (6), push, connect-advanced, connect-ask" "NestJS"
             }
             worker = container "Worker" "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)" "NestJS"
-            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 238 Prisma models, 35 enums; 1034 migrations + 1034 numbered db/sql mirrors" "PostgreSQL 16" "Database"
+            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 238 Prisma models, 35 enums; 1035 migrations + 1035 numbered db/sql mirrors" "PostgreSQL 16" "Database"
             objectStore = container "Object Storage" "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps" "S3 / MinIO" "Database"
             contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 2208 paths, 2763 operations, 5.49 MB" "OpenAPI 3.1"
             contractsPkg = container "Shared Contracts Package" "pmis/packages/contracts: 16 files, src/index.ts 11 KB" "TypeScript"
