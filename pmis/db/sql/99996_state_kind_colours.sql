@@ -90,6 +90,8 @@ BEGIN
   RETURN public.state_kind_colours_json();
 END $$;
 
+GRANT SELECT, INSERT, UPDATE ON public.settings TO pmis_definer;
+
 DO $$
 BEGIN
   ALTER FUNCTION state_kind_known(text) OWNER TO pmis_definer;

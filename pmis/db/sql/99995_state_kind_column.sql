@@ -28,7 +28,7 @@ ALTER TABLE list_values ADD CONSTRAINT list_values_kind_check
 -- Backfill: the name patterns are the same rules stateKind.suggestKind() uses on the web, in the same
 -- precedence (rejected before late, done before open). A value that matches nothing stays neutral.
 UPDATE public.list_values SET kind = CASE
-  WHEN lower(code) ~ '(reject|void|cancel|fail)' OR lower(label_en) ~ '(reject|void|cancel|fail)' THEN 'rejected'
+  WHEN lower(code) ~ '(reject|void|fail)' OR lower(label_en) ~ '(reject|void|fail)' THEN 'rejected' -- FR-4 (1382): cancelled stays neutral
   WHEN lower(code) ~ '(approv|accept|clos|complet|done|sign|paid|pass)' OR lower(label_en) ~ '(approv|accept|clos|complet|done|sign|paid|pass)' THEN 'done'
   WHEN lower(code) ~ '(overdue|late|expir)' OR lower(label_en) ~ '(overdue|late|expir)' THEN 'late'
   WHEN lower(code) ~ '(draft|lock|frozen|archiv|supersed|entry|^na$|n/a)' OR lower(label_en) ~ '(draft|lock|frozen|archiv|supersed|entry)' THEN 'lock'
@@ -37,6 +37,9 @@ UPDATE public.list_values SET kind = CASE
   WHEN lower(code) ~ '(^open|submit|active|generat|in.?approval)' OR lower(label_en) ~ '(^open|submit|active|generat|in.?approval)' THEN 'open'
   ELSE 'neutral' END
 WHERE kind = 'neutral' AND catalogue_code <> 'TeamSpecialization'; -- 0066 guard: that mirrored list is never edited on its own; specializations are not states and stay neutral
+
+-- Issue the new template version so the issued file and the import agree on the kind column.
+SELECT public.tpl_sync('TPL-LISTVALUES', 'state kind column (99995)');
 
 -- The audit JSON of a list value gains the kind.
 CREATE OR REPLACE FUNCTION list_value_json(v public.list_values) RETURNS jsonb

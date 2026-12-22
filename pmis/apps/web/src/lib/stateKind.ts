@@ -128,7 +128,7 @@ export function normalizeKind(kind: string | null | undefined): AnyStateKind {
 // progress, open. 'in progress' and 'started' are progress now (they were open before); the rejected
 // words are rejected now (they were late before).
 const HINTS: Array<[RegExp, StateKind]> = [
-  [/\b(rejected|void(ed)?|cancel+ed|failed)\b/i, 'rejected'],
+  [/\b(rejected|void(ed)?|failed)\b/i, 'rejected'] // FR-4 (1382): cancelled stays neutral,
   [/\b(approved|accepted|closed|complete[d]?|done|signed|paid|passed)\b/i, 'done'],
   [/\b(overdue|late|expired)\b/i, 'late'],
   [/\b(draft|entry|superseded|archived|locked|frozen|na|n\/a)\b/i, 'lock'],
