@@ -185,7 +185,7 @@ export async function openRecoveryBackup(backup: string, recoveryCode: string, s
 }
 
 export async function importIdentityKey(pkcs8: Uint8Array, s: Subtle = subtle()): Promise<CryptoKey> {
-  return s.importKey('pkcs8', pkcs8 as BufferSource, { name: 'Ed25519' }, true, ['sign', 'verify']);
+  return s.importKey('pkcs8', pkcs8 as BufferSource, { name: 'Ed25519' }, true, ['sign']);
 }
 
 // ------------------------------------------------------------------ private-key store (IndexedDB, this device only)
