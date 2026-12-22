@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Sham PMIS: periodic restore test of the nightly pg_dump copy. Takes the newest snapshot of the dump repository (DB_DUMP_RESTIC_REPOSITORY,
-# written by db-dump.sh), restores it into a scratch database (name starts with drill_), checks that it is a real Sham PMIS database
+# PMO/PMIS: periodic restore test of the nightly pg_dump copy. Takes the newest snapshot of the dump repository (DB_DUMP_RESTIC_REPOSITORY,
+# written by db-dump.sh), restores it into a scratch database (name starts with drill_), checks that it is a real PMO/PMIS database
 # (migrations recorded, the core tables present, the same newest migration as the live database or older), and drops the scratch database.
-# Run every Sunday 04:00 by gsdn-pmis-db-restore-test.timer, as postgres. Writes one job_runs row (name db_restore_test). A failure is written to
+# Run every Sunday 04:00 by the database restore-test.timer, as postgres. Writes one job_runs row (name db_restore_test). A failure is written to
 # the System Log (source backup, level error) and raises the security alert backup_late; a pass writes an info row.
 # It never touches the live database. Exit status: 0 pass, 1 the restore test failed, 2 it could not run.
 set -euo pipefail
@@ -56,12 +56,13 @@ pg_restore -p "$PMIS_DB_PORT" -d "$SCRATCH" --no-owner --no-privileges --exit-on
   || fail "pg_restore failed: $(head -c 300 "$WORK/restore.err" | tr '\n' ' ')"
 
 sq() { psql -X -q -At -v ON_ERROR_STOP=1 -p "$PMIS_DB_PORT" -d "$1" -c "$2"; }
-MIG=$(sq "$SCRATCH" "SELECT count(*) FROM pmis_admin.migrations") || fail "the restored database has no migration record"
+TRACK=$(sq "$SCRATCH" "SELECT CASE WHEN to_regclass('sham_admin.migrations') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END") || fail "the restored database has no migration record"
+MIG=$(sq "$SCRATCH" "SELECT count(*) FROM $TRACK.migrations") || fail "the restored database has no migration record"
 (( MIG > 0 )) || fail "the restored database has no recorded migrations"
 for t in users groups audit_log; do
   [[ $(sq "$SCRATCH" "SELECT to_regclass('public.$t') IS NOT NULL") == t ]] || fail "the restored database has no table $t"
 done
-LIVE_MIG=$(sq "$PMIS_DB_NAME" "SELECT count(*) FROM pmis_admin.migrations" 2>/dev/null || echo "")
+LIVE_MIG=$(sq "$PMIS_DB_NAME" "SELECT count(*) FROM $TRACK.migrations" 2>/dev/null || echo "")
 if [[ -n $LIVE_MIG ]] && (( MIG > LIVE_MIG )); then fail "the restored copy has more migrations ($MIG) than the live database ($LIVE_MIG)"; fi
 TABLES=$(sq "$SCRATCH" "SELECT count(*) FROM pg_stat_user_tables")
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Sham PMIS: weekly restore test of the stored-files backup (restic). Proves that the newest snapshot is recent, that the repository is
+# PMO/PMIS: weekly restore test of the stored-files backup (restic). Proves that the newest snapshot is recent, that the repository is
 # readable (restic check with a 5% sample of the data), and that real files restore with the size the snapshot lists: up to 20 files, spread
 # over the snapshot, are restored into a scratch folder and compared, and the folder is removed. Nothing is written to the live store.
-# Run every Sunday 05:00 by gsdn-pmis-files-restore-test.timer, as the service user (same environment as files-backup.sh).
+# Run every Sunday 05:00 by the files restore-test.timer, as the service user (same environment as files-backup.sh).
 # Each run writes a job_runs row (name files_restore_test); a failed run raises the failed-job alert like any other job.
 # Exit status: 0 pass, 1 the restore test failed.
 set -euo pipefail
@@ -14,7 +14,7 @@ export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE
 LATE_HOURS=${FILES_BACKUP_LATE_HOURS:-30}
 SAMPLE=${FILES_RESTORE_TEST_SAMPLE:-20}
 
-WORK=$(mktemp -d "${FILES_RESTORE_TEST_TMP:-/var/tmp}/gsdn-files-restore-test.XXXXXX")
+WORK=$(mktemp -d "${FILES_RESTORE_TEST_TMP:-/var/tmp}/files-restore-test.XXXXXX")
 RUN_ID=''
 trap 'rm -rf "$WORK"' EXIT
 

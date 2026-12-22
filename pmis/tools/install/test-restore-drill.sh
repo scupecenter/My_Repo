@@ -23,3 +23,21 @@ echo stored > "$T/files/doc.bin"; touch -d '10 days ago' "$T/backups/sham-fresh.
 if DRILL_FILES_DIR="$T/files" DRILL_FILES_STRICT=1 DRILL_FILES_TOLERANCE_HOURS=48 run "$T/backups/sham-fresh.dump" >/dev/null 2>&1; then bad "files ahead of dump accepted in strict mode"; else ok "files/dump time inconsistency fails in strict mode"; fi
 grep -q 'detail=files-skew' "$T/drill.log" && ok "time inconsistency audited" || bad "skew audit"
 echo "restore-drill: all checks passed"
+
+# Circuit breaker + dead letter: failures park a dead letter and count; at the threshold the circuit
+# opens and the next run fails fast (still audited + alerted); a forced probe runs the real checks.
+run2() { DRILL_TEST=1 CONF="$T/install.conf" BACKUP_DIR="$T/backups" DRILL_LOG="$T/drill2.log" DRILL_DEAD_LETTER="$T/dead-letter" DRILL_STATE="$T/state" DRILL_ALERT_CMD="cat >> $T/alerts2" bash "$HERE/restore-drill.sh" "$@"; }
+rm -f "$T/backups"/*.dump
+if run2 >/dev/null 2>&1; then bad "circuit setup run accepted"; fi
+[[ -s $T/dead-letter ]] && ok "failure parked in the dead letter" || bad "dead letter parked"
+grep -q 'failures=1' "$T/state" && ok "failure counted in the circuit state" || bad "circuit count"
+if run2 >/dev/null 2>&1; then bad "second failure accepted"; fi
+if run2 >/dev/null 2>&1; then bad "third failure accepted"; fi
+grep -q 'failures=3' "$T/state" && ok "threshold reached" || bad "threshold count"
+if run2 >/dev/null 2>&1; then bad "open circuit accepted"; else ok "open circuit fails fast"; fi
+grep -q 'detail=circuit-open' "$T/drill2.log" && ok "open circuit audited" || bad "circuit audit"
+grep -q 'detail=circuit-open' "$T/alerts2" && ok "open circuit alerted, never silent" || bad "circuit alert"
+grep -q 'failures=3' "$T/state" && ok "open-circuit refusal does not inflate the count" || bad "circuit count stable"
+if DRILL_CIRCUIT_FORCE=1 run2 >/dev/null 2>&1; then bad "forced probe accepted without a dump"; else ok "forced half-open probe runs the real checks"; fi
+grep -q 'detail=no-dump' "$T/drill2.log" && ok "probe reached the dump check" || bad "probe check"
+echo "restore-drill circuit/dead-letter: all checks passed"

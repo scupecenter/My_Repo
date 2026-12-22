@@ -10,6 +10,12 @@
 # DRILL_FILES_DIR (stored-files tree to check for existence, file count, bytes and newest-file time against the dump),
 # DRILL_FILES_TOLERANCE_HOURS (default 48) and DRILL_FILES_STRICT=1 (time inconsistency then fails instead of warning),
 # DRILL_LOG (default $SYSTEM_BACKUP_DIR/restore-drill.log), DRILL_ALERT_CMD (run with the audit line on stdin on failure).
+# Circuit breaker + dead letter: every failure parks the audit line in DRILL_DEAD_LETTER (default
+# $SYSTEM_BACKUP_DIR/restore-drill.dead-letter) and counts in DRILL_STATE; after DRILL_CIRCUIT_THRESHOLD
+# (default 3) consecutive failures the circuit opens for DRILL_CIRCUIT_OPEN_DAYS (default 7): scheduled runs
+# then fail fast WITHOUT the heavy restore, but still audit, alert and exit 1 — an open circuit never masks a
+# broken backup chain. DRILL_CIRCUIT_FORCE=1 is the half-open probe (a manual run); a pass closes the circuit,
+# clears the dead letter and resets the count, so the parked failure is replayed by the next successful drill.
 set -euo pipefail
 _install_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$_install_dir/lib-system-identifier.sh"  # installation names derived from the one identifier registry
 CONF=${CONF:-$SYSTEM_ENV_FILE}
@@ -19,6 +25,17 @@ DRILL_FILES_DIR=${DRILL_FILES_DIR:-}
 DRILL_FILES_TOLERANCE_HOURS=${DRILL_FILES_TOLERANCE_HOURS:-48}
 DRILL_LOG=${DRILL_LOG:-$SYSTEM_BACKUP_DIR/restore-drill.log}
 DRILL_ALERT_CMD=${DRILL_ALERT_CMD:-}
+DRILL_DEAD_LETTER=${DRILL_DEAD_LETTER:-$SYSTEM_BACKUP_DIR/restore-drill.dead-letter}
+DRILL_STATE=${DRILL_STATE:-$SYSTEM_BACKUP_DIR/restore-drill.state}
+DRILL_CIRCUIT_THRESHOLD=${DRILL_CIRCUIT_THRESHOLD:-3}
+DRILL_CIRCUIT_OPEN_DAYS=${DRILL_CIRCUIT_OPEN_DAYS:-7}
+DRILL_FAILURES=0; DRILL_LAST_FAILURE=0
+if [[ -r $DRILL_STATE ]]; then
+  DRILL_FAILURES=$(sed -n 's/^failures=//p' "$DRILL_STATE" | tail -1); DRILL_FAILURES=${DRILL_FAILURES:-0}
+  DRILL_LAST_FAILURE=$(sed -n 's/^last_failure=//p' "$DRILL_STATE" | tail -1); DRILL_LAST_FAILURE=${DRILL_LAST_FAILURE:-0}
+  [[ $DRILL_FAILURES =~ ^[0-9]+$ ]] || DRILL_FAILURES=0
+  [[ $DRILL_LAST_FAILURE =~ ^[0-9]+$ ]] || DRILL_LAST_FAILURE=0
+fi
 [[ ${DRILL_TEST:-0} == 1 || $EUID -eq 0 || $(id -un) == postgres ]] || { echo "Run as root or as the postgres user (the scheduled timer): sudo bash $0" >&2; exit 1; }
 RESULT=fail; DETAIL=not-started; AUDITED=0
 audit() {
@@ -29,6 +46,15 @@ audit() {
   if [[ $RESULT != pass && -n $DRILL_ALERT_CMD ]]; then
     printf '%s\n' "$line" | bash -c "$DRILL_ALERT_CMD" || echo "WARNING: DRILL_ALERT_CMD failed" >&2
   fi
+  # Dead letter + circuit count: park the failure where an operator (and the next drill) can see it.
+  if [[ $RESULT == pass ]]; then
+    rm -f "$DRILL_DEAD_LETTER" 2>/dev/null || true
+    printf 'failures=0\nlast_failure=0\n' > "$DRILL_STATE" 2>/dev/null || true
+  elif [[ $DETAIL != circuit-open ]]; then
+    mkdir -p "$(dirname "$DRILL_DEAD_LETTER")" 2>/dev/null || true
+    printf '%s\n' "$line" > "$DRILL_DEAD_LETTER" 2>/dev/null || echo "WARNING: could not park the restore-drill dead letter at $DRILL_DEAD_LETTER" >&2
+    printf 'failures=%s\nlast_failure=%s\n' "$((DRILL_FAILURES + 1))" "$(date +%s)" > "$DRILL_STATE" 2>/dev/null || true
+  fi
 }
 cleanup() {
   if [[ -n ${SCRATCH:-} ]]; then pg -d postgres -c "DROP DATABASE IF EXISTS \"$SCRATCH\"" >/dev/null 2>&1 || true; fi
@@ -36,6 +62,11 @@ cleanup() {
 }
 trap cleanup EXIT
 fail() { DETAIL=$1; echo "FAIL: $2" >&2; exit 1; }
+# Open circuit: fail fast (audit + alert + exit 1 via the trap), never silently, never the heavy restore.
+if [[ ${DRILL_CIRCUIT_FORCE:-0} != 1 ]] && (( DRILL_FAILURES >= DRILL_CIRCUIT_THRESHOLD )) \
+   && (( $(date +%s) - DRILL_LAST_FAILURE < DRILL_CIRCUIT_OPEN_DAYS * 86400 )); then
+  fail circuit-open "Restore-drill circuit is open after $DRILL_FAILURES consecutive failures (dead letter: $DRILL_DEAD_LETTER). Fix the backup chain, then probe with DRILL_CIRCUIT_FORCE=1."
+fi
 DBURL_KEY='DATABASE_URL'
 # $SYSTEM_ENV_FILE_NAME holds the database connection URL
 read -r DB_PORT DB_NAME < <(python3 -c 'import sys, urllib.parse as u; p = u.urlsplit(sys.stdin.read().strip()); print(p.port or 5432, p.path.lstrip("/"))' <<<"$(sed -n "s/^${DBURL_KEY}=//p" "$CONF" 2>/dev/null | tail -1)") || true
