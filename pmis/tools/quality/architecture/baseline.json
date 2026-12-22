@@ -305,5 +305,10 @@
     "pmis/apps/api/src/pmo-wbs21/wbs21.service.ts",
     "pmis/apps/api/src/pmo/pmo-stage-gates.service.ts",
     "pmis/apps/api/src/pmo14/pmo14.service.ts"
-  ]
+  ],
+  "moduleCycleCeilings": {
+    "maxSccCount": 2,
+    "maxSccSize": 41,
+    "note": "Recorded 2026-12-21 (item 12) on exact head ee6f322d: SCCs 2, largest 41 measured by CI architecture gate. Shrink-only; never raise for new code."
+  }
 }

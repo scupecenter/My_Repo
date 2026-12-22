@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { getAutomationFlowLog, getAutomationFlowPreview, getGovernancePreview, useAutomationFlows, useCreateAutomationFlow, useSetGovernanceSettings, useSetOrchestrationSettings, useUpdateAutomationFlow } from '@/api/settings';
+import { getAutomationFlowLog, getAutomationFlowPreview, getGovernancePreview, useAutomationFlows, useCreateAutomationFlow, useReplayAutomationEvent, useSetGovernanceSettings, useSetOrchestrationSettings, useUpdateAutomationFlow } from '@/api/settings';
 import type { AutomationFlowLog, AutomationFlowPreview, GovernancePreview, GovernanceSettings } from '@/api/settings';
 import type { AutomationFlow, AutomationFlowInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -341,16 +341,20 @@ export function AutomationFlows() {
   const [askOrchReason, setAskOrchReason] = useState(false);
   const [orchNums, setOrchNums] = useState<Record<string, number> | null>(null);
   const update = useUpdateAutomationFlow();
+  const replayEvent = useReplayAutomationEvent();
+  const [replaySeq, setReplaySeq] = useState<number | null>(null);
   const [f, setF] = useState<Form | null>(null);
   const [askReason, setAskReason] = useState(false);
   if (!q.data) return <section className="card p-4" data-testid="page-automation-flows"><QueryFallback queries={[q]} testid="am-loading" /></section>;
 
-  const { rules, alert_rules, link_triggers, catalogue, orchestration, governance } = q.data;
-  const orchVal = orch ?? Object.fromEntries(Object.entries(orchestration).filter(([k, val]) => k !== 'version' && typeof val === 'boolean').map(([k, val]) => [k, val === true]));
+  const { rules, alert_rules, link_triggers, catalogue, orchestration, governance, event_bus } = q.data;
+  const orchVal = orch ?? { outbox_dead_letter_auto: false, ...Object.fromEntries(Object.entries(orchestration).filter(([k, val]) => k !== 'version' && typeof val === 'boolean').map(([k, val]) => [k, val === true])) };
   const orchNumVal = orchNums ?? {
     outbox_max_attempts: Number((orchestration as Record<string, unknown>).outbox_max_attempts ?? 5),
     outbox_retry_minutes: Number((orchestration as Record<string, unknown>).outbox_retry_minutes ?? 15),
     outbox_batch: Number((orchestration as Record<string, unknown>).outbox_batch ?? 100),
+    outbox_dead_letter_delay_minutes: Number((orchestration as Record<string, unknown>).outbox_dead_letter_delay_minutes ?? 60),
+    outbox_dead_letter_max_replays: Number((orchestration as Record<string, unknown>).outbox_dead_letter_max_replays ?? 3),
   };
   const errs = fieldErrors(create.error ?? update.error);
   const busy = create.isPending || update.isPending;
@@ -416,16 +420,49 @@ export function AutomationFlows() {
           ))}
         </div>
         <div className="flex flex-wrap gap-3">
-          {(['outbox_max_attempts', 'outbox_retry_minutes', 'outbox_batch'] as const).map((k) => (
+          {(['outbox_max_attempts', 'outbox_retry_minutes', 'outbox_batch', 'outbox_dead_letter_delay_minutes', 'outbox_dead_letter_max_replays'] as const).map((k) => (
             <label key={k} className="inline-flex items-center gap-1 text-sm">
               {t(`automationFlows.orch_${k}`, { defaultValue: k })}
               <input type="number" className="input w-24" data-testid={`am-orch-${k}`} value={orchNumVal[k]}
-                min={1} max={k === 'outbox_max_attempts' ? 20 : k === 'outbox_retry_minutes' ? 1440 : 500}
+                min={k === 'outbox_dead_letter_max_replays' ? 0 : 1} max={k === 'outbox_max_attempts' ? 20 : k === 'outbox_retry_minutes' ? 1440 : k === 'outbox_dead_letter_delay_minutes' ? 10080 : k === 'outbox_dead_letter_max_replays' ? 10 : 500}
                 onChange={(e) => setOrchNums({ ...orchNumVal, [k]: Number(e.target.value) })} />
             </label>
           ))}
         </div>
         <button className="btn" data-testid="am-orch-save" disabled={setOrch.isPending} onClick={() => setAskOrchReason(true)}>{t('common.save')}</button>
+      </div>
+
+      <div className="card space-y-3 p-4" data-testid="am-event-bus">
+        <h3 className="font-semibold">{ar ? 'ناقل أحداث الأتمتة' : 'Automation event bus'}</h3>
+        <p className="text-xs text-mute">
+          {ar
+            ? 'ترتيب معرف برقم تسلسلي لكل موضوع، منع تكرار بمفتاح حدوث واحد، إعادة بمحاولات وفاصل من الإعدادات أعلاه، وفشل ظاهر في الرسائل الميتة. التعطيل فعال: إيقاف الاستقبال أو الصادر يوقف الإدخال والتفريغ والإعادة.'
+            : 'Defined seq order per subject, one dedupe key per occurrence, retry from the settings above, and visible dead letters. Disable is effective: intake/outbox off stops emit, drain and replay.'}
+        </p>
+        <p className="text-sm" data-testid="am-event-bus-counts">
+          {ar ? 'قيد الانتظار' : 'Pending'}: {event_bus?.counts?.pending ?? 0} · {ar ? 'اكتمل' : 'Done'}: {event_bus?.counts?.done ?? 0} · {ar ? 'ميت' : 'Dead'}: {event_bus?.counts?.dead ?? 0} · {ar ? 'محجوب بالترتيب' : 'Blocked by order'}: {event_bus?.blocked ?? 0}
+        </p>
+        {(event_bus?.dead_letters ?? []).length === 0
+          ? <p className="text-sm text-mute" data-testid="am-event-bus-empty">{ar ? 'لا رسائل ميتة.' : 'No dead letters.'}</p>
+          : (
+            <ul className="grid gap-2">
+              {(event_bus?.dead_letters ?? []).map((d) => (
+                <li key={d.seq} className="rounded-lg border border-line p-3 text-sm" data-testid={`am-dead-${d.seq}`}>
+                  <span className="font-mono text-xs text-mute">#{d.seq}</span> {d.source}/{d.event} · {d.subject_key} · {ar ? 'محاولات' : 'attempts'} {d.attempts}
+                  {d.last_error ? <p className="mt-1 text-xs text-lateInk">{d.last_error}</p> : null}
+                  <button className="btn mt-2" data-testid={`am-replay-${d.seq}`} disabled={replayEvent.isPending}
+                    onClick={() => setReplaySeq(d.seq)}>{ar ? 'إعادة' : 'Replay'}</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        {replaySeq !== null && (
+          <FormDialog open onClose={() => setReplaySeq(null)} testid="am-replay-dialog"
+            title={ar ? 'إعادة حدث ميت' : 'Replay dead event'} busy={replayEvent.isPending}
+            error={replayEvent.isError ? errText(replayEvent.error!, t) : null}
+            onSubmit={(reason) => replayEvent.mutate({ seq: replaySeq, reason },
+              { onSuccess: () => { toast(t('settings.audited')); setReplaySeq(null); }, onError: () => setReplaySeq(null) })} />
+        )}
       </div>
 
       <Governance value={governance} />
@@ -712,7 +749,9 @@ export function AutomationFlows() {
           error={setOrch.isError ? errText(setOrch.error!, t) : null}
           onSubmit={(reason) => setOrch.mutate({ enabled: orchVal.enabled === true, assign: orchVal.assign === true, transition: orchVal.transition === true, create: orchVal.create === true, fill: orchVal.fill === true, comment: orchVal.comment === true, escalate: orchVal.escalate === true, email: orchVal.email === true, webhook: orchVal.webhook === true, event_intake: orchVal.event_intake === true, outbox: orchVal.outbox === true,
             outbox_max_attempts: orchNumVal.outbox_max_attempts, outbox_retry_minutes: orchNumVal.outbox_retry_minutes,
-            outbox_batch: orchNumVal.outbox_batch, reason },
+            outbox_batch: orchNumVal.outbox_batch, outbox_dead_letter_auto: orchVal.outbox_dead_letter_auto === true,
+            outbox_dead_letter_delay_minutes: orchNumVal.outbox_dead_letter_delay_minutes,
+            outbox_dead_letter_max_replays: orchNumVal.outbox_dead_letter_max_replays, reason },
             { onSuccess: () => { toast(t('settings.audited')); setAskOrchReason(false); setOrchState(null); }, onError: () => setAskOrchReason(false) })} />
       )}
       {askReason && (
