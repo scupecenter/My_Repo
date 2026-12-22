@@ -41,6 +41,7 @@ import { StaffVisibility } from './StaffVisibility';
 import { TeamScopeMatch } from './TeamScopeMatch';
 import { DeriveRulesScreen } from './DeriveRules';
 import { ReadyNotifyRulesScreen } from './ReadyNotifyRules';
+import { ConnectE2eSettings } from './ConnectE2eSettings'; // 9631 (Connect E2E encryption)
 import { GecolOrderWarnings } from './GecolOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
@@ -466,6 +467,7 @@ export function SettingsRoutes() {
           <Route path="external" element={<ConnectExternalSettings />} />
           <Route path="advanced" element={<ConnectAdvancedSettings />} />
           <Route path="meetings" element={<MeetingsSettings />} />
+          <Route path="e2e" element={<ConnectE2eSettings />} />
           <Route path="mobile" element={<ConnectMobileSettings />} />
         </Route>
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />

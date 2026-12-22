@@ -334,6 +334,9 @@ export { cleanNavLayout, customWidgetItems, flowConfig, getUiFeaturesSection, ou
 let pmoExportState = { default_format: 'pdf', pdf_orientation: 'portrait', site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, pdf_engine_enabled: true, pdf_chromium_path: null as string | null, pdf_no_sandbox: false, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null, version: 1, can_edit: true };
 const pmoExportView = () => ({ ...pmoExportState });
 
+// ---- 9631: Connect E2E encryption (0.15.9905). The settings door; the identity and devices live in handlers.org.ts.
+const e2eSettings = { enabled: false, default_for_new_threads: false, allow_plain_threads: true, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
+
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
@@ -4765,6 +4768,26 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     const r = reasonErr((await body<{ reason?: string }>(request)).reason); if (r) return r;
     C().sessions = C().sessions.filter((x) => !rows.includes(x)); save();
     return HttpResponse.json({ user: ref(rows[0]?.emp ?? '1001'), revoked_count: rows.length });
+  }),
+  // ---- 9631: Connect E2E encryption (0.15.9905). OFF by default; a change takes a reason and an If-Match and is audited in the real API.
+  http.get(`${B}/settings/connect-e2e`, () => {
+    const g = guard(); if (g) return g;
+    const j = { ...e2eSettings, can_edit: isAdmin() };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.put(`${B}/settings/connect-e2e`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const b = await body<{ reason?: string; value?: { enabled?: boolean; default_for_new_threads?: boolean; allow_plain_threads?: boolean } }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const v = ver(request, e2eSettings.version); if (v) return v;
+    const value = b.value ?? {};
+    for (const k of ['enabled', 'default_for_new_threads', 'allow_plain_threads'] as const) if (value[k] !== undefined && typeof value[k] !== 'boolean') return fields({ path: `/value/${k}`, code: 'invalid' });
+    const me = viewer()!;
+    Object.assign(e2eSettings, { ...value, version: e2eSettings.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(me.employee_id ?? '9999'), display_name: me.name, employee_id: me.employee_id } });
+    const j = { ...e2eSettings, can_edit: true };
+    return HttpResponse.json(j, tag(j.version));
   }),
   http.get(`${B}/pmo/risks/appetite/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false, currency: 'USD', appetite_statement: '', max_exposure_amount: 0, max_single_risk_amount: 0, max_critical_risks: 0, reserve_method: 'expected_monetary_value', contingency_pct: 10, management_reserve_pct: 5, review_cadence_days: 30 }, version: 1, updated_at: null }); }),
   http.put(`${B}/pmo/risks/appetite/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await body<{ settings?: object; reason?: string; version?: number }>(request); if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required'); return HttpResponse.json({ settings: b.settings, version: (b.version ?? 1) + 1, updated_at: new Date().toISOString() }); }),

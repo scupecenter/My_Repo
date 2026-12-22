@@ -4,6 +4,7 @@ info:
   version: 0.15.99994
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9905 (2026-12-11, migration 9631, mirror `db/sql/9631_connect_e2e.sql`, carrier #3910 rebuilt on current main): Connect end-to-end encryption for 1:1 messages, opt-in per conversation behind `connect.features.e2e` (off by default; while off every E2E door refuses). Ed25519 identity keys and X25519+Ed25519 device keys are generated on the device; private keys never leave the client, the server stores public keys, identity-signed certificates and per-device envelopes only (no escrow). Versioned AES-256-GCM channel keys wrapped per device (ephemeral X25519 ECDH, HKDF-SHA-256), rotation on member removal or device revocation, pinned directory with TOFU key-change warnings, recovery code with an opaque client-encrypted backup. New paths: `GET`/`PUT /settings/connect-e2e`, `GET`/`POST /messages/e2e/identity`, `POST /messages/e2e/identity/backup`, `GET`/`POST /messages/e2e/devices`, `POST /messages/e2e/devices/{device_id}/approve|revoke`, `GET /messages/e2e/directory`, `POST /messages/threads/e2e`, `POST /messages/threads/{thread_id}/e2e/upgrade`, `GET`/`POST /messages/threads/{thread_id}/e2e/keys`, `POST /messages/threads/{thread_id}/e2e/replies`. `MessageThread`/`MessageThreadSummary` gain `e2e`; `MessageItem` gains `e2e` and `key_version`. Additive.
     - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
@@ -66171,6 +66172,323 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/connect-e2e:
+    get:
+      tags: [settings]
+      operationId: getConnectE2eSettings
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: Read the Connect E2E door
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200':
+          description: The door state and who last changed it
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled: { type: boolean }
+                  default_for_new_threads: { type: boolean }
+                  allow_plain_threads: { type: boolean }
+                  version: { type: integer }
+                  updated_at: { type: [string, 'null'], format: date-time }
+                  updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+                  can_edit: { type: boolean }
+    put:
+      tags: [settings]
+      operationId: setConnectE2eSettings
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: Change the Connect E2E door (System Admin, reason, If-Match)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, value]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                value:
+                  type: object
+                  properties:
+                    enabled: { type: boolean }
+                    default_for_new_threads: { type: boolean }
+                    allow_plain_threads: { type: boolean }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: The new door state, content: { application/json: { schema: { $ref: '#/components/schemas/E2eSettingsState' } } } }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /messages/e2e/identity:
+    get:
+      tags: [messages]
+      operationId: getE2eIdentity
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: My identity key (public), its fingerprint, and whether a recovery backup exists
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200':
+          description: The identity state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  has_identity: { type: boolean }
+                  identity_public_key: { type: [string, 'null'] }
+                  identity_fingerprint: { type: [string, 'null'] }
+                  has_recovery_backup: { type: boolean }
+                  created_at: { type: [string, 'null'], format: date-time }
+    post:
+      tags: [messages]
+      operationId: createE2eIdentity
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: Create my identity key (public key only; the private key never leaves the device)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identity_public_key]
+              additionalProperties: false
+              properties:
+                identity_public_key: { type: string, pattern: '^[A-Za-z0-9_-]{40,512}={0,2}$' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '201': { description: The identity state }
+        '403': { description: The door is off }
+        '422': { description: The identity key is already set to a different key }
+  /messages/e2e/identity/backup:
+    post:
+      tags: [messages]
+      operationId: saveE2eRecoveryBackup
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: Save my recovery backup (an opaque client-encrypted blob the server cannot read)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recovery_backup]
+              additionalProperties: false
+              properties:
+                recovery_backup: { type: string, pattern: '^[A-Za-z0-9_-]{1,4096}={0,2}$' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: '{ saved: true }' }
+  /messages/e2e/devices:
+    get:
+      tags: [messages]
+      operationId: listE2eDevices
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: My devices (fingerprints and states; the keys themselves live in the directory read)
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200':
+          description: My devices, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string, format: uuid }
+                    fingerprint: { type: string, pattern: '^[0-9a-f]{16}$' }
+                    state: { type: string, enum: [pending, active, revoked] }
+                    created_at: { type: string, format: date-time }
+                    approved_at: { type: [string, 'null'], format: date-time }
+                    revoked_at: { type: [string, 'null'], format: date-time }
+    post:
+      tags: [messages]
+      operationId: registerE2eDevice
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: Register this device (the first device self-certifies; later ones wait for approval)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [device_public_key, device_signing_public_key, certificate]
+              additionalProperties: false
+              properties:
+                device_public_key: { type: string, pattern: '^[A-Za-z0-9_-]{40,512}={0,2}$' }
+                device_signing_public_key: { type: string, pattern: '^[A-Za-z0-9_-]{40,512}={0,2}$' }
+                certificate: { type: string, pattern: '^[A-Za-z0-9_-]{40,1024}={0,2}$' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '201': { description: '{ id } of the registered device' }
+  /messages/e2e/devices/{device_id}/approve:
+    parameters:
+      - { name: device_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: approveE2eDevice
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: Approve a pending device (an active device of mine must exist)
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: '{ approved: true }' }
+  /messages/e2e/devices/{device_id}/revoke:
+    parameters:
+      - { name: device_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: revokeE2eDevice
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: Revoke one of my devices (a rotation follows on every thread it could read)
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: '{ revoked: true }' }
+  /messages/e2e/directory:
+    get:
+      tags: [messages]
+      operationId: getE2eDirectory
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: The pinned directory for people I share a thread with (identity + active devices)
+      parameters:
+        - name: user_ids
+          in: query
+          required: true
+          schema: { type: string, description: 'Comma-separated user ids, 1 to 50' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200':
+          description: The directory entries (people without an identity are absent)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        user_id: { type: string, format: uuid }
+                        identity_public_key: { type: string }
+                        identity_fingerprint: { type: string }
+                        devices:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id: { type: string, format: uuid }
+                              device_public_key: { type: string }
+                              device_signing_public_key: { type: string }
+                              certificate: { type: string }
+                              state: { type: string, enum: [pending, active, revoked] }
+                              created_at: { type: string, format: date-time }
+  /messages/threads/e2e:
+    post:
+      tags: [messages]
+      operationId: startE2eThread
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: Start an encrypted thread (the client picks the thread id so the first message can be encrypted under it)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [thread_id, to_user_id, subject, ciphertext, key_version, envelopes]
+              additionalProperties: false
+              properties:
+                thread_id: { type: string, format: uuid }
+                to_user_id: { type: string, format: uuid }
+                subject: { type: string, minLength: 1, maxLength: 200 }
+                ciphertext: { type: string, pattern: '^[A-Za-z0-9_-]{1,32768}={0,2}$' }
+                key_version: { type: integer, enum: [1] }
+                envelopes: { $ref: '#/components/schemas/E2eEnvelopes' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '201': { description: The new thread, e2e true, the original carrying the ciphertext }
+        '403': { description: The door is off, or the recipient is not someone I may message }
+  /messages/threads/{thread_id}/e2e/upgrade:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: upgradeThreadToE2e
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: Upgrade a plain thread to encrypted (one-way; every participant needs an identity and an active device)
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: The thread, e2e true }
+  /messages/threads/{thread_id}/e2e/keys:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: listE2eThreadKeys
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: The channel key versions of a thread (envelopes only; the keys stay on the devices)
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200':
+          description: Versions newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  versions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        version: { type: integer }
+                        envelopes: { $ref: '#/components/schemas/E2eEnvelopes' }
+                        created_at: { type: string, format: date-time }
+    post:
+      tags: [messages]
+      operationId: distributeE2eThreadKey
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: Distribute a channel key version (a rotation is a fresh key at the next version)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, envelopes]
+              additionalProperties: false
+              properties:
+                version: { type: integer, minimum: 1 }
+                envelopes: { $ref: '#/components/schemas/E2eEnvelopes' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: '{ version }' }
+        '422': { description: The version is not the next one, or the envelopes do not cover exactly the active devices }
+  /messages/threads/{thread_id}/e2e/replies:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: replyE2eThread
+      description: '0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.'
+      summary: Send an encrypted reply under a channel-key version the thread already has
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ciphertext, key_version]
+              additionalProperties: false
+              properties:
+                ciphertext: { type: string, pattern: '^[A-Za-z0-9_-]{1,32768}={0,2}$' }
+                key_version: { type: integer, minimum: 1 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '201': { description: The thread with the new reply }
+        '422': { description: The thread is not encrypted, or the key version is unknown }
+
 components:
   securitySchemes:
     cookieAuth:
@@ -66543,6 +66861,27 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    E2eSettingsState:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        default_for_new_threads: { type: boolean }
+        allow_plain_threads: { type: boolean }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        can_edit: { type: boolean }
+    E2eEnvelopes:
+      type: object
+      description: One envelope per active device id, at most 200
+      additionalProperties:
+        type: object
+        required: [epk, nonce, wrapped]
+        additionalProperties: false
+        properties:
+          epk: { type: string, pattern: '^[A-Za-z0-9_-]{40,128}={0,2}$' }
+          nonce: { type: string, pattern: '^[A-Za-z0-9_-]{16,32}={0,2}$' }
+          wrapped: { type: string, pattern: '^[A-Za-z0-9_-]{40,128}={0,2}$' }
     DrillTrailStep:
       type: object
       required: [label, path]
@@ -74730,6 +75069,7 @@ components:
         last_deleted: { type: boolean, description: '0.15.8056: the newest message was deleted (tombstone); the preview is empty.' }
         pinned: { type: boolean, description: '0.15.9864: I pinned this thread; pinned threads sort in a group at the top, while connect.features.pins is on.' }
         draft: { oneOf: [{ $ref: '#/components/schemas/MessageDraftMark' }, { type: 'null' }], description: '0.15.9878: my own unsent draft of this thread; null when there is none or while connect.features.drafts is off.' }
+        e2e: { type: boolean, description: '0.15.9905: an end-to-end encrypted thread; previews stay empty.' }
     MessageAttachment:
       type: object
       required: [id, original_name, ext, mime_type, size_bytes]
@@ -74784,6 +75124,8 @@ components:
         system_message_id: { type: [string, 'null'], format: uuid, description: '0.15.9864: the message the system line is about.' }
         thread_mark: { oneOf: [{ $ref: '#/components/schemas/ChannelThreadMark' }, { type: 'null' }], description: '0.15.9866: the channel thread that sprang from this message; null when there is none or the module or the flow marks are off.' }
         link_previews: { type: array, description: '0.15.9876; only while connect.features.link_previews is on; the sender-hidden and domain-filtered cards never reach the payload.', items: { $ref: '#/components/schemas/LinkPreview' } }
+        e2e: { type: boolean, description: '0.15.9905: the body is ciphertext (base64url nonce || ciphertext); only a participant device can read it.' }
+        key_version: { type: [integer, 'null'], description: '0.15.9905: the channel key version of an encrypted message; null on a plain one.' }
     MessagingFeatures:
       type: object
       additionalProperties: false
@@ -75521,6 +75863,7 @@ components:
         parent_channel_id: { type: [string, 'null'], format: uuid, description: '0.15.9866: set on a channel thread: its channel. Participation, archive state and admin rights inherit from it.' }
         root_message_id: { type: [string, 'null'], format: uuid, description: '0.15.9866: set on a channel thread: the channel flow message it sprang from; it sits on top of the panel as `original`.' }
         my_draft: { oneOf: [{ $ref: '#/components/schemas/MessageDraft' }, { type: 'null' }], description: '0.15.9878: my own unsent draft, for the composer restore; null when there is none or while connect.features.drafts is off.' }
+        e2e: { type: boolean, description: '0.15.9905: an end-to-end encrypted thread (one-way upgrade; old plain messages stay readable).' }
     AnnouncementAudience:
       type: object
       additionalProperties: false
