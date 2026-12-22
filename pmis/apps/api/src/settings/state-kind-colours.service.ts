@@ -51,10 +51,10 @@ export class StateKindColoursService {
   }
 
   async save(input: z.infer<typeof stateKindColoursSchema>) {
-    await this.access.requireAdmin('settings', 'edit');
+    await this.access.requireAdmin('admin.settings', 'edit');
     const rows = await this.db.tx.$queryRaw<{ json: unknown }[]>`
       SELECT public.admin_save_state_kind_colours(
-        ${JSON.stringify(input.colours)}::jsonb, ${input.reason}, ${input.version}) AS json`;
+        ${JSON.stringify(input.colours)}::jsonb, ${input.reason}::text, ${input.version}::int) AS json`;
     return rows[0]?.json;
   }
 }
