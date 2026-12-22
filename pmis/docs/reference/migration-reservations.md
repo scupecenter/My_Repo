@@ -184,6 +184,7 @@ migrations are documented exceptions below, not renames.
 | 9895 | calendar_sync_registry_guard | #3884 |
 | 9896 | channel_chat_registry_guard | #3883 |
 | 9986 | external_integrations_slack | #3883 (keeper of 9986; ai_cost_ledger in #4059 renumbered to 99987 on 2026-12-19) |
+| 9897 | team_chat_registry_guard | #3882 |
 | 9898 | notification_matrix_registry_guard | #3889 |
 | 9899 | pmo_allocation_registry_guard | #3868 |
 | 9900 | pmo_stage_gates_registry_guard | #3871 |
@@ -376,6 +377,7 @@ historical exceptions so the gate can run on any tree.
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
 | 99988 | external_integrations_zoom | #4052 (renumbered from 9987 on 2026-12-21: 9987 keeper is pmo_cycle_registry_guard in merged #1399; 99988 sorts after 9986 slack and 99986 teams, no dependency on teams tables, before the 9998 definer patch in lexicographic order) |
 | 99986 | teams_graph_complete | #4055 (renumbered from 9985 on 2026-12-19: 9985 keeper is connect_mobile_activation in #4066; 99986 verified free on main and reserved here before the renumber; sorts after 9619 teams kind) |
+| 99992 | fk_leading_indexes | #4060 (SKILLS-FIX-20261218-07/08: 42 FK leading indexes + 3 schema-declared columns no migration created; renumbered from 9981 on 2026-12-20, keeper is ai_key_clear_test_audit in #4057, and 9993 is contested by the calendar carriers #3884/#3847; 99991 sorts after 99989/99990 and before the 9999 catalogue-only migration, so every referenced table and column already exists) |
 | 99901 | test2_transport_activation_pmo14 | #4060 (TEST2-20261218-28/29/31; renumbered from 9982 on union with main, 9982 is ui_brand_carbon keeper; renumbered from 9990 on restack onto main c0e8d6f56c8b, 9990 is site_health_weights_registry_guard in merged #2476; 99901 sorts before the 9997 policy sweep and 9998 definer patch, so both stay final) |
 | 9991 | integration_framework | #4054 (renumbered from 9981; keeper is ai_key_clear_test_audit in #4057) |
 | 9996 | inbound_webhook_api_keys | #4054 (DIRECT-ACT-43: inbound source linked to framework connection, allowed events, body/replay limits, scoped keys) |
@@ -401,6 +403,7 @@ historical exceptions so the gate can run on any tree.
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 | 12411 | ai_provider_adapters | #4056 |
 | 99995 | ai_provider_adapters_late_binding | #4056 (late binding for 12411: lexicographic order replays 12411 before 1661/9735, whose later ai_cfg/admin_set_ai_config definers overwrite the adapter patch; renumbered from 99988 on 2026-12-22 because #4052 took 99988 for external_integrations_zoom on main 5cdf6f78; 99995 sorts after 99994_integration_circuit_deadletter and before 9999_site_health_card, whose catalogue-only body defines no ai function, and re-applies the patch idempotently) |
+| 12312 | assignment_project_scope | #1257 |
 | 9981 | assignment_project_scope_late_binding | #1257 (renumbered from 9997 on 2026-12-20 because main #4065 claimed 9997 for rls_policy_roles and the duplicate-number gate refuses two 9997s; 9981 was free and sorts after 2640/7226 and before 9982; lexicographic order: 12312 replays before 2640 creates projects/sites.project_id, so its project FKs, grants and notification backfill bind here on a fresh install) |
 | 9910 | site_hub_registry_guard | #1156 (registry declaration for the site_hub section of ui.features seeded by 0997, which replays before 9639 in lexical order; description and consumers only, value untouched; number verified free in main, this carrier and this registry 2026-12-19) |
 | 9911 | site_hub_excel_seed_retirement | #1156 (Master decision 450, item 9663, Site Hub slice 4: later migration preserving values, identifiers, attachments and history; non-matching columns queued in site_hub_structure_review without deletion or regeneration; Excel seed ownership and orphan Excel assignments retired, Excel range fallback deleted from site-master-sections.ts; number verified free in main 318edd32, this carrier and this registry 2026-12-20) |

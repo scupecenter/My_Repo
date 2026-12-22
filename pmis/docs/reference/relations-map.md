@@ -387,6 +387,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **workflow_views**: `workflow_view_members` (workflow_id,view_code)
 - **zoom_meetings**: `zoom_artifacts` (zoom_meeting_id), `zoom_attendance` (zoom_meeting_id), `zoom_decision_links` (zoom_meeting_id), `zoom_invites` (zoom_meeting_id)
 
+<!-- generated:fk-appendix:end -->
 ```sql
 SELECT cl.relname AS child, cf.relname AS parent, string_agg(a.attname, ',') AS columns
 FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON cf.oid = k.confrelid

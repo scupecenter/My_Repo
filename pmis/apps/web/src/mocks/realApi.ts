@@ -1362,6 +1362,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/ai/test'],
   ['post', '/settings/ai/discover-models'], // 0.15.12411: the saved provider's model list (admin + step-up)
   ['put', '/settings/ai/embeddings-key'], ['post', '/settings/ai/embeddings-key/clear'], ['post', '/settings/ai/embeddings/test'], // 0.15.12411: independent embeddings key slot
+  ['get', '/settings/ai/analytics'],
   ['post', '/settings/ai/eval'],
   ['get', '/settings/ai/eval/reviews'],
   ['post', '/settings/ai/eval/reviews/:id/decision'],
@@ -1955,6 +1956,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/slack/test-connection'],
   ['get', '/settings/integrations/external/slack/messages'],
   ['post', '/integrations/slack/events'],
+  // Team chat (migration 9619).
   ['post', '/settings/integrations/external/teams/notify'],
   ['get', '/settings/integrations/external/teams/messages'],
   ['post', '/settings/integrations/external/teams/test-connection'],
@@ -1976,6 +1978,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/zoom/queue/process'],
   ['post', '/integrations/zoom/webhook'],
   ['get', '/integrations/zoom/oauth/callback'],
+  ['post', '/settings/integrations/external/google-meet/test-connection'],
   ['post', '/settings/integrations/external/google-meet/meetings/:id/create'],
   ['post', '/settings/integrations/external/google-meet/meetings/:id/update'],
   ['post', '/settings/integrations/external/google-meet/meetings/:id/cancel'],

@@ -463,6 +463,7 @@
     "elsewhere": "مكان آخر",
     "elsewhere_note": "تسجيل الحضور من مكان آخر يلزم له سبب وينتظر قرار المشرف.",
     "off_site_reason_hint": "لماذا تسجّل من خارج الموقع؟",
+    "register_pmo": "سجل حضور مكتب إدارة المشاريع",
     "register_project": "سجل حضور المشروع",
     "register_entries": "{{n}} قيد",
     "register_linked": "{{n}} مرتبط",

@@ -463,6 +463,7 @@
     "elsewhere": "Another place",
     "elsewhere_note": "Clocking in from another place needs a reason and waits for an admin decision.",
     "off_site_reason_hint": "Why are you away from the site?",
+    "register_pmo": "PMO attendance register",
     "register_project": "Project attendance register",
     "register_entries": "{{n}} entries",
     "register_linked": "{{n}} linked",

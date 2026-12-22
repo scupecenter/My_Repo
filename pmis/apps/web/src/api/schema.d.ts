@@ -3254,6 +3254,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/teams/webhook": {
         parameters: {
             query?: never;
             header?: never;
@@ -53372,6 +53373,7 @@ export interface components {
             embeddings_endpoint_url?: string;
             /** @description Explicit fallback (0.15.12411, default on): with no dedicated embeddings key, the provider key is sent only to a same-origin embeddings endpoint, never to another origin. */
             embeddings_key_fallback?: boolean;
+        };
         AiConfig: {
             /**
              * @description The mode: off (no read, no write; the default and the instant kill switch), read only, or read and write (write needs read).
@@ -53694,6 +53696,7 @@ export interface components {
                 local?: "dedicated" | "provider_fallback" | "provider" | "none";
                 /** @enum {string} */
                 external?: "dedicated" | "provider_fallback" | "provider" | "none";
+            };
             usage?: {
                 today?: number;
                 mine_today?: number;
@@ -84282,6 +84285,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    teamsWebhook: {
         parameters: {
             query?: never;
             header?: {
@@ -84411,6 +84415,7 @@ export interface operations {
             header?: {
                 "X-Slack-Signature"?: string;
                 "X-Slack-Request-Timestamp"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -111155,6 +111160,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getAiAnalytics: {
         parameters: {
             query?: {
                 day?: string;
