@@ -8,7 +8,11 @@
 --
 -- WHAT. Fail-closed, party-scoped read policies on all eleven tables, writes
 -- unchanged (seeding only, behind the grants and idm_* doors):
---   * no verified actor and no signed job  -> no rows, on every table;
+--   * no verified actor and no signed job  -> no rows, on every table
+--     (app_actor() is active-only, so a pending_assignment account, whose
+--     signed context names it but who is not an actor yet, still reads its
+--     own user row and its own party rows through app_ctx_user(), never the
+--     directory: GET /me must work for a pending account);
 --   * users: live directory for a verified actor; deleted, purged and
 --     break-glass accounts only for themselves or an identity admin;
 --   * groups: active groups for a verified actor, inactive admin-only;
@@ -25,6 +29,13 @@
 -- System Admin or an effective admin.users / admin.delegation / admin.groups
 -- / settings view right (assignments and delegations both count, through
 -- app_has_permission). Policies name their roles, never PUBLIC (9997).
+-- Each SELECT condition is installed twice: as the permissive policy and as a
+-- RESTRICTIVE policy of the same name suffix. 9981 (lexicographically after
+-- 12622 on a fresh install) replaces the permissive policy of
+-- user_role_assignment_projects with the old 12315 USING (true); permissive
+-- policies OR together but a restrictive policy ANDs, so the fail-closed
+-- condition still decides on a fresh install, and on an upgrade (12622 last)
+-- the pair is simply the same condition twice.
 -- Mirror: db/sql/12622_identity_rls_real.sql (byte-identical prisma migration).
 SELECT set_config('app.region_ids', '*', true);
 
@@ -50,20 +61,20 @@ $$;
 
 CREATE OR REPLACE FUNCTION identity_delegation_party(p_delegation uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT public.app_actor() IS NOT NULL AND (
+  SELECT public.app_ctx_user() IS NOT NULL AND (
     public.identity_actor_admin()
     OR EXISTS (SELECT 1 FROM public.delegations d
                 WHERE d.id = p_delegation
-                  AND (d.from_user_id = public.app_actor()
-                       OR d.target_user_id = public.app_actor()
-                       OR d.revoked_by = public.app_actor()
+                  AND (d.from_user_id = public.app_ctx_user()
+                       OR d.target_user_id = public.app_ctx_user()
+                       OR d.revoked_by = public.app_ctx_user()
                        OR (d.target_group_id IS NOT NULL AND EXISTS (
                              SELECT 1 FROM public.group_members gm
                               WHERE gm.group_id = d.target_group_id
-                                AND gm.user_id = public.app_actor()))
+                                AND gm.user_id = public.app_ctx_user()))
                        OR (d.target_role_id IS NOT NULL AND EXISTS (
                              SELECT 1 FROM public.user_role_assignments a
-                              WHERE a.user_id = public.app_actor()
+                              WHERE a.user_id = public.app_ctx_user()
                                 AND a.role_id = d.target_role_id
                                 AND a.valid_from <= now()
                                 AND (a.valid_to IS NULL OR a.valid_to > now()))))))
@@ -71,23 +82,25 @@ $$;
 
 CREATE OR REPLACE FUNCTION identity_assignment_visible(p_assignment uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT public.app_actor() IS NOT NULL AND EXISTS (
+  SELECT public.app_ctx_user() IS NOT NULL AND EXISTS (
     SELECT 1 FROM public.user_role_assignments a
      WHERE a.id = p_assignment
-       AND ((a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now()))
-            OR a.user_id = public.app_actor()
-            OR a.assigned_by = public.app_actor()
+       AND (((a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now()))
+             AND public.app_actor() IS NOT NULL)
+            OR a.user_id = public.app_ctx_user()
+            OR a.assigned_by = public.app_ctx_user()
             OR public.identity_actor_admin()))
 $$;
 
 CREATE OR REPLACE FUNCTION identity_group_member_visible(p_group uuid, p_user uuid, p_ends_on date) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT public.app_actor() IS NOT NULL AND (
-    p_user = public.app_actor()
+  SELECT public.app_ctx_user() IS NOT NULL AND (
+    p_user = public.app_ctx_user()
     OR public.identity_actor_admin()
     OR EXISTS (SELECT 1 FROM public.group_members me
-                WHERE me.group_id = p_group AND me.user_id = public.app_actor())
-    OR (coalesce(p_ends_on, current_date) >= current_date
+                WHERE me.group_id = p_group AND me.user_id = public.app_ctx_user())
+    OR (public.app_actor() IS NOT NULL
+        AND coalesce(p_ends_on, current_date) >= current_date
         AND EXISTS (SELECT 1 FROM public.groups g
                      WHERE g.id = p_group AND NOT g.is_system_admins AND g.is_active)))
 $$;
@@ -121,38 +134,84 @@ BEGIN
     EXECUTE format('CREATE POLICY rls_identity_delete ON public.%I FOR DELETE TO %s USING (public.app_is_seeding())', t, roles);
   END LOOP;
 
+  EXECUTE format('DROP POLICY IF EXISTS rls_identity_select_restrictive ON public.users');
   EXECUTE format('CREATE POLICY rls_identity_select ON public.users FOR SELECT TO %s USING (
     public.app_is_seeding() OR (SELECT public.identity_signed_job())
     OR ((SELECT public.app_actor()) IS NOT NULL
         AND ((deleted_at IS NULL AND purged_at IS NULL AND NOT is_break_glass)
              OR id = (SELECT public.app_actor())
-             OR (SELECT public.identity_actor_admin()))))', roles);
+             OR (SELECT public.identity_actor_admin())))
+    OR id = (SELECT public.app_ctx_user()))', roles);
+  EXECUTE format('CREATE POLICY rls_identity_select_restrictive ON public.users AS RESTRICTIVE FOR SELECT TO %s USING (
+    public.app_is_seeding() OR (SELECT public.identity_signed_job())
+    OR ((SELECT public.app_actor()) IS NOT NULL
+        AND ((deleted_at IS NULL AND purged_at IS NULL AND NOT is_break_glass)
+             OR id = (SELECT public.app_actor())
+             OR (SELECT public.identity_actor_admin())))
+    OR id = (SELECT public.app_ctx_user()))', roles);
+  EXECUTE format('DROP POLICY IF EXISTS rls_identity_select_restrictive ON public.groups');
   EXECUTE format('CREATE POLICY rls_identity_select ON public.groups FOR SELECT TO %s USING (
     public.app_is_seeding() OR (SELECT public.identity_signed_job())
     OR ((SELECT public.app_actor()) IS NOT NULL
         AND (is_active OR (SELECT public.identity_actor_admin()))))', roles);
+  EXECUTE format('CREATE POLICY rls_identity_select_restrictive ON public.groups AS RESTRICTIVE FOR SELECT TO %s USING (
+    public.app_is_seeding() OR (SELECT public.identity_signed_job())
+    OR ((SELECT public.app_actor()) IS NOT NULL
+        AND (is_active OR (SELECT public.identity_actor_admin()))))', roles);
+  EXECUTE format('DROP POLICY IF EXISTS rls_identity_select_restrictive ON public.group_members');
   EXECUTE format('CREATE POLICY rls_identity_select ON public.group_members FOR SELECT TO %s USING (
     public.app_is_seeding() OR (SELECT public.identity_signed_job())
     OR public.identity_group_member_visible(group_id, user_id, ends_on))', roles);
+  EXECUTE format('CREATE POLICY rls_identity_select_restrictive ON public.group_members AS RESTRICTIVE FOR SELECT TO %s USING (
+    public.app_is_seeding() OR (SELECT public.identity_signed_job())
+    OR public.identity_group_member_visible(group_id, user_id, ends_on))', roles);
+  EXECUTE format('DROP POLICY IF EXISTS rls_identity_select_restrictive ON public.delegations');
   EXECUTE format('CREATE POLICY rls_identity_select ON public.delegations FOR SELECT TO %s USING (
     public.app_is_seeding() OR (SELECT public.identity_signed_job())
     OR public.identity_delegation_party(id))', roles);
+  EXECUTE format('CREATE POLICY rls_identity_select_restrictive ON public.delegations AS RESTRICTIVE FOR SELECT TO %s USING (
+    public.app_is_seeding() OR (SELECT public.identity_signed_job())
+    OR public.identity_delegation_party(id))', roles);
+  EXECUTE format('DROP POLICY IF EXISTS rls_identity_select_restrictive ON public.delegation_grants');
   EXECUTE format('CREATE POLICY rls_identity_select ON public.delegation_grants FOR SELECT TO %s USING (
     public.app_is_seeding() OR (SELECT public.identity_signed_job())
     OR public.identity_delegation_party(delegation_id))', roles);
+  EXECUTE format('CREATE POLICY rls_identity_select_restrictive ON public.delegation_grants AS RESTRICTIVE FOR SELECT TO %s USING (
+    public.app_is_seeding() OR (SELECT public.identity_signed_job())
+    OR public.identity_delegation_party(delegation_id))', roles);
+  EXECUTE format('DROP POLICY IF EXISTS rls_identity_select_restrictive ON public.delegation_regions');
   EXECUTE format('CREATE POLICY rls_identity_select ON public.delegation_regions FOR SELECT TO %s USING (
     public.app_is_seeding() OR (SELECT public.identity_signed_job())
     OR public.identity_delegation_party(delegation_id))', roles);
+  EXECUTE format('CREATE POLICY rls_identity_select_restrictive ON public.delegation_regions AS RESTRICTIVE FOR SELECT TO %s USING (
+    public.app_is_seeding() OR (SELECT public.identity_signed_job())
+    OR public.identity_delegation_party(delegation_id))', roles);
+  EXECUTE format('DROP POLICY IF EXISTS rls_identity_select_restrictive ON public.user_role_assignments');
   EXECUTE format('CREATE POLICY rls_identity_select ON public.user_role_assignments FOR SELECT TO %s USING (
     public.app_is_seeding() OR (SELECT public.identity_signed_job())
     OR ((SELECT public.app_actor()) IS NOT NULL
         AND ((valid_from <= now() AND (valid_to IS NULL OR valid_to > now()))
              OR user_id = (SELECT public.app_actor())
              OR assigned_by = (SELECT public.app_actor())
-             OR (SELECT public.identity_actor_admin()))))', roles);
+             OR (SELECT public.identity_actor_admin())))
+    OR user_id = (SELECT public.app_ctx_user())
+    OR assigned_by = (SELECT public.app_ctx_user()))', roles);
+  EXECUTE format('CREATE POLICY rls_identity_select_restrictive ON public.user_role_assignments AS RESTRICTIVE FOR SELECT TO %s USING (
+    public.app_is_seeding() OR (SELECT public.identity_signed_job())
+    OR ((SELECT public.app_actor()) IS NOT NULL
+        AND ((valid_from <= now() AND (valid_to IS NULL OR valid_to > now()))
+             OR user_id = (SELECT public.app_actor())
+             OR assigned_by = (SELECT public.app_actor())
+             OR (SELECT public.identity_actor_admin())))
+    OR user_id = (SELECT public.app_ctx_user())
+    OR assigned_by = (SELECT public.app_ctx_user()))', roles);
   FOREACH t IN ARRAY ARRAY['user_role_assignment_modules', 'user_role_assignment_profiles',
                            'user_role_assignment_regions', 'user_role_assignment_projects'] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS rls_identity_select_restrictive ON public.%I', t);
     EXECUTE format('CREATE POLICY rls_identity_select ON public.%I FOR SELECT TO %s USING (
+      public.app_is_seeding() OR (SELECT public.identity_signed_job())
+      OR public.identity_assignment_visible(assignment_id))', t, roles);
+    EXECUTE format('CREATE POLICY rls_identity_select_restrictive ON public.%I AS RESTRICTIVE FOR SELECT TO %s USING (
       public.app_is_seeding() OR (SELECT public.identity_signed_job())
       OR public.identity_assignment_visible(assignment_id))', t, roles);
   END LOOP;
@@ -196,6 +255,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
                    AND (a.valid_to IS NULL OR a.valid_to > now()))
 $$;
 
+-- Revoke check door: POST /delegations/{id}/revoke must tell an existing
+-- delegation the caller may not revoke (403) from an unknown id (404), but a
+-- non-party can no longer read the row under the party-scoped policy. This
+-- narrow door returns only the delegator and the revoked flag for one id.
+CREATE OR REPLACE FUNCTION delegation_revoke_state(p_id uuid)
+RETURNS TABLE (from_user_id uuid, revoked boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT d.from_user_id, d.revoked FROM public.delegations d WHERE d.id = p_id
+$$;
+
 DO $$
 DECLARE f text; owner_role text;
 BEGIN
@@ -205,7 +274,8 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['identity_actor_admin()', 'identity_signed_job()',
     'identity_delegation_party(uuid)', 'identity_assignment_visible(uuid)',
     'identity_group_member_visible(uuid,uuid,date)',
-    'auth_session_load(text)', 'auth_user_load(uuid)', 'auth_user_has_assignment(uuid)'] LOOP
+    'auth_session_load(text)', 'auth_user_load(uuid)', 'auth_user_has_assignment(uuid)',
+    'delegation_revoke_state(uuid)'] LOOP
     IF owner_role IS NOT NULL THEN EXECUTE format('ALTER FUNCTION %s OWNER TO %I', f, owner_role); END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
@@ -213,6 +283,19 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f); END IF;
   END LOOP;
+  -- auth_session_load / auth_user_load call ui_effective_brand (0130, owner
+  -- definer, EXECUTE for the app role only). Inside a SECURITY DEFINER door
+  -- the nested call is checked as the door owner, so without this grant every
+  -- sign-in died with 42501 permission denied for ui_effective_brand (the
+  -- session was created, then loading it back failed). Grant the door owner
+  -- roles, mirroring the ops_limit grants.
+  IF to_regprocedure('public.ui_effective_brand(text)') IS NOT NULL THEN
+    FOREACH f IN ARRAY ARRAY['sham_identity_owner', 'pmis_identity_owner', 'sham_definer', 'pmis_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = f) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.ui_effective_brand(text) TO %I', f);
+      END IF;
+    END LOOP;
+  END IF;
 END $$;
 
 -- Live catalogue assertion: all eleven enabled+forced, no SELECT policy left
@@ -230,7 +313,10 @@ BEGIN
      AND (NOT (c.relrowsecurity AND c.relforcerowsecurity)
           OR EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND p.polcmd = 'r'
                       AND (p.polroles = '{0}' OR pg_get_expr(p.polqual, p.polrelid) = 'true'))
-          OR NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND p.polcmd = 'r'));
+          OR NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND p.polcmd = 'r')
+          OR NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND p.polcmd = 'r'
+                          AND NOT p.polpermissive
+                          AND pg_get_expr(p.polqual, p.polrelid) <> 'true'));
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION '12622: identity tables without real forced RLS: %', bad;
   END IF;

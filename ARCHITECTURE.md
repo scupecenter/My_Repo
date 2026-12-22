@@ -123,16 +123,16 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1029, "mirrors": 1029, "models": 238, "enums": 35, "paths": 2194, "operations": 2748, "apiDirs": 131, "webPages": 458, "apiTests": 841, "webTests": 702} -->
-| Fact | Value on 2026-12-21 | Recount |
+<!-- architecture-snapshot: {"migrations": 1032, "mirrors": 1032, "models": 238, "enums": 35, "paths": 2208, "operations": 2763, "apiDirs": 131, "webPages": 458, "apiTests": 843, "webTests": 702} -->
+| Fact | Value on 2026-12-22 | Recount |
 |---|---|---|
-| Prisma migrations | 1029 folders, highest `99994` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1029 files, highest `99994` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1032 folders, highest `99994` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1032 files, highest `99994` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 238 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2194 and 2748 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API paths and operations | 2208 and 2763 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 131 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 458 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 841 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| API test files | 840 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
 | Web test files | 702 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
@@ -142,9 +142,9 @@ the same pull request, or the gate fails.
 
 The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
 
-## 9. Latest audit state (2026-12-21)
+## 9. Latest audit state (2026-12-22)
 
-Refreshed from live GitHub state on 2026-12-21. The 54-item security and
+Refreshed from live GitHub state on 2026-12-22 (main `43d31161ba63`). The 68 SonarQube issues that failed the ratchet gate on `main` were fixed and merged in #4083 with the gate green on its exact head, and register two-perspectives #4068 merged. The 54-item security and
 architecture-audit scope is **54 executed and pushed plus 0 remaining**.
 ARCH46-11, the `pmis/` to `sham/` rename (#3497), is coded and pushed and
 merges absolutely last after every carrier still editing inside `pmis/`
@@ -156,7 +156,7 @@ What the audit changed in the picture: Steering Committee is merged on
 `main` above PMO (#4050), with committee decision links reading it (#3980 merged);
 central registers live in the PMO layer as the single source of truth and
 appear inside each project filtered to that project's data and permissions
-(#4068), Site Hub and Dismantle being perspectives on the same source,
+(#4068 merged), Site Hub and Dismantle being perspectives on the same source,
 never a second register (#1156 merged); one engine per concern behind
 declared module boundaries, one settings gateway, and one event bus with
 order, dedupe, retry and dead-letter handling (#4068); a single SSO stack

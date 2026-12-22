@@ -26,7 +26,7 @@ describe('identity RLS (ARCH46-22, 12622)', () => {
     const rows = (await db.query(
       `SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,
               (SELECT string_agg(pg_get_expr(p.polqual, p.polrelid), ' | ') FROM pg_policy p
-                WHERE p.polrelid = c.oid AND p.polcmd = 'r') AS qual,
+                WHERE p.polrelid = c.oid AND p.polcmd = 'r' AND NOT p.polpermissive) AS restrictive_qual,
               (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid AND p.polroles = '{0}') AS public_policies
          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = 'public' AND c.relname = ANY($1::text[])`,
@@ -36,8 +36,11 @@ describe('identity RLS (ARCH46-22, 12622)', () => {
     for (const r of rows) {
       expect(r.relrowsecurity, r.relname).toBe(true);
       expect(r.relforcerowsecurity, r.relname).toBe(true);
-      expect(r.qual, r.relname).toBeTruthy();
-      expect(r.qual.trim().toLowerCase(), r.relname).not.toBe('true');
+      // The fail-closed condition must survive as a RESTRICTIVE policy (ANDed):
+      // 9981 replays after 12622 on a fresh install and replaces the permissive
+      // policy of user_role_assignment_projects with USING (true).
+      expect(r.restrictive_qual, r.relname).toBeTruthy();
+      expect(r.restrictive_qual.trim().toLowerCase(), r.relname).not.toBe('true');
       expect(r.public_policies, r.relname).toBe(0);
     }
   });
@@ -85,7 +88,8 @@ describe('identity RLS (ARCH46-22, 12622)', () => {
       await beginAs(db, admin.id);
       expect(Number((await db.query(`SELECT count(*)::int AS n FROM delegations WHERE id = $1`, [deleg.id])).rows[0].n)).toBe(1);
       expect(Number((await db.query(`SELECT count(*)::int AS n FROM users WHERE id = $1`, [gone.id])).rows[0].n)).toBe(1);
-      expect(Number((await db.query(`SELECT count(*)::int AS n FROM group_members WHERE group_id = $1`, [grp.id])).rows[0].n)).toBe(1);
+      // The admin reads the roster (their own membership at least; the bootstrap admin is in it too).
+      expect(Number((await db.query(`SELECT count(*)::int AS n FROM group_members WHERE group_id = $1 AND user_id = $2`, [grp.id, admin.id])).rows[0].n)).toBe(1);
       // Writes stay closed for the app role even with an actor (grants + policy).
       await db.query('SAVEPOINT idm_write');
       await expect(db.query(`UPDATE users SET display_name = 'x' WHERE id = $1`, [actor.id])).rejects.toBeTruthy();
