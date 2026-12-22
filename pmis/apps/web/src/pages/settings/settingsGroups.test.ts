@@ -38,8 +38,8 @@ describe('settings hubs', () => {
   });
 
   it('names every hub and goal in English and Arabic', () => {
-    const enS = (en as Record<string, Record<string, string>>).settings;
-    const arS = (ar as Record<string, Record<string, string>>).settings;
+    const enS = (en as unknown as Record<string, Record<string, string>>).settings;
+    const arS = (ar as unknown as Record<string, Record<string, string>>).settings;
     for (const g of SETTINGS_GROUPS) {
       expect(enS[`group_${g.key}`]).toBeTruthy();
       expect(arS[`group_${g.key}`]).toBeTruthy();
