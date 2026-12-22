@@ -84,7 +84,7 @@ const selectionToSet = (s: RowSelectionState): Set<string> =>
 const setToSelection = (ids: ReadonlySet<string>): RowSelectionState =>
   Object.fromEntries([...ids].map((id) => [id, true]));
 
-export interface TableEngineOptions<T> {
+interface TableEngineOptions<T> {
   rows: T[];
   cols: EngineCol<T>[];
   rowId: (row: T) => string;
