@@ -184,8 +184,6 @@ info:
     - 0.15.9612 (2026-12-13): server-side API performance measurement (migration 9612, mirror `db/sql/9612_api_perf_measurement.sql`). Additive. Per request: total time, database time inside calls through the request transaction client, query count per route template, safe labels only (method, route template, status class, timings, counts, query fingerprint; never ids, query strings, bodies or argument values). Setting `observability.api_perf` with sampling, retention, flush/buffer/refresh cadences, query budget (count and database time, warn or enforce in-flight; total time alert-only), N+1 threshold, aggregated alerts with channels, regression thresholds and excluded routes. New `GET`/`PUT /settings/api-perf` (settings view/edit, reason, audited; the GET answers per-route p50/p95/p99 with split database time and the aggregated alerts) and `POST /settings/api-perf/alerts/{id}/ack`. New tables `api_perf_samples` and `api_perf_alerts` (FORCE RLS, definer doors only, KEEP in the data reset). No permission key or role change.
     - 0.15.9364 (2026-12-08): Report2 client error receiver and settings coverage, one carrier, ordered fixes: (1) migration 9113 the receiver store and alert doors, (2) migration 9126 the daily quota per signed-in user, (3) migration 9337 the log text of a client error, (4) migration 9364 `client_error_purge()` runs only as the signed background job named `client_error_purge` (mirror `db/sql/9364_client_error_purge_job_only.sql`, identical; plan `docs/plans/2026-12-06-portfolio-merge-order.md`). Contract-visible change: new `GET /settings/coverage` (`getSettingsCoverage`, admin only). Additive, no table or key removed.
     - 0.15.11711 (2026-12-13): report governance (migration 11711, mirror `db/sql/11711_report_governance.sql`). Additive. Definition versioning with an approval workflow (`GET/POST /reports/source-index/versions/{reportKey}`, submit/approve/reject, diff, rollback into a new draft; an approval supersedes the previous approved version), approval publishes the version (`published_at`), certification binds to the exact published version and hash and is flagged stale when a newer version is published, certification can require an approved version when the admin enables it, a quality monitor over source quality history (`GET /reports/source-index/quality-monitor`: trend, changes, flapping, critical-since and stale-measurement alerts), and the full governance settings (`GET/PUT /reports/source-index/governance/settings`, System Admin, reason, If-Match, audit). Certification, lineage and current quality status (10321) are not rebuilt.
-    - 0.15.99996 (2026-12-12): state-kind colour overrides (L4-4, v2 wave 0, migrations 99995 and 99996). Additive. The setting `state_kinds.colours` (one colour per kind, or null for the shared default tone): `GET /settings/state-kind-colours` (every signed-in user) and `PUT /settings/state-kind-colours` (System Admin, reason, If-Match, audited `state_kind_colours_update`). The eight reconciled kinds default to null; the ten PMO kinds (project health on-track/at-risk/late, gate outcome pass/conditional/kill, risk low/medium/high/critical) carry their named colours. No new notification type, no grant change beyond the new functions.
-    - 0.15.99995 (2026-12-12): state kinds reconciled to the closed eight (L4-4, v2 wave 0, migration 99995). Additive. `list_values.kind` (open, progress, waiting, done, late, rejected, neutral, lock; default neutral), backfilled from the value names (wait becomes waiting; progress and rejected re-inferred; lock stays lock with its distinct colour). `ListValue`, `ListValueInput` and `ListValuePatch` gain `kind`; `admin_save_list_value` accepts it. Settings > Registers > Lists shows the kind and lets it be picked per value (suggested from the label).
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.9677 (2026-12-11): PMO bundle J-2, the PMO path settings and metrics (migration 9677, mirror `db/sql/9677_pmo_path_settings.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). The `pmo.path` settings document (demand intake limits, gate notification and due defaults, automation switch, tick parameters, governance board seat default, approval-area switch) with a Settings > Data > PMO path page (System Admin, reason, audited, deep merge so a partial save never drops sibling keys) and live path metrics (`GET /settings/pmo-path`, `PUT /settings/pmo-path`, `GET /pmo/path/metrics`; `admin_save_pmo_path_settings`, `pmo_path_metrics`).
     - 0.15.9676 (2026-12-11): PMO bundle J-2, the PMO decision areas and the funding quorum (migration 9676, mirror `db/sql/9676_pmo_approval_areas.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). Four PMO areas in `approval_areas()` (`pmo_demand`, `pmo_stage_gate`, `pmo_allocation`, `pmo_contract`) that reuse the quorum engine (9120): a funding decision is blocked until its `pmo_demand` quorum policy is approved, and the deciders follow the governance route (`GET /pmo/approval-areas`, `GET /pmo/demands/{id}/funding-quorum`, `GET /pmo/demands/{id}/funding-deciders`; `pmo_approval_areas_json`, `pmo_funding_quorum_check`, `pmo_funding_deciders`).
@@ -34158,41 +34156,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/state-kind-colours:
-    get:
-      tags: [settings]
-      operationId: getStateKindColours
-      summary: The state-kind colour overrides (L4-4, 0.15.99996)
-      description: |
-        0.15.99996. Every signed-in user. The `state_kinds.colours` setting: one colour per kind, or null for the shared default tone. The eight reconciled kinds default to null; the ten PMO kinds carry their named colours.
-      responses:
-        '200':
-          description: The colour overrides.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/StateKindColours'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [settings]
-      operationId: saveStateKindColours
-      summary: Save the state-kind colour overrides (L4-4, 0.15.99996)
-      description: |
-        0.15.99996. System Admin (403 `action_forbidden` otherwise), reason, If-Match on the version, audited `state_kind_colours_update`. Partial: a kind left out keeps its colour. An unknown kind is a field error; a colour that is not #RRGGBB or null is a field error; saving the same values is 409 `invalid_transition`.
-      x-db-path: admin_save_state_kind_colours
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/StateKindColoursInput'}
-      responses:
-        '200':
-          description: The saved overrides.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/StateKindColours'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/scoped:
     get:
@@ -80188,7 +80151,7 @@ components:
               label_ar: { type: [string, 'null'] }
               groups: { type: array, items: { type: string }, description: '0.12.5. Functional groups of the value (for example CW, TE; closed for an action status).' }
               colour: { type: [string, 'null'], description: '0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only.' }
-              kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral, lock], description: '0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only.' }
+              kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only.' }
     ListRef:
       type: object
       description: '0.12.5 (Q104). The list catalogue a list field reads.'
@@ -80257,7 +80220,7 @@ components:
         groups: { type: array, items: { type: string } }
         sort_order: { type: integer }
         is_active: { type: boolean }
-        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral, lock], description: '0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.' }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.' }
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'] }
@@ -80336,7 +80299,7 @@ components:
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'], maxLength: 80 }
-        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral, lock], description: '0.15.1382 (FR-4). Absent = neutral.' }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). Absent = neutral.' }
         reason: { type: string, minLength: 3 }
     ListValuePatch:
       type: object
@@ -80352,7 +80315,7 @@ components:
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'], maxLength: 80 }
-        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral, lock], description: '0.15.1382 (FR-4). Absent = unchanged.' }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). Absent = unchanged.' }
         reason: { type: string, minLength: 3 }
     LegacyConversionProposal:
       type: object
@@ -86238,27 +86201,6 @@ components:
         found: {type: boolean}
         value: {}
         scope: {type: [string, 'null'], enum: [user, device, project, global, system, null]}
-    StateKindColours:
-      type: object
-      required: [colours, version]
-      properties:
-        colours:
-          type: object
-          description: 'One colour per kind (#RRGGBB) or null for the shared default tone. The eight reconciled kinds (open, progress, waiting, done, late, rejected, neutral, lock) plus the ten PMO kinds (pmo_on_track, pmo_at_risk, pmo_late, pmo_gate_pass, pmo_gate_conditional, pmo_gate_kill, pmo_risk_low, pmo_risk_medium, pmo_risk_high, pmo_risk_critical).'
-          additionalProperties: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
-        version: { type: integer, description: 'ETag (If-Match).' }
-        updated_at: { type: [string, 'null'], format: date-time }
-        updated_by: { type: [string, 'null'], format: uuid }
-    StateKindColoursInput:
-      type: object
-      required: [colours, reason, version]
-      additionalProperties: false
-      properties:
-        colours:
-          type: object
-          additionalProperties: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
-        reason: { type: string, minLength: 2, maxLength: 200 }
-        version: { type: integer, minimum: 0 }
     ScopedSettingsList:
       description: '0.15.9152 (P-18). The rows of one settings list.'
       type: object

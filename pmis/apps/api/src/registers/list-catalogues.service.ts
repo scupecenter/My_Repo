@@ -72,7 +72,7 @@ const valueFields = {
   is_default: z.boolean().optional(),
   parent_code: z.string().min(1).max(80).nullable().optional(),
   kind: z
-    .enum(['open', 'progress', 'waiting', 'done', 'late', 'rejected', 'neutral', 'lock'])
+    .enum(['open', 'progress', 'waiting', 'done', 'late', 'rejected', 'neutral'])
     .optional(),
   reason,
 };

@@ -62186,7 +62186,7 @@ export interface components {
                  * @description 0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only.
                  * @enum {string}
                  */
-                kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
+                kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             }[];
         };
         /** @description 0.12.5 (Q104). The list catalogue a list field reads. */
@@ -62268,7 +62268,7 @@ export interface components {
              * @description 0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.
              * @enum {string}
              */
-            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
+            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             colour?: string | null;
             is_default?: boolean;
             parent_code?: string | null;
@@ -62347,7 +62347,7 @@ export interface components {
              * @description 0.15.1382 (FR-4). Absent = neutral.
              * @enum {string}
              */
-            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         ListValuePatch: {
@@ -62364,7 +62364,7 @@ export interface components {
              * @description 0.15.1382 (FR-4). Absent = unchanged.
              * @enum {string}
              */
-            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         LegacyConversionProposal: {
