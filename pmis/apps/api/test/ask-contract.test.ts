@@ -114,8 +114,11 @@ describe('PMO39: Ask project scope, one rule on every door', () => {
     for (const src of ['sites', 'register_records', 'document_files', 'task_instances', 'snags']) {
       expect(q.text).toContain(src);
     }
-    expect(q.text.match(/project_id = \$1::uuid/g)).toHaveLength(6);
-    expect(q.values).toEqual(['11111111-1111-4111-8111-111111111111', ['a', 'b']]);
+    // Prisma.sql binds each interpolation in order: the 6 UNION branches each
+    // bind the project id and the id list once ($1/$2, $3/$4, ..., $11/$12).
+    expect(q.text.match(/project_id = \$\d+::uuid/g)).toHaveLength(6);
+    expect(q.text.match(/= ANY\(\$\d+::text\[\]\)/g)).toHaveLength(6);
+    expect(q.values).toEqual(Array.from({ length: 6 }, () => ['11111111-1111-4111-8111-111111111111', ['a', 'b']]).flat());
   });
 
   it('a confirmed generated query is refused under a project scope, and only there', () => {
