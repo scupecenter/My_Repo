@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
 import { AutomationFlowsService } from '../jobs/automation-flows.service';
 import { RulesController } from './rules.controller';
 
@@ -22,6 +22,18 @@ export class AutomationFlowsController extends RulesController<AutomationFlowsSe
   @Get('governance-preview')
   governancePreview() {
     return this.svc.governancePreview();
+  }
+
+  /** 4298: the ordered event bus — health, blocked count and dead letters. */
+  @Get('event-bus')
+  eventBus() {
+    return this.svc.eventBus();
+  }
+
+  /** 4298: replay one dead letter by seq (reason, audited, idempotent). */
+  @Post('event-bus/:seq/replay')
+  replayEvent(@Param('seq') seq: string, @Body() body: unknown) {
+    return this.svc.replayEvent(seq, body);
   }
 
   @Get(':id/preview')

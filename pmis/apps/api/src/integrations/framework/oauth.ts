@@ -22,6 +22,8 @@ export interface OAuthTokens {
   accessToken: string;
   refreshToken: string | null;
   expiresAt: Date | null;
+  /** Refresh-token expiry when the provider states it (refresh_expires_in). */
+  refreshExpiresAt: Date | null;
   scope: string | null;
 }
 
@@ -100,10 +102,13 @@ async function tokenCall(
     throw new OAuthError('provider_error', `The provider token endpoint answered ${res.status}.`);
   }
   const expiresIn = typeof body.expires_in === 'number' && body.expires_in > 0 ? body.expires_in : null;
+  const refreshExpiresIn = [body.refresh_expires_in, body.refresh_token_expires_in]
+    .find((v): v is number => typeof v === 'number' && v > 0) ?? null;
   return {
     accessToken: body.access_token,
     refreshToken: typeof body.refresh_token === 'string' && body.refresh_token ? body.refresh_token : null,
     expiresAt: expiresIn ? new Date(Date.now() + expiresIn * 1000) : null,
+    refreshExpiresAt: refreshExpiresIn ? new Date(Date.now() + refreshExpiresIn * 1000) : null,
     scope: typeof body.scope === 'string' ? body.scope : null,
   };
 }

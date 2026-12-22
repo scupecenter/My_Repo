@@ -103,6 +103,14 @@ export class ErpOpsController {
   @Get("journal")
   journal(@Auth() _auth: AuthContext, @Query("link") link: string | undefined) { void _auth; return this.svc.journal(link); }
 
+  @Get("circuits")
+  circuits(@Auth() _auth: AuthContext) { void _auth; return this.svc.circuits(); }
+
+  @Post("circuits/:key/reset")
+  circuitReset(@Auth() _auth: AuthContext, @Param("key") key: string, @Body() body: unknown) {
+    void _auth; return this.svc.circuitReset(key, body);
+  }
+
   @Get("dead-letter")
   deadLetter(@Auth() _auth: AuthContext, @Query("link") link: string | undefined) { void _auth; return this.svc.deadLetter(link); }
 

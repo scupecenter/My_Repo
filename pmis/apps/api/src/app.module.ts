@@ -130,6 +130,7 @@ import { ApiPerfService } from './perf/api-perf.service';
 import { SettingsCoverageController } from './settings/settings-coverage.controller';
 import { RateLimiter } from './auth/rate-limiter';
 import { SessionGuard } from './auth/session.guard';
+import { PmoReadOnlyGuard } from './registers/pmo-read-only.guard';
 import { SessionService } from './auth/session.service';
 import { StepUpService } from './auth/step-up.service';
 import { SyslogService } from './auth/syslog.service';
@@ -786,6 +787,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       { provide: APP_GUARD, useClass: SessionGuard },
       { provide: APP_INTERCEPTOR, useClass: ApiPerfInterceptor }, // 9612 outermost: measures the whole request including its transaction
       { provide: APP_GUARD, useClass: LicenseModuleGuard }, // license module gate (9968): every PMO/Connect feature route is judged through the central route map; refuses only an enforced module missing from a signed license
+      { provide: APP_GUARD, useClass: PmoReadOnlyGuard }, // PMO register unification: ?perspective=pmo on the seven procurement-group domains reads only; every write door refuses before the handler
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
