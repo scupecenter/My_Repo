@@ -10,9 +10,12 @@ name: "CodeQL (security-extended)"
 on:
   push:
     branches: [main]
-  pull_request:
   schedule:
-    - cron: '17 4 * * 1'
+    - cron: '17 4 * * *'
+
+concurrency:
+  group: codeql-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
 
 permissions:
   actions: read
@@ -23,8 +26,6 @@ jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
-    # warn-first until CodeQL findings are triaged to zero on main
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
