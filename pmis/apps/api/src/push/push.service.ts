@@ -4,7 +4,7 @@ import { Prisma } from '../generated/prisma/client';
 import webpush from 'web-push';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
-import { ProblemException } from '../common/problem';
+import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig, type WebPushConfig } from '../config/config';
 import { DbService } from '../db/db.service';
@@ -108,6 +108,63 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     await this.refreshTransport();
     const r = await this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_admin_status_json() AS r`);
     return { enabled: this.enabled, ...r };
+  }
+
+  /** Generate a fresh VAPID pair on the server, seal the private key in the
+   * transport store and switch Web Push on (item 23): first activation needs
+   * no key hunt — generate, then browsers subscribe with the public key. */
+  async generateVapid(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can generate VAPID keys.' });
+    const b = parse(z.object({
+      subject: z.string().trim().regex(/^(mailto:[^@\s]+@[^@\s]+|https:\/\/[^\s]+)$/).max(320),
+      sender_name: z.string().trim().max(200).optional(),
+      reason: z.string().trim().min(3).max(500),
+      version: z.number().int().min(0).optional(),
+    }).strict(), raw);
+    const keys = webpush.generateVAPIDKeys();
+    const saved = await saveTransport(this.db, this.config, 'vapid', {
+      enabled: true, reason: b.reason, version: b.version, secret: keys.privateKey,
+      config: { public_key: keys.publicKey, subject: b.subject },
+    });
+    await this.refreshTransport();
+    return { enabled: this.enabled, public_key: keys.publicKey, subject: b.subject,
+      sender_name: b.sender_name ?? null, version: saved.version };
+  }
+
+  /** Send a test push to the admin's own subscribed browsers now. */
+  async testPush(auth: AuthContext): Promise<Record<string, unknown>> {
+    if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can send a test push.' });
+    await this.refreshTransport();
+    if (!this.enabled) throw new ProblemException(409, 'invalid_transition', { detail: 'Web Push is not configured: generate or enter the VAPID settings in Settings and switch the channel on.' });
+    const subs = await this.registers.call<Array<{ id: string; endpoint: string; p256dh: string; auth: string }>>(
+      auth, Prisma.sql`SELECT push_my_subscriptions() AS r`);
+    if (!subs.length) throw problems.validation(
+      [{ path: '/subscriptions', code: 'empty', message: 'This admin has no subscribed browser yet; turn notifications on in this browser first.' }],
+      'No subscribed browser for the test push.');
+    let sent = 0; let failed = 0;
+    for (const sub of subs) {
+      try {
+        await this.send({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+          JSON.stringify({ type: 'test', url: '/inbox' }));
+        sent += 1;
+      } catch { failed += 1; }
+    }
+    return { sent, failed, browsers: subs.length };
+  }
+
+  /** Every subscription (System Admin): masked endpoint host, owner, health. */
+  async adminSubscriptions(auth: AuthContext, limit = 200): Promise<Record<string, unknown>> {
+    const items = await this.registers.call<unknown[]>(auth,
+      Prisma.sql`SELECT push_admin_subscriptions_json(${limit}::integer) AS r`);
+    return { items, total: items.length };
+  }
+
+  async adminDeleteSubscription(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(500) }).strict(), raw);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation(
+      [{ path: '/id', code: 'invalid', message: 'A subscription id.' }], 'Invalid subscription id.');
+    return this.registers.call<Record<string, unknown>>(auth,
+      Prisma.sql`SELECT push_admin_delete_subscription(${id}::uuid, ${b.reason}::text) AS r`);
   }
 
   /** One pass of the sender. Returns how many browsers were pushed and how many failed. */

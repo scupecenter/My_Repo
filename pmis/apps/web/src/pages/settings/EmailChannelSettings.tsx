@@ -35,6 +35,10 @@ export function EmailChannelSettings() {
   const [enabled, setEnabled] = useState(false);
   const [reason, setReason] = useState('');
   const [clearSecret, setClearSecret] = useState(false);
+  const [provider, setProvider] = useState('smtp');
+  const [fromName, setFromName] = useState('');
+  const [domain, setDomain] = useState('');
+  const [apiBase, setApiBase] = useState('');
   // Seed the form once from the stored values (or the live settings): adjusting state during
   // render is the React-recommended alternative to an effect for this.
   if (!seeded && stored.data && Object.keys(stored.data.config).length > 0) {
@@ -42,6 +46,8 @@ export function EmailChannelSettings() {
     setSeeded(true);
     setHost(String(c.host ?? '')); setPort(c.port ? String(c.port) : ''); setTls(String(c.tls ?? 'starttls'));
     setFrom(String(c.from ?? '')); setUsername(String(c.username ?? '')); setVerifyCert(c.verify_certificate !== false);
+    setProvider(String(c.provider ?? 'smtp')); setFromName(String(c.from_name ?? ''));
+    setDomain(String(c.domain ?? '')); setApiBase(String(c.api_base ?? ''));
     setEnabled(stored.data.enabled);
   } else if (!seeded && s) {
     setSeeded(true);
@@ -55,8 +61,10 @@ export function EmailChannelSettings() {
   const d = q.data;
   const portN = Number(port);
   const errs: Record<string, string> = {};
-  if (!/^[A-Za-z0-9.-]{1,253}$/.test(host.trim())) errs.host = 'emailchan.err_host';
-  if (!Number.isInteger(portN) || portN < 1 || portN > 65535) errs.port = 'emailchan.err_port';
+  if (provider === 'smtp' && !/^[A-Za-z0-9.-]{1,253}$/.test(host.trim())) errs.host = 'emailchan.err_host';
+  if (provider === 'smtp' && (!Number.isInteger(portN) || portN < 1 || portN > 65535)) errs.port = 'emailchan.err_port';
+  if (provider !== 'smtp' && !password && !stored.data?.has_secret) errs.password = 'emailchan.err_password';
+  if (provider === 'mailgun' && !/^[A-Za-z0-9.-]{1,253}$/.test(domain.trim())) errs.domain = 'emailchan.err_host';
   if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(from.trim())) errs.from = 'emailchan.err_from';
   if (username.trim() && !password && !stored.data?.has_secret) errs.password = 'emailchan.err_password';
   const bad = Object.keys(errs).length > 0;
@@ -90,6 +98,29 @@ export function EmailChannelSettings() {
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t('emailchan.form_title')}</legend>
         <p className="text-xs text-mute">{t('emailchan.form_note')}</p>
+        <label className="block text-sm">{t('emailchan.provider')}
+          <select className="input mt-1 w-full" data-testid="emailchan-provider" value={provider}
+            onChange={(e) => { setProvider(e.target.value); setChecked(false); }}>
+            <option value="smtp">{t('emailchan.provider_smtp')}</option>
+            <option value="resend">Resend</option>
+            <option value="sendgrid">SendGrid</option>
+            <option value="mailgun">Mailgun</option>
+          </select>
+        </label>
+        {provider !== 'smtp' && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm">{t('emailchan.from_name')}
+              <input className="input mt-1 w-full" data-testid="emailchan-from-name" value={fromName} maxLength={200} onChange={(e) => { setFromName(e.target.value); setChecked(false); }} />
+            </label>
+            <label className="block text-sm">{t('emailchan.domain')}
+              <input className="input mt-1 w-full" dir="ltr" data-testid="emailchan-domain" value={domain} maxLength={253} onChange={(e) => { setDomain(e.target.value); setChecked(false); }} />
+              {errs.domain && <span className="text-xs text-danger">{t(errs.domain)}</span>}
+            </label>
+            <label className="block text-sm">{t('emailchan.api_base')}
+              <input className="input mt-1 w-full" dir="ltr" data-testid="emailchan-api-base" value={apiBase} maxLength={500} placeholder="https://" onChange={(e) => { setApiBase(e.target.value); setChecked(false); }} />
+            </label>
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm">{t('emailchan.host')}
             <input className="input mt-1 w-full" dir="ltr" data-testid="emailchan-host" value={host} maxLength={253} onChange={(e) => { setHost(e.target.value); setChecked(false); }} />
@@ -140,8 +171,12 @@ export function EmailChannelSettings() {
           onClick={() => saveStored.mutate(
             { enabled, reason: reason.trim(), version: stored.data?.version, clear_secret: clearSecret,
               ...(password ? { secret: password } : {}),
-              config: { host: host.trim(), port: portN, tls, from: from.trim(), verify_certificate: verifyCert,
-                ...(username.trim() ? { username: username.trim() } : {}) } },
+              config: provider === 'smtp'
+                ? { provider, host: host.trim(), port: portN, tls, from: from.trim(), verify_certificate: verifyCert,
+                    ...(username.trim() ? { username: username.trim() } : {}) }
+                : { provider, from: from.trim(), from_name: fromName.trim(),
+                    ...(domain.trim() ? { domain: domain.trim() } : {}),
+                    ...(apiBase.trim() ? { api_base: apiBase.trim() } : {}) } },
             { onSuccess: () => { setChecked(true); setPassword(''); toast(t('emailchan.saved')); },
               onError: (err) => toast(errText(err, t)) })}>
           {t('emailchan.save')}

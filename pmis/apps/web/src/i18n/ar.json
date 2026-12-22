@@ -21148,5 +21148,20 @@
     "title": "الصحة",
     "hint": "درجة الصحة {{score}} ({{band}})",
     "label": "درجة صحة الموقع {{score}}، {{band}}"
-  }
+  },
+  "wps.generate": "توليد مفاتيح VAPID والتفعيل",
+  "wps.generate_note": "التفعيل الأول: يولّد الخادم زوج المفاتيح ويختم المفتاح الخاص ويشغّل Push. ثم تشترك المتصفحات بالمفتاح العام.",
+  "wps.sender_name": "اسم المرسل",
+  "wps.test_send": "إرسال Push اختبار لمتصفحاتي",
+  "wps.test_result": "Push الاختبار: أُرسل {{sent}} وفشل {{failed}} من {{browsers}} متصفح.",
+  "wps.subscriptions_title": "الاشتراكات",
+  "wps.subscriptions_note": "كل متصفح مشترك ومالكه وصحته. إزالة اشتراك توقف Push لذلك المتصفح.",
+  "wps.sub_remove": "إزالة",
+  "wps.sub_failed": "{{count}} فشل",
+  "emailchan.provider": "القناة",
+  "emailchan.provider_smtp": "خادم SMTP",
+  "emailchan.provider_api_key": "مفتاح API",
+  "emailchan.from_name": "اسم المرسل",
+  "emailchan.domain": "نطاق الإرسال (Mailgun)",
+  "emailchan.api_base": "رابط قاعدة API (اختياري)"
 }

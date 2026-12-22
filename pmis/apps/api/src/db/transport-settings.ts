@@ -23,6 +23,10 @@ export type TransportChannel = 'smtp' | 'vapid';
 
 const smtpConfig = z
   .object({
+    provider: z.enum(['smtp', 'resend', 'sendgrid', 'mailgun']).optional(),
+    from_name: z.string().max(200).optional(),
+    domain: z.string().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
+    api_base: z.string().regex(/^https:\/\/[^\s]+$/).max(500).optional(),
     host: z.string().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
     port: z.number().int().min(1).max(65535).optional(),
     tls: z.enum(['starttls', 'tls', 'none']).optional(),
@@ -165,4 +169,24 @@ export function vapidFromTransport(rt: TransportRuntime | null): WebPushConfig |
   const subject = str(rt.config.subject);
   if (!publicKey || !subject || !rt.secret) return null;
   return { enabled: true, publicKey, privateKey: rt.secret, subject };
+}
+
+export interface MailApiTransportConfig {
+  provider: 'resend' | 'sendgrid' | 'mailgun';
+  apiKey: string; fromAddress: string; fromName: string;
+  domain: string; apiBase: string; timeoutMs: number;
+}
+
+/** Stored mail-API row -> the provider config, or null when SMTP/not complete. */
+export function mailApiFromTransport(rt: TransportRuntime | null): MailApiTransportConfig | null {
+  if (!rt) return null;
+  const c = rt.config;
+  const provider = str(c.provider);
+  if (provider !== 'resend' && provider !== 'sendgrid' && provider !== 'mailgun') return null;
+  const from = str(c.from);
+  if (!from || !rt.secret) return null;
+  if (provider === 'mailgun' && !str(c.domain)) return null;
+  return { provider, apiKey: rt.secret, fromAddress: from, fromName: str(c.from_name),
+    domain: str(c.domain), apiBase: str(c.api_base),
+    timeoutMs: typeof c.timeout_ms === 'number' ? c.timeout_ms : 15_000 };
 }

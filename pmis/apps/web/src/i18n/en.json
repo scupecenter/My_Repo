@@ -21014,5 +21014,20 @@
     "title": "Health",
     "hint": "Health score {{score}} ({{band}})",
     "label": "Site health score {{score}}, {{band}}"
-  }
+  },
+  "wps.generate": "Generate VAPID keys and enable",
+  "wps.generate_note": "First activation: the server generates the key pair, seals the private key and switches Web Push on. Browsers then subscribe with the public key.",
+  "wps.sender_name": "Sender name",
+  "wps.test_send": "Send test push to my browsers",
+  "wps.test_result": "Test push: {{sent}} sent, {{failed}} failed of {{browsers}} browsers.",
+  "wps.subscriptions_title": "Subscriptions",
+  "wps.subscriptions_note": "Every subscribed browser, its owner and health. Removing one stops pushes to that browser.",
+  "wps.sub_remove": "Remove",
+  "wps.sub_failed": "{{count}} failures",
+  "emailchan.provider": "Channel",
+  "emailchan.provider_smtp": "SMTP server",
+  "emailchan.provider_api_key": "API key",
+  "emailchan.from_name": "Sender name",
+  "emailchan.domain": "Sending domain (Mailgun)",
+  "emailchan.api_base": "API base URL (optional)"
 }
