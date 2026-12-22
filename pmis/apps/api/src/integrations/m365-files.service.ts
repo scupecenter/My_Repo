@@ -9,10 +9,12 @@ import { DbDoorService } from '../platform/db-door';
 import { gated } from '../jobs/job-gate';
 import { ExternalIntegrationsService } from './external-integrations.service';
 import {
-  M365_KINDS, M365Config, M365Kind, m365Config, m365CreateLinkBody, m365DecisionDocument,
-  m365DecisionFileName, m365DrivePath, m365Endpoints, m365InviteBody, m365ItemPathRef,
-  m365AuthorizeUrl, m365CodeExchangeBody, m365JoinPath, m365MissingConfig, m365TokenRequest,
-  m365ValidFileName, mapM365Item, parseM365Secret,
+  M365_KINDS, M365Config, M365Kind, M365SyncLinkRow, M365SyncRemoteItem, M365SyncStateRow,
+  m365Config, m365CreateLinkBody, m365DecisionDocument, m365DefaultFolderPath,
+  m365DefaultSubfolders, m365DecisionFileName, m365DrivePath, m365Endpoints, m365InviteBody,
+  m365ItemPathRef, m365AuthorizeUrl, m365CodeExchangeBody, m365JoinPath, m365LibrariesPath,
+  m365MissingConfig, m365SyncPlan, m365TokenRequest, m365ValidFileName, mapM365Item,
+  mapM365Library, parseM365Secret,
 } from './m365-files-graph';
 
 type Json = Record<string, unknown>;
@@ -35,7 +37,7 @@ const uploadBody = z.object({
   content_base64: z.string().min(1).max(140_000_000),
   content_type: z.string().trim().max(200).optional(),
   conflict_behavior: z.enum(['replace', 'rename', 'fail']).default('replace'),
-  entity_type: z.enum(['decision', 'document', 'task', 'record', 'site', 'contractor', 'invoice']).optional(),
+  entity_type: z.enum(['decision', 'document', 'task', 'record', 'site', 'contractor', 'invoice', 'project', 'register']).optional(),
   local_id: z.string().trim().min(1).max(200).optional(),
   reason,
 }).strict();
@@ -67,7 +69,7 @@ const shareLinkBody = z.object({
   reason,
 }).strict();
 const linkBody = z.object({
-  entity_type: z.enum(['decision', 'document', 'task', 'record', 'site', 'contractor', 'invoice']),
+  entity_type: z.enum(['decision', 'document', 'task', 'record', 'site', 'contractor', 'invoice', 'project', 'register']),
   local_id: z.string().trim().min(1).max(200),
   item_id: itemId,
   relation: z.string().trim().min(1).max(60).default('document'),
@@ -75,6 +77,19 @@ const linkBody = z.object({
 }).strict();
 const decisionLinkBody = z.object({ file_name: fileName.optional(), reason }).strict();
 const queueBody = z.object({ reason }).strict();
+const defaultFolderBody = z.object({
+  entity_type: z.enum(['project', 'record', 'register', 'decision', 'document', 'task', 'site', 'contractor', 'invoice']),
+  local_id: z.string().trim().min(1).max(200),
+  name: z.string().trim().min(1).max(200).optional(),
+  register: z.string().trim().min(1).max(200).optional(),
+  reason,
+}).strict();
+const syncBody = z.object({ dry_run: z.boolean().default(false), reason }).strict();
+const roundtripBody = z.object({
+  folder_path: folderPath,
+  keep_file: z.boolean().default(false),
+  reason,
+}).strict();
 const oauthStartBody = z.object({ reason }).strict();
 const oauthCallbackBody = z.object({
   code: z.string().trim().min(1).max(4000),
@@ -103,6 +118,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
   private readonly tokens = new Map<M365Kind, TokenCache>();
   private timer: NodeJS.Timeout | undefined;
   private busy = false;
+  private readonly lastSyncAt = new Map<M365Kind, number>();
 
   constructor(
     private readonly ext: ExternalIntegrationsService,
@@ -134,10 +150,25 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
           // Off or incompletely configured kinds queue nothing and stay silent here;
           // the Settings test button surfaces the exact missing value to the admin.
         }
+        try {
+          await this.scheduledSyncPass(kind);
+        } catch {
+          // Same silence rule as the queue: an off or incomplete kind syncs nothing.
+        }
       }
     } finally {
       this.busy = false;
     }
+  }
+
+  /** Two-way sync on the admin interval (Settings), as the signed m365_files job. */
+  private async scheduledSyncPass(kind: M365Kind): Promise<void> {
+    const ctx = await this.context(kind, true);
+    if (!ctx.cfg.sync_enabled) return;
+    const intervalMs = (ctx.cfg.sync_interval_minutes ?? 60) * 60_000;
+    if (Date.now() - (this.lastSyncAt.get(kind) ?? 0) < intervalMs) return;
+    this.lastSyncAt.set(kind, Date.now());
+    await this.synchronizeInternal(kind, false, 'Scheduled two-way synchronization.', true);
   }
 
   private kind(raw: string): M365Kind {
@@ -663,6 +694,302 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     });
     this.tokens.delete(kind);
     return { kind, connected: true, auth_mode: 'delegated_refresh' };
+  }
+
+
+  // ---- Libraries, default folders, two-way synchronization, round-trip test (point 22) ----
+
+  /** Document libraries of the configured site/owner, for the admin to pick one in Settings. */
+  async listLibraries(rawKind: string): Promise<Json> {
+    const ctx = await this.context(rawKind);
+    if (ctx.kind === 'sharepoint' && !ctx.cfg.site_hostname) {
+      throw problems.validation([{ path: '/config/site_hostname', code: 'invalid',
+        message: 'Enter site_hostname and site_path in Settings before listing libraries.' }]);
+    }
+    const { data } = await this.graph(ctx, 'GET', m365LibrariesPath(ctx.kind, ctx.cfg));
+    const items = (Array.isArray(data.value) ? (data.value as Json[]) : [])
+      .map((raw) => mapM365Library(raw, ctx.cfg.drive_id));
+    return { kind: ctx.kind, selected_drive_id: ctx.cfg.drive_id ?? null, items };
+  }
+
+  /** Creates every missing segment of a folder path; existing segments are kept, never renamed. */
+  private async ensureFolderChain(
+    ctx: { kind: M365Kind; cfg: M365Config; secret: ReturnType<typeof parseM365Secret> },
+    path: string,
+  ): Promise<{ item: ReturnType<typeof mapM365Item>; created: string[]; existing: string[] }> {
+    const segments = path.split('/').map((x) => x.trim()).filter(Boolean);
+    const created: string[] = [];
+    const existing: string[] = [];
+    let current = '';
+    let item: ReturnType<typeof mapM365Item> | null = null;
+    for (let index = 0; index < segments.length; index += 1) {
+      const segment = segments[index] as string;
+      current = current ? `${current}/${segment}` : segment;
+      try {
+        const { data } = await this.graph(ctx, 'GET',
+          `${this.drive(ctx)}${m365ItemPathRef(current)}?$select=id,name,webUrl,folder,parentReference`);
+        item = mapM365Item(data);
+        existing.push(current);
+      } catch (e) {
+        const detail = e instanceof ProblemException ? String(e.opts.detail ?? '') : '';
+        if (!detail.includes('itemNotFound') && !detail.includes('http_404')) throw e;
+        const parentPath = segments.slice(0, index).join('/');
+        const base = `${this.drive(ctx)}${m365ItemPathRef(parentPath)}`;
+        const { data } = await this.graph(ctx, 'POST', `${base}/children`, {
+          json: { name: segment, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' },
+        });
+        item = mapM365Item(data);
+        created.push(current);
+      }
+    }
+    if (!item) {
+      throw problems.validation([{ path: '/path', code: 'invalid', message: 'A folder path is required.' }]);
+    }
+    return { item, created, existing };
+  }
+
+  /**
+   * The default folder handler: one project/record/register gets its folder chain from the
+   * Settings template, the standard subfolders inside it, and a link back to the entity.
+   * Idempotent: running it again creates nothing and returns the same folder.
+   */
+  async provisionDefaultFolders(rawKind: string, raw: unknown): Promise<Json> {
+    const b = parse(defaultFolderBody, raw);
+    const ctx = await this.context(rawKind);
+    const path = m365DefaultFolderPath(ctx.cfg, b);
+    const main = await this.ensureFolderChain(ctx, path);
+    const subfolders: { path: string; created: boolean }[] = [];
+    for (const sub of m365DefaultSubfolders(ctx.cfg)) {
+      const subPath = `${path}/${sub}`;
+      const made = await this.ensureFolderChain(ctx, subPath);
+      subfolders.push({ path: subPath, created: made.created.includes(subPath) });
+    }
+    const link = await this.saveLinkRow(ctx.kind, b.entity_type, b.local_id, main.item,
+      'default_folder', b.reason);
+    await this.record(ctx.kind, 'default_folder', 'ok', main.item.id, main.item.drive_id,
+      { entity_type: b.entity_type, local_id: b.local_id, path, created: main.created.length }, null);
+    return {
+      kind: ctx.kind, path, item: main.item, link,
+      created: main.created, existing: main.existing, subfolders,
+    };
+  }
+
+  /** Bounded breadth-first scan of the sync folder; truncated scans never prove a deletion. */
+  private async scanRemote(
+    ctx: { kind: M365Kind; cfg: M365Config; secret: ReturnType<typeof parseM365Secret> },
+  ): Promise<{ items: M365SyncRemoteItem[]; complete: boolean; root: string }> {
+    const root = m365JoinPath(ctx.cfg.sync_folder ?? ctx.cfg.root_folder, '').replace(/\/$/, '');
+    const max = ctx.cfg.sync_max_items ?? 200;
+    const items: M365SyncRemoteItem[] = [];
+    const queue: string[] = [root];
+    let complete = true;
+    while (queue.length > 0) {
+      const folder = queue.shift() as string;
+      const { data } = await this.graph(ctx, 'GET',
+        `${this.drive(ctx)}${m365ItemPathRef(folder)}/children?$top=200&$select=id,name,size,webUrl,file,folder,eTag,lastModifiedDateTime,parentReference`);
+      const children = Array.isArray(data.value) ? (data.value as Json[]) : [];
+      if (typeof data['@odata.nextLink'] === 'string') complete = false;
+      for (const raw of children) {
+        const item = mapM365Item(raw);
+        const childPath = folder ? `${folder}/${item.name}` : item.name;
+        if (item.is_folder) {
+          queue.push(childPath);
+          continue;
+        }
+        items.push({
+          id: item.id, name: item.name, path: childPath, size: item.size,
+          modified_at: item.modified_at,
+          etag: typeof raw.eTag === 'string' ? raw.eTag : null,
+          web_url: item.web_url, drive_id: item.drive_id,
+        });
+        if (items.length >= max) {
+          complete = false;
+          queue.length = 0;
+          break;
+        }
+      }
+    }
+    return { items, complete, root };
+  }
+
+  async synchronize(rawKind: string, raw: unknown): Promise<Json> {
+    const b = parse(syncBody, raw);
+    return this.synchronizeInternal(this.kind(rawKind), b.dry_run, b.reason, false);
+  }
+
+  /**
+   * One two-way pass under the Settings rules. Inbound: new/changed library files become or
+   * refresh system links. Outbound: a renamed system link renames the library file, and a
+   * vanished decision document is re-uploaded. Conflicts follow the policy; a manual policy
+   * reports and writes nothing for that item. Every applied item updates the sync state.
+   */
+  private async synchronizeInternal(
+    kind: M365Kind, dryRun: boolean, reasonText: string, viaJob: boolean,
+  ): Promise<Json> {
+    const ctx = await this.context(kind, viaJob);
+    if (!ctx.cfg.sync_enabled && viaJob) {
+      return { kind, skipped: true, reason: 'sync_enabled is off in Settings' };
+    }
+    const scan = await this.scanRemote(ctx);
+    const stateJson = await this.door(viaJob,
+      Prisma.sql`SELECT m365_sync_state_json(${kind}::text) AS r`);
+    const linksJson = await this.door(viaJob,
+      Prisma.sql`SELECT m365_file_links_json(${kind}::text) AS r`);
+    const state = (Array.isArray(stateJson.items) ? stateJson.items : []) as unknown as M365SyncStateRow[];
+    const links = (Array.isArray(linksJson.items) ? linksJson.items : []) as unknown as M365SyncLinkRow[];
+    const remoteById = new Map(scan.items.map((i) => [i.id, i]));
+    const linksByItem = new Map<string, M365SyncLinkRow[]>();
+    for (const l of links) {
+      const list = linksByItem.get(l.item_id) ?? [];
+      list.push(l);
+      linksByItem.set(l.item_id, list);
+    }
+    const plan = m365SyncPlan({
+      remote: scan.items, state, links,
+      direction: ctx.cfg.direction ?? 'two_way',
+      conflict_policy: ctx.cfg.conflict_policy ?? 'manual',
+      delete_propagation: ctx.cfg.sync_delete_propagation === true,
+      scan_complete: scan.complete,
+    });
+    const counts: Record<string, number> = {};
+    const conflicts: { item_id: string; reason: string }[] = [];
+    const missing: string[] = [];
+    let applied = 0;
+    let failed = 0;
+    for (const action of plan) {
+      counts[action.kind] = (counts[action.kind] ?? 0) + 1;
+      if (action.kind === 'report_conflict') conflicts.push({ item_id: action.item_id, reason: action.reason });
+      if (action.kind === 'report_missing') missing.push(action.item_id);
+      if (dryRun || action.kind === 'noop'
+        || action.kind === 'report_conflict' || action.kind === 'report_missing') continue;
+      try {
+        const remote = remoteById.get(action.item_id);
+        if ((action.kind === 'link_remote' || action.kind === 'update_link') && remote) {
+          const existing = linksByItem.get(action.item_id) ?? [];
+          if (existing.length === 0) {
+            await this.saveLinkRow(kind, 'document', remote.path, {
+              id: remote.id, name: remote.name, is_folder: false, size: remote.size,
+              web_url: remote.web_url, mime_type: null, created_at: null,
+              modified_at: remote.modified_at, drive_id: remote.drive_id,
+              download_url: null, child_count: null,
+            }, 'synchronized', reasonText, viaJob);
+          } else {
+            for (const link of existing) {
+              await this.saveLinkRow(kind, link.entity_type, link.local_id, {
+                id: remote.id, name: remote.name, is_folder: false, size: remote.size,
+                web_url: remote.web_url, mime_type: null, created_at: null,
+                modified_at: remote.modified_at, drive_id: remote.drive_id,
+                download_url: null, child_count: null,
+              }, 'synchronized', reasonText, viaJob);
+            }
+          }
+        } else if (action.kind === 'rename_remote' && remote) {
+          const link = (linksByItem.get(action.item_id) ?? [])[0];
+          if (link && link.name !== remote.name) {
+            await this.graph(ctx, 'PATCH', `${this.drive(ctx)}/items/${encodeURIComponent(action.item_id)}`,
+              { json: { name: link.name } });
+            remote.name = link.name;
+          }
+        } else if (action.kind === 'unlink_deleted') {
+          for (const link of linksByItem.get(action.item_id) ?? []) {
+            await this.door(viaJob, Prisma.sql`SELECT m365_file_link_delete(
+              ${kind}::text, ${link.id}::uuid, ${reasonText}::text) AS r`);
+          }
+          await this.door(viaJob, Prisma.sql`SELECT m365_sync_state_delete(
+            ${kind}::text, ${action.item_id}::text, ${reasonText}::text) AS r`);
+        } else if (action.kind === 'reupload_decision') {
+          const link = (linksByItem.get(action.item_id) ?? [])
+            .find((l) => l.entity_type === 'decision');
+          if (link) await this.linkDecisionDocument(kind, link.local_id, { reason: reasonText }, viaJob);
+          await this.door(viaJob, Prisma.sql`SELECT m365_sync_state_delete(
+            ${kind}::text, ${action.item_id}::text, ${reasonText}::text) AS r`);
+        }
+        if (remote && action.kind !== 'unlink_deleted') {
+          await this.door(viaJob, Prisma.sql`SELECT m365_sync_state_save(${JSON.stringify({
+            kind, drive_id: remote.drive_id, item_id: remote.id, name: remote.name,
+            path: remote.path, size: remote.size, etag: remote.etag,
+            modified_at: remote.modified_at,
+          })}::jsonb, ${reasonText}::text) AS r`);
+        }
+        applied += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    const result: Json = {
+      kind, dry_run: dryRun, root: scan.root, scanned: scan.items.length,
+      scan_complete: scan.complete, direction: ctx.cfg.direction ?? 'two_way',
+      conflict_policy: ctx.cfg.conflict_policy ?? 'manual',
+      delete_propagation: ctx.cfg.sync_delete_propagation === true,
+      counts, applied, failed, conflicts, missing,
+      actions: plan.map((a) => ({ kind: a.kind, item_id: a.item_id, reason: a.reason })),
+    };
+    await this.record(kind, 'synchronization', failed > 0 ? 'failed' : 'ok', null, null,
+      { scanned: scan.items.length, counts, applied, failed, dry_run: dryRun }, null, viaJob);
+    return result;
+  }
+
+  /**
+   * Live upload/download round-trip from the screen: upload a probe file with a random
+   * token, download it back through Graph, verify byte equality by SHA-256, then delete
+   * the probe (unless the admin keeps it). Proves write and read in the provider protocol.
+   */
+  async roundtrip(rawKind: string, raw: unknown): Promise<Json> {
+    const b = parse(roundtripBody, raw);
+    const ctx = await this.context(rawKind);
+    const token = randomBytes(24).toString('hex');
+    const name = `roundtrip-${token.slice(0, 12)}.txt`;
+    const bytes = Buffer.from(`sharepoint-roundtrip ${token}\n`, 'utf8');
+    const expectedSha = createHash('sha256').update(bytes).digest('hex');
+    const folder = b.folder_path ?? this.rootPath(ctx.cfg);
+    const item = await this.uploadBytes(ctx, folder, undefined, name, bytes,
+      'text/plain; charset=utf-8', 'fail');
+    let downloadedSha = '';
+    let downloadedBytes = 0;
+    let deleted = false;
+    try {
+      const { data } = await this.graph(ctx, 'GET',
+        `${this.drive(ctx)}/items/${encodeURIComponent(item.id)}?$select=id,name,size,file,parentReference`);
+      const fresh = mapM365Item(data);
+      if (!fresh.download_url || !fresh.download_url.startsWith('https://')) {
+        throw new ProblemException(502, 'service_unavailable',
+          { detail: 'Microsoft Graph returned no download URL for the probe file.' });
+      }
+      let res: Response;
+      try {
+        res = await fetch(fresh.download_url, {
+          method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+        });
+      } catch {
+        throw new ProblemException(502, 'service_unavailable',
+          { detail: 'The probe file could not be downloaded from Microsoft Graph.' });
+      }
+      if (!res.ok) {
+        throw new ProblemException(502, 'service_unavailable',
+          { detail: `Microsoft Graph refused the probe download (http_${res.status}).` });
+      }
+      const got = Buffer.from(await res.arrayBuffer());
+      downloadedBytes = got.length;
+      downloadedSha = createHash('sha256').update(got).digest('hex');
+    } finally {
+      if (!b.keep_file) {
+        await this.graph(ctx, 'DELETE', `${this.drive(ctx)}/items/${encodeURIComponent(item.id)}`)
+          .then(() => { deleted = true; })
+          .catch(() => undefined);
+      }
+    }
+    const ok = downloadedSha === expectedSha && downloadedBytes === bytes.length;
+    await this.record(ctx.kind, 'roundtrip_test', ok ? 'ok' : 'failed', item.id, item.drive_id,
+      { name, size: bytes.length, sha256: expectedSha, downloaded_bytes: downloadedBytes, deleted },
+      ok ? null : 'downloaded probe bytes differ from the uploaded probe');
+    if (!ok) {
+      throw new ProblemException(502, 'service_unavailable',
+        { detail: 'The downloaded probe file differs from the uploaded probe file.' });
+    }
+    return {
+      kind: ctx.kind, ok: true, item, folder, size: bytes.length,
+      sha256: expectedSha, downloaded_bytes: downloadedBytes, deleted,
+    };
   }
 
   async listEvents(rawKind: string): Promise<Json> {

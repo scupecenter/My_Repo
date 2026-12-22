@@ -87,6 +87,16 @@ const configSchema = z.object({
   max_upload_mb: z.number().int().min(1).max(100).optional(),
   file_events: z.array(z.enum(['decision_created', 'document_linked', 'file_uploaded', 'file_shared', 'file_copied'])).max(10).optional(),
   oauth_redirect_uri: httpsUrl.optional(),
+  // SharePoint/OneDrive libraries, default folders and two-way sync rules (point 22).
+  library_name: z.string().trim().min(1).max(200).optional(),
+  sync_enabled: z.boolean().optional(),
+  sync_delete_propagation: z.boolean().optional(),
+  sync_folder: z.string().trim().max(500).optional(),
+  sync_max_items: z.number().int().min(1).max(1000).optional(),
+  project_folder_template: z.string().trim().min(1).max(300).optional(),
+  record_folder_template: z.string().trim().min(1).max(300).optional(),
+  register_folder_template: z.string().trim().min(1).max(300).optional(),
+  default_subfolders: z.string().trim().min(1).max(500).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),

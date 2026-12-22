@@ -1105,6 +1105,29 @@ export const useM365OAuthStart = (kind: string) => useMutation<{ authorize_url: 
 export const useM365OAuthCallback = (kind: string) => useMutation<{ connected: boolean }, ApiError, { code: string; state: string; reason: string }>({
   mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/oauth/callback`, { body }),
 });
+export type M365Library = { id: string; name: string; drive_type: string | null; web_url: string | null; quota_total: number | null; quota_used: number | null; selected: boolean };
+export const useM365Libraries = (kind: string, enabled: boolean) => useQuery({ queryKey: ['m365-libraries', kind], retry: false, enabled, queryFn: () => api.get<{ kind: string; selected_drive_id: string | null; items: M365Library[] }>(`/settings/integrations/external/${kind}/files/libraries`) });
+export const useM365DefaultFolders = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ path: string; item: M365Item; created: string[]; subfolders: { path: string; created: boolean }[] }, ApiError, { entity_type: string; local_id: string; name?: string; register?: string; reason: string }>({
+    mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/default-folders`, { body }),
+    onSettled: () => { refresh(qc, 'm365-items'); refresh(qc, 'm365-links'); },
+  });
+};
+export const useM365Synchronization = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ scanned: number; applied: number; failed: number; counts: Record<string, number>; conflicts: unknown[]; missing: string[] }, ApiError, { dry_run: boolean; reason: string }>({
+    mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/synchronization`, { body }),
+    onSettled: () => { refresh(qc, 'm365-items'); refresh(qc, 'm365-links'); },
+  });
+};
+export const useM365Roundtrip = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean; size: number; sha256: string; downloaded_bytes: number; deleted: boolean }, ApiError, { keep_file: boolean; reason: string }>({
+    mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/roundtrip`, { body }),
+    onSettled: () => refresh(qc, 'm365-items'),
+  });
+};
 export const useM365ProcessQueue = (kind: string) => {
   const qc = useQueryClient();
   return useMutation<{ queued: number; done: number; failed: number }, ApiError, { reason: string }>({

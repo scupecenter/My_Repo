@@ -3646,6 +3646,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/{kind}/files/libraries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Document libraries of the configured site or owner, for the admin to pick one
+         * @description 0.15.99985. System Admin. The picked library id is stored as `drive_id` with its
+         *     `library_name` in Settings; `selected` marks the current one. `Cache-Control: no-store`.
+         */
+        get: operations["listM365FilesLibraries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/files/default-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create the default folder chain for a project, record or register (reason, audited)
+         * @description 0.15.99985. System Admin. The folder path comes from the Settings template for the
+         *     entity type (`project_folder_template`, `record_folder_template`,
+         *     `register_folder_template`; placeholders `{name}` `{local_id}` `{register}` `{year}`),
+         *     the standard subfolders are created inside it, and the folder is linked to the entity.
+         *     Idempotent. `reason` 3 to 1000 characters.
+         */
+        post: operations["provisionM365DefaultFolders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/files/synchronization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run one two-way synchronization pass now (reason, audited)
+         * @description 0.15.99985. System Admin. Direction, conflict policy, interval, delete propagation,
+         *     sync folder and item cap are Settings rules; `dry_run` returns the plan and writes
+         *     nothing. The scheduled pass runs on the same rules as the signed job. `reason` 3 to
+         *     1000 characters.
+         */
+        post: operations["synchronizeM365Files"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/files/roundtrip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Live upload and download test of the configured library (reason, audited)
+         * @description 0.15.99985. System Admin. Uploads a probe file, downloads it back through Graph,
+         *     verifies byte equality by SHA-256, then deletes the probe unless `keep_file` is true.
+         *     `reason` 3 to 1000 characters.
+         */
+        post: operations["roundtripM365Files"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/integrations/teams/webhook": {
         parameters: {
             query?: never;
@@ -85367,6 +85457,146 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listM365FilesLibraries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "sharepoint" | "onedrive";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    provisionM365DefaultFolders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "sharepoint" | "onedrive";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    entity_type: "project" | "record" | "register" | "decision" | "document" | "task" | "site" | "contractor" | "invoice";
+                    local_id: string;
+                    name?: string;
+                    register?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    synchronizeM365Files: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "sharepoint" | "onedrive";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default false */
+                    dry_run?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    roundtripM365Files: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "sharepoint" | "onedrive";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    folder_path?: string;
+                    /** @default false */
+                    keep_file?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     teamsWebhook: {

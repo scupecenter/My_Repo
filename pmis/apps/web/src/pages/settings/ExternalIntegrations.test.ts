@@ -25,6 +25,13 @@ describe('External integrations settings fields', () => {
     // SharePoint / OneDrive (99985): tenant/client/auth/cloud plus the site or drive target.
     expect(keys('sharepoint')).toEqual(expect.arrayContaining(['tenant_id', 'client_id', 'auth_mode', 'cloud', 'site_hostname', 'site_path']));
     expect(keys('onedrive')).toEqual(expect.arrayContaining(['tenant_id', 'client_id', 'auth_mode', 'cloud', 'user_principal_name']));
+    // Point 22: library choice, default folder templates and the full two-way sync rules.
+    for (const kind of ['sharepoint', 'onedrive']) {
+      expect(keys(kind)).toEqual(expect.arrayContaining(['drive_id', 'library_name', 'sync_enabled',
+        'direction', 'conflict_policy', 'sync_interval_minutes', 'sync_delete_propagation',
+        'sync_folder', 'sync_max_items', 'project_folder_template', 'record_folder_template',
+        'register_folder_template', 'default_subfolders']));
+    }
   });
 
   it('exposes provider and sync options exactly as the server schema allows', () => {

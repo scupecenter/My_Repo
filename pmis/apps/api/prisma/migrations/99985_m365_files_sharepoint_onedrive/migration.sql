@@ -21,6 +21,12 @@
 --     document into the configured decision folder and linked back; when the admin enables
 --     auto_link_decisions, a trigger on connect_meeting_decisions queues every new decision in
 --     m365_decision_queue for the API to upload and link (POST .../decisions/queue/process).
+--   * Libraries and default folders (point 22): the admin picks a document library from the
+--     site/owner drive list (stored as drive_id), and a project/record/register gets its
+--     default folder chain from the Settings templates, linked back to the entity.
+--   * Two-way synchronization (point 22): m365_sync_state remembers what the last pass saw;
+--     direction, conflict policy, interval and delete propagation are Settings rules, and a
+--     live upload/download round-trip test proves the library from the screen.
 --   * Connection test: m365_connection_tests records each admin test (ok/detail/who/when).
 --   * RLS: every table is closed to the app role by grants AND forced row-level security
 --     (9178 pattern); writes run only through the audited SECURITY DEFINER doors below, which
@@ -94,7 +100,7 @@ CREATE TABLE IF NOT EXISTS public.m365_file_links (
   item_id     text NOT NULL CHECK (char_length(btrim(item_id)) BETWEEN 1 AND 512),
   name        text NOT NULL DEFAULT '' CHECK (char_length(name) <= 512),
   web_url     text CHECK (web_url IS NULL OR char_length(web_url) <= 2000),
-  entity_type text NOT NULL CHECK (entity_type IN ('decision', 'document', 'task', 'record', 'site', 'contractor', 'invoice')),
+  entity_type text NOT NULL CHECK (entity_type IN ('decision', 'document', 'task', 'record', 'site', 'contractor', 'invoice', 'project', 'register')),
   local_id    text NOT NULL CHECK (char_length(btrim(local_id)) BETWEEN 1 AND 200),
   relation    text NOT NULL DEFAULT 'document' CHECK (char_length(btrim(relation)) BETWEEN 1 AND 60),
   created_by  uuid,
@@ -158,17 +164,36 @@ CREATE TABLE IF NOT EXISTS public.m365_oauth_states (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Two-way synchronization state (point 22): what the last sync saw per library item, so the
+-- next pass can tell a remote change from a local change from a true conflict. Written only
+-- through the audited doors below; the admin rules (direction, conflict policy, interval,
+-- delete propagation, folder templates) live in the kind config in Settings.
+CREATE TABLE IF NOT EXISTS public.m365_sync_state (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind        text NOT NULL CHECK (kind IN ('sharepoint', 'onedrive')),
+  drive_id    text,
+  item_id     text NOT NULL CHECK (char_length(btrim(item_id)) BETWEEN 1 AND 512),
+  name        text NOT NULL DEFAULT '' CHECK (char_length(name) <= 512),
+  path        text NOT NULL DEFAULT '' CHECK (char_length(path) <= 1000),
+  size        bigint CHECK (size IS NULL OR size >= 0),
+  etag        text CHECK (etag IS NULL OR char_length(etag) <= 512),
+  modified_at timestamptz,
+  synced_at   timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (kind, item_id)
+);
+CREATE INDEX IF NOT EXISTS m365_sync_state_kind_idx ON public.m365_sync_state (kind, synced_at DESC);
+
 -- Guarded writes (4296 pattern) for the link/event/test tables. The decision queue is written
 -- by its trigger below, so it is closed by RLS/grants only, never by the admin-path guard.
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['m365_file_links', 'm365_file_events', 'm365_connection_tests', 'm365_oauth_states'] LOOP
+  FOREACH t IN ARRAY ARRAY['m365_file_links', 'm365_file_events', 'm365_connection_tests', 'm365_oauth_states', 'm365_sync_state'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS b_%s_guarded ON public.%I', t, t);
     EXECUTE format('CREATE TRIGGER b_%s_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.%I '
       'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
   END LOOP;
-  FOREACH t IN ARRAY ARRAY['m365_file_links', 'm365_file_events', 'm365_connection_tests', 'm365_decision_queue', 'm365_oauth_states'] LOOP
+  FOREACH t IN ARRAY ARRAY['m365_file_links', 'm365_file_events', 'm365_connection_tests', 'm365_decision_queue', 'm365_oauth_states', 'm365_sync_state'] LOOP
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
     EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
@@ -179,7 +204,7 @@ END $$;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['m365_file_links', 'm365_file_events', 'm365_connection_tests', 'm365_decision_queue', 'm365_oauth_states'] LOOP
+  FOREACH t IN ARRAY ARRAY['m365_file_links', 'm365_file_events', 'm365_connection_tests', 'm365_decision_queue', 'm365_oauth_states', 'm365_sync_state'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
@@ -203,6 +228,8 @@ ALTER TABLE public.m365_decision_queue ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.m365_decision_queue FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.m365_oauth_states ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.m365_oauth_states FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.m365_sync_state ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.m365_sync_state FORCE ROW LEVEL SECURITY;
 
 -- Trigger: a new meeting decision queues a decision-document upload for every enabled
 -- SharePoint/OneDrive kind whose admin turned auto_link_decisions on. Off kinds queue nothing.
@@ -373,6 +400,51 @@ BEGIN
     '[]'::jsonb));
 END $$;
 
+CREATE OR REPLACE FUNCTION public.m365_sync_state_json(p_kind text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.m365_require_kind(p_kind);
+  PERFORM public.m365_require_write_or_job();
+  RETURN jsonb_build_object('items', COALESCE((
+    SELECT jsonb_agg(jsonb_build_object('item_id', x.item_id, 'drive_id', x.drive_id, 'name', x.name,
+      'path', x.path, 'size', x.size, 'etag', x.etag, 'modified_at', x.modified_at,
+      'synced_at', x.synced_at) ORDER BY x.path)
+    FROM (SELECT * FROM public.m365_sync_state WHERE kind = p_kind ORDER BY path LIMIT 1000) x),
+    '[]'::jsonb));
+END $$;
+
+-- Server-only sync state save: the API scanned the library first; re-syncing updates, never duplicates.
+CREATE OR REPLACE FUNCTION public.m365_sync_state_save(p_json jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE row public.m365_sync_state%ROWTYPE;
+BEGIN
+  PERFORM public.m365_require_kind(p_json->>'kind');
+  PERFORM public.ext_require_enabled(p_json->>'kind');
+  PERFORM public.m365_require_write_or_job();
+  PERFORM public.calc_require_reason(p_reason);
+  INSERT INTO public.m365_sync_state (kind, drive_id, item_id, name, path, size, etag, modified_at, synced_at)
+  VALUES (p_json->>'kind', NULLIF(p_json->>'drive_id', ''), btrim(p_json->>'item_id'),
+          COALESCE(p_json->>'name', ''), COALESCE(p_json->>'path', ''),
+          NULLIF(p_json->>'size', '')::bigint, NULLIF(p_json->>'etag', ''),
+          NULLIF(p_json->>'modified_at', '')::timestamptz, now())
+  ON CONFLICT (kind, item_id) DO UPDATE
+     SET drive_id = EXCLUDED.drive_id, name = EXCLUDED.name, path = EXCLUDED.path,
+         size = EXCLUDED.size, etag = EXCLUDED.etag, modified_at = EXCLUDED.modified_at,
+         synced_at = now()
+  RETURNING * INTO row;
+  RETURN jsonb_build_object('id', row.id, 'kind', row.kind, 'item_id', row.item_id, 'synced_at', row.synced_at);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.m365_sync_state_delete(p_kind text, p_item_id text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.m365_require_kind(p_kind);
+  PERFORM public.m365_require_write_or_job();
+  PERFORM public.calc_require_reason(p_reason);
+  DELETE FROM public.m365_sync_state WHERE kind = p_kind AND item_id = btrim(p_item_id);
+  RETURN jsonb_build_object('deleted', true, 'kind', p_kind, 'item_id', btrim(p_item_id));
+END $$;
+
 -- Connection test result (admin): recorded whether it passed or failed, with the reason audited.
 CREATE OR REPLACE FUNCTION public.m365_connection_test_record(p_kind text, p_ok boolean, p_detail jsonb, p_reason text)
 RETURNS jsonb
@@ -454,7 +526,7 @@ BEGIN
   IF position('m365_file_links' IN def) = 0 THEN
     IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
     EXECUTE replace(def, marker, marker
-      || '''m365_file_links'', ''m365_file_events'', ''m365_connection_tests'', ''m365_decision_queue'', ''m365_oauth_states'', ');
+      || '''m365_file_links'', ''m365_file_events'', ''m365_connection_tests'', ''m365_decision_queue'', ''m365_oauth_states'', ''m365_sync_state'', ');
   END IF;
 END $$;
 
@@ -468,7 +540,8 @@ BEGIN
       'm365_decision_get(uuid)', 'm365_decision_queue_json(text)',
       'm365_decision_queue_mark(uuid,text,text,uuid)', 'm365_require_write_or_job()',
       'm365_job_setting(text)', 'm365_oauth_state_create(text,text,text)',
-      'm365_oauth_state_consume(text,text)'] LOOP
+      'm365_oauth_state_consume(text,text)', 'm365_sync_state_json(text)',
+      'm365_sync_state_save(jsonb,text)', 'm365_sync_state_delete(text,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -485,7 +558,8 @@ BEGIN
       m365_decision_get(uuid), m365_decision_queue_json(text),
       m365_decision_queue_mark(uuid, text, text, uuid),
       m365_job_setting(text), m365_oauth_state_create(text, text, text),
-      m365_oauth_state_consume(text, text)
+      m365_oauth_state_consume(text, text), m365_sync_state_json(text),
+      m365_sync_state_save(jsonb, text), m365_sync_state_delete(text, text, text)
       TO pmis_app;
   END IF;
 END $$;
@@ -500,5 +574,5 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('m365_files_sharepoint_onedrive_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'm365_files_sharepoint_onedrive',
           'tables', jsonb_build_array('m365_file_links', 'm365_file_events',
-                                      'm365_connection_tests', 'm365_decision_queue', 'm365_oauth_states')),
+                                      'm365_connection_tests', 'm365_decision_queue', 'm365_oauth_states', 'm365_sync_state')),
         'External integration kinds sharepoint and onedrive (migration 9984).');

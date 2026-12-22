@@ -139,4 +139,28 @@ export class M365FilesController {
   events(@Param('kind') kind: string) {
     return this.svc.listEvents(kind);
   }
+
+  @Get('libraries')
+  @Header('Cache-Control', 'no-store')
+  libraries(@Param('kind') kind: string) {
+    return this.svc.listLibraries(kind);
+  }
+
+  @Post('default-folders')
+  @HttpCode(200)
+  defaultFolders(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.provisionDefaultFolders(kind, body);
+  }
+
+  @Post('synchronization')
+  @HttpCode(200)
+  synchronization(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.synchronize(kind, body);
+  }
+
+  @Post('roundtrip')
+  @HttpCode(200)
+  roundtrip(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.roundtrip(kind, body);
+  }
 }
