@@ -199,8 +199,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1032 migration folders under `pmis/apps/api/prisma/migrations` on main
-(722 tables, 1124 foreign keys) by
+Generated from the 1034 migration folders under `pmis/apps/api/prisma/migrations` on main
+(727 tables, 1126 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -229,6 +229,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **company_document_types**: `company_documents` (type_code)
 - **company_onboarding_items**: `company_onboarding` (item_code)
 - **connect_meeting_artifacts**: `connect_meeting_action_items` (artifact_id)
+- **connect_meeting_decisions**: `m365_decision_queue` (decision_id)
 - **connect_meetings**: `connect_meeting_action_items` (meeting_id), `connect_meeting_artifacts` (meeting_id), `connect_meeting_decisions` (meeting_id), `connect_meeting_participants` (meeting_id), `connect_thread_contexts` (meeting_id), `google_meet_meeting_links` (meeting_id), `steering_meeting_links` (meeting_id), `teams_meeting_links` (meeting_id), `zoom_decision_links` (connect_meeting_id), `zoom_meetings` (connect_meeting_id), `zoom_sync_queue` (connect_meeting_id)
 - **contract_schemas**: `contract_schema_versions` (key)
 - **daily_plan_row_needs**: `pmo_requests` (need_id)
@@ -270,6 +271,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **link_types**: `record_links` (link_type)
 - **list_catalogues**: `list_catalogues` (parent_catalogue), `list_values` (catalogue_code), `master_columns` (list_catalogue), `register_fields` (list_catalogue), `template_task_fields` (list_catalogue)
 - **list_values**: `list_values` (parent_value_id)
+- **m365_file_links**: `m365_decision_queue` (link_id)
 - **mail_accounts**: `mail_account_secrets` (account_id), `mail_messages` (account_id), `mail_sync_log` (account_id)
 - **mail_messages**: `mail_message_attachments` (message_id)
 - **mail_shared_inboxes**: `mail_shared_items` (inbox_id), `mail_shared_members` (inbox_id)
