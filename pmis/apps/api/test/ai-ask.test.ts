@@ -267,7 +267,6 @@ describe('PMO39 explicit project scope in Ask (two projects, no crossing)', () =
         `INSERT INTO projects (code, name_en, is_active, status) VALUES ($1, $2, true, 'draft') RETURNING id::text AS id`,
         [`PMO39${suffix}${stamp}`.slice(0, 30), `PMO39 project ${suffix}`],
       );
-      await db.query(`UPDATE projects SET status = 'active' WHERE id = $1`, [r.rows[0].id]);
       return r.rows[0].id as string;
     };
     const projectA = await mkProject('A');

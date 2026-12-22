@@ -221,7 +221,7 @@ export class AskService extends DoorService {
       const cap = Math.min(50, Math.max(1, capOverride ?? 20));
       const terms = [...(anchors ?? []).map((a) => a.id), question].join(' ').trim().slice(0, 100);
       if (terms.length < 2) return { records: [], max_records: cap };
-      const r = await this.search.search(auth, { q: terms, limit: String(cap) } as Query);
+      const r = await this.search.search(auth, { q: terms, limit: String(Math.min(10, cap)) } as Query);
       const wanted = new Set((anchors ?? []).map((a) => a.id));
       const found = r.groups.flatMap((g) =>
         g.items
