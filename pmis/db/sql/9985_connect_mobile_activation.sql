@@ -550,3 +550,10 @@ BEGIN
     EXECUTE def;
   END IF;
 END $$;
+
+-- Registry declaration for notifications.retention (seeded by 12644 before the 9639 registry in
+-- lexicographic order), so the registry completeness check stays empty.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('notifications.retention', 'notifications', 'object', '{"enabled":true,"archive_after_days":90,"purge_after_days":365,"never_purge_unread":true,"legal_hold_kinds":[],"mobile_channel":"push","single_unit":true}'::jsonb, 'notifications_retention_tick', '/settings/alerts/policy', 'Unified notifications/mobile archive and purge policy (12644): read notifications archive, archived purge, unread never auto-deleted, legal-hold kinds exempt, every purge audited.', 'mobile activation completion (9985): declaration for the 12644 seed', now(), ARRAY['global'], '{"required_keys":["enabled","archive_after_days","purge_after_days"]}'::jsonb, '{"control":"json","section":"alerts/policy","label_en":"Notifications retention","label_ar":"الاحتفاظ بالإشعارات","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/alerts/policy","en":"Notifications policy screen","ar":"شاشة سياسة الإشعارات"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;

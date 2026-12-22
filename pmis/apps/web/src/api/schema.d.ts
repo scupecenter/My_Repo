@@ -63291,6 +63291,16 @@ export interface components {
             short_name: string;
             primary_color: string;
             accent_color: string;
+            /**
+             * @description 0.15.12612. The client font (curated stacks shipped with the product; no external font is fetched). Optional on input, defaulting to default.
+             * @enum {string}
+             */
+            font_family: "default" | "arabic_first" | "system" | "serif";
+            /**
+             * @description 0.15.12612. The client default theme for a person with no choice of their own; an explicit personal choice wins. Optional on input, defaulting to user.
+             * @enum {string}
+             */
+            default_theme: "user" | "light" | "dark" | "system";
             show_on_login: boolean;
             show_in_app: boolean;
             show_in_reports: boolean;
@@ -63314,6 +63324,16 @@ export interface components {
             short_name: string;
             primary_color: string;
             accent_color: string;
+            /**
+             * @description 0.15.12612. The client font (curated stacks shipped with the product; no external font is fetched). Optional on input, defaulting to default.
+             * @enum {string}
+             */
+            font_family?: "default" | "arabic_first" | "system" | "serif";
+            /**
+             * @description 0.15.12612. The client default theme for a person with no choice of their own; an explicit personal choice wins. Optional on input, defaulting to user.
+             * @enum {string}
+             */
+            default_theme?: "user" | "light" | "dark" | "system";
             show_on_login: boolean;
             show_in_app: boolean;
             show_in_reports: boolean;
@@ -63657,6 +63677,10 @@ export interface components {
             short_name?: string;
             primary_color?: string;
             accent_color?: string;
+            /** @enum {string} */
+            font_family?: "default" | "arabic_first" | "system" | "serif";
+            /** @enum {string} */
+            default_theme?: "user" | "light" | "dark" | "system";
             show_on_login?: boolean;
             show_in_app?: boolean;
             show_in_reports?: boolean;

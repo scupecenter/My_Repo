@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { retentionAction, DEFAULT_RETENTION } from '../src/notifications/notification-retention';
 
-const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
+const read = (rel: string): string => readFileSync(join(__dirname, rel), 'utf8');
 describe('ARCH46-44 unified retention policy', () => {
   it('archives old read, keeps unread forever by default', () => {
     expect(retentionAction({ kind: 'x', read: true, ageDays: 91, archivedDays: null })).toBe('archive');
