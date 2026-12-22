@@ -177,6 +177,7 @@ CREATE OR REPLACE FUNCTION public.goal_key_result_refresh(p_id uuid) RETURNS jso
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE kr public.goal_key_results%ROWTYPE; val numeric; total bigint;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO kr FROM public.goal_key_results WHERE id = p_id;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such key result.')); END IF;
   IF NOT public.goal_may_edit((SELECT owner_user_id FROM public.goals WHERE id = kr.goal_id)) THEN
@@ -234,6 +235,10 @@ CREATE OR REPLACE FUNCTION public.goal_health(p_goal_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE prog numeric;
 BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'goal_health: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM public.goals WHERE id = p_goal_id) OR NOT public.goal_can_read(p_goal_id) THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such goal.')); END IF;
   SELECT coalesce(avg(CASE WHEN target = 0 THEN CASE WHEN current > 0 THEN 1 ELSE 0 END ELSE least(current / target, 1) END), 0) * 100
     INTO prog FROM public.goal_key_results WHERE goal_id = p_goal_id;
@@ -245,15 +250,17 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.goal_tree() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  WITH RECURSIVE t AS (
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (WITH RECURSIVE t AS (
     SELECT g.*, 1 AS depth FROM public.goals g WHERE g.parent_goal_id IS NULL
     UNION ALL
     SELECT g.*, t.depth + 1 FROM public.goals g JOIN t ON t.id = g.parent_goal_id WHERE t.depth < 20
   )
   SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'title_en', title_en, 'title_ar', title_ar, 'owner_user_id', owner_user_id,
-    'period', period, 'parent_goal_id', parent_goal_id, 'status', status) ORDER BY period, title_en), '[]'::jsonb) FROM t WHERE public.goal_can_read(t.id)
-$$;
+    'period', period, 'parent_goal_id', parent_goal_id, 'status', status) ORDER BY period, title_en), '[]'::jsonb) FROM t WHERE public.goal_can_read(t.id));
+END $$;
 
 CREATE OR REPLACE FUNCTION public.goal_link_save(p_goal_id uuid, p_kind text, p_ref_id uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -314,6 +321,10 @@ CREATE OR REPLACE FUNCTION public.record_page_get(p_entity uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE rec public.register_records%ROWTYPE; pg public.record_pages%ROWTYPE;
 BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'record_page_get: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO rec FROM public.register_records WHERE entity_id = p_entity AND is_current;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such record.')); END IF;
   IF NOT public.app_region_read(rec.is_global, rec.region_id) THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such record.')); END IF;
