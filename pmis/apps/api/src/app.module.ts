@@ -56,6 +56,7 @@ import { TaskSourceRulesService } from './registers/task-source-rules.service';
 import { PendingDecisionsController } from './approvals/pending-decisions.controller';
 import { PendingDecisionsService } from './approvals/pending-decisions.service';
 import { JobRegistryService } from './jobs/job-registry.service';
+import { JobMonitorService } from './jobs/job-monitor.service';
 import { SiteMergeService } from './sites/site-merge.service';
 import { RegisterRulesService } from './registers/register-rules.service';
 import { RegisterLinksService } from './registers/register-links.service';
@@ -652,7 +653,7 @@ CapacityService,
 OpsLimitsService, 
 StartChecklistService,
       ...PMO_RISK_PROVIDERS, // PMO risk + predictive (pmo-area.providers)
-      JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, LinkDeriveService,
+      JobRegistryService, JobMonitorService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, LinkDeriveService,
       WeeklyDraftService, 
 LinkTriggersService, 
 GuestAccessService, PmoAllocationService, HealthChecks,

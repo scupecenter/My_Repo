@@ -7079,6 +7079,32 @@ paths:
               schema: {$ref: '#/components/schemas/AdminWebPush'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/web-push/subscriptions:
+    get:
+      tags: [notifications]
+      operationId: getAdminWebPushSubscriptions
+      summary: Web Push subscriptions, masked (System Admin, point 23)
+      description: 0.15.99997. Person, endpoint host, browser, created/last-pushed and failure count per subscription; endpoint and keys never leave the server.
+      responses:
+        '200': {description: The masked subscription list., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [notifications]
+      operationId: actAdminWebPushSubscription
+      summary: Test push or audited subscription removal (System Admin, point 23)
+      description: 0.15.99997. Body action test (own browsers, or one subscription id) sends the fixed test payload; action remove deletes one subscription with a reason, audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The action result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/web-push/transport:
     get:
       tags: [notifications]
@@ -39173,6 +39199,47 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/PendingDecisions'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/job-monitor:
+    get:
+      tags: [settings]
+      operationId: getJobMonitor
+      summary: Background-job monitor and operator controls (System Admin, point 26)
+      description: 0.15.99997. Outcome counts for 24 hours, running now, per-code health, the four activation loops, retry preview and the controls row.
+      responses:
+        '200': {description: The monitor read model., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveJobMonitorControls
+      summary: Save job monitor controls (System Admin, reason, version, audited)
+      description: 0.15.99997. Automation switch, concurrency ceiling, retry base/attempt ceiling and job_runs retention days.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The saved controls., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: actJobMonitor
+      summary: Bulk retry dead mail or replay dead automation events (System Admin, point 26)
+      description: 0.15.99997. Body action retry_dead_mail or replay_dead_events with ids and a reason; bounded by the stored concurrency ceiling and refused while automation is off.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Per-id results., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/job-registry:
     get:

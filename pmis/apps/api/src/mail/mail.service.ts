@@ -84,6 +84,11 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     return createHash('sha256').update([cfg.host, cfg.port, cfg.tls, cfg.fromAddress, cfg.user ?? '', cfg.rejectUnauthorized].join('|')).digest('hex').slice(0, 32);
   }
 
+  /** Point 24: the same identity for an email API provider (never the API key). */
+  apiFingerprint(api: EmailApiConfig): string {
+    return createHash('sha256').update([api.provider, api.fromAddress, api.fromName ?? '', api.domain ?? '', api.apiHost ?? ''].join('|')).digest('hex').slice(0, 32);
+  }
+
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
     this.timer = setInterval(() => void gated(this.db, 'mail_send', () => this.processQueue()), MAIL_EVERY_MS);
@@ -206,7 +211,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     await this.requireOps();
     const cfg = await this.effectiveCfg();
     const api = await this.effectiveApi();
-    const s = (await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_stats(${this.fingerprint(cfg)}::text) AS j`))[0]!.j;
+    const s = (await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_stats(${api ? this.apiFingerprint(api) : this.fingerprint(cfg)}::text) AS j`))[0]!.j;
     const n = (k: string): number => Number(s[k] ?? 0);
     const verifiedAt = (s.verified_at as string | null) ?? null;
     return {
@@ -238,8 +243,9 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     const api = await this.effectiveApi();
     if (!cfg.enabled && !api) throw new ProblemException(422, 'mail_not_configured', { detail: 'Mail is not configured: enter the complete SMTP or email API settings in Settings and switch the channel on, or set SMTP_HOST and SMTP_FROM in the server environment.' });
     const subject = '[Workspace] Test mail / رسالة اختبار';
-    const text = `This is a test mail of Sham EPM, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham EPM.\n\nServer: ${cfg.host}:${cfg.port} (${cfg.tls})\nTime: ${new Date().toISOString()}`;
-    const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.fingerprint(cfg)}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
+    const via = api ? `${api.provider} API (from ${api.fromAddress})` : `${cfg.host}:${cfg.port} (${cfg.tls})`;
+    const text = `This is a test mail of Sham EPM, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham EPM.\n\nServer: ${via}\nTime: ${new Date().toISOString()}`;
+    const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${api ? this.apiFingerprint(api) : this.fingerprint(cfg)}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
     const claimed = await this.db.tx.$queryRaw<{ id: string; kind: string; to_address: string; subject: string; body_text: string; attempts: number }[]>(Prisma.sql`
       SELECT id::text AS id, kind, to_address, subject, body_text, attempts FROM mail_claim(1, 60, ${id}::uuid)`);
     const m = claimed[0];

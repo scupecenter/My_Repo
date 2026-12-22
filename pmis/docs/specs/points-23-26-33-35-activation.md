@@ -12,6 +12,10 @@ activation is immediate; nothing needs a server environment edit or code.
 - Added: server-side VAPID generation at first activation
   (`generate_vapid` in the stored config; `src/common/vapid-keys.ts`). The
   private half is sealed write-only exactly like a typed secret.
+- Completed (99997): subscription management on the same screen — masked
+  list (person, endpoint host, browser, last push, failures), test push to
+  the admin's own browsers or one chosen subscription, audited remove with
+  a reason. Endpoint and keys never leave the server.
 
 ## 24 Email SMTP / API
 - Existing: SMTP client, sealed SMTP settings screen, test mail, outbox with
@@ -51,6 +55,13 @@ activation is immediate; nothing needs a server environment edit or code.
   sales_readiness / ext_sync / jira_sync / approval_escalation, retry
   back-off with deterministic jitter, dead-letter replay eligibility and
   circuit state derivation for the monitoring screen and its controls.
+- Completed (99997): the monitor is wired — `GET/PUT/POST
+  /settings/job-monitor` over job_runs (24h outcomes, running now, per-code
+  health, the four loops) with operator controls (automation switch,
+  concurrency ceiling, retry base/attempt ceiling, job_runs retention
+  applied by the daily log_purge) and bulk retry of dead mail / replay of
+  dead automation events through the existing carriers, shown on Logs >
+  Job runs above the scheduler registry.
 
 ## 33 Foundation
 - Existing on main: secret vault (9991), generic connection test, circuit

@@ -102,6 +102,7 @@ import { LinkTypesSettingsController } from './link-types-settings.controller';
 import { FileSourcesSettingsController } from './file-sources-settings.controller';
 import { PmoFinanceSettingsController } from './pmo-finance-settings.controller';
 import { CalendarSyncSettingsController } from './calendar-sync-settings.controller';
+import { JobMonitorController } from './job-monitor.controller';
 
 /**
  * Every settings controller confined under settings/ and wired through
@@ -137,5 +138,5 @@ export const SETTINGS_CONTROLLERS = [
   WikiSettingsController, SiteMergeController, BoardPackSettingsController, ReportSettingsInsightsController,
   DailyPlanSettingsController, LibraryMenuSettingsController, FinanceBudgetSettingsController, EntityKindsSettingsController,
   LinkTypesSettingsController, FileSourcesSettingsController, PmoFinanceSettingsController,
-  CalendarSyncSettingsController,
+  CalendarSyncSettingsController, JobMonitorController,
 ];
