@@ -8,7 +8,7 @@ import type { DbService } from '../db/db.service';
  * problem must never silently stop a safety loop (security alerts, backup check, data-reset cool-off). A loop seeded OFF
  * is the opposite — its seed is a declared activation lock (sales_readiness, migration 9968: wiring complete, activation
  * is the separate admin decision) — so for those codes the gate fails closed: a missing row or a failed read means OFF,
- * and only an explicit registry row switched on by an admin runs the pass. Direct calls (tests, the audited run-now
+ * and only an explicit registry row switched on by an admin runs the pass. approval_escalation is seeded ON since 99996: its tick returns 0 while the approvals.engine switch is off, so the engine switch is the activation lock and the registry row is only the admin pause. Direct calls (tests, the audited run-now
  * door, a request-path notice) are not gated; only the timers are.
  * Not listed, on purpose: the in-process cache refreshes (ops limits, file limits, job hours) - they must run in the api
  * role too and only re-read settings; and request-triggered work (zip/master exports, import chunks), which runs under
@@ -28,7 +28,7 @@ export const JOB_REGISTRY_CODES = [
 export type JobRegistryCode = (typeof JOB_REGISTRY_CODES)[number];
 
 /** Codes seeded OFF in job_registry: the seed is an activation lock, so the gate fails closed for them. */
-const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set(['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation', 'automation_event_bus']);
+const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set(['sales_readiness', 'ext_sync', 'jira_sync', 'automation_event_bus']);
 
 /**
  * True when the registry allows this loop. Seeded-ON codes fail open (a missing row or a read error never stops a
