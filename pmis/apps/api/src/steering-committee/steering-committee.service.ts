@@ -385,6 +385,52 @@ export class SteeringCommitteeService {
     const pid = parse(uuid, id);
     return this.door(Prisma.sql`SELECT steering_verify(${pid}::uuid) AS j`);
   }
+  /** Wave 5a unification: steering_* is the one reference; the eight legacy
+   * committee/decision tables mirror into it and native proposals/decisions
+   * route back. Status shows linked/total per source table. */
+  async unificationStatus(auth: AuthContext) {
+    await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
+    return this.door(Prisma.sql`SELECT steering_unification_status() AS j`);
+  }
+  async unificationSettings(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("settings", "edit");
+    await this.stepUp.require(auth);
+    const { reason: r, ...body } = parse(z.object({
+      reason, enabled: z.boolean().optional(),
+      mirror_legacy_to_steering: z.boolean().optional(),
+      mirror_steering_to_legacy: z.boolean().optional(),
+      route_proposals_to_plc_decisions: z.boolean().optional(),
+      route_decisions_to_pmo_register: z.boolean().optional(),
+      route_decisions_to_initiation: z.boolean().optional(),
+      route_votes_to_plc22: z.boolean().optional(),
+    }).strict(), raw);
+    return this.door(Prisma.sql`SELECT steering_unification_settings_save(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+  }
+  async unificationBackfill(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("settings", "edit");
+    await this.stepUp.require(auth);
+    const { reason: r } = parse(z.object({ reason }).strict(), raw);
+    return this.door(Prisma.sql`SELECT steering_unification_backfill(${r}) AS j`);
+  }
+  async routeProposal(auth: AuthContext, raw: unknown) {
+    await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
+    const { reason: r, ...body } = parse(z.object({
+      reason, committee_id: uuid.optional(), project_code: z.string().trim().max(64).optional(),
+      project_id: uuid.optional(), kind: z.enum(SUBMISSION_KINDS),
+      title: z.string().trim().min(1).max(300), summary: z.string().trim().max(8000).default(""),
+      sponsor_id: uuid.optional(), amount: z.number().nonnegative().optional(),
+      currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+    }).strict(), raw);
+    return this.door(Prisma.sql`SELECT steering_route_proposal(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+  }
+  async routeDecision(auth: AuthContext, raw: unknown) {
+    await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
+    const { reason: r, ...body } = parse(z.object({
+      reason, submission_id: uuid, outcome: z.enum(DECISION_OUTCOMES),
+      rationale: z.string().trim().min(3).max(8000), evidence: z.string().trim().max(8000).optional(),
+    }).strict(), raw);
+    return this.door(Prisma.sql`SELECT steering_route_decision(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+  }
   async exportEvents(auth: AuthContext, id: string) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     const pid = parse(uuid, id);
