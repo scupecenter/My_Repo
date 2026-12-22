@@ -4,11 +4,12 @@ import { ApiError } from '@/api/client';
 import { useMigrateSites, usePreviewMigration, useRevertMigration, useSiteMigrations, type WorkflowVersionSummary } from '@/api/workflowEditor';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { QueryError } from '@/components/States';
 import { fieldErrors } from '@/lib/fields';
 
 /** Decisions 2026-11-13 (maximum flexibility): the structure of a draft (milestones, gates, their conditions), the migration of open sites and its revert. */
 
-export function useStructureErr() {
+function useStructureErr() {
   const { t } = useTranslation();
   return (e: unknown) => {
     if (e instanceof ApiError) {
@@ -48,6 +49,7 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
       </div>
       {pv && (n === 0 ? <p data-testid="wfe-mig-empty" className="text-sm text-mute">{t('wfe.migrate_none')}</p> : (
         <table className="w-full text-sm" data-testid="wfe-mig-table">
+          <caption className="sr-only">{t('wfe.title')}</caption>
           <thead><tr className="text-mute"><th className="text-start">{t('wfe.site')}</th><th className="text-start">v</th><th className="text-start">{t('wfe.kept')}</th><th className="text-start">{t('wfe.moved')}</th><th className="text-start">{t('wfe.added')}</th><th className="text-start">{t('wfe.retired')}</th></tr></thead>
           <tbody>{pv.sites.map((s) => (
             <tr key={s.site_id} data-testid={`wfe-mig-site-${s.site_code}`}>
@@ -70,11 +72,13 @@ export function MigrationLog() {
   const revert = useRevertMigration();
   const [target, setTarget] = useState<string | null>(null);
   const items = q.data?.items ?? [];
-  if (q.isError || items.length === 0) return null;
+  if (q.isError) return <QueryError error={q.error} testid="wfe-migrations-error" />;
+  if (items.length === 0) return null;
   return (
     <section className="space-y-2 border-t border-line pt-3" data-testid="wfe-migrations">
       <h3 className="font-bold">{t('wfe.migration_log')}</h3>
       <table className="w-full text-sm">
+          <caption className="sr-only">{t('wfe.migration_log')}</caption>
         <thead><tr className="text-mute"><th className="text-start">{t('wfe.site')}</th><th className="text-start">{t('wfe.from_version')}</th><th className="text-start">{t('wfe.to_version')}</th><th className="text-start">{t('common.reason')}</th><th /></tr></thead>
         <tbody>{items.map((m) => (
           <tr key={m.id} data-testid={`wfe-migration-${m.id}`}>

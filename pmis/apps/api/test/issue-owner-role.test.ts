@@ -16,7 +16,7 @@ afterAll(async () => {
   await db.end();
 });
 
-const ISSUE = { pending_issue: 'x', raised_date: '2026-01-05', issue_status: 'Open' };
+const ISSUE = { pending_issue: 'x', raised_date: '2026-01-05', issue_status: 'Open', project_ref: 'P1', plan_item_ref: 'PLAN-1', pmo_request_ref: 'REQ-1', due_date: '2027-01-01' }; // + responsible_user below (12611 mandatory linkage)
 
 describe('issue owner role (0169)', () => {
   it('the list holds the active roles, pending and not critical; the field is optional', async () => {
@@ -31,11 +31,11 @@ describe('issue owner role (0169)', () => {
 
   it('submit: no owner is still refused, a role alone is enough', async () => {
     const t = await team(app, db, 'issues', 'issues', 7);
-    const none = await createRec(t, ISSUE);
+    const none = await createRec(t, { ...ISSUE, responsible_user: t.entry.user.id });
     const refused = await post(t.entry.api, 'issues', none.id, 'submit', none.version);
     expect(refused.body.errors[0]).toMatchObject({ path: '/data/owner_user', code: 'required' });
     const code = (await db.query(`SELECT code FROM list_values WHERE catalogue_code = 'IssueOwnerRole' ORDER BY sort_order LIMIT 1`)).rows[0].code as string;
-    const role = await createRec(t, { ...ISSUE, owner_role: code });
+    const role = await createRec(t, { ...ISSUE, responsible_user: t.entry.user.id, owner_role: code });
     const ok = await post(t.entry.api, 'issues', role.id, 'submit', role.version);
     expect(ok.status).toBe(200);
   });

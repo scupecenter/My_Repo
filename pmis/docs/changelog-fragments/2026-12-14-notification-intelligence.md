@@ -1,0 +1,2 @@
+## 2026-12-14 (Notifications): notification intelligence
+**Addition.** A priority score by kind, unread state and age with an explanation of each part, folding exact repeats inside a window, and a fatigue-cap signal per user, on top of the one central notifications unit. It does not send, mute or rewrite a notification; urgent kinds and escalation always bypass folding and the cap. Settings full and off by default with a guarded door (admin, reason, verification step, audit) and a card in notification settings in English and Arabic (migration 11730). No new permission key.

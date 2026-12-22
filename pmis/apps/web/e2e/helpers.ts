@@ -20,6 +20,18 @@ export async function login(page: Page, account: DemoAccount) {
   await page.getByTestId('login-identifier').fill(DEMO[account].id);
   await page.getByTestId('login-password').fill(DEMO[account].password);
   await page.getByTestId('login-submit').click();
+  // Wait until sign-in has actually landed before returning: a caller that navigates straight
+  // after login() would otherwise abort the in-flight sign-in request, lose the session and
+  // land back on /login?next=... (2026-12-19 #4065 Web: dash-keyboard en timed out on the
+  // sign-in page while its ar twin passed).
+  // A two-factor account stays on /login after the password: the enrolment
+  // code form (pending enrolment) or the code form is the landed state
+  // there (twoFactor.spec.ts), so either leaving /login or one of those
+  // forms showing proves the sign-in request completed.
+  await expect.poll(async () => {
+    if (!/\/login(\?|$)/.test(new URL(page.url()).pathname)) return true;
+    return page.locator('[data-testid="enrol-code-form"], [data-testid="two-factor-form"]').first().isVisible().catch(() => false);
+  }, { timeout: 30_000 }).toBe(true);
 }
 
 /** Answers the step-up dialog of a local session with the account's password. */
@@ -28,6 +40,13 @@ export async function stepUp(page: Page, account: DemoAccount = 'pm') {
   await page.getByTestId('stepup-password').fill(DEMO[account].password);
   await page.getByTestId('stepup-continue').click();
   await expect(page.getByTestId('stepup-dialog')).toHaveCount(0);
+}
+
+/** Saves a Settings page through the sticky save bar: Save opens the review with the reason, Save again runs the page's own save. */
+export async function saveSettingsBar(page: Page, reason: string) {
+  await page.getByTestId('settings-save-bar-save').click();
+  await page.getByTestId('settings-save-bar-reason').fill(reason);
+  await page.getByTestId('settings-save-bar-save').click();
 }
 
 /** Runs `act` (which triggers a step-up), then answers the dialog. */

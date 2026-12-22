@@ -5,6 +5,7 @@ import { useRegisterStates, useSetRegisterState, type RegisterState } from '@/ap
 import { errText, FormDialog } from '@/components/FormDialog';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui';
 
 type Change = { r: RegisterState; enabled?: boolean; locked?: boolean };
 
@@ -40,6 +41,7 @@ export function RegisterStatePanel() {
       {!q.data && <QueryFallback queries={[q]} testid="regstate-loading" />}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('regstate.title')}</caption>
           <thead><tr className="text-start text-mute">
             <th className="p-2 text-start">{t('regstate.register')}</th>
             <th className="p-2 text-start">{t('regstate.records')}</th>
@@ -53,7 +55,7 @@ export function RegisterStatePanel() {
                 <td className="p-2">{name(r)}{!r.enabled && <span className="ms-2 rounded bg-surface-2 px-1 text-xs text-mute">{t('regstate.hidden')}</span>}</td>
                 <td className="p-2">{r.records}</td>
                 <td className="p-2">
-                  <input type="checkbox" role="switch" data-testid={`regstate-enabled-${r.register_key}`} aria-label={t('regstate.enabled_aria', { name: name(r) })} checked={r.enabled} onChange={() => setChg({ r, enabled: !r.enabled })} />
+                  <Switch data-testid={`regstate-enabled-${r.register_key}`} aria-label={t('regstate.enabled_aria', { name: name(r) })} checked={r.enabled} onChange={() => setChg({ r, enabled: !r.enabled })} />
                 </td>
                 <td className="p-2">
                   <button type="button" className="btn btn-ghost p-1" data-testid={`regstate-locked-${r.register_key}`} aria-pressed={r.locked} aria-label={t(r.locked ? 'regstate.unlock_aria' : 'regstate.lock_aria', { name: name(r) })} onClick={() => setChg({ r, locked: !r.locked })}>

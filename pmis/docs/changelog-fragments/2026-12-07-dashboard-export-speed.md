@@ -1,3 +1,3 @@
-## 2026-12-07: اختبار يحمي بناء تقويم لوحة المعلومات بعد تسريعه
-**إضافة**
-- اختبار جديد (`dash-build-cal.test.ts`) يتحقق أن جدول تقويم اللوحة يطابق محرك التقويم يومًا بيوم (يوم عمل أو لا) وأن العدّاد التراكمي لأيام العمل مطابق، مع عطلة في يوم عمل وعطلة في يوم عطلة أسبوعية. التسريع نفسه في الترحيل 8613 (الطلب 3395). لا ترحيل ولا جدول ولا إعداد ولا صلاحية في هذا الطلب، وحد الأداء (ثانيتان) لم يتغير.
+## 2026-12-07: A test protecting the dashboard calendar build after speeding it up
+**Added**
+- A new test (`dash-build-cal.test.ts`) verifies that the dashboard calendar table matches the calendar engine day by day (working day or not) and that the cumulative working-day counter matches, with a holiday on a working day and a holiday on a weekend day. The speed-up itself is in migration 8613 (request 3395). No migration, table, setting or permission in this request, and the performance limit (two seconds) did not change.

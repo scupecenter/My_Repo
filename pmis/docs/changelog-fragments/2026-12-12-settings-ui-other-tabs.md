@@ -1,0 +1,2 @@
+## 2026-12-12 (SettingsUI-4d): The rest of the settings tabs, unified switch rows
+**Changed.** On/off switches became unified `SwitchRow` rows in the rest of the tabs: Agreements (time agreement, calendar), Registers (custom registers, derivation rules, request warnings, lists, serial number), Documents (types, document markers, numbering), Data (import, training mode, structure policy), and Identity. Each section shows its save model. Values, saving, reason and audit do not change. The "Security" tab and the workflow editor (Studio) are outside this change.

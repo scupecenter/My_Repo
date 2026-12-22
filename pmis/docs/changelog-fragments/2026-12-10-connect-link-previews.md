@@ -1,0 +1,8 @@
+# Link previews in Connect
+
+- A preview card under any message carrying a link: site name, title, short description, thumbnail image, and domain; one card per link up to the limit the admin sets (default 3).
+- Fetching is from the server only, never from the reader's browser: after sending, a background worker fetches the title and description (Open Graph or the title tag), with a guard against internal and private addresses (SSRF), respect for robots.txt, and a fetch timeout and cache duration set by the admin. One fetch serves every reader, a failed fetch is retried once after the cache expires, and a failed or refused link stays as plain text.
+- Internal links to the system itself (a conversation, a register entry, a dashboard) are shown from the application's own data, not from an external fetch, with the reader's right checked at display time: anyone without the right sees a generic "No permission" card with no data at all.
+- The sender removes a card from their message for everyone with an × button with undo, and the reader hides the card for themselves only or turns off card images from the card menu, and their choices are saved silently in their personal preferences.
+- While typing, chips for the links in the text appear in the editor, and crossing out a chip before sending prevents its card from appearing for everyone.
+- All of this sits behind a new switch in Settings > Connect > Link previews, disabled by default: activation, number of previews per message, fetch timeout, cache duration, allowed protocols, blocked and allowed domain lists, showing images by default, and the stance on encrypted conversations (disabled: the server fetches nothing inside them). Every change is documented with its reason.

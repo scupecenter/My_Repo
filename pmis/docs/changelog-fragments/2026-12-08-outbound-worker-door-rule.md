@@ -1,0 +1,1 @@
+- The two worker doors in the sending channels (`outbound_claim_channels` and `outbound_mark_channel`) are now restricted to the signed `outbound_send` job only; any other call, even from the application connection, is refused with a permission error and the encrypted channel key is not returned.

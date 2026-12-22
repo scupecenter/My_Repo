@@ -1,0 +1,1 @@
+- Quality and issues P1 fields (migration 4137): quality inspector/evidence/re-inspection/rework cost; issues priority (IssuePriority list), impact, escalation, evidence file.

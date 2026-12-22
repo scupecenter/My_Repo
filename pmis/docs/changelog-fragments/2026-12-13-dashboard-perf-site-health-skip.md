@@ -1,0 +1,3 @@
+## 2026-12-13: The dashboard does not compute site health while it is off
+**Fix**
+- Site-health contexts (late tasks, open snags, missing documents, SLA breaches) are off by default, yet every dashboard read was putting a thousand sites through its stages, timing their open tasks and snags, and then throwing the result away. Now the contexts are read first, and while they are off those queries do not run and `site_health` stays empty as it was; when the admin enables them they work as before. The night measurement of 2026-12-13 exceeded the two-second budget (5215, 2586, and 5605 ms in the full run, and 3909 and 2008 ms alone). Page budgets stayed at two seconds, and the export budget at four seconds.

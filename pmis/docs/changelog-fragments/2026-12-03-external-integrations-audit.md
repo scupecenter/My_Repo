@@ -1,4 +1,4 @@
-## 2026-12-03: تدقيق اكتمال التكاملات الخارجية (AI-3)
+## 2026-12-03: external integrations completeness audit (AI-3)
 
-### إضافة
-- وثيقة تدقيق جديدة (`docs/audits/2026-12-02-external-integrations-completeness.md`) تفحص كل نقطة يتصل فيها المنتج بنظام خارجي أو يُقرأ منها وفق معيار اكتمال واحد. وثائق فقط: لا تغيير في الشيفرة ولا في قاعدة البيانات ولا في الصلاحيات.
+### Addition
+- A new audit document (`docs/audits/2026-12-02-external-integrations-completeness.md`) examining every point where the product connects to an external system or is read from one against one completeness standard. Documentation only: no change to code, database or permissions.

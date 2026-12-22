@@ -1,13 +1,18 @@
+import { hideAlerts } from './optimistic';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
-import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
+import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogLegalHold, LogLegalHoldInput, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine, PmoAllocationSimulationList, PmoAllocationConflicts, PmoAllocationList, PmoAllocationSettings, PmoWorkforceState, PmoReprioritizationState,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
   EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
+import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock } from './types';
+
+// The public signed-out reads live in ./publicSettings (entry-chunk weight, SKILLS-FIX-20261218-18); re-exported so signed-in imports are unchanged.
+export { useLoginPagePublic, useUiProductName, type UiProductName } from './publicSettings';
+import type { UiProductName } from './publicSettings';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -113,12 +118,35 @@ export const useSetCapacitySettings = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/capacity-plan', { version, body }), onSettled: () => refresh(qc, 'capacity-settings', 'capacity-plan'),
   });
 };
+/** 0.15.9669 (migration 9669): PMO allocation. Dated allocations by hours or percentages, request-and-commit, conflicts and simulation. */
+export const usePmoAllocationSettings = () => useQuery({ queryKey: ['pmo-allocation-settings'], queryFn: () => api.get<PmoAllocationSettings>('/settings/pmo-allocation') });
+export const useSetPmoAllocationSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<PmoAllocationSettings, ApiError, { version: number; default_mode: PmoAllocationSettings['default_mode']; default_weekly_hours: number; over_allocation_pct: number; request_ttl_days: number; simulation_weeks: number; notify_decisions: boolean; reallocation_enabled: boolean; reallocation_go_live_weight: number; reallocation_capacity_weight: number; reallocation_min_score: number; reallocation_horizon_weeks: number; qualification_mode?: PmoAllocationSettings['qualification_mode']; critical_skill_codes?: string[]; critical_skill_requirements?: PmoAllocationSettings['critical_skill_requirements']; qualification_warn_days?: number; qualification_waiver_enabled?: boolean; qualification_waiver_max_days?: number; qualification_notify_enabled?: boolean; qualification_warn_only?: boolean; qualification_min_levels?: Record<string, string>; qualification_proof_required_skills?: string[]; qualification_certificate_codes?: Record<string, string>; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/pmo-allocation', { version, body }), onSettled: () => refresh(qc, 'pmo-allocation-settings'),
+  });
+};
+export const usePmoAllocations = (regionId: string, status: string) => useQuery({ queryKey: ['pmo-allocations', regionId, status], queryFn: () => api.get<PmoAllocationList>('/pmo/allocations', { query: { region_id: regionId || undefined, status: status || undefined } }) });
+export const usePmoAllocConflicts = (regionId: string) => useQuery({ queryKey: ['pmo-alloc-conflicts', regionId], queryFn: () => api.get<PmoAllocationConflicts>('/pmo/allocations/conflicts', { query: { region_id: regionId || undefined } }) });
+export const usePmoWorkforce = () => useQuery({ queryKey: ['pmo-workforce'], queryFn: () => api.get<PmoWorkforceState>('/pmo/workforce') });
+export const useSetPmoWorkforceSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<PmoWorkforceState, ApiError, { version: number; enabled: boolean; horizon_periods: number; target_utilisation_pct: number; overload_pct: number; contractor_share_cap_pct: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/pmo-workforce', { version, body }), onSettled: () => refresh(qc, 'pmo-workforce'),
+  });
+};
+export const usePmoReprioritization = () => useQuery({ queryKey: ['pmo-reprioritization'], queryFn: () => api.get<PmoReprioritizationState>('/pmo/allocations/reprioritization') });
+export const useSetPmoReprioritizationSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<PmoReprioritizationState, ApiError, { version: number; enabled: boolean; funding_weight: number; risk_weight: number; strategy_weight: number; min_change_score: number; max_rank_move: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/pmo-reprioritization', { version, body }), onSettled: () => refresh(qc, 'pmo-reprioritization'),
+  });
+};
+export const usePmoAllocSimulations = () => useQuery({ queryKey: ['pmo-alloc-simulations'], queryFn: () => api.get<PmoAllocationSimulationList>('/pmo/allocation-simulations') });
 /** 0.15.97 (migration 0197): Settings, Screens, Login page. The public read answers only what the signed-out pages render. */
 export const useLoginPage = () => useQuery({ queryKey: ['login-page'], queryFn: () => api.get<LoginPage>('/settings/login-page') });
-export const useLoginPagePublic = () => useQuery({ queryKey: ['login-page-public'], queryFn: () => api.get<LoginPagePublic>('/settings/login-page/public'), staleTime: 30_000, retry: 1 });
 /** 0.15.1631 (migration 0904, N-108 block part): the sign-in block. System Admin only; the public read is what the sign-in page shows. */
 export const useSigninBlock = () => useQuery({ queryKey: ['signin-block'], queryFn: () => api.get<SigninBlock>('/settings/signin-block'), staleTime: 60_000 });
-export const useSigninBlockPublic = () => useQuery({ queryKey: ['signin-block-public'], queryFn: () => api.get<SigninBlockPublic>('/settings/signin-block/public'), staleTime: 30_000, retry: 1 });
 export const useSetSigninBlock = () => {
   const qc = useQueryClient();
   return useMutation<SigninBlock, ApiError, { version: number; enabled: boolean; text_en: string; text_ar: string; reason: string }>({
@@ -269,8 +297,6 @@ export const useSetUiLogoDisplay = () => {
   });
 };
 /** 0.15.920 (migration 0920): the product name (setting ui.product_name) of the browser tab title and the app manifest. Public read; a System Admin changes it. */
-export interface UiProductName { name: string; is_default: boolean; version: number }
-export const useUiProductName = () => useQuery({ queryKey: ['ui-product-name'], queryFn: () => api.get<UiProductName>('/ui/public/product-name'), staleTime: 30_000, retry: 1 });
 export const useSetUiProductName = () => {
   const qc = useQueryClient();
   return useMutation<UiProductName, ApiError, { version: number; name: string; reason: string }>({
@@ -278,8 +304,6 @@ export const useSetUiProductName = () => {
     onSettled: () => refresh(qc, 'ui-product-name'),
   });
 };
-/** The public read (no session): which public pages show the logo. Both null until an admin switches one on. */
-export const useUiPublicIdentity = () => useQuery({ queryKey: ['ui-public-identity'], queryFn: () => api.get<UiPublicIdentity>('/ui/public/identity'), staleTime: 30_000, retry: 1 });
 /** 0.15.312 (migration 0402): the operational limits (setting ops.limits). Read by everyone, changed by a System Admin only, with a reason and a step-up. */
 export const useOpsLimits = () => useQuery({ queryKey: ['ops-limits'], queryFn: () => api.get<OpsLimits>('/settings/ops-limits') });
 export const useSetOpsLimits = () => {
@@ -362,6 +386,31 @@ export const useSetImportsUploadPolicy = () => {
   const qc = useQueryClient();
   return useMutation<ImportsUploadPolicy, ApiError, { version: number; policy: ImportsUploadPolicy['policy']; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/imports/upload-policy', { version, body }), onSettled: () => refresh(qc, 'imports-upload-policy'),
+  });
+};
+
+/** 10910 (Excel security items 4-9): signed identity, allowlist/limits, worker, scan, rate, retention, audit. */
+export type ExcelSecuritySettings = {
+  [K in 'enabled' | 'require_signed_template' | 'allow_legacy_unsigned' | 'accept_compatible_versions'
+    | 'worker_enabled' | 'virus_scan_required' | 'audit_rejections' | 'audit_acceptances']: boolean;
+} & {
+  [K in 'compatible_version_lag' | 'max_file_bytes' | 'max_uncompressed_bytes' | 'max_entries'
+    | 'max_sheets' | 'max_rows_per_sheet' | 'max_columns_per_sheet' | 'max_cell_chars' | 'max_cells_total'
+    | 'worker_timeout_ms' | 'worker_cpu_ms' | 'worker_memory_mb' | 'worker_rss_mb' | 'worker_max_concurrent'
+    | 'worker_queue_max' | 'worker_queue_timeout_ms' | 'rate_limit_per_minute'
+    | 'download_rate_limit_per_minute' | 'retention_days']: number;
+} & {
+  scan_failure: 'fail_closed' | 'fail_open';
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number;
+  can_edit: boolean;
+};
+export const useExcelSecuritySettings = () => useQuery({ queryKey: ['excel-security-settings'], queryFn: () => api.get<ExcelSecuritySettings>('/settings/imports/excel-security') });
+export const useSetExcelSecuritySettings = () => {
+  const qc = useQueryClient();
+  return useMutation<ExcelSecuritySettings, ApiError, { version: number; reason: string } & Omit<ExcelSecuritySettings, 'updated_at' | 'updated_by' | 'version' | 'can_edit'>>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/imports/excel-security', { version, body }), onSettled: () => refresh(qc, 'excel-security-settings'),
   });
 };
 
@@ -479,11 +528,25 @@ export const useSetPolicy = () => {
 };
 /** ENG-24 (3030): the unified notifications switch, off by default; System Admin only, a reason, a step-up and If-Match; the database audits. */
 export const useNotificationsModule = () => useQuery({ queryKey: ['notifications-module'], queryFn: () => api.get<NotificationsModule>('/settings/notifications-module') });
+export const useNotificationIntelligence = () => useQuery({ queryKey: ['notification-intelligence'], queryFn: () => api.get<NotificationIntelligenceState>('/settings/notification-intelligence') });
+export const useSetNotificationIntelligence = () => {
+  const qc = useQueryClient();
+  return useMutation<NotificationIntelligenceState, ApiError, Omit<NotificationIntelligenceState, 'updated_at' | 'updated_by' | 'can_edit' | 'items' | 'fatigue'> & { reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/notification-intelligence', { version, body }), onSettled: () => refresh(qc, 'notification-intelligence'),
+  });
+};
 export const useSaveNotificationsModule = () => {
   const qc = useQueryClient();
   return useMutation<NotificationsModule, ApiError, { version: number; enabled: boolean; reason: string }>({
     mutationFn: ({ version, enabled, reason }) => api.put<NotificationsModule>('/settings/notifications-module', { version, body: { enabled, reason } }),
     onSettled: () => refresh(qc, 'notifications-module'),
+  });
+};
+export const useLegalHold = () => useQuery({ queryKey: ['legal-hold'], queryFn: () => api.get<LogLegalHold>('/settings/log-legal-hold') });
+export const useSetLegalHold = () => {
+  const qc = useQueryClient();
+  return useMutation<LogLegalHold, ApiError, { version: number; body: LogLegalHoldInput }>({
+    mutationFn: ({ version, body }) => api.put('/settings/log-legal-hold', { version, body }), onSettled: () => refresh(qc, 'legal-hold', 'retention', 'notifications'),
   });
 };
 export const useRetention = () => useQuery({ queryKey: ['retention'], queryFn: () => api.get<LogRetention>('/settings/log-retention') });
@@ -526,7 +589,7 @@ export const useCreateStaff = () => {
     onSettled: () => refresh(qc, 'staff-registry', 'staff'),
   });
 };
-export type StaffImportRow = { row_no: number; employee_id: string; action: 'new' | 'changed' | 'unchanged' | 'error'; errors: { field: string; code: string; message: string }[] };
+type StaffImportRow = { row_no: number; employee_id: string; action: 'new' | 'changed' | 'unchanged' | 'error'; errors: { field: string; code: string; message: string }[] };
 export type StaffImportResult = { batch_id: string | null; applied: boolean; template_id: string; template_version: number; summary: { new: number; changed: number; unchanged: number; error: number }; rows: StaffImportRow[] };
 export type StaffBulkResult = { bulk_action_id: string; summary: { requested: number; done: number; skipped: number; failed: number }; done: { employee_id: string; version: number; already_inactive: boolean; sessions_revoked: number }[]; skipped: { employee_id: string; code: string; message: string }[]; failed: { employee_id: string; code: string; message: string }[] };
 /** Deactivate or reactivate one row (9103): If-Match from the card version, reason, step-up; audited server side. */
@@ -580,7 +643,7 @@ export const useSecurityLog = (f: SecFilter, adv?: string) =>
     queryKey: ['security-log', f, adv ?? ''],
     queryFn: () => api.get<Page<SecurityLogEntry> & { page: { filter_window?: { rows: number; full: boolean } } }>('/security-log', { query: { from: f.from ? `${f.from}T00:00:00Z` : '', to: f.to ? `${f.to}T23:59:59Z` : '', event: f.event.join(','), outcome: f.outcome, q: f.q, filter: adv || undefined } }).then((r) => Object.assign(r.items, { windowFull: r.page.filter_window?.full === true })),
   });
-export const verifyIntegrity = (log: 'audit' | 'security') => api.get<LogIntegrity>(`/${log}-log/integrity`);
+const verifyIntegrity = (log: 'audit' | 'security') => api.get<LogIntegrity>(`/${log}-log/integrity`);
 export const useVerifyIntegrity = () => useMutation<LogIntegrity, ApiError, 'audit' | 'security'>({ mutationFn: verifyIntegrity });
 
 /** Starts the CSV export and polls its job; resolves with the downloaded file name. */
@@ -673,12 +736,7 @@ export function useActOnBehalf() {
   const qc = useQueryClient();
   return useMutation<TransitionResultT, ApiError, { taskId: string; version: number; body: ActOnBehalfRequest }, Snap>({
     mutationFn: ({ taskId, version, body }) => api.post(`/tasks/${taskId}/act-on-behalf`, { version, body }),
-    onMutate: async ({ taskId }) => {
-      await qc.cancelQueries({ queryKey: ['alerts'] });
-      const snaps = qc.getQueriesData<ReassignmentAlert[]>({ queryKey: ['alerts'] });
-      snaps.forEach(([k, d]) => d && qc.setQueryData(k, d.filter((a) => a.task.id !== taskId)));
-      return { rollback: () => snaps.forEach(([k, d]) => qc.setQueryData(k, d)) };
-    },
+    onMutate: async ({ taskId }) => hideAlerts<ReassignmentAlert>(qc, (a) => a.task.id !== taskId),
     onError: (_e, _v, c) => c?.rollback(),
     onSettled: () => refresh(qc, 'alerts', 'my-work', 'approvals', 'site-tasks', 'task'),
   });
@@ -793,6 +851,11 @@ export interface AlertRuleDryRun { rule_id: string; would_fire: number; notifica
 export interface AlertRuleLog { runs: { run_at: string; fired: number }[]; fires: { fired_at: string; period_key: string; target: string }[] }
 export const getAlertRuleDryRun = (id: string) => api.get<AlertRuleDryRun>(`/settings/alert-rules/${id}/dry-run`);
 export const getAlertRuleLog = (id: string) => api.get<AlertRuleLog>(`/settings/alert-rules/${id}/log`);
+export interface DeviationAlertScope { id: string; code: string; kind: string; enabled: boolean; project_id: string | null; exception_report_key: string; notification_type: string; link: string | null; last_test_status: string | null; last_test_at: string | null; last_test_detail: string | null; version: number }
+export const getDeviationScope = (id: string) => api.get<DeviationAlertScope>(`/settings/alert-rules/${id}/deviation-scope`);
+export const useSaveDeviationScope = () => { const qc = useQueryClient(); return useMutation<DeviationAlertScope, ApiError, { id: string; project_id: string | null; exception_report_key: string; notification_type: string; reason: string }>({ mutationFn: ({ id, ...body }) => api.put(`/settings/alert-rules/${id}/deviation-scope`, { body }), onSettled: () => refresh(qc, 'alertRules') }); };
+export const useTestDeviationAlert = () => { const qc = useQueryClient(); return useMutation<DeviationAlertScope & { test_status: string; channels: string[] }, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, ...body }) => api.post(`/settings/alert-rules/${id}/test-alert`, { body }), onSettled: () => refresh(qc, 'alertRules') }); };
+export const useDeleteAlertRule = () => { const qc = useQueryClient(); return useMutation<{ id: string; deleted: boolean }, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.del(`/settings/alert-rules/${id}`, { body: { reason } }), onSettled: () => refresh(qc, 'alertRules') }); };
 export const useCreateAlertRule = () => {
   const qc = useQueryClient();
   return useMutation<AlertRuleSaved, ApiError, AlertRuleInput & { reason: string }>({
@@ -805,6 +868,55 @@ export const useUpdateAlertRule = () => {
   return useMutation<AlertRuleSaved, ApiError, { id: string; version: number; body: AlertRuleInput & { reason: string } }>({
     mutationFn: ({ id, version, body }) => api.put(`/settings/alert-rules/${id}`, { version, body }),
     onSettled: () => refresh(qc, 'alertRules'),
+  });
+};
+
+// ---------------------------------------------------------------- automation rules (I-1 stage 1, 0.15.4297, migration 4297): trigger + conditions + actions
+type AutomationFlowsData = import('./schema').components['schemas']['AutomationFlowsResponse'];
+export type AutomationFlowInput = import('./schema').components['schemas']['AutomationFlowInput'];
+export type AutomationFlowPreview = import('./schema').components['schemas']['AutomationFlowPreview'];
+export type AutomationFlowLog = import('./schema').components['schemas']['AutomationFlowLog'];
+export const useAutomationFlows = () => useQuery({ queryKey: ['automationFlows'], queryFn: () => api.get<AutomationFlowsData>('/settings/automation-flows') });
+export const getAutomationFlowPreview = (id: string) => api.get<AutomationFlowPreview>(`/settings/automation-flows/${id}/preview`);
+export const getAutomationFlowLog = (id: string) => api.get<AutomationFlowLog>(`/settings/automation-flows/${id}/log`);
+export type AutomationEventReplay = import('./schema').components['schemas']['AutomationEventReplay'];
+export const useReplayAutomationEvent = () => {
+  const qc = useQueryClient();
+  return useMutation<AutomationEventReplay, ApiError, { seq: number; reason: string }>({
+    mutationFn: ({ seq, reason }) => api.post(`/settings/automation-flows/event-bus/${seq}/replay`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'automationFlows'),
+  });
+};
+export const useCreateAutomationFlow = () => {
+  const qc = useQueryClient();
+  return useMutation<AutomationFlowSaved, ApiError, AutomationFlowInput & { reason: string }>({
+    mutationFn: (body) => api.post('/settings/automation-flows', { body }),
+    onSettled: () => refresh(qc, 'automationFlows'),
+  });
+};
+export type OrchestrationSettings = import('./schema').components['schemas']['OrchestrationSettings'];
+export const useSetOrchestrationSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<OrchestrationSettings, ApiError, Omit<OrchestrationSettings, 'version'> & { reason: string }>({
+    mutationFn: (body) => api.put('/settings/automation-flows/orchestration-settings', { body }),
+    onSettled: () => refresh(qc, 'automationFlows'),
+  });
+};
+export type GovernanceSettings = import('./schema').components['schemas']['GovernanceAutomationSettings'];
+export type GovernancePreview = import('./schema').components['schemas']['GovernanceAutomationPreview'];
+export const getGovernancePreview = () => api.get<GovernancePreview>('/settings/automation-flows/governance-preview');
+export const useSetGovernanceSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<GovernanceSettings, ApiError, Omit<GovernanceSettings, 'version' | 'recent_runs' | 'doors'> & { reason: string }>({
+    mutationFn: (body) => api.put('/settings/automation-flows/governance-settings', { body }),
+    onSettled: () => refresh(qc, 'automationFlows'),
+  });
+};
+export const useUpdateAutomationFlow = () => {
+  const qc = useQueryClient();
+  return useMutation<AutomationFlowSaved, ApiError, { id: string; version: number; body: AutomationFlowInput & { reason: string } }>({
+    mutationFn: ({ id, version, body }) => api.put(`/settings/automation-flows/${id}`, { version, body }),
+    onSettled: () => refresh(qc, 'automationFlows'),
   });
 };
 
@@ -872,6 +984,110 @@ export const useRevokeApiToken = () => {
     mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
   });
 };
+/** External integrations (migrations 4296, 9619-9622): settings list + save, off by default. The secret is never returned, only whether one is stored. */
+export type ExtIntegrationSetting = { kind: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; version: number; updated_at: string | null };
+type ExtIntegrationMessage = { id: string; direction: string; channel: string; entity_type: string | null; local_id: string | null; external_id: string | null; event_type: string; title: string; text: string; status: string; note: string | null; created_at: string; processed_at: string | null };
+export const useExternalIntegrations = () => useQuery({ queryKey: ['external-integrations'], retry: false, queryFn: () => api.get<{ items: ExtIntegrationSetting[] }>('/settings/integrations/external') });
+export const useSaveExternalIntegration = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationSetting, ApiError, { kind: string; enabled: boolean; config: Record<string, unknown>; secret?: string; clear_secret?: boolean; reason: string }>({
+    mutationFn: ({ kind, ...body }) => api.put(`/settings/integrations/external/${kind}`, { body }),
+    onSettled: () => refresh(qc, 'external-integrations'),
+  });
+};
+
+/** Teams Graph (99986): connection test, dispatch, meeting link create/update/cancel/sync. */
+type TeamsMeetingLink = { exists?: boolean; id?: string; meeting_id: string; status?: string; join_url?: string | null; recording_url?: string | null; transcript_url?: string | null; transcript_text?: string | null; attendance?: { email: string | null; role: string | null; total_seconds: number | null }[]; error?: string | null; synced_at?: string | null };
+type TeamsConnectionTest = { ok: boolean; checks: { name: string; ok: boolean; detail: string }[]; missing: string[] };
+export const useTeamsTestConnection = () => useMutation<TeamsConnectionTest, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/teams/test-connection', { body }),
+});
+export const useTeamsDispatch = () => {
+  const qc = useQueryClient();
+  return useMutation<{ messages_sent: number; messages_failed: number; meetings_created: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/teams/dispatch', { body }),
+    onSettled: () => refresh(qc, 'teams-messages'),
+  });
+};
+export const useTeamsMeetingLink = (meetingId: string, enabled = true) => useQuery({
+  queryKey: ['teams-meeting-link', meetingId], enabled, retry: false,
+  queryFn: () => api.get<TeamsMeetingLink>(`/settings/integrations/external/teams/meetings/${meetingId}`),
+});
+export const useTeamsMeetingAction = (meetingId: string) => {
+  const qc = useQueryClient();
+  return useMutation<TeamsMeetingLink, ApiError, { action: 'create' | 'update' | 'cancel' | 'sync'; reason: string }>({
+    mutationFn: ({ action, reason }) => api.post(`/settings/integrations/external/teams/meetings/${meetingId}/${action}`, { body: { reason } }),
+    onSettled: () => { void refresh(qc, 'teams-meeting-link'); void refresh(qc, 'meeting'); void refresh(qc, 'meetings'); },
+  });
+};
+
+/** Team chat (migration 9619): message log + post a notification now. */
+export const useGoogleMeetTest = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { reason: string }) =>
+      api.post<{ ok: boolean; missing: string[]; enabled: boolean }>('/settings/integrations/external/google-meet/test-connection', { body }),
+    onSettled: () => refresh(qc, 'external-integrations'),
+  });
+};
+export const useTeamsMessages = () => useQuery({ queryKey: ['teams-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/teams/messages') });
+export const useTeamsNotify = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/teams/notify', { body }),
+    onSettled: () => refresh(qc, 'teams-messages'),
+  });
+};
+
+/** Zoom (migration 9987): test, OAuth connect, meetings, invites, recordings/transcripts, queue. */
+type ZoomMeeting = { id: string; connect_meeting_id: string | null; entity_type: string | null; local_id: string | null; zoom_meeting_id: string | null; topic: string; starts_at: string | null; join_url: string | null; status: string; note: string | null; invites: { id: string; email: string; name: string; role: string; status: string; join_url: string | null }[]; artifacts: { id: string; kind: string; file_type: string | null; status: string; has_transcript: boolean; transcript_text: string | null }[]; attendance: { id: string; email: string | null; name: string | null; join_time: string | null; leave_time: string | null; duration_seconds: number | null; source: string }[]; created_at: string };
+export const useZoomMeetings = () => useQuery({ queryKey: ['zoom-meetings'], queryFn: () => api.get<{ items: ZoomMeeting[]; queue: unknown[]; events: unknown[] }>('/settings/integrations/external/zoom/meetings') });
+export const useZoomTest = () => useMutation<{ ok: boolean; enabled: boolean; email: string | null; account_id: string | null }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/zoom/test', { body }),
+});
+export const useZoomOauthStart = () => useMutation<{ authorize_url: string }, ApiError, { redirect_uri: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/zoom/oauth/start', { body }),
+});
+export const useZoomCreateMeeting = () => {
+  const qc = useQueryClient();
+  return useMutation<ZoomMeeting, ApiError, { topic: string; agenda?: string; starts_at: string; duration_minutes: number; connect_meeting_id?: string; invites: { email: string; name: string; role: string }[]; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/zoom/meetings', { body }),
+    onSettled: () => refresh(qc, 'zoom-meetings'),
+  });
+};
+export const useZoomMeetingAction = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id: string; action: 'cancel' | 'sync-artifacts' | 'sync-attendance'; reason: string }>({
+    mutationFn: ({ id, action, reason }) => api.post(`/settings/integrations/external/zoom/meetings/${id}/${action}`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'zoom-meetings'),
+  });
+};
+export const useZoomProcessQueue = () => {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean; processed: number; failed: number; total: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/zoom/queue/process', { body }),
+    onSettled: () => refresh(qc, 'zoom-meetings'),
+  });
+};
+
+/** Channel chat (migration 9986): message log + post a notification now. */
+export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
+interface SlackConnectionTest { ok: boolean; mode: string; message_id: string; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
+export const useSlackTestConnection = () => {
+  const qc = useQueryClient();
+  return useMutation<SlackConnectionTest, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/test-connection', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['slack-messages'] }); },
+  });
+};
+export const useSlackNotify = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/notify', { body }),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
 export const useSetEmailInSettings = () => {
@@ -892,18 +1108,28 @@ export const useReviewEmailInDraft = () => {
 };
 
 /** The BI feed (migration 1701, spec docs/spec/bi-feed.md): the switch, the owner accounts and the row cap; System Admin only, a reason and a fresh step-up to change. */
-export interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
-export interface BiFeedSettingView { enabled: boolean; row_cap: number; owner_ids: string[]; owners: BiFeedOwner[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
+export interface BiFeedSettingView { enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; owners: BiFeedOwner[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
 export interface BiDatasetInfo { key: string; group: string; title_en: string; title_ar: string }
 export const useBiFeedSetting = () => useQuery({ queryKey: ['bi-feed-setting'], retry: false, queryFn: () => api.get<BiFeedSettingView>('/settings/bi-feed') });
 export const useSetBiFeedSetting = () => {
   const qc = useQueryClient();
-  return useMutation<BiFeedSettingView, ApiError, { version: number; enabled: boolean; row_cap: number; owner_ids: string[]; reason: string }>({
+  return useMutation<BiFeedSettingView, ApiError, { version: number; enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/bi-feed', { version, body }), onSettled: () => { void refresh(qc, 'bi-feed-setting'); void refresh(qc, 'bi-datasets'); },
   });
 };
 /** The datasets the feed exposes. The database gate refuses anyone but a named owner while the feed is on, so the page treats an error as information. */
 export const useBiDatasets = (on: boolean) => useQuery({ queryKey: ['bi-datasets'], retry: false, enabled: on, queryFn: () => api.get<{ datasets: BiDatasetInfo[]; row_cap: number }>('/bi/datasets') });
+/** The masking list (migration 1843, spec docs/spec/field-masking.md): fields omitted from the AI context and/or the BI feed; System Admin only, a reason and a fresh step-up to change. */
+export interface MaskedFieldItem { field: string; scope: 'ai' | 'feed' | 'both'; note_en: string; note_ar: string }
+interface MaskedFieldsView { fields: MaskedFieldItem[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+export const useMaskedFields = () => useQuery({ queryKey: ['masked-fields'], retry: false, queryFn: () => api.get<MaskedFieldsView>('/settings/masked-fields') });
+export const useSetMaskedFields = () => {
+  const qc = useQueryClient();
+  return useMutation<MaskedFieldsView, ApiError, { version: number; fields: MaskedFieldItem[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/masked-fields', { version, body }), onSettled: () => { void refresh(qc, 'masked-fields'); },
+  });
+};
 /** GET /settings/start-checklist (0.15.660): the standard set-up items of a new project, computed from live state. */
 export interface StartChecklist { done: number; total: number; items: { key: string; done: boolean; count: number; link: string }[] }
 export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });
@@ -929,6 +1155,16 @@ export const useSetReminderDays = () => {
   });
 }; 
 
+// 0.15.1420 (FINAL-S5): approval limits per register, role, level and amount
+export type ApprovalLimitsDoc = import('./schema').components['schemas']['ApprovalLimits'];
+export type ApprovalLimitRow = import('./schema').components['schemas']['ApprovalLimitRow'];
+export const useApprovalLimits = () => useQuery({ queryKey: ['approval-limits'], retry: false, queryFn: () => api.get<ApprovalLimitsDoc>('/settings/approvals/limits') });
+export const useSetApprovalLimits = () => {
+  const qc = useQueryClient();
+  return useMutation<ApprovalLimitsDoc, ApiError, { version: number; reason: string; rows: ApprovalLimitRow[] }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/approvals/limits', { version, body }), onSettled: () => refresh(qc, 'approval-limits'),
+  });
+};
 /** 0.15.3822 (migration 3822): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
 export const useWarehouseLots = () => useQuery({ queryKey: ['warehouse-lots'], queryFn: () => api.get<WarehouseLots>('/settings/warehouse-lots') });
 export const useSetWarehouseLots = () => {
@@ -945,5 +1181,27 @@ export const useSetCalendarEngine = () => {
   return useMutation<CalendarEngine, ApiError, { version: number; enabled: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/calendar/engine', { version, body }),
     onSettled: () => refresh(qc, 'calendar-engine'),
+  });
+};
+export type { NotificationIntelligenceState };
+
+/** PMI/PRINCE2 communications & engagement (12112): quadrant cadence over the centralized unit. Off by default. */
+export interface PmiCommunicationsState {
+  enabled: boolean; channels: string[];
+  cadence_days: { manage_closely: number; keep_satisfied: number; keep_informed: number; monitor: number };
+  ack_required_quadrants: string[]; escalation_sla_hours: number;
+  quiet_hours_respected: boolean; fatigue_cap_per_day: number;
+  connect_thread_enabled: boolean; ask_context_enabled: boolean; mobile_enabled: boolean;
+  initiation?: { enabled: boolean; plan_required: boolean; min_stakeholders: number;
+    require_stakeholder_owner: boolean; require_manage_closely_ack: boolean;
+    ai_draft_enabled: boolean; notify_on_blocked: boolean };
+  version: number; can_edit: boolean;
+}
+export const usePmiCommunications = () => useQuery({ queryKey: ['pmi-communications'], retry: false, queryFn: () => api.get<PmiCommunicationsState>('/settings/pmi-communications') });
+export const useSetPmiCommunications = () => {
+  const qc = useQueryClient();
+  return useMutation<PmiCommunicationsState, ApiError, { version: number; reason: string } & Omit<PmiCommunicationsState, 'version' | 'can_edit'>>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/pmi-communications', { version, body }),
+    onSettled: () => refresh(qc, 'pmi-communications'),
   });
 };

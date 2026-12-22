@@ -1,0 +1,4 @@
+## 2026-12-13: Performance budgets measured in CI, warn-first
+**Measurement**
+- CI now measures the production bundle (raw and gzip) and Web Vitals on a mid-range mobile profile: Slow 4G budgeted at LCP <= 2.5s, INP <= 200ms, CLS <= 0.1 (median of runs), Slow 3G report-only. Over-budget results warn and never block a merge until a baseline from main-branch runs is recorded and enforcement is switched on by a reviewed change; exemptions must be documented with a reason, an approver and an expiry date.
+- A large-data measurement (5,000 sites, 2,000 projects, median timings, opt-in) and a read-only slow-query evidence report (`pg_stat_statements`) are added. No index is added: index candidates require measured slow-query evidence plus before/after plans and read/write cost, per docs/ops/perf-budgets.md.
