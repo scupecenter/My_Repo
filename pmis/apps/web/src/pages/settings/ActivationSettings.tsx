@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   useCancelPayment, useCheckout, useLanguages, useRefundPayment, useSettlementStatus, useLicenseKey, usePaymentSettings, useSaveLanguage, useSaveLicenseKey,
-  useRevokePaymentSecret, useRotatePaymentSecret, useSavePayment, useSetLanguageEnabled, useTestLanguage, useTestLicenseKey, useTestPayment, useWipeLanguage,
+  useRevokePaymentSecret, useRotatePaymentSecret, useSavePayment, useSaveVoiceMeeting, useSetLanguageEnabled, useTestLanguage, useTestLicenseKey, useTestPayment, useTestVoiceMeeting, useVoiceMeetingSettings, useWipeLanguage,
 } from '@/api/activation';
 import { api } from '@/api/client';
 import { applyLanguagePack, forgetLanguagePack, nextLanguageGeneration } from '@/i18n';
@@ -22,6 +22,7 @@ export function ActivationSettings() {
       <p className="text-sm text-mute">{t('activation.note')}</p></div>
       <PaymentSection />
       <LicenseKeySection />
+      <VoiceMeetingSection />
       <LanguageSection />
     </section>
   );
@@ -249,6 +250,100 @@ function LicenseKeySection() {
           onClick={() => save.mutate({ enabled: false, public_key_pem: '', clear_key: true, confirm_replace: confirmReplace, reason, version: cur.version },
             { onSuccess: () => { setPem(''); setEnabled(null); setReason(''); toast(t('activation.wiped')); }, onError: err })}>
           {t('activation.wipe')}</button>
+      </div>
+    </div>
+  );
+}
+
+function VoiceMeetingSection() {
+  const { t } = useTranslation(); const toast = useToast();
+  const q = useVoiceMeetingSettings(); const save = useSaveVoiceMeeting(); const test = useTestVoiceMeeting();
+  const [form, setForm] = useState<Record<string, string> | null>(null);
+  const [flags, setFlags] = useState<Record<string, boolean> | null>(null);
+  const [reason, setReason] = useState(''); const [result, setResult] = useState<string | null>(null);
+  if (!q.data) return null;
+  const cur = q.data;
+  const f = form ?? { provider: cur.provider, base_url: cur.base_url, region: cur.region,
+    model: cur.model, translation_model: cur.translation_model,
+    source_language: cur.source_language, target_languages: cur.target_languages.join(', '),
+    retention_days: String(cur.retention_days), secret: '' };
+  const fl = flags ?? { enabled: cur.enabled, captions_enabled: cur.captions_enabled,
+    translation_enabled: cur.translation_enabled, transcription_enabled: cur.transcription_enabled,
+    store_transcript: cur.store_transcript };
+  const set = (k: string, v: string) => setForm({ ...f, [k]: v });
+  const body = { provider: f.provider as typeof cur.provider,
+    base_url: f.base_url, region: f.region, model: f.model,
+    translation_model: f.translation_model, source_language: f.source_language || 'auto',
+    target_languages: f.target_languages.split(/[\\s,]+/).map((x) => x.trim()).filter(Boolean),
+    retention_days: Number(f.retention_days) || 30,
+    captions_enabled: fl.captions_enabled, translation_enabled: fl.translation_enabled,
+    transcription_enabled: fl.transcription_enabled, store_transcript: fl.store_transcript,
+    secret: f.secret || undefined };
+  const err = (e: { problem?: { detail?: string; code?: string } }) =>
+    setResult(e.problem?.detail ?? e.problem?.code ?? 'error');
+  const check = (key: string, label: string, testid: string) => (
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" data-testid={testid} checked={fl[key]}
+        onChange={(e) => setFlags({ ...fl, [key]: e.target.checked })} />{label}
+    </label>
+  );
+  const field = (key: string, label: string, testid: string, type = 'text') => (
+    <label className="block text-sm">{label}
+      <input className="input mt-1 w-full" dir="ltr" type={type} data-testid={testid} value={f[key]}
+        autoComplete={type === 'password' ? 'new-password' : 'off'}
+        onChange={(e) => set(key, e.target.value)} /></label>
+  );
+  return (
+    <div className="space-y-3 rounded-md border border-line p-3" data-testid="activation-voice-meeting">
+      <UnsavedGuard scope="settings" dirty={form !== null || flags !== null || reason !== ''}
+        label={t('activation.voice_title')} />
+      <div><h3 className="font-semibold">{t('activation.voice_title')}</h3>
+      <p className="text-sm text-mute">{t('activation.voice_note')}</p></div>
+      <p className="text-sm" data-testid="voice-state">
+        {t(cur.enabled ? 'activation.on' : 'activation.off')}
+        {cur.has_secret ? ` · ${t('activation.has_secret')}` : ''}</p>
+      {check('enabled', t('activation.turn_on'), 'voice-enabled')}
+      <label className="block text-sm">{t('activation.voice_provider')}
+        <select className="input mt-1 w-full" data-testid="voice-provider" value={f.provider}
+          onChange={(e) => set('provider', e.target.value)}>
+          <option value="browser">{t('activation.voice_browser')}</option>
+          <option value="openai">OpenAI</option>
+          <option value="azure">Azure</option>
+          <option value="deepgram">Deepgram</option>
+          <option value="google">Google</option>
+          <option value="custom">{t('activation.voice_custom')}</option>
+        </select></label>
+      {field('base_url', t('activation.voice_base_url'), 'voice-base-url')}
+      {field('region', t('activation.voice_region'), 'voice-region')}
+      {field('model', t('activation.voice_model'), 'voice-model')}
+      {field('translation_model', t('activation.voice_translation_model'), 'voice-translation-model')}
+      {field('source_language', t('activation.voice_source_language'), 'voice-source-language')}
+      {field('target_languages', t('activation.voice_target_languages'), 'voice-target-languages')}
+      {field('secret', t('activation.voice_key'), 'voice-secret', 'password')}
+      {check('captions_enabled', t('activation.voice_captions'), 'voice-captions')}
+      {check('translation_enabled', t('activation.voice_translation'), 'voice-translation')}
+      {check('transcription_enabled', t('activation.voice_transcription'), 'voice-transcription')}
+      {check('store_transcript', t('activation.voice_store_transcript'), 'voice-store-transcript')}
+      {field('retention_days', t('activation.voice_retention_days'), 'voice-retention-days', 'number')}
+      <label className="block text-sm">{t('activation.reason')}
+        <input className="input mt-1 w-full" data-testid="voice-reason" value={reason}
+          onChange={(e) => setReason(e.target.value)} /></label>
+      {result && <p className="text-sm" data-testid="voice-result">{result}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" data-testid="voice-test" disabled={test.isPending}
+          onClick={() => test.mutate(body, { onSuccess: (r) => setResult(r.detail), onError: err })}>
+          {t('activation.test')}</button>
+        <button type="button" className="btn btn-accent" data-testid="voice-save"
+          disabled={save.isPending || reason.trim().length < 3}
+          onClick={() => save.mutate({ ...body, enabled: fl.enabled, reason, version: cur.version },
+            { onSuccess: () => { setForm(null); setFlags(null); setReason(''); toast(t('activation.saved')); },
+              onError: err })}>{t('activation.save')}</button>
+        <button type="button" className="btn" data-testid="voice-wipe"
+          disabled={save.isPending || reason.trim().length < 3}
+          onClick={() => save.mutate({ ...body, enabled: false, secret: undefined,
+              clear_secret: true, reason, version: cur.version },
+            { onSuccess: () => { setForm(null); setFlags(null); setReason(''); toast(t('activation.wiped')); },
+              onError: err })}>{t('activation.wipe')}</button>
       </div>
     </div>
   );

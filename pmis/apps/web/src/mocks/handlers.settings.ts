@@ -350,6 +350,10 @@ let payState: Record<string, unknown> & { enabled: boolean; provider: string; en
   secret_generation: 0, secret_rotated_at: null, secret_revoked_at: null,
   gateways: [], default_gateway: 'stripe:production', card_storage: 'never', version: 0 };
 let licState = { enabled: false, has_key: false, fingerprint: null as string | null, version: 0 };
+let voiceState = { enabled: false, captions_enabled: true, translation_enabled: true,
+  transcription_enabled: true, provider: 'browser', base_url: '', region: '', model: '',
+  translation_model: '', source_language: 'auto', target_languages: [] as string[],
+  store_transcript: false, retention_days: 30, has_secret: false, version: 0 };
 type LangMock = { code: string; name: string; dir: string; enabled: boolean; keys: number;
   completeness: { complete: boolean; total: number; valid: number; percent: number; missing_count: number;
     extra_count: number; error_count: number; missing: string[]; extra: string[]; errors: string[];
@@ -3174,6 +3178,35 @@ export const settingsHandlers = [
     HttpResponse.json({ received: true, settlement_state: 'paid', duplicate: false })),
   http.post(`${B}/settings/payment/webhook/:provider/:environment`, () =>
     HttpResponse.json({ received: true, settlement_state: 'paid', duplicate: false })),
+  http.get(`${B}/settings/voice-meeting`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(voiceState, tag(voiceState.version)); }),
+  http.put(`${B}/settings/voice-meeting`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    voiceState = { ...voiceState, enabled: b.enabled === true,
+      captions_enabled: b.captions_enabled !== false, translation_enabled: b.translation_enabled !== false,
+      transcription_enabled: b.transcription_enabled !== false,
+      provider: String(b.provider ?? 'browser'), base_url: String(b.base_url ?? ''),
+      region: String(b.region ?? ''), model: String(b.model ?? ''),
+      translation_model: String(b.translation_model ?? ''),
+      source_language: String(b.source_language ?? 'auto'),
+      target_languages: Array.isArray(b.target_languages) ? b.target_languages as string[] : [],
+      store_transcript: b.store_transcript === true,
+      retention_days: Number(b.retention_days ?? 30),
+      has_secret: b.clear_secret === true ? false : Boolean(b.secret) || voiceState.has_secret,
+      version: voiceState.version + 1 };
+    return HttpResponse.json(voiceState, tag(voiceState.version)); }),
+  http.post(`${B}/settings/voice-meeting/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: true, detail: 'The provider answered; the key works.' }); }),
+  http.get(`${B}/settings/voice-meeting/runtime`, () => { const g = guard(); if (g) return g;
+    return HttpResponse.json({ enabled: voiceState.enabled, captions_enabled: voiceState.captions_enabled,
+      translation_enabled: voiceState.translation_enabled,
+      transcription_enabled: voiceState.transcription_enabled, provider: voiceState.provider,
+      source_language: voiceState.source_language, target_languages: voiceState.target_languages }); }),
+  http.post(`${B}/settings/voice-meeting/transcribe`, () => { const g = guard(); if (g) return g;
+    return HttpResponse.json({ text: 'mock transcript', language: null, provider: voiceState.provider }); }),
+  http.post(`${B}/settings/voice-meeting/translate`, async ({ request }) => { const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ text: String(b.text ?? ''), source_language: null,
+      target_language: String(b.target_language ?? ''), provider: voiceState.provider }); }),
   http.get(`${B}/settings/license-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(licState, tag(licState.version)); }),
   http.put(`${B}/settings/license-key`, async ({ request }) => { const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as Record<string, unknown>;

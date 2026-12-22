@@ -588,3 +588,32 @@ describe('secure payment SEC27-20261221-01', () => {
       .rejects.toMatchObject({ opts: { detail: expect.stringMatching(/refunded instead/) } });
   });
 });
+
+describe('meeting voice providers (item 21)', () => {
+  it('probes each provider at its own door', async () => {
+    const { voiceProbe } = await import('../src/settings/activation.service');
+    expect(voiceProbe('openai', 'https://api.openai.com/v1', 'k', '').path).toBe('/models');
+    expect(voiceProbe('deepgram', 'https://api.deepgram.com', 'k', '').headers.authorization).toBe('Token k');
+    expect(voiceProbe('azure', 'https://api.cognitive.microsofttranslator.com', 'k', 'westeurope')
+      .headers['Ocp-Apim-Subscription-Region']).toBe('westeurope');
+    expect(voiceProbe('google', 'https://translation.googleapis.com', 'k', '').path).toContain('key=k');
+  });
+  it('builds transcription and translation calls per provider', async () => {
+    const { voiceTranscribeCall, voiceTranscribeText, voiceTranslateCall, voiceTranslateText } =
+      await import('../src/settings/activation.service');
+    const audio = Buffer.from('audio-bytes');
+    const openai = voiceTranscribeCall('openai', 'https://api.openai.com/v1', 'k',
+      { audio, mime: 'audio/webm', language: 'ar', model: '', region: '' });
+    expect(openai.path).toBe('/audio/transcriptions');
+    expect(Buffer.isBuffer(openai.body) && openai.body.includes(audio)).toBe(true);
+    expect(voiceTranscribeText('deepgram',
+      JSON.stringify({ results: { channels: [{ alternatives: [{ transcript: 'hello' }] }] } }))).toBe('hello');
+    const azure = voiceTranslateCall('azure', 'https://api.cognitive.microsofttranslator.com', 'k',
+      { text: 'hi', source: 'en', target: 'ar', model: '', region: '' });
+    expect(azure.path).toContain('to=ar');
+    expect(voiceTranslateText('azure',
+      JSON.stringify([{ translations: [{ text: 'مرحبا' }] }]))).toBe('مرحبا');
+    expect(() => voiceTranslateCall('deepgram', 'https://api.deepgram.com', 'k',
+      { text: 'hi', source: 'en', target: 'ar', model: '', region: '' })).toThrow(/does not translate/);
+  });
+});

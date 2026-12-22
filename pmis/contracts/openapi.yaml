@@ -4,7 +4,7 @@ info:
   version: 0.15.99994
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.12424 (2026-12-19): activation settings (migration 12424, mirror `db/sql/12424_activation_settings.sql`). Additive. Payment gateway (Stripe, PayPal or generic https) in Settings: sealed secret, real connection test, enable only after a passing test, disable and wipe, real checkout returning the payment URL (`GET`/`PUT /settings/payment`, `POST /settings/payment/test`, `POST /settings/payment/checkout`); the sealed payment secret rotates from the screen (`POST /settings/payment/rotate-secret`: step-up, reason, If-Match, new secret must differ and pass the real connection test before saving, old sealed text discarded, generation and rotation time exposed, secret never returned) and revokes fail-closed (`POST /settings/payment/revoke-secret`: step-up, explicit confirm, sealed text deleted, gateway disabled). Signed-license vendor Ed25519 public key pasted and tested in Settings as the only key source (no server file or environment fallback), used by the sales-readiness import only while enabled (`GET`/`PUT /settings/license-key`, `POST /settings/license-key/test`). Added languages: language-pack JSON tested, added, applied in the UI, enabled, disabled and wiped; Arabic and English stay built in (`GET`/`POST /settings/languages`, `POST /settings/languages/test`, `GET`/`DELETE /settings/languages/{code}`, `PUT /settings/languages/{code}/enabled`). Secrets sealed AES-256-GCM with per-setting AAD and never returned; reason, If-Match where versioned, audited.
+    - 0.15.12424 (2026-12-19): activation settings (migration 12424, mirror `db/sql/12424_activation_settings.sql`). Additive. Payment gateway (Stripe, PayPal or generic https) in Settings: sealed secret, real connection test, enable only after a passing test, disable and wipe, real checkout returning the payment URL (`GET`/`PUT /settings/payment`, `POST /settings/payment/test`, `POST /settings/payment/checkout`); the sealed payment secret rotates from the screen (`POST /settings/payment/rotate-secret`: step-up, reason, If-Match, new secret must differ and pass the real connection test before saving, old sealed text discarded, generation and rotation time exposed, secret never returned) and revokes fail-closed (`POST /settings/payment/revoke-secret`: step-up, explicit confirm, sealed text deleted, gateway disabled). Signed-license vendor Ed25519 public key pasted and tested in Settings as the only key source (no server file or environment fallback), used by the sales-readiness import only while enabled (`GET`/`PUT /settings/license-key`, `POST /settings/license-key/test`). Meeting voice: live captions, translation and transcription with provider (browser, OpenAI, Azure, Deepgram, Google or custom https), sealed key, real connection test, in-meeting controls (`GET`/`PUT /settings/voice-meeting`, `POST /settings/voice-meeting/test|transcribe|translate`, `GET /settings/voice-meeting/runtime`). Added languages: language-pack JSON tested, added, applied in the UI, enabled, disabled and wiped; Arabic and English stay built in (`GET`/`POST /settings/languages`, `POST /settings/languages/test`, `GET`/`DELETE /settings/languages/{code}`, `PUT /settings/languages/{code}/enabled`). Secrets sealed AES-256-GCM with per-setting AAD and never returned; reason, If-Match where versioned, audited.
     - 0.15.99810 (2026-12-19): license completion contract (migration 99810, mirror `db/sql/99810_license_completion.sql`). Additive. Verify a text key or signed license before activating or importing, writing nothing (`POST /sales-readiness/license/verify`); the license-expiry notice job switch inside the license section (`GET`/`PUT /sales-readiness/license/expiry-job`, reason, step-up, audited). The vendor public key entered in Settings is the only verification key source.
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
     - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
@@ -35966,6 +35966,94 @@ paths:
               schema: {$ref: '#/components/schemas/OutboundOverview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/voice-meeting:
+    get:
+      tags: [settings]
+      operationId: getVoiceMeetingSettings
+      summary: Meeting voice settings (captions, translation, transcription)
+      description: '0.15.12424. Admin settings view. Provider (browser, OpenAI, Azure, Deepgram, Google or custom https), languages and switches; the key is sealed and never returned.'
+      responses:
+        '200':
+          description: The meeting voice settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putVoiceMeetingSettings
+      summary: Save meeting voice settings
+      description: '0.15.12424. Admin settings edit, If-Match and a reason required, audited. Enabling runs the real provider connection test first; a failed test saves nothing.'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettingsInput'} } }
+      responses:
+        '200':
+          description: The saved settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/voice-meeting/test:
+    post:
+      tags: [settings]
+      operationId: testVoiceMeetingSettings
+      summary: Test the meeting voice provider connection
+      description: '0.15.12424. Admin settings edit. Real probe against the provider door; nothing is saved.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettingsInput'} } }
+      responses:
+        '200':
+          description: The test verdict.
+          content: { application/json: { schema: {$ref: '#/components/schemas/ActivationTestResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/voice-meeting/runtime:
+    get:
+      tags: [settings]
+      operationId: getVoiceMeetingRuntime
+      summary: Live in-meeting voice configuration
+      description: '0.15.12424. Switches, provider and languages for the in-meeting controls; never the key.'
+      responses:
+        '200':
+          description: The runtime configuration.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingRuntime'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/voice-meeting/transcribe:
+    post:
+      tags: [settings]
+      operationId: transcribeVoiceMeeting
+      summary: Transcribe one meeting audio chunk
+      description: '0.15.12424. Sends the chunk to the configured provider transcription door; the browser provider transcribes on the device and is refused here.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscribeInput'} } }
+      responses:
+        '200':
+          description: The transcript text.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscribeResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/voice-meeting/translate:
+    post:
+      tags: [settings]
+      operationId: translateVoiceMeeting
+      summary: Translate one meeting caption line
+      description: '0.15.12424. Sends the line to the configured provider translation door; the target language must be enabled in Settings.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranslateInput'} } }
+      responses:
+        '200':
+          description: The translated text.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranslateResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/payment:
     get:
       tags: [settings]
@@ -86173,6 +86261,91 @@ components:
           minimum: 1
           maximum: 30
           description: '0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value.'
+    VoiceMeetingSettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, captions_enabled, translation_enabled, transcription_enabled, provider, base_url, region, model, translation_model, source_language, target_languages, store_transcript, retention_days, has_secret, version]
+      properties:
+        enabled: { type: boolean }
+        captions_enabled: { type: boolean }
+        translation_enabled: { type: boolean }
+        transcription_enabled: { type: boolean }
+        provider: { type: string, enum: [browser, openai, azure, deepgram, google, custom] }
+        base_url: { type: string }
+        region: { type: string }
+        model: { type: string }
+        translation_model: { type: string }
+        source_language: { type: string }
+        target_languages: { type: array, items: { type: string } }
+        store_transcript: { type: boolean }
+        retention_days: { type: integer }
+        has_secret: { type: boolean }
+        version: { type: integer }
+    VoiceMeetingSettingsInput:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        captions_enabled: { type: boolean }
+        translation_enabled: { type: boolean }
+        transcription_enabled: { type: boolean }
+        provider: { type: string, enum: [browser, openai, azure, deepgram, google, custom] }
+        base_url: { type: string }
+        region: { type: string }
+        model: { type: string }
+        translation_model: { type: string }
+        source_language: { type: string }
+        target_languages: { type: array, items: { type: string } }
+        store_transcript: { type: boolean }
+        retention_days: { type: integer, minimum: 1, maximum: 3650 }
+        secret: { type: string, writeOnly: true }
+        clear_secret: { type: boolean }
+        reason: { type: string }
+    VoiceMeetingRuntime:
+      type: object
+      additionalProperties: false
+      required: [enabled, captions_enabled, translation_enabled, transcription_enabled, provider, source_language, target_languages]
+      properties:
+        enabled: { type: boolean }
+        captions_enabled: { type: boolean }
+        translation_enabled: { type: boolean }
+        transcription_enabled: { type: boolean }
+        provider: { type: string, enum: [browser, openai, azure, deepgram, google, custom] }
+        source_language: { type: string }
+        target_languages: { type: array, items: { type: string } }
+    VoiceTranscribeInput:
+      type: object
+      additionalProperties: false
+      required: [audio_base64]
+      properties:
+        audio_base64: { type: string }
+        mime: { type: string }
+        language: { type: string }
+    VoiceTranscribeResult:
+      type: object
+      additionalProperties: false
+      required: [text, language, provider]
+      properties:
+        text: { type: string }
+        language: { type: string, nullable: true }
+        provider: { type: string }
+    VoiceTranslateInput:
+      type: object
+      additionalProperties: false
+      required: [text, target_language]
+      properties:
+        text: { type: string }
+        source_language: { type: string }
+        target_language: { type: string }
+    VoiceTranslateResult:
+      type: object
+      additionalProperties: false
+      required: [text, source_language, target_language, provider]
+      properties:
+        text: { type: string }
+        source_language: { type: string, nullable: true }
+        target_language: { type: string }
+        provider: { type: string }
     PaymentSettings:
       type: object
       description: '0.15.12424 (activation). The payment gateway as stored; the secret is sealed and never returned.'

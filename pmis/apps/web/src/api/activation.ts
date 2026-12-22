@@ -119,3 +119,45 @@ export const useWipeLanguage = () => {
     onSettled: () => qc.invalidateQueries({ queryKey: ['activation-languages'] }),
   });
 };
+
+export type VoiceMeetingSettings = {
+  enabled: boolean; captions_enabled: boolean; translation_enabled: boolean;
+  transcription_enabled: boolean;
+  provider: 'browser' | 'openai' | 'azure' | 'deepgram' | 'google' | 'custom';
+  base_url: string; region: string; model: string; translation_model: string;
+  source_language: string; target_languages: string[];
+  store_transcript: boolean; retention_days: number;
+  has_secret: boolean; version: number;
+};
+export type VoiceMeetingSave = Omit<VoiceMeetingSettings, 'has_secret' | 'version'> & {
+  secret?: string; clear_secret?: boolean; reason: string; version: number };
+export const useVoiceMeetingSettings = () =>
+  useQuery({ queryKey: ['activation-voice-meeting'], retry: false,
+    queryFn: () => api.get<VoiceMeetingSettings>('/settings/voice-meeting') });
+export const useSaveVoiceMeeting = () => {
+  const qc = useQueryClient();
+  return useMutation<VoiceMeetingSettings, ApiError, VoiceMeetingSave>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/voice-meeting', { body, version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-voice-meeting'] }),
+  });
+};
+export const useTestVoiceMeeting = () =>
+  useMutation<{ ok: boolean; detail: string }, ApiError, Omit<VoiceMeetingSave, 'enabled' | 'reason' | 'version'>>({
+    mutationFn: (body) => api.post('/settings/voice-meeting/test', { body }),
+  });
+export type VoiceMeetingRuntime = Pick<VoiceMeetingSettings,
+  'enabled' | 'captions_enabled' | 'translation_enabled' | 'transcription_enabled'
+  | 'provider' | 'source_language' | 'target_languages'>;
+export const useVoiceMeetingRuntime = () =>
+  useQuery({ queryKey: ['voice-meeting-runtime'], retry: false,
+    queryFn: () => api.get<VoiceMeetingRuntime>('/settings/voice-meeting/runtime') });
+export const useTranscribeVoice = () =>
+  useMutation<{ text: string; language: string | null; provider: string }, ApiError,
+    { audio_base64: string; mime: string; language?: string }>({
+    mutationFn: (body) => api.post('/settings/voice-meeting/transcribe', { body }),
+  });
+export const useTranslateVoice = () =>
+  useMutation<{ text: string; target_language: string; provider: string }, ApiError,
+    { text: string; source_language?: string; target_language: string }>({
+    mutationFn: (body) => api.post('/settings/voice-meeting/translate', { body }),
+  });

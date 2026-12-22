@@ -102,6 +102,180 @@ const revokeSecretSchema = z.object({
   confirm: z.literal(true), reason,
   provider: providerEnum.optional(), environment: environmentEnum.optional(),
 }).strict();
+const VOICE_PROVIDERS = ['browser', 'openai', 'azure', 'deepgram', 'google', 'custom'] as const;
+type VoiceProvider = (typeof VOICE_PROVIDERS)[number];
+const VOICE_DEFAULT_BASE: Record<VoiceProvider, string> = {
+  browser: '', openai: 'https://api.openai.com/v1',
+  azure: 'https://api.cognitive.microsofttranslator.com',
+  deepgram: 'https://api.deepgram.com', google: 'https://translation.googleapis.com',
+  custom: '',
+};
+const VOICE_OFFICIAL_HOSTS: Partial<Record<VoiceProvider, string[]>> = {
+  openai: ['api.openai.com'], deepgram: ['api.deepgram.com'],
+  google: ['googleapis.com'], azure: ['microsofttranslator.com', 'cognitiveservices.azure.com'],
+};
+const voiceLang = z.string().trim().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/);
+const voiceObject = z.object({
+  enabled: z.boolean().default(false),
+  captions_enabled: z.boolean().default(true),
+  translation_enabled: z.boolean().default(true),
+  transcription_enabled: z.boolean().default(true),
+  provider: z.enum(VOICE_PROVIDERS).default('browser'),
+  base_url: httpsUrl.optional().or(z.literal('')),
+  region: z.string().trim().max(60).optional(),
+  model: z.string().trim().max(120).optional(),
+  translation_model: z.string().trim().max(120).optional(),
+  source_language: z.union([z.literal('auto'), voiceLang]).default('auto'),
+  target_languages: z.array(voiceLang).max(20).default([]),
+  store_transcript: z.boolean().default(false),
+  retention_days: z.number().int().min(1).max(3650).default(30),
+  secret: z.string().max(1000).optional(),
+  clear_secret: z.boolean().optional(),
+  reason,
+}).strict();
+const voiceSaveSchema = voiceObject;
+const voiceTestSchema = voiceObject.omit({ enabled: true, reason: true })
+  .extend({ enabled: z.boolean().optional(), reason: reason.optional() });
+const voiceTranscribeSchema = z.object({
+  audio_base64: z.string().min(1).max(36_000_000),
+  mime: z.string().trim().max(100).default('audio/webm'),
+  language: voiceLang.optional(),
+}).strict();
+const voiceTranslateSchema = z.object({
+  text: z.string().trim().min(1).max(5000),
+  source_language: voiceLang.optional(),
+  target_language: voiceLang,
+}).strict();
+
+/** The provider's own connection-test door. */
+export function voiceProbe(provider: VoiceProvider, baseUrl: string, secret: string, region: string):
+  { base: string; path: string; headers: Record<string, string> } {
+  const base = baseUrl.replace(/\/+$/, '');
+  switch (provider) {
+    case 'deepgram':
+      return { base, path: '/v1/projects', headers: { authorization: `Token ${secret}` } };
+    case 'azure':
+      return { base, path: '/languages?api-version=3.0',
+        headers: { 'Ocp-Apim-Subscription-Key': secret,
+          ...(region ? { 'Ocp-Apim-Subscription-Region': region } : {}) } };
+    case 'google':
+      return { base, path: `/language/translate/v2/languages?key=${encodeURIComponent(secret)}`, headers: {} };
+    default:
+      return { base, path: '/models', headers: { authorization: `Bearer ${secret}` } };
+  }
+}
+
+type VoiceCall = { base: string; path: string; headers: Record<string, string>; body: string | Buffer };
+
+/** The provider's transcription call for one audio chunk. */
+export function voiceTranscribeCall(provider: VoiceProvider, baseUrl: string, secret: string,
+  a: { audio: Buffer; mime: string; language: string; model: string; region: string }): VoiceCall {
+  const base = baseUrl.replace(/\/+$/, '');
+  if (provider === 'deepgram') {
+    const q = new URLSearchParams({ model: a.model || 'nova-2', smart_format: 'true',
+      ...(a.language ? { language: a.language } : { detect_language: 'true' }) });
+    return { base, path: `/v1/listen?${q}`, body: a.audio,
+      headers: { authorization: `Token ${secret}`, 'content-type': a.mime } };
+  }
+  if (provider === 'google') {
+    return { base: 'https://speech.googleapis.com',
+      path: `/v1/speech:recognize?key=${encodeURIComponent(secret)}`,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ config: { encoding: 'WEBM_OPUS', sampleRateHertz: 48000,
+          languageCode: a.language || 'ar', enableAutomaticPunctuation: true },
+        audio: { content: a.audio.toString('base64') } }) };
+  }
+  if (provider === 'azure') {
+    const host = a.region ? `https://${a.region}.stt.speech.microsoft.com` : base;
+    const q = new URLSearchParams({ language: a.language || 'ar-EG', format: 'detailed' });
+    return { base: host, path: `/speech/recognition/conversation/cognitiveservices/v1?${q}`,
+      body: a.audio,
+      headers: { 'Ocp-Apim-Subscription-Key': secret, 'content-type': a.mime } };
+  }
+  // openai / custom: OpenAI-compatible multipart transcription.
+  const boundary = `----sham-voice-${Date.now().toString(36)}`;
+  const field = (name: string, value: string) =>
+    `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`;
+  const ext = a.mime.includes('wav') ? 'wav' : a.mime.includes('mp4') ? 'mp4' : 'webm';
+  const body = Buffer.concat([
+    Buffer.from(field('model', a.model || 'whisper-1')
+      + (a.language ? field('language', a.language) : '')
+      + `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="chunk.${ext}"\r\nContent-Type: ${a.mime}\r\n\r\n`),
+    a.audio, Buffer.from(`\r\n--${boundary}--\r\n`)]);
+  return { base, path: '/audio/transcriptions', body,
+    headers: { authorization: `Bearer ${secret}`,
+      'content-type': `multipart/form-data; boundary=${boundary}` } };
+}
+
+type VoiceTranscriptReply = {
+  text?: string; DisplayText?: string;
+  NBest?: Array<{ Display?: string }>;
+  results?: { channels?: Array<{ alternatives?: Array<{ transcript?: string }> }> }
+    | Array<{ alternatives?: Array<{ transcript?: string }> }>;
+};
+export function voiceTranscribeText(provider: VoiceProvider, text: string): string {
+  try {
+    const j = JSON.parse(text) as VoiceTranscriptReply;
+    if (provider === 'deepgram') {
+      const r = j.results as { channels?: Array<{ alternatives?: Array<{ transcript?: string }> }> } | undefined;
+      return String(r?.channels?.[0]?.alternatives?.[0]?.transcript ?? '');
+    }
+    if (provider === 'google') {
+      const r = (Array.isArray(j.results) ? j.results : []) as Array<{ alternatives?: Array<{ transcript?: string }> }>;
+      return r.map((x) => x.alternatives?.[0]?.transcript ?? '').join(' ').trim();
+    }
+    if (provider === 'azure') return String(j.DisplayText ?? j.NBest?.[0]?.Display ?? '');
+    return String(j.text ?? '');
+  } catch { return ''; }
+}
+
+/** The provider's translation call for one caption line. */
+export function voiceTranslateCall(provider: VoiceProvider, baseUrl: string, secret: string,
+  a: { text: string; source: string; target: string; model: string; region: string }): VoiceCall {
+  const base = baseUrl.replace(/\/+$/, '');
+  if (provider === 'azure') {
+    const q = new URLSearchParams({ 'api-version': '3.0', to: a.target,
+      ...(a.source ? { from: a.source } : {}) });
+    return { base, path: `/translate?${q}`,
+      headers: { 'Ocp-Apim-Subscription-Key': secret, 'content-type': 'application/json',
+        ...(a.region ? { 'Ocp-Apim-Subscription-Region': a.region } : {}) },
+      body: JSON.stringify([{ Text: a.text }]) };
+  }
+  if (provider === 'google') {
+    return { base, path: `/language/translate/v2?key=${encodeURIComponent(secret)}`,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ q: a.text, target: a.target, format: 'text',
+        ...(a.source ? { source: a.source } : {}) }) };
+  }
+  if (provider === 'deepgram') {
+    // Deepgram has no translation door; route through its configured base as an
+    // OpenAI-compatible chat endpoint only when the admin pointed it at one.
+    throw new Error('Deepgram transcribes but does not translate; choose OpenAI, Azure, Google or a custom endpoint for meeting translation.');
+  }
+  return { base, path: '/chat/completions',
+    headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: a.model || 'gpt-4o-mini', temperature: 0,
+      messages: [
+        { role: 'system', content: `Translate the meeting caption into ${a.target}. Answer with the translation only.` },
+        { role: 'user', content: a.text }] }) };
+}
+
+type VoiceTranslateReply = {
+  data?: { translations?: Array<{ translatedText?: string }> };
+  choices?: Array<{ message?: { content?: string } }>;
+};
+export function voiceTranslateText(provider: VoiceProvider, text: string): string {
+  try {
+    if (provider === 'azure') {
+      const j = JSON.parse(text) as Array<{ translations?: Array<{ text?: string }> }>;
+      return String(j[0]?.translations?.[0]?.text ?? '');
+    }
+    const j = JSON.parse(text) as VoiceTranslateReply;
+    if (provider === 'google') return String(j.data?.translations?.[0]?.translatedText ?? '');
+    return String(j.choices?.[0]?.message?.content ?? '').trim();
+  } catch { return ''; }
+}
+
 const licenseKeySchema = z.object({
   enabled: z.boolean(),
   public_key_pem: z.string().trim().max(4000).default(''),
@@ -404,7 +578,7 @@ export class ActivationService {
   /** One gateway call through the pinned-address door: the URL is resolved and
    * validated once, and the socket can only reach those validated addresses. */
   private async gatewayCall(baseUrl: string, path: string,
-    opts: { method?: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
+    opts: { method?: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number },
   ): Promise<{ status: number; ok: boolean; text: string }> {
     const resolved = await resolveWebhookUrl(`${baseUrl}${path}`);
     if ('error' in resolved) throw new Error(`address refused: ${resolved.error}`);
@@ -1324,6 +1498,196 @@ export class ActivationService {
       settlement_state: String(recorded.settlement_state ?? 'cancelled') };
   }
 
+
+  // ---- Meeting voice: live captions, translation and transcription (item 21) ----
+  // One setting (voice.meeting), sealed key, provider chosen in Settings:
+  // browser (on-device speech recognition, no key), openai, azure, deepgram,
+  // google, or a custom https OpenAI-compatible endpoint. Enabling needs a
+  // passing real connection test with the same values; nothing here reads a
+  // server-environment key, so activation is enter -> test -> enable.
+  private voiceDto(value: Json, version: number) {
+    const list = (v: JsonValue | undefined): string[] =>
+      (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+    return {
+      enabled: value.enabled === true,
+      captions_enabled: value.captions_enabled !== false,
+      translation_enabled: value.translation_enabled !== false,
+      transcription_enabled: value.transcription_enabled !== false,
+      provider: VOICE_PROVIDERS.includes(jsonStr(value.provider) as VoiceProvider)
+        ? jsonStr(value.provider) : 'browser',
+      base_url: jsonStr(value.base_url),
+      region: jsonStr(value.region),
+      model: jsonStr(value.model),
+      translation_model: jsonStr(value.translation_model),
+      source_language: jsonStr(value.source_language, 'auto'),
+      target_languages: list(value.target_languages),
+      store_transcript: value.store_transcript === true,
+      retention_days: Number(value.retention_days ?? 30),
+      has_secret: Boolean(jsonStr(value.secret_enc)),
+      version,
+    };
+  }
+  async getVoiceMeeting() {
+    await this.access.requireAdmin('admin.settings', 'view');
+    const s = await this.setting('voice.meeting');
+    return this.voiceDto(s.value, s.version);
+  }
+  /** The values a test/transcribe/translate call uses: the submitted ones, with
+   * the sealed stored key only when provider and host are unchanged. */
+  private async voiceValues(raw: unknown, forSave = false) {
+    const b = parse(forSave ? voiceSaveSchema : voiceTestSchema, raw) as
+      z.infer<typeof voiceSaveSchema>;
+    const cur = (await this.setting('voice.meeting')).value;
+    const provider = b.provider;
+    const baseUrl = (b.base_url ?? '').replace(/\/+$/, '') || VOICE_DEFAULT_BASE[provider];
+    let secret = b.clear_secret ? '' : (b.secret ?? '');
+    if (!secret && !b.clear_secret) {
+      const sameDoor = jsonStr(cur.provider, 'browser') === provider
+        && (jsonStr(cur.base_url).replace(/\/+$/, '') || VOICE_DEFAULT_BASE[provider]) === baseUrl;
+      if (sameDoor && jsonStr(cur.secret_enc)) secret = this.unseal('voice.meeting', jsonStr(cur.secret_enc));
+    }
+    return { b, cur, provider, baseUrl, secret };
+  }
+  private voiceProblem(provider: VoiceProvider, baseUrl: string, secret: string): string | null {
+    if (provider === 'browser') return null;
+    if (!secret) return 'Enter the provider API key before testing or enabling meeting voice.';
+    const host = (() => { try { return new URL(baseUrl).hostname; } catch { return ''; } })();
+    const official = VOICE_OFFICIAL_HOSTS[provider];
+    if (official && !official.some((h) => host === h || host.endsWith(`.${h}`))) {
+      return `The ${provider} key is only sent to ${official.join(' or ')}; ${host || baseUrl} was refused. Use the custom provider for another https endpoint.`;
+    }
+    if (provider === 'custom' && !/^https:\/\//.test(baseUrl)) {
+      return 'The custom meeting-voice endpoint must be an https URL.';
+    }
+    return null;
+  }
+  /** Real connection test against the provider's own door (never a fake ping):
+   * OpenAI/custom list models, Deepgram reads projects, Azure asks the
+   * Translator languages door with the key, Google lists translation
+   * languages, browser needs no key and answers at once. */
+  async testVoiceMeeting(raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const { b, provider, baseUrl, secret } = await this.voiceValues(raw);
+    const problem = this.voiceProblem(provider, baseUrl, secret);
+    if (problem) return { ok: false, detail: problem };
+    if (provider === 'browser') {
+      return { ok: true, detail: 'Browser speech recognition runs on each participant device; no key or server call is needed.' };
+    }
+    try {
+      const probe = voiceProbe(provider, baseUrl, secret, b.region ?? '');
+      const r = await this.gatewayCall(probe.base, probe.path, { headers: probe.headers });
+      return r.ok
+        ? { ok: true, detail: `${provider} answered ${r.status}; the key works.` }
+        : { ok: false, detail: `${provider} answered ${r.status}; check the key, region and endpoint.` };
+    } catch (e) {
+      return { ok: false, detail: `Could not reach ${provider}: ${(e as Error).message.slice(0, 200)}` };
+    }
+  }
+  async putVoiceMeeting(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const { b, provider, baseUrl, secret } = await this.voiceValues(raw, true);
+    if (b.enabled) {
+      const problem = this.voiceProblem(provider, baseUrl, secret);
+      if (problem) throw problems.validation(
+        [{ path: '/secret', code: 'invalid', message: problem }],
+        'Meeting voice was not enabled: nothing was saved.');
+      const test = await this.testVoiceMeeting({ ...b, secret: secret || undefined });
+      if (!test.ok) throw problems.validation(
+        [{ path: '/provider', code: 'test_failed', message: test.detail }],
+        'Meeting voice was not enabled: the connection test failed, so nothing was saved.');
+    }
+    const value: Json = {
+      enabled: b.enabled,
+      captions_enabled: b.captions_enabled,
+      translation_enabled: b.translation_enabled,
+      transcription_enabled: b.transcription_enabled,
+      provider, base_url: baseUrl, region: b.region ?? '',
+      model: b.model ?? '', translation_model: b.translation_model ?? '',
+      source_language: b.source_language,
+      target_languages: b.target_languages,
+      store_transcript: b.store_transcript,
+      retention_days: b.retention_days,
+      secret_enc: secret ? this.seal('voice.meeting', secret) : '',
+    };
+    const saved = await this.save('voice.meeting', value, b.reason, version);
+    return this.voiceDto(saved.value, saved.version);
+  }
+  /** The live in-meeting configuration every participant reads: switches,
+   * provider and languages only — never the key. */
+  async voiceMeetingRuntime() {
+    const s = await this.setting('voice.meeting');
+    const d = this.voiceDto(s.value, s.version);
+    return { enabled: d.enabled, captions_enabled: d.captions_enabled,
+      translation_enabled: d.translation_enabled,
+      transcription_enabled: d.transcription_enabled, provider: d.provider,
+      source_language: d.source_language, target_languages: d.target_languages };
+  }
+  private async voiceRuntimeValues() {
+    const s = await this.setting('voice.meeting');
+    const d = this.voiceDto(s.value, s.version);
+    if (!d.enabled) throw problems.validation(
+      [{ path: '/enabled', code: 'disabled', message: 'Meeting voice is switched off in Settings.' }],
+      'Meeting voice is off.');
+    const secret = jsonStr(s.value.secret_enc)
+      ? this.unseal('voice.meeting', jsonStr(s.value.secret_enc)) : '';
+    return { d, secret, baseUrl: d.base_url || VOICE_DEFAULT_BASE[d.provider as VoiceProvider] };
+  }
+  /** Transcribe one recorded chunk through the configured provider. Browser
+   * provider transcribes on the device, so the server refuses clearly. */
+  async transcribeVoiceMeeting(raw: unknown) {
+    const b = parse(voiceTranscribeSchema, raw);
+    const { d, secret, baseUrl } = await this.voiceRuntimeValues();
+    if (!d.transcription_enabled && !d.captions_enabled) throw problems.validation(
+      [{ path: '/transcription_enabled', code: 'disabled', message: 'Transcription and captions are switched off in Settings.' }],
+      'Transcription is off.');
+    const provider = d.provider as VoiceProvider;
+    if (provider === 'browser') throw problems.validation(
+      [{ path: '/provider', code: 'browser', message: 'The browser provider transcribes on the participant device; no server transcription is needed.' }],
+      'Browser transcription is on-device.');
+    const audio = Buffer.from(b.audio_base64, 'base64');
+    if (!audio.length || audio.length > 25 * 1024 * 1024) throw problems.validation(
+      [{ path: '/audio_base64', code: 'invalid', message: 'The audio chunk is empty or larger than 25 MB.' }],
+      'Invalid audio chunk.');
+    const language = b.language || (d.source_language === 'auto' ? '' : d.source_language);
+    const call = voiceTranscribeCall(provider, baseUrl, secret, {
+      audio, mime: b.mime, language, model: d.model, region: d.region });
+    const r = await this.gatewayCall(call.base, call.path,
+      { method: 'POST', headers: call.headers, body: call.body, timeoutMs: 120_000 });
+    if (!r.ok) throw problems.validation(
+      [{ path: '/provider', code: 'provider_error', message: `${provider} transcription answered ${r.status}: ${r.text.slice(0, 300)}` }],
+      'Transcription failed at the provider.');
+    const text = voiceTranscribeText(provider, r.text);
+    return { text, language: language || null, provider };
+  }
+  /** Translate one caption line through the configured provider. */
+  async translateVoiceMeeting(raw: unknown) {
+    const b = parse(voiceTranslateSchema, raw);
+    const { d, secret, baseUrl } = await this.voiceRuntimeValues();
+    if (!d.translation_enabled) throw problems.validation(
+      [{ path: '/translation_enabled', code: 'disabled', message: 'Meeting translation is switched off in Settings.' }],
+      'Translation is off.');
+    if (d.target_languages.length && !d.target_languages.includes(b.target_language)) {
+      throw problems.validation(
+        [{ path: '/target_language', code: 'invalid', message: `Target language ${b.target_language} is not enabled in Settings.` }],
+        'Target language is not enabled.');
+    }
+    const provider = d.provider as VoiceProvider;
+    if (provider === 'browser') throw problems.validation(
+      [{ path: '/provider', code: 'browser', message: 'The browser provider has no translation service; choose a provider with translation in Settings.' }],
+      'Browser provider cannot translate.');
+    const call = voiceTranslateCall(provider, baseUrl, secret, {
+      text: b.text, source: b.source_language ?? '', target: b.target_language,
+      model: d.translation_model || d.model, region: d.region });
+    const r = await this.gatewayCall(call.base, call.path,
+      { method: 'POST', headers: call.headers, body: call.body, timeoutMs: 60_000 });
+    if (!r.ok) throw problems.validation(
+      [{ path: '/provider', code: 'provider_error', message: `${provider} translation answered ${r.status}: ${r.text.slice(0, 300)}` }],
+      'Translation failed at the provider.');
+    return { text: voiceTranslateText(provider, r.text), source_language: b.source_language ?? null,
+      target_language: b.target_language, provider };
+  }
+
   // ---- Signed-license vendor key (entered in Settings, not a server file) ----
   private licenseDto(value: Json, version: number) {
     let fingerprint: string | null = null;
@@ -1585,6 +1949,23 @@ export class ActivationController {
     }
     return this.svc.paymentWebhook(req.rawBody, req.headers, { provider, environment });
   }
+
+  @Get('voice-meeting')
+  async getVoiceMeeting(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getVoiceMeeting(); res.setHeader('ETag', etagHeader(r.version)); return r;
+  }
+  @Put('voice-meeting')
+  async putVoiceMeeting(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putVoiceMeeting(ifMatch, body); res.setHeader('ETag', etagHeader(r.version)); return r;
+  }
+  @Post('voice-meeting/test') @HttpCode(200)
+  testVoiceMeeting(@Body() body: unknown) { return this.svc.testVoiceMeeting(body); }
+  @Get('voice-meeting/runtime')
+  voiceMeetingRuntime() { return this.svc.voiceMeetingRuntime(); }
+  @Post('voice-meeting/transcribe') @HttpCode(200)
+  transcribeVoiceMeeting(@Body() body: unknown) { return this.svc.transcribeVoiceMeeting(body); }
+  @Post('voice-meeting/translate') @HttpCode(200)
+  translateVoiceMeeting(@Body() body: unknown) { return this.svc.translateVoiceMeeting(body); }
 
   @Get('license-key')
   async getLicenseKey(@Res({ passthrough: true }) res: Response) {

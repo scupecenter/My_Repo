@@ -122,6 +122,57 @@ CI checks the scripts with `bash -n` and `shellcheck --severity=error` ("Install
 The installer prints the list of keys to copy offline at the end of a run, and [`../../docs/ops/key-rotation.md`](../../docs/ops/key-rotation.md)
 describes how to rotate them.
 
+## File permissions (protection item 3) — صلاحيات الملفات
+
+Direct code install on the server, no package. The policy is fixed in the installer; there
+is no setting that weakens it, and every install/update re-applies and then verifies it
+(idempotent re-run). التثبيت مباشر على الخادم بلا حزمة، والسياسة ثابتة في المثبّت ولا يوجد
+إعداد يضعفها، وكل تثبيت أو تحديث يعيد تطبيقها ثم يتحقق منها.
+
+| Path | Owner:group | Mode | Who can write |
+|---|---|---|---|
+| `/opt/sham`, `/opt/sham/api` (+ `.old`) | `root:sham` | dirs 750, files 640, executables 750 | root only; the `sham` service account reads and executes |
+| `/var/www/sham` (+ `.old`) | `root:www-data` | dirs 750, files 640, executables 750 | root only; nginx reads |
+| `/usr/local/lib/sham` (backup script) | `root:sham` | 750 | root only |
+| `/usr/local/bin/minio`, `mc` | `root:sham-minio` | 750 | root only |
+| `/etc/sham` | `root:sham` | 750 | root only |
+| `/etc/sham/sham.env`, `backup.env`, `restic.password` | `root:sham` | 640 | root only |
+| `/etc/sham/minio.env` | `root:sham-minio` | 640 | root only |
+| `/etc/sham/install.conf` | `root:root` | 600 | root only |
+| `/etc/ssl/sham` / `fullchain.pem` / `privkey.pem` | `root:root` | 750 / 640 / 600 | root only |
+| nginx site + `sham-limits.conf` | `root:root` | 640 | root only |
+| Document store (`STORAGE_DIR`), log anchors (`LOG_ANCHOR_DIR`), MinIO data, backup staging | service account | 700 | the service account — the only writable places, named in the units' `ReadWritePaths` |
+
+الكود ملك root وحساب الخدمة قراءة وتنفيذ فقط، والأسرار 600/640، والكتابة فقط في مجلدات
+البيانات والسجلات والرفع. The systemd units (`sham-api`, `sham-minio`, `sham-files-backup`)
+carry `UMask=0027`, `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`,
+kernel/control-group/clock/hostname protection, `RestrictSUIDSGID`, an empty capability set
+and `ReadOnlyPaths` for code and config; only the data/log/upload directories are in
+`ReadWritePaths`. وحدات systemd مقوّاة بنفس السياسة.
+
+### Retest steps (protection) — خطوات إعادة الاختبار
+
+On a test server (or the isolated copy), after `sudo bash pmis/tools/install/update.sh`:
+
+1. `bash pmis/tools/install/test-permissions.sh` — all checks pass (no root needed).
+2. `sudo bash pmis/tools/install/check-secrets.sh` — modes, owners and unit hardening pass.
+3. `stat -c '%a %U %G %n' /opt/sham /opt/sham/api /var/www/sham /etc/sham /etc/sham/sham.env /etc/sham/install.conf`
+   gives `750 root sham`, `750 root sham`, `750 root www-data`, `750 root sham`, `640 root sham`, `600 root root`.
+4. `sudo -u sham test -w /opt/sham/api/dist/main.js && echo WRITABLE || echo read-only` prints `read-only`;
+   the same for `/var/www/sham/index.html` and `/etc/sham/sham.env`.
+5. `sudo -u sham test -w "$STORAGE_DIR"` (value in `/etc/sham/sham.env`) succeeds — uploads still work;
+   upload a document in the app and download it back.
+6. `systemctl show sham-api -p ProtectSystem -p NoNewPrivileges -p UMask -p ReadWritePaths` shows
+   `strict`, `yes`, `0027` and only the document store + log-anchor directories.
+7. Run `sudo bash pmis/tools/install/update.sh` a second time: it completes, the API health
+   gate passes, and steps 2–4 give the same results (idempotent).
+8. Sign in, open the web app over HTTPS, and confirm the API and MinIO (when used) are up:
+   `systemctl status sham-api sham-minio nginx`.
+
+على خادم اختبار: شغّل الاختبارين في الخطوتين 1 و2، وتحقق من الأوضاع في 3، ومن أن حساب
+الخدمة لا يكتب الكود في 4 ويكتب مجلد المستندات في 5، ومن تقوية systemd في 6، ثم أعد
+التحديث مرة ثانية في 7 للتأكد من ثبات النتيجة، وافتح التطبيق في 8.
+
 ## Stored files: encryption, virus scan and backup (ADR 0008, Q134)
 
 - `FILE_ENC_KEY` (the master key of the encrypted stored files) is generated on the first run and kept on every update, like `TOTP_ENC_KEY`.
@@ -223,6 +274,7 @@ to these kinds, so a person with many waiting items gets the first 30 mails in a
 - `reset-two-factor.sh <email>`: run as root on the server when the only System Admin lost the authenticator and no other admin can reset it in Users & Roles (ADR 0014). It resets the user's two-factor so the user enrols again, or switches it off.
 - `test-map-tiles.sh`: checks of `install-map-tiles.sh` that need no root and no network (tile counts and the dry run).
 - `test-migration-glob.sh`: regression check that every loop of the installer takes every numeric migration folder, not only those that start with 0.
+- `test-permissions.sh`: protection item 3 checks (code read-only for the service account, secrets 600/640, systemd hardening), no root needed.
 - `test-nginx-headers.sh`: checks that the HTTPS server and every location of the generated nginx site carry the four security headers.
 
 ## Installation layout (S7)

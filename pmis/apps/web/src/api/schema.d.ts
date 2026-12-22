@@ -26384,6 +26384,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/voice-meeting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Meeting voice settings (captions, translation, transcription)
+         * @description 0.15.12424. Admin settings view. Provider (browser, OpenAI, Azure, Deepgram, Google or custom https), languages and switches; the key is sealed and never returned.
+         */
+        get: operations["getVoiceMeetingSettings"];
+        /**
+         * Save meeting voice settings
+         * @description 0.15.12424. Admin settings edit, If-Match and a reason required, audited. Enabling runs the real provider connection test first; a failed test saves nothing.
+         */
+        put: operations["putVoiceMeetingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the meeting voice provider connection
+         * @description 0.15.12424. Admin settings edit. Real probe against the provider door; nothing is saved.
+         */
+        post: operations["testVoiceMeetingSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live in-meeting voice configuration
+         * @description 0.15.12424. Switches, provider and languages for the in-meeting controls; never the key.
+         */
+        get: operations["getVoiceMeetingRuntime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transcribe one meeting audio chunk
+         * @description 0.15.12424. Sends the chunk to the configured provider transcription door; the browser provider transcribes on the device and is refused here.
+         */
+        post: operations["transcribeVoiceMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/translate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Translate one meeting caption line
+         * @description 0.15.12424. Sends the line to the configured provider translation door; the target language must be enabled in Settings.
+         */
+        post: operations["translateVoiceMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/payment": {
         parameters: {
             query?: never;
@@ -67862,6 +67966,74 @@ export interface components {
             };
             /** @description 0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value. */
             stale_idle_days?: number;
+        };
+        VoiceMeetingSettings: {
+            enabled: boolean;
+            captions_enabled: boolean;
+            translation_enabled: boolean;
+            transcription_enabled: boolean;
+            /** @enum {string} */
+            provider: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
+            base_url: string;
+            region: string;
+            model: string;
+            translation_model: string;
+            source_language: string;
+            target_languages: string[];
+            store_transcript: boolean;
+            retention_days: number;
+            has_secret: boolean;
+            version: number;
+        };
+        VoiceMeetingSettingsInput: {
+            enabled?: boolean;
+            captions_enabled?: boolean;
+            translation_enabled?: boolean;
+            transcription_enabled?: boolean;
+            /** @enum {string} */
+            provider?: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
+            base_url?: string;
+            region?: string;
+            model?: string;
+            translation_model?: string;
+            source_language?: string;
+            target_languages?: string[];
+            store_transcript?: boolean;
+            retention_days?: number;
+            secret?: string;
+            clear_secret?: boolean;
+            reason?: string;
+        };
+        VoiceMeetingRuntime: {
+            enabled: boolean;
+            captions_enabled: boolean;
+            translation_enabled: boolean;
+            transcription_enabled: boolean;
+            /** @enum {string} */
+            provider: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
+            source_language: string;
+            target_languages: string[];
+        };
+        VoiceTranscribeInput: {
+            audio_base64: string;
+            mime?: string;
+            language?: string;
+        };
+        VoiceTranscribeResult: {
+            text: string;
+            language: string | null;
+            provider: string;
+        };
+        VoiceTranslateInput: {
+            text: string;
+            source_language?: string;
+            target_language: string;
+        };
+        VoiceTranslateResult: {
+            text: string;
+            source_language: string | null;
+            target_language: string;
+            provider: string;
         };
         /** @description 0.15.12424 (activation). The payment gateway as stored; the secret is sealed and never returned. */
         PaymentSettings: {
@@ -124686,6 +124858,159 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getVoiceMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meeting voice settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceMeetingSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putVoiceMeetingSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceMeetingSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceMeetingSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testVoiceMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceMeetingSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The test verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivationTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getVoiceMeetingRuntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runtime configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceMeetingRuntime"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    transcribeVoiceMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceTranscribeInput"];
+            };
+        };
+        responses: {
+            /** @description The transcript text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranscribeResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    translateVoiceMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceTranslateInput"];
+            };
+        };
+        responses: {
+            /** @description The translated text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranslateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getPaymentSettings: {

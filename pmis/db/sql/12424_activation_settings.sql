@@ -11,7 +11,7 @@ CREATE OR REPLACE FUNCTION activation_setting_json(p_key text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record;
 BEGIN
-  IF p_key NOT IN ('payment.gateway', 'license.vendor_key', 'i18n.packs') THEN
+  IF p_key NOT IN ('payment.gateway', 'license.vendor_key', 'i18n.packs', 'voice.meeting') THEN
     PERFORM public.wf_err('validation_failed');
   END IF;
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = p_key;
@@ -29,7 +29,7 @@ DECLARE cur jsonb; v int; after jsonb;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  IF p_key NOT IN ('payment.gateway', 'license.vendor_key', 'i18n.packs') THEN
+  IF p_key NOT IN ('payment.gateway', 'license.vendor_key', 'i18n.packs', 'voice.meeting') THEN
     PERFORM public.wf_err('validation_failed');
   END IF;
   IF p_value IS NULL OR jsonb_typeof(p_value) <> 'object' THEN PERFORM public.wf_err('validation_failed'); END IF;
