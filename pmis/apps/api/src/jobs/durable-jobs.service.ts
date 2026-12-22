@@ -229,7 +229,7 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
           const result = await handler(job);
           if (await this.complete(job, result)) out.succeeded += 1; else out.lost += 1;
         } catch (e) {
-          const marked = await this.fail(job, e).catch(() => ({ applied: false }));
+          const marked: { applied: boolean; status?: string } = await this.fail(job, e).catch(() => ({ applied: false }));
           if (!marked.applied) out.lost += 1;
           else if (marked.status === 'dead') out.dead += 1;
           else out.failed += 1;
