@@ -10,6 +10,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { FeatureSettingsService } from '../platform/feature-settings.service';
 import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect-ask-bridge';
+import { loadAskDoor } from '../common/ask-door';
 
 /** 8080 (design docs/spec/connect-ask.md): the Connect Ask surface consumer. Read-only, per-person and private,
  * audited; asking itself belongs to the independent Ask module (its switch/settings/caps govern; the surface
@@ -52,18 +53,11 @@ export class ConnectAskService extends FeatureSettingsService {
    * surface compiles and runs unchanged while Ask is absent (guarded written:false). The bridge
    * target is the Ask module, never the AI engine directly. */
   private async bridgeFn(): Promise<AskBridgeFn | null> {
-    if (!this.moduleRef) return null;
-    const spec = '../ask/ask.service';
-    const mod = (await import(spec).catch(() => null)) as { AskService?: unknown } | null;
-    if (!mod?.AskService) return null;
-    try {
-      const svc = this.moduleRef.get(mod.AskService as never, { strict: false }) as
-        | { answerConnectThread?: AskBridgeFn }
-        | undefined;
-      return svc?.answerConnectThread ? svc.answerConnectThread.bind(svc) : null;
-    } catch {
-      return null;
-    }
+    const door = await loadAskDoor(this.moduleRef, async () => {
+      const spec = '../ask/ask.service';
+      return import(spec).catch(() => null);
+    });
+    return door?.answerConnectThread ? door.answerConnectThread.bind(door) : null;
   }
 
   /** Call the bridge inside a savepoint: a bridge failure (including a database
