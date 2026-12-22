@@ -139,6 +139,7 @@ export function useTableEngine<T>(opts: TableEngineOptions<T>) {
   const columnSizing = tbl ? Object.fromEntries(tbl.cols.map((c) => [c.id, c.px])) : undefined;
   const columnPinning = tbl ? { left: tbl.cols.filter((c) => c.pinned).map((c) => c.id) } : undefined;
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table returns unmemoizable functions by design; this hook is the boundary and callers read the row models fresh each render
   const table = useReactTable({
     data: rows,
     columns,
@@ -260,6 +261,7 @@ export function useEngineVirtualizer(opts: {
   const from = opts.from ?? 150;
   const on = (opts.enabled ?? true) && opts.count > from;
   const rowH = densityRowHeight(opts.density);
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual returns unmemoizable functions by design; this hook is the boundary and callers read the window fresh each render
   const virtualizer = useVirtualizer({
     count: opts.count,
     getScrollElement: () => opts.scrollRef.current,
