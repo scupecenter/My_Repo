@@ -1,0 +1,1 @@
+The contract paths for `GET` and `PUT /settings/imports` (the background threshold of the imports, 0.14.6) were missing from `contracts/openapi.yaml`; the route, the schemas and the version note already existed. Added, no code change.

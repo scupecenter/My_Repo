@@ -1,8 +1,9 @@
+import { offsetPage } from './list-page';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
+import { encodeCursor } from '../common/cursor';
 import { z } from 'zod';
 import { checkIfMatch, contentVersion } from '../common/etag';
 import { mapDbError } from '../common/db-errors';
@@ -11,17 +12,18 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parseSiteSearch, pastedSearchResult, siteScope, siteSearchCond } from '../common/site-search';
 import { DbService } from '../db/db.service';
+import { fetchSiteHealthInputs } from '../common/site-health';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { HAS_COORDINATES } from '../dashboard/site-map.service';
+import { HAS_COORDINATES } from '../common/site-coordinates';
 import { RegistersService } from '../registers/registers.service';
-import { TaskSummaryDto, TaskViewService, taskSelect } from '../workflow/task-view.service';
+import { TaskSummaryDto, TaskViewService, taskSelect } from '../documents/task-view.service';
 import { OverrideJson, overrideDtos } from '../workflow/override-dto';
 
 /**
  * The stage that holds the TE PAC milestone in the default workflow (stable code, ADR 0010). The cluster progress line
  * ("6 of 9 sites at TE PAC") counts the sites of the cluster whose milestone task of this stage is approved.
  */
-export const TE_PAC_STAGE_CODE = 'MS7';
+const TE_PAC_STAGE_CODE = 'MS7';
 const SORTS = ['site_code', '-site_code', 'region', '-region', 'stage', '-stage', 'due_date', '-due_date'] as const;
 export const BUCKETS = ['all', 'mine', 'late', 'waiting_approval', 'closed'] as const;
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
@@ -178,7 +180,7 @@ export const siteStageCtes = (stream?: string, view?: string): Prisma.Sql => Pri
 export interface SiteStageFilter { stageCode?: string; bucket: string; stream?: string; view?: string }
 
 /** The conditions of the stage and bucket filters on `vis` and `ss` (see siteStageCtes); empty when neither filter is set. `mine` is the caller's own open work. */
-export function siteStageConds(userId: string, f: SiteStageFilter): Prisma.Sql[] {
+function siteStageConds(userId: string, f: SiteStageFilter): Prisma.Sql[] {
   const { stageCode, bucket, stream, view } = f;
   const out: Prisma.Sql[] = [];
   if (stageCode) out.push(Prisma.sql`ss.cur_stage = ${stageCode}`);
@@ -225,7 +227,7 @@ export class SitesService {
     if (v === undefined) return [];
     const arr = Array.isArray(v) ? v : [v];
     return arr.map((x) => {
-      const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : NaN;
+      const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : Number.NaN;
       if (!Number.isInteger(n) || n < min || n > max) throw problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is an integer from ${min} to ${max}.` }]);
       return n;
     });
@@ -262,10 +264,7 @@ export class SitesService {
   // ------------------------------------------------------------------ GET /sites
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
     const regions = await this.access.requireRegions('sites', 'view');
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 1);
-    const offset = cursor ? Number(cursor[0]) : 0;
-    if (!Number.isInteger(offset) || offset < 0) throw problems.badRequest('The cursor is not valid.');
+    const { limit, offset } = offsetPage(q);
 
     const stageCode = oneParam(q, 'stage_code');
     const bucket = oneParam(q, 'bucket') ?? 'all';
@@ -560,7 +559,8 @@ export class SitesService {
     const nodes = await this.pipeline(site);
     const counts = await this.db.tx.$queryRaw<{ open_snags: bigint; open_issues: bigint; documents_missing: bigint }[]>(Prisma.sql`
       SELECT (SELECT count(*) FROM snags WHERE site_id = ${site.id}::uuid AND status IN ('open', 'fix_uploaded', 'in_review')) AS open_snags,
-        (SELECT count(*) FROM issues WHERE site_id = ${site.id}::uuid AND status IN ('open', 'in_progress')) AS open_issues,
+        (SELECT count(*) FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id, r.site_id, r.data FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) i
+          WHERE i.site_id = ${site.id}::uuid AND (CASE WHEN i.data ->> 'raised_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (i.data ->> 'raised_date')::date END) IS NOT NULL AND (CASE WHEN lower(coalesce(i.data ->> 'issue_status', '')) ~ '^(closed|resolved|done|cancel)' THEN 'closed' WHEN lower(coalesce(i.data ->> 'issue_status', '')) ~ '^(in.?progress|ongoing|mitigat)' THEN 'in_progress' WHEN lower(coalesce(i.data ->> 'issue_status', '')) IN ('n/a', 'na') THEN 'na' ELSE 'open' END)::text IN ('open', 'in_progress')) AS open_issues,
         (SELECT count(*) FROM document_slots ds JOIN document_types dt ON dt.id = ds.doc_type_id
            WHERE ds.site_id = ${site.id}::uuid AND ds.status = 'missing' AND dt.is_mandatory) AS documents_missing`);
     const cluster = site.cluster_id ? await this.clusterProgress(String(site.cluster_id), String(site.cluster_code)) : null;
@@ -913,5 +913,73 @@ export class SitesService {
       });
       if (fields.length > 0) t.register_fields = fields;
     }
+  }
+
+  /**
+   * Dashboard site health list read (contract 0.15.9999, GET /dashboard/site-health): every active, non-cancelled site in the
+   * caller's dashboard regions with its current stage column (col) and closed flag, plus the shared site-health inputs for the
+   * open placed sites. Owned here with the sites queries (siteStageCtes) so the dashboard service adds no new raw SQL file.
+   */
+  async dashboardSiteHealth(regions: number[] | null, regionId: number | undefined, search: string | null) {
+    const placed = await this.db.tx.$queryRaw<
+      { site_id: string; site_code: string; site_name: string; region_id: number; col: string | null; closed: boolean }[]
+    >(Prisma.sql`
+      WITH vis AS (
+        SELECT s.id, s.site_code, s.name, s.region_id, s.workflow_version_id, s.overall_status::text AS overall_status
+        FROM sites s
+        WHERE s.is_active AND s.overall_status <> 'cancelled'
+          ${regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`}
+          ${regionId === undefined ? Prisma.empty : Prisma.sql`AND s.region_id = ${regionId}::int`}
+          ${search === null ? Prisma.empty : Prisma.sql`AND (s.site_code ILIKE ${search} ESCAPE '\' OR s.name ILIKE ${search} ESCAPE '\')`}
+      ), ${siteStageCtes()}
+      SELECT vis.id::text AS site_id, vis.site_code, vis.name AS site_name, vis.region_id,
+        CASE WHEN vis.overall_status = 'completed' OR (coalesce(ss.all_done, false) AND coalesce(ss.has_work, false)) THEN NULL
+          ELSE coalesce(ss.cur_stage, (SELECT st.code FROM stage_definitions st WHERE st.workflow_id = vis.workflow_version_id AND st.is_active ORDER BY st.seq LIMIT 1)) END AS col,
+        (vis.overall_status = 'completed' OR (coalesce(ss.all_done, false) AND coalesce(ss.has_work, false))) AS closed
+      FROM vis LEFT JOIN ss ON ss.site_id = vis.id`);
+    const open = placed.filter((x) => !x.closed && x.col !== null);
+    const inputs = await fetchSiteHealthInputs(this.db.tx, open.map((x) => ({ id: x.site_id, col: x.col! })), undefined, { healthOnly: true });
+    return { placed, inputs };
+  }
+
+  /**
+   * Site health score detail and weights (contract 0.15.0884, migration 0884): the four factors of one site and the editable
+   * weights setting, read and written through the guarded database doors. Owned here with the sites queries so the dashboard
+   * service adds no new raw SQL file. The list colour stays the thresholds store (0.15.9999); this score is a second reading.
+   */
+  private async siteHealthOne<T>(sql: Prisma.Sql): Promise<T> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
+      return rows[0]?.r as T;
+    } catch (e) {
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+  }
+
+  async siteHealthDetail(siteId: string, regions: number[] | null) {
+    return this.siteHealthOne<unknown>(Prisma.sql`SELECT site_health_detail(${siteId}::uuid, ${regions}::int[]) AS r`);
+  }
+
+  private async siteHealthWeightsDto(j: Record<string, unknown>) {
+    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
+    if (j.updated_by) {
+      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by as string}::uuid`;
+      updated_by = { id: j.updated_by as string, display_name: u[0]?.display_name ?? "", employee_id: u[0]?.employee_id?.trim() ?? null };
+    }
+    return { version: j.version as number, tasks: j.tasks as number, docs: j.docs as number, snags: j.snags as number, delay: j.delay as number, updated_at: (j.updated_at as string | null) ?? null, updated_by };
+  }
+
+  async siteHealthWeights() {
+    return this.siteHealthWeightsDto(await this.siteHealthOne<Record<string, unknown>>(Prisma.sql`SELECT site_health_weights_json() AS r`));
+  }
+
+  async saveSiteHealthWeights(b: { tasks: number; docs: number; snags: number; delay: number; reason: string }, version: number | null) {
+    return this.siteHealthWeightsDto(
+      await this.siteHealthOne<Record<string, unknown>>(
+        Prisma.sql`SELECT admin_save_site_health_weights(${b.tasks}::int, ${b.docs}::int, ${b.snags}::int, ${b.delay}::int, ${b.reason}::text, ${version}::int) AS r`,
+      ),
+    );
   }
 }

@@ -1,0 +1,5 @@
+## Overdue task reminder (GAP2-02)
+
+### Addition
+- A new alert-rule type `task_overdue` (migration 8202): a task past its planned date while still awaiting entry (open, entry or rejected) now reminds whoever has the entry. Parameters: `days_late` (days late before the first reminder, initial 1), `repeat_days` (repeat every number of days while the task is late, initial 7), and `holders` (notify the entry holder themselves, otherwise those who may enter in the matrix cell, in addition to the rule's usual audience). One notification per holder and each repeat step, with no duplication in the rule log, and the link opens the task. Placeholders: {{task}}, {{region}} and {{days}}.
+- The rule automatically gets alert actions, dry run, run log and locking like every rule, and is managed from Settings > Alerts > Rules and from the "Overdue task reminder" template in the Automation Center. Nothing is written in the task itself, and no change to permissions, grants or RLS, and the existing reminders and escalations for approvals and inactivity are as they were.

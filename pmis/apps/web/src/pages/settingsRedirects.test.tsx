@@ -15,8 +15,8 @@ const probe = () => screen.getByTestId('probe').textContent;
 describe('F19: Settings tabs and old routes', () => {
   beforeEach(async () => { await signIn('pm'); });
 
-  it('has the 11 one-word tabs of the plan plus the F20 dashboard tab and the Access tab', () => {
-    expect(SETTINGS_TABS.map((t) => t.key)).toEqual(['sla', 'workflow', 'registers', 'documents', 'data', 'mail', 'alerts', 'security', 'screens', 'access', 'identity']); // Settings merge 2026-11-25: 14 tabs became 9
+  it('has the 11 one-word tabs of the plan plus the F20 dashboard tab, the PMO tab and the Access tab', () => {
+    expect(SETTINGS_TABS.map((t) => t.key)).toEqual(['client-setup', 'sla', 'workflow', 'registers', 'documents', 'data', 'mail', 'alerts', 'security', 'connect', 'screens', 'pmo', 'ai', 'access', 'identity']); // Settings merge 2026-11-25: identity is the last tab; Client Setup (10860) first; PMO tab from main
   });
 
   it.each([
@@ -48,8 +48,8 @@ describe('F19: Settings tabs and old routes', () => {
     ['documents', '/admin/settings/documents/types'],
     ['documents/library', '/admin/settings/documents/types'],
     ['calendar', '/admin/settings/sla/calendar'],
-    ['site360', '/admin/settings/workflow/columns'],
-    ['site360-columns', '/admin/settings/workflow/columns'],
+    ['site360', '/admin/settings/registers/columns?register=stream:design_acq'],
+    ['site360-columns', '/admin/settings/registers/columns?register=stream:design_acq'],
   ])('old /admin/settings/%s opens %s', async (old, target) => {
     at(`/admin/settings/${old}`);
     await waitFor(() => expect(probe()).toBe(target));
@@ -58,12 +58,12 @@ describe('F19: Settings tabs and old routes', () => {
   it('keeps the query string when an old URL redirects (Register > Manage columns link)', async () => {
     at('/admin/settings/register-columns?register=gecol');
     await waitFor(() => expect(probe()).toBe('/admin/settings/registers/columns?register=gecol'));
-    expect(await screen.findByTestId('settings-section-registers-columns')).toHaveClass('btn-accent');
+    expect(await screen.findByTestId('settings-section-registers-columns')).toHaveClass('sui-tab-link active');
   });
 
   it('every legacy route has a target inside a tab that exists', () => {
     for (const to of Object.values(LEGACY_SETTINGS_PATHS)) {
-      const [tab, section] = to.split('/');
+      const [tab, section] = to.split('?')[0]!.split('/');
       const def = SETTINGS_TABS.find((t) => t.key === tab);
       expect(def, to).toBeDefined();
       if (section) expect(def?.sections.some((s) => s.key === section), to).toBe(true);
@@ -74,15 +74,16 @@ describe('F19: Settings tabs and old routes', () => {
   it('a tab with sections opens its first section by default', async () => {
     at('/admin/settings/registers');
     await waitFor(() => expect(probe()).toBe('/admin/settings/registers/columns'));
-    expect(screen.getByTestId('settings-tab-registers')).toHaveClass('btn-accent');
+    expect(screen.getByTestId('settings-tab-registers')).toHaveAttribute('aria-current', 'page');
   });
 
-  it('W3: no SiteMaster tab; the old SiteMaster routes open Workflow > Columns', async () => {
+  it('Site Hub slice 1: no SiteMaster tab and no Workflow > Columns; the old routes open Registers > Columns', async () => {
     at('/admin/settings/site360-columns');
     expect(await screen.findByTestId('site-master-columns')).toBeInTheDocument();
     expect(screen.queryByTestId('settings-tab-site360')).toBeNull();
-    expect(screen.getByTestId('settings-tab-workflow')).toHaveClass('btn-accent');
-    expect(screen.getByTestId('settings-section-workflow-columns')).toHaveClass('btn-accent');
+    expect(screen.queryByTestId('settings-section-workflow-columns')).toBeNull();
+    expect(screen.getByTestId('settings-tab-registers')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('settings-section-registers-columns')).toHaveClass('sui-tab-link active');
     expect(screen.getByTestId('page-settings')).not.toHaveTextContent(/SiteMaster|SITE 360|Site 360/);
   });
 

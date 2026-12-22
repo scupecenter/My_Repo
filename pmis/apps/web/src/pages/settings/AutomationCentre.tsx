@@ -56,7 +56,8 @@ export function AutomationCentre() {
   const runs = useAlertRuleRuns();
   const create = useCreateAlertRule();
   const [pick, setPick] = useState<AlertRuleTemplate | null>(null);
-  if (!rules.data) return <section className="card p-4" data-testid="page-automation"><QueryFallback queries={[rules]} testid="au-loading" /></section>;
+  if (!rules.data) return <section className="card p-4" data-testid="page-automation">
+      <p><Link className="underline" to="/ai/design48/automation">AI automation and operations manager</Link></p><QueryFallback queries={[rules]} testid="au-loading" /></section>;
   const { rules: list, catalogue } = rules.data;
   const ar = i18n.language === 'ar';
   const lastRun = (id: string) => runs.data?.runs.find((r) => r.rule_id === id);
@@ -135,6 +136,7 @@ export function AutomationCentre() {
         <h3 className="font-semibold">{t('automation.runs')}</h3>
         <p className="text-xs text-mute">{t('automation.runs_note')}</p>
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('automation.runs')}</caption>
           <thead><tr className="text-mute">
             <th className="p-1 text-start">{t('automation.col_time')}</th><th className="p-1 text-start">{t('alertRules.col_code')}</th>
             <th className="p-1 text-start">{t('automation.col_fired')}</th><th className="p-1 text-start">{t('automation.col_actor')}</th>

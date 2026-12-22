@@ -5,7 +5,7 @@ import { useContractorPerfThresholds, useSetContractorPerfThresholds } from '@/a
 import type { ContractorPerformanceSettings } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria, fieldErrorId } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
 
 type Pairs = 'snag_overdue_pct' | 'snag_return_pct' | 'quality_fail_pct' | 'contract_expiry_days';
@@ -52,11 +52,11 @@ export function ContractorPerfThresholds() {
           <label className="text-sm">{t('contractorPerf.amber')}
             <input type="number" min={0} max={max(k)} disabled={ro} className="input mt-1 w-28" data-testid={`cperf-${k}-amber`} value={v[`${k}_amber`]} onChange={(e) => setF({ ...v, [`${k}_amber`]: e.target.value })} /></label>
           <label className="text-sm">{t('contractorPerf.red')}
-            <input type="number" min={0} max={max(k)} disabled={ro} className="input mt-1 w-28" data-testid={`cperf-${k}-red`} value={v[`${k}_red`]} onChange={(e) => setF({ ...v, [`${k}_red`]: e.target.value })} /></label>
-          {errs[`/thresholds/${k}`] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[`/thresholds/${k}`]}`, { defaultValue: errs[`/thresholds/${k}`] })}</p>}
+            <input type="number" min={0} max={max(k)} disabled={ro} className="input mt-1 w-28" data-testid={`cperf-${k}-red`} value={v[`${k}_red`]} onChange={(e) => setF({ ...v, [`${k}_red`]: e.target.value })}  {...fieldAria(errs, `/thresholds/${k}`)}/></label>
+          {errs[`/thresholds/${k}`] && <p role="alert" id={fieldErrorId(`/thresholds/${k}`)} className="text-xs text-lateInk">{t(`fieldError.${errs[`/thresholds/${k}`]}`, { defaultValue: errs[`/thresholds/${k}`] })}</p>}
         </fieldset>
       ))}
-      {!ro && <button className="btn btn-accent" data-testid="cperf-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      {!ro && <button className="btn btn-accent" data-testid="cperf-save" data-sui-save="" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={!!f} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data.version, body: { reason, thresholds: body() } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="cperf-dialog" title={t('contractorPerf.thresholds_title')} busy={set.isPending}

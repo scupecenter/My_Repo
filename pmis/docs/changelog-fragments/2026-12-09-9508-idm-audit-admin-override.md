@@ -1,0 +1,2 @@
+## 2026-12-09: The "admin override" flag in the audit log (migration 9508)
+audit accuracy fix (migration 9508). `idm_audit` wrote `is_admin_override = true` on every row, so an anonymous dashboard-share open or refusal logged as an administrator override. The flag is now true only when the signed-in actor is a System Admin, false for anonymous and non-admin actors. Actor and on-behalf-of are unchanged. No backfill: rows written before 9508 over-report the flag.

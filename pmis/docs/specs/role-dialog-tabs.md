@@ -1,6 +1,6 @@
 # Role dialog in tabs (N-042)
 
-Status (checked against main 2026-12-04): built, code found: `apps/web/src/pages/roleDialogTabs.test.tsx`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 The role dialog is split into sections: Basics (code, names, descriptions, active), Defaults (default profile, regions, modules, holds matrix levels) and, for a System Admin editing an existing role, Dashboard and audit (capabilities, dashboard tabs, hide messages inbox).
 

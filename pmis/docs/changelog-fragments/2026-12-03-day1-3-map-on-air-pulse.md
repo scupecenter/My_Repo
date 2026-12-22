@@ -1,1 +1,1 @@
-مواقع On-Air صارت تنبض نبضاً هادئاً وبطيئاً باللون الأخضر على خريطة المواقع ليسهل تمييزها، بينما تحتفظ المواقع قيد التنفيذ بنبضها الأسرع. عند تفعيل تقليل الحركة لا يوجد نبض.
+On-Air sites now pulse with a calm, slow green pulse on the sites map so they are easy to distinguish, while sites under execution keep their faster pulse. When reduced motion is enabled there is no pulse.

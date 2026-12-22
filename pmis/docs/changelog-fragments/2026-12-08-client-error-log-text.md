@@ -1,0 +1,4 @@
+## 2026-12-08 (#3422): System-log line text for the client-error alert is fixed
+**Security.** The client-error alert in the system log used to carry the message text as the user wrote it. The line text is now fixed ("Client error alert"), and the message text remains in the details only (truncated to 120 characters and stripped of control characters) marked as untrusted client text. One additive migration (replacing the function with the same signature, owner and grants), with no new table, permission key or grant.
+
+**Addition on the same migration.** Email and tokens (Bearer, JWT, token= values and long token-like strings) are masked from the message, path and trace before storage and before fingerprinting. And the client-error reports and alerts tables are now cleaned periodically within the log-cleanup job with the same retention period as the system log (not less than 90 days). No new table, permission key or grant.

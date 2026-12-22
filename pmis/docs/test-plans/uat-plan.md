@@ -1,8 +1,8 @@
 # User acceptance test (UAT) plan
 
-Status (checked against main 2026-12-04): a procedure for the business users before go-live; it has no code to check. Not run yet as far as this repository shows (no recorded results).
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
-Purpose: the business users confirm, on a copy of the real data, that Sham PMIS does their daily work before go-live. It does not
+Purpose: the business users confirm, on a copy of the real data, that Sham EPM does their daily work before go-live. It does not
 replace the automated tests (CI) or the load test (`docs/ops/load-test.md`).
 
 ## 1. Setup

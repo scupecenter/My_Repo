@@ -1,6 +1,6 @@
 # Site Master: production migration guide
 
-How the real Site Master (the owner's workbook) is loaded into Sham PMIS for go-live. It ties together things that are built and
+How the real Site Master (the owner's workbook) is loaded into Sham EPM for go-live. It ties together things that are built and
 described elsewhere; it adds the order, the checks and the stop points. Real data enters only through the batch workflow, never seeded by a script. Analysis of the owner's file: `docs/plans/2026-11-04-master-template-data-load.md`. Stories: TI-03, TI-07, TI-07b
 in `docs/spec/stories-templates-and-import.md`. Reset contract: `docs/ops/data-reset.md`.
 
@@ -52,7 +52,7 @@ The load reads lists and settings. In this order, before the first upload:
 
 1. Apply the run with "Create the sites that are not in Workspace from the Master" ticked. The sites are created first (25 per transaction); the
    screen shows the progress. A stopped run keeps the sites created so far and can be applied again.
-2. Choose the historical load option "registers" so the register sheets (RF & Design, Acquisition, Permission Log, As-Built, GECOL, HLC, PR-PO and the
+2. Choose the historical load option "registers" so the register sheets (RF & Design, Acquisition, Permission Log, As-Built, Grid Power, Optical Fiber, PR-PO and the
    others in the file) are entered too. Historical dates go through the one-time, time-boxed historical-load waiver (System Admin only).
 3. Do not apply a second file over the first before step 7 is signed off.
 4. If the run stops or reports failures, do not retry by hand: read the run's result, fix the cause, apply again. The apply is safe to repeat; an

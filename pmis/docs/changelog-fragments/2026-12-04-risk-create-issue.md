@@ -1,4 +1,4 @@
-## 2026-12-04: زر إنشاء مشكلة من خطر متحقق
-**إضافة**
-- في صفحة الخطر المعتمد الذي حالته Materialized زر "إنشاء مشكلة" ينشئ مسودة مشكلة لكل موقع متأثر (من قائمة المواقع المتأثرة، وإلا من رموز المواقع النصية) ليس لديه مشكلة لهذا الخطر. تحمل المشكلة رابط الخطر فتظهر في صفحته، والضغطة الثانية لا تكرر شيئًا. يُنفَّذ الحفظ بصلاحيات المستخدم نفسها (إنشاء في سجل المشاكل والمصفوفة)، دون جدول جديد ودون تغيير في الصلاحيات.
-- في سجل المخاطر يظهر تاريخ المراجعة التالية بالأحمر عندما يكون قد مضى، ما لم تكن الحالة Closed، وذلك حتى يحفظ المستخدم قواعد تنسيق خاصة به في لوحة التخطيط.
+## 2026-12-04: Create-issue button from a materialised risk
+**Added**
+- On the page of an approved risk whose status is Materialized, a "Create issue" button creates a draft issue for each affected site (from the affected-sites list, otherwise from the textual site codes) that has no issue for this risk. The issue carries the risk link so it shows on its page, and a second click duplicates nothing. Saving runs with the user own permissions (create in the Issue Log and the Matrix), with no new table and no permission change.
+- In the Risk Register the next review date shows in red when it has passed, unless the status is Closed, until the user saves their own formatting rules in the layout panel.

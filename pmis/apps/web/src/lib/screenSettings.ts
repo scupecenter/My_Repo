@@ -11,7 +11,7 @@ export const SCREEN_SETTINGS = {
   daily_plan: { tab: 'screens', section: 'daily-plan' },
   inbox: { tab: 'alerts', section: 'policy' },
   approvals: { tab: 'workflow', section: 'editor' },
-  sites: { tab: 'workflow', section: 'columns' },
+  sites: { tab: 'registers', section: 'columns' },
   site_locks: { tab: 'workflow', section: 'sequence' },
   register: { tab: 'registers', section: 'columns' },
   register_gecol: { tab: 'registers', section: 'gecol' },
@@ -28,6 +28,7 @@ export const SCREEN_SETTINGS = {
   data_hub: { tab: 'screens', section: 'data-hub' },
   field_forms: { tab: 'screens', section: 'field-forms' },
   field_pwa: { tab: 'screens', section: 'field-mode' },
+  'mobile.features': { tab: 'connect', section: 'mobile' },
 
   capacity: { tab: 'screens', section: 'capacity' },
 

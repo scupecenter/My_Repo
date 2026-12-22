@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { discardDraft, getDraft, saveDraft } from '@/api/views';
-import { batchKey, countChanges, dropRecord, emptyBatch, readBatch, setChange, type BatchDraft } from '@/lib/batchDraft';
-import type { BatchResult } from '@/components/BatchEditBar';
+import { batchKey, countChanges, dropRecord, emptyBatch, readBatch, setChange, type BatchDraft, type BatchResult } from '@/lib/batchDraft';
 
 /**
  * State of the batch edit of one register: the draft, its copy in the per-user draft store (restored on open, written 700 ms after the last edit,
@@ -29,7 +28,7 @@ export function useBatchEdit<R extends { id: string; version: number }>(register
       if (b && countChanges(b) > 0) { setDraft(b); setOn(true); onRestored(); } else void discardDraft(key).catch(() => undefined);
     }).catch(() => { loaded.current = true; });
     return () => { alive = false; };
-  }, [key, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, enabled]); // eslint-disable-line react-hooks/exhaustive-deps -- batch state keyed by key/enabled; writers must not retrigger the reset
 
   useEffect(() => {
     if (!loaded.current) return;
