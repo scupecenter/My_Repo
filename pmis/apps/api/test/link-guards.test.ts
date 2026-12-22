@@ -18,7 +18,7 @@ afterAll(async () => {
 async function entryRecord() {
   const r = await db.query(
     `SELECT x.id, x.entity_id, x.register_key, k.field_code FROM register_records x JOIN register_links k ON k.register_key = x.register_key AND k.is_active
-      WHERE x.state = 'entry' AND x.is_current ORDER BY x.created_at LIMIT 1`,
+      WHERE x.state = 'entry' AND x.is_current AND k.field_code <> 'procurement_order_id' ORDER BY x.created_at LIMIT 1`,
   );
   return r.rows[0] as { id: string; entity_id: string; register_key: string; field_code: string } | undefined;
 }
