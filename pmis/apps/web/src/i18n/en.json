@@ -4946,7 +4946,17 @@
     "test_ok": "Connection test succeeded.",
     "test_failed": "Connection test failed.",
     "delete_config": "Delete the typed configuration",
-    "delete_note": "Deletes the entered address, key and secret and returns to the embedded server."
+    "delete_note": "Deletes the entered address, key and secret and returns to the embedded server.",
+    "device_test": "Test audio and video",
+    "device_note": "Checks the microphone and camera of this device only. Nothing is sent or recorded.",
+    "device_start": "Test again",
+    "device_stop": "Stop the test",
+    "device_waiting": "Waiting for the device…",
+    "device_mic_ok": "Microphone is working; speak and watch the level.",
+    "device_mic_failed": "Microphone could not be opened. Allow microphone access in the browser and test again.",
+    "device_cam_ok": "Camera is working; you should see yourself above.",
+    "device_cam_failed": "Camera could not be opened. Allow camera access in the browser and test again.",
+    "device_level": "Microphone level"
   },
   "metset": {
     "title": "Meetings",

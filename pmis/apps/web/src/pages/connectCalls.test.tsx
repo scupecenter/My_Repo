@@ -105,4 +105,25 @@ describe('connect calls (8064)', () => {
     expect((await within(page).findByTestId('callset-config-state')).textContent).toContain('wss://calls.example.test');
     expect(within(page).getByTestId('callset-config-state').textContent).toContain('secret is stored');
   });
+
+  it('the audio/video device test opens the microphone and camera and stops every track', async () => {
+    const stop = vi.fn();
+    const track = { stop } as unknown as MediaStreamTrack;
+    const stream = { getTracks: () => [track], getAudioTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream;
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn(async () => stream) },
+    });
+    await signIn('pm');
+    settingsAt();
+    const u = userEvent.setup();
+    const page = await screen.findByTestId('page-calls-settings');
+    await u.click(within(page).getByTestId('callset-device-open'));
+    expect(await within(page).findByTestId('callset-device-panel')).toBeInTheDocument();
+    expect(await within(page).findByTestId('callset-device-mic')).toHaveTextContent('Microphone is working');
+    expect(await within(page).findByTestId('callset-device-cam')).toHaveTextContent('Camera is working');
+    await u.click(within(page).getByTestId('callset-device-stop'));
+    expect(stop).toHaveBeenCalled();
+    expect(within(page).queryByTestId('callset-device-panel')).toBeNull();
+  });
 });
