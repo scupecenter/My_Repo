@@ -20,7 +20,7 @@ import {
   observeElementRect,
   type VirtualizerOptions,
 } from '@tanstack/react-virtual';
-import { useLayoutEffect, useMemo, useReducer, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useMemo, useReducer, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { computeTotal, type TotalFn } from '@/lib/columnTotals';
 import type { Density } from '@/lib/tablePrefs';
@@ -285,7 +285,7 @@ export function useEngineVirtualizer(opts: {
   // (the same boundary useVirtualizer provides); its onChange re-renders so
   // the window below is always read fresh.
   const [, rerender] = useReducer((x: number) => x + 1, 0);
-  const lastWindow = useRef('');
+  const [lastWindow, setLastWindow] = useState('');
   const virtualizerOptions: VirtualizerOptions<HTMLElement, Element> = {
     count: opts.count,
     getScrollElement: () => opts.scrollRef.current,
@@ -301,8 +301,8 @@ export function useEngineVirtualizer(opts: {
       // re-render only when the window (or the scroll offset behind the
       // unmeasured fallback below) actually moved, never on every notify
       const key = `${instance.range?.startIndex ?? -1}:${instance.range?.endIndex ?? -1}:${instance.scrollOffset ?? 0}:${instance.isScrolling}`;
-      if (key === lastWindow.current) return;
-      lastWindow.current = key;
+      if (key === lastWindow) return;
+      setLastWindow(key);
       if (sync) flushSync(rerender);
       else rerender();
     },
