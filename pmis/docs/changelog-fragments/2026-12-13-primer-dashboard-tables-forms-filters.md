@@ -1,0 +1,2 @@
+## 2026-12-13: Primer presentation foundation for the dashboard, tables, forms and filters
+**Presentation improvement.** A Primer presentation layer (cards, buttons, form fields, underlined tabs, density switcher, tables, lists and filter chips) over the current design tokens, so all seven colour and identity profiles, including the Primer profile, work in both light and dark modes, and the luxury dashboard cards and charts, the phase line, map markers, the advanced bulk filter, the Cairo font and the Arabic direction remain as they are, with status colours unchanged.

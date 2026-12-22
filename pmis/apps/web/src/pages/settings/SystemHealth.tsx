@@ -1,17 +1,23 @@
+import { useState } from 'react';
 import { Activity, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useHealth } from '@/api/health';
 import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } from '@/api/logs';
 import { QueryFallback } from '@/components/States';
+import { errText, FormDialog } from '@/components/FormDialog';
+import { useToast } from '@/components/Toast';
+import { useHealthCheckSettings, useSaveHealthCheckSettings, type HealthCheckSettings } from '@/api/settingsCoverage';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 const TONE: Record<string, string> = { ok: 'bg-okSoft text-okText', degraded: 'bg-warnSoft text-warnText', down: 'bg-dangerSoft text-dangerText' };
 const toneOf = (v: string): string => (v === 'ok' ? TONE.ok : v === 'down' || v === 'failing' || v === 'broken' ? TONE.down : v === 'unknown' || v === 'disabled' ? 'bg-card2 text-mute' : TONE.degraded);
 
 /**
- * Settings > Data > System health (N-095, part 2). A read-only overview for a System Admin: the answer of the public health door, the mail queue, the last run of
- * every job, the last deployment and the number of open security alerts. It only reads what the log screens already read; nothing is created, changed or sent.
+ * Settings > Data > System health (N-095, part 2). An overview for a System Admin: the answer of the public health door, the mail queue, the last run of
+ * every job, the last deployment and the number of open security alerts, plus the health-check settings slice (9373): switches, thresholds and cadences,
+ * admin chooses only, reason + audit. Defaults equal the former constants.
  */
 export function SystemHealth() {
   const { t, i18n } = useTranslation();
@@ -70,6 +76,7 @@ export function SystemHealth() {
         {last.size === 0 ? <p className="text-sm text-mute" data-testid="health-jobs-empty">{t('health.jobs_empty')}</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm" data-testid="health-jobs">
+              <caption className="sr-only">{t('health.title')}</caption>
               <thead><tr className="text-start text-xs text-mute"><th className="p-1 text-start">{t('health.job')}</th><th className="p-1 text-start">{t('health.outcome')}</th><th className="p-1 text-start">{t('health.started')}</th></tr></thead>
               <tbody>
                 {[...last.values()].map((j) => (
@@ -84,6 +91,52 @@ export function SystemHealth() {
           </div>
         )}
       </div>
+      <HealthCheckSettingsSlice />
     </section>
+  );
+}
+
+const HEALTH_BOOLS = ['check_storage', 'check_migrations', 'check_pdf', 'check_mail', 'check_integrity', 'check_jobs', 'integrity_unknown_degraded'] as const;
+const HEALTH_NUMS = [
+  ['storage_timeout_ms', 100, 30000], ['jobs_failed_window_hours', 1, 168], ['jobs_failed_threshold', 1, 1000],
+  ['alert_cadence_minutes', 1, 60], ['backup_check_hours', 1, 72], ['purge_interval_hours', 1, 168],
+] as const;
+
+/** Health-check settings (9373): every switch, threshold and cadence, admin chooses only. */
+function HealthCheckSettingsSlice() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useHealthCheckSettings();
+  const save = useSaveHealthCheckSettings();
+  const [draft, setDraft] = useState<HealthCheckSettings | null>(null);
+  const [open, setOpen] = useState(false);
+  useUnsavedGuard({ scope: 'inline', dirty: draft !== null, label: t('health.settings_title') });
+  if (!q.data) return <div data-testid="health-settings"><QueryFallback queries={[q]} testid="health-settings-loading" /></div>;
+  const row = draft ?? q.data;
+  const set = (patch: Partial<HealthCheckSettings>) => setDraft({ ...row, ...patch });
+  return (
+    <div className="space-y-2 border-t border-line pt-3" data-testid="health-settings">
+      <h3 className="font-bold">{t('health.settings_title')}</h3>
+      <p className="text-sm text-mute">{t('health.settings_note')}</p>
+      {HEALTH_BOOLS.map((k) => (
+        <label key={k} className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid={`hc-${k}`} checked={row[k]} disabled={!row.can_edit}
+            onChange={(e) => set({ [k]: e.target.checked } as Partial<HealthCheckSettings>)} />{t(`health.${k}`)}
+        </label>
+      ))}
+      {HEALTH_NUMS.map(([k, lo, hi]) => (
+        <div key={k}>
+          <label className="block text-sm font-semibold" htmlFor={`hc-${k}`}>{t(`health.${k}`)} ({lo}–{hi})</label>
+          <input id={`hc-${k}`} data-testid={`hc-${k}`} className="input" type="number" min={lo} max={hi} value={row[k]} disabled={!row.can_edit}
+            onChange={(e) => set({ [k]: Number(e.target.value) } as Partial<HealthCheckSettings>)} />
+        </div>
+      ))}
+      {row.can_edit && <button type="button" className="btn btn-accent" data-testid="hc-save" onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      <FormDialog open={open} onClose={() => setOpen(false)} title={t('health.settings_title')} testid="hc-save-dialog"
+        busy={save.isPending} error={save.error ? errText(save.error, t) : null}
+        onSubmit={(reason) => save.mutate({ ...row, reason }, { onSuccess: () => { toast(t('health.settings_saved')); setOpen(false); setDraft(null); } })}>
+        <p className="text-sm">{t('health.settings_confirm')}</p>
+      </FormDialog>
+    </div>
   );
 }

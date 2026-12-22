@@ -1,4 +1,4 @@
-## 2026-11-30 (تعديل): رابط «فتح حالة المشروع» في منحنى S يفتح شاشة الأوزان
-**تعديل**
-- الرابط في بطاقة منحنى S كان يفتح `/settings/weight-sets`، وهذا العنوان يتحول إلى `/admin/settings/weight-sets` وما له شاشة، فكانت تظهر الإعدادات بمحتوى فارغ. صار يفتح `/admin/settings/sla/weights` وهو مكان مجموعات الأوزان الفعلي.
-- ما تغيّر شيء في الصلاحيات ولا في البيانات ولا في الواجهة البرمجية. فقط وجهة الرابط.
+## 2026-11-30 (changed): The "Open project status" link in the S-curve opens the weights screen
+**Changed**
+- The link in the S-curve card used to open `/settings/weight-sets`, and that address redirects to `/admin/settings/weight-sets`, which has no screen, so Settings showed with empty content. It now opens `/admin/settings/sla/weights`, the actual place of the weight sets.
+- Nothing changed in permissions, data or the API. Only the link destination.

@@ -1,6 +1,7 @@
 import { Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Link } from 'react-router-dom';
 import { useImportSites, useSetWorkflowLocks, type LocksTarget } from '@/api/sites';
 import type { SiteDataGap } from '@/api/types';
@@ -44,7 +45,7 @@ export function LocksChip({ siteId, locked, canManage }: { siteId: string; locke
 }
 
 /** One line per missing value (the title of the chip and the list of the import status page). */
-function gapLines(t: (k: string, o?: Record<string, unknown>) => string, items: SiteDataGap[] | undefined): string[] {
+function gapLines(t: TFunction<'translation', undefined>, items: SiteDataGap[] | undefined): string[] {
   return (items ?? []).map((g) => (g.kind === 'missing_actual_date' ? t('locks.gap_task', { task: g.task_code, next: g.successor_code }) : t('locks.gap_field', { field: t(`locks.field_${g.field}`, { defaultValue: g.field ?? '' }) })));
 }
 
@@ -73,6 +74,7 @@ export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'b
       </div>
       {q.isLoading ? <LoadingSkeleton rows={3} /> : !items.length ? <p className="text-mute" data-testid="import-sites-empty">{t('locks.sites_empty')}</p> : (
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('locks.sites_title')}</caption>
           <thead><tr className="text-start text-mute">
             <th className="px-2 text-start">{t('sites.code')}</th><th className="px-2 text-start">{t('sites.status')}</th><th className="px-2 text-start">{t('locks.stream')}</th>
             <th className="px-2 text-start">{t('locks.milestone')}</th><th className="px-2 text-start">{t('locks.done')}</th><th className="px-2 text-start">{t('locks.column')}</th>

@@ -1,0 +1,3 @@
+## 2026-12-12 (migration 9373): health check settings and client-error alert escalation
+
+**Added.** Settings > Data > System health now administers the health checks: each check can be switched, the storage timeout, the failed-jobs window and threshold, whether unknown integrity degrades the status, and the security-alert, backup-check and log-purge cadences (re-read before every cycle, no restart). Defaults equal the former constants, so nothing changes until an admin saves (reason + audit). Client-error alerts gain escalation settings (off by default): an open alert older than the set delay re-notifies the admins through the central notification pipeline, repeating at the set interval up to the set maximum; acknowledged alerts never escalate.

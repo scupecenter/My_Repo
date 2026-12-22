@@ -237,8 +237,9 @@ export function SlaBulkAdmin() {
         </label>
         <p className="text-xs text-mute">{t(draft ? "sla_admin.inline_hint" : "sla_admin.no_draft")}</p>
       </div>
-      <div className="overflow-x-auto" tabIndex={0} aria-label={t("sla_admin.title")}>
+      <div className="overflow-x-auto" role="region" tabIndex={0} aria-label={t("sla_admin.title")}>
         <table className="w-full text-sm" data-testid="sla-admin-table">
+          <caption className="sr-only">{t('sla_admin.title')}</caption>
           <thead>
             <tr>
               <th className="p-2">
@@ -265,7 +266,7 @@ export function SlaBulkAdmin() {
           </thead>
           <tbody>
             {rules.isLoading && (
-              <tr><td colSpan={12} className="p-3 text-center text-sm text-mute" role="status" data-testid="sla-admin-loading">{t("common.loading")}</td></tr>
+              <tr><td colSpan={12} className="p-3 text-center text-sm text-mute" data-testid="sla-admin-loading"><span role="status">{t("common.loading")}</span></td></tr>
             )}
             {rules.isSuccess && !rows.length && (
               <tr><td colSpan={12} className="p-3 text-center text-sm text-mute" data-testid="sla-admin-empty">{t("sla_admin.none")}</td></tr>

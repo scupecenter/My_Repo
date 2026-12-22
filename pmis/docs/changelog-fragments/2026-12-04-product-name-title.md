@@ -1,5 +1,5 @@
-## 2026-12-04: اسم المنتج في عنوان التبويب ومانيفست التطبيق
+## 2026-12-04: Product name in the tab title and the app manifest
 
-**إضافة**
-- اسم المنتج يظهر في عنوان تبويب المتصفح وفي مانيفست التطبيق.
-- عرض فقط، دون تغيير في البيانات أو الصلاحيات.
+**Added**
+- The product name appears in the browser tab title and in the app manifest.
+- Display only, with no change to data or rights.

@@ -1,0 +1,12 @@
+## 2026-12-11: PMO path and automation (bundle J-2)
+**Added**
+- A new "PMO path" page in Settings > Data (admin only): live path readings, settings, the six ticks, flows, governance types, approval areas, settlements, gate due dates, and settlement runs.
+- Demand to project (9670): accepting a scored demand creates exactly one project, with a once-only guard (status, row lock and row version); duplicate detection and an intake-capacity check before acceptance; and if the project object is not merged yet the demand is kept in a queue and drained later.
+- Gate decisions (9671): the gate decision reaches its owner through `notify_emit` with deduplication — the target owner and quorum voters, and System Admins for a stop or suspend decision; stop or suspend is recorded and escalated, and changing to the live execution state stays manual with explicit confirmation.
+- Unified automation register (9672): one register for flows with the two types `gate_decided` and `demand_accepted`; a flow is recorded stopped, running is activated with audit, every write passes through `notify_emit` not direct insert, and a second run of the same event notifies nobody new.
+- The six ticks (9673): risk snapshot, contract expiry, allocation expiry, financial overrun, benefits review due, and gate due — all stopped by default and run only by a later decision in the isolated test environment; and allocation-to-settlement linking: commitment creates a settlement, release or cancel cancels it, and re-commitment reopens it.
+- Governance (9674): one approval path that actually branches by type (supportive: the subject owner; controlling: PMO members; directive: the PMO; strategic: the named portfolio board members) with the System Admin as a permanent fallback; and maturity measurement from live gate decisions and scorings (levels 1 to 5).
+- Minimum score (9675): a minimum of 3.00 weighted points for accepting a demand, enforced by a database trigger on every path; the weights still sum to 100.
+- Approval areas (9676): four PMO areas in `approval_areas()` reusing the quorum engine; a funding decision is blocked while the `pmo_demand` quorum is pending.
+- Settings and metrics (9677): the `pmo.path` settings document with partial save deep-merging so sibling keys are not lost, and live metrics for the whole path.
+- Eight new settings keys in the `pmo.path` document, new tables with RLS rules and writing only through audited guard functions, and static tests.

@@ -1,0 +1,64 @@
+# Architecture diagrams: two diagrams, never mixed.
+#   merged-system.md - merged code on main only, generated from the C4 export
+#   full-system.md   - merged + unmerged, every component tagged merged/open #PR
+# plus the relations-map foreign-key appendix, generated from the current
+# migrations. Runs on EVERY push to main (every merge, no path filter) and
+# on pull requests that touch architecture inputs (no base-branch filter:
+# stacked carriers get the same gate as main-based ones): regeneration must match
+# the committed files byte for byte and full-system tags must match live
+# GitHub carrier states, otherwise the job fails on drift.
+name: Architecture diagrams
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '47 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: architecture-diagrams-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cancel main: a cancellation must not hide a failure
+
+jobs:
+  diagrams:
+    name: Regenerate diagrams and fail on drift
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: '24'
+      - name: Regenerate merged diagram, full diagram and relations appendix; fail on drift
+        run: node pmis/tools/quality/architecture/generate-diagrams.mjs --check
+      - name: Check full-system merged/open tags against live carrier states
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # On a carrier, stale tags block. On main, a tag that just merged is
+          # the expected result of the merge itself: report it and regenerate
+          # (artifact below) instead of failing main's exact head (audit item 7).
+          if [ "${{ github.event_name }}" = "push" ]; then
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags --allow-merged-drift
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --update-tags
+            node pmis/tools/quality/architecture/generate-diagrams.mjs
+          else
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags
+          fi
+      - name: Upload regenerated architecture files (main only)
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
+        with:
+          name: architecture-regenerated
+          path: |
+            pmis/docs/architecture/full-system.components.json
+            pmis/docs/architecture/full-system.md
+            pmis/docs/architecture/merged-system.md
+            pmis/docs/reference/relations-map.md

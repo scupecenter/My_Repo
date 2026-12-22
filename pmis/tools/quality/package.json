@@ -1,0 +1,34 @@
+{
+  "name": "@sham/quality-tools",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Code quality review tools (Knip, jscpd, Spectral, Structurizr/C4 drift) for the API, web and OpenAPI contract",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "knip": "mkdir -p quality-reports && knip --config knip.json --no-exit-code --reporter json --output-file quality-reports/knip.json",
+    "jscpd": "jscpd --config ../../../.jscpd.json --output quality-reports/jscpd --fail-on-empty ../../../pmis/apps/api/src ../../../pmis/apps/web/src",
+    "spectral": "mkdir -p quality-reports && spectral lint ../../../pmis/contracts/openapi.yaml --ruleset ../../../.spectral.yaml --fail-severity warn --format json --output quality-reports/spectral.json",
+    "summary": "node summarize.mjs",
+    "check:architecture-docs": "node check-architecture-docs.mjs",
+    "check:c4": "node structurizr/check-drift.mjs",
+    "check:medium-architecture": "node check-medium-architecture.mjs",
+    "check:architecture": "node architecture/check-architecture.mjs",
+    "generate:diagrams": "node architecture/generate-diagrams.mjs",
+    "check:diagrams": "node architecture/generate-diagrams.mjs --check",
+    "check:ratchet": "node check-ratchet.mjs",
+    "test:ratchet": "node --test check-ratchet.test.mjs",
+    "check:lockfile-identity": "node check-lockfile-identity.mjs",
+    "test:lockfile-identity": "node --test check-lockfile-identity.test.mjs",
+    "check:derived-files": "node check-derived-files.mjs",
+    "check:doc-snapshots": "node check-doc-snapshots.mjs",
+    "check:realapi-contract": "node check-realapi-contract.mjs",
+    "test:realapi-contract": "node --test check-realapi-contract.test.mjs"
+  },
+  "devDependencies": {
+    "@stoplight/spectral-cli": "6.17.1",
+    "jscpd": "5.4.3",
+    "knip": "6.56.2"
+  }
+}

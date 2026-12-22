@@ -1,4 +1,4 @@
-import { readEnvWithFallback } from '../config/env-fallback';
+import { readEnvWithFallback } from '../common/env-fallback';
 import { resolve } from 'node:path';
 import { PDFParse } from 'pdf-parse';
 import { createWorker } from 'tesseract.js';
@@ -11,9 +11,8 @@ import { createWorker } from 'tesseract.js';
  * and shared by the batch's files.
  */
 export const OCR_MAX_BYTES = 15 * 1024 * 1024;
-export const OCR_TIMEOUT_MS = 90_000;
 /** A scanned PDF is read for its first pages only, so one huge scan cannot hold the batch. */
-export const OCR_PDF_MAX_PAGES = 20;
+const OCR_PDF_MAX_PAGES = 20;
 
 export const OCR_LANGS = ['eng', 'ara'];
 
@@ -36,7 +35,7 @@ export function ocrWorkerOptions(): { langPath: string; cacheMethod: 'none'; gzi
 
 export type OcrWorker = { recognize: (bytes: Buffer) => Promise<string>; terminate: () => Promise<void> };
 
-export async function ocrWorkerCreate(): Promise<OcrWorker> {
+async function ocrWorkerCreate(): Promise<OcrWorker> {
   const worker = await createWorker(OCR_LANGS, undefined, ocrWorkerOptions());
   return {
     recognize: async (bytes: Buffer): Promise<string> => {
@@ -48,19 +47,21 @@ export async function ocrWorkerCreate(): Promise<OcrWorker> {
 }
 
 /** The worker factory, replaceable in tests (a real worker loads the language data and is far too heavy for a suite). */
-export let ocrWorkerFactory: () => Promise<OcrWorker> = ocrWorkerCreate;
-export function ocrWorkerFactorySet(f: () => Promise<OcrWorker>): void { ocrWorkerFactory = f; }
-export function ocrWorkerFactoryReset(): void { ocrWorkerFactory = ocrWorkerCreate; }
+let ocrWorkerFactoryImpl: () => Promise<OcrWorker> = ocrWorkerCreate;
+export const ocrWorkerFactory = (): Promise<OcrWorker> => ocrWorkerFactoryImpl();
+export function ocrWorkerFactorySet(f: () => Promise<OcrWorker>): void { ocrWorkerFactoryImpl = f; }
+export function ocrWorkerFactoryReset(): void { ocrWorkerFactoryImpl = ocrWorkerCreate; }
 
 /**
  * Renders the first pages of a scanned PDF to PNG images for the OCR worker. Uses pdf-parse (already the text reader of
  * the index), which renders with pdfjs and its bundled canvas: no new dependency. A PDF that cannot be rendered throws;
  * the caller marks the attempt empty.
  */
-export async function pdfPageRenders(bytes: Buffer, maxPages = OCR_PDF_MAX_PAGES): Promise<Buffer[]> {
+export async function pdfPageRenders(bytes: Buffer, maxPages = OCR_PDF_MAX_PAGES, pages?: number[]): Promise<Buffer[]> {
   const parser = new PDFParse({ data: new Uint8Array(bytes) });
   try {
-    const shots = await parser.getScreenshot({ scale: 2, first: maxPages });
+    // `pages` (1-based page numbers) renders just those pages, in page order; the AI document reader uses it for the scanned pages of a PDF.
+    const shots = await parser.getScreenshot(pages ? { scale: 2, partial: pages } : { scale: 2, first: maxPages });
     return shots.pages.map((p) => Buffer.from(p.data));
   } finally {
     await parser.destroy().catch(() => undefined);

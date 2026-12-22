@@ -18,7 +18,7 @@ import { useVirtualRows } from '@/components/useVirtual';
 
 import { ExportMenu } from '@/components/RecordTools';
 
-export const EVENTS: SecurityEvent[] = ['sign_in_started', 'sign_in_succeeded', 'callback_account_mismatch', 'sign_in_failed', 'signed_out', 'session_expired', 'session_revoked_by_admin', 'mfa_exemption_granted', 'mfa_exemption_revoked', 'step_up_passed', 'step_up_failed', 'break_glass_used'];
+const EVENTS: SecurityEvent[] = ['sign_in_started', 'sign_in_succeeded', 'callback_account_mismatch', 'sign_in_failed', 'signed_out', 'session_expired', 'session_revoked_by_admin', 'mfa_exemption_granted', 'mfa_exemption_revoked', 'step_up_passed', 'step_up_failed', 'break_glass_used'];
 /** The server may send a parsed `device`; otherwise the raw user agent is shown as the tooltip text. */
 const deviceOf = (e: SecurityLogEntryX): DeviceInfo | null => e.device ?? (e.user_agent ? { browser: e.user_agent, os: '', type: /mobile|android|iphone/i.test(e.user_agent) ? 'mobile' : 'desktop' } : null);
 type SecurityLogEntryX = import('@/api/types').SecurityLogEntry & { device?: DeviceInfo | null };
@@ -76,12 +76,13 @@ export function SecurityLog() {
         {adv && (q.data as { windowFull?: boolean } | undefined)?.windowFull && <p className="mt-1 text-xs text-mute" data-testid="seclog-filter-window">{t('logs.filter_window')}</p>}</div>
       <div className={`card ${vr.on ? 'max-h-[70vh] overflow-auto' : 'overflow-x-auto'}`} onScroll={vr.onScroll} data-testid="seclog-scroller">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('nav.admin.security_log')}</caption>
           <thead className={`border-b border-line bg-card2 text-mute ${vr.on ? 'sticky top-0 z-10' : ''}`}><tr>
             <th className="p-2 text-start">#</th><th className="p-2 text-start">{t('seclog.at')}</th><th className="p-2 text-start">{t('seclog.event')}</th><th className="p-2 text-start">{t('seclog.outcome')}</th><th className="p-2 text-start">{t('seclog.who')}</th><th className="p-2 text-start">{t('seclog.actor')}</th>
             {admin && <th className="p-2 text-start" data-testid="seclog-ip-col">IP</th>}<th className="p-2 text-start">{t('logs.c_device')}</th><th className="p-2 text-start">{t('logs.c_session')}</th><th className="p-2 text-start">{t('seclog.request')}</th>
           </tr></thead>
           <tbody data-testid="seclog-list">
-            {vr.padTop > 0 && <tr aria-hidden="true" style={{ height: vr.padTop }}><td colSpan={10} className="p-0" /></tr>}
+            {vr.padTop > 0 && <tr role="presentation" style={{ height: vr.padTop }}><td colSpan={10} className="p-0" /></tr>}
             {items.slice(vr.start, vr.end).map((e) => (
               <tr key={e.id} style={vr.on ? { height: vr.rowH } : undefined} className="border-b border-line" data-testid={`seclog-row-${e.id}`}>
                 <td className="mono p-2 text-xs">{e.id}</td><td className="mono p-2 text-xs" dir="ltr">{new Date(e.at).toISOString().replace('T', ' ').slice(0, 19)}</td>
@@ -93,7 +94,7 @@ export function SecurityLog() {
                 <td className="mono p-2 text-xs" dir="ltr">{e.session_id ? e.session_id.slice(0, 8) : '—'}</td>
                 <td className="mono p-2 text-xs" dir="ltr">{e.request_id}</td>
               </tr>))}
-            {vr.padBottom > 0 && <tr aria-hidden="true" style={{ height: vr.padBottom }}><td colSpan={10} className="p-0" /></tr>}
+            {vr.padBottom > 0 && <tr role="presentation" style={{ height: vr.padBottom }}><td colSpan={10} className="p-0" /></tr>}
             {q.isSuccess && !items.length && <tr><td colSpan={10} className="p-6 text-center text-mute" data-testid="seclog-empty">{t('seclog.empty')}</td></tr>}
           </tbody>
         </table>

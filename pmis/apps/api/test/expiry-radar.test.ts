@@ -1,6 +1,6 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { makeUser, superDb } from './helpers';
+import { makeUser, notificationSettingsLock, releaseNotificationSettingsLock, superDb } from './helpers';
 import { regCell } from './reg-helpers';
 import { addAssignment, makeSite, newRole } from './wf-helpers';
 
@@ -11,15 +11,23 @@ import { addAssignment, makeSite, newRole } from './wf-helpers';
  */
 const REGION = 7;
 let db: PgClient;
+let settingsLock: PgClient;
 let saved: unknown;
 
 beforeAll(async () => {
+  // Serialise with the suites that switch the shared notification settings (see helpers): the policy
+  // suite turns the notifications.policy switch off and lowers the hourly cap globally, and the gate
+  // then suppresses this suite's expiry_radar inserts while both run in parallel on the one test
+  // database (CI 2026-12-15: car_dispatcher.insurance_expiry saw 0 notices). Holding the same lock
+  // for the whole file keeps those windows out; the setting restored below is released after.
+  settingsLock = await notificationSettingsLock();
   db = await superDb();
   saved = (await db.query(`SELECT value FROM settings WHERE key = 'expiry.radar'`)).rows[0]?.value;
-});
+}, 600_000);   // waiting for the notification-settings lock can outlast the 120 s hook timeout
 afterAll(async () => {
   if (saved) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'expiry.radar'`, [JSON.stringify(saved)]);
   await db.end();
+  await releaseNotificationSettingsLock(settingsLock);
 });
 
 const day = async (n: number): Promise<string> => (await db.query(`SELECT (cal_today() + $1::int)::text AS d`, [n])).rows[0].d as string;

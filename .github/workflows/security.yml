@@ -1,4 +1,7 @@
-# Security scan on every pull request (owner decision 2026-11-13).
+# Security scan: the 3 required security checks on every pull request
+# (owner decisions 2026-11-13 and 2026-12-22: 8 required checks only on a
+# pull request; IaC and OWASP Dependency-Check run on main/nightly in
+# security-extended.yml).
 # Replaces the slow local full scan: locally only a quick secrets check of staged files runs
 # before each commit; the full scan (secrets, SAST, dependencies, IaC) runs here on GitHub.
 # A job fails on findings of severity high or above. Known synthetic test values are
@@ -6,79 +9,119 @@
 name: Security
 
 on:
+  # TEST2-20261218-37 (A01): stacked carriers get the security scan too, not only main-based ones.
   pull_request:
-    branches: [main]
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
   # A weekly scan of the whole git history, the same as the push to main (the pull request scan covers only its own commits).
   schedule:
     - cron: '17 3 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: security-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cancel main: a cancellation must not hide a failure
 
 jobs:
   secrets:
     name: Secrets (gitleaks)
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      # A pull request scans its own commits only: the merge commit, the pull request commits and one more level of
-      # history, so the range below ends at main. A push to main and the weekly run fetch the whole history (depth 0).
-      - name: Fetch depth
-        id: depth
-        env:
-          EVENT: ${{ github.event_name }}
-          PR_COMMITS: ${{ github.event.pull_request.commits }}
-        run: |
-          if [ "$EVENT" = pull_request ] && [ "${PR_COMMITS:-0}" -gt 0 ] 2>/dev/null; then n=$((PR_COMMITS + 2)); else n=0; fi
-          echo "n=$n" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      # Always fetch the whole history (depth 0): the pull request scan below walks
+      # HEAD^1..HEAD, and a shallow fetch can cut that range short on long pull requests.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
-          fetch-depth: ${{ steps.depth.outputs.n }}
+          fetch-depth: 0
       - name: Install gitleaks
         run: |
-          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz \
-            | tar -xz -C /usr/local/bin gitleaks
+          # Same pattern as osv-scanner below: download the tarball and the published checksums, verify, then extract.
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz -o /tmp/gitleaks_8.21.2_linux_x64.tar.gz
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_checksums.txt | grep linux_x64 > /tmp/gitleaks-sums
+          (cd /tmp && sha256sum -c /tmp/gitleaks-sums)
+          tar -xz -C /usr/local/bin -f /tmp/gitleaks_8.21.2_linux_x64.tar.gz gitleaks
       - name: Scan the working tree
         run: gitleaks detect --source . --no-git --config .gitleaks.toml --redact --exit-code 1
       # HEAD is the merge of the pull request into main, so HEAD^1..HEAD is the merge commit and every commit the pull request adds.
+      # --no-merges keeps the scan on those commits themselves, not on merge diffs.
       - name: Scan the pull request commits
         if: github.event_name == 'pull_request'
-        run: gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1 --log-opts="HEAD^1..HEAD"
+        run: gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1 --log-opts="--no-merges HEAD^1..HEAD"
+      # HEAD only: without --log-opts gitleaks scans every fetched ref (--all), so a
+      # finding on an unmerged branch fails the main/weekly scan even when the main
+      # tree and history are clean. Pull request commits are scanned above, before merge.
       - name: Scan the full git history
         if: github.event_name != 'pull_request'
-        run: gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1
+        run: gitleaks detect --source . --config .gitleaks.toml --redact --verbose --exit-code 1 --log-opts="HEAD"
 
   sast:
     name: SAST (semgrep)
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && github.event.action != 'labeled'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    container: semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549 # digest-pinned (S-5)
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
+      - name: Restore pinned semgrep image cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: .tool-images/semgrep.tar
+          key: tool-image-semgrep-30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549-linux-amd64-v1
+      - name: Load or pull the pinned Semgrep image (digest-verified)
+        run: python3 .github/scripts/tool-image.py ensure semgrep && rm -rf .tool-images
       - name: Scan (fails on ERROR severity)
         run: |
-          semgrep scan --config p/default --disable-version-check --metrics off \
+          # Anonymous Docker Hub pulls from shared runners fail with
+          # "unauthorized: incorrect username or password" and then
+          # "toomanyrequests: too many failed login attempts" for this
+          # public digest-pinned image; five retries over several
+          # minutes did not clear the shared-runner refusal, so the
+          # scan never ran. As a job container the pull happens before
+          # any step and cannot retry, so pull explicitly: the
+          # identical digest from the public registry mirror first
+          # (mirror.gcr.io is a pull-through cache of Docker Hub, so
+          # the digest pin still selects exactly the same image
+          # manifest), falling back to Docker Hub itself, with bounded
+          # retries and backoff. The scan command below is unchanged.
+          image="semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
+          mirror="mirror.gcr.io/semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
+          pulled=""
+          for attempt in 1 2 3 4 5 6; do
+            for candidate in "$mirror" "$image"; do
+              if docker pull "$candidate"; then
+                pulled="$candidate"
+                break 2
+              fi
+              echo "docker pull $candidate failed (round $attempt)"
+            done
+            if [ "$attempt" -lt 6 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          test -n "$pulled"
+          image="$pulled"
+          docker run --rm --entrypoint semgrep \
+            -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/src" -w /src \
+            "$image" scan --config .github/semgrep/p-default.yml --disable-version-check --metrics off \
             --severity ERROR --error \
             --exclude node_modules --exclude dist \
             pmis/apps
 
   dependencies:
     name: Dependencies (grype)
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && github.event.action != 'labeled'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
       - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v6, pinned by commit (S-5)
@@ -87,7 +130,7 @@ jobs:
           fail-build: true
           severity-cutoff: high
           output-format: table
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: '24'
           cache: npm
@@ -113,8 +156,8 @@ jobs:
       # SBOMs against the OSV database. Fails on HIGH or CRITICAL findings (the same bar as grype and npm audit).
       - name: osv-scanner (production SBOMs)
         run: |
-          curl -sSfL https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 -o /tmp/osv-scanner_linux_amd64
-          curl -sSfL https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_SHA256SUMS | grep linux_amd64 > /tmp/osv-sums
+          curl -sSfL --retry 5 --retry-all-errors --retry-delay 5 https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 -o /tmp/osv-scanner_linux_amd64
+          curl -sSfL --retry 5 --retry-all-errors --retry-delay 5 https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_SHA256SUMS | grep linux_amd64 > /tmp/osv-sums
           (cd /tmp && sha256sum -c /tmp/osv-sums)
           install -m 0755 /tmp/osv-scanner_linux_amd64 /usr/local/bin/osv-scanner
           osv-scanner scan --format json --sbom=pmis/sbom/api.spdx.json --sbom=pmis/sbom/web.spdx.json > /tmp/osv.json || true
@@ -124,7 +167,7 @@ jobs:
           test "$hits" -eq 0
       - name: Upload the SBOM
         if: github.event_name == 'push'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: sbom
           path: pmis/sbom/
@@ -137,21 +180,3 @@ jobs:
           (cd apps/web && npm ci --ignore-scripts --omit=dev --no-audit --no-fund)
           bash tools/checks/check-licenses.sh
 
-  iac:
-    name: IaC (checkov, report only)
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7, pinned by commit (S-5)
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: .github/workflows/security.yml   # the checkov version pin lives in this file
-      - name: Install checkov
-        run: pip install checkov==3.2.300
-      - name: Scan Dockerfiles and workflows
-        run: checkov -d . --framework dockerfile github_actions --compact --soft-fail

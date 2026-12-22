@@ -15,21 +15,21 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { MailMessage, MailPort } from '../mail/mail.port';
 import { sendQuietly } from '../mail/noop-mail';
-import { UI_BRANDS, UiBrand } from '../settings/ui-identity.service';
+import { UiBrand, uiBrandInput } from '../settings/ui-identity.service';
 import { profileUiPrefsSchema, ProfileUiPrefs, UiPrefs } from '../settings/ui-prefs';
-import { DepartmentRef, UserRef, UsersRepo } from '../users/users.repo';
+import { DepartmentRef, UserRef, UsersRepo } from './users.repo';
 
 /**
  * Fields a user changes on their own account (owner decision 2026-11-02). Everything else on the account is admin-owned. The phone left this
  * list in 0058 (D156): it is a sign-in identifier and changes through a request an admin approves (POST /me/phone-change). 0130: `ui_brand`, the personal
  * UI design (null = the organization default), refused while the admin does not allow a personal choice.
  */
-export const SELF_EDITABLE = ['display_name', 'locale', 'theme', 'ui_brand', 'ui_prefs'] as const;
+const SELF_EDITABLE = ['display_name', 'locale', 'theme', 'ui_brand', 'ui_prefs'] as const;
 /**
  * Admin-owned fields a client might try to send: refused with 403 field_read_only (email has its own approval flow). Any other unknown
  * key is a plain 422.
  */
-export const ADMIN_OWNED = [
+const ADMIN_OWNED = [
   'email', 'employee_id', 'status', 'team', 'teams', 'region', 'region_id', 'region_ids', 'regions', 'role', 'roles', 'role_ids', 'assignments',
   'department', 'department_id', 'manager', 'manager_id', 'position', 'title', 'groups', 'is_system_admin', 'local_sign_in', 'two_factor',
 ] as const;
@@ -38,7 +38,7 @@ const profilePatchSchema = z.object({
   display_name: z.string().trim().min(1).max(200).optional(),
   locale: z.enum(['en', 'ar']).optional(),
   theme: z.enum(['light', 'dark']).optional(),
-  ui_brand: z.enum(UI_BRANDS).nullable().optional(),
+  ui_brand: uiBrandInput.nullable().optional(),
   /** 0241: a subset of the appearance dimensions (owner approval 2026-11-27, proposal items 1-3); each with one of ui_pref_options(). 0197 (item 4): the key `sidebar` (the personal side menu) sits next to them. */
   ui_prefs: profileUiPrefsSchema.optional(),
 }).strict();
@@ -65,12 +65,12 @@ const disableSchema = z.object({ password: z.string().min(1).max(128), ...codeFi
   .refine((b) => (b.code === undefined) !== (b.recovery_code === undefined), { message: 'Send code or recovery_code, not both.', path: ['code'] });
 const confirmSchema = z.object({ code: z.string().trim().min(1).max(16) }).strict();
 
-export const EMAIL_CHANGE_LIMIT = 5;
-export const PHONE_CHANGE_LIMIT = 5;
+const EMAIL_CHANGE_LIMIT = 5;
+const PHONE_CHANGE_LIMIT = 5;
 /** Codes sent again for one user (per rate window). */
-export const EMAIL_VERIFY_RESEND_LIMIT = 3;
-export const EMAIL_VERIFY_LIMIT = 10;
-export const SELF_TWO_FACTOR_LIMIT = 10;
+const EMAIL_VERIFY_RESEND_LIMIT = 3;
+const EMAIL_VERIFY_LIMIT = 10;
+const SELF_TWO_FACTOR_LIMIT = 10;
 
 export interface EmailChangeDto {
   id: string;
@@ -150,44 +150,44 @@ const EMAIL_COLS = Prisma.sql`id::text AS id, old_email, new_email, status, requ
 export const PROFILE_MAIL = {
   verify: (code: string, until: string): Omit<MailMessage, 'to'> => ({
     category: 'email_change_verification',
-    subject: 'Sham PMIS: confirm your new email address',
-    text: `You asked to use this address for your Sham PMIS account. Open My profile in Sham PMIS and enter this code: ${code}\n`
+    subject: 'Sham EPM: confirm your new email address',
+    text: `You asked to use this address for your Sham EPM account. Open My profile in Sham EPM and enter this code: ${code}\n`
       + `It works once and expires at ${until}. If you did not ask for this, ignore this message.\n\n`
-      + `طلبت استخدام هذا البريد لحسابك في نظام Sham PMIS. افتح "ملفي الشخصي" وأدخل الرمز: ${code}\nإن لم تطلب ذلك فتجاهل هذه الرسالة.`,
+      + `طلبت استخدام هذا البريد لحسابك في نظام Sham EPM. افتح "ملفي الشخصي" وأدخل الرمز: ${code}\nإن لم تطلب ذلك فتجاهل هذه الرسالة.`,
   }),
   emailRequestedOld: (): Omit<MailMessage, 'to'> => ({
     category: 'security_notice',
-    subject: 'Sham PMIS: a change of your sign-in email was requested',
-    text: 'Someone signed in to your Sham PMIS account asked to change its sign-in email. An administrator must approve it. '
+    subject: 'Sham EPM: a change of your sign-in email was requested',
+    text: 'Someone signed in to your Sham EPM account asked to change its sign-in email. An administrator must approve it. '
       + 'If this was not you, change your password and tell an administrator.\n\n'
-      + 'طُلب تغيير بريد الدخول لحسابك في نظام Sham PMIS، ويجب أن يوافق عليه مسؤول. إن لم تكن أنت فغيّر كلمة المرور وأبلغ المسؤول.',
+      + 'طُلب تغيير بريد الدخول لحسابك في نظام Sham EPM، ويجب أن يوافق عليه مسؤول. إن لم تكن أنت فغيّر كلمة المرور وأبلغ المسؤول.',
   }),
   emailDecided: (approved: boolean): Omit<MailMessage, 'to'> => ({
     category: 'email_change_decided',
-    subject: approved ? 'Sham PMIS: your sign-in email was changed' : 'Sham PMIS: your email change was rejected',
+    subject: approved ? 'Sham EPM: your sign-in email was changed' : 'Sham EPM: your email change was rejected',
     text: (approved
-      ? 'The sign-in email of your Sham PMIS account was changed after an administrator approved the request. Your sessions were signed out: sign in again with the new address. '
-      : 'An administrator rejected the request to change the sign-in email of your Sham PMIS account; it stays as it was. ')
+      ? 'The sign-in email of your Sham EPM account was changed after an administrator approved the request. Your sessions were signed out: sign in again with the new address. '
+      : 'An administrator rejected the request to change the sign-in email of your Sham EPM account; it stays as it was. ')
       + 'See My profile for the details. If you did not ask for this, tell an administrator.\n\n'
       + (approved ? 'تم تغيير بريد الدخول لحسابك بعد موافقة المسؤول وتم إنهاء جلساتك، فسجّل الدخول من جديد بالعنوان الجديد.' : 'رفض المسؤول طلب تغيير بريد الدخول، ويبقى كما هو.'),
   }),
   phone: (what: 'requested' | 'approved' | 'rejected'): Omit<MailMessage, 'to'> => ({
     category: 'phone_change',
-    subject: what === 'requested' ? 'Sham PMIS: a change of your sign-in phone was requested'
-      : what === 'approved' ? 'Sham PMIS: your sign-in phone was changed' : 'Sham PMIS: your phone change was rejected',
-    text: (what === 'requested' ? 'A change of the sign-in phone of your Sham PMIS account was requested and waits for an administrator. '
-      : what === 'approved' ? 'The sign-in phone of your Sham PMIS account was changed after an administrator approved the request. '
-        : 'An administrator rejected the request to change the sign-in phone of your Sham PMIS account; it stays as it was. ')
+    subject: what === 'requested' ? 'Sham EPM: a change of your sign-in phone was requested'
+      : what === 'approved' ? 'Sham EPM: your sign-in phone was changed' : 'Sham EPM: your phone change was rejected',
+    text: (what === 'requested' ? 'A change of the sign-in phone of your Sham EPM account was requested and waits for an administrator. '
+      : what === 'approved' ? 'The sign-in phone of your Sham EPM account was changed after an administrator approved the request. '
+        : 'An administrator rejected the request to change the sign-in phone of your Sham EPM account; it stays as it was. ')
       + 'See My profile for the details. If you did not ask for this, change your password and tell an administrator.\n\n'
-      + 'تغيّرت حالة طلب تغيير هاتف الدخول لحسابك في نظام Sham PMIS. راجع "ملفي الشخصي". إن لم تطلب ذلك فأبلغ المسؤول.',
+      + 'تغيّرت حالة طلب تغيير هاتف الدخول لحسابك في نظام Sham EPM. راجع "ملفي الشخصي". إن لم تطلب ذلك فأبلغ المسؤول.',
   }),
   twoFactorOff: (byAdmin: boolean): Omit<MailMessage, 'to'> => ({
     category: 'security_notice',
-    subject: 'Sham PMIS: two-factor sign-in was turned off',
-    text: (byAdmin ? 'An administrator turned two-factor sign-in off for your Sham PMIS account. Your sessions were signed out. '
-      : 'Two-factor sign-in was turned off on your Sham PMIS account from My profile. Your other sessions were signed out. ')
+    subject: 'Sham EPM: two-factor sign-in was turned off',
+    text: (byAdmin ? 'An administrator turned two-factor sign-in off for your Sham EPM account. Your sessions were signed out. '
+      : 'Two-factor sign-in was turned off on your Sham EPM account from My profile. Your other sessions were signed out. ')
       + 'Your recovery codes no longer work. If you did not expect this, change your password and tell an administrator.\n\n'
-      + 'تم إيقاف التحقق بخطوتين لحسابك في نظام Sham PMIS وإنهاء الجلسات الأخرى. إن لم تتوقع ذلك فغيّر كلمة المرور وأبلغ المسؤول.',
+      + 'تم إيقاف التحقق بخطوتين لحسابك في نظام Sham EPM وإنهاء الجلسات الأخرى. إن لم تتوقع ذلك فغيّر كلمة المرور وأبلغ المسؤول.',
   }),
 };
 
@@ -221,8 +221,8 @@ export class ProfileService {
     if (!user) throw problems.unauthenticated();
     const assignments = (await this.repo.assignmentsOf(auth.user.id)).filter((a) => a.is_active_now);
     const roles = [...new Map(assignments.map((a) => [a.role.id, a.role])).values()].sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
-    const teams = [...new Set(assignments.map((a) => a.team).filter((t) => t !== 'none'))].sort();
-    let regionIds: 'all' | number[] = [];
+    const teams = [...new Set(assignments.map((a) => a.team).filter((t) => t !== 'none'))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
+    let regionIds: 'all' | number[];
     if (assignments.some((a) => a.region_ids === 'all')) regionIds = 'all';
     else regionIds = [...new Set(assignments.flatMap((a) => a.region_ids as number[]))].sort((a, b) => a - b);
     const tf = await this.twoFactor.state(auth.user.id);
@@ -271,7 +271,7 @@ export class ProfileService {
   async patch(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<ProfileDto> {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'type', message: 'Send an object.' }]);
     const keys = Object.keys(raw as Record<string, unknown>);
-    const adminOwned = keys.filter((k) => (ADMIN_OWNED as readonly string[]).includes(k) || k === 'phone').sort();
+    const adminOwned = keys.filter((k) => (ADMIN_OWNED as readonly string[]).includes(k) || k === 'phone').sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     if (adminOwned.length > 0) {
       const errors: FieldError[] = adminOwned.map((k) => ({
         path: `/${k}`, code: 'read_only',
@@ -295,7 +295,7 @@ export class ProfileService {
     }
     // 0241: a personal appearance while the admin set one design for everyone (the database refuses it too). 0197: a sidebar-only change
     // stays allowed - the sidebar is not an appearance dimension. C2-9: the settings sidebar is not one either.
-    if (body.ui_prefs != null && Object.keys(body.ui_prefs).some((k) => k !== 'sidebar' && k !== 'settings_sidebar') && !(await this.identity()).allow_user_choice) {
+    if (body.ui_prefs != null && Object.keys(body.ui_prefs).some((k) => k !== 'sidebar' && k !== 'connect' && k !== 'settings_sidebar') && !(await this.identity()).allow_user_choice) {
       throw new ProblemException(403, 'field_read_only', {
         detail: 'The administrator set one design for everyone, so you cannot choose your own appearance.',
         errors: [{ path: '/ui_prefs', code: 'appearance_choice_locked', message: 'The administrator does not allow a personal appearance.' }],
@@ -531,6 +531,17 @@ function statusParam(q: Record<string, unknown>): string | null {
   return raw === 'all' ? null : raw;
 }
 
+/** The one change-requests list page: users edit, status filter, first 200. */
+async function changeListPage<D>(
+  access: AccessService,
+  q: Record<string, unknown>,
+  rows: (status: string | null) => Promise<D[]>,
+): Promise<{ items: D[]; page: { limit: number; next_cursor: null; total: number } }> {
+  await access.requireAdmin('users', 'edit');
+  const items = (await rows(statusParam(q))).slice(0, 200);
+  return { items, page: { limit: 200, next_cursor: null, total: items.length } };
+}
+
 /** GET /email-change-requests and POST /email-change-requests/{id}/decide (System Admin, or a delegate holding users.edit for all regions). */
 @Injectable()
 export class EmailChangesService {
@@ -556,10 +567,8 @@ export class EmailChangesService {
     }));
   }
 
-  async list(q: Record<string, unknown>): Promise<{ items: EmailChangeAdminDto[]; page: { limit: number; next_cursor: null; total: number } }> {
-    await this.access.requireAdmin('users', 'edit');
-    const items = (await this.rows(statusParam(q))).slice(0, 200);
-    return { items, page: { limit: 200, next_cursor: null, total: items.length } };
+  list(q: Record<string, unknown>): Promise<{ items: EmailChangeAdminDto[]; page: { limit: number; next_cursor: null; total: number } }> {
+    return changeListPage(this.access, q, (status) => this.rows(status));
   }
 
   /**
@@ -619,10 +628,8 @@ export class PhoneChangesService {
     }));
   }
 
-  async list(q: Record<string, unknown>): Promise<{ items: PhoneChangeAdminDto[]; page: { limit: number; next_cursor: null; total: number } }> {
-    await this.access.requireAdmin('users', 'edit');
-    const items = (await this.rows(statusParam(q))).slice(0, 200);
-    return { items, page: { limit: 200, next_cursor: null, total: items.length } };
+  list(q: Record<string, unknown>): Promise<{ items: PhoneChangeAdminDto[]; page: { limit: number; next_cursor: null; total: number } }> {
+    return changeListPage(this.access, q, (status) => this.rows(status));
   }
 
   async decide(auth: AuthContext, id: string, raw: unknown): Promise<PhoneChangeAdminDto> {

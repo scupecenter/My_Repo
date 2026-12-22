@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useDailyPlanSettings, useSetDailyPlanSettings, type DailyPlanColumn, type DailyPlanSettings as Cfg } from '@/api/dailyPlan';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria, fieldErrorId } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 type Tab = 'progress' | 'tomorrow';
@@ -30,7 +30,7 @@ function Columns({ tab, f, setF, known, errs }: { tab: Tab; f: Form; setF: (f: F
   const set = (cols: DailyPlanColumn[]) => setF({ ...f, [tab]: cols });
   const move = (i: number, d: -1 | 1) => { const n = [...shown]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j]!, n[i]!]; set(n); };
   return (
-    <fieldset className="card space-y-2 p-3" data-testid={`dps-columns-${tab}`}>
+    <fieldset className="card space-y-2 p-3" data-testid={`dps-columns-${tab}`} aria-describedby={errs[`/columns/${tab}`] ? fieldErrorId(`/columns/${tab}`) : undefined}>
       <legend className="px-1 font-semibold">{t(`dailyPlan.tab_${tab}`)}</legend>
       <ol className="space-y-1">
         {shown.map((c, i) => (
@@ -79,19 +79,19 @@ export function DailyPlanSettings() {
       </div>
       <div className="card grid gap-3 p-4 sm:grid-cols-3">
         <label className="text-sm font-semibold">{t('dailyPlanSettings.scope')}
-          <select className="input mt-1 font-normal" data-testid="dps-scope" value={f.scope} onChange={(e) => setForm({ ...f, scope: e.target.value as Form['scope'] })}>
+          <select className="input mt-1 font-normal" data-testid="dps-scope" value={f.scope} onChange={(e) => setForm({ ...f, scope: e.target.value as Form['scope'] })} {...fieldAria(errs, '/default_region_scope')}>
             <option value="mine">{t('dailyPlanSettings.scope_mine')}</option>
             <option value="all">{t('dailyPlanSettings.scope_all')}</option>
           </select>
           <FieldErr errs={errs} path="/default_region_scope" />
         </label>
         <label className="text-sm font-semibold">{t('dailyPlanSettings.lock_time')}
-          <input type="time" className="input mt-1 font-normal" data-testid="dps-lock" value={f.lock} onChange={(e) => setForm({ ...f, lock: e.target.value })} />
+          <input type="time" className="input mt-1 font-normal" data-testid="dps-lock" value={f.lock} onChange={(e) => setForm({ ...f, lock: e.target.value })}  {...fieldAria(errs, '/auto_lock_time')}/>
           <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.lock_time_hint')}</span>
           <FieldErr errs={errs} path="/auto_lock_time" />
         </label>
         <label className="text-sm font-semibold">{t('dailyPlanSettings.reminder')}
-          <select className="input mt-1 font-normal" data-testid="dps-hour" value={f.hour} onChange={(e) => setForm({ ...f, hour: e.target.value })}>
+          <select className="input mt-1 font-normal" data-testid="dps-hour" value={f.hour} onChange={(e) => setForm({ ...f, hour: e.target.value })} {...fieldAria(errs, '/reminder_hour')}>
             <option value="">{t('dailyPlanSettings.no_reminder')}</option>
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={String(h)}>{`${String(h).padStart(2, '0')}:00`}</option>)}
           </select>
@@ -111,14 +111,14 @@ export function DailyPlanSettings() {
             {t('dailyPlanSettings.gate_procurement')}
           </label>
           <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-access">
-            <input type="checkbox" checked={f.gateAccess} onChange={(e) => setForm({ ...f, gateAccess: e.target.checked })} />
+            <input type="checkbox" checked={f.gateAccess} onChange={(e) => setForm({ ...f, gateAccess: e.target.checked })}  {...fieldAria(errs, '/request_gate')}/>
             {t('dailyPlanSettings.gate_access')}
           </label>
           <FieldErr errs={errs} path="/request_gate" />
         </fieldset>
       </div>
       <div className="flex gap-2">
-        <button type="button" className="btn btn-accent" data-testid="dps-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
+        <button type="button" className="btn btn-accent" data-testid="dps-save" data-sui-save="" onClick={() => setOpen(true)}>{t('common.save')}</button>
         <button type="button" className="btn" data-testid="dps-defaults" onClick={() => setForm({ ...f, progress: [...q.data.default_columns.progress!], tomorrow: [...q.data.default_columns.tomorrow!] })}>{t('dailyPlanSettings.defaults')}</button>
       </div>
       <UnsavedGuard scope="settings" dirty={!!form} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate(bodyOf(f, q.data, reason), { onSuccess: () => res(true), onError: () => res(false) }))} />

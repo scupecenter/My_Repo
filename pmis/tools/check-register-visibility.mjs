@@ -17,7 +17,7 @@ const READS = /\b(FROM|JOIN)\s+(?:public\.)?(register_records|register_record_[a
 // how a method limits the read, by what it contains
 const LIMITS = [
   ['module_regions', /requireRegions\(/],
-  ['region_filter', /\bis_global\b[^\n]*region_id|region_id\s*=\s*ANY\(/],
+  ['region_filter', /\bis_global\b[^\n]*region_id|region_id\s*=\s*ANY\(|\bregionScope\(|\bregionVisibility\(|this\.visibility\(/],
   ['rls_helper', /app_region_read\(/],
   ['view_right', /\b(requireView|requireModule|hasRight|can\()\w*/],
 ];

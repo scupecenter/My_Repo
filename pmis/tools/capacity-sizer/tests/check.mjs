@@ -10,6 +10,17 @@ const URL0 = pathToFileURL(path.join(dir, 'index.html')).href;
 let fails = 0, passes = 0;
 const ok = (c, m) => { if (c) { passes++; console.log('  ok   ' + m); } else { fails++; console.log('  FAIL ' + m); } };
 
+
+console.log('innerHTML escaping gate (STRIX-20261218-25)');
+{
+  const src = await import('node:fs').then(fs => fs.readFileSync(path.join(dir, 'index.html'), 'utf8'));
+  ok(src.includes('&#39;') && src.includes('[&<>'), 'esc() escapes & < > " and single quote');
+  const badLines = src.split('\n').filter(l => l.includes('innerHTML') &&
+    (/\+(HDR\[|x\.name|c\.name|state\[)/.test(l) ||
+     (/(?<!esc\()tx\(/.test(l) && !/(assump|advSingle|advSplit)/.test(l))));
+  ok(badLines.length === 0, 'no unescaped dynamic value reaches innerHTML' + (badLines.length ? ': ' + badLines[0].trim() : ''));
+}
+
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const page = await ctx.newPage();
@@ -61,7 +72,7 @@ const tAr = await page.title(), h1Ar = await page.textContent('#title');
 ok(await page.getAttribute('html', 'dir') === 'rtl', 'default is RTL Arabic');
 await page.click('#langBtn');
 const tEn = await page.title();
-ok(tEn !== tAr && tEn === 'Sham PMIS — Infrastructure Sizing Tool' && (await page.textContent('#title')) !== h1Ar, `AR->EN toggle changes title ("${tEn}")`);
+ok(tEn !== tAr && tEn === 'Sham EPM — Infrastructure Sizing Tool' && (await page.textContent('#title')) !== h1Ar, `AR->EN toggle changes title ("${tEn}")`);
 ok(await page.getAttribute('html', 'dir') === 'ltr', 'EN is LTR');
 ok(/v1\.0/.test(await page.textContent('#subtitle')), 'version label in header');
 await page.click('#langBtn');
@@ -110,6 +121,34 @@ ok((await page.innerHTML('#report')).includes('<th class="n">B</th>'), 'comparis
 await page.reload({ waitUntil: 'domcontentloaded' });
 ok(await page.locator('#slist li button[data-sload]').count() === 3, 'scenarios persist in localStorage');
 ok(errors.length === 0, 'no page errors ' + errors.join('|'));
+
+
+console.log('XSS escaping');
+{
+  const payload = '<img src=x onerror="window.__xss=1">\'"><svg onload="window.__xss=2">';
+  await page.fill('#h-org', payload);
+  await page.fill('#h-scen', payload);
+  await page.click('#bScen');
+  const injected = await page.evaluate(() => ({
+    xss: window.__xss || 0,
+    imgs: document.querySelectorAll('#report img, #report svg, #slist img, #slist svg, #cmpTbl img, #cmpTbl svg').length,
+    reportText: document.getElementById('report').textContent.includes('<img src=x'),
+    listText: document.getElementById('slist').textContent.includes('<img src=x'),
+  }));
+  ok(injected.xss === 0 && injected.imgs === 0, 'malicious header/scenario name injects no element or handler');
+  ok(injected.reportText && injected.listText, 'payload renders as literal text in report and scenario list');
+  const imported = await page.evaluate(t => window.importScenarioText(JSON.stringify({
+    tool: 'sham-sizing', version: 1, inputs: { S: 10 },
+    header: { org: t, scen: t, notes: t },
+  })), payload);
+  const afterImport = await page.evaluate(() => ({
+    xss: window.__xss || 0,
+    imgs: document.querySelectorAll('#report img, #report svg, #hdrBody img, #hdrBody svg').length,
+    org: document.getElementById('h-org').value,
+  }));
+  ok(imported && afterImport.xss === 0 && afterImport.imgs === 0 && afterImport.org === payload,
+    'imported malicious header stays a literal field value, never markup');
+}
 
 console.log('screenshots');
 await page.evaluate(() => { localStorage.clear(); });
