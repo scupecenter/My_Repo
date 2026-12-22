@@ -48,7 +48,7 @@
         {
           "id": "registers",
           "name": "Central registers in PMO, two perspectives, one source",
-          "state": "open",
+          "state": "merged",
           "pr": 4068
         },
         {
@@ -72,13 +72,13 @@
         {
           "id": "event-bus",
           "name": "Single event bus, order, dedupe, retry, dead-letter",
-          "state": "open",
+          "state": "merged",
           "pr": 4068
         },
         {
           "id": "module-boundaries",
           "name": "Declared module boundaries and dependency checks",
-          "state": "open",
+          "state": "merged",
           "pr": 4068
         }
       ]
