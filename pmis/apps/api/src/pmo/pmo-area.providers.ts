@@ -2,9 +2,9 @@ import { PmoIntegrationController } from '../pmo-integration/pmo-integration.con
 import { PmoIntegrationService } from '../pmo-integration/pmo-integration.service';
 import { PmoFoundationController } from '../pmo-foundation/pmo-foundation.controller';
 import { PmoFoundationService } from '../pmo-foundation/pmo-foundation.service';
-import { PmoSettingsController } from '../pmo-foundation/pmo-settings.controller';
+import { PmoSettingsController } from '../settings/pmo-settings.controller';
 import { PmoPathController } from '../pmo-path/pmo-path.controller';
-import { PmoPathSettingsController } from '../pmo-path/pmo-path-settings.controller';
+import { PmoPathSettingsController } from '../settings/pmo-path-settings.controller';
 import { PmoPathService } from '../pmo-path/pmo-path.service';
 import { PlcFoundation28Controller } from '../pmo-path/plc-foundation28/foundation28.controller';
 import { PlcFoundation28Service } from '../pmo-path/plc-foundation28/foundation28.service';
@@ -15,13 +15,15 @@ import { PlcCreation22Service } from '../pmo-path/plc-creation22/creation22.serv
 import { Plc32Controller } from '../ai-design48/plc32.controller';
 import { Plc32Service } from '../ai-design48/plc32.service';
 import { PmoGovernanceController } from '../pmo-governance/pmo-governance.controller';
+import { PmoGovernanceSettingsController } from '../settings/pmo-governance-settings.controller';
 import { PmoGovernanceService } from '../pmo-governance/pmo-governance.service';
 import { RolloutPlanController } from '../rollout-plan/rollout-plan.controller';
+import { RolloutPlanSettingsController } from '../settings/rollout-plan-settings.controller';
 import { RolloutPlanService } from '../rollout-plan/rollout-plan.service';
 import { PmoBaselineController } from '../pmo-baseline/pmo-baseline.controller';
 import { PmoBaselineService } from '../pmo-baseline/pmo-baseline.service';
 import { PmoFeaturesController } from '../pmo-features/pmo-features.controller';
-import { PmoFeaturesSettingsController } from '../pmo-features/pmo-features-settings.controller';
+import { PmoFeaturesSettingsController } from '../settings/pmo-features-settings.controller';
 import { PmoFeaturesService } from '../pmo-features/pmo-features.service';
 import { Pmo14ReadinessController } from '../pmo14/pmo14-readiness.controller';
 import { Pmo14ReadinessService } from '../pmo14/pmo14-readiness.service';
@@ -31,8 +33,10 @@ import { DbDoorService } from '../platform/db-door';
 import { PmoRiskAppetiteController, PmoRiskController, PmoRiskResponseController } from '../pmo-risk/pmo-risk.controller';
 import { PmoRiskService } from '../pmo-risk/pmo-risk.service';
 import { PmoPredictiveController } from '../pmo-predictive/pmo-predictive.controller';
+import { PmoPredictiveSettingsController } from '../settings/pmo-predictive-settings.controller';
 import { PmoPredictiveService } from '../pmo-predictive/pmo-predictive.service';
 import { PmoExportsController } from '../pmo-exports/pmo-exports.controller';
+import { PmoExportsSettingsController } from '../settings/pmo-exports-settings.controller';
 import { PmoExportsService } from '../pmo-exports/pmo-exports.service';
 import { PmoExportKinds } from '../pmo-exports/pmo-export.kind'; // 0.15.10900
 
@@ -45,7 +49,7 @@ export const PMO_FOUNDATION_CONTROLLERS = [PmoIntegrationController, PmoSettings
 export const PMO_FOUNDATION_PROVIDERS = [PmoIntegrationService, PmoFoundationService];
 export const PMO_BUNDLE_CONTROLLERS = [
   PmoPathController, PmoPathSettingsController, PlcSurfaces15Controller, PlcCreation22Controller, PlcFoundation28Controller, Plc32Controller,
-  PmoGovernanceController, RolloutPlanController, PmoBaselineController, SalesReadinessController,
+  PmoGovernanceSettingsController, PmoGovernanceController, RolloutPlanSettingsController, RolloutPlanController, PmoBaselineController, SalesReadinessController,
   PmoFeaturesController, PmoFeaturesSettingsController, Pmo14ReadinessController,
 ];
 export const PMO_BUNDLE_PROVIDERS = [
@@ -53,9 +57,9 @@ export const PMO_BUNDLE_PROVIDERS = [
   PmoGovernanceService, RolloutPlanService, PmoBaselineService, DbDoorService, SalesReadinessService,
   PmoFeaturesService, Pmo14ReadinessService,
 ];
-export const PMO_EXPORTS_CONTROLLERS = [PmoExportsController];
+export const PMO_EXPORTS_CONTROLLERS = [PmoExportsSettingsController, PmoExportsController];
 export const PMO_EXPORTS_PROVIDERS = [PmoExportsService, PmoExportKinds];
 export const PMO_RISK_CONTROLLERS = [
-  PmoRiskController, PmoRiskResponseController, PmoRiskAppetiteController, PmoPredictiveController,
+  PmoRiskController, PmoRiskResponseController, PmoRiskAppetiteController, PmoPredictiveSettingsController, PmoPredictiveController,
 ];
 export const PMO_RISK_PROVIDERS = [PmoRiskService, PmoPredictiveService];
