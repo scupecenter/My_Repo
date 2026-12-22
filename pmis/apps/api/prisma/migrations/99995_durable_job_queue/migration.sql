@@ -249,7 +249,7 @@ BEGIN
       status = 'dead', dead_at = now(), last_error = left(coalesce(p_error, 'failed'), 2000),
       lease_owner = NULL, lease_expires_at = NULL, claim_token = NULL, updated_at = now()
     WHERE id = r.id;
-    PERFORM public.log_audit_write('durable_job_dead', 'durable_job', r.id::text, NULL,
+    PERFORM public.ext_audit('durable_job_dead', 'durable_job', r.id::text, NULL,
       jsonb_build_object('queue', r.queue, 'kind', r.kind, 'attempts', r.attempts,
                          'max_attempts', r.max_attempts, 'error', left(coalesce(p_error, 'failed'), 500)),
       'Durable job dead-lettered');
@@ -344,7 +344,7 @@ BEGIN
   WHERE id = p_id AND status = 'dead'
   RETURNING * INTO r;
   IF r.id IS NULL THEN RETURN jsonb_build_object('applied', false); END IF;
-  PERFORM public.log_audit_write('durable_job_requeue', 'durable_job', r.id::text, NULL,
+  PERFORM public.ext_audit('durable_job_requeue', 'durable_job', r.id::text, NULL,
     jsonb_build_object('queue', r.queue, 'kind', r.kind, 'reason', btrim(p_reason)),
     'Durable job dead letter requeued');
   PERFORM pg_notify('durable_jobs', r.queue);
