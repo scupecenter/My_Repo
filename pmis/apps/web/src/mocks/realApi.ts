@@ -1996,6 +1996,14 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/integrations/oauth/callback'],
   ['get', '/integrations/oauth/callback'],
   ['post', '/integrations/teams/webhook'],
+  // Jira tracker sync (migration 9625): manual run-now and the run history.
+  ['post', '/settings/integrations/external/jira/sync'],
+  ['get', '/settings/integrations/external/jira/sync/runs'],
+  ['post', '/settings/integrations/external/jira/test'],
+  ['delete', '/settings/integrations/external/jira/connection'],
+  ['get', '/settings/integrations/external/jira/import-template'],
+  ['post', '/settings/integrations/external/jira/import'],
+  // Team chat (migration 9619).
   ['post', '/scim/v2/Users'],
   ['put', '/scim/v2/Users/:id'],
   ['patch', '/scim/v2/Users/:id'],
@@ -2891,7 +2899,12 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/pmo/dashboards/cross-filter'],
   ['get', '/pmo/dashboards/prefs'],
   ['put', '/pmo/dashboards/prefs'],
-  ['get', '/pmo/dashboards/:key'],] as const;
+  ['get', '/pmo/dashboards/:key'],
+  // Jira sync (apps/api: jira-sync): status, issues and the manual run.
+  ['get', '/integrations/jira/status'],
+  ['get', '/integrations/jira/issues'],
+  ['post', '/integrations/jira/run'],
+] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
 const NOT_AN_ID = new Set(['deleted', 'picker']); // picker has its own line above
