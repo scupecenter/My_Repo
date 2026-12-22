@@ -161,25 +161,25 @@ function HubCellEdit({ row, ord, target, value, ar, onSave }: {
   const testid = `site-hub-edit-${row.site_code}-${ord}`;
   const cls = 'w-full min-w-24 rounded border border-line bg-card px-1 py-0.5 text-sm';
   return (
-    <span className="block" onClick={stop} onKeyDown={stop}>
+    <span className="block">
       {target.input_type === 'list' && target.options?.length ? (
-        <select aria-label={t('siteHub.edit')} data-testid={testid} className={cls} value={shown}
+        <select aria-label={t('siteHub.edit')} data-testid={testid} onClick={stop} onKeyDown={stop} className={cls} value={shown}
           onChange={(e) => { setDraft(e.target.value); void commit(e.target.value); }}>
           <option value="" />
           {target.options.map((o) => <option key={o.value} value={o.value}>{ar && o.label_ar ? o.label_ar : o.label_en}</option>)}
         </select>
       ) : target.input_type === 'boolean' ? (
-        <select aria-label={t('siteHub.edit')} data-testid={testid} className={cls} value={shown}
+        <select aria-label={t('siteHub.edit')} data-testid={testid} onClick={stop} onKeyDown={stop} className={cls} value={shown}
           onChange={(e) => { setDraft(e.target.value); void commit(e.target.value); }}>
           <option value="" /><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option>
         </select>
       ) : (
-        <input aria-label={t('siteHub.edit')} data-testid={testid} className={cls}
+        <input aria-label={t('siteHub.edit')} data-testid={testid} onClick={stop} className={cls}
           type={target.input_type === 'date' ? 'date' : target.input_type === 'number' ? 'number' : 'text'}
           value={target.input_type === 'date' ? shown.slice(0, 10) : shown}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={(e) => void commit(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+          onKeyDown={(e) => { stop(e); if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
       )}
       {failed && <span role="alert" className="block text-xs text-lateInk" data-testid={`${testid}-failed`}>{t('siteHub.save_failed')}</span>}
     </span>

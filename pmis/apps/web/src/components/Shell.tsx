@@ -193,7 +193,7 @@ function ShellFrame() {
   const theme: 'light' | 'dark' = localStorage.getItem('sham.theme') === null && (userTheme === 'light' || userTheme === 'dark') ? userTheme : currentTheme();
   const lang: 'en' | 'ar' = localStorage.getItem('sham.locale') === null && (userLocale === 'en' || userLocale === 'ar') ? userLocale : currentLocale();
   useEffect(() => { if (theme !== currentTheme()) applyTheme(theme); }, [theme]);
-  useEffect(() => { if (lang !== currentLocale()) applyLocale(lang); }, [lang]);
+  useEffect(() => { if (lang !== currentLocale()) void applyLocale(lang); }, [lang]);
 
   const allowed = new Set(me.data?.effective.nav ?? []);
   const unread = useUnreadTotal(allowed.has('messages')).data ?? 0;
@@ -274,7 +274,7 @@ function ShellFrame() {
     </div>
   );
 
-  const switchLang = () => { const l = lang === 'en' ? 'ar' : 'en'; applyLocale(l); savePref({ locale: l }); };
+  const switchLang = () => { const l = lang === 'en' ? 'ar' : 'en'; void applyLocale(l); savePref({ locale: l }); };
   const switchTheme = () => { const n = theme === 'light' ? 'dark' : 'light'; applyTheme(n); savePref({ theme: n }); };
 
   // TV mode (/dashboard?tv=1): the Dashboard alone, larger, refreshed every minute, for a wall screen. Esc or the button leaves it. Same data and permissions as the normal page.

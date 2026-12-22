@@ -50,6 +50,12 @@ export function collectExpressRoutes(instance: unknown): RouteEntry[] {
   return out;
 }
 
+function stripTrailingSlashes(path: string): string {
+  let end = path.length;
+  while (end > 0 && path[end - 1] === '/') end -= 1;
+  return path.slice(0, end);
+}
+
 function collectFromStack(stack: RouterLayer[], prefix: string, out: RouteEntry[]): void {
   for (const layer of stack) {
     if (!layer || typeof layer !== 'object') continue;
@@ -80,7 +86,7 @@ function collectFromStack(stack: RouterLayer[], prefix: string, out: RouteEntry[
     const nested = layer.handle?.stack;
     if (Array.isArray(nested)) {
       const mount = typeof layer.path === 'string' && !/[:*{}()]/.test(layer.path)
-        ? layer.path.replace(/\/+$/, '')
+        ? stripTrailingSlashes(layer.path)
         : '';
       collectFromStack(nested as RouterLayer[], `${prefix}${mount}`, out);
     }
