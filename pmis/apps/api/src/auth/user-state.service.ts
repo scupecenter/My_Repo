@@ -29,8 +29,7 @@ export class UserStateService {
     if (!base) {
       const rows = await this.db.client.$queryRaw<StateRow[]>(Prisma.sql`
         SELECT app_user_is_system_admin(${userId}::uuid) AS is_admin,
-               EXISTS (SELECT 1 FROM user_role_assignments a WHERE a.user_id = ${userId}::uuid AND a.valid_from <= now()
-                       AND (a.valid_to IS NULL OR a.valid_to > now())) AS has_assignment,
+               auth_user_has_assignment(${userId}::uuid) AS has_assignment,
                (SELECT l.must_change FROM auth_local_lookup(${email}) l) AS must_change,
                guest_session_state(${userId}::uuid) AS guest,
                msg_external_guest_active(${userId}::uuid) AS external_guest`);

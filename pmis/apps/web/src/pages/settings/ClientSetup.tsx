@@ -10,6 +10,7 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { emptySystemFooterLink, isFooterContactEmail, systemFooterNotice } from '@/lib/systemFooter';
+import { CLIENT_BRANDING_DEFAULTS, CLIENT_DEFAULT_THEMES, CLIENT_FONT_FAMILIES, CLIENT_FONT_STACKS } from '@/lib/clientBranding';
 
 /**
  * Settings > Client Setup (migration 10860): the one place for everything client-related at installation.
@@ -76,6 +77,21 @@ export function ClientBrandingSettings() {
             <input className="input w-32" data-testid="client-branding-accent" value={v.accent_color} disabled={dis} maxLength={7} placeholder="#12545c" onChange={(e) => patch({ accent_color: e.target.value })} />
           </span>
         </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('clientSetup.font_family')}</span>
+          <select className="input w-full" data-testid="client-branding-font" value={v.font_family} disabled={dis}
+            style={v.font_family !== 'default' ? { fontFamily: CLIENT_FONT_STACKS[v.font_family] } : undefined}
+            onChange={(e) => patch({ font_family: e.target.value as ClientBrandingInput['font_family'] })}>
+            {CLIENT_FONT_FAMILIES.map((f) => <option key={f} value={f}>{t(`clientSetup.font_${f}`)}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('clientSetup.default_theme')}</span>
+          <select className="input w-full" data-testid="client-branding-theme" value={v.default_theme} disabled={dis}
+            onChange={(e) => patch({ default_theme: e.target.value as ClientBrandingInput['default_theme'] })}>
+            {CLIENT_DEFAULT_THEMES.map((th) => <option key={th} value={th}>{t(`clientSetup.theme_${th}`)}</option>)}
+          </select>
+        </label>
         <Text testid="client-branding-footer" label={t('clientSetup.footer_text')} value={v.footer_text} disabled={dis} maxLength={200} onChange={(x) => patch({ footer_text: x })} />
         <Text testid="client-branding-support" label={t('clientSetup.support_email')} value={v.support_email} disabled={dis} maxLength={120} onChange={(x) => patch({ support_email: x })} />
         <Text testid="client-branding-website" label={t('clientSetup.website')} value={v.website} disabled={dis} maxLength={200} onChange={(x) => patch({ website: x })} />
@@ -103,7 +119,8 @@ export function ClientBrandingSettings() {
         )}
         <Link className="btn" to="/admin/settings/identity">{t('clientSetup.logo_identity')}</Link>
       </div>
-      <div aria-hidden className="overflow-hidden rounded-md border border-line" data-testid="client-branding-preview">
+      <div aria-hidden className="overflow-hidden rounded-md border border-line" data-testid="client-branding-preview"
+        style={v.font_family !== 'default' ? { fontFamily: CLIENT_FONT_STACKS[v.font_family] } : undefined}>
         <div className="flex items-center gap-2 px-3 py-2 font-bold" style={{ background: v.primary_color || undefined, color: v.primary_color ? '#fff' : undefined }}>
           {logo?.enabled && <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} alt="" width={24} height={24} className="h-6 w-6 rounded object-contain" />}
           {v.client_name || t('clientSetup.preview_name')}
@@ -115,7 +132,14 @@ export function ClientBrandingSettings() {
       </div>
       {updated_at && <p className="text-xs text-mute">{t('clientSetup.updated', { when: fmtDateTime(updated_at, i18n.language), who: updated_by?.display_name ?? '' })}</p>}
       {!valid && <p className="text-xs text-lateInk" role="alert" data-testid="client-branding-invalid">{t('clientSetup.name_required')}</p>}
-      {!dis && <button className="btn btn-accent" data-testid="client-branding-save" disabled={!dirty || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      {!dis && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button className="btn btn-accent" data-testid="client-branding-save" disabled={!dirty || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button className="btn" data-testid="client-branding-reset" disabled={JSON.stringify(v) === JSON.stringify(CLIENT_BRANDING_DEFAULTS)}
+            onClick={() => setDraft({ ...CLIENT_BRANDING_DEFAULTS })}>{t('clientSetup.branding_reset')}</button>
+          <span className="text-xs text-mute">{t('clientSetup.branding_reset_note')}</span>
+        </div>
+      )}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="client-branding-dialog" title={t('clientSetup.branding_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version, body: { ...v, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
