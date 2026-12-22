@@ -1012,7 +1012,7 @@ export const bandsView = () => ({ ...bandsState });
 let shwState = { version: 0, tasks: 40, docs: 20, snags: 25, delay: 15, updated_at: null as string | null, updated_by: null as null };
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type InSrc = import('@/api/inbound').InboundSource;
-let inState = { sources: [] as InSrc[] };
+let inState = { sources: [{ id: 'src-1', code: 'incoming-invoices', label: 'Incoming invoices', register_key: 'issues', record_type: null, site_id: null, field_map: [], enabled: false, dry_run: true, daily_cap: 200, rate_per_min: 60, ip_allowlist: [], pull_url: null, pull_interval_min: 60, pull_last_at: null, pull_token: false, archived: false, mode: 'create_draft', match_field: null, pending_proposals: 0, rev: 1, keys: [], today: { accepted: 0, dry_run: 0, rejected: 0, retry: 0 } }] as InSrc[] };
 export const inView = () => ({ sources: inState.sources });
 export type ObDest = { id: string; kind: string; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };

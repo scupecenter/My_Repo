@@ -3,6 +3,7 @@ import { API_BASE as B } from '@/api/client';
 import type { RegisterLinkEntry } from '@/api/registerLinks';
 import { viewer } from './db';
 import { guard, problem } from './handlers';
+import { settingsState, setInState } from './handlers.settings.state';
 
 /** Contract 0.15.586: the link catalogue, as register_link_catalogue and admin_register_link_catalogue_save of migration 0713 decide it. Synthetic: a few declared links; nothing is removed. */
 const SEED: RegisterLinkEntry[] = [
@@ -111,7 +112,6 @@ const db = {
   policies: { version: 1, dlq: { requeue: 'never', interval_hours: 24, cap: 3 }, schedule: { kind: 'pull', every_minutes: 60 }, idempotency_required: false, provenance_enabled: false, conflict_policy: 'queue', mask_list: [] as string[] },
 };
 
-const inboundSource = { id: 'src-1', label: 'Incoming invoices', rev: 1, archived: false, link_id: null as string | null, match_mode: 'create', match_key: null as string | null, ops_enabled: false };
 const masks = [{ id: 'sub-1', link_id: 'lnk-1', label: 'Invoice feed', target: 'https://erp.example.test/events', events: ['record_changed'], active: false, masked_fields: ['record.cost'], row_version: 3, archived_at: null as string | null }];
 const maps = { rows: [{ field_code: 'currency', map_kind: 'currency', from_value: 'USD', to_value: 'US Dollar', precision: 2 }], version: 1 };
 const ifMatchVersion = (request: Request) => Number(request.headers.get('If-Match')?.replace(/"/g, ''));
@@ -130,16 +130,17 @@ export const integrationHandlers = [
   }),
   http.get(`${B}/integration/records/:id/provenance`, ({ params }) => guard() ?? HttpResponse.json({ fields: params.id === 'rec-102' ? [{ field_code: 'total', source: 'inbound:finance', request_id: 'req-102', at: '2026-12-08T20:00:00Z' }] : [] })),
   http.get(`${B}/integration/record-refs`, () => guard() ?? HttpResponse.json({ refs: [{ record_id: 'rec-102', external_ref: 'PO-102', created_at: '2026-12-08T20:00:00Z' }] })),
-  http.get(`${B}/settings/integrations/inbound`, () => guard() ?? HttpResponse.json({ sources: [inboundSource] })),
   http.put(`${B}/settings/integration/inbound-sources/:id/link`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const b = await request.json() as { link_id: string | null; match_mode: string; match_key: string | null; ops_enabled: boolean; reason: string };
     if (!reasoned(b)) return noReason();
-    if (params.id !== inboundSource.id) return problem(404, 'not_found', 'Not found');
-    if (ifMatchVersion(request) !== inboundSource.rev) return problem(412, 'precondition_failed', 'Source changed');
-    Object.assign(inboundSource, { link_id: b.link_id, match_mode: b.match_mode, match_key: b.match_key, ops_enabled: b.ops_enabled });
-    inboundSource.rev += 1;
-    return HttpResponse.json({ id: inboundSource.id, rev: inboundSource.rev });
+    const src = settingsState.inState.sources.find((x) => x.id === params.id) as (typeof settingsState.inState.sources[number] & { link_id?: string | null; match_mode?: string; match_key?: string | null; ops_enabled?: boolean }) | undefined;
+    if (!src) return problem(404, 'not_found', 'Not found');
+    if (ifMatchVersion(request) !== src.rev) return problem(412, 'precondition_failed', 'Source changed');
+    Object.assign(src, { link_id: b.link_id, match_mode: b.match_mode, match_key: b.match_key, ops_enabled: b.ops_enabled });
+    src.rev += 1;
+    setInState({ sources: [...settingsState.inState.sources] });
+    return HttpResponse.json({ id: src.id, rev: src.rev });
   }),
   http.get(`${B}/settings/integration/subscriptions`, ({ request }) => {
     const link = new URL(request.url).searchParams.get('link');

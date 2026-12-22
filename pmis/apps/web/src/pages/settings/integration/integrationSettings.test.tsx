@@ -147,7 +147,7 @@ describe('Integration settings', () => {
     await u.type(mask, 'record.cost\nrecord.margin');
     await u.type(screen.getByTestId('mask-reason-sub-1'), 'Hide cost and margin from this destination');
     await u.click(screen.getByTestId('mask-save-sub-1'));
-    await waitFor(async () => expect((await api.get<{ subscriptions: { masked_fields: string[] }[] }>('/settings/integration/subscriptions?link=lnk-1')).subscriptions[0]?.masked_fields).toEqual(['record.cost', 'record.margin']));
+    await waitFor(async () => expect((await api.get<{ subscriptions: { masked_fields: string[] }[] }>('/settings/integration/subscriptions', { query: { link: 'lnk-1' } })).subscriptions[0]?.masked_fields).toEqual(['record.cost', 'record.margin']));
     await screen.findByRole('option', { name: 'Incoming invoices' });
     await u.selectOptions(screen.getByTestId('inbound-source'), 'src-1');
     expect(await screen.findByTestId('inbound-save')).toBeInTheDocument();
@@ -162,7 +162,7 @@ describe('Integration settings', () => {
     await u.type(screen.getByTestId('sub-secret'), 'sealed-secret-value');
     await u.type(screen.getByTestId('sub-reason'), 'Send record changes to the ERP');
     await u.click(screen.getByTestId('sub-save'));
-    await waitFor(async () => expect((await api.get<{ subscriptions: { label: string }[] }>('/settings/integration/subscriptions?link=lnk-1')).subscriptions.map((s) => s.label)).toContain('ERP events'));
+    await waitFor(async () => expect((await api.get<{ subscriptions: { label: string }[] }>('/settings/integration/subscriptions', { query: { link: 'lnk-1' } })).subscriptions.map((s) => s.label)).toContain('ERP events'));
   });
   it('mapping: a failed authoritative read never shows a replacement editor', async () => {
     await signIn('pm');

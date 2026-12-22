@@ -49,11 +49,11 @@ describe('Integration ops screens', () => {
     await signIn('pm');
     const u = userEvent.setup();
     page('/integration/dead-letter');
-    await screen.findByTestId('dead-d-1');
-    await u.click(screen.getByTestId('requeue-d-1'));
+    await screen.findByTestId('dead-delivery-d-1');
+    await u.click(screen.getByTestId('requeue-delivery-d-1'));
     await u.type(await screen.findByTestId('reason-input'), 'ERP is back up');
     await u.click(screen.getByTestId('reason-confirm'));
-    await waitFor(() => expect(screen.queryByTestId('dead-d-1')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('dead-delivery-d-1')).toBeNull());
   });
 
   it('conflicts: picking the incoming value resolves the conflict with a reason', async () => {
