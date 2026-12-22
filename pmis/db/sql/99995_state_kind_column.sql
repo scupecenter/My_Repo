@@ -38,9 +38,6 @@ UPDATE public.list_values SET kind = CASE
   ELSE 'neutral' END
 WHERE kind = 'neutral' AND catalogue_code <> 'TeamSpecialization'; -- 0066 guard: that mirrored list is never edited on its own; specializations are not states and stay neutral
 
--- Issue the new template version so the issued file and the import agree on the kind column.
-SELECT public.tpl_sync('TPL-LISTVALUES', 'state kind column (99995)');
-
 -- The audit JSON of a list value gains the kind.
 CREATE OR REPLACE FUNCTION list_value_json(v public.list_values) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
@@ -63,6 +60,10 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
     jsonb_build_object('code', 'parent_code', 'header', 'Parent value',       'type', 'text',   'kind', 'field', 'required', false, 'derived', false),
     jsonb_build_object('code', 'sort_order',  'header', 'Sort order',         'type', 'number', 'kind', 'field', 'required', false, 'derived', false))
 $$;
+
+-- Issue the new template version so the issued file and the import agree on the kind column.
+-- After the columns redefinition above, so tpl_sync hashes the eight columns and issues version 2.
+SELECT public.tpl_sync('TPL-LISTVALUES', 'state kind column (99995)');
 
 -- Patch admin_save_list_value (1382 text is final on main) in place from the stored text,
 -- idempotent: its kind validation gains 'lock' (the closed eight). The stored text is the base;

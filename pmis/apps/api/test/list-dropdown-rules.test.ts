@@ -261,7 +261,7 @@ describe("dropdown lists (migration 0102)", () => {
     expect(refused.status).toBe(422);
     expect((await listOf(L)).values).toHaveLength(0);
 
-    const badRow = await workbook("TPL-LISTVALUES", 1, [
+    const badRow = await workbook("TPL-LISTVALUES", 2, [
       ["Delta", "Delta", "", "", "", "", "", ""],
       ["Epsilon", "Epsilon", "", "", "red", "", "", ""],
     ]);
@@ -272,7 +272,7 @@ describe("dropdown lists (migration 0102)", () => {
     expect(badRes.status).toBe(422);
     expect((await listOf(L)).values).toHaveLength(0);
 
-    const good = await workbook("TPL-LISTVALUES", 1, [
+    const good = await workbook("TPL-LISTVALUES", 2, [
       ["Alpha", "Alpha EN", "", "a1;a2", "#2E86C1", "", "", 10],
       ["Beta", "Beta EN", "", "", "", "", "", ""],
     ]);
@@ -280,7 +280,7 @@ describe("dropdown lists (migration 0102)", () => {
       .call("post", `/list-catalogues/${L}/values/import`, undefined)
       .attach("file", good, "good.xlsx")
       .field("reason", "F17 import");
-    expect(ok.status).toBe(200);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     const alpha = (await listOf(L)).values.find((x) => x.code === "Alpha");
     expect(alpha?.colour).toBe("#2E86C1");
     expect((await listOf(L)).values.map((x) => x.code).sort()).toEqual(["Alpha", "Beta"]);

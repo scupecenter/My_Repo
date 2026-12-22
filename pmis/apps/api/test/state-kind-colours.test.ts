@@ -64,7 +64,7 @@ describe('L4-4 state kinds and colours (migrations 99995/99996)', () => {
     const saved = await admin.api.call('put', '/settings/state-kind-colours', {
       colours: { done: '#112233', lock: null }, reason: 'test', version: before.version,
     });
-    expect(saved.status).toBe(200);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     expect(saved.body.version).toBe(before.version + 1);
     expect(saved.body.colours.done).toBe('#112233');
     expect(saved.body.colours.lock).toBeNull();
