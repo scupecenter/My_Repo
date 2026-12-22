@@ -59,7 +59,7 @@ export const useSettingWhereUsed = (key: string | null) =>
   });
 
 /** The card line for one live value, or null when there is no value to show. */
-export function formatGroupValue(t: (k: string, o?: Record<string, unknown>) => string, value: GroupValue | null): string | null {
+export function formatGroupValue(t: (k: string, o?: Record<string, string | number>) => string, value: GroupValue | null): string | null {
   if (!value) return null;
   switch (value.kind) {
     case 'expiry_registers': return t('settingsLive.expiry_registers', { on: value.on, total: value.total });
