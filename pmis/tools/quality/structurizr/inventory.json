@@ -1,5 +1,5 @@
 {
-  "totalFiles": 8886,
+  "totalFiles": 8999,
   "apiModules": [
     "acceptance",
     "access",
@@ -135,32 +135,22 @@
     "workflow"
   ],
   "apiModuleCount": 132,
-  "apiControllers": 276,
-  "apiServices": 338,
-  "webPageFiles": 915,
+  "apiControllers": 348,
+  "apiServices": 339,
+  "webPageFiles": 920,
   "webApiClientFiles": 210,
   "connectMobileFiles": 28,
-  "docsFiles": 2057,
-  "prismaMigrations": 1039,
-  "dbSqlFiles": 1040,
+  "docsFiles": 2068,
+  "prismaMigrations": 1042,
+  "dbSqlFiles": 1043,
   "duplicateMigrationNumberGroups": 3,
   "openapiPaths": 2217,
   "openapiOperations": 2774,
-  "settingsControllersOutsideSettings": [
-    "pmis/apps/api/src/bi/bi-settings.controller.ts",
-    "pmis/apps/api/src/connect-mobile/connect-mobile-settings.controller.ts",
-    "pmis/apps/api/src/dashboard/dashboard-settings.controller.ts",
-    "pmis/apps/api/src/meetings/meetings-settings.controller.ts",
-    "pmis/apps/api/src/messages/channels-settings.controller.ts",
-    "pmis/apps/api/src/messages/messaging-settings.controller.ts",
-    "pmis/apps/api/src/pmo-features/pmo-features-settings.controller.ts",
-    "pmis/apps/api/src/pmo-foundation/pmo-settings.controller.ts",
-    "pmis/apps/api/src/pmo-path/pmo-path-settings.controller.ts"
-  ],
+  "settingsControllersOutsideSettings": [],
   "ratchet": {
-    "rawQueryFiles": 271,
+    "rawQueryFiles": 266,
     "rawExecuteFiles": 94,
-    "dbServiceFiles": 331,
+    "dbServiceFiles": 325,
     "fetchInPageFiles": 15
   }
 }

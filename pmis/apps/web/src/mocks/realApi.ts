@@ -1291,6 +1291,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.5070 (migrations 1701/1821; apps/api: bi): the BI feed settings, dictionary, datasets and OData.
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  ['get', '/settings/bi-odata'],
+  ['put', '/settings/bi-odata'],
   // PMO-15 (migration 9614): the connector registry, the wiring checklist and the error states.
   ['get', '/pmo-integration/connectors'],
   ['patch', '/pmo-integration/connectors/:key'],

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Table } from '@/components/Table';
 import { useTranslation } from 'react-i18next';
 import {
   useArchiveSubscription, useCreateSubscription, useInboundSources, useIntegrationLinks, useIntegrationSubscriptions, useIntegrationProvenance, useRecordRefs, useValueMaps, useSaveInboundMatch, useSaveSubscriptionMask, useSaveValueMaps,
@@ -6,6 +7,7 @@ import {
 } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Settings > Integration > Mapping (G5, G9, FM-15, FM-16, FM-19, FM-32): per link - the value map (value, currency and unit of measure
@@ -46,9 +48,13 @@ function ValueMapsEditor({ linkId, rev, current }: { linkId: string; rev: number
     (r.precision === null || (Number.isInteger(r.precision) && r.precision >= 0 && r.precision <= 6)));
   return (
     <div className="space-y-2" data-testid="mapping-value-maps">
+      <UnsavedGuard scope="settings" dirty={JSON.stringify(rows) !== JSON.stringify(current) || !!reason.trim()} needsReason label={t('integration.title')} onSave={async (why) => {
+        if (!valid || JSON.stringify(rows) === JSON.stringify(current)) return false;
+        await save.mutateAsync({ id: linkId, rev, rows, reason: why }); setReason(''); toast(t('integration.done')); return true;
+      }} />
       <p className="text-sm text-mute">{t('integration.vm_hint')}</p>
       {rows.length > 0 && (
-        <div className="overflow-x-auto"><table className="table min-w-max">
+        <div className="overflow-x-auto"><Table caption={t('integration.title')} className="table min-w-max">
           <thead><tr><th>{t('integration.col_field')}</th><th>{t('integration.col_kind')}</th><th>{t('integration.vm_from')}</th><th>{t('integration.vm_to')}</th><th title={t('integration.vm_precision_hint')}>{t('integration.vm_precision')}</th><th></th></tr></thead>
           <tbody>
             {rows.map((r, i) => (
@@ -63,7 +69,7 @@ function ValueMapsEditor({ linkId, rev, current }: { linkId: string; rev: number
               </tr>
             ))}
           </tbody>
-        </table></div>
+        </Table></div>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn" data-testid="vm-add" disabled={rows.length >= 2000} onClick={() => setRows([...rows, { ...emptyRow }])}>{t('integration.vm_add')}</button>
@@ -96,14 +102,14 @@ function RecordRefs({ linkId, registers }: { linkId: string; registers: string[]
       {q.isLoading ? <LoadingSkeleton /> : q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : !rows.length ? (
         <EmptyState title={t('integration.refs_empty')} hint={t('integration.refs_empty_body')} />
       ) : (
-        <table className="w-full border-separate border-spacing-x-3 border-spacing-y-2 text-start text-sm [&_td]:align-top [&_th]:text-start" data-testid="refs-table">
+        <Table caption={t('integration.title')} className="w-full border-separate border-spacing-x-3 border-spacing-y-2 text-start text-sm [&_td]:align-top [&_th]:text-start" data-testid="refs-table">
           <thead><tr><th>{t('integration.col_register')}</th><th>{t('integration.col_record')}</th><th>{t('integration.refs_external')}</th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={`${r.register_key}-${r.record_id}`} data-testid={`ref-${r.record_id}`}>
               <td>{t(`register.${r.register_key}`, r.register_key)}</td><td><button type="button" className="text-link font-mono text-xs" title={r.record_id} aria-expanded={record === r.record_id} onClick={() => setRecord(record === r.record_id ? '' : r.record_id)}>{r.record_id.slice(0, 8)}</button></td><td className="font-mono text-xs">{r.external_ref}</td>
             </tr>
           ))}</tbody>
-        </table>
+        </Table>
       )}
       {record && rows.some((r) => r.record_id === record) && <RecordProvenance recordId={record} />}
     </div>
@@ -155,6 +161,10 @@ function InboundEditor({ linkId, sourceId, version, current }: { linkId: string;
   const [reason, setReason] = useState('');
   return (
     <div className="space-y-2">
+      <UnsavedGuard scope="settings" dirty={JSON.stringify(v) !== JSON.stringify(current) || rebind || !!reason.trim()} needsReason label={t('integration.title')} onSave={async (why) => {
+        if ((current.link_id !== linkId && !rebind) || (v.match_mode !== 'create' && !v.match_key?.trim())) return false;
+        await save.mutateAsync({ source_id: sourceId, version, value: { ...v, link_id: linkId, match_key: v.match_key?.trim() || null }, reason: why }); setReason(''); toast(t('integration.done')); return true;
+      }} />
       {current.link_id !== linkId && <label className="text-sm"><input type="checkbox" checked={rebind} onChange={(e) => setRebind(e.target.checked)} /> {t('integration.bind_selected_link')}</label>}
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="flex items-center justify-between gap-2 text-sm" title={t('integration.inbound_mode_hint')}><span>{t('integration.inbound_mode')}</span>
@@ -186,6 +196,10 @@ function MaskRow({ sub }: { sub: IntegrationSubscription }) {
   const writable = sub.rev !== null && sub.masked_fields !== null;
   return (
     <div className="space-y-1 border-t border-line pt-2" data-testid={`mask-${sub.id}`}>
+      <UnsavedGuard scope="settings" dirty={dirty || !!reason.trim()} needsReason label={t('integration.title')} onSave={async (why) => {
+        if (!writable || !dirty || fields.length > 200 || fields.some((field) => field.length > 120)) return false;
+        await save.mutateAsync({ sub, masked_fields: fields, reason: why }); setReason(''); toast(t('integration.done')); return true;
+      }} />
       <div className="flex flex-wrap items-center gap-2 text-sm font-bold">{sub.label} <span className="font-mono text-xs font-normal text-mute">{sub.target}</span>
         {sub.has_secret && <span className="rounded bg-surface px-1.5 text-xs font-normal text-mute">{t('integration.sub_secret_set')}</span>}
         <button type="button" className="btn px-2 py-1 text-xs" data-testid={`mask-archive-${sub.id}`} disabled={reason.trim().length < 3 || archive.isPending}
@@ -209,6 +223,11 @@ function NewSubscription({ linkId }: { linkId: string }) {
   const valid = !!form.label.trim() && /^https:\/\/[^/\s]/.test(form.target.trim()) && events.length > 0 && form.reason.trim().length >= 3;
   return (
     <div className="space-y-2 border-t border-line pt-2" data-testid="sub-create">
+      <UnsavedGuard scope="settings" dirty={!!form.label.trim() || !!form.target.trim() || !!form.secret || form.events !== 'register_record_changed' || !!form.reason.trim()} needsReason label={t('integration.title')} onSave={async (why) => {
+        if (!form.label.trim() || !/^https:\/\/[^/\s]/.test(form.target.trim()) || !events.length) return false;
+        await create.mutateAsync({ link_id: linkId, label: form.label.trim(), target: form.target.trim(), secret: form.secret || undefined, events, reason: why });
+        setForm({ label: '', target: '', secret: '', events: 'register_record_changed', reason: '' }); toast(t('integration.done')); return true;
+      }} />
       <h3 className="text-sm font-bold">{t('integration.sub_new')}</h3>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="text-sm"><span className="text-mute">{t('integration.col_label')}</span>

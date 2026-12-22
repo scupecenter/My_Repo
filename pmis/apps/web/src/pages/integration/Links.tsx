@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Table } from '@/components/Table';
 import { Link } from 'react-router-dom';
 import { RUN_KINDS, useArchiveLink, useEnableLink, useIntegrationLinks, useRunNow, usePauseLink, useSetLinkMode, type RunKind } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
@@ -43,7 +44,7 @@ export function IntegrationLinks() {
       {links.isLoading ? <LoadingSkeleton /> : links.isError ? <ErrorState onRetry={() => void links.refetch()} /> : !links.data?.items.length ? (
         <EmptyState title={t('integration.links_empty')} hint={t('integration.links_empty_body')} />
       ) : (
-        <table className="table" data-testid="integration-links-table">
+        <Table caption={t('integration.title')} className="table" data-testid="integration-links-table">
           <thead><tr>
             <th>{t('integration.col_code')}</th><th>{t('integration.col_label')}</th><th>{t('integration.col_channel')}</th><th>{t('integration.col_registers')}</th>
             <th>{t('integration.col_mode')}</th><th>{t('integration.col_enabled')}</th><th>{t('integration.col_status')}</th><th>{t('integration.col_last_success')}</th><th></th>
@@ -68,7 +69,7 @@ export function IntegrationLinks() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
       <ReasonDialog open={!!pending} title={pending ? t(pending.kind === 'run' ? 'integration.run_now' : pending.kind === 'enable' ? 'integration.enable_link' : pending.kind === 'archive' ? 'integration.archive' : pending.kind === 'mode' ? 'integration.col_mode' : 'integration.pause') + ` · ${pending.label}` : ''} busy={runNow.isPending || pause.isPending || enable.isPending || archive.isPending || setMode.isPending} onConfirm={confirm} onClose={() => setPending(null)} >
         {pending?.kind === 'run' && (

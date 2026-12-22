@@ -70,7 +70,6 @@ migrations are documented exceptions below, not renames.
 | 9612 | pmo_demand_intake_scoring | #3863 |
 | 9613 | pmo07_finance | #3872 |
 | 9614 | pmo_integration_wiring | #3875 |
-| 9616 | erp_template_packs | #3790 |
 | 9619 | external_integrations_teams | main |
 | 9620 | task_due_reminder | #3885 (keeper) |
 | 9623 | notification_matrix_all_channels | #3889 |
@@ -80,7 +79,6 @@ migrations are documented exceptions below, not renames.
 | 9628 | benefits_realization | #3864 (keeper) |
 | 9629 | pmo_type_settings | #3865 |
 | 9630 | pmo_export_settings | #3866 (keeper) |
-| 9631 | erp_scheduled_sync | #3896 (renumbered from 9626, outbound_test_whatsapp_template keeper) |
 | 9635 | google_maps_settings | #3900 |
 | 9636 | pmo_contract_lifecycle | #3867 |
 | 9639 | settings_registry | #3907 |
@@ -190,7 +188,6 @@ migrations are documented exceptions below, not renames.
 | 9898 | notification_matrix_registry_guard | #3889 |
 | 9899 | pmo_allocation_registry_guard | #3868 |
 | 9900 | pmo_stage_gates_registry_guard | #3871 |
-| 9901 | inbound_retry_policy | #3896 |
 | 9940 | data_quality_registry_guard | main |
 | 9941 | ai_config_union | main |
 | 9942 | data_quality_trends_registry | main |
@@ -415,7 +412,15 @@ historical exceptions so the gate can run on any tree.
 | 99991 | steering_connect_bridge_guard | #4050 (Connect-bridge FK/triggers for 12340; 12340 replays before 2120_meetings in lexicographic order so connect_meetings does not exist yet; guard also declares steering.committee in the settings registry, registers the steering_committee job and grants the reset role on the steering tables; it defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
 | 99993 | committee_policy_links_guard | #3980 (late binding for 10602: project_register_links projects FK and settings-registry declarations for committee.policy_links and projects.register_links; 10602 replays before 9643 projects and 9639 settings registry in lexicographic order; defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
 | 99994 | integration_circuit_deadletter | #4068 (architecture audit item 45: circuit breaker per integration with threshold/open/half-open settings, automated dead-letter requeue with audit + alert on the event bus, ERP and outbound queues, visible OAuth refresh-token expiry; sorts after 9991/9576/4298 so every table it touches exists) |
-| 99995 | circuit_doors_erp_monitor | #4272 (circuit doors 99994 also run as the signed erp_sync and external_monitor jobs; in-place guard patch, sorts after 99994) |
+| 12316 | erp_item_mirror | #4272 (ERP item-master mirror, screen activation, direction/conflict policy, sync-link doors, erp_sync job) |
+| 12318 | integration_value_maps_read | #4272 (value-map whole-set read with If-Match version, inbound binding read and revision precondition) |
+| 9616 | erp_template_packs | #4272 (certified per-ERP template packs as data rows: SAP, Oracle Fusion, Dynamics, Odoo and the other shipped shapes) |
+| 9631 | erp_scheduled_sync | #4272 (signed ext_sync_tick scheduled ERP sync and due-link selection) |
+| 9789 | bi_odata_datasets | #4272 (per-dataset OData allowlist setting, audited System Admin writer with reason, If-Match and step-up) |
+| 9901 | inbound_retry_policy | #4272 (per-source retry, backoff, jitter, dead-letter and alert policy settings, off by default) |
+| 9902 | integration_outbox_reliability | #4272 (outbox dedupe enqueue door, claim lease, backoff, dead parking and dead-letter visibility) |
+| 99995 | circuit_doors_erp_monitor | #4272 (circuit doors also admit the signed erp_sync and external_monitor jobs) |
+| 99997 | erp_nav_catalogue | #4272 (ERP integration operations screen registered in nav_item_catalogue, Data group; catalogue only, defines no function, table or policy, so the 9997 policy sweep and 9998 definer patch stay final) |
 
 | 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
 | 10285 | pmo_dashboard_templates | #3977 (PMO dashboard templates) |
@@ -434,7 +439,6 @@ historical exceptions so the gate can run on any tree.
 | 12315 | identity_rls | #4065 (TEST2-20261218-55: the ten identity/assignment tables enable and force RLS with named-role policies; renumbered 2026-12-19 from 12312, trust_core keeper in #1536, after 12313 daily_plan_photo_read_doors here and 12314 esign_envelope_lifecycle in #3901; still sorts before the 8853 role rename whose OID-preserving rename carries the policies to the sham_* spellings) |
 | 12416 | site_hub_project_pin | #1156 (Site Hub storage door: the Site Hub definition pinned into a PLC project copy at approval is stored server-side from the live ui.features site_hub names with its version and fingerprint in plc_project_site_hub_pins; rows fill site_hub_pin in the project perspective, publishing a newer definition never rewrites a pinned project; 12414 is slice 1, 12415 is slice 3, 12424 is #4067) |
 | 9994 | site_hub_automation_late_binding | #1156 (Site Hub slice 3, decision 450, item 9662: late binding for 12415, renumbered from 9995 on the union with main 2d88e29cdd28 because 9995 is deviation_alerts in #3990 on main; which replays in lexicographic order before 9643 projects, 9799 rollout_plans and register_records exist and before 4297 defines automation_settings_changed_trg; installs the guarded generation/line/identity/source-event triggers, the definer grant and the narrowed settings trigger function once the tables exist; guarded and idempotent, no new table, role or default) |
+| 12622 | identity_rls_real | #4079 (ARCH46-22: fail-closed party-scoped read policies on the eleven identity/delegation tables, replacing the nominal USING (true) SELECT policy from 12315; group_members.ends_on ensured idempotently because 4731 sorts after 12622 in lexicographic order) |
 | 4298 | automation_event_bus_order | #4068 (architecture audit item 17: ordered event bus over the 4297 outbox — seq + subject_key head-of-line drain, dead-letter visibility/replay, seeded-OFF hourly automation_event_bus tick; sorts after 4297, number free on main and in this registry 2026-12-21) |
-| 12316 | erp_item_mirror | #3336 (ERP item-master mirror, off by default; admin enters base URL and secret in Settings > External integrations and enables it; renumbered from 12312, which stays trust_core in #1536) |
-| 12318 | integration_value_maps_read | #3784 (ERP linkage Mapping reads; row added with 9902 in the same carrier) |
-| 9902 | integration_outbox_reliability | #3784 (plan 14 / decision 430: dedupe_key, attempts, last_error, dead-letter and audited requeue for the 9572 outbox; sorts after 9572-9581/9780 and before the 9998 definer-door patch; renumbered from 9995 (deviation_alerts in #3990 on main) via 9986 (external_integrations_slack keeper) to 9902 on the union with main d10611b8f3) |
+| 12612 | client_branding_font_theme | white-label completion: client font_family + default_theme inside client.branding (extends 10860; replays after 10860_client_setup, before the 99xx sweeps) |

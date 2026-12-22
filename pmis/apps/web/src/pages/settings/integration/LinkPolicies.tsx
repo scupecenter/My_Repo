@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useCreateLink, useIntegrationLinks, useLinkPolicies, useSaveLinkPolicies, type LinkPolicies } from '@/api/integrations';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Settings > Integration > Link policies. This form edits the fields served by the policy endpoint.
@@ -52,6 +53,13 @@ export function IntegrationLinkPolicies() {
   const schedule = getGroup('schedule');
   return (
     <section className="space-y-3" data-testid="integration-link-policies">
+      <UnsavedGuard scope="settings" dirty={!!draft || !!reason.trim() || (fresh && (!!newLink.code.trim() || !!newLink.label.trim() || newLink.channel !== 'rest'))} needsReason label={t('integration.title')} onSave={async (why) => {
+        let did = false;
+        if (draft && cur && id) { await save.mutateAsync({ id, value: cur, reason: why }); setDraft(null); setMask(null); did = true; }
+        if (fresh && newLink.code.trim() && newLink.label.trim()) { const r = await create.mutateAsync({ code: newLink.code.trim(), label: newLink.label.trim(), channel: newLink.channel as 'rest', reason: why }); setFresh(false); setId(r.id); did = true; }
+        if (!did) return false;
+        setReason(''); toast(t('integration.done')); return true;
+      }} />
       <div className="flex flex-wrap items-center gap-2">
         <select className="input" data-testid="policies-link" value={id} onChange={(e) => { setId(e.target.value); setDraft(null); setMask(null); setReason(''); setParams(e.target.value ? { link: e.target.value } : {}); }}>
           <option value="">{t('integration.pick_link')}</option>

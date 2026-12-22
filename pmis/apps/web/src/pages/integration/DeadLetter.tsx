@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Table } from '@/components/Table';
 import { useTranslation } from 'react-i18next';
 import { useDeadLetter, useDiscardDead, useRequeueDead, useRequeueOutboxDead } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
@@ -29,7 +30,7 @@ export function IntegrationDeadLetter() {
       {dead.isLoading ? <LoadingSkeleton /> : dead.isError ? <ErrorState onRetry={() => void dead.refetch()} /> : !dead.data?.items.length ? (
         <EmptyState title={t('integration.dead_empty')} hint={t('integration.dead_empty_body')} />
       ) : (
-        <table className="table" data-testid="integration-dead-table">
+        <Table caption={t('integration.title')} className="table" data-testid="integration-dead-table">
           <thead><tr>
             <th>{t('integration.col_at')}</th><th>{t('integration.col_link')}</th><th>{t('integration.col_direction')}</th>
             <th>{t('integration.col_payload')}</th><th>{t('integration.col_error')}</th><th>{t('integration.col_attempts')}</th><th>{t('integration.col_requeues')}</th><th></th>
@@ -51,7 +52,7 @@ export function IntegrationDeadLetter() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
       <ReasonDialog open={!!pending} title={pending ? t(pending.kind === 'requeue' ? 'integration.requeue' : 'integration.discard') : ''} busy={requeue.isPending || requeueOutbox.isPending || discard.isPending} onConfirm={confirm} onClose={() => setPending(null)} />
     </section>

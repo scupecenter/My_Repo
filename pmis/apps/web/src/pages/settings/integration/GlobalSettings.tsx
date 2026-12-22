@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useIntegrationsGlobal, useSaveIntegrationsGlobal, type IntegrationsGlobal } from '@/api/integrations';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Settings > Integration > Global settings: the tab-level defaults of the Settings matrix (spec erp-linkage). Every value is a
@@ -64,6 +65,7 @@ export function IntegrationGlobalSettings() {
   const keyOf = (p: string) => p.replace(/\./g, '_');
   return (
     <section className="card space-y-3 p-4" data-testid="integration-global-settings">
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('integration.title')} onSave={async (why) => { await save.mutateAsync({ value: cur, reason: why }); setDraft(null); setReason(''); toast(t('integration.done')); return true; }} />
       <p className="text-sm text-mute">{t('integration.global_hint')}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         {FIELDS.map((f) => {

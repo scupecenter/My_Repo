@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Table } from '@/components/Table';
 import { useTranslation } from 'react-i18next';
 import { useRelationGraph } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
@@ -26,7 +27,7 @@ export function IntegrationGraph() {
       {graph.isLoading ? <LoadingSkeleton /> : graph.isError ? <ErrorState onRetry={() => void graph.refetch()} /> : !graph.data?.nodes.length ? (
         <EmptyState title={t('integration.graph_empty')} hint={t('integration.graph_empty_body')} />
       ) : (
-        <table className="table" data-testid="integration-graph-table">
+        <Table caption={t('integration.title')} className="table" data-testid="integration-graph-table">
           <thead><tr>
             <th>{t('integration.col_from')}</th><th>{t('integration.col_to')}</th><th>{t('integration.col_field')}</th>
             <th>{t('integration.col_integrity')}</th><th>{t('integration.col_erp_relation')}</th><th>{t('integration.col_sync_direction')}</th>
@@ -44,7 +45,7 @@ export function IntegrationGraph() {
             ))}
             {!edges.length && <tr><td colSpan={6} className="text-center text-mute" data-testid="graph-node-empty">{t('integration.graph_node_empty')}</td></tr>}
           </tbody>
-        </table>
+        </Table>
       )}
     </section>
   );
