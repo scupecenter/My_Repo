@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { api } from './client';
 
 /**
@@ -59,22 +60,23 @@ export const useSettingWhereUsed = (key: string | null) =>
   });
 
 /** The card line for one live value, or null when there is no value to show. */
-export function formatGroupValue(t: (k: string, o?: Record<string, string | number>) => string, value: GroupValue | null): string | null {
+export function formatGroupValue(t: TFunction | ((k: string, o?: Record<string, string | number>) => string), value: GroupValue | null): string | null {
   if (!value) return null;
+  const tr = t as (k: string, o?: Record<string, string | number>) => string;
   switch (value.kind) {
-    case 'expiry_registers': return t('settingsLive.expiry_registers', { on: value.on, total: value.total });
-    case 'retention_days': return t('settingsLive.retention_days', { days: value.security_log_days });
-    case 'ui_sections': return t('settingsLive.ui_sections', { count: value.count });
-    case 'registers_enabled': return t('settingsLive.registers_enabled', { count: value.count });
-    case 'active_users': return t('settingsLive.active_users', { count: value.count });
-    case 'settings_keys': return t('settingsLive.settings_keys', { global: value.global, scoped: value.scoped });
-    case 'identity_brand': return t('settingsLive.identity_brand', { brand: value.brand });
+    case 'expiry_registers': return tr('settingsLive.expiry_registers', { on: value.on, total: value.total });
+    case 'retention_days': return tr('settingsLive.retention_days', { days: value.security_log_days });
+    case 'ui_sections': return tr('settingsLive.ui_sections', { count: value.count });
+    case 'registers_enabled': return tr('settingsLive.registers_enabled', { count: value.count });
+    case 'active_users': return tr('settingsLive.active_users', { count: value.count });
+    case 'settings_keys': return tr('settingsLive.settings_keys', { global: value.global, scoped: value.scoped });
+    case 'identity_brand': return tr('settingsLive.identity_brand', { brand: value.brand });
     case 'mail_kinds': return value.enabled
-      ? t('settingsLive.mail_kinds_on', { on: value.kinds_on, total: value.kinds_total })
-      : t('settingsLive.mail_kinds_off');
-    case 'sla_rule_sets': return t('settingsLive.sla_rule_sets', { total: value.total, published: value.published });
-    case 'workflow_versions': return t('settingsLive.workflow_versions', { count: value.count });
-    case 'document_types': return t('settingsLive.document_types', { total: value.total, review: value.needs_review });
+      ? tr('settingsLive.mail_kinds_on', { on: value.kinds_on, total: value.kinds_total })
+      : tr('settingsLive.mail_kinds_off');
+    case 'sla_rule_sets': return tr('settingsLive.sla_rule_sets', { total: value.total, published: value.published });
+    case 'workflow_versions': return tr('settingsLive.workflow_versions', { count: value.count });
+    case 'document_types': return tr('settingsLive.document_types', { total: value.total, review: value.needs_review });
     default: return null;
   }
 }
