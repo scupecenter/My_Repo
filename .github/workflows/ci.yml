@@ -316,6 +316,12 @@ jobs:
         run: |
           node pmis/tools/checks/check-verb-segments.mjs
           node --test pmis/tools/checks/check-verb-segments.test.mjs
+      # Every settings controller lives under src/settings (routes and
+      # permissions unchanged); a settings route outside it fails here.
+      - name: Settings controllers confined inside settings
+        run: |
+          node pmis/tools/checks/check-settings-controllers.mjs
+          node --test pmis/tools/checks/check-settings-controllers.test.mjs
       # Every icon-only button carries an accessible name (ui/IconButton
       # forces aria-label by type; this covers the raw <button> majority).
       - name: Icon-only buttons (accessible name on every one)

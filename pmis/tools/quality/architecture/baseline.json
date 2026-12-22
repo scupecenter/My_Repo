@@ -171,7 +171,7 @@
     "pmis/apps/api/src/notifications/notifications.service.ts",
     "pmis/apps/api/src/ops/ops-limits.service.ts",
     "pmis/apps/api/src/ops/training-mode.service.ts",
-    "pmis/apps/api/src/perf/api-perf.controller.ts",
+    "pmis/apps/api/src/settings/api-perf.controller.ts",
     "pmis/apps/api/src/perf/api-perf.service.ts",
     "pmis/apps/api/src/permissions/custom-modules.ts",
     "pmis/apps/api/src/permissions/permissions.service.ts",
