@@ -101,6 +101,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/auth/sso/oidc/rp-logout'],
   ['get', '/auth/sso/saml/logout'],
   ['get', '/auth/sso/saml/login'],
+  ['get', '/auth/saml/login/:idpId'],
   ['post', '/auth/sso/saml/slo'],
   ['get', '/auth/sso/saml/metadata'],
   ['post', '/auth/sso/saml/acs'],

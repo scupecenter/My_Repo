@@ -811,7 +811,7 @@ function IdentityPanels({ ro }: { ro: boolean }) {
                         </button>
                         <button className="btn" data-testid={`identity-idp-delete-${i.id}`}
                           onClick={() => setDeleteTarget({ id: i.id, version: i.version, label: i.label })}>
-                          {t('common.delete')}
+                          {t('common.remove')}
                         </button>
                       </>
                     )}
