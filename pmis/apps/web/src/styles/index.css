@@ -163,6 +163,8 @@
 @layer components {
   .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-none border border-line bg-card px-4 py-2 text-sm font-normal tracking-[0.16px] text-ink hover:bg-hover disabled:opacity-50 disabled:pointer-events-none; }
   /* primary = petrol accent; green --done is only for completed (plan 2.11) */
+  /* DS-1: one button size inside a toolbar, whatever size a caller asked for */
+  .toolbar-one-size .btn { @apply !px-3 !py-1.5 !text-sm; }
   .btn-primary { @apply border-transparent hover:opacity-90; background: var(--primary); color: var(--primaryInk); }
   .btn-primary:hover { background: var(--primaryHover); }
   .btn-done { @apply border-transparent bg-done text-accentInk hover:opacity-90 hover:bg-done; }
