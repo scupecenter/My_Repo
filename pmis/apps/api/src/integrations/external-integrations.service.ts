@@ -1361,14 +1361,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const online = (event.onlineMeeting as Json | undefined) ?? {};
       const joinUrl = typeof online.joinUrl === 'string' ? online.joinUrl : null;
       if (!joinUrl) throw new Error('graph returned no join URL');
-      return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
+      return this.teamsMeetingMark(meetingId, {
         status: 'created', graph_event_id: event.id, join_url: joinUrl, organizer_upn: config.organizer_upn,
         payload: { webLink: event.webLink ?? null },
-      })}::jsonb, ${b.reason}::text) AS r`);
+      }, b.reason);
     } catch (e) {
-      return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
+      return this.teamsMeetingMark(meetingId, {
         status: 'failed', error: e instanceof Error ? e.message : 'graph request failed',
-      })}::jsonb, ${b.reason}::text) AS r`);
+      }, b.reason);
     }
   }
 
@@ -1385,13 +1385,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       await this.teamsGraph(config, env, 'PATCH',
         `/users/${encodeURIComponent(String(config.organizer_upn))}/events/${encodeURIComponent(String(link.graph_event_id))}`,
         buildTeamsGraphEvent(config, begun.meeting as Json, (begun.participants as Json[]) ?? []));
-      return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
+      return this.teamsMeetingMark(meetingId, {
         status: 'created', graph_event_id: link.graph_event_id,
-      })}::jsonb, ${b.reason}::text) AS r`);
+      }, b.reason);
     } catch (e) {
-      return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
+      return this.teamsMeetingMark(meetingId, {
         status: 'failed', error: e instanceof Error ? e.message : 'graph request failed',
-      })}::jsonb, ${b.reason}::text) AS r`);
+      }, b.reason);
     }
   }
 
@@ -1408,14 +1408,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         `/users/${encodeURIComponent(String(config.organizer_upn))}/events/${encodeURIComponent(String(link.graph_event_id))}`);
     } catch (e) {
       if (!(e instanceof Error) || !e.message.includes('404')) {
-        return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
+        return this.teamsMeetingMark(meetingId, {
           status: 'failed', error: e instanceof Error ? e.message : 'graph request failed',
-        })}::jsonb, ${b.reason}::text) AS r`);
+        }, b.reason);
       }
     }
-    return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
+    return this.teamsMeetingMark(meetingId, {
       status: 'cancelled',
-    })}::jsonb, ${b.reason}::text) AS r`);
+    }, b.reason);
+  }
+
+  private teamsMeetingMark(meetingId: string, payload: Json, reason: string): Promise<Json> {
+    return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify(payload)}::jsonb, ${reason}::text) AS r`);
   }
 
   async teamsMeetingGet(meetingId: string): Promise<Json> {
@@ -1690,26 +1694,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let error: string | null = null;
     let externalId: string | null = null;
     if (botToken) {
-      const apiBase = (typeof s.config.base_url === 'string' ? s.config.base_url : 'https://slack.com/api').replace(/\/$/, '');
-      const url = `${apiBase}/chat.postMessage`;
-      const bad = await checkWebhookUrl(url);
-      if (bad) error = `provider URL refused: ${bad}`;
-      else {
-        try {
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
-            body: JSON.stringify({ channel: s.config.channel, ...(this.slackBlocks(s.config, b) as Json) }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
-          });
-          const data = (await res.json().catch(() => ({}))) as Json;
-          if (!res.ok || data.ok !== true) error = `provider answered ${res.status}`;
-          else externalId = typeof data.ts === 'string' ? data.ts : null;
-        } catch {
-          error = 'provider request failed';
-        }
-      }
+      const r = await this.slackBotPost(s, botToken, '/chat.postMessage',
+        { channel: s.config.channel, ...(this.slackBlocks(s.config, b) as Json) });
+      error = r.error;
+      externalId = typeof r.data.ts === 'string' ? r.data.ts : null;
     } else {
       error = await this.slackWebhookPost(webhookUrl, this.slackBlocks(s.config, b));
     }
@@ -1724,6 +1712,27 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * (event_type connection_test) marked sent/failed, so the result is audited and visible in
    * the activity log; the secret and token are never returned.
    */
+  /** One Slack Web API call with the bot token; the error is recorded, never thrown. */
+  private async slackBotPost(s: { config: Json }, botToken: string, path: string, body: Json): Promise<{ error: string | null; data: Json }> {
+    const apiBase = (typeof s.config.base_url === 'string' ? s.config.base_url : 'https://slack.com/api').replace(/\/$/, '');
+    const url = `${apiBase}${path}`;
+    const bad = await checkWebhookUrl(url);
+    if (bad) return { error: `provider URL refused: ${bad}`, data: {} };
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
+      });
+      const data = (await res.json().catch(() => ({}))) as Json;
+      return { error: !res.ok || data.ok !== true ? `provider answered ${res.status}` : null, data };
+    } catch {
+      return { error: 'provider request failed', data: {} };
+    }
+  }
+
   async slackTestConnection(raw: unknown): Promise<Json> {
     const b = parse(reasonBody, raw);
     const { s, webhookUrl, botToken } = await this.slackSetting();
@@ -1737,29 +1746,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let externalId: string | null = null;
     let team: string | null = null;
     if (botToken) {
-      const apiBase = (typeof s.config.base_url === 'string' ? s.config.base_url : 'https://slack.com/api').replace(/\/$/, '');
-      const url = `${apiBase}/auth.test`;
-      const bad = await checkWebhookUrl(url);
-      if (bad) error = `provider URL refused: ${bad}`;
-      else {
-        try {
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
-            body: '{}',
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
-          });
-          const data = (await res.json().catch(() => ({}))) as Json;
-          if (!res.ok || data.ok !== true) error = `provider answered ${res.status}`;
-          else {
-            externalId = typeof data.team_id === 'string' ? data.team_id : null;
-            team = typeof data.team === 'string' ? data.team : null;
-          }
-        } catch {
-          error = 'provider request failed';
-        }
-      }
+      const r = await this.slackBotPost(s, botToken, '/auth.test', {});
+      error = r.error;
+      externalId = typeof r.data.team_id === 'string' ? r.data.team_id : null;
+      team = typeof r.data.team === 'string' ? r.data.team : null;
     } else {
       error = await this.slackWebhookPost(webhookUrl, this.slackBlocks(s.config, {
         event_type: 'connection_test', title: 'Connection test', text: 'Connection test from Settings.',

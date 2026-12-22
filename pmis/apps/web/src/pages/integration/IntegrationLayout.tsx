@@ -13,7 +13,7 @@ import { IntegrationGraph } from './Graph';
 /** The screens of the Integration menu (spec docs/spec/erp-linkage.md): the ops and monitoring home of every ERP link. */
 const INTEGRATION_SCREENS = ['links', 'runs', 'journal', 'dead-letter', 'conflicts', 'reconciliation', 'health', 'graph'] as const;
 
-export function IntegrationLayout() {
+function IntegrationLayout() {
   const { t } = useTranslation();
   return (
     <div data-testid="page-integration">

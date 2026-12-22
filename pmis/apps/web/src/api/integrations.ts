@@ -117,8 +117,8 @@ interface LinkHealth {
   silenced_until: string | null;
 }
 
-export interface GraphNode { id: string; label: string; kind: 'register' | 'erp_entity' }
-export interface GraphEdge { from: string; to: string; field: string; relation: string | null; integrity_mode: string | null; direction: 'in' | 'out' | 'both' | null }
+interface GraphNode { id: string; label: string; kind: 'register' | 'erp_entity' }
+interface GraphEdge { from: string; to: string; field: string; relation: string | null; integrity_mode: string | null; direction: 'in' | 'out' | 'both' | null }
 interface RelationGraph { nodes: GraphNode[]; edges: GraphEdge[] }
 
 export interface Page<T> { items: T[]; page: { limit: number; next_cursor: string | null } }
