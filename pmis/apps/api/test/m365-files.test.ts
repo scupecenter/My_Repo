@@ -96,8 +96,8 @@ describe('SharePoint / OneDrive wiring (migration 99985)', () => {
 
   it('migration and mirror are identical, kinds registered additively, RLS forced', () => {
     expect(mirror).toBe(migration);
-    expect(migration).toContain("'sharepoint', 7");
-    expect(migration).toContain("'onedrive', 8");
+    expect(migration).toContain("'sharepoint', 22");
+    expect(migration).toContain("'onedrive', 23");
     expect(migration).toContain('FORCE ROW LEVEL SECURITY');
     expect(migration).toContain('m365_decision_enqueue');
     expect(migration).toContain('auto_link_decisions');
