@@ -24,6 +24,35 @@ DO $$ DECLARE r text; BEGIN
     (SELECT string_agg(quote_ident(x), ', ') FROM unnest(ARRAY['sham_reset_owner','pmis_reset_owner']) AS x JOIN pg_roles ON rolname = x));
 END $$;
 
+-- Late binding for the definer door: on a fresh install 12623 replays before
+-- sham_definer exists, so its owner/grant/policy binding is completed here.
+DO $$ DECLARE f text; BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.steering_origin_links TO sham_definer;
+    FOREACH f IN ARRAY ARRAY[
+      'steering_unification_cfg()','steering_unification_sha(text)','steering_unification_kind(text)',
+      'steering_unification_outcome(text)','steering_unification_link(text,text,text,uuid,text)',
+      'steering_unification_default_committee()','steering_mirror_plc22_committee(uuid)',
+      'steering_mirror_plc22_member(uuid,uuid,text)','steering_mirror_plc22_meeting(uuid)',
+      'steering_mirror_plc22_attendance(uuid,uuid)','steering_unification_subject_submission(uuid,text,text,uuid)',
+      'steering_mirror_plc22_vote(uuid)','steering_mirror_initiation_decision(uuid)',
+      'steering_mirror_plc_decision(uuid)','steering_mirror_pmo_register(uuid)',
+      'steering_mirror_plc_decision_vote(uuid)',
+      'steering_route_submission_to_legacy(uuid)','steering_route_decision_to_legacy(uuid)',
+      'steering_route_vote_to_legacy(uuid)','steering_route_committee_to_legacy(uuid)',
+      'steering_route_member_to_legacy(uuid,uuid)','steering_unification_legacy_trigger()',
+      'steering_unification_steering_trigger()','steering_unification_status()',
+      'steering_unification_backfill(text)','steering_unification_settings_save(jsonb,text)',
+      'steering_route_proposal(jsonb,text)','steering_route_decision(jsonb,text)'] LOOP
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
+    END LOOP;
+  END IF;
+  EXECUTE 'DROP POLICY IF EXISTS steering_origin_links_read ON public.steering_origin_links';
+  EXECUTE format('CREATE POLICY steering_origin_links_read ON public.steering_origin_links FOR ALL TO %s USING (true) WITH CHECK (true)',
+    (SELECT string_agg(quote_ident(x), ', ') FROM unnest(ARRAY['sham_definer','pmis_definer','sham_reset_owner','pmis_reset_owner']) AS x JOIN pg_roles ON rolname = x));
+END $$;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 SELECT 'steering_unification_registry_guard_applied', 'setting', 'steering.unification',
         jsonb_build_object('guard', 99997),

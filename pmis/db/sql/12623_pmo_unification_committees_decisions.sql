@@ -90,7 +90,9 @@ DO $$ BEGIN
   DROP POLICY IF EXISTS rls_seed_write ON public.steering_origin_links;
   EXECUTE format('CREATE POLICY rls_seed_write ON public.steering_origin_links FOR ALL TO %s USING (app_is_seeding()) WITH CHECK (app_is_seeding())',
     (SELECT string_agg(quote_ident(r), ', ') FROM unnest(ARRAY['sham_app','pmis_app','sham_migrator','pmis_migrator','sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer','sham_identity_owner','pmis_identity_owner']) AS r JOIN pg_roles ON rolname = r));
-  GRANT SELECT, INSERT, UPDATE, DELETE ON public.steering_origin_links TO sham_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.steering_origin_links TO sham_definer;
+  END IF;
   EXECUTE format('GRANT SELECT, UPDATE, DELETE ON public.steering_origin_links TO %s',
     (SELECT string_agg(quote_ident(r), ', ') FROM unnest(ARRAY['sham_reset_owner','pmis_reset_owner']) AS r JOIN pg_roles ON rolname = r));
   REVOKE ALL ON public.steering_origin_links FROM PUBLIC;
@@ -1190,9 +1192,11 @@ DO $$ DECLARE f text; BEGIN
     'steering_unification_steering_trigger()','steering_unification_status()',
     'steering_unification_backfill(text)','steering_unification_settings_save(jsonb,text)',
     'steering_route_proposal(jsonb,text)','steering_route_decision(jsonb,text)'] LOOP
-    EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
     END IF;
