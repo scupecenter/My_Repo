@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
+import { StepUpService } from '../auth/step-up.service';
 import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
@@ -27,7 +28,7 @@ export interface E2eSettingsState {
 /** The connect.features.e2e guarded setting door (migration 9631), owned by settings like every settings controller. */
 @Injectable()
 export class E2eSettingsService {
-  constructor(private readonly db: DbCallService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbCallService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
 
   /** GET /settings/connect-e2e. Any signed-in user may read the state; only the write is admin-gated. */
   async settingsGet(_auth: AuthContext): Promise<E2eSettingsState> {
@@ -38,8 +39,8 @@ export class E2eSettingsService {
 
   /** PUT /settings/connect-e2e */
   async settingsPut(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<E2eSettingsState> {
-    void auth;
     await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const b = parse(settingsPutSchema, raw);
     const r = await this.db.rows<{ j: E2eSettingsState }>(Prisma.sql`

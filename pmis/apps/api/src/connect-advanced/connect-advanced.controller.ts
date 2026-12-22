@@ -1,6 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
-import { Auth } from '../auth/decorators';
-import type { AuthContext } from '../auth/auth.types';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ConnectAdvancedService } from './connect-advanced.service';
 
 /** 8082 + 8083: the genuinely-new Connect points, completed (Master 8414-8421).
@@ -51,12 +49,3 @@ export class ConnectAdvancedController {
   @Post('messages/edit-history/sweep') @HttpCode(200) editHistorySweep() { return this.svc.editHistorySweep(); }
 }
 
-@Controller('settings')
-export class ConnectAdvancedSettingsController {
-  constructor(private readonly svc: ConnectAdvancedService) {}
-
-  @Get('connect-advanced') state() { return this.svc.settingsState(); }
-  @Put('connect-advanced') set(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
-    return this.svc.setSettings(auth, ifMatch, body);
-  }
-}

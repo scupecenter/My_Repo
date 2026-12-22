@@ -14,7 +14,7 @@
 --   3. The doors: e2e_identity_create / e2e_identity_backup / e2e_device_register / e2e_device_approve / e2e_device_revoke / e2e_thread_upgrade /
 --      e2e_key_distribute / e2e_msg_start / e2e_msg_reply / e2e_directory_json. The plain msg_reply refuses an encrypted thread (patched in place);
 --      message rows gain e2e + key_version and body carries the ciphertext when set (base64url nonce + AES-GCM ciphertext, so the body check allows
---      32768 characters for encrypted rows while plain rows stay at 5000).
+--      32768 characters for encrypted rows while plain rows stay at 5000, and the pin system line / tombstone exemptions of 8069 stay).
 --   4. What degrades in an E2E thread (shown in the UI before a thread upgrades): server search does not see the content, notification text carries no
 --      content, link previews and server moderation do not apply, and a new member sees only the current key version. Read receipts and presence are
 --      metadata and work unchanged. There is no content escrow: compliance export is a participant-side export only.
@@ -126,7 +126,8 @@ BEGIN
   IF c IS NOT NULL THEN EXECUTE format('ALTER TABLE public.messages DROP CONSTRAINT %I', c); END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.messages'::regclass AND conname = 'messages_body_check') THEN
     ALTER TABLE public.messages ADD CONSTRAINT messages_body_check CHECK (
-      (NOT e2e AND length(btrim(body)) BETWEEN 1 AND 5000) OR (e2e AND length(btrim(body)) BETWEEN 1 AND 32768));
+      (NOT e2e AND char_length(body) <= 5000 AND (system_kind IS NOT NULL OR deleted_at IS NOT NULL OR char_length(btrim(body)) >= 1))
+      OR (e2e AND char_length(body) <= 32768 AND char_length(btrim(body)) >= 1));
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.messages'::regclass AND conname = 'messages_e2e_version_check') THEN
     ALTER TABLE public.messages ADD CONSTRAINT messages_e2e_version_check CHECK (
@@ -139,15 +140,15 @@ END $$;
 -- cannot read it.
 CREATE TABLE public.e2e_identity_keys (
   user_id uuid NOT NULL PRIMARY KEY REFERENCES public.users (id) ON DELETE CASCADE,
-  identity_public_key text NOT NULL CHECK (identity_public_key ~ '^[A-Za-z0-9_-]{40,512}={0,2}$'),
-  recovery_backup text CHECK (recovery_backup IS NULL OR recovery_backup ~ '^[A-Za-z0-9_-]{1,4096}={0,2}$'),
+  identity_public_key text NOT NULL CHECK (length(rtrim(identity_public_key, '=')) BETWEEN 40 AND 512 AND identity_public_key ~ '^[A-Za-z0-9_-]+={0,2}$'),
+  recovery_backup text CHECK (recovery_backup IS NULL OR (length(rtrim(recovery_backup, '=')) BETWEEN 1 AND 4096 AND recovery_backup ~ '^[A-Za-z0-9_-]+={0,2}$')),
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE public.e2e_devices (
   id uuid NOT NULL PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
-  device_public_key text NOT NULL CHECK (device_public_key ~ '^[A-Za-z0-9_-]{40,512}={0,2}$'),
-  device_signing_public_key text NOT NULL CHECK (device_signing_public_key ~ '^[A-Za-z0-9_-]{40,512}={0,2}$'),
+  device_public_key text NOT NULL CHECK (length(rtrim(device_public_key, '=')) BETWEEN 40 AND 512 AND device_public_key ~ '^[A-Za-z0-9_-]+={0,2}$'),
+  device_signing_public_key text NOT NULL CHECK (length(rtrim(device_signing_public_key, '=')) BETWEEN 40 AND 512 AND device_signing_public_key ~ '^[A-Za-z0-9_-]+={0,2}$'),
   certificate text NOT NULL CHECK (length(certificate) BETWEEN 40 AND 1024 AND certificate ~ '^[A-Za-z0-9_-]+={0,2}$'),
   state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'active', 'revoked')),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -201,11 +202,12 @@ CREATE POLICY rls_seed_write ON public.e2e_directory_log FOR ALL USING (public.a
 GRANT SELECT, INSERT, UPDATE ON public.e2e_identity_keys, public.e2e_devices, public.e2e_channel_keys, public.e2e_directory_log TO pmis_definer;
 
 -- 4. Internal checks (called only from the SECURITY DEFINER doors below; no EXECUTE grant to the app).
+-- Length bounds are length() checks, never regex repetitions: PostgreSQL ARE rejects a repetition count above 255.
 CREATE OR REPLACE FUNCTION public.e2e_key_ok(p_key text) RETURNS boolean
-LANGUAGE sql IMMUTABLE AS $$ SELECT p_key ~ '^[A-Za-z0-9_-]{40,512}={0,2}$' $$;
+LANGUAGE sql IMMUTABLE AS $$ SELECT length(rtrim(p_key, '=')) BETWEEN 40 AND 512 AND p_key ~ '^[A-Za-z0-9_-]+={0,2}$' $$;
 
 CREATE OR REPLACE FUNCTION public.e2e_ciphertext_ok(p_ciphertext text) RETURNS boolean
-LANGUAGE sql IMMUTABLE AS $$ SELECT p_ciphertext ~ '^[A-Za-z0-9_-]{1,32768}={0,2}$' $$;
+LANGUAGE sql IMMUTABLE AS $$ SELECT length(rtrim(p_ciphertext, '=')) BETWEEN 1 AND 32768 AND p_ciphertext ~ '^[A-Za-z0-9_-]+={0,2}$' $$;
 
 -- The envelopes of one channel-key version must cover every active device of every participant, and nothing else: a device left out
 -- could never read the thread, and an extra envelope would hand the key to a device that must not have it.
@@ -281,7 +283,7 @@ DECLARE a uuid := public.app_actor();
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF p_backup IS NULL OR p_backup !~ '^[A-Za-z0-9_-]{1,4096}={0,2}$' THEN
+  IF p_backup IS NULL OR length(rtrim(p_backup, '=')) NOT BETWEEN 1 AND 4096 OR p_backup !~ '^[A-Za-z0-9_-]+={0,2}$' THEN
     RAISE EXCEPTION 'the recovery backup is not an encrypted backup' USING ERRCODE = 'check_violation';
   END IF;
   UPDATE public.e2e_identity_keys SET recovery_backup = p_backup WHERE user_id = a;
