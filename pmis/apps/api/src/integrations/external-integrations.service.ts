@@ -598,6 +598,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     if (b.enabled && kind === 'erp' && !b.config.company_code) {
       throw problems.validation([{ path: '/config/company_code', code: 'invalid', message: 'A company code is required to enable the ERP integration.' }]);
+    }
     if (b.enabled && kind === 'teams' && b.config.graph_enabled && b.config.client_id && !/^[0-9a-fA-F-]{36}$/.test(b.config.client_id)) {
       throw problems.validation([{ path: '/config/client_id', code: 'invalid', message: 'A Teams Graph client_id must be a GUID.' }]);
     }
