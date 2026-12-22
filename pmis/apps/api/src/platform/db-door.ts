@@ -276,6 +276,19 @@ export class DbDoorService extends DoorService {
    * record statement the caller builds from that answer runs best-effort in
    * the same transaction before it commits.
    */
+  /**
+   * The own-transaction `AS r` door shape: prepare (the verified context, for example a signed job)
+   * and the statement run in their own short transaction, outside the request transaction; no error
+   * mapping (door errors surface as-is). The calls carrier reads its server configuration this way.
+   */
+  async ownTransactionDoorR<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx);
+      const rows = await tx.$queryRaw<{ r: T }[]>(sql);
+      return rows[0]!.r;
+    });
+  }
+
   async gateJInOwnTransaction(
     prepare: (tx: Tx) => Promise<void>,
     checkSql: Prisma.Sql,

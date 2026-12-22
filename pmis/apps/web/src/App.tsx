@@ -135,6 +135,7 @@ const Absence = lazy(() => import('@/pages/Absence').then((m) => ({ default: m.A
 const AnnouncementResults = lazy(() => import('@/pages/AnnouncementResults').then((m) => ({ default: m.AnnouncementResults })));
 const Announcements = lazy(() => import('@/pages/Announcements').then((m) => ({ default: m.Announcements })));
 const Connect = lazy(() => import('@/pages/Connect').then((m) => ({ default: m.Connect })));
+const CallPage = lazy(() => import('@/pages/CallPage').then((m) => ({ default: m.CallPage })));
 const Delegation = lazy(() => import('@/pages/Delegation').then((m) => ({ default: m.Delegation })));
 const Groups = lazy(() => import('@/pages/Groups').then((m) => ({ default: m.Groups })));
 const MyLabels = lazy(() => import('@/pages/MyLabels').then((m) => ({ default: m.MyLabels })));
@@ -383,6 +384,7 @@ function staffRoutes() {
         <Route path="connect/chat/:threadId" element={<Connect />} />
         <Route path="connect/meetings" element={<Connect />} />
         <Route path="connect/meetings/:meetingId" element={<Connect />} />
+        <Route path="connect/calls/:callId" element={<CallPage />} />
         {/* M1 (0.15.8056): the old addresses land on Connect > Chat. */}
         <Route path="messages" element={<Navigate to="/connect/chat" replace />} />
         <Route path="messages/:threadId" element={<MessagesRedirect />} />
