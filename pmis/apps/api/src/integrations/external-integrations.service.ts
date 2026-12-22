@@ -313,6 +313,57 @@ async function postProviderSync(config: Json, secret: string | null, body: Json)
   }
 }
 
+/** Real Jira REST API v3 push (never a generic /sync wrapper): create the issue when the link has
+ *  no external key yet, otherwise update its fields and transition it to the mapped status through
+ *  the transitions endpoint. Pinned https, Bearer token from the sealed secret. */
+async function jiraRestPush(config: Json, secret: string | null, body: Json): Promise<string | null> {
+  const base = (config.base_url as string).replace(/\/$/, '');
+  const payload = (body.payload as Json) ?? {};
+  const summary = typeof payload.summary === 'string' && payload.summary ? payload.summary
+    : typeof payload.title === 'string' && payload.title ? payload.title : `${body.entity_type} ${body.local_id}`;
+  const call = async (method: string, path: string, data?: Json): Promise<{ status: number; json: Json }> => {
+    const resolved = await resolveWebhookUrl(`${base}${path}`);
+    if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method, headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${secret}` },
+      ...(data ? { body: JSON.stringify(data) } : {}), timeoutMs: 15_000, maxResponseBytes: 1_000_000,
+    });
+    let json: Json = {};
+    try { json = JSON.parse(res.body.toString('utf8')) as Json; } catch { /* empty body is fine */ }
+    return { status: res.status, json };
+  };
+  try {
+    const externalKey = typeof body.external_key === 'string' && body.external_key ? body.external_key
+      : typeof body.external_id === 'string' && body.external_id ? body.external_id : '';
+    let key = externalKey;
+    if (!key) {
+      const created = await call('POST', '/rest/api/3/issue', { fields: {
+        project: { key: config.project_key }, issuetype: { name: body.issue_type ?? 'Task' }, summary,
+      } });
+      if (created.status < 200 || created.status >= 300) return `Jira create answered ${created.status}`;
+      key = typeof created.json.key === 'string' ? created.json.key : '';
+      if (!key) return 'Jira create returned no issue key';
+    } else {
+      const updated = await call('PUT', `/rest/api/3/issue/${encodeURIComponent(key)}`, { fields: { summary } });
+      if (updated.status < 200 || updated.status >= 300) return `Jira update answered ${updated.status}`;
+    }
+    const wanted = typeof body.status === 'string' ? body.status : '';
+    if (wanted) {
+      const list = await call('GET', `/rest/api/3/issue/${encodeURIComponent(key)}/transitions`);
+      const transitions = ((list.json.transitions as Json[]) ?? []) as Record<string, unknown>[];
+      const match = transitions.find((tr) => ((tr.to as Json)?.name as string)?.toLowerCase() === wanted.toLowerCase()
+        || (tr.name as string)?.toLowerCase() === wanted.toLowerCase());
+      if (match) {
+        const moved = await call('POST', `/rest/api/3/issue/${encodeURIComponent(key)}/transitions`, { transition: { id: match.id } });
+        if (moved.status < 200 || moved.status >= 300) return `Jira transition answered ${moved.status}`;
+      }
+    }
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : 'Jira request failed';
+  }
+}
+
 /**
  * TEST2-09 (B09) key order for integration secrets: [active, ...read-only fallbacks]. The active
  * key is the dedicated INTEGRATION_ENC_KEY when set, else an HKDF domain-separated derivation
@@ -2687,7 +2738,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         const ev = await this.jiraSyncDoor(
           Prisma.sql`SELECT jira_sync_event_outbound(${link.id as string}::uuid,
             ${`jira-sync:${runId}:${link.id as string}`}::text, ${JSON.stringify(mapped)}::jsonb) AS r`, tick);
-        const error = await postProviderSync(s.config, s.secret, {
+        const error = await jiraRestPush(s.config, s.secret, {
           system: 'jira', entity_type: ev.entity_type, local_id: ev.local_id,
           external_id: ev.external_id, external_key: ev.external_key, payload: mapped,
           project_key: s.config.project_key,
