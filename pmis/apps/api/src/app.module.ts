@@ -451,8 +451,8 @@ import { PmoDemandSettingsController, PmoDemandsController, PmoFundingScenariosC
 import { PmoDemandService } from './pmo-demand/pmo-demand.service';
 import { PmoBusinessCaseSettingsController, PmoBusinessCasesController } from './pmo-benefits/business-case.controller';
 import { PmoBusinessCaseService } from './pmo-benefits/business-case.service';
-import { Pmo14Controller } from './pmo14/pmo14.controller';
-import { Pmo14Service } from './pmo14/pmo14.service';
+import { Pmo14BenefitsController } from './pmo14/pmo14-benefits.controller';
+import { Pmo14BenefitsService } from './pmo14/pmo14-benefits.service';
 import { IntegrityService } from './logs/integrity.service';
 import { HealthController, MailController } from './mail/mail.controller';
 import { MailService } from './mail/mail.service';
@@ -627,7 +627,7 @@ GuestAccessController,
       DuplicateRowsSettingsController,
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
       PmoDemandSettingsController, PmoDemandsController, PmoFundingScenariosController, // PMO-02 (9612)
-      PmoBusinessCaseSettingsController, PmoBusinessCasesController, Pmo14Controller, // business case/economics/PIR (11624)
+      PmoBusinessCaseSettingsController, PmoBusinessCasesController, Pmo14BenefitsController, // business case/economics/PIR (11624)
       MailController, HealthController,
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
@@ -751,7 +751,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
       PmoDemandService, // PMO-02 (9612)
-      PmoBusinessCaseService, Pmo14Service, // business case/economics/PIR (11624)
+      PmoBusinessCaseService, Pmo14BenefitsService, // business case/economics/PIR (11624)
       ListCataloguesService,
       // P8 mails (MailPort) go through P9's mail outbox
       { provide: MailPort, useClass: OutboxMail },
