@@ -887,7 +887,7 @@ let fileSources: { source: string; name_en: string; name_ar: string | null; owne
   { source: 'company_document', name_en: 'Company document', name_ar: 'مستند شركة', owner_kind: 'company', module_key: 'contractors', is_active: true, sort_order: 30, version: 1 },
 ];
 let linkTypes: { code: string; name_en: string; name_ar: string | null; from_kind: string; to_kind: string; source: string; is_active: boolean; sort_order: number; version: number; link_count: number }[] = [
-  { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل', from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, sort_order: 10, version: 1, link_count: 12 },
+  { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل', from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, block_self: true, block_duplicate: true, block_loop: false, sort_order: 10, version: 1, link_count: 12 },
 ];
 let entityKinds: { kind: string; name_en: string; name_ar: string | null; module_key: string; has_related: boolean; is_active: boolean; sort_order: number; version: number; href_template: string }[] = [
   { kind: 'site', name_en: 'Site', name_ar: 'موقع', module_key: 'sites', has_related: true, is_active: true, sort_order: 10, version: 1, href_template: '/sites/{id}' },
