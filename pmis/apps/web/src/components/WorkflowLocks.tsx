@@ -1,12 +1,14 @@
 import { Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Link } from 'react-router-dom';
 import { useImportSites, useSetWorkflowLocks, type LocksTarget } from '@/api/sites';
 import type { SiteDataGap } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
+import { LoadingSkeleton } from '@/components/States';
 
 /**
  * Contract 0.15.4 (migration 0085): the per-site workflow locks. Locked (the default) = a task waits for its predecessors and for the gate in front of its
@@ -43,7 +45,7 @@ export function LocksChip({ siteId, locked, canManage }: { siteId: string; locke
 }
 
 /** One line per missing value (the title of the chip and the list of the import status page). */
-function gapLines(t: (k: string, o?: Record<string, unknown>) => string, items: SiteDataGap[] | undefined): string[] {
+function gapLines(t: TFunction<'translation', undefined>, items: SiteDataGap[] | undefined): string[] {
   return (items ?? []).map((g) => (g.kind === 'missing_actual_date' ? t('locks.gap_task', { task: g.task_code, next: g.successor_code }) : t('locks.gap_field', { field: t(`locks.field_${g.field}`, { defaultValue: g.field ?? '' }) })));
 }
 
@@ -70,8 +72,9 @@ export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'b
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="import-sites-gaps-only" checked={only} onChange={(e) => setOnly(e.target.checked)} />{t('locks.gaps_only')}</label>
         {canManage && anyOpen && <button type="button" className="btn px-2 py-1 text-xs" data-testid="import-sites-lock-all" onClick={() => setLock(true)}><Lock size={14} />{t('locks.lock_all')}</button>}
       </div>
-      {q.isLoading ? <p className="text-mute">{t('common.loading')}</p> : !items.length ? <p className="text-mute" data-testid="import-sites-empty">{t('locks.sites_empty')}</p> : (
+      {q.isLoading ? <LoadingSkeleton rows={3} /> : !items.length ? <p className="text-mute" data-testid="import-sites-empty">{t('locks.sites_empty')}</p> : (
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('locks.sites_title')}</caption>
           <thead><tr className="text-start text-mute">
             <th className="px-2 text-start">{t('sites.code')}</th><th className="px-2 text-start">{t('sites.status')}</th><th className="px-2 text-start">{t('locks.stream')}</th>
             <th className="px-2 text-start">{t('locks.milestone')}</th><th className="px-2 text-start">{t('locks.done')}</th><th className="px-2 text-start">{t('locks.column')}</th>

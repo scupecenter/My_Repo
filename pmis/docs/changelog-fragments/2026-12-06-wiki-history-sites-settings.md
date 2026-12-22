@@ -1,10 +1,10 @@
-## 2026-12-06: الويكي — السجل وربط المواقع والبحث ومفتاح القسم (FT-08، ترحيل 8066)
-**جديد**
-- سجل الصفحة: كل حفظ يحتفظ بالنص السابق في `wiki_page_versions`، وتعرض الصفحة تاريخها (النسخة والعنوان ومن غيّر ومتى).
-- ربط الصفحات بالمواقع: جدول `wiki_page_sites`؛ لا تظهر للقارئ إلا المواقع التي يحق له رؤيتها، وروابط المواقع التي لا يراها الكاتب تبقى بعد حفظه.
-- البحث في قائمة الويكي (العنوان والنص) وترشيح الصفحات حسب الموقع (`q` و`site_id`).
-- إخفاء الصفحة بدل حذفها (`POST /wiki/:id/hide`): المخفية 404 في كل قراءة ويبقى صفها وسجلها وروابطها.
-- مفتاح القسم في الإعدادات (المستندات ← الصفحات): تشغيل/إيقاف الكتابة وحد أقصى لطول النص، بيد مدير النظام مع سبب وIf-Match وتدقيق (`wiki_pages_update`) وخطوة تصعيد. الإيقاف يجعل كل كتابة 409 والقراءة تستمر.
+## 2026-12-06: Wiki — history, site links, search and section switch (FT-08, migration 8066)
+**New**
+- Page history: every save keeps the previous text in `wiki_page_versions`, and the page shows its history (version, title, who changed it and when).
+- Linking pages to sites: the `wiki_page_sites` table; the reader sees only the sites they are entitled to see, and links to sites the writer cannot see remain after their save.
+- Search in the wiki list (title and text) and filtering pages by site (`q` and `site_id`).
+- Hiding a page instead of deleting it (`POST /wiki/:id/hide`): a hidden page is 404 on every read, and its row, history and links remain.
+- The section switch in Settings (Documents > Pages): turning writing on/off and a maximum text length, in the hands of the System Admin with a reason, If-Match, audit (`wiki_pages_update`) and a step-up. Turning it off makes every write 409 while reading continues.
 
-**أمان**
-- الكتابة (إنشاء/تعديل/إخفاء) تتطلب `documents.edit` لكل المناطق؛ حاملها المحدود بمنطقة يُرفض بـ403. لا مفاتيح صلاحيات جديدة ولا توسيع منح.
+**Security**
+- Writing (create/edit/hide) requires `documents.edit` for all regions; a region-scoped holder is refused with 403. No new permission keys and no grant widening.

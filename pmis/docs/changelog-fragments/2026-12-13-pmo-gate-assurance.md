@@ -1,0 +1,2 @@
+## 2026-12-13 (PMO): Gate assurance register and unified decision log
+**Added.** An assurance register for each gate criterion with an assurer independent of the presenter, separation of duties, and time validity, a unified decision log for gates, exemptions, reprioritization, and investment with rationale and evidence links, gate analytics (pass rate, conditions, and deferrals), and an evidence package that completes only when every required item is present with its fingerprint. Settings are complete and off by default (migration 11620).

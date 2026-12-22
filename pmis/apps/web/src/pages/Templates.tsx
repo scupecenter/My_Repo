@@ -1,3 +1,4 @@
+import { DataHubTabs } from '@/components/DataHubTabs';
 import { FileDown, FileSpreadsheet, FileUp } from 'lucide-react';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { Fragment, useState } from 'react';
@@ -56,11 +57,8 @@ export function TemplatesPage() {
 
   return (
     <div data-testid="page-templates">
-      <PageHeader title={t('tpl.title')} subtitle={t('tpl.subtitle')} settings="templates" context={
-        <span className="ms-auto flex flex-wrap gap-1">
-          <Link className="btn px-2 py-1 text-xs" to="/admin/settings/data/mapping" data-testid="tpl-mapping-link">{t('tmap.title')}</Link>
-          {isAdmin(me.data) && <Link className="btn px-2 py-1 text-xs" to="/templates/master-import" data-testid="tpl-master-import-link">{t('mi.title')}</Link>}
-        </span>} />
+      <PageHeader title={t('tpl.title')} subtitle={t('tpl.subtitle')} settings="templates" />
+      <DataHubTabs />
       <div role="tablist" aria-label={t('tpl.title')} className="mb-4 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="tpl-tabs">
         {(['templates', 'exports'] as const).map((k) => (
           <button key={k} role="tab" type="button" aria-selected={tab === k} data-testid={`tpl-tab-${k}`} className={`px-3 py-2 text-sm font-semibold ${tab === k ? 'border-b-2 border-accent text-ink' : 'text-mute'}`}
@@ -71,6 +69,7 @@ export function TemplatesPage() {
         <h2 id="tpl-cat" className="mb-2 text-lg font-bold">{t('tpl.catalogue')}</h2>
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm" data-testid="tpl-table">
+            <caption className="sr-only">{t('tpl.catalogue')}</caption>
             <thead className="bg-card2 text-mute"><tr>{['name', 'id', 'version', 'issued', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`tpl.col_${c}`) : ''}</th>)}</tr></thead>
             <tbody>
               {entries.map((x, i) => {
@@ -127,6 +126,7 @@ export function TemplatesPage() {
         </div>
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm" data-testid="batches-table">
+            <caption className="sr-only">{t('tpl.batches')}</caption>
             <thead className="bg-card2 text-mute"><tr>{['file', 'template', 'status', 'rows', 'uploaded'].map((c) => <th key={c} className="p-2 text-start">{t(`tpl.col_${c}`)}</th>)}</tr></thead>
             <tbody>
               {items.map((b) => (

@@ -1,3 +1,4 @@
+import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { Check, Eraser, Mail, RotateCcw, ShieldOff, Trash2, UserPlus, UserRoundPlus, UserX, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +14,7 @@ import { InvitationsTab } from '@/components/InvitationsTab';
 import { InviteDialog } from '@/components/InviteDialog';
 import { CreateUserDialog, LocalBadges, TwoFactorBadge } from '@/components/UserDialogs';
 import { isAdmin } from '@/lib/perm';
-import { canDecideChanges, USERS_VIEWS, type UsersView } from '@/components/PeopleAdmin';
+import { canDecideChanges, USERS_VIEWS, type UsersView } from '@/lib/peopleTabs';
 import { OnlineNow } from '@/pages/OnlineNow';
 import { Departments } from '@/pages/Departments';
 import { IdBadge } from '@/components/PersonTag';
@@ -72,6 +73,7 @@ function DeletedTab() {
   return (
     <div className="card overflow-x-auto" data-testid="users-deleted">
       <table className="w-full text-sm">
+        <caption className="sr-only">{t('users.title')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('common.reason')}</th><th className="p-2 text-start">{t('users.deleted_by')}</th><th className="p-2 text-start">{t('users.deleted_at')}</th><th className="p-2" /></tr></thead>
         <tbody>
           {items.map((d) => (
@@ -110,6 +112,7 @@ function EmailChangesTab() {
   return (
     <div className="card overflow-x-auto" data-testid="email-changes">
       <table className="w-full text-sm">
+        <caption className="sr-only">{t('users.title')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('emailChange.old')}</th><th className="p-2 text-start">{t('emailChange.new')}</th><th className="p-2 text-start">{t('emailChange.verified')}</th><th className="p-2 text-start">{t('emailChange.requested')}</th><th className="p-2" /></tr></thead>
         <tbody>
           {items.map((r) => (
@@ -162,6 +165,7 @@ function PhoneChangesTab() {
   return (
     <div className="card overflow-x-auto" data-testid="phone-changes">
       <table className="w-full text-sm">
+        <caption className="sr-only">{t('users.title')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('phoneChange.old')}</th><th className="p-2 text-start">{t('phoneChange.new')}</th><th className="p-2 text-start">{t('emailChange.requested')}</th><th className="p-2" /></tr></thead>
         <tbody>
           {items.map((r) => (
@@ -237,9 +241,11 @@ export function Users() {
         {canCreate && <button className="btn" data-testid="users-invite" onClick={() => setInviting(true)}><Mail size={16} />{t('invite.open')}</button>}
         {canCreate && <button className="btn" data-testid="users-new" onClick={() => setCreating(true)}><UserRoundPlus size={16} />{t('newUser.open')}</button>}
         <button className="btn btn-accent" data-testid="users-assign" onClick={() => setDlg(true)}><UserPlus size={16} />{chosen.length ? t('users.assign_selected', { count: chosen.length }) : t('users.assign')}</button>
+        <ScreenSettingsLink screen="users" />
       </div>
       {deleted ? <DeletedTab /> : <div className="card overflow-x-auto">
         <table className="w-full text-sm">
+        <caption className="sr-only">{t('users.title')}</caption>
           <thead className="border-b border-line bg-card2 text-start text-mute"><tr>
             <th className="w-10 p-2" /><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('users.email')}</th><th className="p-2 text-start">{t('users.department')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2 text-start">{t('users.flags')}</th><th className="p-2" />
           </tr></thead>

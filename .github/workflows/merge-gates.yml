@@ -1,0 +1,111 @@
+# Merge gates (architectural audit 2026-12-21, items 1-6): one always-running
+# blocking gate on every carrier, whatever its base branch. CI, quality and
+# security used to trigger only for pull requests based on main, so the 781
+# stacked carriers (depth up to 51) had no CI at all and could be built on an
+# unchecked ancestor. This workflow has no path filter and no base filter, so
+# branch protection can require it without ever stranding a carrier.
+# It carries the quality/db-security checks (migration reservations and
+# collisions, database grants, generated-file drift) and the ancestor-chain
+# exact-head check. A daily wave plan (ancestors first, ready first, #3497
+# absolutely last) is published as an artifact for the merge owner.
+name: Merge gates
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+
+# Never cancel a run on main: a cancellation must not hide a failure on the
+# exact head of main. Superseded carrier runs may cancel.
+concurrency:
+  group: merge-gates-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  merge-gate:
+    name: Merge gate (exact-head, ancestors, migrations, hot files)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: '24'
+      - name: Merge-gate and branch-protection unit tests
+        run: node --test pmis/tools/checks/merge-gates.test.mjs pmis/tools/checks/branch-protection.test.mjs
+      - name: Migration reservations and collisions (one number, one owner)
+        run: node pmis/tools/checks/check-migration-reservations.mjs
+      # Blocking, against live main: a number this carrier claims that main
+      # or main's registry already holds for another migration fails here,
+      # so the losing claimant renumbers instead of merging over the winner.
+      - name: Migration claims against main and its registry (collision blocks)
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node pmis/tools/checks/merge-gates.mjs collisions-live --pr ${{ github.event.pull_request.number }}
+      - name: Database security (grants, DEFINER caller checks)
+        working-directory: pmis
+        run: |
+          node tools/checks/check-db-grants.mjs
+          node --test tools/checks/check-db-grants.test.mjs
+      - name: Generated architecture files match their source (drift blocks)
+        run: node pmis/tools/quality/architecture/generate-diagrams.mjs --check
+      - name: Ancestor chain has green exact-head CI (no building on unchecked work)
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node pmis/tools/checks/merge-gates.mjs ancestors-live --pr ${{ github.event.pull_request.number }}
+      - name: Hot/generated files in this carrier (regenerated at merge, never hand-merged)
+        if: github.event_name == 'pull_request'
+        run: |
+          files=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" 2>/dev/null || git diff --name-only HEAD^1 HEAD)
+          echo "$files" | while IFS= read -r f; do
+            case "$f" in
+              pmis/HANDOVER.md|pmis/apps/web/src/i18n/ar.json|pmis/apps/web/src/i18n/en.json|pmis/contracts/openapi.yaml|pmis/apps/api/prisma/schema.prisma|pmis/apps/web/src/api/schema.d.ts|pmis/docs/reference/migration-reservations.md|pmis/docs/architecture/full-system.md|pmis/docs/architecture/merged-system.md|pmis/docs/reference/relations-map.md|ARCHITECTURE.md)
+                echo "::warning file=$f::hot/generated file - it is regenerated from its single source at merge time (pmis/tools/checks/merge-gates.mjs HOT_FILES); keep only the source change in this carrier" ;;
+            esac
+          done
+      # Report only until the merge owner applies it: protection can only be
+      # required once every desired check is measured green on main's exact
+      # head (branch-protection.mjs --measure), and --apply refuses before
+      # that. Blocking carrier CI on a setting no carrier can change would
+      # strand every carrier, so this step reports the gaps and the
+      # qualification state; the blocking itself is branch protection.
+      - name: Branch-protection gaps and qualification (report; applied after measurement)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node pmis/tools/checks/branch-protection.mjs --check || true
+          node pmis/tools/checks/branch-protection.mjs --measure || true
+
+  wave-plan:
+    name: Merge wave plan (ancestors first, ready first, rename last)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: '24'
+      - name: Plan merge waves from live carriers
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node pmis/tools/checks/merge-gates.mjs waves-live --size 25 | tee wave-plan.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
+        with:
+          name: merge-wave-plan
+          path: wave-plan.txt

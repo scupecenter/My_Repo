@@ -1,12 +1,11 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, Req, Res, StreamableFile, UploadedFile as Upload, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Req, Res, StreamableFile, UploadedFile as Upload, UseInterceptors } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { etagHeader } from '../common/etag';
-import { IdempotencyService } from '../common/idempotency.service';
-import { UploadInterceptor, type UploadedFile } from '../templates/upload.interceptor';
+import { IdempotencyService } from '../db/idempotency.service';
+import { UploadInterceptor, type UploadedFile } from '../imports/upload.interceptor';
 import { XLSX_MIME } from '../templates/templates.service';
 import { DailyPlanService } from './daily-plan.service';
 import { downloadHeaders } from '../documents/naming';
@@ -95,6 +94,19 @@ export class DailyPlanController {
     return this.svc.decide(d, r, body);
   }
 
+  /** PMO cycle (12527): declare the row needs; approving (locking) the plan generates the unified PMO requests. */
+  @Post(':date/regions/:regionId/sites/:siteId/needs')
+  @HttpCode(200)
+  setRowNeeds(@Param('date') d: string, @Param('regionId') r: string, @Param('siteId') s: string, @Body() body: unknown) {
+    return this.svc.setRowNeeds(d, r, s, body);
+  }
+
+  @Post(':date/regions/:regionId/generate-requests')
+  @HttpCode(200)
+  generateRequests(@Param('date') d: string, @Param('regionId') r: string) {
+    return this.svc.generateRequests(d, r);
+  }
+
   @Post(':date/regions/:regionId/unlock')
   @HttpCode(200)
   unlock(@Auth() auth: AuthContext, @Param('date') d: string, @Param('regionId') r: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
@@ -102,22 +114,22 @@ export class DailyPlanController {
   }
 }
 
-/** Settings > My Work > Daily Plan (0.15.67). */
-@Controller('settings')
-export class DailyPlanSettingsController {
+/** PMO cycle requests (12527): the unified Request to the PMO, routed to its specialist; the PMO alone approves/issues/closes assignments. */
+@Controller('pmo-requests')
+export class PmoRequestsController {
   constructor(private readonly svc: DailyPlanService) {}
 
-  @Get('daily-plan')
-  async get(@Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.settings();
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
+  @Get()
+  list(@Query() q: Record<string, unknown>) { return this.svc.pmoRequests(q); }
 
-  @Put('daily-plan')
-  async set(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.setSettings(ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
+  @Get('dashboard')
+  dashboard() { return this.svc.pmoDashboard(); }
+
+  @Get(':id/letter')
+  letter(@Param('id') id: string) { return this.svc.pmoLetter(id); }
+
+  @Post(':id/transition')
+  @HttpCode(200)
+  transition(@Param('id') id: string, @Body() body: unknown) { return this.svc.pmoTransition(id, body); }
 }
+

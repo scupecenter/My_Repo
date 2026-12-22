@@ -9,6 +9,7 @@ import { useGoals, useSetGoals, type Goal } from "@/api/goals";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { Switch } from '@/components/ui';
 
 const PERIODS = ["month", "quarter", "year"] as const;
 
@@ -18,7 +19,7 @@ export function goalId(name: string, taken: string[]): string {
     name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
+      .split("-").filter(Boolean).join("-")
       .slice(0, 30) || "goal";
   let id = base.length >= 3 ? base : `${base}-goal`;
   for (let i = 2; taken.includes(id); i++) id = `${base}-${i}`.slice(0, 40);
@@ -84,6 +85,7 @@ export function GoalsSettings() {
       </p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[860px] text-sm">
+          <caption className="sr-only">{t('goals.settings_title')}</caption>
           <thead>
             <tr className="text-mute">
               <th className="py-1 text-start">{t("goals.name_en")}</th>
@@ -129,10 +131,10 @@ export function GoalsSettings() {
                   </select>
                 </td>
                 <td className="px-2 text-end">
-                  <input type="number" min={1} max={100000} className="input w-24" aria-label={t("goals.target")} data-testid={`goal-target-${g.id}`} value={Number.isFinite(g.target) ? g.target : ""} onChange={(e) => change(i, { target: e.target.value === "" ? NaN : Number(e.target.value) })} />
+                  <input type="number" min={1} max={100000} className="input w-24" aria-label={t("goals.target")} data-testid={`goal-target-${g.id}`} value={Number.isFinite(g.target) ? g.target : ""} onChange={(e) => change(i, { target: e.target.value === "" ? Number.NaN : Number(e.target.value) })} />
                 </td>
                 <td className="px-2 text-center">
-                  <input type="checkbox" aria-label={t("goals.active")} data-testid={`goal-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />
+                  <Switch aria-label={t("goals.active")} data-testid={`goal-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />
                 </td>
                 <td className="px-2 text-end">
                   <button className="btn" aria-label={t("goals.remove")} data-testid={`goal-remove-${g.id}`} onClick={() => setDraft(rows.filter((_, j) => j !== i))}>
@@ -152,7 +154,7 @@ export function GoalsSettings() {
           <Plus size={16} aria-hidden="true" /> {t("goals.add")}
         </button>
         <UnsavedGuard scope="settings" dirty={!!draft && !invalid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { goals: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
-        <button className="btn btn-accent" data-testid="goals-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>
+        <button className="btn btn-accent" data-testid="goals-save" data-sui-save="" disabled={!draft || invalid} onClick={() => setOpen(true)}>
           {t("common.save")}
         </button>
         {draft && (

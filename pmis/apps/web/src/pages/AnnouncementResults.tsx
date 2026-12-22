@@ -7,6 +7,7 @@ import { errText } from '@/components/FormDialog';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { LoadingSkeleton } from '@/components/States';
 
 const TONE: Record<string, string> = { agree: 'bg-doneBg text-doneInk', disagree: 'bg-lateBg text-lateInk', pending: 'bg-waitBg text-waitInk' };
 
@@ -21,7 +22,7 @@ export function AnnouncementResults() {
   const ar = i18n.language === 'ar';
   if (a.isError) return <p role="alert" data-testid="ann-missing" className="text-lateInk">{t('ann.missing')}</p>;
   const d = a.data;
-  if (!d) return <p>{t('common.loading')}</p>;
+  if (!d) return <LoadingSkeleton rows={3} />;
   const items = rows.data?.pages.flatMap((p) => p.items) ?? [];
   const aud = d.audience;
   const chips: { key: string; label: string }[] = [
@@ -58,6 +59,7 @@ export function AnnouncementResults() {
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('ann.audience')}</caption>
           <thead className="border-b border-line bg-card2 text-mute"><tr>
             <th className="p-2 text-start">{t('ann.col_person')}</th><th className="p-2 text-start">{t('ann.col_department')}</th><th className="p-2 text-start">{t('ann.decision')}</th><th className="p-2 text-start">{t('ann.note')}</th><th className="p-2 text-start">{t('ann.answered_at')}</th>
           </tr></thead>

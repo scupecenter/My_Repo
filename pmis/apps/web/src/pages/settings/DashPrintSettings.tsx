@@ -6,8 +6,9 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { LoadingSkeleton } from '@/components/States';
 
 /**
  * Settings > Alerts > Comment threads, second card (N-062, migration 1049): whether a resolved thread is shown collapsed and whether a comment list opens on the
@@ -23,7 +24,7 @@ export function DashPrintSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dpr-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const saved = q.data.sections as unknown as { dash_print?: Partial<UiDashPrint> };
   const v: UiDashPrint = f ?? { ...DASH_PRINT_SEED, ...saved.dash_print };
   return (
@@ -34,7 +35,7 @@ export function DashPrintSettings() {
         {t('dpr.filter_header')}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dpr-card-csv" checked={v.card_csv} onChange={(e) => setF({ ...v, card_csv: e.target.checked })} />
+        <input type="checkbox" disabled={!can} data-testid="dpr-card-csv" checked={v.card_csv} onChange={(e) => setF({ ...v, card_csv: e.target.checked })}  {...fieldAria(errs, '/sections/dash_print/filter_header')}/>
         {t('dpr.card_csv')}
       </label>
       <FieldErr errs={errs} path="/sections/dash_print/filter_header" />

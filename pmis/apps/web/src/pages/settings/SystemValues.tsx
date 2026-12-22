@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { fieldAria } from '@/lib/fields';
 import { useTranslation } from "react-i18next";
 import { useSetSystemValues, useSystemValues, type SystemValueData, type SystemValueItem } from "@/api/systemValues";
 import { errText, FormDialog } from "@/components/FormDialog";
@@ -7,9 +8,10 @@ import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { FieldErr } from "./Calendar";
+import { CopySettingLinkButton } from "./SettingDeepLink";
 
 /** The groups of the screen, in order. Each group is a card; the keys, kinds and limits come from the server catalogue. */
-export const SYSTEM_VALUE_GROUPS = ["timing", "knowledge", "backup"] as const;
+const SYSTEM_VALUE_GROUPS = ["timing", "knowledge", "backup", "search_engine", "scoring_engine", "contract_engine", "label_engine", "attachment_engine", "pmo"] as const;
 
 const slug = (key: string) => key.replace(/[^a-z0-9]+/gi, "_");
 
@@ -21,6 +23,7 @@ export function itemInvalid(it: SystemValueItem, v: SystemValueData): boolean {
   if (it.kind === "int") return !intOk(v, it);
   if (it.kind === "int_list") return !Array.isArray(v) || v.length < (it.min_items ?? 1) || v.length > (it.max_items ?? 200) || v.some((n) => !intOk(n, it));
   if (it.kind === "bool") return typeof v !== "boolean";
+  if (it.kind === "enum") return typeof v !== "string" || !((it.values ?? []).includes(v));
   return false;
 }
 
@@ -51,7 +54,8 @@ function Group({ group }: { group: string }) {
           const cur = (it.key in draft ? draft[it.key] : it.value) as SystemValueData;
           const invalid = it.key in draft && itemInvalid(it, cur);
           return (
-            <label key={it.key} className="block text-sm">
+            <span key={it.key} data-setting-key={it.key} className="block text-sm">
+              <label className="block text-sm">
               <span className="font-semibold">{t(`systemValues.key_${k}`)}</span>
               {it.kind === "bool" ? (
                 <input type="checkbox" className="mt-1 block" data-testid={`sv-${k}`} checked={cur === true} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.checked })} />
@@ -59,13 +63,20 @@ function Group({ group }: { group: string }) {
                 <input dir="ltr" className="input mt-1 w-56" aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
                   value={text[it.key] ?? (Array.isArray(cur) ? cur.join(", ") : "")}
                   onChange={(e) => { setText({ ...text, [it.key]: e.target.value }); setDraft({ ...draft, [it.key]: parseList(e.target.value) }); }} />
+              ) : it.kind === "enum" ? (
+                <select dir="ltr" className="input mt-1 w-56" aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
+                  value={typeof cur === "string" ? cur : ""} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value })}>
+                  {(it.values ?? []).map((v) => <option key={v} value={v}>{v}</option>)}
+                </select>
               ) : (
-                <input type="number" dir="ltr" className="input mt-1 w-32" min={it.min} max={it.max} step={1} aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
-                  value={typeof cur === "number" && Number.isFinite(cur) ? cur : ""} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value === "" ? NaN : Number(e.target.value) })} />
+                <input type="number" dir="ltr" className="input mt-1 w-32" min={it.min} max={it.max} step={1} data-testid={`sv-${k}`}
+                  value={typeof cur === "number" && Number.isFinite(cur) ? cur : ""} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value === "" ? Number.NaN : Number(e.target.value) })}  {...fieldAria(errs, `/values/${it.key}`)}/>
               )}
               <span className="block max-w-xs text-xs text-mute">{t(`systemValues.hint_${k}`, { min: it.min, max: it.max, def: Array.isArray(it.default) ? it.default.join(", ") : String(it.default), min_items: it.min_items, max_items: it.max_items })}</span>
               <FieldErr errs={errs} path={`/values/${it.key}`} />
-            </label>
+              </label>
+              <span className="mt-1 block"><CopySettingLinkButton group="data" section="values" settingKey={it.key} /></span>
+            </span>
           );
         })}
       </div>

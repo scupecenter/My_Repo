@@ -29,9 +29,11 @@ export type StdCol<T> = {
   action?: boolean;
   /** the cell holds several lines (chips, details): it is not cut to one line */
   multi?: boolean;
+  /** TA-9: the cell is an edit control (input, select, checkbox): not cut to one line, and `text` is its current value for search and export */
+  edit?: boolean;
 };
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, sort, caption, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -68,6 +70,10 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   loadingMore?: boolean;
   /** the server total when only a page is loaded */
   total?: number;
+  /** the column the rows are sorted by, where the screen sorts (announced with aria-sort) */
+  sort?: { id: string; dir: 'asc' | 'desc' } | null;
+  /** human name of the table (its caption): the grid's accessible name, instead of the test id */
+  caption?: string;
   /** content under the toolbar (summaries) */
   children?: ReactNode;
 }) {
@@ -102,8 +108,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
     <div data-testid={testid}>
       {bar}
       {children}
-      <div className="card overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" role="table" tabIndex={0} aria-label={testid} {...displayAttrs(tbl.display)}>
-        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />
+      <div className="card overflow-x-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent" role="grid" tabIndex={0} aria-label={caption ?? testid} {...displayAttrs(tbl.display)}>
+        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} sort={sort} />
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {shown.map((r) => {
             const id = rowId(r), on = id === activeId;
@@ -115,7 +121,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
                 className={`grid items-start border-b border-line text-sm ${rowPad(tbl.density)} ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : 'bg-card hover:bg-hover'}`}>
                 {tbl.cols.map((c) => {
                   const p = pin(c, false);
-                  return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
+                  return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${(byId.get(c.id)?.multi || byId.get(c.id)?.edit) ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
                 })}
               </div>
               {rowExpand?.(r)}

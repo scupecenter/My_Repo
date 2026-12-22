@@ -1,0 +1,1 @@
+- Organising the report library: hierarchical folders and tags from a unified register with search, filtering, "Recent" and "Favourites" lists and tag suggestions, and folder and tag management (create, rename, merge and delete) with a separate permission and full audit (migration 10260).

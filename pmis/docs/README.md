@@ -1,6 +1,6 @@
 # Documentation index
 
-Every document folder of the project and what it holds. Start with the first three rows if you are new.
+The product is an Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Every document folder of the project and what it holds. Start with the first three rows if you are new.
 
 | Read | What it is |
 |---|---|
@@ -23,6 +23,7 @@ Every document folder of the project and what it holds. Start with the first thr
 | [`customer/`](customer/README.md) | Guides for the customer (Arabic and English): overview, architecture, admin guide, training. | Customer staff, IT |
 | [`test-plans/`](test-plans/) | Test plan and user acceptance plan. | Testers |
 | [`walkthrough/`](walkthrough/) | Screenshots that prove features on the real stack. | Reviewers |
+| [`changelog-fragments/`](changelog-fragments/) | One fragment per change, Arabic; `tools/assemble-changelog.mjs` prints them into the changelog. | Developers |
 | [`archive/`](archive/) | Finished material kept for the record, not maintained: the database gaps note of 2026-10-26 (`db-gaps.md`) and the document drafts workbook (`document-drafts-stages-4-10.xlsx`), and the status lines of open pull requests not yet in main (`status-lines-from-open-prs-2026-12-04.md`). Nothing reads these files; the system (database, migrations, contract) is the reference. | Developers, reviewers |
 
 ## Where a new document goes
@@ -51,4 +52,4 @@ Every pull request updates the documents it touches (see ADR 0018). After each b
 
 ## Status lines in plans, specs and ADRs
 
-Many files under `plans/`, `specs/`, `spec/`, `adr/` and `reference/` start with a line that begins "Status (checked against main 2026-12-04)". It says whether the code named in the file exists on `main` (with file paths or PR numbers), or that the file is a record with no code to check. It is a snapshot of that date, not a guarantee: the code and the tests are the current truth. When you finish work a file describes, update its status line in the same pull request.
+Plan, spec and ADR files are historical records: they keep the agreed detail, not the current state. The dated status snapshot lines that once stood at their heads were re-checked for the artifacts they name against main on 2026-12-18 and archived verbatim in [`archive/status-snapshots-2026-12-18.md`](archive/status-snapshots-2026-12-18.md). Do not add a new dated snapshot line: the code, the tests and [`../HANDOVER.md`](../HANDOVER.md) are the current truth, and the doc-snapshot gate in CI fails if a dated snapshot line returns outside `archive/`.

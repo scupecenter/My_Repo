@@ -1,0 +1,1 @@
+- GitHub (batch-4 of PR 3102): Each linked repository now has a region set by the System Admin, and a pull request can attach only to a task or record in that region; a repository with no region links nothing. A delivery that failed is no longer lost: GitHub's redelivery is handled again, and only a delivery already processed counts as a duplicate.

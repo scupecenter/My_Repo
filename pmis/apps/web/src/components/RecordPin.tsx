@@ -1,14 +1,14 @@
 import { Pin } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePinList } from '@/api/pins';
+import { usePinList } from '@/lib/pins';
 import { recPinKey } from '@/lib/pinKeys';
 import { PINNED_RECORDS_MAX, setRecordPinned, visitRecord, type RecRef } from '@/lib/recordMemory';
 
 /** Item 5: records the visit (recent list, last seen state) and shows the pin button of a record page. */
 export function RecordPin({ rec, signature }: { rec: RecRef; signature: string }) {
   const { t } = useTranslation();
-  useEffect(() => { visitRecord(rec, signature); }, [rec.id, rec.code, rec.name, rec.path, signature]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { visitRecord(rec, signature); }, [rec.id, rec.code, rec.name, rec.path, signature]); // eslint-disable-line react-hooks/exhaustive-deps -- visit recorded per record identity fields and signature, not per object identity
   const { pins, setPins, ready, full: listFull } = usePinList();
   const key = recPinKey(rec.id);
   const on = pins.includes(key);
