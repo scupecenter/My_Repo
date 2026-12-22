@@ -410,17 +410,29 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
     const headers = ['employee_id', 'name_en', 'name_ar', 'email', 'phone', 'position', 'team', 'main_role', 'region', 'status', 'notes'];
     const build = async (tpl: boolean) => {
       const wb = new Xlsx.Workbook();
-      const data = wb.addWorksheet('Data');
-      data.addRow(headers);
-      data.addRow([newId, 'Imported Person', 'شخص مستورد', `imported.${newId}@example.com`, '+218 91 234 5600', 'Site Engineer', 'cw', '', 'Tripoli', 'active', '']);
-      data.addRow([existing.id, 'Renamed By Import', e.name_ar, e.email, e.phone, e.position, e.team, e.main_role ?? '', e.region, 'active', e.notes ?? '']);
-      data.addRow([newId, 'Duplicate Person', 'شخص مكرر', `dup.${newId}@example.com`, '+218 91 234 5601', 'Site Engineer', 'cw', '', 'Tripoli', 'active', '']);
-      data.addRow(['12x4', 'Bad Person', 'شخص خاطئ', 'bad@example.com', '123', 'Site Engineer', 'cw', '', 'Nowhere', 'active', '']);
+      let data: Xlsx.Worksheet;
+      if (tpl) {
+        // ARCH46-26: signed identity is mandatory by default, so fill the issued
+        // TPL-STAFF workbook (signed _tpl) instead of hand-building an unsigned one.
+        const issued = await admin.api.raw('get', '/staff-registry/import/template').buffer(true).parse((res, cb) => {
+          const chunks: Buffer[] = []; res.on('data', (c: Buffer) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks)));
+        });
+        await wb.xlsx.load(issued.body as unknown as Xlsx.Buffer);
+        data = wb.getWorksheet('Data')!;
+      } else {
+        data = wb.addWorksheet('Data');
+        data.addRow(headers);
+      }
+      let r = 2;
+      const put = (row: unknown[]) => { row.forEach((v, i) => { data.getRow(r).getCell(i + 1).value = v as never; }); r += 1; };
+      put([newId, 'Imported Person', 'شخص مستورد', `imported.${newId}@example.com`, '+218 91 234 5600', 'Site Engineer', 'cw', '', 'Tripoli', 'active', '']);
+      put([existing.id, 'Renamed By Import', e.name_ar, e.email, e.phone, e.position, e.team, e.main_role ?? '', e.region, 'active', e.notes ?? '']);
+      put([newId, 'Duplicate Person', 'شخص مكرر', `dup.${newId}@example.com`, '+218 91 234 5601', 'Site Engineer', 'cw', '', 'Tripoli', 'active', '']);
+      put(['12x4', 'Bad Person', 'شخص خاطئ', 'bad@example.com', '123', 'Site Engineer', 'cw', '', 'Nowhere', 'active', '']);
       const f = (await db.query('SELECT * FROM staff_registry WHERE employee_id = $1', [fresh.id])).rows[0];
-      data.addRow([fresh.id, f.name_en, f.name_ar, f.email, f.phone, f.position, f.team, f.main_role ?? '', f.region, 'inactive', f.notes ?? '']);
+      put([fresh.id, f.name_en, f.name_ar, f.email, f.phone, f.position, f.team, f.main_role ?? '', f.region, 'inactive', f.notes ?? '']);
       const o = (await db.query('SELECT * FROM staff_registry WHERE employee_id = $1', [other.id])).rows[0];
-      data.addRow([other.id, o.name_en, o.name_ar, o.email, o.phone, o.position, o.team, o.main_role ?? '', o.region, 'inactive', o.notes ?? '']);
-      if (tpl) { const t = wb.addWorksheet('_tpl'); t.addRows([['template_id', 'TPL-STAFF'], ['version', '1']]); t.state = 'veryHidden'; }
+      put([other.id, o.name_en, o.name_ar, o.email, o.phone, o.position, o.team, o.main_role ?? '', o.region, 'inactive', o.notes ?? '']);
       return Buffer.from(await wb.xlsx.writeBuffer());
     };
     const upload = (who: Actor, buf: Buffer, mode: string) => who.api.raw('post', '/staff-registry/import')
