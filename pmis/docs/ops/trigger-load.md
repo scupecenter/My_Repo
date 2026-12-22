@@ -35,6 +35,8 @@ folding them into an existing trigger would mix two registers' rules in one func
 
 12415/9994 (Site Hub automation generation, #1156) adds two row triggers on `register_records`: `site_hub_source_identity_guard` (BEFORE UPDATE OF entity_id, register_key, version_no, version only, so a data save never runs it) keeps the identity the automation dedupe key is built from immutable, and `zz_site_hub_source_event` (AFTER INSERT OR UPDATE OF data, custom) emits the one register created/updated event through the one automation intake, recording an emit/consumer failure in the outbox for one retry instead of losing it. Folding the emit into an existing trigger would mix the automation intake and its failure recording into another owner's function (the ERP outbox, the link sync), so the budget rises: total 58 -> 60, insert 38 -> 39, update 51 -> 53, data_save 40 -> 41; delete stays 3.
 
+1673 (LH-11 link guards, #1769) adds one row trigger on `register_records`: `a0_register_links_guard` (BEFORE INSERT OR UPDATE OF data, state) refuses a link field holding the record itself, the same record twice, or a loop when those switches are on; it runs before the field validation triggers so the guard answer is the one reported. Folding it into an existing trigger would mix the link-type switches into another owner's function, so the budget rises: total 60 -> 61, insert 39 -> 40, update 53 -> 54, data_save 41 -> 42; delete stays 3.
+
 The replay does not see triggers made by a loop with `format()` (the `custom_validate_<key>` family and the audit trigger); the database test allows for them.
 
 ## Real-server run (not scheduled yet)
