@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   Avatar, Banner, Blankslate, Breadcrumb, Button, Checkbox, Label, Pagination,
   Popover, Progress, RadioGroup, Select, Textarea, Tooltip,
+  type ButtonPriority, type ButtonProps, type ButtonSize, type StatusTone,
 } from '.';
 import { applyBrand, BRANDS, BRAND_SWATCHES, isBrand, savedBrand } from '@/lib/brands';
 
@@ -110,5 +111,16 @@ describe('adapted Carbon core primitives', () => {
     expect(screen.getByRole('heading', { name: 'No sites yet' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add site' })).toBeInTheDocument();
     expect(screen.getByText('Civil')).toHaveAttribute('data-tone', 'accent');
+  });
+});
+
+describe('DS-4 stage 1 exported types', () => {
+  it('Button and StatusChip types describe the rendered primitives', () => {
+    const priority: ButtonPriority = 'primary';
+    const size: ButtonSize = 'sm';
+    const props: ButtonProps = { priority, size, children: 'Save' };
+    const tone: StatusTone = 'done';
+    expect(props.priority).toBe('primary');
+    expect(tone).toBe('done');
   });
 });
