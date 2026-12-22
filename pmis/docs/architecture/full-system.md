@@ -40,7 +40,7 @@ flowchart TB
     nconnect_framework["Connect integration framework<br/>merged"]
     nteams["Connect: Teams<br/>merged"]
     nslack["Connect: Slack<br/>open #3883"]
-    nzoom["Connect: Zoom<br/>open #4052"]
+    nzoom["Connect: Zoom<br/>merged"]
     ncalendar["Connect: Calendar sync<br/>open #3884"]
     nsharepoint["Connect: SharePoint and OneDrive<br/>open #4053"]
     njira["Jira sync and template import<br/>open #3908"]
@@ -102,7 +102,7 @@ flowchart TB
 | Connect, notifications, AI, settings | Connect integration framework | merged | #4054 |
 | Connect, notifications, AI, settings | Connect: Teams | merged | #4055 |
 | Connect, notifications, AI, settings | Connect: Slack | open | #3883 |
-| Connect, notifications, AI, settings | Connect: Zoom | open | #4052 |
+| Connect, notifications, AI, settings | Connect: Zoom | merged | #4052 |
 | Connect, notifications, AI, settings | Connect: Calendar sync | open | #3884 |
 | Connect, notifications, AI, settings | Connect: SharePoint and OneDrive | open | #4053 |
 | Connect, notifications, AI, settings | Jira sync and template import | open | #3908 |
@@ -138,4 +138,4 @@ flowchart TB
 | Platform and data | Behaviour tests, coverage, dead-code and giant-file gates | open | #3744 |
 | Platform and data | Unified packages, lockfiles and Dependabot coverage | open | #849 |
 
-Components: 53 (23 merged, 30 open).
+Components: 53 (24 merged, 29 open).
