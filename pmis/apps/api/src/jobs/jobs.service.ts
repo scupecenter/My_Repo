@@ -11,7 +11,6 @@ import { jobHour, onJobHoursChange } from '../common/job-hours';
 import { gated, jobEnabled } from './job-gate';
 import { AiService } from '../ai/ai.service';
 import { redactText } from '../ai/ai.client';
-import { DEFAULT_RETENTION } from '../notifications/notification-retention';
 
 const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
@@ -685,11 +684,8 @@ Open the app or reply to this email to answer.
     if (!(await this.jobEnabled('notifications_retention'))) return { archived: 0, purged: 0 };
     let counts = { archived: 0, purged: 0 };
     const n = await this.runs.run('notifications_retention', async (tx) => {
-      // ARCH46-44: the declared policy defaults seed the setting if an admin deleted it; the tick reads the setting itself.
-      const seed = JSON.stringify({ enabled: DEFAULT_RETENTION.enabled, archive_after_days: DEFAULT_RETENTION.archiveAfterDays,
-        purge_after_days: DEFAULT_RETENTION.purgeAfterDays, never_purge_unread: DEFAULT_RETENTION.neverPurgeUnread,
-        legal_hold_kinds: DEFAULT_RETENTION.legalHoldKinds, mobile_channel: 'push', single_unit: true });
-      await tx.$executeRaw`INSERT INTO settings(key, value, description, updated_at) VALUES ('notifications.retention', ${seed}::jsonb, 'ARCH46-44 unified notifications/mobile archive+delete policy; System Admin changes with a reason.', now()) ON CONFLICT (key) DO NOTHING`;
+      // ARCH46-44: migration 12644 seeds setting notifications.retention; the door reads it itself
+      // (a deleted setting leaves the tick disabled, never a direct settings-table write here).
       const r = (await tx.$queryRaw<{ r: { archived?: number; purged?: number } }[]>`SELECT notifications_retention_tick() AS r`)[0]?.r;
       counts = { archived: Number(r?.archived ?? 0), purged: Number(r?.purged ?? 0) };
       return counts.archived + counts.purged;

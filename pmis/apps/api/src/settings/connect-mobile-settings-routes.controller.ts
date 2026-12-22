@@ -20,6 +20,7 @@ export class ConnectMobileSettingsRoutesController {
   setPushKey(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.mobile.setPushKey(auth, body);
   }
+
   @Put('settings/connect-mobile-google-services')
   setGoogleServices(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.mobile.setGoogleServices(auth, body);
