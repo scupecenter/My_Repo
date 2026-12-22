@@ -21,7 +21,7 @@ export const SETTINGS_GOALS: readonly SettingsGoal[] = [
   { key: 'notified', targets: ['alerts/policy', 'alerts/mail', 'alerts/rules'] },
   { key: 'look', targets: ['screens/dashboard', 'screens/tables', 'screens/interface'] },
   { key: 'data', targets: ['data/imports', 'data/export', 'data/quality'] },
-  { key: 'records', targets: ['registers/columns', 'registers/lists', 'registers/custom'] },
+  { key: 'records', targets: ['registers/columns', 'registers/site-hub', 'registers/lists', 'registers/custom'] },
   { key: 'who_sees', targets: ['access', 'security/staff', 'security/guests'] },
   { key: 'brand', targets: ['identity', 'screens/login', 'client-setup/branding', 'client-setup/footer'] },
 ];

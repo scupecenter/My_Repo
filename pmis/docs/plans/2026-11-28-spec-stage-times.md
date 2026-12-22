@@ -1,6 +1,6 @@
 # Spec: time in stage (0.15.482, migration 0623)
 
-Status (checked against main 2026-12-04): built, code found: `apps/api/src/insights/stage-times.service.ts`, migration 0623.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Goal: per site, how long each stage took (slowest ranked), and across sites which stages are slowest.
 

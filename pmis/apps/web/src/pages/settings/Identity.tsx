@@ -175,7 +175,7 @@ export function Identity() {
         <p className="mb-2 text-xs text-mute">{t('identity.logo_note')}</p>
         <div className="flex flex-wrap items-center gap-3">
           {cur.logo
-            ? <img src={`${API_BASE}/ui/assets/logo?v=${cur.logo.version}`} alt={t('identity.logo_alt')} data-testid="identity-logo-preview" className="h-10 w-10 rounded-md border border-line object-contain" />
+            ? <img src={`${API_BASE}/ui/assets/logo?v=${cur.logo.version}`} width={40} height={40} alt={t('identity.logo_alt')} data-testid="identity-logo-preview" className="h-10 w-10 rounded-md border border-line object-contain" />
             : <span className="grid h-10 w-10 place-items-center rounded-md bg-accent text-accentInk" data-testid="identity-logo-badge">G</span>}
           <span className="text-sm text-mute" data-testid="identity-logo-state">
             {!cur.logo ? t('identity.logo_none') : cur.logo.enabled ? (cur.logo.updated_by && cur.logo.updated_at ? t('identity.logo_updated', { name: cur.logo.updated_by.display_name, when: fmtDateTime(cur.logo.updated_at, ar ? 'ar' : 'en') }) : '') : t('identity.logo_hidden')}

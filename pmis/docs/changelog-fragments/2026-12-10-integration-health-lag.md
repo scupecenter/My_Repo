@@ -1,8 +1,8 @@
 ## ERP-FM-38 (partial): confirmed outbound delivery age on the integration health read (migration 9788)
 
-### إضافة
-- `integration_link_health_json` يعيد الآن `outbound_lag_seconds`: عدد الثواني منذ آخر تسليم صادر مؤكد للربط (آخر `sent_at` من integration_deliveries)، وتكون فارغة عندما لا يوجد تسليم سابق. هذا ليس تأخر مزامنة شاملًا: الاتجاه الوارد غير مشمول حاليًا، ويبقى ERP-FM-38 جزئيًا. تظهر القيمة أيضًا في القراءة المجمّعة `integration_health_json` دون تغيير آخر. القراءات الحية المخوّلة فقط تحمل المفتاح (فارغ = لا تسليم سابق)؛ نتيجة مهمة integration_health الموقّعة تحذفه، فتبقى اللقطة المخزّنة integration_links.health وشاشتا Links على شكلهما الحالي.
-- لا تغيير في بوابة القراءة أو في سجل التدقيق لكل قراءة أو في أي حقل قائم.
+### Added
+- `integration_link_health_json` now returns `outbound_lag_seconds`: the number of seconds since the link's last confirmed outbound delivery (the latest `sent_at` from integration_deliveries), empty when there is no previous delivery. This is not a comprehensive sync lag: the inbound direction is not currently included, and ERP-FM-38 remains partial. The value also appears in the aggregate `integration_health_json` read with no other change. Only authorized live reads carry the key (empty = no previous delivery); the signed integration_health job result omits it, so the stored integration_links.health snapshot and the two Links screens keep their current shape.
+- No change to the read gate, the audit log for each read, or any existing field.
 
 ### Rollout
 - Applies to the integration health reads. The OpenAPI contract includes the optional `outbound_lag_seconds` field for both health operations. Unknown well-formed link IDs still return HTTP 200 with an empty body and no Content-Type. No grant, permission, settings, or CI workflow change.

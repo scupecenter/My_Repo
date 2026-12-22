@@ -2,7 +2,7 @@
 
 ## Where it lives
 Settings has one clearly labeled first tab for everything about setting up a client at
-installation: **Client Setup / إعداد العميل** (tab key `client-setup`, not hidden behind
+installation: **Client Setup** (tab key `client-setup`, not hidden behind
 advanced mode). This change adds two admin-only sections to that tab:
 `migration-import` and `checklist`. Client branding and the trial period belong to the
 same tab as their own sections, so an admin finds every client-installation topic in

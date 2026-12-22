@@ -8,6 +8,40 @@ import { HYBRID, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
+  // Steering committee (migration 12340): the unified screen and its decision doors pass through to the real server.
+  ['get', '/steering-committee'],
+  ['put', '/steering-committee'],
+  ['put', '/steering-committee/settings'],
+  ['post', '/steering-committee/activation-wipe'],
+  ['post', '/steering-committee/activation-test'],
+  ['post', '/steering-committee/committee-clear'],
+  ['post', '/steering-committee/submissions'],
+  ['post', '/steering-committee/submissions/:id/review'],
+  ['post', '/steering-committee/submissions/:id/vote'],
+  ['post', '/steering-committee/submissions/:id/decide'],
+  ['post', '/steering-committee/submissions/:id/evidence'],
+  ['get', '/steering-committee/submissions/:id/verify'],
+  ['get', '/steering-committee/submissions/:id/export'],
+  ['post', '/steering-committee/actions/:id/close'],
+  ['post', '/steering-committee/submissions/:id/acknowledge'],
+  ['post', '/steering-committee/submissions/:id/escalate'],
+  ['post', '/steering-committee/submissions/:id/respond'],
+  ['post', '/steering-committee/submissions/:id/meeting'],
+  ['post', '/steering-committee/submissions/:id/connect-meeting'],
+  ['post', '/steering-committee/submissions/:id/connect-meeting/minutes-capture'],
+  ['post', '/steering-committee/submissions/:id/effects/retry'],
+  ['post', '/steering-committee/tick'],
+  // Committee policy link report + multi-project layer (migration 10602, #3980 over #4050).
+  ['get', '/reports/committee-policy'],
+  ['patch', '/reports/committee-policy/:key'],
+  ['get', '/projects/:projectId/register-links'],
+  ['post', '/projects/:projectId/register-links'],
+  ['delete', '/projects/:projectId/register-links/:linkId'],
+  ['get', '/registers/:key/records/:id/projects'],
+  ['get', '/settings/committee-policy-links'],
+  ['put', '/settings/committee-policy-links'],
+  ['get', '/settings/project-register-links'],
+  ['put', '/settings/project-register-links'],
   ['get', '/settings/engines-hub/surface'], // ENG-27 engines hub (12085)
   ['get', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
   ['put', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
@@ -114,8 +148,6 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/meetings/:id/decisions'],
   ['post', '/meetings/:id/respond'],
   ['post', '/meetings/decisions/:id/task'],
-  ['post', '/messages/:id/forward'],
-  ['post', '/messages/:id/read'],
   ['post', '/messages/attachments'],
   ['post', '/messages/channels'],
   ['post', '/messages/threads/:id/archive'],
@@ -303,6 +335,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/recycle-bin/retention'],
   ['post', '/recycle-bin/:id/restore'],
   ['get', '/registers'],
+  ['get', '/registers/perspectives'], // PMO register unification: one register, two perspectives (procurement/warehouse/contracts/companies/contractors/tenders/tools)
   ['get', '/registers/:key/duplicate-check'],
   ['get', '/registers/:key/records'],
   ['post', '/registers/:key/records'],
@@ -541,6 +574,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/alert-rules/:id/log'],
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
+  ['get', '/settings/alert-rules/:id/deviation-scope'],
+  ['put', '/settings/alert-rules/:id/deviation-scope'],
+  ['post', '/settings/alert-rules/:id/test-alert'],
+  ['delete', '/settings/alert-rules/:id'],
   // Contract 0.15.488 (0629): link triggers propose, never write.
   ['get', '/settings/link-triggers'],
   // Contract 0.15.4297 (I-1 stage 1, migration 4297): automation rules — trigger + conditions + actions.
@@ -552,6 +589,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/automation-flows/governance-settings'],
   ['get', '/settings/automation-flows/governance-preview'],
   ['put', '/settings/automation-flows/orchestration-settings'],
+  ['get', '/settings/automation-flows/event-bus'],
+  ['post', '/settings/automation-flows/event-bus/:id/replay'],
   ['post', '/settings/link-triggers'],
   ['put', '/settings/link-triggers/:id'],
   ['post', '/settings/link-triggers/:id/preview'],
@@ -740,6 +779,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/admin/attendance/config'],
   ['put', '/admin/attendance/config'],
   ['get', '/admin/attendance/daily'],
+  ['get', '/admin/attendance/register'],
+  ['post', '/admin/attendance/linkage'],
   ['get', '/admin/attendance/holidays'],
   ['get', '/admin/attendance/exceptions'],
   ['get', '/admin/attendance/approvals'],
@@ -966,6 +1007,16 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/exports'],
   ['get', '/exports'],
   ['get', '/exports/kinds'],
+  ['get', '/exports/drill/:kind/:id'],
+  ['get', '/exports/layouts/by-key/:report_key'],
+  ['put', '/exports/layouts/by-key/:report_key'],
+  ['delete', '/exports/layouts/by-key/:report_key'],
+  ['get', '/exports/external-sources'],
+  ['get', '/exports/external-sources/visible'],
+  ['put', '/exports/external-sources'],
+  ['post', '/exports/external-sources/:id/test'],
+  ['get', '/exports/external-sources/:id/read'],
+  ['delete', '/exports/external-sources/:id'],
   ['get', '/exports/:id/download'],
   ['get', '/engines/import/profiles'],
   ['post', '/engines/import/paste-preview'],
@@ -1880,6 +1931,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/outbound/channels/custom'],
   ['post', '/settings/integrations/outbound/destinations/:id/test'],
   ['post', '/settings/integrations/outbound/deliveries/:id/requeue'],
+  ['get', '/integration/circuits'],
+  ['post', '/integration/circuits/:key/reset'],
   ['get', '/settings/integrations/inbound'],
   ['put', '/settings/integrations/inbound/sources/:id'],
   ['post', '/settings/integrations/inbound/sources'],
@@ -1911,6 +1964,13 @@ export const REAL_API_AUTH_USERS = [
   // Team chat (migration 9619).
   ['post', '/settings/integrations/external/teams/notify'],
   ['get', '/settings/integrations/external/teams/messages'],
+  ['post', '/settings/integrations/external/teams/test-connection'],
+  ['post', '/settings/integrations/external/teams/dispatch'],
+  ['get', '/settings/integrations/external/teams/meetings/:id'],
+  ['post', '/settings/integrations/external/teams/meetings/:id/create'],
+  ['post', '/settings/integrations/external/teams/meetings/:id/update'],
+  ['post', '/settings/integrations/external/teams/meetings/:id/cancel'],
+  ['post', '/settings/integrations/external/teams/meetings/:id/sync'],
   ['post', '/settings/integrations/external/google-meet/test-connection'],
   ['post', '/settings/integrations/external/google-meet/meetings/:id/create'],
   ['post', '/settings/integrations/external/google-meet/meetings/:id/update'],
@@ -1981,6 +2041,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/curve-source'],
   ['get', '/dashboard/progress-curve'],
   ['get', '/dashboard/site-health'],
+  ['get', '/dashboard/site-health/:site_id'],
+  ['get', '/settings/dashboard/site-health-weights'],
+  ['put', '/settings/dashboard/site-health-weights'],
   ['get', '/settings/dashboard/forecast-method'],
   ['put', '/settings/dashboard/forecast-method'],
   ['get', '/settings/dashboard/health-bands'],
@@ -2114,6 +2177,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/tasks/:id/overrides'],
   ['post', '/overrides/:override_id/revert'],
   ['get', '/me/tasks'],
+  ['get', '/me/pending-decisions'],
   ['get', '/me/menu-counts'],
   ['get', '/me/day'],
   ['get', '/me/tasks.ics'],
@@ -2199,6 +2263,8 @@ export const REAL_API_AUTH_USERS = [
   // PMO-10 (migration 9630; apps/api: pmo-exports): the site PDF package and the bulk export, and their settings.
   ['get', '/settings/pmo-exports'],
   ['put', '/settings/pmo-exports'],
+  ['post', '/settings/pmo-exports/pdf-test'],
+  ['delete', '/settings/pmo-exports/pdf-engine'],
   ['post', '/pmo/exports/site-package'],
   ['post', '/pmo/exports/bulk'],
   ['get', '/pmo/exports'],
@@ -2403,8 +2469,6 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/import'],
   ['get', '/companies/:id/onboarding'],
   ['put', '/companies/:id/onboarding/:item'],
-  // The BI feed and OData patterns with the other parameter name (the routes themselves are listed with masked-fields above).
-  ['get', '/bi/datasets/:x'],
   // Contract 0.15.3150 (migration 9113; apps/api: client-errors, settings-coverage): the client error receiver and the settings coverage doors.
   ['post', '/client-errors'],
   ['get', '/settings/coverage'],
@@ -2418,12 +2482,6 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/api-perf'],
   ['post', '/settings/api-perf/alerts/:x/ack'],
   ['post', '/settings/coverage/backend-doors'],
-  ['get', '/client-errors/settings/client-errors'],
-  ['get', '/client-errors/settings/client-errors/alerts'],
-  ['get', '/client-errors/settings/health-checks'],
-  ['post', '/client-errors/settings/client-errors/alerts/:id/ack'],
-  ['put', '/client-errors/settings/client-errors'],
-  ['put', '/client-errors/settings/health-checks'],
   ['get', '/pmo/settings/perf57/records'],
   ['get', '/pmo/settings/perf57/settings'],
   ['get', '/pmo/settings/perf57/settings/export'],
@@ -2483,8 +2541,6 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/integration/links/:id/reconcile'],
   ['get', '/integration/feeds/delta'],
   ['get', '/integration/feeds/tombstones'],
-  ['get', '/bi/odata/:x'],
-  ['get', '/bi/odata/:x/$count'],
   ['get', '/settings/due-date-escalation'],
   ['put', '/settings/due-date-escalation'],
   // PMO-12 (migration 9636): the contract lifecycle, its amendments, renewal and expiry.
@@ -2747,8 +2803,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/plc/automation/event/preview'],
   ['post', '/pmo/plc/automation/plan'],
   ['post', '/pmo/plc/automation/trigger/plan'],
+  ['post', '/pmo/plc/project-copy/approve'],
   ['post', '/pmo/plc/project-copy/preview'],
   ['post', '/pmo/plc/relations/plan'],
+  ['post', '/pmo/plc/site-hub/automation/plan'],
+  ['post', '/pmo/plc/site-hub/automation/source-event'],
   ['post', '/pmo/plc/template/preview'],
   ['post', '/pmo/plc/trace/plan'],
   ['post', '/pmo/plc32/records'],
@@ -2803,7 +2862,15 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/client-setup/commercial-checklist/reset'],
   ['get', '/settings/imports/excel-security'],
   ['put', '/settings/imports/excel-security'],
-  // Migrations 10285-10286 + 12413 (C1-8): PMO dashboard templates, defaults, cross-filter, prefs and hub tabs.
+  // Migrations 12526-12527: unified PMO requests and the Daily Plan PMO cycle.
+  ['get', '/pmo-requests'],
+  ['get', '/pmo-requests/:id/letter'],
+  ['get', '/pmo-requests/dashboard'],
+  ['get', '/settings/pmo-cycle'],
+  ['post', '/daily-plans/:date/regions/:region_id/generate-requests'],
+  ['post', '/daily-plans/:date/regions/:region_id/sites/:site_id/needs'],
+  ['post', '/pmo-requests/:id/transition'],
+  ['put', '/settings/pmo-cycle'],  // Migrations 10285-10286 + 12413 (C1-8): PMO dashboard templates, defaults, cross-filter, prefs and hub tabs.
   ['get', '/pmo/dashboards/hubs'],
   ['get', '/pmo/dashboards/hubs/settings'],
   ['put', '/pmo/dashboards/hubs/settings'],
@@ -2819,8 +2886,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/pmo/dashboards/cross-filter'],
   ['get', '/pmo/dashboards/prefs'],
   ['put', '/pmo/dashboards/prefs'],
-  ['get', '/pmo/dashboards/:key'],
-] as const;
+  ['get', '/pmo/dashboards/:key'],] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
 const NOT_AN_ID = new Set(['deleted', 'picker']); // picker has its own line above
@@ -2860,4 +2926,5 @@ export function notAvailableHandlers(on = HYBRID, routes: typeof NOT_AVAILABLE =
     ),
   );
 }
+
 

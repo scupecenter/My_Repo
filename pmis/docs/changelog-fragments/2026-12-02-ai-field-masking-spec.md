@@ -1,3 +1,3 @@
-## 2026-12-02 (مواصفة): حجب الحقول عن الذكاء الاصطناعي والموجز
-**مواصفة (لا كود)**
-- قائمة حجب معلنة لكل حقل: المدير يعلّم الحقول التي لا تخرج في أسئلة الذكاء الاصطناعي ولا في موجز BI (هواتف، بيانات بنكية، أرقام شخصية) حتى لو كان الصف نفسه مسموحًا؛ الحقل المحجوب يُحذف كليًا، وصلاحيات الأشخاص في التطبيق لا تتغير. الأسئلة المفتوحة في الوثيقة قبل أي بناء.
+## 2026-12-02 (Specification): Masking fields from AI and the digest
+**Specification (no code)**
+- A declared masking list for each field: the admin marks the fields that do not go out in AI questions or in the BI digest (phones, bank data, personal numbers) even if the row itself is allowed; a masked field is removed entirely, and people's permissions in the application do not change. The open questions are in the document before any building.

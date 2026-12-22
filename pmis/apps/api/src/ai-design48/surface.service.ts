@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { ProblemException, type ErrorCode } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { Ai48Store, rejectForgedScope, type PersistedStoreConfig } from './persisted';
+import { Ai48Store, backgroundJobsAllowed, claimBackgroundTick, rejectForgedScope, releaseBackgroundTick, type PersistedStoreConfig } from './persisted';
 import type { Ai48Ctx, Ai48Op } from './persisted';
 
 /**
@@ -75,12 +75,20 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
   }
   onModuleInit(): void {
     if (process.env[this.cfg.tickDisabledEnv ?? 'AI48_TICK_DISABLED'] === '1' || process.env.NODE_ENV === 'test') return;
+    // P02: one owner per distinct tick, under the same process gates as every other background loop.
+    if (!backgroundJobsAllowed()) return;
+    if (!claimBackgroundTick(`${this.store.tickKey()}:${this.cfg.tickDisabledEnv ?? 'AI48_TICK_DISABLED'}`)) return;
     this.timer = setInterval(() => {
       void this.store.backgroundTick().catch((error: unknown) => { this.cfg.onTickError?.(error); });
     }, 5 * 60_000);
     this.timer.unref?.();
   }
-  onModuleDestroy(): void { if (this.timer) clearInterval(this.timer); }
+  onModuleDestroy(): void {
+    if (this.timer) {
+      clearInterval(this.timer);
+      releaseBackgroundTick(`${this.store.tickKey()}:${this.cfg.tickDisabledEnv ?? 'AI48_TICK_DISABLED'}`);
+    }
+  }
 
   protected async ctx(auth: AuthContext): Promise<Ai48Ctx> {
     const ctx = await this.store.context(auth, [...this.cfg.items]);

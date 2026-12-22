@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
+import { ExternalCall } from '../common/decorators';
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -94,6 +95,7 @@ export class AiWriteController {
     return { items: await this.svc.list(all === "1" || all === "true", pending === "1" || pending === "true") };
   }
 
+  @ExternalCall()
   @Post("ai/write/propose")
   @HttpCode(201)
   propose(@Auth() auth: AuthContext, @Body() body: unknown) {

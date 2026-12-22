@@ -1,14 +1,18 @@
 import { hideAlerts } from './optimistic';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
-import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogLegalHold, LogLegalHoldInput, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine, PmoAllocationSimulationList, PmoAllocationConflicts, PmoAllocationList, PmoAllocationSettings, PmoWorkforceState, PmoReprioritizationState,
+import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogLegalHold, LogLegalHoldInput, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine, PmoAllocationSimulationList, PmoAllocationConflicts, PmoAllocationList, PmoAllocationSettings, PmoWorkforceState, PmoReprioritizationState,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
   EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
+import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock } from './types';
+
+// The public signed-out reads live in ./publicSettings (entry-chunk weight, SKILLS-FIX-20261218-18); re-exported so signed-in imports are unchanged.
+export { useLoginPagePublic, useUiProductName, type UiProductName } from './publicSettings';
+import type { UiProductName } from './publicSettings';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -141,10 +145,8 @@ export const useSetPmoReprioritizationSettings = () => {
 export const usePmoAllocSimulations = () => useQuery({ queryKey: ['pmo-alloc-simulations'], queryFn: () => api.get<PmoAllocationSimulationList>('/pmo/allocation-simulations') });
 /** 0.15.97 (migration 0197): Settings, Screens, Login page. The public read answers only what the signed-out pages render. */
 export const useLoginPage = () => useQuery({ queryKey: ['login-page'], queryFn: () => api.get<LoginPage>('/settings/login-page') });
-export const useLoginPagePublic = () => useQuery({ queryKey: ['login-page-public'], queryFn: () => api.get<LoginPagePublic>('/settings/login-page/public'), staleTime: 30_000, retry: 1 });
 /** 0.15.1631 (migration 0904, N-108 block part): the sign-in block. System Admin only; the public read is what the sign-in page shows. */
 export const useSigninBlock = () => useQuery({ queryKey: ['signin-block'], queryFn: () => api.get<SigninBlock>('/settings/signin-block'), staleTime: 60_000 });
-export const useSigninBlockPublic = () => useQuery({ queryKey: ['signin-block-public'], queryFn: () => api.get<SigninBlockPublic>('/settings/signin-block/public'), staleTime: 30_000, retry: 1 });
 export const useSetSigninBlock = () => {
   const qc = useQueryClient();
   return useMutation<SigninBlock, ApiError, { version: number; enabled: boolean; text_en: string; text_ar: string; reason: string }>({
@@ -295,8 +297,6 @@ export const useSetUiLogoDisplay = () => {
   });
 };
 /** 0.15.920 (migration 0920): the product name (setting ui.product_name) of the browser tab title and the app manifest. Public read; a System Admin changes it. */
-export interface UiProductName { name: string; is_default: boolean; version: number }
-export const useUiProductName = () => useQuery({ queryKey: ['ui-product-name'], queryFn: () => api.get<UiProductName>('/ui/public/product-name'), staleTime: 30_000, retry: 1 });
 export const useSetUiProductName = () => {
   const qc = useQueryClient();
   return useMutation<UiProductName, ApiError, { version: number; name: string; reason: string }>({
@@ -304,8 +304,6 @@ export const useSetUiProductName = () => {
     onSettled: () => refresh(qc, 'ui-product-name'),
   });
 };
-/** The public read (no session): which public pages show the logo. Both null until an admin switches one on. */
-export const useUiPublicIdentity = () => useQuery({ queryKey: ['ui-public-identity'], queryFn: () => api.get<UiPublicIdentity>('/ui/public/identity'), staleTime: 30_000, retry: 1 });
 /** 0.15.312 (migration 0402): the operational limits (setting ops.limits). Read by everyone, changed by a System Admin only, with a reason and a step-up. */
 export const useOpsLimits = () => useQuery({ queryKey: ['ops-limits'], queryFn: () => api.get<OpsLimits>('/settings/ops-limits') });
 export const useSetOpsLimits = () => {
@@ -853,6 +851,11 @@ export interface AlertRuleDryRun { rule_id: string; would_fire: number; notifica
 export interface AlertRuleLog { runs: { run_at: string; fired: number }[]; fires: { fired_at: string; period_key: string; target: string }[] }
 export const getAlertRuleDryRun = (id: string) => api.get<AlertRuleDryRun>(`/settings/alert-rules/${id}/dry-run`);
 export const getAlertRuleLog = (id: string) => api.get<AlertRuleLog>(`/settings/alert-rules/${id}/log`);
+export interface DeviationAlertScope { id: string; code: string; kind: string; enabled: boolean; project_id: string | null; exception_report_key: string; notification_type: string; link: string | null; last_test_status: string | null; last_test_at: string | null; last_test_detail: string | null; version: number }
+export const getDeviationScope = (id: string) => api.get<DeviationAlertScope>(`/settings/alert-rules/${id}/deviation-scope`);
+export const useSaveDeviationScope = () => { const qc = useQueryClient(); return useMutation<DeviationAlertScope, ApiError, { id: string; project_id: string | null; exception_report_key: string; notification_type: string; reason: string }>({ mutationFn: ({ id, ...body }) => api.put(`/settings/alert-rules/${id}/deviation-scope`, { body }), onSettled: () => refresh(qc, 'alertRules') }); };
+export const useTestDeviationAlert = () => { const qc = useQueryClient(); return useMutation<DeviationAlertScope & { test_status: string; channels: string[] }, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, ...body }) => api.post(`/settings/alert-rules/${id}/test-alert`, { body }), onSettled: () => refresh(qc, 'alertRules') }); };
+export const useDeleteAlertRule = () => { const qc = useQueryClient(); return useMutation<{ id: string; deleted: boolean }, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.del(`/settings/alert-rules/${id}`, { body: { reason } }), onSettled: () => refresh(qc, 'alertRules') }); };
 export const useCreateAlertRule = () => {
   const qc = useQueryClient();
   return useMutation<AlertRuleSaved, ApiError, AlertRuleInput & { reason: string }>({
@@ -876,6 +879,14 @@ export type AutomationFlowLog = import('./schema').components['schemas']['Automa
 export const useAutomationFlows = () => useQuery({ queryKey: ['automationFlows'], queryFn: () => api.get<AutomationFlowsData>('/settings/automation-flows') });
 export const getAutomationFlowPreview = (id: string) => api.get<AutomationFlowPreview>(`/settings/automation-flows/${id}/preview`);
 export const getAutomationFlowLog = (id: string) => api.get<AutomationFlowLog>(`/settings/automation-flows/${id}/log`);
+export type AutomationEventReplay = import('./schema').components['schemas']['AutomationEventReplay'];
+export const useReplayAutomationEvent = () => {
+  const qc = useQueryClient();
+  return useMutation<AutomationEventReplay, ApiError, { seq: number; reason: string }>({
+    mutationFn: ({ seq, reason }) => api.post(`/settings/automation-flows/event-bus/${seq}/replay`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'automationFlows'),
+  });
+};
 export const useCreateAutomationFlow = () => {
   const qc = useQueryClient();
   return useMutation<AutomationFlowSaved, ApiError, AutomationFlowInput & { reason: string }>({
@@ -982,6 +993,31 @@ export const useSaveExternalIntegration = () => {
   return useMutation<ExtIntegrationSetting, ApiError, { kind: string; enabled: boolean; config: Record<string, unknown>; secret?: string; clear_secret?: boolean; reason: string }>({
     mutationFn: ({ kind, ...body }) => api.put(`/settings/integrations/external/${kind}`, { body }),
     onSettled: () => refresh(qc, 'external-integrations'),
+  });
+};
+
+/** Teams Graph (99986): connection test, dispatch, meeting link create/update/cancel/sync. */
+type TeamsMeetingLink = { exists?: boolean; id?: string; meeting_id: string; status?: string; join_url?: string | null; recording_url?: string | null; transcript_url?: string | null; transcript_text?: string | null; attendance?: { email: string | null; role: string | null; total_seconds: number | null }[]; error?: string | null; synced_at?: string | null };
+type TeamsConnectionTest = { ok: boolean; checks: { name: string; ok: boolean; detail: string }[]; missing: string[] };
+export const useTeamsTestConnection = () => useMutation<TeamsConnectionTest, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/teams/test-connection', { body }),
+});
+export const useTeamsDispatch = () => {
+  const qc = useQueryClient();
+  return useMutation<{ messages_sent: number; messages_failed: number; meetings_created: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/teams/dispatch', { body }),
+    onSettled: () => refresh(qc, 'teams-messages'),
+  });
+};
+export const useTeamsMeetingLink = (meetingId: string, enabled = true) => useQuery({
+  queryKey: ['teams-meeting-link', meetingId], enabled, retry: false,
+  queryFn: () => api.get<TeamsMeetingLink>(`/settings/integrations/external/teams/meetings/${meetingId}`),
+});
+export const useTeamsMeetingAction = (meetingId: string) => {
+  const qc = useQueryClient();
+  return useMutation<TeamsMeetingLink, ApiError, { action: 'create' | 'update' | 'cancel' | 'sync'; reason: string }>({
+    mutationFn: ({ action, reason }) => api.post(`/settings/integrations/external/teams/meetings/${meetingId}/${action}`, { body: { reason } }),
+    onSettled: () => { void refresh(qc, 'teams-meeting-link'); void refresh(qc, 'meeting'); void refresh(qc, 'meetings'); },
   });
 };
 

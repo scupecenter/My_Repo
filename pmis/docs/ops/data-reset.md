@@ -38,7 +38,7 @@ register, the documents, the imports, the Daily Plan and the KPI snapshots with 
 | `notifications` | Notifications, inbox and follows | none | notifications, watches. (`mail_outbox` is a log: KEEP.) |
 | `daily_plan` | Daily Plan | sites | daily_plans, daily_plan_rows. |
 | `kpi` | Project Status and KPI snapshots | sites | progress_snapshots, dash_snapshot_runs, ps_manual_values, ps_manual_plans. |
-| `procurement` | Procurement (PR / PO / WO, assignments) | sites | its register records (procurement, procurement_hlc) with their steps, holders, locks and scope checks, procurement_records, assignment_readiness, HLC links to its orders, its documents, comments and drafts. |
+| `procurement` | Procurement (PR / PO / WO, assignments) | sites | its register records (procurement, procurement_hlc) with their steps, holders, locks and scope checks, procurement_records, assignment_readiness, Optical Fiber links to its orders, its documents, comments and drafts. |
 | `gecol`, `hlc`, `permits`, `warehouse`, `quality`, `issues`, `risks`, `change_control`, `readiness`, `as_built`, `meetings`, `rf_design`, `acquisition`, `dismantle`, `deliverables` | One register each | sites | the register records of that register (permits: all four Permits & HSE registers; quality: Quality and Quality TE) with their steps, holders, locks, documents, comments and drafts, and its typed tables: gecol_records; hlc_records, hlc_legacy_migrations, hlc_pr_links; permit_records; wh_movements, wh_movement_lines, wh_movement_lots, warehouse_serials, warehouse_site_qty; quality_inspections, snags, snag_photos, snag_level_voters; issues; risks; change_requests, site_scope_exceptions; readiness_handover; as_built_records; meetings, meeting_actions; rf_design_records; acquisition_candidates. |
 | `car_dispatcher` | Car Dispatcher bookings (the vehicles stay) | sites, procurement | booking records, vehicle_reservations. |
 | `financial_advances` | Financial Advances | sites, procurement | advance, expense and settlement records. |
@@ -313,6 +313,8 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
 | release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
 | teams_messages | KEEP | Team chat messages (migration 9619): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
+| teams_meeting_links | KEEP | Teams Graph link per Connect meeting (migration 99986): status, Graph event/meeting ids, join link, recording/transcript/attendance, error. Organisation record, never deleted by a reset. |
+| teams_connection_tests | KEEP | Recorded Teams connection tests (migration 99986): ok flag and per-check detail. Evidence, never deleted by a reset. |
 | guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |
 | user_totp | KEEP | Two-factor secrets and the enforced flag. |
@@ -356,6 +358,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | user_role_assignment_regions | KEEP unless `roles` | Deleted. |
 | user_role_assignment_modules | KEEP unless `roles` | Deleted. |
 | user_role_assignment_profiles | KEEP unless `roles` | Deleted (the profiles themselves stay). |
+| user_role_assignment_projects | KEEP unless `roles` | Deleted (the assignment project scope, 12312). |
 | delegations | KEEP unless `roles` | Deleted. |
 | delegation_grants | KEEP unless `roles` | Deleted. |
 | delegation_regions | KEEP unless `roles` | Deleted. |
@@ -621,6 +624,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_responses | KEEP | Answers (append-only). |
 | email_in_drafts | KEEP | Inbound mail staged for review (0901). Discarding one is a review decision, not a reset. |
 | saved_views | KEEP | Saved views (user preferences). |
+| report_layouts | KEEP | Per-user report layouts (10101, user preferences). |
+| report_external_sources | KEEP | Report Center external data sources (10102): organisation configuration and sealed secret, kept like ext_integration_settings. |
 | portfolios | KEEP | FT-02 (migration 4253): named groupings of sites for leadership roll-up; owned by users, who are deactivated, never deleted. |
 | portfolio_sites | KEEP | FT-02 (migration 4253): the sites of a portfolio with their priority and owner; a row still goes with its site by the cascade. |
 | portfolio_status_updates | KEEP | FT-02 (migration 4253): weekly status updates posted on a portfolio (audit evidence). |
@@ -672,7 +677,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Kept rows | Reason |
 |---|---|---|
-| register_records | kept records (Contractors register; Car Dispatcher `vehicle`) | Companies, teams, contracts and vehicles are master data; every other record (procurement, GECOL, HLC, permits, warehouse, quality, issues, risks, change control, readiness, as-built, meetings, deliverables, dismantle, bookings, financial advances, RF and acquisition) is project data. |
+| register_records | kept records (Contractors register; Car Dispatcher `vehicle`) | Companies, teams, contracts and vehicles are master data; every other record (procurement, Grid Power, Optical Fiber, permits, warehouse, quality, issues, risks, change control, readiness, as-built, meetings, deliverables, dismantle, bookings, financial advances, RF and acquisition) is project data. |
 | register_steps | of kept records | Approval history of the kept records. |
 | register_level_actors | of kept records | Same. |
 | register_level_voters | of kept records | Same. |
@@ -837,10 +842,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | rf_design_records | RF & Design register. |
 | acquisition_candidates | Acquisition register. |
 | procurement_records | Procurement register (assignments included). |
-| gecol_records | GECOL register. |
+| gecol_records | Grid Power register. |
 | hlc_records | fiber register. |
-| hlc_pr_links | HLC PR links. |
-| hlc_legacy_migrations | HLC legacy moves. |
+| hlc_pr_links | Optical Fiber PR links. |
+| hlc_legacy_migrations | Optical Fiber legacy moves. |
 | permit_records | Permits & HSE register. |
 | quality_inspections | Quality register. |
 | issues | Issue Log. |
@@ -914,6 +919,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_budget_cost_class | The CapEx/OpEx class of a budget line (migration 9613), deleted with the sites part. |
 | pmo_ledger_entries | Ledger entries of PMO finance (migration 9613), deleted with the sites part. |
 | pmo_ledger_matches | The match of a ledger entry to an invoice (migration 9613), deleted with the sites part; it follows its entry (ON DELETE CASCADE). |
+| pmo_requests | Unified requests to the PMO (migration 12526), deleted with the sites part. |
+| pmo_request_events | The state history of a unified PMO request (migration 12526), deleted with the sites part. |
+| daily_plan_row_needs | What a Daily Plan row needs from the PMO cycle (migration 12527), deleted with the sites part. |
+| pmo_assignment_drafts | Assignment letter drafts of the PMO cycle (migration 12527), deleted with the sites part. |
+| pmo_request_escalations | The escalation link of a PMO assignment request to its one Issue (migration 12527), deleted with the sites part. |
 
 Outside the `public` schema nothing is touched (`sham_admin.migrations`, the installer's record of applied migrations, stays).
 

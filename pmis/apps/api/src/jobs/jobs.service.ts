@@ -8,7 +8,7 @@ import { JobRunsService } from './job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { AutomationFlowsService } from './automation-flows.service';
 import { jobHour, onJobHoursChange } from '../common/job-hours';
-import { jobEnabled } from './job-gate';
+import { gated, jobEnabled } from './job-gate';
 import { AiService } from '../ai/ai.service';
 import { redactText } from '../ai/ai.client';
 
@@ -269,6 +269,19 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // OFF, so this costs one gate read until an admin activates it.
     const sales = await this.salesReadinessTick();
     if (sales > 0) result.salesReadiness = sales;
+    // 12340: steering committee automation (voting/ack deadlines, reminders,
+    // undecided re-present/escalation, safe effect retry) on the hourly step,
+    // independent of the notification_policy switch; its own registry row
+    // (steering_committee, seeded ON) is the admin switch. Never approves.
+    const steering = await this.steeringCommitteeTick();
+    if (steering > 0) result.steeringCommittee = steering;
+    // 4298 (architecture item 17): the automation event bus drain on the
+    // hourly step, independent of the notification_policy switch; its own
+    // registry row (automation_event_bus) is seeded OFF, so this costs one
+    // gate read until an admin activates the tick and the orchestration
+    // switches. Ordered, deduped, dead-letter visible (4297 + 4298).
+    const bus = await this.automationEventBusTick();
+    if (bus > 0) result.automationEventBus = bus;
     return result;
   }
 
@@ -345,6 +358,56 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('sales readiness tick failed');
       await this.syslog.write('error', 'sales readiness tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 12340: one pass of the steering committee automation tick. The SQL door
+   *  reads every deadline from the frozen settings snapshot, dedupes notices,
+   *  re-presents or escalates undecided rounds and retries failed effects
+   *  safely; silence never becomes an approval. Never throws. */
+  private async steeringCommitteeTick(): Promise<number> {
+    let n: number | null = 0;
+    // Architecture item 18: one pass per code across replicated workers —
+    // the single-operation advisory lock wraps the whole pass; the loser
+    // skips this tick. The registry check stays the signed-context one.
+    const ran = await gated(this.db, 'steering_committee', async () => {
+      n = await this.runs.run('steering_committee', async (tx) => {
+      const r = await tx.$queryRaw<{ t: Record<string, unknown> }[]>`SELECT steering_automation_run() AS t`;
+      const t = r[0]?.t ?? {};
+      const follow = (t.follow_up ?? {}) as Record<string, number>;
+        return Number(t.auto_triaged ?? 0) + Number(t.auto_returned ?? 0)
+          + Object.values(follow).reduce((x, y) => x + Number(y), 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) {
+      this.log.warn('steering committee tick failed');
+      await this.syslog.write('error', 'steering committee tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 4298 (architecture item 17): one hourly drain of the automation event
+   *  bus — seq order, head-of-line per subject, canonical dedupe, retry and
+   *  dead-letter from the admin orchestration settings (4297). Seeded OFF
+   *  (automation_event_bus registry row + orchestration switches); the
+   *  single-operation lock (item 18) keeps replicated workers to one pass.
+   *  Never throws; a failure is logged and leaves the other steps alone. */
+  private async automationEventBusTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'automation_event_bus', async () => {
+      n = await this.runs.run('automation_event_bus', async (tx) => {
+        const r = await tx.$queryRaw<{ j: { done?: number; dead?: number } }[]>`SELECT automation_outbox_drain() AS j`;
+        return Number(r[0]?.j?.done ?? 0) + Number(r[0]?.j?.dead ?? 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) {
+      this.log.warn('automation event bus tick failed');
+      await this.syslog.write('error', 'automation event bus tick failed', {});
       return 0;
     }
     return n;
@@ -545,8 +608,11 @@ Open the app or reply to this email to answer.
    * fires them one by one (the database claims each fire row, so a second run adds nothing), then one PM draft per pm action of a rule that fired.
    * A failure is logged and leaves the other steps alone. */
   private async automationFlows(): Promise<number> {
-    if (!(await this.jobEnabled('automation_flows'))) return 0;
-    const n = await this.runs.run('automation_flows', async (tx) => this.automation.runDaily(tx));
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'automation_flows', async () => {
+      n = await this.runs.run('automation_flows', async (tx) => this.automation.runDaily(tx));
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
     if (n === null) {
       this.log.warn('automation rules failed');
       await this.syslog.write('error', 'automation rules failed', {});

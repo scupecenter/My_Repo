@@ -1,31 +1,32 @@
-# Connect Mobile iOS build.
+# Connect Mobile iOS build (unsigned).
 # Builds the Capacitor iOS app from pmis/apps/web on a macOS runner and
-# uploads the IPA artifact, listed for the in-system App Marketplace card
-# (mobile:connect-mobile-ios), distributed only as a downloadable file
-# from the system's own App Marketplace.
-# Signing is activation-only: the admin enters the distribution certificate
-# and provisioning profile once in Settings > Connect > Mobile (sealed on
-# the server) and the dispatched build exchanges its one-time token for the
-# sealed inventory. The sealed inventory is the only source: no CI secret or
-# variable is read as a fallback, so clearing or switching off signing in the
-# settings screen removes it from every later build. With the certificate and
-# profile present the build is signed; without them it is the unsigned test
-# build file, which proves the iOS build only and does not install on a stock
-# iPhone. A dispatched build registers its file automatically in the system's
-# own App Marketplace.
+# uploads the unsigned .app packaged as an unsigned IPA artifact, listed
+# for the in-system App Marketplace card (mobile:connect-mobile-ios).
+# The iOS file is the unsigned build file, distributed only as a
+# downloadable file from the system's own App Marketplace. The unsigned
+# IPA proves the iOS build only and does not install on a stock iPhone.
 name: Connect Mobile iOS
 
 on:
   workflow_dispatch:
     inputs:
+      # checkov:skip=CKV_GHA_7: server_url is an intentional, documented build input: it only selects the production server origin baked into the mobile build, is restricted to a bare https origin (host and optional port, no path, query or whitespace) in the resolve step below, and blank falls back to the CONNECT_SERVER_URL repository variable. Removing it would remove a required build function.
       server_url:
-        description: 'Production server origin, e.g. https://pmis.example.com (blank = no production server, test build)'
+        description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
         required: false
         type: string
-      build_token:
-        description: 'One-time build token from Settings > Connect > Mobile (sealed inventory exchange)'
-        required: false
-        type: string
+  # Pull requests that touch the native shell, the Capacitor config or the
+  # Connect Mobile package prove the build before merge (no base-branch
+  # filter, so stacked carriers are covered); ordinary web changes do not
+  # queue a native build. Not a required check: see .github/BRANCH_PROTECTION.md.
+  pull_request:
+    paths:
+      - '.github/workflows/mobile-ios.yml'
+      - 'pmis/apps/web/ios/**'
+      - 'pmis/apps/web/capacitor.config.ts'
+      - 'pmis/apps/web/package.json'
+      - 'pmis/apps/web/package-lock.json'
+      - 'pmis/apps/connectmobile/**'
   push:
     branches: [main, build/siteconnect-foundation]
     paths:
@@ -34,7 +35,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write # the runner proves itself to the system with a GitHub OIDC token
 
 concurrency:
   group: mobile-ios-${{ github.ref }}
@@ -42,7 +42,7 @@ concurrency:
 
 jobs:
   ios:
-    name: Connect Mobile iOS build
+    name: Connect Mobile iOS unsigned build
     runs-on: xcode-27 # Capacitor 9 requires Xcode 27; macos-15/26 images stop at Xcode 16/26
     timeout-minutes: 60
     steps:
@@ -63,10 +63,13 @@ jobs:
       - name: Resolve production server address (admin setting, never coded)
         env:
           INPUT_SERVER_URL: ${{ inputs.server_url }}
+          VAR_SERVER_URL: ${{ vars.CONNECT_SERVER_URL }}
         run: |
-          SERVER_URL="$INPUT_SERVER_URL"
+          SERVER_URL="${INPUT_SERVER_URL:-$VAR_SERVER_URL}"
           if [ -n "$SERVER_URL" ]; then
-            case "$SERVER_URL" in https://*) ;; *) echo "server_url must be https"; exit 1;; esac
+            if ! [[ "$SERVER_URL" =~ ^https://(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9.-]+)(:[0-9]{1,5})?/?$ ]]; then
+              echo "server_url must be a bare https origin, e.g. https://pmis.example.com"; exit 1
+            fi
             echo "VITE_API_BASE_URL=${SERVER_URL%/}/api/v1" >> "$GITHUB_ENV"
             echo "production server: ${SERVER_URL%/}"
           else
@@ -88,95 +91,21 @@ jobs:
         working-directory: pmis/apps/web/ios/App
         run: pod install
 
-
-      - name: Fetch the sealed inventory (one-time build token plus this runner's OIDC identity)
-        if: ${{ inputs.build_token != '' }}
-        env:
-          BUILD_TOKEN: ${{ inputs.build_token }}
-          INPUT_SERVER_URL: ${{ inputs.server_url }}
-        run: |
-          test -n "$INPUT_SERVER_URL" || { echo "sealed inventory: server_url is required with build_token"; exit 1; }
-          # The one-time token travels as a visible dispatch input, so it is never sufficient
-          # alone: this runner also proves itself with a GitHub OIDC token for the system's
-          # audience, matched server-side against the entered repository/workflow/ref/run.
-          OIDC_TOKEN="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sham-connect-mobile-build" \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')"
-          echo "::add-mask::$OIDC_TOKEN"
-          export OIDC_TOKEN
-          python3 -c 'import json,os; json.dump({"token":os.environ["BUILD_TOKEN"],"platform":"ios","oidc_token":os.environ["OIDC_TOKEN"]}, open(os.environ["RUNNER_TEMP"]+"/exchange.json","w"))'
-          curl -fsS -X POST "$INPUT_SERVER_URL/api/v1/connect-mobile/build-inventory" \
-            -H 'content-type: application/json' \
-            --data @"$RUNNER_TEMP/exchange.json" > "$RUNNER_TEMP/inventory.json"
-          rm -f "$RUNNER_TEMP/exchange.json"
-          python3 - <<'PYEOF'
-          import json, os
-          inv = json.load(open(os.environ["RUNNER_TEMP"] + "/inventory.json"))
-          env = open(os.environ["GITHUB_ENV"], "a")
-          if not inv.get("ios_signing_enabled"):
-              inv = {}
-          env.write("CONNECT_IOS_SIGNING_STYLE=" + (inv.get("ios_signing_style") or "manual") + "\n")
-          if inv.get("version_name"):
-              env.write("CONNECT_RELEASE_VERSION=" + str(inv["version_name"]) + "\n")
-          for k, src in [("CONNECT_IOS_CERT_BASE64", "ios_certificate_base64"),
-                         ("CONNECT_IOS_CERT_PASSWORD", "ios_certificate_password"),
-                         ("CONNECT_IOS_PROFILE_BASE64", "ios_profile_base64"),
-                         ("CONNECT_IOS_TEAM_ID", "ios_team_id")]:
-              v = inv.get(src) or ""
-              if v:
-                  print(f"::add-mask::{v}")
-                  env.write(f"{k}={v}\n")
-          print("iOS signing: certificate/profile injected from the sealed inventory" if inv.get("ios_certificate_base64") else "iOS signing: no certificate in the sealed inventory, unsigned test build")
-          PYEOF
-          rm -f "$RUNNER_TEMP/inventory.json"
-
-      - name: Build iOS app (signed from the sealed inventory, unsigned test build otherwise)
+      - name: Build iOS app unsigned
         working-directory: pmis/apps/web/ios/App
         run: |
-          if [ -n "$CONNECT_IOS_CERT_BASE64" ] && [ -n "$CONNECT_IOS_PROFILE_BASE64" ]; then
-            echo "iOS release signing: admin certificate and profile present, building signed"
-            KEYCHAIN="$RUNNER_TEMP/connect-mobile-signing.keychain-db"
-            KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
-            security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-            security set-keychain-settings -lut 21600 "$KEYCHAIN"
-            security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-            printf '%s' "$CONNECT_IOS_CERT_BASE64" | base64 --decode > "$RUNNER_TEMP/connect-mobile-ios.p12"
-            security import "$RUNNER_TEMP/connect-mobile-ios.p12" -k "$KEYCHAIN" \
-              -P "$CONNECT_IOS_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
-            security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
-            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-            mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-            printf '%s' "$CONNECT_IOS_PROFILE_BASE64" | base64 --decode \
-              > "$HOME/Library/MobileDevice/Provisioning Profiles/connect-mobile.mobileprovision"
-            PROFILE_NAME="$(/usr/libexec/PlistBuddy -c 'Print :Name' /dev/stdin <<< "$(security cms -D -i "$HOME/Library/MobileDevice/Provisioning Profiles/connect-mobile.mobileprovision")")"
-            echo "provisioning profile: $PROFILE_NAME"
-            xcodebuild \
-              -workspace App.xcworkspace \
-              -scheme App \
-              -configuration Release \
-              -sdk iphoneos \
-              -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-              CODE_SIGN_STYLE="$([ "$CONNECT_IOS_SIGNING_STYLE" = "automatic" ] && echo Automatic || echo Manual)" \
-              DEVELOPMENT_TEAM="$CONNECT_IOS_TEAM_ID" \
-              $([ "$CONNECT_IOS_SIGNING_STYLE" = "automatic" ] || echo "PROVISIONING_PROFILE_SPECIFIER=$PROFILE_NAME") \
-              CODE_SIGN_IDENTITY="Apple Distribution" \
-              build
-            echo "CONNECT_IOS_SIGNED=1" >> "$GITHUB_ENV"
-          else
-            echo "iOS release signing: no admin certificate/profile sealed, building the unsigned test file"
-            xcodebuild \
-              -workspace App.xcworkspace \
-              -scheme App \
-              -configuration Release \
-              -sdk iphoneos \
-              -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-              CODE_SIGNING_ALLOWED=NO \
-              CODE_SIGNING_REQUIRED=NO \
-              CODE_SIGN_IDENTITY="" \
-              build
-          fi
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
 
-      - name: Package IPA
+      - name: Package unsigned IPA
         run: |
           APP_PATH="$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -name '*.app' -type d | head -n 1)"
           echo "app: $APP_PATH"
@@ -184,42 +113,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/Payload"
           cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/"
           cd "$RUNNER_TEMP"
-          if [ "$CONNECT_IOS_SIGNED" = "1" ]; then
-            zip -qry connect-mobile-ios.ipa Payload
-            ls -l connect-mobile-ios.ipa
-          else
-            zip -qry connect-mobile-ios-unsigned.ipa Payload
-            ls -l connect-mobile-ios-unsigned.ipa
-          fi
+          zip -qry connect-mobile-ios-unsigned.ipa Payload
+          ls -l connect-mobile-ios-unsigned.ipa
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: connect-mobile-ios
-          path: ${{ runner.temp }}/connect-mobile-ios*.ipa
+          path: ${{ runner.temp }}/connect-mobile-ios-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
-
-      - name: Register the build file in the system App Marketplace
-        if: ${{ inputs.build_token != '' }}
-        env:
-          INPUT_SERVER_URL: ${{ inputs.server_url }}
-        run: |
-          test -n "$INPUT_SERVER_URL" || { echo "marketplace registration: server_url is required"; exit 1; }
-          IPA="$(ls "$RUNNER_TEMP"/connect-mobile-ios*.ipa | head -n 1)"
-          test -n "$IPA" || { echo "marketplace registration: no IPA output found"; exit 1; }
-          SIGNED=false
-          [ "$CONNECT_IOS_SIGNED" = "1" ] && SIGNED=true
-          OIDC_TOKEN="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sham-connect-mobile-build" \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')"
-          echo "::add-mask::$OIDC_TOKEN"
-          curl -fsS -X POST "$INPUT_SERVER_URL/api/v1/connect-mobile/build-release" \
-            -H 'content-type: application/octet-stream' \
-            -H "x-build-platform: ios" \
-            -H "x-build-oidc-token: $OIDC_TOKEN" \
-            -H "x-build-file-name: $(basename "$IPA")" \
-            -H "x-build-signed: $SIGNED" \
-            -H "x-build-version: ${CONNECT_RELEASE_VERSION:-0.0.0}" \
-            --data-binary "@$IPA"
-          echo
-          echo "marketplace registration: build file registered in the system App Marketplace (signed=$SIGNED)"

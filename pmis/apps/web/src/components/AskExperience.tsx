@@ -99,7 +99,7 @@ export function AskExperience({
       sentInitial.current = true;
       send(initialQuestion);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initial question applied once when enabled; setters must not retrigger it
   }, [initialQuestion, feats.data?.enabled]);
 
   const runExtension = (body: Record<string, unknown>) => {
