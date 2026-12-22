@@ -142,7 +142,7 @@
           "id": "sharepoint",
           "name": "Connect: SharePoint and OneDrive",
           "state": "open",
-          "pr": 4053
+          "pr": 4302
         },
         {
           "id": "jira",
@@ -309,7 +309,7 @@
         {
           "id": "offline-install",
           "name": "Offline install package, explicit-failure rollback",
-          "state": "open",
+          "state": "merged",
           "pr": 4030
         },
         {
