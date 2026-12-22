@@ -9,6 +9,7 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatu
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { SwitchRow } from '@/components/SwitchRow';
+import { Switch } from '@/components/ui/Switch';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors, fieldAria } from '@/lib/fields';
