@@ -5,6 +5,12 @@ Headings used: **Decisions** · **Added** · **Changed** · **Security** · **Op
 The binding reference for delivery rules is `docs/adr/0018-delivery-process.md` and `../CONTRIBUTING.md`; this file recounts when and why they changed.
 
 
+## 2026-12-22: SonarQube gate restored and register perspectives merged
+**Changed**
+- The 68 SonarQube issues (9 bugs + 59 code smells) that failed the SonarQube ratchet gate on `main` were fixed without changing any rule or raising any baseline and merged in #4083, with the gate green on its exact head. The register two-perspectives carrier #4068 merged the same day (main `43d31161ba63`).
+- Duplicate carrier #3265 was closed documented as an empty shell (0 files, 0 lines against `main`); #2306 remains the sole carrier of the company-contacts notice and attachments work.
+- Pull requests verified live at this entry: 4084 total, 1428 merged, 2311 open, 345 closed unmerged, 0 drafts. Checking, repair, merging and operational acceptance continue separately; nothing here is claimed operationally accepted.
+
 ## 2026-12-21: Security and architecture-audit scope executed and pushed
 **Decisions**
 - The former agreed scope 118 closed 118 executed and 0 remaining, closed by merge with #4060. The current agreed scope is 54: 8 security items plus 46 architecture-audit items, 54 executed and pushed in their carriers and 0 remaining by the coding/pushed criterion. Executed and pushed is not merged and not operationally accepted; checking, repair, merging and operational acceptance continue separately, by priority, on exact heads.
