@@ -1,5 +1,5 @@
 import { PlugZap } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -213,7 +213,15 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const jiraConnectionChanged = (config.base_url ?? '') !== (item.config.base_url ?? '')
     || (config.project_key ?? '') !== (item.config.project_key ?? '') || secret !== '' || clearSecret;
   const jiraNeedsTest = item.kind === 'jira' && enabled && (!item.enabled || jiraConnectionChanged);
-  const jiraTestFresh = testProof !== null && testProof.snapshot === jiraSnapshot && testProof.expiresAt > Date.now();
+  // The proof expires on a timer (the server enforces the same expiry), so render stays pure.
+  useEffect(() => {
+    if (!testProof) return undefined;
+    const ms = testProof.expiresAt - Date.now();
+    if (ms <= 0) { setTestProof(null); return undefined; }
+    const id = setTimeout(() => setTestProof(null), ms);
+    return () => clearTimeout(id);
+  }, [testProof]);
+  const jiraTestFresh = testProof !== null && testProof.snapshot === jiraSnapshot;
   const jiraBlocked = jiraNeedsTest && !jiraTestFresh;
   const setField = (key: string, value: unknown) => setConfig((c) => ({ ...c, [key]: value }));
   return (
