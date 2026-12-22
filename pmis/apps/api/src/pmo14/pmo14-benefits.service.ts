@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AccessService } from '../access/access.service';
 import { Design48SurfaceService } from '../ai-design48/surface.service';
 import { DbService } from '../db/db.service';
-import { PMO14_OPS, runPmo14 } from './pmo14.dispatch';
+import { PMO14_BENEFITS_OPS, runPmo14Benefits } from './pmo14-benefits.dispatch';
 
 const PMO14_ITEMS = ["APPROVED38-01", "APPROVED38-02", "APPROVED38-09", "APPROVED38-13", "APPROVED38-14", "APPROVED38-17", "APPROVED38-19", "APPROVED38-20", "APPROVED38-22", "APPROVED38-36", "AI-10.01", "AI-10.03", "AI-10.04", "AI-10.05"] as const;
 const PMO14_SETTINGS_KEY = 'ai48.pmo14-benefits';
@@ -10,7 +10,7 @@ const PMO14_DEFAULTS: Record<string, unknown> = { enabled: true, reconciliationT
 const PMO14_OUT_OF_SCOPE = ['no duplicate portfolio or benefits store in consumers; site grouping is grouping only','no uncited AI finance or contractor number','AI financial edit only via the AI-03.16 path with strengthened approval; default read/draft','the proposer never approves their own item','anomaly output is a human-review signal only, never an automatic action','board pack is generated from Report Center, never a manual copy','a gate pass without assurance evidence is blocked'] as const;
 
 /**
- * Persisted pmo14 surface (APPROVED38-01/02/09/13/14/17/19/20/22/36,
+ * Persisted pmo14 benefits surface (one pmo14 owner, benefits interface) (APPROVED38-01/02/09/13/14/17/19/20/22/36,
  * AI-10.01/03/04/05) on the one shared Design48SurfaceService owner:
  * stored hierarchical settings, scoped records with links/events/audit,
  * notification outbox and a background trigger tick. Permissions are the
@@ -18,12 +18,12 @@ const PMO14_OUT_OF_SCOPE = ['no duplicate portfolio or benefits store in consume
  * doors. No body scope is trusted.
  */
 @Injectable()
-export class Pmo14Service extends Design48SurfaceService {
+export class Pmo14BenefitsService extends Design48SurfaceService {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
       group: 'pmo14-benefits', route: 'pmo/benefits/complete', items: PMO14_ITEMS,
       settingsKey: PMO14_SETTINGS_KEY, defaults: PMO14_DEFAULTS,
-      operations: PMO14_OPS, outOfScope: PMO14_OUT_OF_SCOPE, run: runPmo14,
+      operations: PMO14_BENEFITS_OPS, outOfScope: PMO14_OUT_OF_SCOPE, run: runPmo14Benefits,
     });
   }
 }
