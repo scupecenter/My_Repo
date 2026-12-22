@@ -20,7 +20,7 @@ import type { Ai48Ctx, Ai48Op, Ai48Store } from '../ai-design48/persisted';
 const F = (name: string, label_en: string, label_ar: string, type: 'text' | 'textarea' | 'number' | 'select' = 'text', options?: string[]) =>
   ({ name, label_en, label_ar, type, ...(options ? { options } : {}) });
 
-export const PMO14_OPS: Ai48Op[] = [
+export const PMO14_BENEFITS_OPS: Ai48Op[] = [
   { op: 'portfolio-model', item: 'APPROVED38-01', write: true, fields: [
     F('portfolios', 'Portfolios code|owner|projects(csv) (one per line)', 'المحافظ رمز|مالك|مشاريع', 'textarea'),
     F('consumers', 'Consumer surfaces (comma separated, read-only)', 'أسطح مستهلكة للقراءة فقط'),
@@ -69,7 +69,7 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 const TELECOM_DICTIONARY = ['on-air', 'grid_power', 'optical_fiber', 'cw', 'te', 'hoto', 'cost-per-on-air', 'contractor'] as const;
 
 /** Pure decision logic per operation; exported for unit tests. */
-export function pmo14Decide(kind: string, body: Body, settings: Record<string, unknown>, grants: string[]): Record<string, unknown> {
+export function pmo14BenefitsDecide(kind: string, body: Body, settings: Record<string, unknown>, grants: string[]): Record<string, unknown> {
   const cfg = settings;
   switch (kind) {
     case 'portfolio-model': {
@@ -278,11 +278,11 @@ export function pmo14Decide(kind: string, body: Body, settings: Record<string, u
   }
 }
 
-export async function runPmo14(store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body, settings: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const def = PMO14_OPS.find((o) => o.op === op);
+export async function runPmo14Benefits(store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body, settings: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const def = PMO14_BENEFITS_OPS.find((o) => o.op === op);
   if (!def) throw new Error(`unknown operation ${op}`);
   store.require(ctx, def.item, 'edit');
-  const result = pmo14Decide(op, body, settings, ctx.grants);
+  const result = pmo14BenefitsDecide(op, body, settings, ctx.grants);
   const record = await store.saveRecord({
     item: def.item, kind: op, title: `${def.item} ${op}`,
     payload: { op, input: body, result }, links: [], status: 'done',
