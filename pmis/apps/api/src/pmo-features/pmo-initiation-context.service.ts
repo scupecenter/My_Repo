@@ -12,7 +12,6 @@ import { problems } from "../common/problem";
 import { parse, uuidSchema } from "../common/zod";
 import { PmoJsonDoorService } from "../platform/pmo-json-door.service";
 import { Prisma } from "../generated/prisma/client";
-import { readDoorJson } from "../db/db-call.service";
 import { plcChangeSettingsFromStored } from "./plc-change-feasibility-rules";
 import {
   assessInitiationContext,
@@ -36,7 +35,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
   /** GET /settings/pmo-features */
   async settings(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
-    return readDoorJson<Record<string, unknown>>(this.db, Prisma.sql`SELECT pmo_features_settings_json() AS j`);
+    return this.door.doorJ<Record<string, unknown>>(Prisma.sql`SELECT pmo_features_settings_json() AS j`);
   }
 
   /** PUT /settings/pmo-features */
@@ -128,7 +127,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
   }
 
   private initiationStore(): Ai48Store {
-    return new Ai48Store(this.db, this.access);
+    return new Ai48Store(this.door.underlyingDb(), this.access);
   }
 
   private async initiationGrants(auth: AuthContext): Promise<string[]> {
@@ -220,11 +219,11 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
     const projectCode = assessed.dashboard.projectCode ?? b.change?.project_code ?? "PMIS";
     const stakeholderIds = new Map<string, string>();
     for (const s of b.stakeholders) {
-      const saved = await readDoorJson<Record<string, unknown>>(this.db, Prisma.sql`
+      const saved = await this.door.doorJ<Record<string, unknown>>(Prisma.sql`
           SELECT pmo_stakeholder_save(${s.existing_id ?? null}::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, ${s.name}::text, ${s.role}::text, ${s.influence}::integer, ${s.interest}::integer, ${`initiation ${s.phase_code}; owner ${s.owner_id}; ${s.channel}/${s.cadence}; rights ${s.decision_rights.join(", ")}`}::text, ${b.reason}::text, ${s.row_version ?? null}::int) AS j`);
       stakeholderIds.set(s.id, String(saved.id));
     }
-    const planSaved = await readDoorJson<Record<string, unknown>>(this.db, Prisma.sql`
+    const planSaved = await this.door.doorJ<Record<string, unknown>>(Prisma.sql`
         SELECT pmo_communication_plan_save(NULL::uuid, ${b.portfolio_id}::uuid, ${`Initiation ${projectCode}`}::text, ${null}::text, ${"draft"}::text, ${b.reason}::text, NULL::int) AS j`);
     const communicationPlanId = String(planSaved.id);
     const communicationItemIds = new Map<string, string>();
@@ -235,7 +234,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
       const cadence = c.cadence ?? stakeholderCadence ?? "weekly";
       const audience = c.stakeholder_ids
         .map((id) => b.stakeholders.find((s) => s.id === id)?.name ?? id).join(", ");
-      const item = await readDoorJson<Record<string, unknown>>(this.db, Prisma.sql`
+      const item = await this.door.doorJ<Record<string, unknown>>(Prisma.sql`
           SELECT pmo_communication_item_save(${communicationPlanId}::uuid, ${audience}::text, ${c.channel === "in-app" ? "in_app" : c.channel}::text, ${cadence}::text, ${c.subject}::text, ${null}::date, ${b.reason}::text) AS j`);
       communicationItemIds.set(c.id, String(item.id));
     }
@@ -276,11 +275,11 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
         },
       ];
       const status = plan.draftOnly ? "draft" : "submitted";
-      const savedChange = await readDoorJson<Record<string, unknown>>(this.db, Prisma.sql`
+      const savedChange = await this.door.doorJ<Record<string, unknown>>(Prisma.sql`
           SELECT pmo_change_request_save(${b.change.existing_id ?? null}::uuid, ${b.board_id ?? null}::uuid, ${b.portfolio_id}::uuid, ${b.programme_id ?? null}::uuid, ${b.project_id ?? null}::uuid, ${null}::text, ${b.baseline_version_id ?? null}::uuid, ${b.change.title}::text, ${b.change_kind ?? "scope"}::text, ${b.change.justification}::text, ${JSON.stringify(impact)}::jsonb, ${status}::text, ${b.reason}::text, ${b.change.row_version ?? null}::int) AS j`);
       changeId = String(savedChange.id);
       if (b.change.decision) {
-        decisionResult = await readDoorJson<Record<string, unknown>>(this.db, Prisma.sql`
+        decisionResult = await this.door.doorJ<Record<string, unknown>>(Prisma.sql`
             SELECT pmo_change_decide(${changeId}::uuid, ${b.change.decision === "approved" ? "approve" : "reject"}::text, ${b.change.decision_reason ?? b.reason}::text) AS j`);
         if (b.change.decision === "approved") {
           for (const itemId of b.change.configuration_item_ids) {
@@ -315,11 +314,11 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
             configurationRecordIds.set(itemId, next.id);
           }
           if (automation.refreezeBaselineOnApproval && b.baseline_version_id) {
-            refreezeResult = await readDoorJson<Record<string, unknown>>(this.db, Prisma.sql`
+            refreezeResult = await this.door.doorJ<Record<string, unknown>>(Prisma.sql`
                 SELECT pmo_baseline_refreeze(${b.baseline_version_id}::uuid, ${changeId}::uuid, ${b.reason}::text) AS j`);
           }
           if (automation.updateCommunicationPlanOnApproval) {
-            await readDoorJson<Record<string, unknown>>(this.db, Prisma.sql`
+            await this.door.doorJ<Record<string, unknown>>(Prisma.sql`
                 SELECT pmo_communication_plan_save(${communicationPlanId}::uuid, ${b.portfolio_id}::uuid, ${`Initiation ${projectCode}`}::text, ${null}::text, ${"active"}::text, ${b.reason}::text, NULL::int) AS j`);
           }
         }
@@ -449,7 +448,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
       released.push(id);
     }
     if (fresh.length) {
-      await readDoorJson<Record<string, unknown>>(this.db, Prisma.sql`
+      await this.door.doorJ<Record<string, unknown>>(Prisma.sql`
           SELECT pmo_communication_plan_save(${String(receipt.communication_plan_id)}::uuid, ${String(context.portfolio_id)}::uuid, ${`Initiation ${String(context.project_code)}`}::text, ${null}::text, ${"active"}::text, ${reason}::text, NULL::int) AS j`);
       receipt.released_communication_ids = released;
       receipt.sends = true;
@@ -506,7 +505,7 @@ export abstract class PmoInitiationContextService extends PmoJsonDoorService {
       }
     }
     const context = payload.context as Record<string, unknown>;
-    await readDoorJson<Record<string, unknown>>(this.db, Prisma.sql`
+    await this.door.doorJ<Record<string, unknown>>(Prisma.sql`
         SELECT pmo_communication_plan_save(${String(receipt.communication_plan_id)}::uuid, ${String(context.portfolio_id)}::uuid, ${`Initiation ${String(context.project_code)}`}::text, ${null}::text, ${"draft"}::text, ${b.reason}::text, NULL::int) AS j`);
     const saved = await store.transition(record.id, "stopped", b.reason, { undone: true });
     return { context_record_id: record.id, version: saved.version, undone: true };
