@@ -7,6 +7,7 @@ import { SettingsPmoPage } from './SettingsPmoPage';
 import { SETTINGS_TABS } from './settingsTabs';
 import { changedSections } from './settingsDefaults';
 import { WHERE_USED } from './settingsWhereUsed';
+import { buildSettingDeepLink, deepLinkForSectionId } from './settingsDeepLink';
 
 type T = (k: string, o?: Record<string, unknown>) => string;
 type Features = ReturnType<typeof useUiFeatures>;
@@ -47,10 +48,10 @@ export function SettingsGroupPage() {
       {group.tabs.map((k) => {
         const tab = SETTINGS_TABS.find((x) => x.key === k);
         if (!tab) return null;
-        const items = tab.sections.length ? tab.sections.filter((s) => !s.adminOnly || isAdmin).map((s) => ({ id: `${k}/${s.key}`, to: `/admin/settings/${k}/${s.key}`, label: t(`settings.section_${k}_${s.key}`) })) : [{ id: k, to: `/admin/settings/${k}`, label: t(`settings.tab_${k}`) }];
+        const items = tab.sections.length ? tab.sections.filter((s) => !s.adminOnly || isAdmin).map((s) => ({ id: `${k}/${s.key}`, to: deepLinkForSectionId(`${k}/${s.key}`), label: t(`settings.section_${k}_${s.key}`) })) : [{ id: k, to: buildSettingDeepLink(k, null), label: t(`settings.tab_${k}`) }];
         return (
           <section key={k} className="space-y-2" aria-labelledby={`sg-${k}`}>
-            <h3 id={`sg-${k}`} className="font-bold"><Link className="hover:underline" to={`/admin/settings/${k}`}>{t(`settings.tab_${k}`)}</Link></h3>
+            <h3 id={`sg-${k}`} className="font-bold"><Link className="hover:underline" to={buildSettingDeepLink(k, null)}>{t(`settings.tab_${k}`)}</Link></h3>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {items.map((it) => {
                 const w = WHERE_USED[it.id];
